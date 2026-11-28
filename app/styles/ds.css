@@ -413,6 +413,28 @@ html[data-ds] .mt .ds-gal-cap a {
   pointer-events: auto;
 }
 
+/* Touch has no hover to hold the gallery, so it gets a quiet Pause under the ticks (44px target). */
+html[data-ds] .mt .ds-gal-pause {
+  display: none;
+  position: absolute;
+  top: calc(60px + var(--gg) / 2 + 2px);
+  right: var(--gg);
+  z-index: 1;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+@media (hover: none) {
+  html[data-ds] .mt .ds-gal-pause {
+    display: block;
+  }
+}
+
 /* Cover art at record scale: 520px sleeves in one row that runs off the right edge and scrolls sideways. */
 html[data-ds] .mt .mt-cv-grid {
   display: flex;
@@ -431,6 +453,10 @@ html[data-ds] .mt .mt-cv-sleeve {
 }
 html[data-ds] .mt .mt-cv-face {
   border-radius: 0;
+}
+/* Plain squares: the picture disc stays behind its sleeve (Julian, 2026-11-28). */
+html[data-ds] .mt .mt-cv-disc {
+  display: none;
 }
 html[data-ds] .mt .ds-cv-cap {
   position: absolute;
@@ -463,7 +489,7 @@ html[data-ds] .mt .ds-cv-cap span {
 }
 
 /* ── Portfolio ────────────────────────────────────────────────────────────
-   The order and the canvas loading ahead are in components/portfolio (work.tsx, canvas.tsx).
+   The canvas loading ahead is in components/portfolio (work.tsx, canvas.tsx).
    A canvas frame still on its way shows in the page tone, never a bright block. */
 html[data-ds] .v3 .cv-cell {
   background-color: var(--bg);
