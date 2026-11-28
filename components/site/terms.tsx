@@ -364,7 +364,7 @@ export function TermsColumn() {
         </p>
         <p>
           Before starting proceedings, write to me at {EMAIL} setting out the dispute, and we will each make a good-faith attempt to resolve
-          it within thirty days. If that fails, the state and federal courts in San Francisco County, California have exclusive
+          it within thirty days. If that fails, the state and federal courts in San&nbsp;Francisco&nbsp;County, California have exclusive
           jurisdiction; you consent to their personal jurisdiction and waive any objection to that venue on grounds of inconvenience. I may
           still seek injunctive relief, or enforce my intellectual property rights, in any court that has jurisdiction over you or your
           assets.
