@@ -1,12 +1,14 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import { matches } from "@/lib/device";
 import { projectHref } from "@/lib/work/project-href";
 import { EXTRAS, type HomeFrame } from "@/lib/home/data";
 import { flipMs } from "./motion/root-attrs";
+import { useDs } from "@/lib/flags/ds";
+import { useSiteThemeRead } from "@/lib/site-theme";
 
 /* Spec 3.2: the wall of 12 frames is the hero. Three locked columns, two
    side columns each way for wide screens (intro extras, spec 5). The name
@@ -34,6 +36,7 @@ function Fig({
   eager,
   xr,
   idle,
+  ms,
 }: {
   f: HomeFrame;
   was?: HomeFrame;
@@ -42,6 +45,7 @@ function Fig({
   eager?: boolean;
   xr?: boolean;
   idle?: boolean;
+  ms?: number; // ds: this turn's own duration (a theme change), else the idle wall's
 }) {
   // the caption changes with the photo: the new frame's name waits until its image has loaded and cut in (it led by about 170ms)
   const [shown, setShown] = React.useState(f.src);
@@ -49,7 +53,7 @@ function Fig({
   return (
     <figure
       className={xr ? "xr" : undefined}
-      style={{ "--i": i, "--c2": i % 2, "--r2": Math.floor(i / 2) } as React.CSSProperties}
+      style={{ "--i": i, "--c2": i % 2, "--r2": Math.floor(i / 2), ...(ms ? { "--mt-flip": `${ms}ms` } : null) } as React.CSSProperties}
       data-slug={f.slug}
       data-i={idle ? i : undefined}
     >
@@ -65,8 +69,11 @@ function Fig({
             loading={eager || was ? "eager" : "lazy"}
             fetchPriority={eager ? "high" : undefined}
             className={was ? "mt-dev" : undefined}
+            /* a photo already loaded (the theme change preloads its set) turns at once: the load event came
+               0.3 to 0.4s late on real Safari */
+            ref={was ? (el) => void (el?.complete && el.naturalWidth && flipMs() && el.setAttribute("data-on", "")) : undefined}
             onLoad={was ? (e) => (e.currentTarget.setAttribute("data-on", ""), flipMs() || setShown(f.src)) : undefined}
-            onAnimationStart={was ? () => flipMs() && setTimeout(() => setShown(f.src), flipMs() * EDGE - 16) : undefined}
+            onAnimationStart={was ? () => flipMs() && setTimeout(() => setShown(f.src), (ms || flipMs()) * EDGE - 16) : undefined}
             onAnimationEnd={onDone}
           />
         </div>
@@ -95,6 +102,9 @@ const letters = (t: string) =>
     </React.Fragment>
   ));
 
+const TURN_AFTER = 1000; // ds: a theme change, then the wall turns this much later
+const TURN_GAP = 60; // one card after the other
+const TURN_MS = 450; // each card's turn (the idle wall's own turn is 1300ms and starts slowly: it read as 0.4s late)
 const STILL = 4000; // idle wall: still this long before the first swap
 const EVERY = 2500; // then one frame at this pace
 
@@ -106,12 +116,59 @@ function inView(f: HTMLElement, was: Record<number, HomeFrame>) {
 
 /* Idle wall: after 4 still seconds one of the 12 locked frames on screen changes every 2.5 seconds
    for a frame that is not on the wall. Any pointer move, scroll, key or touch holds it. Off for reduced motion and during the splash. */
-function useIdleWall(frames: HomeFrame[], extras: HomeFrame[]) {
+function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]) {
   const root = React.useRef<HTMLElement>(null);
-  const [onWall, setOnWall] = React.useState(frames);
+  // ds: the dark theme has its own twelve. The wall changes set in place (the scroll code holds this section).
+  const ds = useDs(),
+    theme = useSiteThemeRead();
+  const frames = ds && dark?.length && theme === "dark" ? dark : light;
+  const [onWall, setOnWall] = React.useState(light);
   const [was, setWas] = React.useState<Record<number, HomeFrame>>({});
-  const live = React.useRef({ onWall, was, pool: extras.slice(16) }); // the first 16 extras are on the wall (side columns); the rest come in by the idle swap
+  const [quick, setQuick] = React.useState(false); // a theme turn is running: its cards turn in TURN_MS
+  const live = React.useRef({ onWall, was, set: light, seen: false, pool: extras.slice(16) }); // the first 16 extras are on the wall (side columns); the rest come in by the idle swap
   React.useEffect(() => void Object.assign(live.current, { onWall, was }));
+  /* ds: the wall takes the theme's set. The first read is a cut (the splash is still up). A change after that
+     waits TURN_AFTER, then each card turns over to its new photo (the idle wall's own card turn), TURN_GAP apart. */
+  React.useEffect(() => {
+    const L = live.current;
+    if (theme === null) return;
+    const first = !L.seen;
+    L.seen = true;
+    if (L.set === frames) return;
+    L.set = frames;
+    if (first || matches("calm") || !flipMs()) {
+      setOnWall(frames);
+      setWas({});
+      return;
+    }
+    /* The new set loads during the wait, so each card turns on time (real Safari took 0.4s to bring a photo in). */
+    const warm = frames.map((f) => {
+      const { props } = getImageProps({ src: f.src, alt: "", fill: true, sizes: SIZES });
+      const im = Object.assign(new window.Image(), { sizes: props.sizes ?? "", srcset: props.srcSet ?? "", src: props.src });
+      void im.decode().catch(() => {}); // decoded too, and held until the turn (the cleanup below drops them)
+      return im;
+    });
+    const ts = [
+      setTimeout(() => setQuick(false), TURN_AFTER + frames.length * TURN_GAP + TURN_MS + 300),
+      setTimeout(
+        () => (
+          setQuick(true),
+          frames.forEach((f, i) =>
+            ts.push(
+              setTimeout(() => {
+                const old = live.current.onWall[i];
+                if (!old || old.src === f.src) return;
+                setWas((w) => ({ ...w, [i]: old }));
+                setOnWall((n) => n.map((x, k) => (k === i ? f : x)));
+              }, i * TURN_GAP),
+            ),
+          )
+        ),
+        TURN_AFTER,
+      ),
+    ];
+    return () => (ts.forEach(clearTimeout), void (warm.length = 0));
+  }, [frames, theme]);
   React.useEffect(() => {
     if (matches("calm")) return;
     let last = performance.now(),
@@ -137,11 +194,11 @@ function useIdleWall(frames: HomeFrame[], extras: HomeFrame[]) {
     return () => (clearInterval(id), evs.forEach((e) => removeEventListener(e, touch)));
   }, []);
   const done = (i: number) => setWas((w) => Object.fromEntries(Object.entries(w).filter(([k]) => +k !== i)));
-  return { root, onWall, was, done };
+  return { root, onWall, was, done, ms: quick ? TURN_MS : undefined };
 }
 
-export function HomeHero({ frames: first, extras }: { frames: HomeFrame[]; extras: HomeFrame[] }) {
-  const { root, onWall: frames, was, done } = useIdleWall(first, extras);
+export function HomeHero({ frames: first, extras, dark }: { frames: HomeFrame[]; extras: HomeFrame[]; dark?: HomeFrame[] }) {
+  const { root, onWall: frames, was, done, ms } = useIdleWall(first, extras, dark);
   // extras: the ranges are EXTRAS (lib/home/data.ts)
   const cols = [0, 1, 2].map((c) => ({
     c,
@@ -195,7 +252,7 @@ export function HomeHero({ frames: first, extras }: { frames: HomeFrame[]; extra
             >
               {list.map(({ f, i, xr }) =>
                 i >= 0 && !xr ? (
-                  <Fig key={i} f={f} was={was[i]} onDone={() => done(i)} i={i} eager={i < 3} idle />
+                  <Fig key={i} f={f} was={was[i]} onDone={() => done(i)} i={i} eager={i < 3} idle ms={ms} />
                 ) : (
                   <Fig key={f.src} f={f} i={i} xr={xr} />
                 ),
