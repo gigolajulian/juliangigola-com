@@ -139,8 +139,14 @@ function fly(d: HTMLDialogElement, back: boolean, done?: () => void) {
   // the same curve both ways: each trip starts fast and settles
   const run = <T,>(a: T, b: T) => (back ? [b, a] : [a, b]);
   if (back) d.dataset.out = "";
-  // the cell's photo holds the box until the full one has loaded: no black, and the grow shows on a cold open
-  else f.ph.style.background = `url("${f.from.currentSrc || f.from.src}") center / contain no-repeat`;
+  // the cell's photo holds the frame until the full one has loaded: no black, and the grow shows on a cold open.
+  // On the photo itself, inside its padding: the full photo then covers it exactly (on the box it drew a second,
+  // larger copy over the bar in Safari).
+  else {
+    f.ph.style.background = "";
+    const im = f.ph.querySelector<HTMLElement>("img:not(.bk)");
+    if (im) im.style.background = `url("${f.from.currentSrc || f.from.src}") center / contain no-repeat content-box`;
+  }
   d.animate(run({ backgroundColor: "transparent" }, { backgroundColor: "#000" }), o);
   d.animate(run({ opacity: 0 }, { opacity: 1 }), { ...o, pseudoElement: "::backdrop" });
   const end = () => done?.();

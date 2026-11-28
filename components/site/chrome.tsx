@@ -104,7 +104,18 @@ function ThemeButton() {
         const root = document.documentElement;
         root.dataset.dsFade = "";
         // once more when the fade has landed: a bar tinted mid-fade keeps the in-between colour (seen on a real iPhone)
-        setTimeout(() => (delete root.dataset.dsFade, repaint(next)), 340);
+        setTimeout(() => {
+          delete root.dataset.dsFade;
+          repaint(next);
+          /* iPhone Safari 26 no longer reads theme-color: it tints its bars from the page ground and from fixed
+             layers at the screen's edges (the ground is one, `body::before`), and it sampled them mid-fade.
+             The fixed ground steps out for two frames (the body's flat ground shows under it, ds.css),
+             so Safari samples again with the final colours. */
+          if (phone) {
+            root.dataset.dsTint = "";
+            requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.dsTint));
+          }
+        }, 340);
       }
       set(next);
       if (ds) repaint(next);

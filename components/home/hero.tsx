@@ -67,6 +67,9 @@ function Fig({
             loading={eager || was ? "eager" : "lazy"}
             fetchPriority={eager ? "high" : undefined}
             className={was ? "mt-dev" : undefined}
+            /* a photo already loaded (the theme change preloads its set) turns at once: the load event came
+               0.3 to 0.4s late on real Safari */
+            ref={was ? (el) => void (el?.complete && el.naturalWidth && flipMs() && el.setAttribute("data-on", "")) : undefined}
             onLoad={was ? (e) => (e.currentTarget.setAttribute("data-on", ""), flipMs() || setShown(f.src)) : undefined}
             onAnimationStart={was ? () => flipMs() && setTimeout(() => setShown(f.src), flipMs() * EDGE - 16) : undefined}
             onAnimationEnd={onDone}
@@ -135,9 +138,11 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
       return;
     }
     /* The new set loads during the wait, so each card turns on time (real Safari took 0.4s to bring a photo in). */
-    frames.forEach((f) => {
+    const warm = frames.map((f) => {
       const { props } = getImageProps({ src: f.src, alt: "", fill: true, sizes: SIZES });
-      Object.assign(new window.Image(), { sizes: props.sizes ?? "", srcset: props.srcSet ?? "", src: props.src });
+      const im = Object.assign(new window.Image(), { sizes: props.sizes ?? "", srcset: props.srcSet ?? "", src: props.src });
+      void im.decode().catch(() => {}); // decoded too, and held until the turn (the cleanup below drops them)
+      return im;
     });
     const ts = [
       setTimeout(
@@ -155,7 +160,7 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
         TURN_AFTER,
       ),
     ];
-    return () => ts.forEach(clearTimeout);
+    return () => (ts.forEach(clearTimeout), void (warm.length = 0));
   }, [frames, theme]);
   React.useEffect(() => {
     if (matches("calm")) return;

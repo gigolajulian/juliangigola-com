@@ -708,6 +708,13 @@ html[data-ds] .v3 .ds-sb[data-st="2"] path {
   }
 }
 
+/* iPhone Safari tints its bars from the page ground and from fixed layers at the screen's edges. After a theme
+   change the fixed ground layer steps out for two frames (the body's flat ground shows under it), so the bars
+   are sampled again with the final colours (chrome.tsx). */
+html[data-ds-tint] body::before {
+  display: none;
+}
+
 /* ── Motion: the theme change ─────────────────────────────────────────────
    The page fades to the other theme in 300ms (chrome.tsx sets `data-ds-fade` for that long); the icon's turn ends
    with it. The hero wall turns its cards a second later (components/home/hero.tsx). */
