@@ -740,13 +740,6 @@ html[data-ds] .v3 .ds-sb[data-st="2"] path {
   }
 }
 
-/* iPhone Safari tints its bars from the page ground and from fixed layers at the screen's edges. After a theme
-   change the fixed ground layer steps out for two frames (the body's flat ground shows under it), so the bars
-   are sampled again with the final colours (chrome.tsx). */
-html[data-ds-tint] body::before {
-  display: none;
-}
-
 /* ── Motion: the theme change ─────────────────────────────────────────────
    The page fades to the other theme in 300ms (chrome.tsx sets `data-ds-fade` for that long); the icon's turn ends
    with it. The hero wall turns its cards a second later (components/home/hero.tsx). */
@@ -1072,11 +1065,4 @@ html[data-ds] .v3 .ds-next {
   html[data-ds] .v3 .calldlg[open]::backdrop {
     animation: ds-fade var(--ds-small) var(--ds-out) backwards;
   }
-}
-/* The large view's count and Close sit in the band under the page header, where the header's own mask
-   (nav-ink.ts, words under the bar) cut them away in Chrome and Safari. The viewer is over the header: no mask. */
-html[data-ds] .fv .fv-bar,
-html[data-ds] .fv .fv-bar * {
-  -webkit-mask-image: none !important;
-  mask-image: none !important;
 }

@@ -38,13 +38,6 @@ const paint = (t: Theme) => {
     m.removeAttribute("media");
   }
 };
-/* ds: iPhone Safari tints its bars when a theme-color tag arrives, not when one changes, and it reads the page
-   while it does. So a fresh tag goes first in the head (the first match wins; the page's own tags stay for React). */
-const repaint = (t: Theme) => {
-  document.getElementById("ds-tc")?.remove();
-  const m = Object.assign(document.createElement("meta"), { id: "ds-tc", name: "theme-color", content: THEME_COLOR[t] });
-  document.head.prepend(m);
-};
 /* Dark is written out too, so the master's system-light rule stands down. */
 const set = (t: Theme) => {
   document.documentElement.dataset.theme = t;
@@ -54,7 +47,11 @@ let turns = 0;
 /* ?themefx (opt-in, lasts the visit): the new theme grows as a circle from the toggle's divider line. */
 const radialOn = () => {
   if (new URLSearchParams(location.search).has("themefx")) sessionSet("themefx", "1");
-  return sessionGet("themefx") === "1" && typeof document.startViewTransition === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return (
+    sessionGet("themefx") === "1" &&
+    typeof document.startViewTransition === "function" &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
 };
 const radial = (from: HTMLElement, apply: () => void) => {
   const b = from.getBoundingClientRect();
@@ -96,35 +93,25 @@ function ThemeButton() {
     const next: Theme = read() === "light" ? "dark" : "light";
     const phone = matchMedia("(max-width: 700px) and (pointer: coarse)").matches;
     const ds = dsOn();
-    if (!phone && radialOn()) radial(e.currentTarget, () => set(next));
-    else {
-      /* ds: the page fades to the other theme in 300ms (ds.css `data-ds-fade`: colors only, no view transition,
-         so the page changes keep theirs). A phone gets it too, without the reload. */
-      if (ds) {
-        const root = document.documentElement;
-        root.dataset.dsFade = "";
-        // once more when the fade has landed: a bar tinted mid-fade keeps the in-between colour (seen on a real iPhone)
-        setTimeout(() => {
-          delete root.dataset.dsFade;
-          repaint(next);
-          /* iPhone Safari 26 no longer reads theme-color: it tints its bars from the page ground and from fixed
-             layers at the screen's edges (the ground is one, `body::before`), and it sampled them mid-fade.
-             The fixed ground steps out for two frames (the body's flat ground shows under it, ds.css),
-             so Safari samples again with the final colours. */
-          if (phone) {
-            root.dataset.dsTint = "";
-            requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.dsTint));
-          }
-        }, 340);
-      }
-      set(next);
-      if (ds) repaint(next);
-    }
-    sessionSet(KEY, next);
     /* iPhone Safari keeps the old colour in the bars above and below the
        page until it loads again (Julian): reload, and the head script
-       paints the chosen theme from the first frame. */
-    if (phone && !ds) return void location.reload();
+       paints the chosen theme from the first frame. Touch screens up to 700px wide, as before; with ds also any
+       iPhone at any width (the Duo unfolded showed the same bars). Safari 26 tints its bars from the page ground,
+       sampled when it likes, and nothing done from the page made it sample again (three tries, real devices). */
+    const reload = phone || (ds && /iPhone/.test(navigator.userAgent));
+    if (!reload && radialOn()) radial(e.currentTarget, () => set(next));
+    else {
+      /* ds: the page fades to the other theme in 300ms (ds.css `data-ds-fade`: colors only, no view transition,
+         so the page changes keep theirs). Not where the page reloads. */
+      if (ds && !reload) {
+        const root = document.documentElement;
+        root.dataset.dsFade = "";
+        setTimeout(() => delete root.dataset.dsFade, 340);
+      }
+      set(next);
+    }
+    sessionSet(KEY, next);
+    if (reload) return void location.reload();
     turns += 360;
     document.documentElement.style.setProperty("--tb-r", `${turns}deg`);
     setSpun(true);

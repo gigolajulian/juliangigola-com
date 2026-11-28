@@ -339,7 +339,7 @@ Design system preview (approved by Julian 2026-11-28, built behind `?ds`, lib/fl
 - The Face Is Never Cut Rule. No crop cuts a face. Where a crop is needed (the home gallery), only frames that keep the whole face on phone and desktop qualify.
 - The Credits Fold Rule. Credits sit on the first screen of every project. Four or fewer show in full. More: the model (or "In frame") first, the photo credit last, two more shown, the rest behind "+ N more", which opens in place.
 - The Whole City Rule. A city name never splits across lines ("San Francisco", "San Jose").
-- The Theme Change Rule. A theme change crossfades the page in 300ms with no reload, phone included. One second later each home hero card turns over to that theme's photo (450ms each, 60ms apart).
+- The Theme Change Rule. A theme change crossfades the page in 300ms with no reload. The exception: touch screens up to 700px wide and every iPhone reload instead, so Safari's bars take the new colour (Julian, 2026-11-28). One second later each home hero card turns over to that theme's photo (450ms each, 60ms apart).
 - The Hard Cut Rule. The home gallery changes frame with a hard cut: no black frame, no blink, no fade through black. It holds still under reduced motion and pauses under the pointer.
 - Frames are square. Every photo, tile and film has a 0 corner. The chip is the only pill; dots are round. The booking card keeps its look.
 Map: components/dev/debug-overlay.tsx
