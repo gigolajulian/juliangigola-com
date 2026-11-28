@@ -105,8 +105,18 @@ export function DsCredits({ shown, folded, last }: { shown: React.ReactNode; fol
   const fold = React.useRef<HTMLDivElement>(null);
   const toggle = () => {
     const px = (fold.current?.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0;
-    setH(px);
-    if (open) requestAnimationFrame(() => requestAnimationFrame(() => setH(0))); // from its px height, then down
+    const later = (f: () => void) => requestAnimationFrame(() => requestAnimationFrame(f));
+    if (open) {
+      setH(px); // from its px height, then down
+      later(() => setH(0));
+    } else {
+      /* The rows are let in first (class, inert) and the height follows two frames on, after a style read:
+         iPhone Safari had no start value to move from when both changed in one frame, and jumped. */
+      later(() => {
+        void fold.current?.offsetHeight;
+        setH(px);
+      });
+    }
     setOpen(!open);
   };
   return (

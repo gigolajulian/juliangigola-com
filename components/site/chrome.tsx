@@ -98,7 +98,11 @@ function ThemeButton() {
        paints the chosen theme from the first frame. Touch screens up to 700px wide, as before; with ds also any
        iPhone at any width (the Duo unfolded showed the same bars). Safari 26 tints its bars from the page ground,
        sampled when it likes, and nothing done from the page made it sample again (three tries, real devices). */
-    const reload = phone || (ds && /iPhone/.test(navigator.userAgent));
+    const ua = navigator.userAgent;
+    // an iPhone that asks for the desktop site calls itself a Mac (the Duo unfolded): a touch Mac with a phone-size screen
+    const iphone =
+      /iPhone/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 700);
+    const reload = phone || (ds && iphone);
     if (!reload && radialOn()) radial(e.currentTarget, () => set(next));
     else {
       /* ds: the page fades to the other theme in 300ms (ds.css `data-ds-fade`: colors only, no view transition,
