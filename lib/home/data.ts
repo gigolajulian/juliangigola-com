@@ -53,18 +53,18 @@ export const HERO_KEYS = [
   "astral-allure/04",
   "liminal/01",
 ];
-/* ds: the wall in the dark theme. The mock names five (slots 0, 1, 2, 3, 5); the rest are the live picks that
-   are not on a project already in the set. An open pick for Julian. */
+/* ds: the wall in the dark theme. The first five are the mock's, the next four are Julian's picks (2026-11-28),
+   the last three are the live wall's. */
 export const HERO_KEYS_DARK = [
   "paranoia/03",
   "celestis/03",
   "valgur/01",
   "vigil/01",
   "nyx/06",
-  "paranoia/10",
-  "threshold/05",
-  "ukiyosunknown/01",
-  "sago/01",
+  "aera-wraith/01",
+  "vendetta/12",
+  "stratus-lookbook-vol-1/06",
+  "mirage/16",
   "oakley-x-nike/01",
   "astral-allure/04",
   "liminal/01",

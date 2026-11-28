@@ -10,6 +10,7 @@ import { pad } from "@/lib/utils";
 /* ds (mock N3): a full-screen gallery on the home, between Commissions and Sessions. One frame edge to edge with
    one mono line. It plays by itself, a new frame every 4 seconds with a hard cut (DESIGN.md: Hard Cut), holds under the
    pointer or keyboard focus and off screen, and stays still for reduced motion. A click or tap steps it.
+   On touch there is no hover, so a Pause control holds it; it plays again once the gallery has left the screen.
    Only this frame and the next are in the page, so it costs two photos to start and one a step. */
 const EVERY = 4000;
 
@@ -18,15 +19,24 @@ export function HomeGallery({ frames }: { frames: HomeGalFrame[] }) {
   const root = React.useRef<HTMLElement>(null);
   const n = frames.length;
   const step = () => setAt((i) => (i + 1) % n);
+  const [paused, setPaused] = React.useState(false);
+  const hold = React.useRef(false);
+  React.useEffect(() => void (hold.current = paused), [paused]);
 
   React.useEffect(() => {
     const el = root.current;
     if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let seen = false;
-    const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { threshold: 0.5 });
+    const io = new IntersectionObserver(
+      ([e]) => {
+        seen = e.intersectionRatio >= 0.5;
+        if (!e.intersectionRatio) setPaused(false); // fully off screen: the pause is over
+      },
+      { threshold: [0, 0.5] },
+    );
     io.observe(el);
     const id = setInterval(() => {
-      if (seen && !document.hidden && !el.matches(":hover, :focus-within")) setAt((i) => (i + 1) % n);
+      if (seen && !hold.current && !document.hidden && !el.matches(":hover, :focus-within")) setAt((i) => (i + 1) % n);
     }, EVERY);
     return () => (clearInterval(id), io.disconnect());
   }, [n]);
@@ -46,6 +56,9 @@ export function HomeGallery({ frames }: { frames: HomeGalFrame[] }) {
         />
       ))}
       <button type="button" className="ds-gal-step" aria-label="Next frame" onClick={step} />
+      <button type="button" className="ds-gal-pause lbl" aria-pressed={paused} onClick={() => setPaused((x) => !x)}>
+        {paused ? "Play" : "Pause"}
+      </button>
       <div className="ds-gal-tk" aria-hidden>
         {frames.map((g, i) => (
           <i key={g.src} data-on={i === at ? "" : undefined} />
