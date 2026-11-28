@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## 3.0.441
+
+In the large photo view, the frame count and Close stay clear of the header in Safari.
+
 ## 3.0.440
 
 Smoother motion across the site: the portfolio answers a click sooner, booking steps, the lightbox and Back cross over cleanly, and the phone menu, film stills and splash no longer flash. Reduced motion is respected on the home wall.
