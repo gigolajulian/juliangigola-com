@@ -27,6 +27,7 @@ export function HomeGallery({ frames }: { frames: HomeGalFrame[] }) {
     const el = root.current;
     if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let seen = false;
+    const canHover = matchMedia("(hover: hover)").matches;
     const io = new IntersectionObserver(
       ([e]) => {
         seen = e.intersectionRatio >= 0.5;
@@ -36,7 +37,9 @@ export function HomeGallery({ frames }: { frames: HomeGalFrame[] }) {
     );
     io.observe(el);
     const id = setInterval(() => {
-      if (seen && !hold.current && !document.hidden && !el.matches(":hover, :focus-within")) setAt((i) => (i + 1) % n);
+      // a tap leaves :hover and focus behind on touch, so there only the Pause holds it
+      const held = hold.current || (canHover && el.matches(":hover")) || !!el.querySelector(":focus-visible");
+      if (seen && !held && !document.hidden) setAt((i) => (i + 1) % n);
     }, EVERY);
     return () => (clearInterval(id), io.disconnect());
   }, [n]);
