@@ -32,8 +32,6 @@ export { FrameView };
    Grid, Strip and Color views. Best first (lib's order: the vectorscope's
    DOPE list, then the site's running order). */
 
-/* ds: the projects that open /portfolio in both themes (mock N1: Paranoia, Celestis, Vigil, Valgur). */
-const DS_LEAD = ["paranoia", "celestis", "vigil", "valgur"];
 /* ds: photos the canvas may ask for before it is opened. */
 const CV_AHEAD = 12;
 const plural = (n: number) => `${n} ${n === 1 ? "project" : "projects"}`;
@@ -72,11 +70,7 @@ export function WorkIndex({
 }) {
   /* The payload's one-letter keys as names, once: everything below reads `WorkItem`. */
   const ds = useDs();
-  const work = React.useMemo(() => {
-    const all = payload.map(workItem);
-    // ds: one order in both themes, the dark work first (DS_LEAD), then Julian's order
-    return ds ? [...DS_LEAD.flatMap((s) => all.filter((w) => w.slug === s)), ...all.filter((w) => !DS_LEAD.includes(w.slug))] : all;
-  }, [payload, ds]);
+  const work = React.useMemo(() => payload.map(workItem), [payload]);
   const [filter, setFilter] = React.useState("All");
   const [at, setAt] = React.useState<number | null>(null);
   const closeView = React.useCallback(() => setAt(null), []);
