@@ -24,6 +24,7 @@ import { SmoothScroll } from "@/components/site/smooth-scroll";
 import { ScrollReveal } from "@/components/site/scroll-reveal";
 import { V4PAGES_HEAD } from "@/lib/flags/v4pages";
 import { SKY_HEAD } from "@/lib/flags/sky-flag";
+import { DS_HEAD } from "@/lib/flags/ds";
 
 /* JG V3 (DESIGN.md): Inter Tight for the display type and the wordmark,
    IBM Plex Mono for everything else, and Archivo Expanded for the booking
@@ -179,14 +180,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             instead, once a visit on its own key (`jg-cover-intro`), so the
             homepage's opening still plays when the visitor gets there
             (Julian, 2026-11-21: "A, once per visit"). Not on /book, which
-            puts up its own. `?splash=split` on an inner page still plays the
+            puts up its own. With motion turned down it still shows, held
+            still and leaving with a plain fade (`reveal`). `?splash=split` on an inner page still plays the
             old split opening (`split-splash.ts`) as a test link.
             `sessionStorage` throws outright in some privacy modes rather
             than returning null, so the whole thing is wrapped and a
             failure simply means no opening. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){document.documentElement.dataset.v3motion="";document.documentElement.dataset.navfx="";try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.dataset.moves=""}}catch(e){}try{var q=location.search;var mt=location.pathname==="/";if(mt&&!/[?&]intro=0/.test(q)&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&(/[?&]intro=1/.test(q)||!sessionStorage.getItem("jg-intro"))){var rr=document.documentElement;rr.dataset.mtIntro="1";setTimeout(function(){if(rr.dataset.mtIntro==="1"&&!("mtOwn" in rr.dataset)){delete rr.dataset.mtIntro;rr.dataset.mtLate=""}},6000)}if(/[?&]intro=0/.test(q)||mt)return;var split=/[?&]splash=split/.test(q);var calm=matchMedia("(prefers-reduced-motion: reduce)").matches;var admin=location.pathname.indexOf("/admin")===0||location.pathname.indexOf("/proof/")===0||location.pathname.indexOf("/delivery/")===0||location.pathname.indexOf("/contract/")===0||/^(admin|leads)[.]/.test(location.hostname);if(location.pathname.indexOf("/book")!==0&&!admin&&!calm){var kc="jg-cover-intro",sc=false;try{sc=!!sessionStorage.getItem(kc);sessionStorage.setItem(kc,"1")}catch(e){sc=true}if(!sc||/[?&]intro=1/.test(q))document.documentElement.dataset.coverIntro=""}if(split){var r=document.documentElement;r.dataset.intro="1";r.dataset.splash="split"}}catch(e){}})()`,
+            __html: `(function(){document.documentElement.dataset.v3motion="";document.documentElement.dataset.navfx="";try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.dataset.moves=""}}catch(e){}try{var q=location.search;var mt=location.pathname==="/";if(mt&&!/[?&]intro=0/.test(q)&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&(/[?&]intro=1/.test(q)||!sessionStorage.getItem("jg-intro"))){var rr=document.documentElement;rr.dataset.mtIntro="1";setTimeout(function(){if(rr.dataset.mtIntro==="1"&&!("mtOwn" in rr.dataset)){delete rr.dataset.mtIntro;rr.dataset.mtLate=""}},6000)}if(/[?&]intro=0/.test(q)||mt)return;var split=/[?&]splash=split/.test(q);var calm=matchMedia("(prefers-reduced-motion: reduce)").matches;var admin=location.pathname.indexOf("/admin")===0||location.pathname.indexOf("/proof/")===0||location.pathname.indexOf("/delivery/")===0||location.pathname.indexOf("/contract/")===0||/^(admin|leads)[.]/.test(location.hostname);if(location.pathname.indexOf("/book")!==0&&!admin){var kc="jg-cover-intro",sc=false;try{sc=!!sessionStorage.getItem(kc);sessionStorage.setItem(kc,"1")}catch(e){sc=true}if(!sc||/[?&]intro=1/.test(q))document.documentElement.dataset.coverIntro=""}if(split){var r=document.documentElement;r.dataset.intro="1";r.dataset.splash="split"}}catch(e){}})()`,
           }}
         />
         {/* `data-v4pages`: what is left of the inner-pages plan on trial (lib/flags/v4pages.ts). `?v4pages` turns
@@ -199,6 +201,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
         {/* `data-sky`: the time picker in the hour's light, on unless `?sky=0` (lib/flags/sky-flag.ts). */}
         <script dangerouslySetInnerHTML={{ __html: SKY_HEAD }} />
+        {/* `data-ds`: the design system preview, off unless `?ds` (lib/flags/ds.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: DS_HEAD }} />
       </head>
       <body className="min-h-full flex flex-col">
         {/* The JG cover for a first arrival on an inner page (`data-cover-intro`, set in the head), up before the

@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { IndexRow } from "@/components/site/index-row";
+import { DsEye, DsMeta } from "@/components/site/ds-head";
 import { pad } from "@/lib/utils";
 
 /* ── the legal page ───────────────────────────────────────────────
@@ -61,8 +63,11 @@ export function LegalColumn({
           {clauses.map((c) => (
             <li key={c.id}>
               <a href={`#${c.id}`}>
-                <span className="mute">{pad(c.n)}</span>
-                {c.title}
+                <IndexRow n={c.n} title={c.title} right="§" />
+                <span className="ds-off">
+                  <span className="mute">{pad(c.n)}</span>
+                  {c.title}
+                </span>
               </a>
             </li>
           ))}
@@ -102,7 +107,13 @@ export function LegalPage({ children }: { children: React.ReactNode }) {
     <div className="v3 contents">
       <section className="v3page" id="p-legal">
         <div className="pg-head">
+          <DsEye path="Legal" right="02 documents" />
           <h1 className="pg-t">Legal</h1>
+          <DsMeta>
+            <span>
+              <a href="#terms">Terms of Service</a> · <a href="#privacy">Privacy Policy</a>
+            </span>
+          </DsMeta>
         </div>
         {/* each document draws itself, so its clauses are in the server HTML and the browser lands on `#terms-ownership` by itself */}
         <InPage.Provider value>{children}</InPage.Provider>

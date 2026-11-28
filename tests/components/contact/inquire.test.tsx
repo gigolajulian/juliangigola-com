@@ -36,6 +36,32 @@ describe("Contact", () => {
   });
 });
 
+describe("Contact from a service page (ds, S2)", () => {
+  const type = () => document.querySelector<HTMLInputElement>("input[name=type]")!.value;
+  it("labels the note with the session, and Other takes the label off", () => {
+    document.documentElement.dataset.ds = "";
+    history.replaceState(null, "", "/contact?from=Portraits");
+    try {
+      render(<Contact />);
+      expect(type()).toBe("session");
+      expect(document.querySelector<HTMLInputElement>("input[name=detail]")!.value).toBe("Portraits");
+      expect(document.querySelector(".ds-eye")!.textContent).toBe("Contact · from Portraits");
+      fireEvent.click(screen.getByRole("button", { name: "Other" }));
+      expect(type()).toBe("other");
+      expect(document.querySelector("input[name=detail]")).toBeNull();
+    } finally {
+      delete document.documentElement.dataset.ds;
+      history.replaceState(null, "", "/");
+    }
+  });
+  it("without the flag the note stays unlabeled", () => {
+    history.replaceState(null, "", "/contact?from=Portraits");
+    render(<Contact />);
+    expect(type()).toBe("other");
+    history.replaceState(null, "", "/");
+  });
+});
+
 describe("CommissionForm", () => {
   it("starts on the Project step", () => {
     render(<CommissionForm />);
