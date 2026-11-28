@@ -837,3 +837,50 @@ html[data-ds] .v3 .lg-toc a {
     color: var(--mute);
   }
 }
+
+/* ── R6 and R7, the old scales on the new tokens ──────────────────────────
+   The older duration names take the clock's values, so every rule that reads them moves with it:
+   90 to 120, 250 to 300, 420 to 500, and the motion-plan six (100, 150, 250, 400, 600, 1000) to
+   120, 200, 300, 500, 700, 1200. 200, 300, 500 and 700 were on the clock already. */
+html[data-ds] {
+  --dur-2xs: var(--ds-press);
+  --dur-sm: var(--ds-small);
+  --dur-lg: var(--ds-page);
+  --dur-3xl: var(--ds-show);
+  --dur-press: var(--ds-press);
+  --dur-hover: var(--ds-hover);
+  --dur-small: var(--ds-small);
+  --dur-page: var(--ds-page);
+  --dur-photo: var(--ds-photo);
+  --dur-show: var(--ds-show);
+  --text-display: var(--ds-t-page);
+  --text-label: var(--ds-t-label);
+  --text-label--letter-spacing: var(--ds-track-label);
+}
+/* Standing decisions keep their timing: the page change and the project open (view transitions), the
+   booking steps, the header, and the footer that comes in with the splash. */
+html[data-ds]::view-transition,
+html[data-ds] .v3 #p-flow,
+html[data-ds] .v3 .site-hdr,
+html[data-ds] body > footer {
+  --dur-2xs: 90ms;
+  --dur-sm: 250ms;
+  --dur-lg: 420ms;
+  --dur-press: 100ms;
+  --dur-hover: 150ms;
+  --dur-small: 250ms;
+  --dur-page: 400ms;
+  --dur-photo: 600ms;
+  --dur-show: 1000ms;
+}
+/* Tracking has three values: -0.05em on big titles, -0.04em on row titles, 0.14em on labels. The
+   wordmark, the home cover and the booking card keep theirs (standing decisions). */
+html[data-ds]:root .v3 :is(.door h3, .reach-out b, .reach-call :is(h2, h3), .pj-ask h2, .cv-meta h2, #p-campus .s4-row h2, .nf-num, .v4f-row > span) {
+  letter-spacing: var(--ds-track-title);
+}
+html[data-ds]:root .v3 :is(.row .t, .clients b, .svc li, .ab-steps b, .fig b, .kind b, .sv-row li b, .sv-row summary, .nf-list b, .lg-clause h3) {
+  letter-spacing: var(--ds-track-row);
+}
+html[data-ds]:root .v3 :is(#p-bts .label, .pj-bts .label, .strip .idx small) {
+  letter-spacing: var(--ds-track-label);
+}
