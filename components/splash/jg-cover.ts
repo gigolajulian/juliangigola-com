@@ -122,9 +122,15 @@ export function reveal(cover: HTMLElement) {
   const unhold = () => delete document.documentElement.dataset.coverHold; // the page under shows again (splash.css)
   cover.style.pointerEvents = "none";
   const gr = cover.querySelector<HTMLElement>(".gr");
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !gr || !gr.animate) {
+  if (!gr || !gr.animate) {
     unhold();
     return cover.remove();
+  }
+  // motion turned down: the same cover, no lift, settle or ramp; it leaves with a plain fade
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    unhold();
+    cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "linear", fill: "forwards" }).onfinish = () => cover.remove();
+    return;
   }
   const OUT = "cubic-bezier(.4,0,.2,1)";
   const fade = (sel: string, ms: number, lift = false) =>
