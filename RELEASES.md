@@ -8,7 +8,7 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## 3.0.441
 
-In the large photo view, the frame count and Close stay clear of the header in Safari.
+The home cover opens with a new exposure effect in place of the zoom and cutout. In the large photo view, the frame count and Close stay clear of the header in Safari.
 
 ## 3.0.440
 
