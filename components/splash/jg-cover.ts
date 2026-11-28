@@ -20,7 +20,9 @@ const MARKUP =
   `<div class="gr" style="position:absolute;inset:0;background:var(--bg)"></div>` +
   // 52px tall on a phone, 72px on a laptop; 56px over the calendar (`cover`)
   `<div class="ink" style="position:absolute;left:50%;height:clamp(52px,5vw,72px);aspect-ratio:2500/1530;translate:-50% -50%;color:var(--ink);animation:jg-in .7s ease both">` +
-  `<svg viewBox="0 -1510 2500 1530" width="100%" height="100%" style="display:block;fill:currentColor"><path d="${MONO}"/></svg></div>` +
+    // an <img>, not inline SVG: Safari shows a new page only once it holds an image or 200 characters (or at load),
+  // and the cover has 11 characters; the src is drawn in the ink's colour as it goes up (`place`)
+  `<img alt="" data-d="${MONO}" style="display:block;width:100%;height:100%"></div>` +
   `<div class="cap" style="position:absolute;left:clamp(18px,2.2vw,32px);font:11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);white-space:nowrap;animation:jg-in .7s .15s ease both"></div>` +
   `<div class="ln" style="position:absolute;left:0;right:0;height:2px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden">` +
   `<u style="display:block;height:100%;background:var(--ink);transform-origin:0 0;transform:scaleX(0)"></u></div>`;
@@ -31,6 +33,11 @@ const MARKUP =
    page's name from its title ("DARK MATTER | Julian Gigola"). Sent to the
    page as source (`toString`), so it touches nothing but globals. */
 function place(d: HTMLElement) {
+  const m = d.querySelector(".ink img") as HTMLImageElement;
+  if (!m.src) {
+    const ink = getComputedStyle(m).color;
+    m.src = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -1510 2500 1530" width="2500" height="1530"><path fill="${ink}" d="${m.dataset.d}"/></svg>`);
+  }
   const h = d.dataset.box === undefined ? innerHeight : d.clientHeight;
   (d.querySelector(".ink") as HTMLElement).style.top = `${h / 2}px`;
   (d.querySelector(".ln") as HTMLElement).style.top = `${h - 2}px`;
