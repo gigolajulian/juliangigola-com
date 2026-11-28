@@ -17,9 +17,19 @@ export const FIRST_PAINT_CSS =
   `${WAIT}[data-theme=light]{--bg:oklch(0.945 0.003 250);--ink:oklch(0.185 0.003 70)}` +
   `${WAIT} body{display:none}`;
 
-// `?fp=0` serves the page as Next wrote it, to compare
+/* Only where the cover is likely to show, by the rules in `layout.tsx` (its head script decides for sure): a first
+   arrival on an inner page. Elsewhere the page would sit hidden on the ground for as long as the blocking sheets
+   took anyway, but its scripts would load alongside them, so the page would show later (QA preview,
+   throttled: first paint 2.2s became 4.0s without the cover). `?fp=0` serves the page as Next wrote it, to compare. */
+export function getsCover(req: Request): boolean {
+  const u = new URL(req.url);
+  if (/[?&](fp|intro)=0/.test(u.search) || /^\/($|book|admin|proof|delivery|contract)/.test(u.pathname) || /^(admin|leads)\./.test(u.hostname)) return false;
+  // a link from another site, a typed address or a new tab; a page reached inside the site is a client navigation anyway
+  return /[?&]intro=1/.test(u.search) || req.headers.get("sec-fetch-site") !== "same-origin";
+}
+
 export function firstPaint(req: Request, res: Response): Response {
-  if (!res.headers.get("content-type")?.startsWith("text/html") || /[?&]fp=0/.test(req.url)) return res;
+  if (!res.headers.get("content-type")?.startsWith("text/html") || !getsCover(req)) return res;
   return new HTMLRewriter()
     .on("head", { element: (e) => void e.prepend(`<style>${FIRST_PAINT_CSS}</style>`, { html: true }) })
     .on("link[rel=stylesheet][data-precedence]", {
