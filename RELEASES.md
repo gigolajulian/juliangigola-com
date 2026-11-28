@@ -6,9 +6,13 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## 3.0.442
+
+With motion turned down, the cover still shows and simply fades out.
+
 ## 3.0.441
 
-The home cover opens with a new exposure effect in place of the zoom and cutout. In the large photo view, the frame count and Close stay clear of the header in Safari.
+The cover on project pages opens with a new exposure effect in place of the zoom and cutout. In the large photo view, the frame count and Close stay clear of the header in Safari.
 
 ## 3.0.440
 
