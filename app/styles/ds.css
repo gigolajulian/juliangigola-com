@@ -722,7 +722,7 @@ html[data-ds] .v3 #p-work > .pg-head {
 html[data-ds] .v3 #p-inquire .reach {
   padding-top: var(--ds-rhythm);
 }
-html[data-ds] .v3 #p-inquire .reach-fields > .lbl {
+html[data-ds] .v3 #p-inquire .reach-fields > span.lbl {
   display: none;
 }
 html[data-ds] .v3 #p-inquire .reach-fields h2 {
@@ -883,4 +883,28 @@ html[data-ds]:root .v3 :is(.row .t, .clients b, .svc li, .ab-steps b, .fig b, .k
 }
 html[data-ds]:root .v3 :is(#p-bts .label, .pj-bts .label, .strip .idx small) {
   letter-spacing: var(--ds-track-label);
+}
+
+/* ── S2, Inquire carries the session ──────────────────────────────────────
+   On a service page the second action is Inquire, which opens the contact form already labeled. */
+.v3 .ds-inq {
+  display: none;
+}
+html[data-ds] .v3 .sv-top .ctas .ds-inq {
+  display: inline-flex;
+}
+html[data-ds] .v3 .sv-top .ctas a[href="#work"] {
+  display: none;
+}
+html[data-ds] .v3 .ds-from {
+  padding: 0;
+  margin-bottom: 8px;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* The large view flying home: its bar and arrows step out first. */
+html[data-ds] .fv[data-out] > :not(.fv-track) {
+  opacity: 0;
+  transition: opacity var(--ds-press) var(--ds-out);
 }

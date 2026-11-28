@@ -73,6 +73,10 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
               <Link className="btn" href="#work">
                 See the work
               </Link>
+              {/* ds, S2: Inquire carries the session to the contact form. */}
+              <Link className="btn ds-inq" href={`/contact?from=${encodeURIComponent(page.name)}`}>
+                Inquire
+              </Link>
             </div>
             {s ? <DsNextOpen slug={s.slug} /> : null}
           </header>

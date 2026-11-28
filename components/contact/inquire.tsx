@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ReferencePicks } from "@/components/reference-picks";
 import { DsEye, DsMeta } from "@/components/site/ds-head";
+import { useDs } from "@/lib/flags/ds";
 import { PageFoot } from "@/components/site/foot";
 import { CallDialog } from "@/components/booking/book";
 import { Duo } from "@/components/site/duo";
@@ -16,8 +17,21 @@ import { CALL_CARD, DOORS } from "@/lib/photos";
    honeypot and visit context; `?sim=sent` (dev only) shows Sent without
    sending, as `?sim` does on the deposit. */
 
-function Note() {
+/* ds, S2: a service page's Inquire names its session (`?from=Portraits`), so the note arrives labeled. */
+function useFrom() {
+  const ds = useDs();
+  const [from, setFrom] = React.useState("");
+  React.useEffect(() => {
+    const f = new URLSearchParams(location.search).get("from") ?? "";
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration, the page is static
+    if (/^[A-Za-z &]{1,40}$/.test(f)) setFrom(f);
+  }, []);
+  return ds ? from : "";
+}
+
+function Note({ from = "" }: { from?: string }) {
   const { state, pending, sent, st, send } = useEnquiry();
+  const [about, setAbout] = React.useState(true); // the session chip can be turned off
   const [v, setV] = React.useState({ name: "", email: "", message: "" });
   const [err, setErr] = React.useState<Record<string, string>>({});
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV({ ...v, [k]: e.target.value });
@@ -59,8 +73,18 @@ function Note() {
         send(form);
       }}
     >
-      <Hidden type="other" />
+      <Hidden type={from && about ? "session" : "other"} detail={from && about ? from : undefined} />
       <div className="reach-fields" hidden={sent}>
+        {from ? (
+          <div className="chips lbl ds-from" role="group" aria-label="What it is about">
+            <button type="button" aria-pressed={about} onClick={() => setAbout(true)}>
+              {from}
+            </button>
+            <button type="button" aria-pressed={!about} onClick={() => setAbout(false)}>
+              Other
+            </button>
+          </div>
+        ) : null}
         <span className="lbl mute">Write to me</span>
         <h2>Start a project</h2>
         <p className="mute">A few lines is enough. Dates and a reference help.</p>
@@ -133,18 +157,19 @@ function Note() {
 }
 
 export function Contact() {
+  const from = useFrom();
   return (
     <div className="v3 contents">
       <section className="v3page" id="p-inquire">
         <div className="pg-head">
-          <DsEye path="Contact" />
+          <DsEye path={from ? `Contact · from ${from}` : "Contact"} />
           <h1 className="pg-t">Get in touch</h1>
           <DsMeta>
             <span>Write to me, or book a call</span>
           </DsMeta>
         </div>
         <div className="reach">
-          <Note />
+          <Note from={from} />
           <div className="reach-call">
             <Duo dark={CALL_CARD.d} light={CALL_CARD.l} alt="" sizes="(max-width: 800px) 100vw, 40vw" />
             <div className="rc-in">
