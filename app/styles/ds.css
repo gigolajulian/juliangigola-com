@@ -386,6 +386,7 @@ html[data-ds] .mt .ds-gal-tk {
   position: absolute;
   /* under the site header, which lies over the top of the screen */
   inset: calc(60px + var(--gg) / 2) var(--gg) auto;
+  z-index: 2;
   display: flex;
   gap: 6px;
   pointer-events: none;
@@ -411,6 +412,33 @@ html[data-ds] .mt .ds-gal-cap {
 }
 html[data-ds] .mt .ds-gal-cap a {
   pointer-events: auto;
+}
+
+/* Over the gallery the site header sits clear on the photo in both themes: no ground, no blur, no line, light ink.
+   A scrim at the top of the photo keeps the wordmark, the links and the ticks readable. The open menu keeps its ground. */
+html[data-ds] .mt .ds-gal::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 160px;
+  background: linear-gradient(rgb(10 10 9 / 0.55), transparent);
+  pointer-events: none;
+}
+html[data-ds][data-ds-over] .v3 .site-hdr.site-hdr.site-hdr:not(.menu-on) {
+  --nav-ink: rgb(var(--on-photo)) !important;
+  --ink: rgb(var(--on-photo)) !important;
+  --mute: rgb(var(--on-photo) / 0.7) !important;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-bottom-color: transparent !important;
+  animation: none !important;
+  color: var(--ink);
+}
+
+html[data-ds][data-ds-over] .v3 .site-hdr.site-hdr.site-hdr:not(.menu-on) :is(.site-wm, .links a, .tbtn, .menu-btn) {
+  color: rgb(var(--on-photo)) !important;
 }
 
 /* Touch has no hover to hold the gallery, so it gets a quiet Pause under the ticks (44px target). */
