@@ -429,12 +429,13 @@ html[data-ds][data-ds-over] .v3 .site-hdr.site-hdr.site-hdr:not(.menu-on) {
   --nav-ink: rgb(var(--on-photo)) !important;
   --ink: rgb(var(--on-photo)) !important;
   --mute: rgb(var(--on-photo) / 0.7) !important;
-  background: transparent !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  border-bottom-color: transparent !important;
-  animation: none !important;
+  /* the ground leaves on the header's own out keyframes (navfx.css), on the clock: no cut */
+  animation: navfx-out var(--ds-small) var(--ds-out) both !important;
   color: var(--ink);
+}
+/* the wordmark's ink crosses with the links' (it had no colour transition of its own on the home) */
+html[data-ds]:has(.ds-gal) .v3 .site-hdr.site-hdr.site-hdr .site-wm {
+  transition-property: opacity, color;
 }
 
 html[data-ds][data-ds-over] .v3 .site-hdr.site-hdr.site-hdr:not(.menu-on) :is(.site-wm, .links a, .tbtn, .menu-btn) {
@@ -966,4 +967,82 @@ html[data-ds] .fv[data-out] > :not(.fv-track) {
 /* Book: the rail's labels sit closer to its line, clear of the title. */
 html[data-ds] .v3 .pk > .rail li {
   padding-top: 5px;
+}
+
+/* ── Entrances ────────────────────────────────────────────────────────────
+   Standing check: every component that appears has a defined enter from the clock and the out curve, takes
+   no space it did not hold, and cuts under reduced motion. Measured with tools/enter.mjs. */
+@keyframes ds-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* Pieces drawn both ways so the server's page is already right (no swap after hydration). */
+.v3 .ds-ir {
+  display: none;
+}
+.v3 .ds-off {
+  display: contents;
+}
+html[data-ds] .v3 .ds-off {
+  display: none;
+}
+/* Motion: one h1 for both; without the flag the head takes no box and the title is for screen readers. */
+html:not([data-ds]) .v3 #p-video > .pg-head {
+  display: contents;
+}
+html:not([data-ds]) .v3 #p-video > .pg-head h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html[data-ds] .v3 .mo-row .mo-row-mk {
+  display: none;
+}
+/* S1: the line's space is held before the day arrives. */
+.v3 .ds-next {
+  display: none;
+}
+html[data-ds] .v3 .ds-next {
+  display: block;
+  min-height: 1lh;
+}
+/* Sent: the form's height is held (inquire.tsx), so nothing under it jumps. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-ds] .v3 .ds-next > span,
+  html[data-ds] .v3 .reach-out:not([hidden]) {
+    animation: ds-rise var(--ds-small) var(--ds-out) both;
+  }
+  /* the phone's project bar comes up from the edge it leaves by */
+  html[data-ds] .v3 .ds-bar {
+    @starting-style {
+      translate: 0 100%;
+    }
+  }
+  /* the large view's bar and arrows come in with the photo's flight */
+  html[data-ds] .fv[open]:not([data-out]) > :not(.fv-track) {
+    animation: ds-fade var(--ds-small) var(--ds-out) backwards;
+  }
+  /* the call sheet rises in; its first frame (before the times lay out) is not seen */
+  html[data-ds] .v3 .calldlg[open] {
+    animation: ds-rise var(--ds-small) var(--ds-out) backwards;
+  }
+  html[data-ds] .v3 .calldlg[open]::backdrop {
+    animation: ds-fade var(--ds-small) var(--ds-out) backwards;
+  }
+  /* credits: the folded rows open their height, so the photo under them is not pushed in one frame.
+     Browsers without `interpolate-size` open at once. */
+  html[data-ds] .v3 .ds-cr {
+    interpolate-size: allow-keywords;
+  }
+  html[data-ds] .v3 .ds-cr.op :is(dt, dd):nth-of-type(n + 4):nth-last-of-type(n + 3) {
+    overflow: clip;
+    transition: block-size var(--ds-small) var(--ds-out);
+    @starting-style {
+      block-size: 0;
+    }
+  }
 }

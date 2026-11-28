@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { IndexRow } from "@/components/site/index-row";
-import { useDs } from "@/lib/flags/ds";
 import { DsEye, DsMeta } from "@/components/site/ds-head";
 import { pad } from "@/lib/utils";
 
@@ -49,7 +48,6 @@ export function LegalColumn({
   children: React.ReactNode;
 }) {
   const inPage = React.useContext(InPage);
-  const ds = useDs();
   const clauses = React.Children.toArray(children)
     .filter((c): c is React.ReactElement<{ title: string; children: React.ReactNode }> => React.isValidElement(c))
     .map((c, i) => ({ id: `${id}-${anchor(c.props.title)}`, n: i + 1, title: c.props.title, body: c.props.children }));
@@ -65,14 +63,11 @@ export function LegalColumn({
           {clauses.map((c) => (
             <li key={c.id}>
               <a href={`#${c.id}`}>
-                {ds ? (
-                  <IndexRow n={c.n} title={c.title} right="§" />
-                ) : (
-                  <>
-                    <span className="mute">{pad(c.n)}</span>
-                    {c.title}
-                  </>
-                )}
+                <IndexRow n={c.n} title={c.title} right="§" />
+                <span className="ds-off">
+                  <span className="mute">{pad(c.n)}</span>
+                  {c.title}
+                </span>
               </a>
             </li>
           ))}

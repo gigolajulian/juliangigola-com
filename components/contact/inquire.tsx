@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ReferencePicks } from "@/components/reference-picks";
 import { DsEye, DsMeta } from "@/components/site/ds-head";
-import { useDs } from "@/lib/flags/ds";
+import { dsOn, useDs } from "@/lib/flags/ds";
 import { PageFoot } from "@/components/site/foot";
 import { CallDialog } from "@/components/booking/book";
 import { Duo } from "@/components/site/duo";
@@ -65,6 +65,8 @@ function Note({ from = "" }: { from?: string }) {
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
+        // ds: Sent takes the form's place at the form's height, so the page under it does not jump
+        if (dsOn()) e.currentTarget.style.minHeight = `${e.currentTarget.offsetHeight}px`;
         const bad = checkYou(v.name, v.email);
         if (!v.message.trim()) bad.message = NEED_MSG;
         setErr(bad);

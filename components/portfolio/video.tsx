@@ -417,21 +417,19 @@ function Desk({ films, onPlay }: { films: Video[]; onPlay: (v: Video) => void })
 
 function Row({ v, i, onOpen, bare = false }: { v: Video; i: number; onOpen: (v: Video) => void; bare?: boolean }) {
   const poster = posterFor(v);
-  const ds = useDs();
   return (
     <button type="button" className="mo-row" onClick={() => onOpen(v)} aria-label={`Open ${v.title}`}>
       <span className="mo-frame">
         {poster ? <Image src={poster} alt="" fill sizes="100vw" priority={i === 0} style={{ objectFit: "cover" }} /> : null}
       </span>
-      {ds ? (
-        <IndexRow n={i + 1} title={v.title} right={subOf(v).split(" · ").pop()} />
-      ) : (
+      <IndexRow n={i + 1} title={v.title} right={subOf(v).split(" · ").pop()} />
+      <span className="ds-off">
         <span className="mo-row-cap">
           <span className="lbl mute">{bare ? subOf(v).split(" · ")[0] : subOf(v)}</span>
           <b>{v.title}</b>
         </span>
-      )}
-      {v.client && !ds ? (
+      </span>
+      {v.client ? (
         <span className="mo-row-mk">
           <Mark slug={markOf(v.client)} name={v.client} h={20} even />
         </span>
@@ -566,7 +564,6 @@ function Stack({ films }: { films: Video[] }) {
 export function VideoIndex({ videos }: { videos: Video[] }) {
   const sorted = React.useMemo(() => [...videos].sort((a, b) => rank(a) - rank(b)), [videos]);
   const all = React.useMemo(() => [reel, ...sorted], [sorted]);
-  const ds = useDs();
   const [playing, setPlaying] = React.useState<Video | null>(null);
   const close = React.useCallback(() => setPlaying(null), []);
   /* A client logo links here as #<client slug>: open on that client's film. */
@@ -580,17 +577,16 @@ export function VideoIndex({ videos }: { videos: Video[] }) {
     <div className="v3 contents">
       <section className="v3page" id="p-video">
         {/* One h1 for both layouts; their visible copies of the line are aria-hidden. */}
-        {ds ? (
-          <div className="pg-head">
-            <DsEye path="Portfolio · Motion" right={`${pad(all.length)} films`} />
-            <h1 className="pg-t">Motion</h1>
-            <DsMeta>
-              <span>01 {all[0].title}</span>
-            </DsMeta>
-          </div>
-        ) : (
-          <h1 className="sr-only">Motion · {pad(all.length)} films</h1>
-        )}
+        {/* ds: drawn both ways (ds.css gates it), so the head is in the server's page and nothing moves after hydration. */}
+        <div className="pg-head">
+          <DsEye path="Portfolio · Motion" right={`${pad(all.length)} films`} />
+          <h1 className="pg-t">
+            Motion<span className="sr-only"> · {pad(all.length)} films</span>
+          </h1>
+          <DsMeta>
+            <span>01 {all[0].title}</span>
+          </DsMeta>
+        </div>
         <Desk films={all} onPlay={setPlaying} />
         <Stack films={all} />
         <PageFoot />
