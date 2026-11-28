@@ -59,7 +59,7 @@ export const HERO_KEYS_DARK = [
   "paranoia/03",
   "celestis/03",
   "valgur/01",
-  "vigil/01",
+  "vigil/05",
   "nyx/06",
   "aera-wraith/01",
   "vendetta/12",
