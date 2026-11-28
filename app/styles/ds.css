@@ -920,7 +920,7 @@ html[data-ds]:root .v3 :is(#p-bts .label, .pj-bts .label, .strip .idx small) {
 html[data-ds] .v3 .sv-top .ctas .ds-inq {
   display: inline-flex;
 }
-html[data-ds] .v3 .sv-top .ctas a[href="#work"] {
+html[data-ds] .v3 .sv-top .ctas:has(.ds-inq) a[href="#work"] {
   display: none;
 }
 html[data-ds] .v3 .ds-from {

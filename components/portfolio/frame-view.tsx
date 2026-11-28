@@ -226,8 +226,10 @@ export function FrameView({
     if (!open || !d) return;
     // the last flight's end state goes before the viewer shows again
     out.current = false;
-    delete d.dataset.out;
-    d.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+    if (dsOn()) {
+      delete d.dataset.out;
+      d.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+    }
     /* The stage goes up with its photo, not before it: the arrows and Close were on an empty black screen for a few
        frames. It waits for the photo to decode, 400ms at most, so a slow photo still gets an answer to the click. */
     let live = true;
