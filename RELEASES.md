@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## 3.0.440
+
+Smoother motion across the site: the portfolio answers a click sooner, booking steps, the lightbox and Back cross over cleanly, and the phone menu, film stills and splash no longer flash. Reduced motion is respected on the home wall.
+
 ## 3.0.439
 
 In Safari the film titles in the home Motion list stay on one line, and the marks on cover art read on light covers.
