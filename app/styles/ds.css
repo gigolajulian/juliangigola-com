@@ -884,10 +884,11 @@ html[data-ds] {
   --text-label--letter-spacing: var(--ds-track-label);
 }
 /* Standing decisions keep their timing: the page change and the project open (view transitions), the
-   booking steps, the header, and the footer that comes in with the splash. */
+   booking flow wherever it sits (its page, a service page, a dialog), the portfolio's drift wall, the header,
+   and the footer that comes in with the splash. */
 html[data-ds]::view-transition,
-html[data-ds] .v3 #p-flow,
-html[data-ds] .v3 .site-hdr,
+html[data-ds] .v3 :is(#p-flow, .flow, .sv-book, .site-hdr),
+html[data-ds] :is(.ed-btn, .drift-wall, dialog),
 html[data-ds] body > footer {
   --dur-2xs: 90ms;
   --dur-sm: 250ms;
