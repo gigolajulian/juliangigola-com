@@ -130,7 +130,7 @@ function flight(d: HTMLDialogElement) {
   const r = from.naturalWidth / from.naturalHeight || a.width / a.height;
   const w = Math.min(b.width, b.height * r);
   const scale = Math.max(a.width / w, a.height / (w / r));
-  return { ph, move: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${scale})` };
+  return { ph, from, move: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${scale})` };
 }
 function fly(d: HTMLDialogElement, back: boolean, done?: () => void) {
   const f = flight(d);
@@ -139,6 +139,8 @@ function fly(d: HTMLDialogElement, back: boolean, done?: () => void) {
   // the same curve both ways: each trip starts fast and settles
   const run = <T,>(a: T, b: T) => (back ? [b, a] : [a, b]);
   if (back) d.dataset.out = "";
+  // the cell's photo holds the box until the full one has loaded: no black, and the grow shows on a cold open
+  else f.ph.style.background = `url("${f.from.currentSrc || f.from.src}") center / contain no-repeat`;
   d.animate(run({ backgroundColor: "transparent" }, { backgroundColor: "#000" }), o);
   d.animate(run({ opacity: 0 }, { opacity: 1 }), { ...o, pseudoElement: "::backdrop" });
   const end = () => done?.();
