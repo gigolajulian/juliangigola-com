@@ -8,7 +8,7 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## 3.0.442
 
-With motion turned down, the cover still shows and simply fades out.
+With motion turned down, the cover still shows and simply fades out. The marks on cover art read on light covers on phones while the cover loads.
 
 ## 3.0.441
 
