@@ -70,30 +70,6 @@ const radial = (from: HTMLElement, apply: () => void) => {
   t.finished.finally(() => delete root.dataset.themefx);
 };
 
-/* ?uadbg=1, a readout for device checks (remove before ship): what this device reports, how many times the page
-   has loaded this visit, and which branch the last theme change took. Mid screen, so it is not an edge layer Safari tints from. */
-const PHONE = "(max-width: 700px) and (pointer: coarse)";
-let counted = false;
-const uadbg = (branch?: string) => {
-  if (!/[?&]uadbg=1/.test(location.search)) return;
-  if (!counted) sessionSet("uadbg-n", String(Number(sessionGet("uadbg-n") ?? 0) + 1));
-  counted = true;
-  if (branch) sessionSet("uadbg", `${branch} at ${new Date().toTimeString().slice(0, 8)}`);
-  let box = document.getElementById("uadbg");
-  if (!box) {
-    box = Object.assign(document.createElement("pre"), { id: "uadbg" });
-    box.style.cssText =
-      "position:fixed;left:8px;top:40%;z-index:99999;max-width:92vw;margin:0;padding:8px;background:#000;color:#0f0;font:11px/1.4 monospace;white-space:pre-wrap;text-transform:none;pointer-events:none";
-    document.body.append(box);
-  }
-  box.textContent = [
-    `ua ${navigator.userAgent}`,
-    `touch ${navigator.maxTouchPoints} screen ${screen.width}x${screen.height} inner ${innerWidth}x${innerHeight}`,
-    `mq phone ${matchMedia(PHONE).matches} coarse ${matchMedia("(pointer: coarse)").matches} ds ${dsOn()} theme ${read()} stored ${sessionGet(KEY)}`,
-    `loads ${sessionGet("uadbg-n")} last change: ${sessionGet("uadbg") ?? "none"}`,
-  ].join(String.fromCharCode(10));
-};
-
 function ThemeButton() {
   const [theme, setTheme] = React.useState<Theme | null>(null);
   const [spun, setSpun] = React.useState(false);
@@ -104,8 +80,7 @@ function ThemeButton() {
     /* Follows the system until the toggle is pressed (a choice lasts the visit). */
     const chosen = sessionGet(KEY);
     const mq = matchMedia("(prefers-color-scheme: light)");
-    const follow = () => (set(mq.matches ? "light" : "dark"), uadbg("system scheme change (no reload on any device)"));
-    uadbg();
+    const follow = () => set(mq.matches ? "light" : "dark");
     if (chosen !== "light" && chosen !== "dark") mq.addEventListener("change", follow);
     return () => {
       watch.disconnect();
@@ -116,19 +91,14 @@ function ThemeButton() {
   React.useEffect(() => paint(read()), [here]);
   const flip = (e: React.MouseEvent<HTMLButtonElement>) => {
     const next: Theme = read() === "light" ? "dark" : "light";
-    const phone = matchMedia(PHONE).matches;
+    const phone = matchMedia("(max-width: 700px) and (pointer: coarse)").matches;
     const ds = dsOn();
     /* iPhone Safari keeps the old colour in the bars above and below the
        page until it loads again (Julian): reload, and the head script
        paints the chosen theme from the first frame. Touch screens up to 700px wide, as before; with ds also any
-       iPhone at any width (the Duo unfolded showed the same bars). Safari 26 tints its bars from the page ground,
+       iPhone wider than that (turned on its side). Safari 26 tints its bars from the page ground,
        sampled when it likes, and nothing done from the page made it sample again (three tries, real devices). */
-    const ua = navigator.userAgent;
-    // an iPhone that asks for the desktop site calls itself a Mac (the Duo unfolded): a touch Mac with a phone-size screen
-    const iphone =
-      /iPhone/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 700);
-    const reload = phone || (ds && iphone);
-    uadbg(`button: ${reload ? `reload (phone ${phone}, iphone ${iphone})` : radialOn() ? "radial" : ds ? "fade" : "cut"}`);
+    const reload = phone || (ds && /iPhone/.test(navigator.userAgent));
     if (!reload && radialOn()) radial(e.currentTarget, () => set(next));
     else {
       /* ds: the page fades to the other theme in 300ms (ds.css `data-ds-fade`: colors only, no view transition,
