@@ -44,6 +44,26 @@ export function HomeGallery({ frames }: { frames: HomeGalFrame[] }) {
     return () => (clearInterval(id), io.disconnect());
   }, [n]);
 
+  /* While the gallery lies under the site header, the header sits clear on the photo (ds.css, `data-ds-over`). */
+  React.useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const html = document.documentElement;
+    const hdr = () => document.querySelector(".site-hdr")?.getBoundingClientRect().bottom ?? 60;
+    const check = () => {
+      const r = el.getBoundingClientRect();
+      html.toggleAttribute("data-ds-over", r.top < hdr() && r.bottom > hdr());
+    };
+    check();
+    addEventListener("scroll", check, { passive: true, capture: true });
+    addEventListener("resize", check);
+    return () => (
+      removeEventListener("scroll", check, { capture: true }),
+      removeEventListener("resize", check),
+      html.removeAttribute("data-ds-over")
+    );
+  }, []);
+
   if (!n) return null;
   const f = frames[at];
   return (
