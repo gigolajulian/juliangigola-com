@@ -702,6 +702,9 @@ function paint(b: Bar) {
 /* Words and buttons under the bar. An observer on the band at the top of the window names the few that are in
    it; only those are measured, and each gets a mask cut along a line just under the bar. It follows anything
    that moves, by scroll or by transform (the v4 hero), and nothing outside the band carries a mask. */
+/** A modal dialog is drawn over the header, never under it: its words take no cut. The large view's count and
+    Close sit in the band under the bar and were masked away in Chrome and Safari. */
+export const underBar = (el: Element) => !el.closest("dialog");
 const EDGE = 20,
   SOFT = 28; // the line sits this far under the bar; the fade is this deep above it
 function underBarMasks(bar: HTMLElement) {
@@ -760,13 +763,13 @@ function underBarMasks(bar: HTMLElement) {
     const walk = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
     for (let t = walk.nextNode(); t; t = walk.nextNode()) {
       const el = t.parentElement;
-      if (el && !watched.has(el) && t.nodeValue?.trim()) {
+      if (el && !watched.has(el) && t.nodeValue?.trim() && underBar(el)) {
         watched.add(el);
         io.observe(el);
       }
     }
     for (const el of main.querySelectorAll("button,input,select,textarea"))
-      if (!watched.has(el)) {
+      if (!watched.has(el) && underBar(el)) {
         watched.add(el);
         io.observe(el);
       }
