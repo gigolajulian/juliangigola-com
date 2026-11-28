@@ -92,8 +92,7 @@ describe("jg-cover", () => {
       getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(Math.max(0, w * h * 4) || 4) }),
     } as never);
 
-  it("puts the J and G cover over the whole screen once, and fades it after 10 seconds", () => {
-    ctx();
+  it("puts the monogram cover over the whole screen once, and fades it after 10 seconds", () => {
     vi.useFakeTimers();
     mountCover();
     mountCover();
@@ -102,8 +101,8 @@ describe("jg-cover", () => {
     const d = covers[0] as HTMLElement;
     expect(d.getAttribute("aria-hidden")).toBe("true");
     expect(d.style.position).toBe("fixed");
-    expect([...d.querySelectorAll(".ink text")].map((t) => t.textContent)).toEqual(["J", "G"]);
-    expect(d.dataset.ox).toBeDefined();
+    expect(d.querySelector(".ink svg path")).not.toBeNull();
+    expect(d.querySelector(".ln u")).not.toBeNull();
     vi.advanceTimersByTime(10000);
     expect(d.style.opacity).toBe("0");
     vi.advanceTimersByTime(400);
