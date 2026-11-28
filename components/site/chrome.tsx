@@ -9,6 +9,7 @@ import { scrollTop } from "./smooth-scroll";
 import { useNavInk } from "./nav-ink";
 import { noSubscribe } from "@/lib/utils";
 import { sessionGet, sessionSet } from "@/lib/storage";
+import { dsOn } from "@/lib/flags/ds";
 
 /* JG V3 chrome: the glass header, the phone menu, the theme
    toggle and the footer line. Every route uses it, /admin included. */
@@ -46,7 +47,11 @@ let turns = 0;
 /* ?themefx (opt-in, lasts the visit): the new theme grows as a circle from the toggle's divider line. */
 const radialOn = () => {
   if (new URLSearchParams(location.search).has("themefx")) sessionSet("themefx", "1");
-  return sessionGet("themefx") === "1" && typeof document.startViewTransition === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return (
+    sessionGet("themefx") === "1" &&
+    typeof document.startViewTransition === "function" &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
 };
 const radial = (from: HTMLElement, apply: () => void) => {
   const b = from.getBoundingClientRect();
@@ -87,13 +92,26 @@ function ThemeButton() {
   const flip = (e: React.MouseEvent<HTMLButtonElement>) => {
     const next: Theme = read() === "light" ? "dark" : "light";
     const phone = matchMedia("(max-width: 700px) and (pointer: coarse)").matches;
-    if (!phone && radialOn()) radial(e.currentTarget, () => set(next));
-    else set(next);
-    sessionSet(KEY, next);
+    const ds = dsOn();
     /* iPhone Safari keeps the old colour in the bars above and below the
        page until it loads again (Julian): reload, and the head script
-       paints the chosen theme from the first frame. */
-    if (phone) return void location.reload();
+       paints the chosen theme from the first frame. Touch screens up to 700px wide, as before; with ds also any
+       iPhone wider than that (turned on its side). Safari 26 tints its bars from the page ground,
+       sampled when it likes, and nothing done from the page made it sample again (three tries, real devices). */
+    const reload = phone || (ds && /iPhone/.test(navigator.userAgent));
+    if (!reload && radialOn()) radial(e.currentTarget, () => set(next));
+    else {
+      /* ds: the page fades to the other theme in 300ms (ds.css `data-ds-fade`: colors only, no view transition,
+         so the page changes keep theirs). Not where the page reloads. */
+      if (ds && !reload) {
+        const root = document.documentElement;
+        root.dataset.dsFade = "";
+        setTimeout(() => delete root.dataset.dsFade, 340);
+      }
+      set(next);
+    }
+    sessionSet(KEY, next);
+    if (reload) return void location.reload();
     turns += 360;
     document.documentElement.style.setProperty("--tb-r", `${turns}deg`);
     setSpun(true);

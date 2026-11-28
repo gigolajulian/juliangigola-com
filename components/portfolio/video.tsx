@@ -2,6 +2,9 @@
 
 import * as React from "react";
 import Image from "next/image";
+import { IndexRow } from "@/components/site/index-row";
+import { DsEye, DsMeta } from "@/components/site/ds-head";
+import { dsOn, useDs } from "@/lib/flags/ds";
 import { PageFoot } from "@/components/site/foot";
 import { Mark } from "@/components/site/duo";
 import {
@@ -123,6 +126,7 @@ function Player({ v, list, onGo, onClose }: { v: Video | null; list: Video[]; on
   const n = v ? list.findIndex((x) => x.id === v.id) : 0;
   const prev = list[n - 1];
   const next = list[n + 1];
+  const k = dsOn() ? 1 : 0; // ds: films count from 01 (R3); read on open, the player is empty until a click
   const ref = React.useRef<HTMLDialogElement>(null);
   const frame = React.useRef<HTMLIFrameElement>(null);
   const [shown, setShown] = React.useState(true);
@@ -271,13 +275,13 @@ function Player({ v, list, onGo, onClose }: { v: Video | null; list: Video[]; on
           {/* Paused (Julian): the outer thirds step to the film before and after. */}
           {paused && prev ? (
             <button type="button" className="pl-step prev" onClick={() => onGo(prev)}>
-              <span className="lbl">← {pad(n - 1)}</span>
+              <span className="lbl">← {pad(n - 1 + k)}</span>
               <b>{prev.title}</b>
             </button>
           ) : null}
           {paused && next ? (
             <button type="button" className="pl-step next" onClick={() => onGo(next)}>
-              <span className="lbl">{pad(n + 1)} →</span>
+              <span className="lbl">{pad(n + 1 + k)} →</span>
               <b>{next.title}</b>
             </button>
           ) : null}
@@ -286,7 +290,7 @@ function Player({ v, list, onGo, onClose }: { v: Video | null; list: Video[]; on
               ← Back
             </button>
             <span>
-              {pad(n)} / {pad(list.length - 1)}
+              {pad(n + k)} / {pad(list.length - 1 + k)}
             </span>
           </div>
           <div className="pl-info">
@@ -347,6 +351,7 @@ function Desk({ films, onPlay }: { films: Video[]; onPlay: (v: Video) => void })
     return () => io.disconnect();
   }, []);
   const v = films[i];
+  const k = useDs() ? 1 : 0; // ds: films count from 01 (R3)
   return (
     <div className="mo-desk">
       <div className="mo-stage">
@@ -365,7 +370,7 @@ function Desk({ films, onPlay }: { films: Video[]; onPlay: (v: Video) => void })
         </p>
         <div className="mo-cap" key={v.id}>
           <span className="lbl">
-            {pad(i)} · {subOf(v)}
+            {pad(i + k)} · {subOf(v)}
           </span>
           <h2>{v.title}</h2>
         </div>
@@ -377,7 +382,7 @@ function Desk({ films, onPlay }: { films: Video[]; onPlay: (v: Video) => void })
                 aria-current={j === i || undefined}
                 onClick={() => steps.current[j]?.scrollIntoView({ behavior: still() ? "auto" : "smooth" })}
               >
-                <span>{pad(j)}</span>
+                <span>{pad(j + k)}</span>
                 {f.title}
               </button>
             </li>
@@ -417,9 +422,12 @@ function Row({ v, i, onOpen, bare = false }: { v: Video; i: number; onOpen: (v: 
       <span className="mo-frame">
         {poster ? <Image src={poster} alt="" fill sizes="100vw" priority={i === 0} style={{ objectFit: "cover" }} /> : null}
       </span>
-      <span className="mo-row-cap">
-        <span className="lbl mute">{bare ? subOf(v).split(" · ")[0] : subOf(v)}</span>
-        <b>{v.title}</b>
+      <IndexRow n={i + 1} title={v.title} right={subOf(v).split(" · ").pop()} />
+      <span className="ds-off">
+        <span className="mo-row-cap">
+          <span className="lbl mute">{bare ? subOf(v).split(" · ")[0] : subOf(v)}</span>
+          <b>{v.title}</b>
+        </span>
       </span>
       {v.client ? (
         <span className="mo-row-mk">
@@ -569,7 +577,16 @@ export function VideoIndex({ videos }: { videos: Video[] }) {
     <div className="v3 contents">
       <section className="v3page" id="p-video">
         {/* One h1 for both layouts; their visible copies of the line are aria-hidden. */}
-        <h1 className="sr-only">Motion · {pad(all.length)} films</h1>
+        {/* ds: drawn both ways (ds.css gates it), so the head is in the server's page and nothing moves after hydration. */}
+        <div className="pg-head">
+          <DsEye path="Portfolio · Motion" right={`${pad(all.length)} films`} />
+          <h1 className="pg-t">
+            Motion<span className="sr-only"> · {pad(all.length)} films</span>
+          </h1>
+          <DsMeta>
+            <span>01 {all[0].title}</span>
+          </DsMeta>
+        </div>
         <Desk films={all} onPlay={setPlaying} />
         <Stack films={all} />
         <PageFoot />

@@ -4,10 +4,12 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ReferencePicks } from "@/components/reference-picks";
+import { DsEye, DsMeta } from "@/components/site/ds-head";
+import { dsOn, useDs } from "@/lib/flags/ds";
 import { PageFoot } from "@/components/site/foot";
 import { CallDialog } from "@/components/booking/book";
 import { Duo } from "@/components/site/duo";
-import { Check, Failed, Field, FlowShell, Hidden, NEED_MSG, checkYou, first, useEnquiry } from "@/components/enquiry/flow";
+import { Check, Failed, Field, FlowShell, Hidden, NEED_MSG, checkYou, first, SendButton, useEnquiry } from "@/components/enquiry/flow";
 import { CALL_CARD, DOORS } from "@/lib/photos";
 
 /* JG V3 Inquire (/inquire and /inquire/form). Both forms post
@@ -15,8 +17,21 @@ import { CALL_CARD, DOORS } from "@/lib/photos";
    honeypot and visit context; `?sim=sent` (dev only) shows Sent without
    sending, as `?sim` does on the deposit. */
 
-function Note() {
-  const { state, pending, sent, send } = useEnquiry();
+/* ds, S2: a service page's Inquire names its session (`?from=Portraits`), so the note arrives labeled. */
+function useFrom() {
+  const ds = useDs();
+  const [from, setFrom] = React.useState("");
+  React.useEffect(() => {
+    const f = new URLSearchParams(location.search).get("from") ?? "";
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration, the page is static
+    if (/^[A-Za-z &]{1,40}$/.test(f)) setFrom(f);
+  }, []);
+  return ds ? from : "";
+}
+
+function Note({ from = "" }: { from?: string }) {
+  const { state, pending, sent, st, send } = useEnquiry();
+  const [about, setAbout] = React.useState(true); // the session chip can be turned off
   const [v, setV] = React.useState({ name: "", email: "", message: "" });
   const [err, setErr] = React.useState<Record<string, string>>({});
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV({ ...v, [k]: e.target.value });
@@ -50,6 +65,8 @@ function Note() {
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
+        // ds: Sent takes the form's place at the form's height, so the page under it does not jump
+        if (dsOn()) e.currentTarget.style.minHeight = `${e.currentTarget.offsetHeight}px`;
         const bad = checkYou(v.name, v.email);
         if (!v.message.trim()) bad.message = NEED_MSG;
         setErr(bad);
@@ -58,8 +75,18 @@ function Note() {
         send(form);
       }}
     >
-      <Hidden type="other" />
+      <Hidden type={from && about ? "session" : "other"} detail={from && about ? from : undefined} />
       <div className="reach-fields" hidden={sent}>
+        {from ? (
+          <div className="chips lbl ds-from" role="group" aria-label="What it is about">
+            <button type="button" aria-pressed={about} onClick={() => setAbout(true)}>
+              {from}
+            </button>
+            <button type="button" aria-pressed={!about} onClick={() => setAbout(false)}>
+              Other
+            </button>
+          </div>
+        ) : null}
         <span className="lbl mute">Write to me</span>
         <h2>Start a project</h2>
         <p className="mute">A few lines is enough. Dates and a reference help.</p>
@@ -114,9 +141,9 @@ function Note() {
         <ReferencePicks resync={state} v3 />
         <Failed state={state} />
         <div className="reach-send">
-          <button className="btn fill" type="submit" disabled={pending}>
+          <SendButton st={st} pending={pending}>
             Send note
-          </button>
+          </SendButton>
         </div>
       </div>
       <div className="reach-out" hidden={!sent} role="status">
@@ -132,14 +159,19 @@ function Note() {
 }
 
 export function Contact() {
+  const from = useFrom();
   return (
     <div className="v3 contents">
       <section className="v3page" id="p-inquire">
         <div className="pg-head">
+          <DsEye path={from ? `Contact · from ${from}` : "Contact"} />
           <h1 className="pg-t">Get in touch</h1>
+          <DsMeta>
+            <span>Write to me, or book a call</span>
+          </DsMeta>
         </div>
         <div className="reach">
-          <Note />
+          <Note from={from} />
           <div className="reach-call">
             <Duo dark={CALL_CARD.d} light={CALL_CARD.l} alt="" sizes="(max-width: 800px) 100vw, 40vw" />
             <div className="rc-in">
@@ -219,7 +251,7 @@ const TYPE: Record<string, string> = {
 
 export function CommissionForm() {
   const router = useRouter();
-  const { state, pending, sent, send } = useEnquiry();
+  const { state, pending, sent, st, send } = useEnquiry();
   const [k, setK] = React.useState(1);
   const [kinds, setKinds] = React.useState<string[]>([]);
   const [pick, setPick] = React.useState({ when: "", budget: "" });
@@ -388,9 +420,9 @@ export function CommissionForm() {
                     Back
                   </button>
                 ) : null}
-                <button type="submit" className="btn fill" disabled={pending}>
+                <SendButton st={st} pending={pending}>
                   {cta}
-                </button>
+                </SendButton>
               </>
             }
             photo={{ d: DOORS.commissions.d, l: DOORS.commissions.d }}

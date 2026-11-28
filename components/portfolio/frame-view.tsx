@@ -6,6 +6,7 @@ import Image from "next/image";
 import { pad } from "@/lib/utils";
 import { launchSpeed, stepSpring, springSettled, frameDt } from "@/lib/motion/spring";
 import { GRID_SIZES } from "@/components/portfolio/work-tiles";
+import { dsOn } from "@/lib/flags/ds";
 
 /** The motion plan's `out` curve for GSAP: power4.out is cubic-bezier(.23, 1, .32, 1). */
 const GSAP_OUT = "power4.out";
@@ -110,6 +111,48 @@ export function FrameTile({ f, first, onOpen }: { f: FrameItem; first?: boolean;
   );
 }
 
+/* ds: the frame grows from its cell on the page to full size (500ms, the project open's curve) and flies back to it
+   on close (380ms). The cell is found by its photo. No cell on screen, or reduced motion: a cut, as today. */
+const FLY = "cubic-bezier(.32,.72,0,1)";
+function flight(d: HTMLDialogElement) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+  const ph = d.querySelector<HTMLElement>('.fv-ph:not([aria-hidden="true"])');
+  const stem = ph?.dataset.src?.replace(/\.\w+$/, "");
+  if (!ph || !stem) return null;
+  const from = [...document.querySelectorAll<HTMLImageElement>("img")].find((im) => {
+    const r = im.getBoundingClientRect();
+    return !d.contains(im) && r.width > 0 && r.bottom > 0 && r.top < innerHeight && decodeURIComponent(im.currentSrc || im.src).includes(stem);
+  });
+  if (!from) return null;
+  const a = from.getBoundingClientRect(),
+    b = ph.getBoundingClientRect();
+  // the photo inside the full-size box, which shows it whole
+  const r = from.naturalWidth / from.naturalHeight || a.width / a.height;
+  const w = Math.min(b.width, b.height * r);
+  const scale = Math.max(a.width / w, a.height / (w / r));
+  return { ph, from, move: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${scale})` };
+}
+function fly(d: HTMLDialogElement, back: boolean, done?: () => void) {
+  const f = flight(d);
+  if (!f) return done?.();
+  const o = { duration: back ? 380 : 500, easing: FLY, fill: back ? "forwards" : "none" } as const;
+  // the same curve both ways: each trip starts fast and settles
+  const run = <T,>(a: T, b: T) => (back ? [b, a] : [a, b]);
+  if (back) d.dataset.out = "";
+  // the cell's photo holds the frame until the full one has loaded: no black, and the grow shows on a cold open.
+  // On the photo itself, inside its padding: the full photo then covers it exactly (on the box it drew a second,
+  // larger copy over the bar in Safari).
+  else {
+    f.ph.style.background = "";
+    const im = f.ph.querySelector<HTMLElement>("img:not(.bk)");
+    if (im) im.style.background = `url("${f.from.currentSrc || f.from.src}") center / contain no-repeat content-box`;
+  }
+  d.animate(run({ backgroundColor: "transparent" }, { backgroundColor: "#000" }), o);
+  d.animate(run({ opacity: 0 }, { opacity: 1 }), { ...o, pseudoElement: "::backdrop" });
+  const end = () => done?.();
+  f.ph.animate(run({ transform: f.move }, { transform: "none" }), o).finished.then(end, end);
+}
+
 /** A gallery's frames full size over the page: arrows step, Escape or Back closes. */
 export function FrameView({
   list,
@@ -175,15 +218,31 @@ export function FrameView({
   const going = React.useRef(0); // the frame the glide in flight is heading to, as a step
   const carry = React.useRef<number | null>(null); // the track's x, read against the new frame
   const open = at !== null;
+  /* ds: Close, Escape, a click beside the frame and Back fly the frame home first. A swipe away leaves as it does today. */
+  const out = React.useRef(false);
+  const leave = React.useCallback(() => {
+    const d = ref.current;
+    if (!dsOn() || !d?.open) return onClose();
+    if (out.current) return;
+    out.current = true;
+    fly(d, true, onClose);
+  }, [onClose]);
   React.useEffect(() => {
     const d = ref.current;
     if (!open || !d) return;
+    // the last flight's end state goes before the viewer shows again
+    out.current = false;
+    if (dsOn()) {
+      delete d.dataset.out;
+      d.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+    }
     /* The stage goes up with its photo, not before it: the arrows and Close were on an empty black screen for a few
        frames. It waits for the photo to decode, 400ms at most, so a slow photo still gets an answer to the click. */
     let live = true;
     const show = () => {
       if (!live || d.open) return;
       d.showModal();
+      if (dsOn()) fly(d, false);
       // Into the dialog however it opened (a tap or click left focus on the page).
       d.querySelector<HTMLButtonElement>(".fv-bar button")?.focus();
     };
@@ -191,7 +250,7 @@ export function FrameView({
     const t = setTimeout(show, 400);
     void (img?.decode?.() ?? Promise.resolve()).catch(() => {}).then(show);
     history.pushState({ frame: 1 }, "");
-    const pop = () => onClose();
+    const pop = () => leave();
     addEventListener("popstate", pop);
     void loadGsap().then((g) => (G.current = g));
     return () => {
@@ -201,7 +260,7 @@ export function FrameView({
       if (d.open) d.close();
       if (history.state?.frame) history.back();
     };
-  }, [open, onClose]);
+  }, [open, leave]);
   const n = list.length;
   const wrap = (i: number) => (i + n) % n;
   // The frame showing its back, by src.
@@ -227,7 +286,7 @@ export function FrameView({
     g.killTweensOf(el);
     stop();
     going.current = by;
-    g.to(el, { x: -by * el.offsetWidth, y: 0, duration: 0.6, ease: "power3.inOut", onComplete: done });
+    g.to(el, { x: -by * el.offsetWidth, y: 0, duration: dsOn() ? 0.5 : 0.6, ease: "power3.inOut", onComplete: done }); // ds: the lightbox step is 500ms (--ds-page)
   };
   /* A new frame: the photos keep their elements (keyed by photo), so the
      track goes back to 0 in the same paint and nothing reloads or jumps.
@@ -267,6 +326,11 @@ export function FrameView({
       className="v3 fv"
       aria-label={f.alt}
       onClose={onClose}
+      onCancel={(e) => {
+        if (!dsOn()) return;
+        e.preventDefault(); // Escape: the frame flies home, then the viewer closes
+        leave();
+      }}
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") step(1);
         if (e.key === "ArrowLeft") step(-1);
@@ -359,7 +423,7 @@ export function FrameView({
       }}
       onClick={(e) => {
         if (swiped.current) return void (swiped.current = false);
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) leave();
       }}
     >
       {/* The frame centred, its neighbours a screen to each side, fetched at low priority so the frame comes first. */}
@@ -369,7 +433,7 @@ export function FrameView({
           // With two frames the other one is both before and after: put it on the side it was left.
           const side = n === 2 && k === 1 ? (at === 0 ? 1 : -1) : k;
           return (
-            <div className="fv-ph" key={g.src} style={{ translate: `${side * 100}% 0` }} aria-hidden={k !== 0}>
+            <div className="fv-ph" key={g.src} data-src={g.src} style={{ translate: `${side * 100}% 0` }} aria-hidden={k !== 0}>
               <Image
                 src={!k && showBack ? g.back!.src : g.src}
                 alt={k ? "" : showBack ? g.back!.alt : g.alt}
@@ -387,7 +451,7 @@ export function FrameView({
           {pad(at + 1)} / {pad(n)}
         </span>
         {cur?.back ? <Sides back={showBack} onFlip={() => setBk(showBack ? null : cur.src)} /> : null}
-        <button type="button" onClick={onClose}>
+        <button type="button" onClick={leave}>
           Close
         </button>
       </div>
