@@ -128,6 +128,8 @@ function growIn(d: HTMLDialogElement, src: string) {
   const w = Math.min(b.width, b.height * r);
   const scale = Math.max(a.width / w, a.height / (w / r));
   const move = `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${scale})`;
+  // the cell's photo holds the box until the full one has loaded: no black, and the grow shows on a cold open
+  ph.style.background = `url("${from.currentSrc || from.src}") center / contain no-repeat`;
   const o = { duration: 500, easing: "cubic-bezier(.32,.72,0,1)" };
   ph.animate([{ transform: move }, { transform: "none" }], o);
   d.animate([{ backgroundColor: "transparent" }, { backgroundColor: "#000" }], o);
