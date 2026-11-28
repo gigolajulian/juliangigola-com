@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## 3.0.443
+
+No visible change. The new design system is in place behind a preview switch, ready to be turned on page by page.
+
 ## 3.0.442
 
 With motion turned down, the cover still shows and simply fades out. The marks on cover art read on light covers on phones while the cover loads.
