@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## 3.0.445
+
+City names no longer break across lines, the consultation card is square, and the booking retry button reads plainly.
+
 ## 3.0.444
 
 Pages show the cover sooner on a first visit, before the full styles finish loading.
