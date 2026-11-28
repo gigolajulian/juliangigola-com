@@ -1,78 +1,45 @@
 import { keepNames } from "@/lib/keep-names";
 
-/* ── the booking wait's cover (the default since 2026-11-19; `?loader=fill`
- * keeps the J and G that fill, `?loader=orb` the orb) ─────────────────
- * Run as the page is read (a script in the booking page's markup), so the
- * first paint is J and G on the page's own ground, never the page and then
- * a cover over it. The cover is the ground with J and G cut out of it and
- * the ink letters over the holes (cut only once the page under is in
- * place: until then the mask letters are white, so nothing shows through);
- * `jg-load.tsx` drives the line and opens the cut when the times are in.
- * J, G and the line are set by their ink, not
- * their boxes, so the mark sits in the middle of the screen; set again when
- * the face loads and on resize. The point where J meets G is kept for the
- * cut to grow from (`data-ox`, `data-oy`). Outside React, at the end of
- * <html>, so it can leave without React noticing. A page whose wait never
- * opens it (no picker on it) gets it faded away after 10 seconds.
+/* ── the JG cover: a first arrival on an inner page, and the booking wait
+ * (Exposure, Julian 2026-11-28; `?loader=fill` keeps the J and G that fill,
+ * `?loader=orb` the orb) ─────────────────────────────────────────────
+ * Run as the page is read, so the first paint is the monogram on the page's
+ * own ground, never the page and then a cover over it. The monogram
+ * (logo/kit) sits alone in the middle of what shows, the page's name in
+ * mono at the bottom left, and a hairline along the bottom edge follows the
+ * load (`jg-load.tsx` on the booking wait, `drive` on an inner page), which
+ * opens it with `reveal`. Outside React, at the end of <html>, so it can
+ * leave without React noticing. A page whose wait never opens it gets it
+ * faded away after 10 seconds.
  * ─────────────────────────────────────────────────────────────── */
-const SIZE = "clamp(112px,22vw,168px)";
-const letters = (fill: string) => `<text class="j" fill="${fill}">J</text><text class="g" fill="${fill}">G</text>`;
+// the monogram's ink, from logo/kit/icon.svg (0..2500 wide, 1530 tall)
+const MONO =
+  "M546 20Q403 20 278 -30Q153 -80 76.5 -187Q0 -294 0 -466V-472H404V-466Q404 -410 421 -371.5Q438 -333 470 -313.5Q502 -294 546 -294Q591 -294 622.5 -313.5Q654 -333 670 -372Q686 -411 686 -468V-1490H1084V-468Q1084 -323 1018.5 -213Q953 -103 832 -41.5Q711 20 546 20ZM1829.12 20Q1612.12 20 1447.62 -72.5Q1283.12 -165 1191.12 -336Q1099.12 -507 1099.12 -742Q1099.12 -988 1197.62 -1159.5Q1296.12 -1331 1461.12 -1420.5Q1626.12 -1510 1827.12 -1510Q1959.12 -1510 2072.62 -1472.5Q2186.12 -1435 2274.12 -1366Q2362.12 -1297 2415.62 -1203.5Q2469.12 -1110 2481.12 -998H2073.12Q2064.12 -1036 2043.62 -1066Q2023.12 -1096 1992.62 -1116.5Q1962.12 -1137 1922.62 -1147.5Q1883.12 -1158 1835.12 -1158Q1734.12 -1158 1662.12 -1109.5Q1590.12 -1061 1552.62 -969Q1515.12 -877 1515.12 -748Q1515.12 -617 1551.12 -524Q1587.12 -431 1657.62 -381.5Q1728.12 -332 1833.12 -332Q1925.12 -332 1986.62 -359Q2048.12 -386 2078.62 -435.5Q2109.12 -485 2109.12 -552L2179.12 -544H1839.12V-832H2499.12V-626Q2499.12 -422 2413.12 -277.5Q2327.12 -133 2175.62 -56.5Q2024.12 20 1829.12 20Z";
 const MARKUP =
-  `<style>@keyframes jg-in{from{opacity:0}}@media (prefers-reduced-motion:reduce){#jg-cover .ink{animation:none!important}}</style>` +
-  `<svg width="100%" height="100%" style="position:absolute;inset:0;display:block;font:900 ${SIZE} var(--display)">` +
-  `<defs><mask id="jg-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect width="100%" height="100%" fill="#fff"/><g class="mg">${letters("#fff")}<ellipse class="ct" fill="#000" rx="0" ry="0"/></g></mask></defs>` +
-  `<rect class="gr" width="100%" height="100%" mask="url(#jg-cut)" style="fill:var(--bg)"/>` +
-  `<g class="ink" style="fill:var(--ink);animation:jg-in .8s ease both">${letters("var(--ink)")}</g></svg>` +
-  `<div class="ln" style="position:absolute;height:2px;background:color-mix(in srgb,var(--ink) 18%,transparent);overflow:hidden">` +
+  `<style>@keyframes jg-in{from{opacity:0}}@media (prefers-reduced-motion:reduce){#jg-cover :is(.ink,.cap){animation:none!important}}</style>` +
+  `<div class="gr" style="position:absolute;inset:0;background:var(--bg)"></div>` +
+  // 52px tall on a phone, 72px on a laptop; 56px over the calendar (`cover`)
+  `<div class="ink" style="position:absolute;left:50%;height:clamp(52px,5vw,72px);aspect-ratio:2500/1530;translate:-50% -50%;color:var(--ink);animation:jg-in .7s ease both">` +
+  `<svg viewBox="0 -1510 2500 1530" width="100%" height="100%" style="display:block;fill:currentColor"><path d="${MONO}"/></svg></div>` +
+  `<div class="cap" style="position:absolute;left:clamp(18px,2.2vw,32px);font:11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);white-space:nowrap;animation:jg-in .7s .15s ease both"></div>` +
+  `<div class="ln" style="position:absolute;left:0;right:0;height:2px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden">` +
   `<u style="display:block;height:100%;background:var(--ink);transform-origin:0 0;transform:scaleX(0)"></u></div>`;
 
-/* Lay J, G and the line out by their ink: 0.04em between the letters, the
-   line 0.2em under the baseline, the whole group centred on the screen.
-   The ink is read off a canvas the letters are drawn on: WebKit's
-   measureText gives no ink box for this face (its left is 0, its right the
-   advance), so the mark sat off centre and J and G never closed (JG - MAC
-   on #1257). Sent to the page as source (`toString`), so it touches
-   nothing but globals. */
+/* Lay the cover out on what shows: the whole screen runs past the toolbar
+   (`cover`), so the monogram is centred on the window and the line and the
+   caption sit on its bottom edge, not the cover's. The caption is the
+   page's name from its title ("DARK MATTER | Julian Gigola"). Sent to the
+   page as source (`toString`), so it touches nothing but globals. */
 function place(d: HTMLElement) {
-  const svg = d.querySelector("svg") as SVGSVGElement, cs = getComputedStyle(svg), fs = parseFloat(cs.fontSize);
-  const W = Math.ceil(fs * 1.6), H = Math.ceil(fs * 1.4), X = fs * 0.3, Y = fs * 1.1;
-  const cv = document.createElement("canvas");
-  cv.width = W;
-  cv.height = H;
-  const c = cv.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
-  const ink = (ch: string) => {
-    c.clearRect(0, 0, W, H);
-    c.font = `900 ${fs}px ${cs.fontFamily}`;
-    c.fillText(ch, X, Y);
-    const a = c.getImageData(0, 0, W, H).data;
-    let l = W, r = -1, t = H;
-    for (let y = 0; y < H; y++)
-      for (let x = 0; x < W; x++)
-        if (a[(y * W + x) * 4 + 3] > 127) {
-          if (x < l) l = x;
-          if (x > r) r = x;
-          if (y < t) t = y;
-        }
-    return r < 0 ? { l: 0, r: fs * 0.6, asc: fs * 0.72 } : { l: l - X, r: r + 1 - X, asc: Y - t };
-  };
-  const J = ink("J"), G = ink("G");
-  const jl = J.l, jr = J.r, gl = G.l, gr = G.r;
-  const asc = Math.max(J.asc, G.asc), gap = fs * 0.04, under = fs * 0.2;
-  const w = jr - jl + gap + gr - gl, cx = d.clientWidth / 2, cy = (d.dataset.box === undefined ? innerHeight : d.clientHeight) / 2; // the whole screen: centred on what shows, not under the toolbar
-  const base = cy + (asc - under) / 2, xj = cx - w / 2 - jl, xg = cx - w / 2 + (jr - jl) + gap - gl;
-  d.querySelectorAll("text").forEach((t) => {
-    t.setAttribute("x", String(t.classList.contains("j") ? xj : xg));
-    t.setAttribute("y", String(base));
-  });
-  Object.assign((d.querySelector(".ln") as HTMLElement).style, { left: `${cx - w / 2}px`, width: `${w}px`, top: `${base + under}px` });
-  // where J meets G, half way up the caps; and how far each moves to close over it
-  Object.assign(d.dataset, { ox: String(cx - w / 2 + (jr - jl) + gap / 2), oy: String(base - asc / 2), close: String(gap / 2 + fs * 0.03) });
-  // the inside of the G, which the cut closes like an iris as it grows (JG - MAC: it crossed the face as a wedge)
-  const ct = d.querySelector(".ct") as SVGEllipseElement;
-  // set a tenth right of the G's middle and wide enough to take its mouth beside the bar too
-  ct.setAttribute("cx", String(xg + (gl + gr) / 2 + (gr - gl) * 0.1));
-  ct.setAttribute("cy", String(base - G.asc / 2));
-  Object.assign(ct.dataset, { rx: String((gr - gl) * 0.4), ry: String((G.asc / 2) * 0.68) });
+  const h = d.dataset.box === undefined ? innerHeight : d.clientHeight;
+  (d.querySelector(".ink") as HTMLElement).style.top = `${h / 2}px`;
+  (d.querySelector(".ln") as HTMLElement).style.top = `${h - 2}px`;
+  const cap = d.querySelector(".cap") as HTMLElement;
+  cap.style.top = `${h - 2 - Math.min(24, h * 0.04) - 11}px`;
+  if (!cap.textContent) {
+    const t = document.title.split(" | ")[0].trim();
+    cap.textContent = t.length > 28 ? t.split(",")[0] : t;
+  }
 }
 
 /* Puts the cover up, once. Sent to the page as source too (`JG_COVER`), so
@@ -102,11 +69,11 @@ function cover(lay: (d: HTMLElement) => void, markup: string) {
   const box = f0 ? (d.dataset.box = "", true) : false;
   /* The whole screen runs 200px past the large viewport: on an iPhone the page draws to the bottom edge behind
      Safari's floating toolbar, past even 100lvh (754 of 874pt), and a band of it showed under the cover (QA on #1372,
-     on /book too). J and G stay centred on what shows (`place`). 100vh first for a browser without lvh. */
+     on /book too). The monogram stays centred on what shows (`place`). 100vh first for a browser without lvh. */
   d.style.cssText = box ? "position:absolute;z-index:5;overflow:hidden" : "position:fixed;inset:0 0 auto 0;height:calc(100vh + 200px);height:calc(100lvh + 200px);z-index:2147483000";
   d.innerHTML = markup;
   // smaller over the calendar
-  if (box) (d.querySelector("svg") as SVGSVGElement).style.fontSize = "96px";
+  if (box) (d.querySelector(".ink") as HTMLElement).style.height = "56px";
   document.documentElement.appendChild(d);
   /* The whole screen hides the page under it until the ink goes off (`reveal`, splash.css): Safari on an iPhone
      paints no fixed layer under its floating toolbar, however tall, and a strip of the booking page showed there
@@ -143,103 +110,49 @@ function cover(lay: (d: HTMLElement) => void, markup: string) {
   }, 10000);
 }
 
-/* The cut opens: J and G close over the middle, the cut grows from where
-   they meet while their ink fades, and the page rises into place from
-   below, straight up on every screen. It lands as the ground finishes fading, so nothing is still
-   settling once the cover is gone. Once per cover; the
-   ground is the page's own colour all the way, so no frame is black. */
+/* Exposure (Julian, 2026-11-28: "EXPOSURE IS GOOD"): the line has finished
+   (its driver fills it), then the mark lifts 6px and fades with the caption
+   and the line, and the ground fades slowly while the page settles up into
+   place and comes up from dark, like a print developing. Each step starts
+   before the last ends, so nothing snaps. Once per cover; the ground is the
+   page's own colour all the way, so no frame is black. */
 export function reveal(cover: HTMLElement) {
-  // inside, so the function also runs as source on its own (`JG_INNER`)
-  const REVEAL = 1200; // the cut growing until the page fills the screen
-  const BIG = 60; // how far the cut grows; the ground is gone before that
-  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2); // in-out cubic, over the log of the scale
   if (cover.dataset.go) return;
   cover.dataset.go = "";
   const unhold = () => delete document.documentElement.dataset.coverHold; // the page under shows again (splash.css)
   cover.style.pointerEvents = "none";
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const gr = cover.querySelector<HTMLElement>(".gr");
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !gr || !gr.animate) {
     unhold();
     return cover.remove();
   }
-  const ink = cover.querySelector<SVGGElement>(".ink");
-  const ln = cover.querySelector<HTMLElement>(".ln");
-  const mg = cover.querySelector<SVGGElement>(".mg");
-  const gr = cover.querySelector<SVGRectElement>(".gr");
-  if (!ink || !ln || !mg || !gr) {
+  const OUT = "cubic-bezier(.4,0,.2,1)";
+  const fade = (sel: string, ms: number, lift = false) =>
+    cover.querySelector(sel)?.animate(lift ? [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-6px)" }] : [{ opacity: 1 }, { opacity: 0 }], {
+      duration: ms,
+      easing: OUT,
+      fill: "forwards",
+    });
+  fade(".ln", 300);
+  fade(".cap", 300);
+  fade(".ink", 450, true);
+  // over the calendar only, the rest of the page is already in place and stays still
+  const page = cover.dataset.box === undefined ? document.getElementById("main") : null;
+  setTimeout(() => {
+    // the page shows through only now, so it is unhidden as the ground starts to fade (MAC on #1372)
     unhold();
-    return cover.remove();
-  }
-  // where J meets G, the middle of the mark, in the middle of the screen (`jg-cover.ts`)
-  const ox = Number(cover.dataset.ox) || cover.clientWidth / 2, oy = Number(cover.dataset.oy) || cover.clientHeight / 2;
-  const close = Number(cover.dataset.close) || 0;
-  const ct = mg.querySelector<SVGEllipseElement>(".ct");
-  const ctx = Number(ct?.getAttribute("cx"));
-  /* From below: the session photo's middle under the mark where the layout
-     allows (a phone, the photo on top), a fifth of the screen at least. */
-  // over the calendar only (iPad, desktop): the rest of the page is already in place and stays still
-  const page = cover.dataset.box === undefined ? document.getElementById("p-flow") : null;
-  const ph = page?.querySelector(".ph")?.getBoundingClientRect();
-  const pr = page?.getBoundingClientRect();
-  const rise = Math.max(innerHeight * 0.2, ph && ph.height > 0 ? oy - (ph.top + ph.height / 2) : 0);
-  if (page && pr) {
-    page.style.transformOrigin = `${ox - pr.left}px ${oy - pr.top}px`;
-    page.style.willChange = "transform";
-  }
-  const settle = (p: number) => {
-    if (!page) return;
-    // a touch smaller to its size, never larger: scaled up, the page scrolled sideways while it settled (QA: 147px at 1440)
-    const e = ease(Math.min(1, p / 0.85));
-    page.style.transform = e < 1 ? `translateY(${rise * (1 - e)}px) scale(${0.94 + 0.06 * e})` : "";
-  };
-  /* The ink stays in the letters until they are big enough to show the page
-     (a small window onto it reads as an empty letter), and the ground fades
-     while the cut is still a size Chrome draws: text past a few thousand px
-     stops rendering and the whole cover flashed solid. */
-  // over the calendar only, 4 times is past the box's edges and the letters never showed the page (Julian: "the cutout doesn't show what's under it")
-  const off = page ? 4 : 1.25;
-  const frame = (p: number) => {
-    const e = ease(p), k = Math.exp(Math.log(BIG) * e);
-    mg.setAttribute("transform", `translate(${ox} ${oy}) scale(${k}) translate(${-ox} ${-oy})`);
-    ink.setAttribute("transform", `translate(${ox} ${oy}) scale(${k}) translate(${-ox} ${-oy})`);
-    /* Off in one frame at 4 times its size, when the letters show a good
-       piece of the page on any screen: faded, it read as a grey veil over
-       the page (JG - MAC, Safari); empty sooner over the dark calendar. */
-    ink.style.opacity = k < off ? "1" : "0";
-    // the page shows through only once the ink is off, so it is unhidden on that frame, not as the cut starts (MAC on #1372)
-    if (k >= off) unhold();
-    // the G's inside is cut in the same frame, so no piece of ground crosses the face as the cut grows (closing it over a few frames still showed it)
-    if (ct && k >= off && ct.getAttribute("rx") === "0") {
-      ct.setAttribute("rx", ct.dataset.rx ?? "0");
-      ct.setAttribute("ry", ct.dataset.ry ?? "0");
+    if (page) {
+      page.animate([{ transform: "translateY(14px)" }, { transform: "none" }], { duration: 1100, easing: "cubic-bezier(.16,1,.3,1)" });
+      page.animate([{ filter: "brightness(.55)" }, { filter: "brightness(1)" }], { duration: 1000, easing: "cubic-bezier(.3,0,.2,1)" });
     }
-    // the ground only once the ink is off, or the page showed dim behind solid letters
-    gr.style.opacity = String(Math.min(1, Math.max(0, 1 - (p - 0.47) / 0.38)));
-    settle(p);
-  };
-  ink.getAnimations().forEach((a) => a.cancel());
-  frame(0);
-  mg.querySelectorAll("text").forEach((t) => t.setAttribute("fill", "#000"));
-  ln.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease", fill: "forwards" });
-  // J and G close over the middle first, so the point the cut grows from is inside a letter, not the gap
-  const texts = [...cover.querySelectorAll<SVGTextElement>("text")].map((t) => ({ t, x: Number(t.getAttribute("x")), dir: t.classList.contains("j") ? 1 : -1 }));
-  const t0 = performance.now();
-  const step = (now: number) => {
-    const c = Math.min(1, (now - t0) / 240), ce = 1 - (1 - c) ** 3;
-    for (const { t, x, dir } of texts) t.setAttribute("x", String(x + dir * close * ce));
-    if (ct) ct.setAttribute("cx", String(ctx - close * ce)); // with the G
-    const p = Math.min(1, Math.max(0, (now - t0 - 120) / REVEAL));
-    frame(p);
-    if (p < 1) return requestAnimationFrame(step);
-    cover.remove();
-    if (page) page.style.transform = page.style.transformOrigin = page.style.willChange = "";
-  };
-  requestAnimationFrame(step);
+    gr.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 750, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" }).onfinish = () => cover.remove();
+  }, 150);
 }
 
 /* A first arrival on an inner page (`data-cover-intro`, `layout.tsx`, Julian 2026-11-21: "A, once per visit"): the
    cover is put up as the page is read and opened from here too, without waiting for the page's scripts. The line
    creeps as on the booking wait; once the page has loaded and the pictures on screen are decoded (6s at most),
-   and J and G have shown their least, it fills and the cut opens (`reveal`). */
+   and the monogram has shown its least, it fills and the cover opens (`reveal`). */
 function drive(open: (c: HTMLElement) => void) {
   const d = document.getElementById("jg-cover");
   if (!d) return;
