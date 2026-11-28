@@ -98,20 +98,36 @@ export function DsSpreads({ frames, blocks, ask }: { frames: DsFrame[]; blocks: 
 /** The credits fold: the rows that always show, the rest behind "+ N more", which opens in place. */
 export function DsCredits({ shown, folded, last }: { shown: React.ReactNode; folded: React.ReactNode[]; last: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
+  /* The fold's height in px, measured on the press: a height in px animates in every browser (iPhone Safari jumped
+     with `interpolate-size`, and again with a 0fr to 1fr row). Open and settled it is `auto`, so a rotation or a
+     wrapped line is never clipped. */
+  const [h, setH] = React.useState<number | "auto">(0);
+  const fold = React.useRef<HTMLDivElement>(null);
+  const toggle = () => {
+    const px = (fold.current?.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0;
+    setH(px);
+    if (open) requestAnimationFrame(() => requestAnimationFrame(() => setH(0))); // from its px height, then down
+    setOpen(!open);
+  };
   return (
-    /* One grid, its lists laid into it (`display: contents`). The folded rows sit in a 0fr row that opens to 1fr,
-       so the height animates in every browser and what is under the credits is never pushed in one frame. */
+    /* One grid, its lists laid into it (`display: contents`), so what is under the credits is never pushed in one frame. */
     <div className={open ? "ds-cr op" : "ds-cr"}>
       <dl>{shown}</dl>
       {folded.length ? (
         <>
-          <div className="ds-cr-f" inert={!open}>
+          <div
+            className="ds-cr-f"
+            ref={fold}
+            inert={!open}
+            style={{ height: h }}
+            onTransitionEnd={(e) => e.propertyName === "height" && open && setH("auto")}
+          >
             <dl>{folded}</dl>
           </div>
           <dl>
             <dt />
             <dd>
-              <button type="button" className="ds-more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+              <button type="button" className="ds-more" aria-expanded={open} onClick={toggle}>
                 {open ? "Show less" : `+ ${folded.length} more`}
               </button>
             </dd>

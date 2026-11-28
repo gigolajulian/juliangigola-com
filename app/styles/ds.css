@@ -149,14 +149,12 @@ html[data-ds] .v3 .ds-cr-f {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: subgrid;
-  grid-template-rows: 0fr;
+  height: 0; /* ds-project.tsx sets it in px on a press */
+  overflow: hidden;
 }
 /* closed, the fold's empty row takes no gap either: the row after it moves up by one */
 html[data-ds] .v3 .ds-cr:not(.op) .ds-cr-f + dl > * {
   margin-top: -6px;
-}
-html[data-ds] .v3 .ds-cr.op .ds-cr-f {
-  grid-template-rows: 1fr;
 }
 html[data-ds] .v3 .ds-cr-f > dl {
   grid-column: 1 / -1;
@@ -164,13 +162,11 @@ html[data-ds] .v3 .ds-cr-f > dl {
   grid-template-columns: subgrid;
   align-items: center;
   row-gap: 6px;
-  min-height: 0;
   margin: 0;
-  overflow: hidden;
 }
 @media (prefers-reduced-motion: no-preference) {
   html[data-ds] .v3 .ds-cr-f {
-    transition: grid-template-rows var(--ds-small) var(--ds-out);
+    transition: height var(--ds-small) var(--ds-out);
   }
   html[data-ds] .v3 .ds-cr-f + dl > * {
     transition: margin-top var(--ds-small) var(--ds-out);
