@@ -36,6 +36,7 @@ function Fig({
   eager,
   xr,
   idle,
+  ms,
 }: {
   f: HomeFrame;
   was?: HomeFrame;
@@ -44,6 +45,7 @@ function Fig({
   eager?: boolean;
   xr?: boolean;
   idle?: boolean;
+  ms?: number; // ds: this turn's own duration (a theme change), else the idle wall's
 }) {
   // the caption changes with the photo: the new frame's name waits until its image has loaded and cut in (it led by about 170ms)
   const [shown, setShown] = React.useState(f.src);
@@ -51,7 +53,7 @@ function Fig({
   return (
     <figure
       className={xr ? "xr" : undefined}
-      style={{ "--i": i, "--c2": i % 2, "--r2": Math.floor(i / 2) } as React.CSSProperties}
+      style={{ "--i": i, "--c2": i % 2, "--r2": Math.floor(i / 2), ...(ms ? { "--mt-flip": `${ms}ms` } : null) } as React.CSSProperties}
       data-slug={f.slug}
       data-i={idle ? i : undefined}
     >
@@ -71,7 +73,7 @@ function Fig({
                0.3 to 0.4s late on real Safari */
             ref={was ? (el) => void (el?.complete && el.naturalWidth && flipMs() && el.setAttribute("data-on", "")) : undefined}
             onLoad={was ? (e) => (e.currentTarget.setAttribute("data-on", ""), flipMs() || setShown(f.src)) : undefined}
-            onAnimationStart={was ? () => flipMs() && setTimeout(() => setShown(f.src), flipMs() * EDGE - 16) : undefined}
+            onAnimationStart={was ? () => flipMs() && setTimeout(() => setShown(f.src), (ms || flipMs()) * EDGE - 16) : undefined}
             onAnimationEnd={onDone}
           />
         </div>
@@ -102,6 +104,7 @@ const letters = (t: string) =>
 
 const TURN_AFTER = 1000; // ds: a theme change, then the wall turns this much later
 const TURN_GAP = 60; // one card after the other
+const TURN_MS = 450; // each card's turn (the idle wall's own turn is 1300ms and starts slowly: it read as 0.4s late)
 const STILL = 4000; // idle wall: still this long before the first swap
 const EVERY = 2500; // then one frame at this pace
 
@@ -121,6 +124,7 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
   const frames = ds && dark?.length && theme === "dark" ? dark : light;
   const [onWall, setOnWall] = React.useState(light);
   const [was, setWas] = React.useState<Record<number, HomeFrame>>({});
+  const [quick, setQuick] = React.useState(false); // a theme turn is running: its cards turn in TURN_MS
   const live = React.useRef({ onWall, was, set: light, seen: false, pool: extras.slice(16) }); // the first 16 extras are on the wall (side columns); the rest come in by the idle swap
   React.useEffect(() => void Object.assign(live.current, { onWall, was }));
   /* ds: the wall takes the theme's set. The first read is a cut (the splash is still up). A change after that
@@ -145,8 +149,10 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
       return im;
     });
     const ts = [
+      setTimeout(() => setQuick(false), TURN_AFTER + frames.length * TURN_GAP + TURN_MS + 300),
       setTimeout(
-        () =>
+        () => (
+          setQuick(true),
           frames.forEach((f, i) =>
             ts.push(
               setTimeout(() => {
@@ -156,7 +162,8 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
                 setOnWall((n) => n.map((x, k) => (k === i ? f : x)));
               }, i * TURN_GAP),
             ),
-          ),
+          )
+        ),
         TURN_AFTER,
       ),
     ];
@@ -187,11 +194,11 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
     return () => (clearInterval(id), evs.forEach((e) => removeEventListener(e, touch)));
   }, []);
   const done = (i: number) => setWas((w) => Object.fromEntries(Object.entries(w).filter(([k]) => +k !== i)));
-  return { root, onWall, was, done };
+  return { root, onWall, was, done, ms: quick ? TURN_MS : undefined };
 }
 
 export function HomeHero({ frames: first, extras, dark }: { frames: HomeFrame[]; extras: HomeFrame[]; dark?: HomeFrame[] }) {
-  const { root, onWall: frames, was, done } = useIdleWall(first, extras, dark);
+  const { root, onWall: frames, was, done, ms } = useIdleWall(first, extras, dark);
   // extras: the ranges are EXTRAS (lib/home/data.ts)
   const cols = [0, 1, 2].map((c) => ({
     c,
@@ -245,7 +252,7 @@ export function HomeHero({ frames: first, extras, dark }: { frames: HomeFrame[];
             >
               {list.map(({ f, i, xr }) =>
                 i >= 0 && !xr ? (
-                  <Fig key={i} f={f} was={was[i]} onDone={() => done(i)} i={i} eager={i < 3} idle />
+                  <Fig key={i} f={f} was={was[i]} onDone={() => done(i)} i={i} eager={i < 3} idle ms={ms} />
                 ) : (
                   <Fig key={f.src} f={f} i={i} xr={xr} />
                 ),

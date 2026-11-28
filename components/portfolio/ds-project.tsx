@@ -99,20 +99,26 @@ export function DsSpreads({ frames, blocks, ask }: { frames: DsFrame[]; blocks: 
 export function DsCredits({ shown, folded, last }: { shown: React.ReactNode; folded: React.ReactNode[]; last: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
   return (
-    <dl className={open ? "ds-cr op" : "ds-cr"}>
-      {shown}
-      {open ? folded : null}
+    /* One grid, its lists laid into it (`display: contents`). The folded rows sit in a 0fr row that opens to 1fr,
+       so the height animates in every browser and what is under the credits is never pushed in one frame. */
+    <div className={open ? "ds-cr op" : "ds-cr"}>
+      <dl>{shown}</dl>
       {folded.length ? (
         <>
-          <dt />
-          <dd>
-            <button type="button" className="ds-more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-              {open ? "Show less" : `+ ${folded.length} more`}
-            </button>
-          </dd>
+          <div className="ds-cr-f" inert={!open}>
+            <dl>{folded}</dl>
+          </div>
+          <dl>
+            <dt />
+            <dd>
+              <button type="button" className="ds-more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+                {open ? "Show less" : `+ ${folded.length} more`}
+              </button>
+            </dd>
+          </dl>
         </>
       ) : null}
-      {last}
-    </dl>
+      {last ? <dl>{last}</dl> : null}
+    </div>
   );
 }

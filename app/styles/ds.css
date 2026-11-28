@@ -142,8 +142,40 @@ html[data-ds] .v3 .ds-more::after {
   }
 }
 /* the folded rows open in place: the three shown pairs stay put, the count and the photo credit too */
+html[data-ds] .v3 .ds-cr > dl {
+  display: contents;
+}
+html[data-ds] .v3 .ds-cr-f {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-template-rows: 0fr;
+}
+/* closed, the fold's empty row takes no gap either: the row after it moves up by one */
+html[data-ds] .v3 .ds-cr:not(.op) .ds-cr-f + dl > * {
+  margin-top: -6px;
+}
+html[data-ds] .v3 .ds-cr.op .ds-cr-f {
+  grid-template-rows: 1fr;
+}
+html[data-ds] .v3 .ds-cr-f > dl {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: 6px;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+}
 @media (prefers-reduced-motion: no-preference) {
-  html[data-ds] .v3 .ds-cr.op :is(dt, dd):nth-of-type(n + 4):nth-last-of-type(n + 3) {
+  html[data-ds] .v3 .ds-cr-f {
+    transition: grid-template-rows var(--ds-small) var(--ds-out);
+  }
+  html[data-ds] .v3 .ds-cr-f + dl > * {
+    transition: margin-top var(--ds-small) var(--ds-out);
+  }
+  html[data-ds] .v3 .ds-cr.op .ds-cr-f > dl {
     animation: ds-rise var(--ds-small) var(--ds-out) both;
   }
 }
@@ -1040,16 +1072,11 @@ html[data-ds] .v3 .ds-next {
   html[data-ds] .v3 .calldlg[open]::backdrop {
     animation: ds-fade var(--ds-small) var(--ds-out) backwards;
   }
-  /* credits: the folded rows open their height, so the photo under them is not pushed in one frame.
-     Browsers without `interpolate-size` open at once. */
-  html[data-ds] .v3 .ds-cr {
-    interpolate-size: allow-keywords;
-  }
-  html[data-ds] .v3 .ds-cr.op :is(dt, dd):nth-of-type(n + 4):nth-last-of-type(n + 3) {
-    overflow: clip;
-    transition: block-size var(--ds-small) var(--ds-out);
-    @starting-style {
-      block-size: 0;
-    }
-  }
+}
+/* The large view's count and Close sit in the band under the page header, where the header's own mask
+   (nav-ink.ts, words under the bar) cut them away in Chrome and Safari. The viewer is over the header: no mask. */
+html[data-ds] .fv .fv-bar,
+html[data-ds] .fv .fv-bar * {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
 }
