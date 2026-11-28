@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ReferencePicks } from "@/components/reference-picks";
+import { DsEye, DsMeta } from "@/components/site/ds-head";
 import { PageFoot } from "@/components/site/foot";
 import { CallDialog } from "@/components/booking/book";
 import { Duo } from "@/components/site/duo";
@@ -136,7 +137,11 @@ export function Contact() {
     <div className="v3 contents">
       <section className="v3page" id="p-inquire">
         <div className="pg-head">
+          <DsEye path="Contact" />
           <h1 className="pg-t">Get in touch</h1>
+          <DsMeta>
+            <span>Write to me, or book a call</span>
+          </DsMeta>
         </div>
         <div className="reach">
           <Note />

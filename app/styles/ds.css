@@ -689,3 +689,102 @@ html[data-ds] .mt .mt-sleeve .face {
 html[data-ds] .v3 .ds-next {
   margin: 14px 0 0;
 }
+
+/* ── R1, One page head ────────────────────────────────────────────────────
+   Every page opens the same way: a mono path line, the title, a meta row that ends in a hairline, at
+   one top offset (header + 48px on a phone, + 96px from 701px). The pieces the preview adds to the
+   markup (components/site/ds-head.tsx) stay out of sight without the flag. */
+.v3 :is(.ds-eye, .ds-hmt) {
+  display: none;
+}
+html[data-ds] .v3 .ds-eye {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
+}
+html[data-ds] .v3 .ds-hmt {
+  display: flex;
+  margin-top: 20px;
+}
+html[data-ds] .v3 .ds-hmt a {
+  color: inherit;
+}
+html[data-ds] .v3 :is(#p-work, #p-inquire, #p-legal, #p-video, #p-bts, #p-about, #p-cover) > .pg-head {
+  display: block;
+  padding-top: var(--ds-head-top);
+}
+/* The portfolio's tools follow its title directly, so the hairline is theirs. */
+html[data-ds] .v3 #p-work > .pg-head {
+  padding-bottom: 20px;
+}
+/* Contact keeps one title: "Start a project" steps down to a row title, and its label is the meta row now. */
+html[data-ds] .v3 #p-inquire .reach {
+  padding-top: var(--ds-rhythm);
+}
+html[data-ds] .v3 #p-inquire .reach-fields > .lbl {
+  display: none;
+}
+html[data-ds] .v3 #p-inquire .reach-fields h2 {
+  font-size: var(--ds-t-row);
+  line-height: 1.15;
+  letter-spacing: var(--ds-track-row);
+}
+/* Legal: the head's hairline replaces the rule over the first document. */
+html[data-ds] .v3 #p-legal .lg-doc:first-of-type {
+  border-top: 0;
+  margin-top: 0;
+}
+/* Service: the kicker is the path line; the includes and the action pair are the meta row. */
+html[data-ds] .v3 .sv-top {
+  padding-top: var(--ds-head-top);
+}
+html[data-ds] .v3 .sv-top > .lbl:first-child {
+  margin-bottom: -6px;
+}
+html[data-ds] .v3 .sv-top::after {
+  content: "";
+  align-self: stretch;
+  border-bottom: 1px solid var(--line);
+}
+/* Book: the steps rail is the path line. */
+html[data-ds] .v3 .pk {
+  padding-top: var(--ds-head-top);
+}
+html[data-ds] .v3 .pk .f-head .ds-hmt {
+  margin-top: 8px;
+}
+/* Motion gets its title back: the head sits over the stage, and steps aside for a film's own page on a phone. */
+html[data-ds] .v3 #p-video > .pg-head {
+  padding-bottom: 24px;
+}
+html[data-ds] .v3 #p-video:has(.mo-film) > .pg-head,
+html[data-ds] .v3 #p-video :is(.mo-h, .mo-stack > .lbl) {
+  display: none;
+}
+/* R5: on a phone the action pair is stacked, full width, equal. */
+@media (max-width: 700px) {
+  html[data-ds] .v3 .sv-top .ctas {
+    flex-direction: column;
+    align-self: stretch;
+  }
+  html[data-ds] .v3 .sv-top .ctas .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+/* Book and the project page land their path line and title on the same lines as the rest. */
+html[data-ds] .v3 .pk > .rail {
+  margin-bottom: -28px;
+}
+html[data-ds] .v3 #p-project .pj-top {
+  padding-top: calc(var(--ds-head-top) - 22px);
+}
+@media (max-width: 700px) {
+  html[data-ds] .v3 .pk > .rail {
+    margin-bottom: -18px;
+  }
+  html[data-ds] .v3 #p-project .pj-top {
+    padding-top: calc(var(--ds-head-top) - 6px);
+  }
+}

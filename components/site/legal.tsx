@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { DsEye, DsMeta } from "@/components/site/ds-head";
 import { pad } from "@/lib/utils";
 
 /* ── the legal page ───────────────────────────────────────────────
@@ -102,7 +103,13 @@ export function LegalPage({ children }: { children: React.ReactNode }) {
     <div className="v3 contents">
       <section className="v3page" id="p-legal">
         <div className="pg-head">
+          <DsEye path="Legal" right="02 documents" />
           <h1 className="pg-t">Legal</h1>
+          <DsMeta>
+            <span>
+              <a href="#terms">Terms of Service</a> · <a href="#privacy">Privacy Policy</a>
+            </span>
+          </DsMeta>
         </div>
         {/* each document draws itself, so its clauses are in the server HTML and the browser lands on `#terms-ownership` by itself */}
         <InPage.Provider value>{children}</InPage.Provider>

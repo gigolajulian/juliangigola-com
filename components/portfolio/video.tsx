@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import Image from "next/image";
+import { DsEye, DsMeta } from "@/components/site/ds-head";
+import { useDs } from "@/lib/flags/ds";
 import { PageFoot } from "@/components/site/foot";
 import { Mark } from "@/components/site/duo";
 import {
@@ -496,6 +498,7 @@ function Stack({ films }: { films: Video[] }) {
 export function VideoIndex({ videos }: { videos: Video[] }) {
   const sorted = React.useMemo(() => [...videos].sort((a, b) => rank(a) - rank(b)), [videos]);
   const all = React.useMemo(() => [reel, ...sorted], [sorted]);
+  const ds = useDs();
   const [playing, setPlaying] = React.useState<Video | null>(null);
   const close = React.useCallback(() => setPlaying(null), []);
   /* A client logo links here as #<client slug>: open on that client's film. */
@@ -509,7 +512,17 @@ export function VideoIndex({ videos }: { videos: Video[] }) {
     <div className="v3 contents">
       <section className="v3page" id="p-video">
         {/* One h1 for both layouts; their visible copies of the line are aria-hidden. */}
-        <h1 className="sr-only">Motion · {pad(all.length)} films</h1>
+        {ds ? (
+          <div className="pg-head">
+            <DsEye path="Portfolio · Motion" right={`${pad(all.length)} films`} />
+            <h1 className="pg-t">Motion</h1>
+            <DsMeta>
+              <span>01 {all[0].title}</span>
+            </DsMeta>
+          </div>
+        ) : (
+          <h1 className="sr-only">Motion · {pad(all.length)} films</h1>
+        )}
         <Desk films={all} onPlay={setPlaying} />
         <Stack films={all} />
         <PageFoot />
