@@ -38,6 +38,13 @@ const paint = (t: Theme) => {
     m.removeAttribute("media");
   }
 };
+/* ds: iPhone Safari tints its bars when a theme-color tag arrives, not when one changes, and it reads the page
+   while it does. So a fresh tag goes first in the head (the first match wins; the page's own tags stay for React). */
+const repaint = (t: Theme) => {
+  document.getElementById("ds-tc")?.remove();
+  const m = Object.assign(document.createElement("meta"), { id: "ds-tc", name: "theme-color", content: THEME_COLOR[t] });
+  document.head.prepend(m);
+};
 /* Dark is written out too, so the master's system-light rule stands down. */
 const set = (t: Theme) => {
   document.documentElement.dataset.theme = t;
@@ -96,9 +103,11 @@ function ThemeButton() {
       if (ds) {
         const root = document.documentElement;
         root.dataset.dsFade = "";
-        setTimeout(() => delete root.dataset.dsFade, 340);
+        // once more when the fade has landed: a bar tinted mid-fade keeps the in-between colour (seen on a real iPhone)
+        setTimeout(() => (delete root.dataset.dsFade, repaint(next)), 340);
       }
       set(next);
+      if (ds) repaint(next);
     }
     sessionSet(KEY, next);
     /* iPhone Safari keeps the old colour in the bars above and below the

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import { matches } from "@/lib/device";
 import { projectHref } from "@/lib/work/project-href";
@@ -134,6 +134,11 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
       setWas({});
       return;
     }
+    /* The new set loads during the wait, so each card turns on time (real Safari took 0.4s to bring a photo in). */
+    frames.forEach((f) => {
+      const { props } = getImageProps({ src: f.src, alt: "", fill: true, sizes: SIZES });
+      Object.assign(new window.Image(), { sizes: props.sizes ?? "", srcset: props.srcSet ?? "", src: props.src });
+    });
     const ts = [
       setTimeout(
         () =>
