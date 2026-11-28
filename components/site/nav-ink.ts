@@ -1,5 +1,6 @@
 "use client";
 
+import { dsOn } from "@/lib/flags/ds";
 import * as React from "react";
 import { plainSrc } from "@/image-loader";
 
@@ -661,7 +662,9 @@ function paint(b: Bar) {
   /* Under the frost the theme's ink, fixed and never sampled: the frost is a 62% veil of the page colour, so black
      on it (light) or white on it (dark) holds at least 6:1 over any photo, and both words always share it.
      Elsewhere the ink that fails fewest; held 300ms, so it does not flip for a few frames on a busy photo. */
-  const themeInk = root.dataset.theme === "light" ? "b" : "w";
+  /* ds: over a section that is dark in both themes (the footer photo on a light page) the bar's ground is dark
+     (`data-navdark`), so its fixed ink is the light one: it stayed black there, at 1.0 to 1.6:1. */
+  const themeInk = root.dataset.theme === "light" && !(dsOn() && root.hasAttribute("data-navdark")) ? "b" : "w";
   const pick = frosted ? themeInk : looks.grounds.length ? barInk(looks.grounds, was) : voted;
   const now = performance.now();
   let ink = was && pick !== was && !frosted && now - b.inkAt < 300 ? was : pick;
