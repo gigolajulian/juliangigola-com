@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## 3.0.444
+
+Pages show the cover sooner on a first visit, before the full styles finish loading.
+
 ## 3.0.443
 
 No visible change. The new design system is in place behind a preview switch, ready to be turned on page by page.
