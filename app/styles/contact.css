@@ -202,10 +202,6 @@
   opacity: 1;
   transition-duration: var(--dur-lg);
 }
-/* Its Try again is solid on desktop too, as on a phone. */
-.times-down .action:not(:disabled, [aria-disabled="true"]) {
-  background-color: var(--foreground);
-}
 
 /* The booking form, once a time is picked, in a short card (QA,
    2026-10-14: at 1280x720 and 1333x620 Book it sat under the card's

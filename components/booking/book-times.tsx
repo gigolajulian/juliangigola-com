@@ -23,7 +23,12 @@ function TimesDown({ title, retry, again }: { title: string; retry: () => void; 
           Times didn&rsquo;t load. Try again, or send me an inquiry and I&rsquo;ll find a time with you.
         </p>
         {/* After a Try again that failed too, focus comes back here, not to the page top. */}
-        <button type="button" onClick={retry} autoFocus={again} className="label inline-block action px-6 py-4 press active:scale-[0.97]">
+        <button
+          type="button"
+          onClick={retry}
+          autoFocus={again}
+          className="inline-flex min-h-11 items-center text-sm uppercase leading-none tracking-[0.04em] underline decoration-border underline-offset-4 transition-colors duration-200 hoverable:hover:decoration-current"
+        >
           Try again
         </button>
         <Link

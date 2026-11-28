@@ -18,15 +18,17 @@ import type { Frame } from "@/lib/work/work-types";
    the two doors. The words are `lib/booking/service-pages.ts`'s, unchanged. */
 
 /** Words of a text that are a link, the rest plain. */
+/** A city name stays whole on one line. */
+const whole = (t: string) => t.replace(/San (Francisco|Jose)/g, "San\u00a0$1");
 const linked = (text: string, link?: { href: string; label: string }) =>
   link ? (
     <>
-      {text.split(link.label)[0]}
-      <Link href={link.href}>{link.label}</Link>
-      {text.split(link.label)[1]}
+      {whole(text.split(link.label)[0])}
+      <Link href={link.href}>{whole(link.label)}</Link>
+      {whole(text.split(link.label)[1] ?? "")}
     </>
   ) : (
-    text
+    whole(text)
   );
 
 export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; frames: Frame[] }) {
@@ -42,9 +44,9 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
   const others = BOOKING_PAGES.filter((p) => p !== page);
   const here = `/${page.slug}`;
   /* Julian's picks: one frame beside the title; on portraits gilt 03 (his) and shattered-mercury 04 (the red one). */
-  const hero = (
-    page.slug === "portraits" ? [frames[0], frames[4]] : [frames.find((f) => f.src === page.hero) ?? frames[0]]
-  ).filter(Boolean);
+  const hero = (page.slug === "portraits" ? [frames[0], frames[4]] : [frames.find((f) => f.src === page.hero) ?? frames[0]]).filter(
+    Boolean,
+  );
   const h1 = page.h1.replace(/San (Francisco|Jose)/g, "San $1");
   /* Event photography: the words before " in " on one line, scaled to fit (app/styles/v3.css). */
   const cut = page.h1One ? h1.indexOf(" in ") : -1;
@@ -178,7 +180,7 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
             <div>
               {page.faqs.map((f) => (
                 <details key={f.q}>
-                  <summary>{f.q}</summary>
+                  <summary>{whole(f.q)}</summary>
                   <p>{linked(f.a, f.link)}</p>
                 </details>
               ))}
@@ -190,7 +192,7 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
               {others.map((p) => (
                 <li key={p.slug}>
                   <Link href={bookingHref(p)}>
-                    {p.h1.replace(/\b(?!in\b)\w/g, (c) => c.toUpperCase())}
+                    {whole(p.h1.replace(/\b(?!in\b)\w/g, (c) => c.toUpperCase()))}
                     <span aria-hidden>→</span>
                   </Link>
                 </li>
