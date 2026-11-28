@@ -788,3 +788,52 @@ html[data-ds] .v3 #p-project .pj-top {
     padding-top: calc(var(--ds-head-top) - 6px);
   }
 }
+
+/* ── R3, One index row ────────────────────────────────────────────────────
+   Counter, title, a label at the right (components/site/index-row.tsx). The service rows already read
+   this way; the film list on a phone and the legal contents join them. */
+html[data-ds] .v3 .ds-ir {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  width: 100%;
+}
+html[data-ds] .v3 .ds-ir .i {
+  font: 500 var(--ds-t-label) / 1.2 var(--mono);
+  letter-spacing: var(--ds-track-label);
+  color: var(--mute);
+}
+html[data-ds] .v3 .ds-ir .t {
+  font: 900 1.25rem/1.15 var(--display);
+  letter-spacing: var(--ds-track-row);
+  color: var(--ink);
+  text-wrap: balance;
+}
+html[data-ds] .v3 .ds-ir .r {
+  font: 400 var(--ds-t-label) / 1.2 var(--mono);
+  letter-spacing: var(--ds-track-label);
+  text-transform: uppercase;
+  color: var(--mute);
+  white-space: nowrap;
+}
+html[data-ds] .v3 .ds-ir.on .i {
+  color: var(--accent);
+}
+html[data-ds] .v3 .mo-row > .ds-ir {
+  grid-column: 1 / -1;
+}
+html[data-ds] .v3 .mo-pair .ds-ir .r {
+  display: none;
+}
+html[data-ds] .v3 .lg-toc a {
+  padding: 14px 0;
+}
+@media (hover: hover) {
+  html[data-ds] .v3 .lg-toc a .t {
+    transition: color var(--ds-hover) var(--ds-out);
+  }
+  html[data-ds] .v3 .lg-toc a:not(:hover) .t {
+    color: var(--mute);
+  }
+}

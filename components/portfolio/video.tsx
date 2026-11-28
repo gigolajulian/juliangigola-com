@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import Image from "next/image";
+import { IndexRow } from "@/components/site/index-row";
 import { DsEye, DsMeta } from "@/components/site/ds-head";
-import { useDs } from "@/lib/flags/ds";
+import { dsOn, useDs } from "@/lib/flags/ds";
 import { PageFoot } from "@/components/site/foot";
 import { Mark } from "@/components/site/duo";
 import {
@@ -125,6 +126,7 @@ function Player({ v, list, onGo, onClose }: { v: Video | null; list: Video[]; on
   const n = v ? list.findIndex((x) => x.id === v.id) : 0;
   const prev = list[n - 1];
   const next = list[n + 1];
+  const k = dsOn() ? 1 : 0; // ds: films count from 01 (R3); read on open, the player is empty until a click
   const ref = React.useRef<HTMLDialogElement>(null);
   const frame = React.useRef<HTMLIFrameElement>(null);
   const [shown, setShown] = React.useState(true);
@@ -273,13 +275,13 @@ function Player({ v, list, onGo, onClose }: { v: Video | null; list: Video[]; on
           {/* Paused (Julian): the outer thirds step to the film before and after. */}
           {paused && prev ? (
             <button type="button" className="pl-step prev" onClick={() => onGo(prev)}>
-              <span className="lbl">← {pad(n - 1)}</span>
+              <span className="lbl">← {pad(n - 1 + k)}</span>
               <b>{prev.title}</b>
             </button>
           ) : null}
           {paused && next ? (
             <button type="button" className="pl-step next" onClick={() => onGo(next)}>
-              <span className="lbl">{pad(n + 1)} →</span>
+              <span className="lbl">{pad(n + 1 + k)} →</span>
               <b>{next.title}</b>
             </button>
           ) : null}
@@ -288,7 +290,7 @@ function Player({ v, list, onGo, onClose }: { v: Video | null; list: Video[]; on
               ← Back
             </button>
             <span>
-              {pad(n)} / {pad(list.length - 1)}
+              {pad(n + k)} / {pad(list.length - 1 + k)}
             </span>
           </div>
           <div className="pl-info">
@@ -349,6 +351,7 @@ function Desk({ films, onPlay }: { films: Video[]; onPlay: (v: Video) => void })
     return () => io.disconnect();
   }, []);
   const v = films[i];
+  const k = useDs() ? 1 : 0; // ds: films count from 01 (R3)
   return (
     <div className="mo-desk">
       <div className="mo-stage">
@@ -367,7 +370,7 @@ function Desk({ films, onPlay }: { films: Video[]; onPlay: (v: Video) => void })
         </p>
         <div className="mo-cap" key={v.id}>
           <span className="lbl">
-            {pad(i)} · {subOf(v)}
+            {pad(i + k)} · {subOf(v)}
           </span>
           <h2>{v.title}</h2>
         </div>
@@ -379,7 +382,7 @@ function Desk({ films, onPlay }: { films: Video[]; onPlay: (v: Video) => void })
                 aria-current={j === i || undefined}
                 onClick={() => steps.current[j]?.scrollIntoView({ behavior: still() ? "auto" : "smooth" })}
               >
-                <span>{pad(j)}</span>
+                <span>{pad(j + k)}</span>
                 {f.title}
               </button>
             </li>
@@ -414,16 +417,21 @@ function Desk({ films, onPlay }: { films: Video[]; onPlay: (v: Video) => void })
 
 function Row({ v, i, onOpen, bare = false }: { v: Video; i: number; onOpen: (v: Video) => void; bare?: boolean }) {
   const poster = posterFor(v);
+  const ds = useDs();
   return (
     <button type="button" className="mo-row" onClick={() => onOpen(v)} aria-label={`Open ${v.title}`}>
       <span className="mo-frame">
         {poster ? <Image src={poster} alt="" fill sizes="100vw" priority={i === 0} style={{ objectFit: "cover" }} /> : null}
       </span>
-      <span className="mo-row-cap">
-        <span className="lbl mute">{bare ? subOf(v).split(" · ")[0] : subOf(v)}</span>
-        <b>{v.title}</b>
-      </span>
-      {v.client ? (
+      {ds ? (
+        <IndexRow n={i + 1} title={v.title} right={subOf(v).split(" · ").pop()} />
+      ) : (
+        <span className="mo-row-cap">
+          <span className="lbl mute">{bare ? subOf(v).split(" · ")[0] : subOf(v)}</span>
+          <b>{v.title}</b>
+        </span>
+      )}
+      {v.client && !ds ? (
         <span className="mo-row-mk">
           <Mark slug={markOf(v.client)} name={v.client} h={20} even />
         </span>
