@@ -64,7 +64,9 @@ export function useHeaderSearch(canvas: boolean, at: number | null) {
        wrong header for 85 to 263ms after a swipe Back (QA, #1608); a phone has no header links to misplace. */
     const now = matchMedia("(hover:hover)").matches;
     const tick = () => void (raf ||= requestAnimationFrame(now ? () => flushSync(sync) : sync));
-    sync();
+    // The first read waits a frame: read at mount it saw the project's scroll after a Back, pinned the tools, and the
+    // page was built twice more while the phone held a half-drawn frame.
+    tick();
     addEventListener("scroll", tick, { passive: true });
     addEventListener("resize", tick);
     return () => {
