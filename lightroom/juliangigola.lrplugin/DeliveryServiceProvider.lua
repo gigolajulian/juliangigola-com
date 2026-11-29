@@ -331,12 +331,19 @@ function provider.deliverSet()
     -- A new gallery for the shoot, named by the set and dated by its earliest capture.
     remote = Site.send("POST", nil, { action = "create", name = name, day = Site.day(all) }).token
   end
+  -- Two writes: Lightroom cannot read a collection (getPhotos) in the write that made it.
+  local made = {}
   catalog:withWriteAccessDo("Deliver collection set", function()
     local ps = existing or service:createPublishedCollectionSet(name, nil, true)
     ps:setRemoteId(remote)
-    for _, plan in ipairs(plans) do
-      local pc = service:createPublishedCollection(plan.name, ps, true)
-      pc:setRemoteId(remote)
+    for i, plan in ipairs(plans) do
+      made[i] = service:createPublishedCollection(plan.name, ps, true)
+      made[i]:setRemoteId(remote)
+    end
+  end, { timeout = 30 })
+  catalog:withWriteAccessDo("Deliver collection set", function()
+    for i, plan in ipairs(plans) do
+      local pc = made[i]
       local keep = {}
       for _, photo in ipairs(plan.photos) do keep[photo.localIdentifier] = true end
       local gone = {}
