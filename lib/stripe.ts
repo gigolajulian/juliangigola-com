@@ -6,7 +6,7 @@ const STRIPE = "https://api.stripe.com/v1";
 /** What a visitor reads when Stripe cannot answer. */
 export const PAYMENTS_DOWN = "Payments are down right now. Try again in a few minutes.";
 /** What a client reads when this build has no Stripe key. */
-export const PAYMENTS_OFF = "Payments are off. Reply to my email and I'll sort it.";
+export const PAYMENTS_OFF = "Payments are off. Reply to my email and I’ll sort it.";
 /** What /admin reads when this build has no Stripe key. */
 export const STRIPE_UNSET = "Stripe is not connected (STRIPE_SECRET_KEY).";
 

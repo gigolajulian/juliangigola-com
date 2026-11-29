@@ -79,7 +79,7 @@ describe("reminder mail", () => {
     };
     const p = sentP(3, { closesAt: "2026-11-21T07:00:00Z", viewers });
     expect(reminderMail(p, "proofs").subject).toBe("Your proofs close Nov 20");
-    expect(reminderMail(p, "proofs").text).toContain("Pick your 10 frames by November 20 and I'll start editing. You have 4 so far.");
+    expect(reminderMail(p, "proofs").text).toContain("Pick your 10 frames by November 20 and I’ll start editing. You have 4 so far.");
     expect(reminderMail({ ...p, viewers: undefined }, "proofs").text).not.toContain("so far");
     const f = reminderMail({ ...p, deliveredAt: "2026-11-10T00:00:00Z" }, "finals");
     expect(f.subject).toBe("Your photos close Nov 20");

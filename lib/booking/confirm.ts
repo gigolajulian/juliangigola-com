@@ -7,7 +7,7 @@ import { manageLinks } from "@/lib/booking/manage-link";
 import { alertAndLog } from "@/lib/leads/hello-log";
 import { SIG_DARK, SIG_HTML, SIG_TEXT } from "@/lib/email/email-signature";
 /* ── the client's confirmation email ──────────────────────────────
- * Every booking gets a branded "You're in." mail from
+ * Every booking gets a branded "You’re in." mail from
  * the site.
  *
  *   - Paid sessions: sent by `bookDeposit` once the lock takes the booking, with
@@ -103,7 +103,7 @@ export function confirmMail(c: Confirm) {
   const top = c.deposit?.fee ? "90% back" : "a full refund";
   const judged = new Date(Math.min(Date.parse(c.start), Date.parse(c.firstStart ?? c.start)) - REFUND_HOURS * 36e5).toISOString();
   const hour = pacificFormat({ hour: "numeric", minute: "2-digit" }).format(new Date(c.start));
-  const head = remind ? (c.call ? "Talk tomorrow." : "See you tomorrow.") : soon ? "Coming up." : "You're in.";
+  const head = remind ? (c.call ? "Talk tomorrow." : "See you tomorrow.") : soon ? "Coming up." : "You’re in.";
   const lead = soon
     ? `${first(c.name)}, your ${sessionWord(c.session)} session is on ${at}.`
     : remind
@@ -111,8 +111,8 @@ export function confirmMail(c: Confirm) {
         ? `${first(c.name)}, your ${c.session.toLowerCase()} is tomorrow at ${hour}.${c.where?.startsWith("http") ? " The Meet link is below." : ""}`
         : `${first(c.name)}, your ${sessionWord(c.session)} session is tomorrow at ${hour}. Give yourself time to get there.`
       : c.call
-        ? `Thanks, ${first(c.name)}. Your ${c.session.toLowerCase()} is booked. ${c.where?.startsWith("http") ? "Join with the Meet link below at that time." : "I'll call you then."}`
-        : `Thanks, ${first(c.name)}. Your ${sessionWord(c.session)} session is booked. I'll call you before the day to go over the concept, rate and schedule.`;
+        ? `Thanks, ${first(c.name)}. Your ${c.session.toLowerCase()} is booked. ${c.where?.startsWith("http") ? "Join with the Meet link below at that time." : "I’ll call you then."}`
+        : `Thanks, ${first(c.name)}. Your ${sessionWord(c.session)} session is booked. I’ll call you before the day to go over the concept, rate and schedule.`;
   // The length as the booking card says it: "Sat, Nov 8, 10:00 to 11:00 AM PST, 60 minutes".
   const mins = c.end ? Math.round((+new Date(c.end) - +new Date(c.start)) / 60000) : 0;
   const rows: [string, string][] = [
@@ -168,7 +168,7 @@ ${paid.rows.map(([k, v]) => `<tr><td class="muted" style="${muted};padding:3px 0
     : "";
 
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
-<title>You're booked: ${esc(c.session)}</title>
+<title>You’re booked: ${esc(c.session)}</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>body{margin:0;padding:0;background:#ebedef}.mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}.ink-d{display:none}
 @media (prefers-color-scheme: dark){body,.page{background:#0b0a09!important}.fg{color:#f1f0ed!important}.muted{color:#92908d!important}.accent{color:#50b7b7!important}.rule{border-color:rgba(255,255,255,0.11)!important}.ink-l{display:none!important}.ink-d{display:block!important}${SIG_DARK}}</style>
@@ -255,10 +255,10 @@ export async function sendCancelled(
   if (!mailer || !c.email) return false;
   const money = {
     refunded: `Your $${usd} deposit is refunded to your card. Banks take 5 to 10 days to show it.`,
-    late: "The refund did not go through on its own. I'll send it by hand and email you.",
+    late: "The refund did not go through on its own. I’ll send it by hand and email you.",
     early: `$${back} of your $${usd} deposit is refunded to your card. $${usd - back} is kept as the booking fee. Banks take 5 to 10 days to show it.`,
-    mine: `I had to cancel this one, and I'm sorry for the change. Your $${usd} deposit is refunded in full to your card. Banks take 5 to 10 days to show it.`,
-    mineFree: "I had to cancel this one, and I'm sorry for the change.",
+    mine: `I had to cancel this one, and I’m sorry for the change. Your $${usd} deposit is refunded in full to your card. Banks take 5 to 10 days to show it.`,
+    mineFree: "I had to cancel this one, and I’m sorry for the change.",
     part: `It was under 48 hours before the session as first booked, so $${back} of your $${usd} deposit is refunded to your card and $${usd - back} is kept. Banks take 5 to 10 days to show it.`,
     kept: `It was under 24 hours before the session as first booked, so the $${usd} deposit is not refunded.`,
     none: "",
@@ -285,7 +285,7 @@ export async function sendCancelled(
   }
 }
 
-/** After a booking: file it on the lead desk, mail the client their "You're in.", log that mail on the lead.
+/** After a booking: file it on the lead desk, mail the client their "You’re in.", log that mail on the lead.
     Each step is awaited in turn, the log after the filing so the mail lands on its row. A caller that must not
     wait (the free call) hands the whole of it to `waitUntil`. `confirm` is built once the filing is done. */
 export async function afterBooked(
@@ -300,7 +300,7 @@ export async function afterBooked(
 }
 
 /** After a client moves a booking: a line on the lead, a mail to hello@ (with the refund it now earns when that
-    dropped), the client's new "You're in." with fresh links, and its log. `was`: the booking before the move. */
+    dropped), the client's new "You’re in." with fresh links, and its log. `was`: the booking before the move. */
 export async function afterRescheduled(env: BookingEnv, r: BookingRecord, was: BookingRecord) {
   const who = { name: r.name, email: r.email };
   const what = [r.session, whenPT(was.start), r.name].join(", ");

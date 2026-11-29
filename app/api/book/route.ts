@@ -12,7 +12,7 @@ import { SMALL_BODY, bodyOf, json, limited, limitedFor, taken, upstreamError } f
 /* ── a free call, booked by the site's own engine ─────────────────
  * The picker posts a call here. The lock rechecks the time and inserts
  * the event (`lib/booking/engine.ts`), then the Inbox, Notion, the
- * client's "You're in." mail and hello@'s alert follow the answer. Paid
+ * client's "You’re in." mail and hello@'s alert follow the answer. Paid
  * sessions never come here: they book from Stripe's webhook.
  * ─────────────────────────────────────────────────────────────── */
 
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   return json({ id: booked.id, start: booked.start, end: booked.end, where: booked.where });
 }
 
-/* A free call mails its address "You're in." from book@ and puts it on an invite, so a stranger could aim it at
+/* A free call mails its address "You’re in." from book@ and puts it on an invite, so a stranger could aim it at
    anyone. Booked calls a day: two per address, five per network address. Counted on a booking, kept two days. */
 const CALLS_PER_EMAIL = 2;
 const CALLS_PER_IP = 5;
@@ -65,7 +65,7 @@ async function bookCall(env: CloudflareEnv, raw: unknown, ip: string): Promise<B
   const keys = await callKeys(parsed.booking.email, ip);
   const [byEmail, byIp] = await Promise.all(keys.map(async (k) => Number((await kv.get(k)) ?? 0)));
   if (byEmail >= CALLS_PER_EMAIL || byIp >= CALLS_PER_IP)
-    return json({ error: "That's the most calls I take from one person in a day. Reply to your confirmation to change one." }, 429);
+    return json({ error: "That’s the most calls I take from one person in a day. Reply to your confirmation to change one." }, 429);
   let out: BookResult;
   try {
     out = await lockOp(env, "book", parsed.booking);
@@ -78,7 +78,7 @@ async function bookCall(env: CloudflareEnv, raw: unknown, ip: string): Promise<B
   return out.record;
 }
 
-/** The lead desk's row, the client's "You're in." with its links, and that mail's log. */
+/** The lead desk's row, the client's "You’re in." with its links, and that mail's log. */
 const afterCall = (env: CloudflareEnv, r: BookingRecord) =>
   afterBooked(env, r, async () => ({ ...confirmOf(r, await manageLinks(env.BOOKING_SECRET, r)), call: true }));
 

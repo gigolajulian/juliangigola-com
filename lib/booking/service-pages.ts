@@ -3,7 +3,7 @@
  * /graduation-photos...), each for San Francisco and San Jose at once.
  *
  * Booking pages, "no vertical pages", San Jose and San Francisco mainly,
- * "I can travel to any of those, LA and NY too", and "I don't need
+ * "I can travel to any of those, LA and NY too", and "I don’t need
  * separate pages for each" city. So a page per service, a deck of screens
  * like the homepage (`app/[service]/page.tsx`), whose title names
  * the two cities he works in and whose "Where" screen names every place
@@ -231,14 +231,14 @@ export const BOOKING_PAGES: BookingPage[] = [
     service: "Headshot photography",
     back: SESSIONS_LINK,
     blocks: [
-      { heading: "What's included", items: heads.includes },
+      { heading: "What’s included", items: heads.includes },
       {
         heading: "For teams",
         body: "Booking for a company? The team headshots page explains how I set up at your office, how long it takes and how new hires get matched later.",
         link: { href: "/headshots/teams", label: "The team headshots page" },
       },
       {
-        heading: "Who it's for",
+        heading: "Who it’s for",
         items: [
           "Founders and teams, from SoMa to Silicon Valley",
           "Actors who need current casting shots",
@@ -292,7 +292,7 @@ export const BOOKING_PAGES: BookingPage[] = [
     service: "Graduation photography",
     back: SESSIONS_LINK,
     blocks: [
-      { heading: "What's included", items: grad.includes },
+      { heading: "What’s included", items: grad.includes },
       {
         heading: "Where on campus",
         items: [
@@ -357,7 +357,7 @@ export const BOOKING_PAGES: BookingPage[] = [
     service: "Model digitals",
     back: SESSIONS_LINK,
     blocks: [
-      { heading: "What's included", items: digitals.includes },
+      { heading: "What’s included", items: digitals.includes },
       {
         heading: "What to bring",
         items: [
@@ -423,7 +423,7 @@ export const BOOKING_PAGES: BookingPage[] = [
     service: "Portrait photography",
     back: SESSIONS_LINK,
     blocks: [
-      { heading: "What's included", items: portraits.includes },
+      { heading: "What’s included", items: portraits.includes },
       {
         heading: "A portrait, not a headshot",
         body: "A headshot is a tool: a face, a clean background, a crop that fits a profile. A portrait is about the person, where they are and what they do, and it is made to be kept.",
@@ -436,7 +436,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         a: costAnswer(portraits, "{price} for an hour, two looks and retouched selects."),
       },
       {
-        q: "What's the difference between a portrait and a headshot?",
+        q: "What’s the difference between a portrait and a headshot?",
         a: "A headshot is made to be used: LinkedIn, press, casting. A portrait is made to be kept: it says something about the person, and is usually shot somewhere that does too.",
       },
       {
@@ -475,7 +475,7 @@ export const BOOKING_PAGES: BookingPage[] = [
     service: "Wedding photography",
     back: SESSIONS_LINK,
     blocks: [
-      { heading: "What's included", items: weddings.includes },
+      { heading: "What’s included", items: weddings.includes },
       {
         heading: "Shot like an editorial",
         body: "The day photographed the way a magazine would run it: the people, the place and the light, told as one story.",
@@ -737,7 +737,7 @@ export const BOOKING_PAGES: BookingPage[] = [
     faqs: [
       {
         q: "How much does an event photographer cost in San Francisco or San Jose?",
-        a: "It's quoted on request and depends on what you need. Send me the date, the venue and the set times through the form and I'll come back with a quote.",
+        a: "It’s quoted on request and depends on what you need. Send me the date, the venue and the set times through the form and I’ll come back with a quote.",
       },
       {
         q: "How soon do I get the photos?",
@@ -795,7 +795,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     faqs: [
       {
         q: "How much do team headshots cost?",
-        a: "Team headshots are quoted on request, because the price depends on how many people there are and where the shoot is. Tell me the head count and a rough date in the form and I'll send a quote.",
+        a: "Team headshots are quoted on request, because the price depends on how many people there are and where the shoot is. Tell me the head count and a rough date in the form and I’ll send a quote.",
       },
       {
         q: "How much space do you need at the office?",
@@ -803,11 +803,11 @@ export const GUIDE_PAGES: GuidePage[] = [
       },
       {
         q: "What should people wear?",
-        a: "Whatever they'd wear to an important meeting. Solid colors photograph better than busy patterns, and I'm happy to look at a few options before the shoot.",
+        a: "Whatever they’d wear to an important meeting. Solid colors photograph better than busy patterns, and I’m happy to look at a few options before the shoot.",
       },
       {
         q: "Some of our team is remote. Can they match?",
-        a: "Yes. They can book a session in my studio, and I'll use the same setup so their photo sits next to everyone else's without standing out.",
+        a: "Yes. They can book a session in my studio, and I’ll use the same setup so their photo sits next to everyone else's without standing out.",
       },
     ],
     /* FUN.XYZ, a team shot at their office on one setup. The project is hidden in /admin, so the
@@ -839,11 +839,11 @@ export const GUIDE_PAGES: GuidePage[] = [
     faqs: [
       {
         q: "How many looks do I get?",
-        a: "Two as standard: a clean, bright look and a moodier one. If you need more, tell me when you book and I'll plan the time for it.",
+        a: "Two as standard: a clean, bright look and a moodier one. If you need more, tell me when you book and I’ll plan the time for it.",
       },
       {
         q: "What should I wear?",
-        a: "Simple tops in solid colors that you feel good in. Bring a couple of options for each look and I'll help you pick on the day.",
+        a: "Simple tops in solid colors that you feel good in. Bring a couple of options for each look and I’ll help you pick on the day.",
       },
       {
         q: "How is this different from model digitals?",
@@ -856,7 +856,7 @@ export const GUIDE_PAGES: GuidePage[] = [
       },
       {
         q: "How often should I update my headshots?",
-        a: "Whenever your hair or your look changes in a way an agency would notice. For most models that's every year or so.",
+        a: "Whenever your hair or your look changes in a way an agency would notice. For most models that’s every year or so.",
       },
     ],
     // Julian's order: mostly floor work, no chair shots, none of the /model-digitals picks.
@@ -883,7 +883,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     description: `Single and album cover art, designed and art-directed in the Bay Area. Square at 3000 pixels or larger, ready for every platform. Cover design $${COVER_DESIGN}.`,
     h1: "Single & album cover art",
     kicker: "",
-    lead: `I design covers for singles and albums and handle the art direction from start to finish. You get the front, the back and crops for your socials and streaming profile, all square at 3000 pixels or larger so every platform takes them. I've made ${COVER_RELEASES.length} covers so far, for artists like BANX, Nameera and Sammy Shiblaq.`,
+    lead: `I design covers for singles and albums and handle the art direction from start to finish. You get the front, the back and crops for your socials and streaming profile, all square at 3000 pixels or larger so every platform takes them. I’ve made ${COVER_RELEASES.length} covers so far, for artists like BANX, Nameera and Sammy Shiblaq.`,
     rate: `Cover design $${COVER_DESIGN}`,
     price: COVER_DESIGN,
     service: "Cover art design",
@@ -893,7 +893,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     faqs: [
       {
         q: "How much does cover art cost?",
-        a: `Cover design is $${COVER_DESIGN}. If you want a photo made just for the cover, the shoot is extra and I quote it with the release. If you're booking an artist press kit, the cover is already part of it.`,
+        a: `Cover design is $${COVER_DESIGN}. If you want a photo made just for the cover, the shoot is extra and I quote it with the release. If you’re booking an artist press kit, the cover is already part of it.`,
       },
       {
         q: "What size do you deliver?",
@@ -983,7 +983,7 @@ export const GUIDE_PAGES: GuidePage[] = [
       { q: "Where is your studio?", a: "In San Jose. I send the exact address once you book." },
       {
         q: "Can we shoot somewhere other than the studio?",
-        a: "Yes. Tell me the place in the form, or ask and I'll suggest one that fits the look you want. Outside San Jose, a travel fee applies.",
+        a: "Yes. Tell me the place in the form, or ask and I’ll suggest one that fits the look you want. Outside San Jose, a travel fee applies.",
       },
     ],
     // Julian's city tags; the SJSU frames stay on the graduation page.

@@ -20,7 +20,7 @@ export function ByQuote() {
             Have something in mind?
           </h2>
           <p className="mt-ask-note">
-            Send a note or book a free call. <b>I&apos;ll reply with an approach and a quote.</b> Outside the Bay Area, travel is in the quote.
+            Send a note or book a free call. <b>I’ll reply with an approach and a quote.</b> Outside the Bay Area, travel is in the quote.
           </p>
           <div className="mt-ask-cta">
             <button type="button" className="btn fill" onClick={(e) => cards.inquire("quote", QUOTE_OPTS[0].key, e.currentTarget)}>

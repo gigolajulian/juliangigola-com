@@ -319,7 +319,7 @@ function OnRequest(props: { slug: SessionSlug; shell: Shell }) {
     head: "Book a session",
     sub: "My studio is in San Jose, and I travel across the Bay Area.",
     body: (
-      <p className="lbl mute">{SESSIONS[props.slug].name} is on request. Pick a preferred date and I&apos;ll confirm it with a quote.</p>
+      <p className="lbl mute">{SESSIONS[props.slug].name} is on request. Pick a preferred date and I’ll confirm it with a quote.</p>
     ),
     sum: [],
   });
@@ -382,7 +382,7 @@ function OnRequestFlow({ slug, shell, stamp }: { slug: SessionSlug; shell: Shell
             tag={(d) => (d > today ? "Open" : null)}
             onPick={setDay}
           />
-          <p className="lbl mute">{S.name} is on request. Pick a preferred date and I&apos;ll confirm it with a quote.</p>
+          <p className="lbl mute">{S.name} is on request. Pick a preferred date and I’ll confirm it with a quote.</p>
         </>
       ),
       bar: (
@@ -394,7 +394,7 @@ function OnRequestFlow({ slug, shell, stamp }: { slug: SessionSlug; shell: Shell
   } else if (at === 2) {
     parts = {
       head: "Your shoot",
-      sub: "Tell me what you have in mind and I'll send a quote.",
+      sub: "Tell me what you have in mind and I’ll send a quote.",
       body: (
         <>
           <div className="fld" role="group" aria-label="Where">

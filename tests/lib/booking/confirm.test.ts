@@ -4,7 +4,7 @@ import { cancelledSubject, confirmMail, confirmOf, sendCancelled, sendConfirm, t
 import { depositPaid, type BookingRecord } from "@/lib/booking/engine";
 import { SIG_DARK, SIG_HTML, SIG_TEXT } from "@/lib/email/email-signature";
 
-/* The client's "You're in." mail and the cancel note (`lib/booking/confirm.ts`),
+/* The client's "You’re in." mail and the cancel note (`lib/booking/confirm.ts`),
    signed with Julian's one signature (`lib/email/email-signature.ts`). */
 
 const base: Confirm = {
@@ -28,7 +28,7 @@ describe("confirmMail", () => {
   it("subjects and leads a booking, with the length and a short booking ref", () => {
     const m = confirmMail(base);
     expect(m.subject).toBe("Booked: Portraits, Sat, Nov 21, 10:00 to 11:00 AM PST");
-    expect(m.text).toContain("You're in.");
+    expect(m.text).toContain("You’re in.");
     expect(m.text).toContain("Thanks, Ana.");
     expect(m.text).toContain("Your portrait session is booked.");
     expect(confirmMail({ ...base, session: "Headshots", kind: "reminder" }).text).toContain("your headshot session is tomorrow");

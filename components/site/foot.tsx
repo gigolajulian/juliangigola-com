@@ -17,7 +17,7 @@ import { media } from "@/lib/device";
 const PHRASES = [
   "Book me",
   "Shoot with me",
-  "You're next",
+  "You’re next",
   "Work with me",
   "Book a shoot",
   "Bring me your idea",
