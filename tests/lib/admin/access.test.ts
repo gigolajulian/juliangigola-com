@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ADMIN_EMAIL, forgetAccessKeys, verifyAccess, viaAccess } from "@/lib/admin/access";
+import { ADMIN_EMAIL, forgetAccessKeys, SERVICE, verifyAccess, viaAccess } from "@/lib/admin/access";
 import { isAdmin } from "@/lib/admin/vouch";
 import { allowed } from "@/lib/admin/github-repo";
 
@@ -105,6 +105,23 @@ describe("viaAccess", () => {
     expect(await isAdmin(new Request(url, { headers: { "cf-access-jwt-assertion": t } }), "key", env)).toBe(true);
     expect(await isAdmin(new Request(url, { headers: { "x-admin-key": "key" } }), "key", env)).toBe(true);
     expect(await isAdmin(new Request(url), "key", env)).toBe(false);
+  });
+});
+
+describe("QA's service token", () => {
+  const qa = { ...env, ACCESS_SERVICE_ID: "qa-client.access" };
+  const service = () => sign({ email: undefined, common_name: "qa-client.access", aud: ["aud-preview"] });
+  it("is recognized only with the right client ID", async () => {
+    expect(await verifyAccess(await service(), qa)).toBe(SERVICE);
+    expect(await verifyAccess(await service(), env)).toBeNull();
+    expect(await verifyAccess(await sign({ email: undefined, common_name: "other" }), qa)).toBeNull();
+  });
+  it("opens previews, never the live site", async () => {
+    const t = await service();
+    const at = (url: string) => viaAccess(new Request(url, { headers: { "cf-access-jwt-assertion": t } }), qa);
+    expect(await at("https://juliangigola.gigolajulian.workers.dev/api/inbox")).toBe(true);
+    expect(await at("https://abc123-juliangigola.gigolajulian.workers.dev/api/inbox")).toBe(true);
+    expect(await at("https://juliangigola.com/api/inbox")).toBe(false);
   });
 });
 

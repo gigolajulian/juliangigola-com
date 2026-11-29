@@ -111,6 +111,8 @@ interface CloudflareEnv {
    */
   ACCESS_TEAM?: string;
   ACCESS_AUD?: string;
+  /** The Client ID of QA's Access service token: it opens /admin on workers.dev previews only. */
+  ACCESS_SERVICE_ID?: string;
 
   /**
    * The GitHub token /admin publishes with, server-side (`app/api/admin/github`): fine-grained, this repo only,

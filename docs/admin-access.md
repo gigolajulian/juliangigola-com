@@ -86,18 +86,37 @@ Then the secrets need a deploy to go live: tell JG - DEPLOY to ship an empty com
 4. Tell the thread "Access is live" and whether step 3 worked. The follow-up PR, which removes the pasted key and
    token from /admin, waits on that check.
 
-## Previews (workers.dev), for QA
+## 6. Previews (workers.dev), for QA
 
-Access in step 3 does not cover `juliangigola.<you>.workers.dev` or the preview URLs. Until the follow-up PR, the
-old admin key still works there, so QA is not blocked. For after it, two options:
+Step 3 does not cover `juliangigola.<you>.workers.dev` or the preview URLs. Until the follow-up PR, the old admin
+key still works there, so QA is not blocked. Set this up before the follow-up:
 
-- **A (recommended): Access on the previews too.** Workers & Pages, `juliangigola`, Settings, Domains & Routes,
-  turn on **Cloudflare Access** for workers.dev and Preview URLs. It makes a second Access app: add the same
-  `Julian only` policy, copy its AUD and add it to `ACCESS_AUD` after a comma. For QA's automated browser, add a
-  **Service Token** (Access, Service credentials) with a Service Auth policy on that app; the site would accept it
-  by its client ID (a few lines in the follow-up).
-- **B: keep the admin key for `*.workers.dev` only.** No dashboard work; the key keeps opening previews, and the
-  live site takes Access only.
+1. **Workers & Pages**, `juliangigola`, **Settings**, **Domains & Routes**.
+2. For **workers.dev** click **Enable Cloudflare Access**, then the same for **Preview URLs**.
+3. Click **Manage Cloudflare Access**. In that app: policy **Allow**, Include **Emails** `hello@juliangigola.com`
+   (replace whatever it filled in). Cookie settings as in step 3, item 6.
+4. **Edit**, **Additional settings**, copy its **AUD Tag**. Put both tags in the secret, comma-separated:
+
+```powershell
+npx wrangler versions secret put ACCESS_AUD
+```
+
+Paste `<site AUD>,<preview AUD>`.
+
+5. QA's automated browser cannot read the email code, so it gets a service token. Zero Trust, **Access controls**,
+   **Service credentials**, **Service Tokens**, **Create Service Token**, name `QA previews`, duration 1 year.
+   Copy the **Client ID** and **Client Secret**; the secret is shown once. Keep both in your password manager.
+6. Back in the preview Access app, **Add a policy**: name `QA`, action **Service Auth**, Include **Service Token**
+   `QA previews`. Save.
+7. Tell the site which token is QA's (the Client ID, not the secret):
+
+```powershell
+npx wrangler versions secret put ACCESS_SERVICE_ID
+```
+
+8. Give the Client ID and Secret to QA's test setup yourself (its environment, as `CF_ACCESS_CLIENT_ID` and
+   `CF_ACCESS_CLIENT_SECRET`), never in chat. QA sends them as the `CF-Access-Client-Id` and
+   `CF-Access-Client-Secret` headers. The site accepts that token on workers.dev only, never on juliangigola.com.
 
 ## Notes
 

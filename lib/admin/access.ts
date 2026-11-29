@@ -10,11 +10,16 @@
  * the team domain, `aud` one of ACCESS_AUD (comma-separated: the site and the
  * workers.dev previews are separate Access apps with their own tags), not
  * expired, and the email is hello@. ACCESS_TEAM or ACCESS_AUD unset: nothing
- * passes this way.
+ * passes this way. QA's automated browser signs in with an Access service
+ * token instead (`common_name` = ACCESS_SERVICE_ID), on workers.dev only, so
+ * that token never opens the live site.
  * ─────────────────────────────────────────────────────────────── */
 import { outbound } from "@/lib/net";
 
-export type AccessEnv = { ACCESS_TEAM?: string; ACCESS_AUD?: string };
+export type AccessEnv = { ACCESS_TEAM?: string; ACCESS_AUD?: string; ACCESS_SERVICE_ID?: string };
+
+/** What `verifyAccess` returns for QA's service token, in place of an email. */
+export const SERVICE = "service";
 
 /** The one address Access lets into /admin. */
 export const ADMIN_EMAIL = "hello@juliangigola.com";
@@ -60,7 +65,7 @@ export function accessToken(request: Request): string | undefined {
   return /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(request.headers.get("cookie") ?? "")?.[1];
 }
 
-/** The signed-in email when the token is a valid Access token for this site, else null. Never throws. */
+/** The signed-in email (or `SERVICE` for QA's service token) when the token is a valid Access token for this site, else null. Never throws. */
 export async function verifyAccess(token: string | undefined, env: AccessEnv, now = Date.now()): Promise<string | null> {
   const auds = (env.ACCESS_AUD ?? "")
     .split(",")
@@ -82,6 +87,7 @@ export async function verifyAccess(token: string | undefined, env: AccessEnv, no
     if (claims.iss !== team || !aud.some((a) => auds.includes(a as string))) return null;
     if (typeof claims.exp !== "number" || claims.exp * 1000 <= now) return null;
     if (typeof claims.nbf === "number" && claims.nbf * 1000 > now + 60_000) return null;
+    if (env.ACCESS_SERVICE_ID && claims.common_name === env.ACCESS_SERVICE_ID && !claims.email) return SERVICE;
     return typeof claims.email === "string" && claims.email.toLowerCase() === ADMIN_EMAIL ? claims.email : null;
   } catch {
     return null;
@@ -94,7 +100,9 @@ export async function verifyAccess(token: string | undefined, env: AccessEnv, no
  */
 export async function viaAccess(request: Request, env: AccessEnv): Promise<boolean> {
   const header = request.headers.get("cf-access-jwt-assertion");
-  if (!(await verifyAccess(accessToken(request), env))) return false;
+  const who = await verifyAccess(accessToken(request), env);
+  if (!who) return false;
+  if (who === SERVICE && !new URL(request.url).hostname.endsWith(".workers.dev")) return false;
   if (header || ["GET", "HEAD"].includes(request.method.toUpperCase())) return true;
   const origin = request.headers.get("origin");
   return !!origin && (origin === new URL(request.url).origin || origin === `https://${request.headers.get("host")}`);
