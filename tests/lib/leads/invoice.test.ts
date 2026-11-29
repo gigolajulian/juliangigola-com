@@ -54,6 +54,13 @@ describe("invoice", () => {
       paid: 0,
     });
   });
+  it("keeps a typed number, refuses one that is not a number", () => {
+    const line = [{ desc: "a", qty: 1, rate: 1 }];
+    expect(cleanInvoice({ no: "11262", date: "2026-11-09", lines: line })).toMatchObject({ no: "11262" });
+    expect(cleanInvoice({ no: "1126-2", date: "2026-11-09", lines: line })).toMatchObject({ no: "1126-2" });
+    expect(cleanInvoice({ no: "abc", date: "2026-11-09", lines: line })).toEqual({ error: "Bad invoice number." });
+    expect(cleanInvoice({ date: "2026-11-09", lines: line })).not.toHaveProperty("no");
+  });
   describe("design B", () => {
     const b = {
       due: "2026-11-16",

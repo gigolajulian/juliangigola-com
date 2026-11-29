@@ -98,7 +98,10 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const paidNo = invoicePaid && typeof invoicePaid.no === "string" ? invoicePaid.no : undefined;
   const billN = bill ? await invoicesTaken(inbox, bill.date) : 0;
   const nos = [...(lead.invoices ?? []), ...(other?.invoices ?? [])].map((v) => v.no);
-  if (paidNo && !nos.includes(paidNo) && !(bill && paidNo === invoiceNo(bill.date, billN))) return refuse("No such invoice.", 404);
+  // His own number when he typed one, else the month's next.
+  const billNo = bill ? (bill.no ?? invoiceNo(bill.date, billN)) : undefined;
+  if (billNo && nos.includes(billNo)) return refuse(`Invoice ${billNo} is already on this lead.`, 409);
+  if (paidNo && !nos.includes(paidNo) && paidNo !== billNo) return refuse("No such invoice.", 404);
   // What the log compares against: events already logged (this lead's, and a merged record's) are not logged again.
   let from: Lead = lead;
   const at = new Date().toISOString();
@@ -159,13 +162,14 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   // shortcut: read then write the count is not atomic; one person makes these by hand, a Durable Object if that changes.
   if (bill) {
     const n = billN;
-    const made = { ...bill, no: invoiceNo(bill.date, n), at };
+    const made = { ...bill, no: billNo!, at };
     lead = {
       ...lead,
       invoices: [...(lead.invoices ?? []), made],
       events: [...lead.events, { at, kind: "invoice" as const, note: `${made.no}, ${usd(balance(made))} due` }].slice(-50),
     };
-    await inbox.put(invoiceCountKey(bill.date), String(n + 1));
+    // A typed number is his own: it does not use up the month's next one.
+    if (!bill.no) await inbox.put(invoiceCountKey(bill.date), String(n + 1));
   }
   // Settled by hand (cash, Zelle), or opened again.
   if (invoicePaid && typeof invoicePaid.no === "string") {
