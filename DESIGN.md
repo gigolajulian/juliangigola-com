@@ -341,6 +341,6 @@ Design system preview (approved by Julian 2026-11-28, built behind `?ds`, lib/fl
 - The Whole City Rule. A city name never splits across lines ("San Francisco", "San Jose").
 - The Theme Change Rule. A theme change crossfades the page in 300ms with no reload. The exception: touch screens up to 700px wide and every iPhone reload instead, so Safari's bars take the new colour (Julian, 2026-11-28). One second later each home hero card turns over to that theme's photo (450ms each, 60ms apart).
 - The Hard Cut Rule. The home gallery changes frame with a hard cut: no black frame, no blink, no fade through black. It holds still under reduced motion and pauses under the pointer.
-- Frames are square. Every photo, tile and film has a 0 corner. The chip is the only pill; dots are round. The booking card keeps its look.
+- Frames are square. Every photo, tile, card, input and film has a 0 corner. Buttons and button-like links have 4px corners (`--ds-r`, with the design system on or off; Julian 2026-11-28). The chip is the only pill; dots are round. The booking card keeps its look.
 Map: components/dev/debug-overlay.tsx
 Full: .impeccable/design-full.md (read a section when you need its detail)

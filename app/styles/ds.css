@@ -40,8 +40,8 @@
   --ds-grid-gap: 72px; /* heading to grid on desktop */
   --ds-page-max: 100rem;
 
-  /* Corners: frames and UI are square, the chip is the only pill, dots are round. */
-  --ds-r: 0;
+  /* Corners: buttons take --ds-r; frames, cards, inputs and the booking card are square, the chip is the only pill, dots are round. */
+  --ds-r: 4px;
   --ds-r-pill: 9999px;
   --ds-r-dot: 50%;
 }
@@ -1139,4 +1139,9 @@ html[data-ds] .v3 .pk > .rail {
   html[data-ds] .v3 .pk > .rail {
     margin-bottom: -11px;
   }
+}
+
+/* Buttons and button-like links: 4px corners, with the design system on or off (Julian, 2026-11-28). One token, --ds-r. */
+html:root:root :is(.btn, .action, .action-quiet, .cover-cta, .ed-btn) {
+  border-radius: var(--ds-r);
 }
