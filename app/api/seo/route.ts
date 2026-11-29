@@ -24,7 +24,7 @@ const PATH = /^\/[\w\-/.#]{0,200}$/;
 
 export async function GET(request: Request) {
   const { env } = await getCloudflareContext({ async: true });
-  const denied = await refuseAdmin(request, env.INBOX_KEY);
+  const denied = await refuseAdmin(request, env.INBOX_KEY, env);
   if (denied) return denied;
   const key = env.CF_ANALYTICS_TOKEN;
   if (!key) return json({ error: "No CF_ANALYTICS_TOKEN on this Worker yet." }, 503);

@@ -32,8 +32,8 @@ type Row = Summary & { key: string };
  * the answer did not come: no badge is the right failure, not a wrong one.
  */
 export async function unreadCount(): Promise<number | null> {
+  // Nothing kept here may still be signed in: Cloudflare Access sends its cookie.
   const headers = credentials(localGet(KEY_STORE) ?? "");
-  if (!Object.keys(headers).length) return null;
   try {
     const { rows } = await adminCall<{ rows: Row[] }>("/api/inbox", { headers });
     return rows.filter((r) => !r.read).length;
@@ -114,7 +114,13 @@ export function AdminInbox({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (saved) void list(saved);
     else if (localGet(TOKEN_STORE)) void list();
-  }, [list]);
+    // Nothing kept: a Cloudflare Access sign-in may still open it, quietly, so the unlock form stays usable.
+    else
+      void call<{ rows: Row[] }>().then(
+        (o) => setRows(o.rows),
+        () => {},
+      );
+  }, [list, call]);
 
   async function reveal(row: Row) {
     if (open === row.key) {

@@ -101,4 +101,22 @@ interface CloudflareEnv {
    *   wrangler secret put WORKER_KEY -c worker/wrangler.jsonc
    */
   WORKER_KEY?: string;
+  /**
+   * Cloudflare Access for /admin (`lib/admin/access.ts`). Not secret, but set the same way so a deploy keeps them:
+   *
+   *   wrangler versions secret put ACCESS_TEAM   (the team name, e.g. `jg` for jg.cloudflareaccess.com)
+   *   wrangler versions secret put ACCESS_AUD    (the Access app's AUD tag; several comma-separated)
+   *
+   * Unset, the Access sign-in is off and /admin takes the admin key or a pasted GitHub token.
+   */
+  ACCESS_TEAM?: string;
+  ACCESS_AUD?: string;
+  /** The Client ID of QA's Access service token: it opens /admin on workers.dev previews only. */
+  ACCESS_SERVICE_ID?: string;
+
+  /**
+   * The GitHub token /admin publishes with, server-side (`app/api/admin/github`): fine-grained, this repo only,
+   * Contents read and write. The browser never holds it. Set with `wrangler versions secret put GITHUB_TOKEN`.
+   */
+  GITHUB_TOKEN?: string;
 }

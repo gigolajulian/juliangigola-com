@@ -9,12 +9,15 @@ afterEach(() => {
 });
 
 describe("AdminTraffic", () => {
-  it("asks for a token when signed out", async () => {
-    vi.stubGlobal("fetch", vi.fn());
+  // Nothing kept may still be an Access sign-in, so it asks; the 401 is what signs it out.
+  it("says so when signed out", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: "Not authorized." }), { status: 401 })),
+    );
     render(<AdminTraffic />);
     expect(screen.getByRole("heading", { name: /Traffic/ })).toBeTruthy();
-    expect(await screen.findByText("Sign in with the admin key or the GitHub token first.")).toBeTruthy();
-    expect(fetch).not.toHaveBeenCalled();
+    expect(await screen.findByText("Not authorized.")).toBeTruthy();
   });
 
   it("shows the visit counts from /api/traffic", async () => {

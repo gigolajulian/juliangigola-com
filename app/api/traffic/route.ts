@@ -27,7 +27,7 @@ type Viewer = {
 
 export async function GET(request: Request) {
   const { env } = await getCloudflareContext({ async: true });
-  const denied = await refuseAdmin(request, env.INBOX_KEY);
+  const denied = await refuseAdmin(request, env.INBOX_KEY, env);
   if (denied) return denied;
   // Held in a const: the check above does not narrow `env` inside `gql`,
   // which failed the production type check.

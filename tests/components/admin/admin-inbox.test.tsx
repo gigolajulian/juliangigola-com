@@ -21,10 +21,9 @@ const answer = (body: unknown, ok = true) => {
 };
 
 describe("unreadCount", () => {
-  it("is null without credentials", async () => {
-    vi.stubGlobal("fetch", vi.fn());
+  it("is null when the route refuses (nothing kept and no Access sign-in)", async () => {
+    answer({ error: "Not authorized." }, false);
     expect(await unreadCount()).toBeNull();
-    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("counts unread rows", async () => {
@@ -36,7 +35,7 @@ describe("unreadCount", () => {
 
 describe("AdminInbox", () => {
   it("shows the unlock form when nothing is saved", () => {
-    vi.stubGlobal("fetch", vi.fn());
+    answer({ error: "Not authorized." }, false);
     render(<AdminInbox />);
     expect(screen.getByRole("heading", { name: /Inquiries/ })).toBeTruthy();
     expect(screen.getByPlaceholderText("INBOX_KEY")).toBeTruthy();

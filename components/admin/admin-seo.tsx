@@ -2,7 +2,7 @@
 
 import { errorText } from "@/lib/utils";
 import * as React from "react";
-import { adminCall, authed } from "@/lib/admin/admin-call";
+import { adminCall } from "@/lib/admin/admin-call";
 
 /* ── seo ──────────────────────────────────────────────────────────
  * What search and visitors make of each page, from `/api/seo`: totals
@@ -73,8 +73,6 @@ const change = (now: number, before: number) =>
 
 // Async so the signed-out throw below rejects, as the callers' .catch expects.
 async function ask<T>(url: string): Promise<T> {
-  const headers = authed();
-  if (!Object.keys(headers).length) throw new Error("Sign in with the admin key or the GitHub token first.");
   return adminCall<T>(url, {}, "The site did not answer.");
 }
 
