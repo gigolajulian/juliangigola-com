@@ -64,16 +64,13 @@ export function useHeaderSearch(canvas: boolean, at: number | null) {
        wrong header for 85 to 263ms after a swipe Back (QA, #1608); a phone has no header links to misplace. */
     const now = matchMedia("(hover:hover)").matches;
     const tick = () => void (raf ||= requestAnimationFrame(now ? () => flushSync(sync) : sync));
-    /* The first read waits a frame. After a Back (data-nav-pop, page-transition.tsx) it waits for the browser to put the
-       scroll back: read sooner it saw the project's scroll, pinned the tools, and the page was built twice more while
-       the phone held a half-drawn frame. Safari restores a few frames in, so the scroll event is the cue; 300ms covers
-       a restore that moves nothing. */
-    const late = document.documentElement.dataset.navPop === undefined ? (tick(), 0) : window.setTimeout(tick, 300);
+    // The first read waits a frame: read at mount it saw the project's scroll after a Back, pinned the tools, and the
+    // page was built twice more while the phone held a half-drawn frame.
+    tick();
     addEventListener("scroll", tick, { passive: true });
     addEventListener("resize", tick);
     return () => {
       cancelAnimationFrame(raf);
-      clearTimeout(late);
       removeEventListener("scroll", tick);
       removeEventListener("resize", tick);
       root.style.removeProperty("--pp");
