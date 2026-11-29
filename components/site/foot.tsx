@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BOOK_ROWS, QUOTE_OPTS } from "@/lib/home/data";
 import { useLocalTime } from "@/lib/local-time";
 import { media } from "@/lib/device";
 
@@ -35,6 +34,20 @@ const phraseFor = (path: string) => {
   return PHRASES[h % PHRASES.length];
 };
 /* The inquiry form's types (components/contact/inquire.tsx TYPE); weddings has none, so it opens the form plain. */
+/* Slug and name only, kept here so every page does not ship the booking catalog and content/site.json
+   (BOOK_ROWS / QUOTE_OPTS in lib/home/data.ts, which tests/components/site/site-v4pages.test.tsx matches these against). */
+const BOOK_ROWS = [
+  { slug: "portraits", name: "Portraits" },
+  { slug: "headshots", name: "Headshots" },
+  { slug: "graduation", name: "Graduation" },
+  { slug: "studio-digitals", name: "Studio digitals" },
+];
+const QUOTE_OPTS = [
+  { key: "commercial", name: "Commercial" },
+  { key: "music", name: "Music" },
+  { key: "fashion", name: "Fashion" },
+  { key: "weddings", name: "Weddings" },
+];
 const ASK: Record<string, string> = { music: "coverart", fashion: "editorial", commercial: "campaign" };
 // local on purpose: importing motion/engine.ts would pull the home motion engine into every inner page
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
