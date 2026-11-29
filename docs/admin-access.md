@@ -8,7 +8,7 @@ itself still takes the admin key or a pasted token behind that login.
 
 1. dash.cloudflare.com, signed in to the account that owns juliangigola.com.
 2. Left menu: **Zero Trust**.
-3. First visit only: pick a **team name**, e.g. `jg`. Your login page becomes `jg.cloudflareaccess.com`. Write the name down.
+3. Already done: the team is `shy-unit-1216` (`shy-unit-1216.cloudflareaccess.com`).
 4. Pick the **Free** plan ($0, up to 50 users). It may ask for a card; nothing is charged on Free.
 
 ## 2. Login methods
@@ -61,7 +61,7 @@ In PowerShell, in the JG WEBSITE NEW folder (each one prompts for the value, not
 npx wrangler versions secret put ACCESS_TEAM
 ```
 
-Type the team name from step 1 (`jg`).
+Type `shy-unit-1216`.
 
 ```powershell
 npx wrangler versions secret put ACCESS_AUD
@@ -86,37 +86,27 @@ Then the secrets need a deploy to go live: tell JG - DEPLOY to ship an empty com
 4. Tell the thread "Access is live" and whether step 3 worked. The follow-up PR, which removes the pasted key and
    token from /admin, waits on that check.
 
-## 6. Previews (workers.dev), for QA
+## 6. Previews (workers.dev), for QA: done 2026-11-29
 
-Step 3 does not cover `juliangigola.<you>.workers.dev` or the preview URLs. Until the follow-up PR, the old admin
-key still works there, so QA is not blocked. Set this up before the follow-up:
+Set up in the dashboard on 2026-11-29. Team: `shy-unit-1216` (`shy-unit-1216.cloudflareaccess.com`).
 
-1. **Workers & Pages**, `juliangigola`, **Settings**, **Domains & Routes**.
-2. For **workers.dev** click **Enable Cloudflare Access**, then the same for **Preview URLs**.
-3. Click **Manage Cloudflare Access**. In that app: policy **Allow**, Include **Emails** `hello@juliangigola.com`
-   (replace whatever it filled in). Cookie settings as in step 3, item 6.
-4. **Edit**, **Additional settings**, copy its **AUD Tag**. Put both tags in the secret, comma-separated:
+- Access app `juliangigola.jg-website-new.workers.dev/admin` covers `juliangigola.jg-website-new.workers.dev/admin`
+  and `*-juliangigola.jg-website-new.workers.dev/admin` (the preview URLs). Only `/admin` is behind the login:
+  public preview pages stay open for QA's normal checks.
+- Policies: `Julian only` (Allow, hello@) and `QA` (Service Auth, service token `QA previews`).
+- Cookies: HTTP Only on, SameSite Lax, cookie path attribute off.
+- Its AUD tag goes into `ACCESS_AUD` after the site's own tag from step 3, comma-separated:
+  `6b038307d8b5692da369c76c494121e615ca77b4d673d78ec6368769ed17df53`.
 
-```powershell
-npx wrangler versions secret put ACCESS_AUD
-```
-
-Paste `<site AUD>,<preview AUD>`.
-
-5. QA's automated browser cannot read the email code, so it gets a service token. Zero Trust, **Access controls**,
-   **Service credentials**, **Service Tokens**, **Create Service Token**, name `QA previews`, duration 1 year.
-   Copy the **Client ID** and **Client Secret**; the secret is shown once. Keep both in your password manager.
-6. Back in the preview Access app, **Add a policy**: name `QA`, action **Service Auth**, Include **Service Token**
-   `QA previews`. Save.
-7. Tell the site which token is QA's (the Client ID, not the secret):
+Left for Julian (credential values, never in chat):
 
 ```powershell
 npx wrangler versions secret put ACCESS_SERVICE_ID
 ```
 
-8. Give the Client ID and Secret to QA's test setup yourself (its environment, as `CF_ACCESS_CLIENT_ID` and
-   `CF_ACCESS_CLIENT_SECRET`), never in chat. QA sends them as the `CF-Access-Client-Id` and
-   `CF-Access-Client-Secret` headers. The site accepts that token on workers.dev only, never on juliangigola.com.
+Paste the `QA previews` Client ID. Put the Client ID and Secret in QA's environment as `CF_ACCESS_CLIENT_ID` and
+`CF_ACCESS_CLIENT_SECRET`. QA sends them as the `CF-Access-Client-Id` and `CF-Access-Client-Secret` headers. The
+site accepts that token on workers.dev only, never on juliangigola.com.
 
 ## Notes
 
