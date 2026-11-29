@@ -813,6 +813,30 @@ html[data-ds] .v3 .ds-hmt {
 html[data-ds] .v3 .ds-hmt a {
   color: inherit;
 }
+/* From 701px the meta line sits at the title’s bottom right, on its baseline, and the hairline runs under both. */
+@media (min-width: 701px) {
+  html[data-ds] .v3 :is(#p-inquire, #p-legal, #p-video) > .pg-head:has(> .ds-hmt) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: last baseline;
+    column-gap: 32px;
+  }
+  html[data-ds] .v3 :is(#p-inquire, #p-legal, #p-video) > .pg-head:has(> .ds-hmt) > .ds-eye {
+    grid-column: 1 / -1;
+  }
+  html[data-ds] .v3 :is(#p-inquire, #p-legal, #p-video) > .pg-head:has(> .ds-hmt) > .ds-hmt {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    text-align: right;
+  }
+  html[data-ds] .v3 :is(#p-inquire, #p-legal, #p-video) > .pg-head:has(> .ds-hmt)::after {
+    content: "";
+    grid-column: 1 / -1;
+    margin-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+}
 html[data-ds] .v3 :is(#p-work, #p-inquire, #p-legal, #p-video, #p-bts, #p-about, #p-cover) > .pg-head {
   display: block;
   padding-top: var(--ds-head-top);
