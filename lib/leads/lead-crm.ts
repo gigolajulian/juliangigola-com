@@ -298,7 +298,7 @@ export const TEMPLATES: Template[] = [
     id: "nudge3",
     name: "Last nudge",
     subject: "Your {kind} quote",
-    body: "Hi {first},\n\nI haven't heard back, so I'll close this out unless you want to keep going. If the timing changes, write any time.\n\nJulian",
+    body: "Hi {first},\n\nI haven’t heard back, so I’ll close this out unless you want to keep going. If the timing changes, write any time.\n\nJulian",
   },
   {
     id: "renew",

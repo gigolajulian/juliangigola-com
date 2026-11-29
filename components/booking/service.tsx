@@ -36,7 +36,7 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
   const s =
     SESSIONS[page.slug as SessionSlug] ?? (page.book.cal ? Object.values(SESSIONS).find((x) => x.cal === page.book.cal) : undefined);
   const ask = s ? "#book" : (page.book.href ?? "/contact/form");
-  const includes = page.blocks.find((b) => b.heading === "What's included")?.items ?? [];
+  const includes = page.blocks.find((b) => b.heading === "What’s included")?.items ?? [];
   /* Six frames, two a column (Julian); the gallery holds the rest. A frame set beside the title is not repeated. */
   const seq = page.hero ? frames.filter((f) => f.src !== page.hero) : frames;
   const n = ("n" in page && page.n) || 6;

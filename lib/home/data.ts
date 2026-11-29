@@ -129,10 +129,10 @@ export const COVER_PRESS: Partial<Record<string, string>> = {
    Played from /stream/<file>, where the Worker serves byte ranges (lib/films-range.ts): Safari needs them.
    The home plays these; the link still opens the film's page. */
 export const FILM_FILES: Record<string, string> = {
-  "Director's Reel": "/stream/directors-reel.mp4",
+  "Director’s Reel": "/stream/directors-reel.mp4",
 } satisfies Partial<Record<FilmTitle, string>>;
 export const FILM_PICKS = [
-  ["Director's Reel", "Reel"],
+  ["Director’s Reel", "Reel"],
   ["Clean", "Music video"],
   ["Ladera Granola", "Commercial"],
   ["The Description", "Music video"],
@@ -144,7 +144,7 @@ export type FilmTitle = (typeof FILM_PICKS)[number][0];
    `startSec`: the second the home's preview starts at, when it is not the film's own previewAt (picked in the Film start picker artifact). */
 export type FilmDress = { zoom?: number; startSec?: number; mark?: { src: string; w: number; h: number; name: string } };
 export const FILM_DRESS: Partial<Record<string, FilmDress>> = {
-  "Director's Reel": { startSec: 4 },
+  "Director’s Reel": { startSec: 4 },
   "The Description": { zoom: 1.1, startSec: 34, mark: { src: "/clients/empire.webp", w: 159, h: 160, name: "Empire" } },
 } satisfies Partial<Record<FilmTitle, FilmDress>>;
 

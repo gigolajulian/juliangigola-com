@@ -197,7 +197,7 @@ describe("cancel", () => {
     expect(await res.json()).toMatchObject({ refunded: false, back: 0, record: { cancelled: true } });
     expect(calls.some((c) => c.url.endsWith("/refunds"))).toBe(false);
     expect(String(mail.sent.at(-1)!.text)).toContain("The refund FAILED: refund $225 by hand in Stripe.");
-    expect(String(client.sent.at(-1)!.text)).toContain("I'll send it by hand");
+    expect(String(client.sent.at(-1)!.text)).toContain("I’ll send it by hand");
   });
 
   it("names the figure to refund by hand when a 70% refund fails", async () => {
@@ -390,7 +390,7 @@ describe("the desk", () => {
       record: { cancelled: true },
     });
     expect(String(mail.sent.at(-1)!.text)).toContain("The refund FAILED: refund $250 by hand in Stripe.");
-    expect(String(client.sent.at(-1)!.text)).toContain("I'll send it by hand");
+    expect(String(client.sent.at(-1)!.text)).toContain("I’ll send it by hand");
     const events = (await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!.events;
     expect(events.some((e) => e.kind === "refund")).toBe(false);
     expect(events.some((e) => e.kind === "cancel" && String(e.note).endsWith("by Julian"))).toBe(true);

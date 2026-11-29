@@ -68,7 +68,7 @@ export function proofMail(p: Proof, strip: { id: string; bytes: Uint8Array }[]) 
   const url = proofUrl(publicId(p));
   const closes = p.closesAt ? day(p.closesAt) : "";
   const n = p.frames.length;
-  const lead = `Thanks again for the shoot. All ${n} frames are up. Select the ${p.included === 10 ? "ten" : p.included} you want and I'll retouch them.`;
+  const lead = `Thanks again for the shoot. All ${n} frames are up. Select the ${p.included === 10 ? "ten" : p.included} you want and I’ll retouch them.`;
   const terms: [string, string][] = [
     ["Frames", String(n)],
     ["Included", `${p.included} retouched`],
@@ -172,7 +172,7 @@ export function reminderMail(p: Proof, stage: "proofs" | "finals") {
   const picked = (p.email && p.viewers?.[p.email.trim().toLowerCase()]?.picks.length) || 0;
   const lead = finals
     ? `Your photos at full resolution.${by ? ` Save them by ${by}.` : ""}`
-    : `Pick your ${p.included} ${p.included === 1 ? "frame" : "frames"}${by ? ` by ${by}` : ""} and I'll start editing.${picked ? ` You have ${picked} so far.` : ""}`;
+    : `Pick your ${p.included} ${p.included === 1 ? "frame" : "frames"}${by ? ` by ${by}` : ""} and I’ll start editing.${picked ? ` You have ${picked} so far.` : ""}`;
   const cta = finals ? "See your photos" : "Open proofs";
   const html = page(
     subject,
@@ -209,7 +209,7 @@ export function receiptMail(p: Proof) {
     ["Extra", String(x.n)],
     ...(paid ? [["Paid", paid] as [string, string]] : []),
   ];
-  const lead = `I have your ${p.selects.length} ${p.selects.length === 1 ? "frame" : "frames"}${Object.keys(p.notes).length ? " and your notes" : ""}. I'll email you when the finals are ready.`;
+  const lead = `I have your ${p.selects.length} ${p.selects.length === 1 ? "frame" : "frames"}${Object.keys(p.notes).length ? " and your notes" : ""}. I’ll email you when the finals are ready.`;
   const html = page(
     "Selects are in",
     `${p.selects.length} selected.${p.paid ? ` Paid ${paid}.` : ""}`,
