@@ -111,6 +111,18 @@ html[data-ds] .v3 .ds-cr a {
     color: var(--accent);
   }
 }
+/* Under a thumb the shared 30px link padding and the 44px box (utilities.css, v3.css .pj-top a) reach into the next
+   row, and the later link took the earlier one’s taps. Here each link owns its row, out to half the gap each side. */
+@media (max-width: 40rem), (pointer: coarse) {
+  html[data-ds] .v3 .ds-cr a {
+    position: relative;
+    padding-block: 0;
+    margin-block: 0;
+  }
+  html[data-ds] .v3 .ds-cr a::after {
+    inset: -4px 0;
+  }
+}
 html[data-ds] .v3 .ds-cr :is(.cr-av, .cr-h) {
   display: none;
 }
@@ -398,7 +410,8 @@ html[data-ds] .mt .ds-gal::after {
   position: absolute;
   inset: auto 0 0;
   height: 30%;
-  background: linear-gradient(to top, rgb(10 10 9 / 0.6), transparent);
+  /* the caption sits in the bottom 10%: dense enough there for 11px type over a bright frame (4.5:1) */
+  background: linear-gradient(to top, rgb(10 10 9 / 0.78), rgb(10 10 9 / 0.4) 35%, transparent);
   pointer-events: none;
 }
 html[data-ds] .mt .ds-gal-step {
@@ -439,7 +452,14 @@ html[data-ds] .mt .ds-gal-cap {
   pointer-events: none;
 }
 html[data-ds] .mt .ds-gal-cap a {
+  position: relative;
   pointer-events: auto;
+}
+/* a 29px target around the 13px line, the type does not move */
+html[data-ds] .mt .ds-gal-cap a::after {
+  content: "";
+  position: absolute;
+  inset: -8px -6px;
 }
 
 /* Over the gallery the site header sits clear on the photo in both themes: no ground, no blur, no line, light ink.

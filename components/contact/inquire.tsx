@@ -174,7 +174,7 @@ export function Contact() {
     <div className="v3 contents">
       <section className="v3page" id="p-inquire">
         <div className="pg-head">
-          <DsEye path={from ? `Contact · from ${from}` : "Contact"} />
+          {from ? <DsEye path={`Contact · from ${from}`} /> : null}
           <h1 className="pg-t">Get in touch</h1>
           <DsMeta>
             <span>Write to me, or book a call</span>
