@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## 3.0.447
+
+No visible change for visitors. In the leads desk, a typed invoice number moves the month's numbering on to match.
+
 ## 3.0.446
 
 In Safari the cover shows before the page finishes loading. Behind the scenes: fixes for the new design preview, and invoice numbers can be typed in the leads desk.
