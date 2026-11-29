@@ -65,7 +65,18 @@ function Fig({
         <div className="ph">
           {was ? <Image key={was.src} src={was.src} alt="" fill sizes={SIZES} /> : null}
           {/* lazy and display: none, so the set the theme does not show is never requested */}
-          {twin ? <Image key={twin.src} src={twin.src} alt={twin.name} fill sizes={SIZES} fetchPriority={eager ? "high" : undefined} className="w-d" /> : null}
+          {twin ? (
+            <Image
+              key={twin.src}
+              src={twin.src}
+              alt={twin.name}
+              fill
+              sizes={SIZES}
+              fetchPriority={eager ? "high" : undefined}
+              className="w-d"
+              suppressHydrationWarning
+            />
+          ) : null}
           <Image
             key={f.src}
             src={f.src}
@@ -75,6 +86,7 @@ function Fig({
             loading={(eager && !lazy) || was ? "eager" : "lazy"}
             fetchPriority={eager ? "high" : undefined}
             className={was ? "mt-dev" : twin ? "w-l" : undefined}
+            suppressHydrationWarning={lazy}
             /* a photo already loaded (the theme change preloads its set) turns at once: the load event came
                0.3 to 0.4s late on real Safari */
             ref={was ? (el) => void (el?.complete && el.naturalWidth && flipMs() && el.setAttribute("data-on", "")) : undefined}
@@ -85,8 +97,30 @@ function Fig({
         </div>
         <figcaption className="lbl">
           {/* the photo alt already names the frame in this link, so a screen reader hears it once */}
-          <span aria-hidden>{twin ? [<i key="l" className="w-l">{cap.name}</i>, <i key="d" className="w-d">{twin.name}</i>] : cap.name}</span>
-          <span className="mute">{twin ? [<i key="l" className="w-l">{cap.meta}</i>, <i key="d" className="w-d">{twin.meta}</i>] : cap.meta}</span>
+          <span aria-hidden>
+            {twin
+              ? [
+                  <i key="l" className="w-l">
+                    {cap.name}
+                  </i>,
+                  <i key="d" className="w-d">
+                    {twin.name}
+                  </i>,
+                ]
+              : cap.name}
+          </span>
+          <span className="mute">
+            {twin
+              ? [
+                  <i key="l" className="w-l">
+                    {cap.meta}
+                  </i>,
+                  <i key="d" className="w-d">
+                    {twin.meta}
+                  </i>,
+                ]
+              : cap.meta}
+          </span>
         </figcaption>
       </Link>
     </figure>
@@ -108,7 +142,9 @@ const letters = (t: string) =>
     </React.Fragment>
   ));
 
-const DARK_LINKS = `(function(d){if("ds" in d.dataset&&d.dataset.theme!=="light")for(var a=document.querySelectorAll(".mt-wall a[data-dh]"),i=0;i<a.length;i++)a[i].setAttribute("href",a[i].dataset.dh)})(document.documentElement)`;
+/* Runs as the wall is parsed, before hydration: the dark set's links go to their own projects, and the shown set's first
+   three photos load at once (lazy, they waited for layout: about 0.5s later on a slow processor). */
+const WALL_HEAD = `(function(d){if(!("ds" in d.dataset))return;var k=d.dataset.theme!=="light",i,a=document.querySelectorAll(".mt-wall a[data-dh]"),m=document.querySelectorAll(".mt-wall img[fetchpriority=high]:not(."+(k?"w-l":"w-d")+")");if(k)for(i=0;i<a.length;i++)a[i].setAttribute("href",a[i].dataset.dh);for(i=0;i<m.length;i++)m[i].loading="eager"})(document.documentElement)`;
 const TURN_AFTER = 1000; // ds: a theme change, then the wall turns this much later
 const TURN_GAP = 60; // one card after the other
 const TURN_MS = 450; // each card's turn (the idle wall's own turn is 1300ms and starts slowly: it read as 0.4s late)
@@ -263,7 +299,18 @@ export function HomeHero({ frames: first, extras, dark }: { frames: HomeFrame[];
             >
               {list.map(({ f, i, xr }) =>
                 i >= 0 && !xr ? (
-                  <Fig key={i} f={f} was={was[i]} onDone={() => done(i)} i={i} eager={i < 3} idle ms={ms} twin={read || twins?.[i]?.src === f.src ? undefined : twins?.[i]} lazy={!!twins} />
+                  <Fig
+                    key={i}
+                    f={f}
+                    was={was[i]}
+                    onDone={() => done(i)}
+                    i={i}
+                    eager={i < 3}
+                    idle
+                    ms={ms}
+                    twin={read || twins?.[i]?.src === f.src ? undefined : twins?.[i]}
+                    lazy={!!twins}
+                  />
                 ) : (
                   <Fig key={f.src} f={f} i={i} xr={xr} />
                 ),
@@ -271,8 +318,7 @@ export function HomeHero({ frames: first, extras, dark }: { frames: HomeFrame[];
             </div>
           ))}
         </div>
-        {/* before hydration the dark set's links go to their own projects */}
-        {twins ? <script dangerouslySetInnerHTML={{ __html: DARK_LINKS }} /> : null}
+        {twins ? <script dangerouslySetInnerHTML={{ __html: WALL_HEAD }} /> : null}
       </div>
       <div className="mt-more">
         <Link className="btn" href="/portfolio">
