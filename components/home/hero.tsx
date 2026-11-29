@@ -48,7 +48,7 @@ function Fig({
   xr?: boolean;
   idle?: boolean;
   ms?: number; // ds: this turn's own duration (a theme change), else the idle wall's
-  twin?: HomeFrame; // ds: the dark theme's frame for this place, until the theme has been read (see useIdleWall)
+  twin?: HomeFrame; // ds: the dark theme's frame for this place, until the theme has been read (see useIdleWall); none where both themes hold the same frame
   lazy?: boolean;
 }) {
   // the caption changes with the photo: the new frame's name waits until its image has loaded and cut in (it led by about 170ms)
@@ -263,7 +263,7 @@ export function HomeHero({ frames: first, extras, dark }: { frames: HomeFrame[];
             >
               {list.map(({ f, i, xr }) =>
                 i >= 0 && !xr ? (
-                  <Fig key={i} f={f} was={was[i]} onDone={() => done(i)} i={i} eager={i < 3} idle ms={ms} twin={read ? undefined : twins?.[i]} lazy={!!twins} />
+                  <Fig key={i} f={f} was={was[i]} onDone={() => done(i)} i={i} eager={i < 3} idle ms={ms} twin={read || twins?.[i]?.src === f.src ? undefined : twins?.[i]} lazy={!!twins} />
                 ) : (
                   <Fig key={f.src} f={f} i={i} xr={xr} />
                 ),
