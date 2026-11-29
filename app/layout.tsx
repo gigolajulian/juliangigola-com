@@ -201,7 +201,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
         {/* `data-sky`: the time picker in the hour's light, on unless `?sky=0` (lib/flags/sky-flag.ts). */}
         <script dangerouslySetInnerHTML={{ __html: SKY_HEAD }} />
-        {/* `data-ds`: the design system preview, off unless `?ds` (lib/flags/ds.ts). */}
+        {/* `data-ds`: the design system, on unless `?ds=0` (lib/flags/ds.ts). */}
         <script dangerouslySetInnerHTML={{ __html: DS_HEAD }} />
       </head>
       <body className="min-h-full flex flex-col">
