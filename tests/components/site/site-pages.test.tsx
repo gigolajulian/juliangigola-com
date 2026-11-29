@@ -112,9 +112,10 @@ describe("page bodies", () => {
     expect(within(first).getByRole("link", { name: "See the shoot" }).getAttribute("href")).toBe(`/portfolio/${WITH_BTS[0].slug}`);
   });
 
-  it("the 404 offers four disciplines and the two asks", () => {
+  it("the 404 offers four disciplines and the two asks", async () => {
     render(<notFound.default />);
-    expect(screen.getByRole("heading", { name: "This frame never made the edit." })).toBeTruthy();
+    // the scene loads through next/dynamic (components/site/not-found-lazy.tsx)
+    expect(await screen.findByRole("heading", { name: "This frame never made the edit." })).toBeTruthy();
     const list = within(document.querySelector(".nf-list ol") as HTMLElement).getAllByRole("link");
     const discs = DISCIPLINES.filter((d) => d.href.startsWith("/portfolio")).slice(0, 4);
     expect(list.map((a) => a.getAttribute("href"))).toEqual([...discs.map((d) => d.href), "/#sessions", "/contact/form"]);

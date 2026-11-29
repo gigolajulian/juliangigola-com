@@ -176,6 +176,9 @@ describe("PageFoot", () => {
       Weddings: "/contact/form",
     };
     for (const o of QUOTE_OPTS) expect(screen.getByRole("link", { name: o.name }).getAttribute("href")).toBe(types[o.name]);
+    // foot.tsx keeps its own copy of the names: same rows, same order.
+    expect([...nav.querySelectorAll('a[href^="/book/"]')].map((a) => a.textContent)).toEqual(BOOK_ROWS.map((b) => b.name));
+    expect([...nav.querySelectorAll('a[href^="/contact/form"]')].map((a) => a.textContent)).toEqual(QUOTE_OPTS.map((o) => o.name));
     expect(nav.querySelector('a[href="mailto:hello@juliangigola.com"]')).toBeTruthy();
     expect(screen.getByRole("link", { name: "Legal" }).getAttribute("href")).toBe("/legal");
     expect(document.body.textContent).toContain(`© ${new Date().getFullYear()} Julian Gigola`);
