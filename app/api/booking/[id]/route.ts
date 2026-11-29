@@ -23,7 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const body = (await bodyOf(request, SMALL_BODY)) ?? {};
   // A desk tab loaded before the desk route existed still posts its two here: the admin gate, never the token.
-  if (isDeskAction(body.action)) return (await refuseAdmin(request, env.INBOX_KEY)) ?? deskAction(env, id, body.action);
+  if (isDeskAction(body.action)) return (await refuseAdmin(request, env.INBOX_KEY, env)) ?? deskAction(env, id, body.action);
   if (!(await tokenOpens(env.BOOKING_SECRET, id, typeof body.t === "string" ? body.t : undefined)))
     return json({ error: "This link has expired. Reply to your confirmation email." }, 401);
   const slow = await limited(env.PUBLIC_WRITE_LIMIT, "booking", request, id);

@@ -2,6 +2,7 @@ import { isGithubToken, REPO } from "@/lib/admin/github-repo";
 import { json } from "@/lib/http";
 import { sha256Hex } from "@/lib/token";
 import { outbound } from "@/lib/net";
+import { viaAccess, type AccessEnv } from "@/lib/admin/access";
 
 /* ── the key the editor already has ───────────────────────────────
  * Whoever can push to the repository publishes the site, so a GitHub token
@@ -134,8 +135,12 @@ export async function refuseWorker(request: Request, secret?: string): Promise<R
   return json({ error: "Not authorized." }, 401);
 }
 
-/** The admin gate: the admin key, or a GitHub token that can push. A write re-checks the token with GitHub, never the cache. */
-export async function isAdmin(request: Request, key?: string) {
+/**
+ * The admin gate: a Cloudflare Access sign-in (`lib/admin/access.ts`), the admin key, or a GitHub token that can push.
+ * A write re-checks the token with GitHub, never the cache. The key and the token go once Access is live.
+ */
+export async function isAdmin(request: Request, key?: string, access: AccessEnv = {}) {
+  if (await viaAccess(request, access)) return true;
   if (await authorised(request, key)) return true;
   const token = bearer(request);
   const write = !["GET", "HEAD"].includes(request.method.toUpperCase());
@@ -146,7 +151,7 @@ export async function isAdmin(request: Request, key?: string) {
  * The admin gate as a route answers it: null when let in, else the 401. The two messages differ so a wrong
  * token can be told from a missing one, never which characters were wrong.
  */
-export async function refuseAdmin(request: Request, key?: string): Promise<Response | null> {
-  if (await isAdmin(request, key)) return null;
+export async function refuseAdmin(request: Request, key?: string, access?: AccessEnv): Promise<Response | null> {
+  if (await isAdmin(request, key, access)) return null;
   return json({ error: bearer(request) ? "GitHub did not accept that token for this repository." : "Not authorized." }, 401);
 }

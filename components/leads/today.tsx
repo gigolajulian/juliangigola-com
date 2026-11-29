@@ -35,7 +35,7 @@ import {
   ymdPT,
   type Size,
 } from "@/lib/leads/lead-desk";
-import { adminCall, authed } from "@/lib/admin/admin-call";
+import { adminCall } from "@/lib/admin/admin-call";
 import { balance, shortDate, dueOf, overdue, usd } from "@/lib/leads/invoice";
 import type { InvoiceRow } from "@/components/leads/invoices";
 import { TZ, DAY_MS } from "@/lib/time-zone";
@@ -153,7 +153,6 @@ export function TodayDesk({
   // Traffic answers to the admin key or the GitHub token, like the other admin routes.
   const [traffic, setTraffic] = React.useState<Spark | string | null>(null);
   React.useEffect(() => {
-    if (!Object.keys(authed()).length) return queueMicrotask(() => setTraffic("Admin key or GitHub token needed"));
     adminCall<Spark>("/api/traffic")
       .then(setTraffic)
       .catch(() => setTraffic("Cloudflare did not answer"));

@@ -1,0 +1,117 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { ADMIN_EMAIL, forgetAccessKeys, verifyAccess, viaAccess } from "@/lib/admin/access";
+import { isAdmin } from "@/lib/admin/vouch";
+import { allowed } from "@/lib/admin/github-repo";
+
+/* The Cloudflare Access check on /admin: a real RS256 key pair, the certs endpoint stubbed. */
+
+const TEAM = "https://jg.cloudflareaccess.com";
+const AUD = "aud-site";
+const env = { ACCESS_TEAM: "jg", ACCESS_AUD: `${AUD}, aud-preview` };
+const now = () => Math.floor(Date.now() / 1000);
+
+let pair: CryptoKeyPair;
+let other: CryptoKeyPair;
+const gen = () =>
+  crypto.subtle.generateKey(
+    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+    true,
+    ["sign", "verify"],
+  ) as Promise<CryptoKeyPair>;
+const enc = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+
+async function sign(claims: Record<string, unknown>, { alg = "RS256", key = pair.privateKey } = {}) {
+  const head = enc({ alg, kid: "k1", typ: "JWT" });
+  const body = enc({ iss: TEAM, aud: [AUD], email: ADMIN_EMAIL, exp: now() + 600, iat: now(), ...claims });
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(`${head}.${body}`));
+  return `${head}.${body}.${Buffer.from(sig).toString("base64url")}`;
+}
+
+beforeAll(async () => {
+  pair = await gen();
+  other = await gen();
+});
+
+beforeEach(async () => {
+  forgetAccessKeys();
+  const jwk = { ...(await crypto.subtle.exportKey("jwk", pair.publicKey)), kid: "k1" };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (u: string) =>
+      String(u) === `${TEAM}/cdn-cgi/access/certs` ? Response.json({ keys: [jwk] }) : new Response("", { status: 404 }),
+    ),
+  );
+});
+
+describe("verifyAccess", () => {
+  it("lets a valid token through", async () => {
+    expect(await verifyAccess(await sign({}), env)).toBe(ADMIN_EMAIL);
+    // The previews' AUD is the second one in the list.
+    expect(await verifyAccess(await sign({ aud: "aud-preview" }), env)).toBe(ADMIN_EMAIL);
+  });
+
+  it("refuses a missing token, or any token when Access is not set up", async () => {
+    expect(await verifyAccess(undefined, env)).toBeNull();
+    expect(await verifyAccess(await sign({}), {})).toBeNull();
+    expect(await verifyAccess(await sign({}), { ACCESS_TEAM: "jg" })).toBeNull();
+  });
+
+  it("refuses the wrong AUD", async () => {
+    expect(await verifyAccess(await sign({ aud: ["someone-else"] }), env)).toBeNull();
+  });
+
+  it("refuses an expired token", async () => {
+    expect(await verifyAccess(await sign({ exp: now() - 1 }), env)).toBeNull();
+  });
+
+  it("refuses a bad signature, another alg, another issuer, another email", async () => {
+    expect(await verifyAccess(await sign({}, { key: other.privateKey }), env)).toBeNull();
+    const t = await sign({});
+    expect(await verifyAccess(t.slice(0, -4) + "AAAA", env)).toBeNull();
+    const [, body] = t.split(".");
+    expect(await verifyAccess(`${enc({ alg: "none", kid: "k1" })}.${body}.`, env)).toBeNull();
+    expect(await verifyAccess(`${enc({ alg: "HS256", kid: "k1" })}.${body}.${t.split(".")[2]}`, env)).toBeNull();
+    expect(await verifyAccess(await sign({ iss: "https://evil.cloudflareaccess.com" }), env)).toBeNull();
+    expect(await verifyAccess(await sign({ email: "someone@gmail.com" }), env)).toBeNull();
+    expect(await verifyAccess("not.a.jwt", env)).toBeNull();
+  });
+});
+
+describe("viaAccess", () => {
+  const url = "https://juliangigola.com/api/inbox";
+  it("takes the header, or the cookie for reads", async () => {
+    const t = await sign({});
+    expect(await viaAccess(new Request(url, { method: "POST", headers: { "cf-access-jwt-assertion": t } }), env)).toBe(true);
+    expect(await viaAccess(new Request(url, { headers: { cookie: `a=b; CF_Authorization=${t}` } }), env)).toBe(true);
+  });
+
+  it("takes a cookie-only write from this site's own page only", async () => {
+    const t = await sign({});
+    const write = (origin?: string) =>
+      new Request(url, { method: "PATCH", headers: { cookie: `CF_Authorization=${t}`, ...(origin && { origin }) } });
+    expect(await viaAccess(write("https://juliangigola.com"), env)).toBe(true);
+    expect(await viaAccess(write("https://evil.example"), env)).toBe(false);
+    expect(await viaAccess(write(), env)).toBe(false);
+  });
+
+  it("opens the admin gate beside the old key", async () => {
+    const t = await sign({});
+    expect(await isAdmin(new Request(url, { headers: { "cf-access-jwt-assertion": t } }), "key", env)).toBe(true);
+    expect(await isAdmin(new Request(url, { headers: { "x-admin-key": "key" } }), "key", env)).toBe(true);
+    expect(await isAdmin(new Request(url), "key", env)).toBe(false);
+  });
+});
+
+describe("the GitHub pass-through's allowlist", () => {
+  it("forwards only the editor's calls", () => {
+    expect(allowed("GET", "contents/content/site.json")).toBe(true);
+    expect(allowed("GET", "git/ref/heads/main")).toBe(true);
+    expect(allowed("POST", "git/blobs")).toBe(true);
+    expect(allowed("PATCH", "git/refs/heads/main")).toBe(true);
+    expect(allowed("PATCH", "git/refs/heads/next")).toBe(false);
+    expect(allowed("DELETE", "git/refs/heads/main")).toBe(false);
+    expect(allowed("PUT", "contents/content/site.json")).toBe(false);
+    expect(allowed("GET", "contents/../../orgs")).toBe(false);
+    expect(allowed("GET", "collaborators")).toBe(false);
+  });
+});

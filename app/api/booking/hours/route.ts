@@ -24,14 +24,14 @@ async function held(ask: () => Promise<{ hours: Hours }>) {
 
 export async function GET(request: Request) {
   const { env } = await getCloudflareContext({ async: true });
-  const denied = await refuseAdmin(request, env.INBOX_KEY);
+  const denied = await refuseAdmin(request, env.INBOX_KEY, env);
   if (denied) return denied;
   return held(() => lockOp(env, "hours", null));
 }
 
 export async function PUT(request: Request) {
   const { env } = await getCloudflareContext({ async: true });
-  const denied = await refuseAdmin(request, env.INBOX_KEY);
+  const denied = await refuseAdmin(request, env.INBOX_KEY, env);
   if (denied) return denied;
   const hours = cleanHours(await bodyOf(request), todayPT());
   if (!hours) return json({ error: "Those hours do not read right." }, 400);

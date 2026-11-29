@@ -3,6 +3,7 @@ import type { SiteContent } from "@/lib/content";
 import { loadRepo, publishDraft, type Draft, type Status } from "@/lib/admin/publish";
 import { sameJson } from "@/lib/admin/admin-payload";
 import { TOKEN_STORE } from "@/lib/admin/admin-github";
+import { SERVER_TOKEN } from "@/lib/admin/github-repo";
 import { localGet, localRemove, localSet } from "@/lib/storage";
 import type { Baseline } from "@/components/admin/editor/draft";
 import type { PendingUpload } from "@/components/admin/use-sequence";
@@ -14,7 +15,8 @@ import type { PendingUpload } from "@/components/admin/use-sequence";
  *
  * The token is kept between visits in `localStorage` (`TOKEN_STORE`), on
  * this device only: it never reaches this site's server and is never sent
- * anywhere but api.github.com. Anyone with this browser profile can use it,
+ * anywhere but api.github.com. Signed in through Cloudflare Access, there is
+ * no token here at all: `SERVER_TOKEN` routes the calls through the Worker. Anyone with this browser profile can use it,
  * which is the trade for not having to paste it every time. "Forget token"
  * clears it. */
 export function useContentSession({
@@ -89,17 +91,19 @@ export function useContentSession({
   // here directly would be a cascading render on every mount, and the token
   // field would flash a value that may already be expired.
   React.useEffect(() => {
-    const saved = localGet(TOKEN_STORE);
-    if (saved) void load(saved);
+    // No pasted token: try the Cloudflare Access sign-in, which publishes with the Worker's token.
+    void load(localGet(TOKEN_STORE) ?? SERVER_TOKEN);
     // Once, on mount: `load` closes over nothing that changes what a stored
     // token should do, and in the deps it would refetch on every keystroke.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function load(t: string) {
-    setStatus({ kind: "working", message: "Reading the current content…" });
+    // The Access try is silent: the paste box stays usable while it asks.
+    if (t !== SERVER_TOKEN) setStatus({ kind: "working", message: "Reading the current content…" });
     const r = await loadRepo(t, baseline.manifest);
-    if ("error" in r) return setStatus({ kind: "error", message: r.error });
+    // Not signed in through Access (or it is not set up yet): the paste box, with no error over it.
+    if ("error" in r) return setStatus(t === SERVER_TOKEN ? { kind: "idle" } : { kind: "error", message: r.error });
     setSha(r.sha);
     if (!dirty) {
       onRepo(r.content, r.repo);
@@ -111,7 +115,7 @@ export function useContentSession({
       setBaseline((b) => ({ ...b, content: r.content }));
     }
     setToken(t);
-    localSet(TOKEN_STORE, t);
+    if (t !== SERVER_TOKEN) localSet(TOKEN_STORE, t);
     setStatus({ kind: "idle" });
   }
 
