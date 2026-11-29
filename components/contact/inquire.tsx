@@ -294,7 +294,7 @@ export function CommissionForm() {
     cta = "Continue";
   if (at === 1) {
     head = "Have something in mind?";
-    sub = "Campaigns, editorial, cover art and press kits. I'll reply with an approach and a quote.";
+    sub = "Campaigns, editorial, cover art and press kits. I’ll reply with an approach and a quote.";
     body = (
       <>
         <span className="lbl mute">Pick all that fit</span>
@@ -364,7 +364,7 @@ export function CommissionForm() {
     cta = "Send inquiry";
   } else {
     head = "Sent.";
-    sub = `Thanks${v.name.trim() ? `, ${first(v.name)}` : ""}. I'll reply with an approach and a quote.`;
+    sub = `Thanks${v.name.trim() ? `, ${first(v.name)}` : ""}. I’ll reply with an approach and a quote.`;
     body = (
       <div className="done-lines">
         {[

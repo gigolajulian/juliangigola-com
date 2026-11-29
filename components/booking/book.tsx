@@ -449,7 +449,7 @@ function OnRequestFlow({ slug, shell, stamp }: { slug: SessionSlug; shell: Shell
     parts = {
       ok: "Sent",
       head: "Sent.",
-      sub: "I'll reply with a quote.",
+      sub: "I’ll reply with a quote.",
       body: (
         <div className="done-lines">
           {[
