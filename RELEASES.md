@@ -8,7 +8,7 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## 3.0.453
 
-No visible change for visitors. The admin pages now sign in through Cloudflare Access.
+Pages load less script up front, and the small meta line sits at the bottom right of each page title. The admin pages now sign in through Cloudflare Access.
 
 ## 3.0.452
 
