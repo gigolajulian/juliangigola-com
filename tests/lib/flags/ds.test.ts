@@ -12,9 +12,9 @@ function run(search: string, stored: Record<string, string> = {}) {
   return "ds" in dataset;
 }
 
-test("off when the tab has made no choice", () => {
-  expect(run("")).toBe(false);
-  expect(run("?dsx=1")).toBe(false);
+test("on when the tab has made no choice", () => {
+  expect(run("")).toBe(true);
+  expect(run("?dsx=1")).toBe(true);
 });
 
 test("?ds and ?ds=1 turn it on, and it stays on for the tab", () => {
@@ -30,8 +30,8 @@ test("?ds=0 turns it off again", () => {
   expect(run("", stored)).toBe(false);
 });
 
-test("storage that throws leaves the flag off", () => {
-  const dataset: Record<string, string> = {};
+test("storage that throws keeps the default, and ?ds=0 still turns it off", () => {
+  let dataset: Record<string, string> = {};
   const boom = {
     getItem: () => {
       throw new Error("no");
@@ -40,6 +40,9 @@ test("storage that throws leaves the flag off", () => {
       throw new Error("no");
     },
   };
-  new Function("location", "sessionStorage", "document", DS_HEAD)({ search: "?ds" }, boom, { documentElement: { dataset } });
+  new Function("location", "sessionStorage", "document", DS_HEAD)({ search: "" }, boom, { documentElement: { dataset } });
+  expect("ds" in dataset).toBe(true);
+  dataset = {};
+  new Function("location", "sessionStorage", "document", DS_HEAD)({ search: "?ds=0" }, boom, { documentElement: { dataset } });
   expect("ds" in dataset).toBe(false);
 });
