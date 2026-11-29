@@ -1140,3 +1140,10 @@ html[data-ds] .v3 .pk > .rail {
     margin-bottom: -11px;
   }
 }
+
+/* Home wall: both themes' twelve are in the HTML until the theme has been read, and the attribute the head script sets
+   picks one, so the first paint already shows the right set (hero.tsx). The other is display: none and lazy: no request. */
+html:not([data-ds]) .mt-wall .w-d,
+html[data-ds][data-theme="light"] .mt-wall .w-d,
+html[data-ds]:not([data-theme="light"]) .mt-wall .w-l { display: none; }
+.mt-wall i.w-l, .mt-wall i.w-d { font-style: normal; }

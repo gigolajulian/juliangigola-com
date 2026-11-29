@@ -37,6 +37,8 @@ function Fig({
   xr,
   idle,
   ms,
+  twin,
+  lazy,
 }: {
   f: HomeFrame;
   was?: HomeFrame;
@@ -46,6 +48,8 @@ function Fig({
   xr?: boolean;
   idle?: boolean;
   ms?: number; // ds: this turn's own duration (a theme change), else the idle wall's
+  twin?: HomeFrame; // ds: the dark theme's frame for this place, until the theme has been read (see useIdleWall)
+  lazy?: boolean;
 }) {
   // the caption changes with the photo: the new frame's name waits until its image has loaded and cut in (it led by about 170ms)
   const [shown, setShown] = React.useState(f.src);
@@ -57,18 +61,20 @@ function Fig({
       data-slug={f.slug}
       data-i={idle ? i : undefined}
     >
-      <Link href={projectHref(f.slug)} className="fig">
+      <Link href={projectHref(f.slug)} className="fig" data-dh={twin ? projectHref(twin.slug) : undefined} suppressHydrationWarning>
         <div className="ph">
           {was ? <Image key={was.src} src={was.src} alt="" fill sizes={SIZES} /> : null}
+          {/* lazy and display: none, so the set the theme does not show is never requested */}
+          {twin ? <Image key={twin.src} src={twin.src} alt={twin.name} fill sizes={SIZES} fetchPriority={eager ? "high" : undefined} className="w-d" /> : null}
           <Image
             key={f.src}
             src={f.src}
             alt={f.name}
             fill
             sizes={SIZES}
-            loading={eager || was ? "eager" : "lazy"}
+            loading={(eager && !lazy) || was ? "eager" : "lazy"}
             fetchPriority={eager ? "high" : undefined}
-            className={was ? "mt-dev" : undefined}
+            className={was ? "mt-dev" : twin ? "w-l" : undefined}
             /* a photo already loaded (the theme change preloads its set) turns at once: the load event came
                0.3 to 0.4s late on real Safari */
             ref={was ? (el) => void (el?.complete && el.naturalWidth && flipMs() && el.setAttribute("data-on", "")) : undefined}
@@ -79,8 +85,8 @@ function Fig({
         </div>
         <figcaption className="lbl">
           {/* the photo alt already names the frame in this link, so a screen reader hears it once */}
-          <span aria-hidden>{cap.name}</span>
-          <span className="mute">{cap.meta}</span>
+          <span aria-hidden>{twin ? [<i key="l" className="w-l">{cap.name}</i>, <i key="d" className="w-d">{twin.name}</i>] : cap.name}</span>
+          <span className="mute">{twin ? [<i key="l" className="w-l">{cap.meta}</i>, <i key="d" className="w-d">{twin.meta}</i>] : cap.meta}</span>
         </figcaption>
       </Link>
     </figure>
@@ -102,6 +108,7 @@ const letters = (t: string) =>
     </React.Fragment>
   ));
 
+const DARK_LINKS = `(function(d){if("ds" in d.dataset&&d.dataset.theme!=="light")for(var a=document.querySelectorAll(".mt-wall a[data-dh]"),i=0;i<a.length;i++)a[i].setAttribute("href",a[i].dataset.dh)})(document.documentElement)`;
 const TURN_AFTER = 1000; // ds: a theme change, then the wall turns this much later
 const TURN_GAP = 60; // one card after the other
 const TURN_MS = 450; // each card's turn (the idle wall's own turn is 1300ms and starts slowly: it read as 0.4s late)
@@ -125,6 +132,9 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
   const [onWall, setOnWall] = React.useState(light);
   const [was, setWas] = React.useState<Record<number, HomeFrame>>({});
   const [quick, setQuick] = React.useState(false); // a theme turn is running: its cards turn in TURN_MS
+  /* The server cannot know the theme, so until it has been read each place holds both themes' frames and CSS shows one
+     (ds.css, by the attribute the head script sets before paint). The first read keeps that one and drops the other. */
+  const [read, setRead] = React.useState(false);
   const live = React.useRef({ onWall, was, set: light, seen: false, pool: extras.slice(16) }); // the first 16 extras are on the wall (side columns); the rest come in by the idle swap
   React.useEffect(() => void Object.assign(live.current, { onWall, was }));
   /* ds: the wall takes the theme's set. The first read is a cut (the splash is still up). A change after that
@@ -134,6 +144,7 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
     if (theme === null) return;
     const first = !L.seen;
     L.seen = true;
+    if (first) setRead(true);
     if (L.set === frames) return;
     L.set = frames;
     if (first || matches("calm") || !flipMs()) {
@@ -194,11 +205,11 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
     return () => (clearInterval(id), evs.forEach((e) => removeEventListener(e, touch)));
   }, []);
   const done = (i: number) => setWas((w) => Object.fromEntries(Object.entries(w).filter(([k]) => +k !== i)));
-  return { root, onWall, was, done, ms: quick ? TURN_MS : undefined };
+  return { root, onWall, was, done, ms: quick ? TURN_MS : undefined, twins: ds && dark?.length ? dark : undefined, read };
 }
 
 export function HomeHero({ frames: first, extras, dark }: { frames: HomeFrame[]; extras: HomeFrame[]; dark?: HomeFrame[] }) {
-  const { root, onWall: frames, was, done, ms } = useIdleWall(first, extras, dark);
+  const { root, onWall: frames, was, done, ms, twins, read } = useIdleWall(first, extras, dark);
   // extras: the ranges are EXTRAS (lib/home/data.ts)
   const cols = [0, 1, 2].map((c) => ({
     c,
@@ -252,7 +263,7 @@ export function HomeHero({ frames: first, extras, dark }: { frames: HomeFrame[];
             >
               {list.map(({ f, i, xr }) =>
                 i >= 0 && !xr ? (
-                  <Fig key={i} f={f} was={was[i]} onDone={() => done(i)} i={i} eager={i < 3} idle ms={ms} />
+                  <Fig key={i} f={f} was={was[i]} onDone={() => done(i)} i={i} eager={i < 3} idle ms={ms} twin={read ? undefined : twins?.[i]} lazy={!!twins} />
                 ) : (
                   <Fig key={f.src} f={f} i={i} xr={xr} />
                 ),
@@ -260,6 +271,8 @@ export function HomeHero({ frames: first, extras, dark }: { frames: HomeFrame[];
             </div>
           ))}
         </div>
+        {/* before hydration the dark set's links go to their own projects */}
+        {twins ? <script dangerouslySetInnerHTML={{ __html: DARK_LINKS }} /> : null}
       </div>
       <div className="mt-more">
         <Link className="btn" href="/portfolio">
