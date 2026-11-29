@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { render, waitFor } from "@testing-library/react";
 
 const lenis = vi.hoisted(() => ({ made: 0, destroyed: 0, to: [] as number[], log: [] as string[] }));
 vi.mock("lenis", () => ({
@@ -41,10 +41,10 @@ describe("smooth-scroll", () => {
     off();
   });
 
-  it("SmoothScroll starts Lenis, routes scrollTop through it, and destroys it", () => {
+  it("SmoothScroll starts Lenis, routes scrollTop through it, and destroys it", async () => {
     const { container, unmount } = render(<SmoothScroll />);
     expect(container.innerHTML).toBe("");
-    expect(lenis.made).toBe(1);
+    await waitFor(() => expect(lenis.made).toBe(1)); // a dynamic import, so it lands a tick later
     scrollTop();
     expect(lenis.to).toEqual([0]);
     // a Back's restore: Lenis measures the new page before it jumps, or it clamps to the last page's height
@@ -53,5 +53,17 @@ describe("smooth-scroll", () => {
     expect(lenis.log).toEqual(["resize", "to 2220"]);
     unmount();
     expect(lenis.destroyed).toBe(1);
+  });
+
+  it("SmoothScroll leaves touch screens native and never loads Lenis", async () => {
+    const mm = vi.spyOn(window, "matchMedia").mockImplementation(
+      (q: string) => ({ matches: q.includes("pointer: coarse"), media: q }) as MediaQueryList,
+    );
+    const made = lenis.made;
+    const { unmount } = render(<SmoothScroll />);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(lenis.made).toBe(made);
+    unmount();
+    mm.mockRestore();
   });
 });
