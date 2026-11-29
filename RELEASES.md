@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## 3.0.453
+
+Pages load less script up front, and the small meta line sits at the bottom right of each page title. The admin pages now sign in through Cloudflare Access.
+
 ## 3.0.452
 
 Easier taps: the home gallery link, the clear-search button and the stacked credit links on project pages each have a larger target. Portfolio and Contact drop the small label that repeated the heading, and apostrophes are curly across the site.
