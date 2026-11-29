@@ -1,7 +1,8 @@
 # /admin sign-in: Cloudflare Access setup
 
 The site code is ready (`lib/admin/access.ts`). These are the dashboard steps. Claude never changes the dashboard.
-About 15 minutes. Until step 4 is done, /admin works exactly as today.
+About 15 minutes. From step 3 on, /admin asks for the Access login. Until step 4 (secrets) is deployed, the site
+itself still takes the admin key or a pasted token behind that login.
 
 ## 1. Turn on Zero Trust (once)
 
@@ -20,17 +21,33 @@ About 15 minutes. Until step 4 is done, /admin works exactly as today.
 
 ## 3. The Access app
 
-1. Zero Trust, **Access**, **Applications**, **Add an application**, **Self-hosted**.
+1. Zero Trust, **Access controls**, **Applications**, **Add an application**, **Self-hosted**.
+   (Older menus call it **Access**, **Applications**.)
 2. Name: `juliangigola admin`. Session duration: `1 week` (or what you like).
-3. **Add public hostname**, domain `juliangigola.com`, path `admin`. Then add the same domain once per path:
-   `api/admin`, `api/inbox`, `api/traffic`, `api/money`, `api/seo`.
-   A path covers everything under it (`admin` covers `/admin/leads`).
-   Leave out `api/leads`, `api/booking`, `api/contract`, `api/proof`: clients, the booking Worker and the Lightroom
-   plugin use those. The site reads the sign-in cookie there itself.
+3. **Add public hostname** four times:
+   - domain `juliangigola.com`, path `admin`
+   - domain `juliangigola.com`, path `api/admin`
+   - domain `admin.juliangigola.com`, no path (the whole host)
+   - domain `leads.juliangigola.com`, no path (the whole host, the Leads phone app)
+
+   A path covers everything under it (`admin` covers `/admin/leads`). Nothing else on juliangigola.com goes in:
+   clients, the booking Worker, the Lightroom plugin and scripts with the admin key call the other `/api` routes, and the
+   site reads the sign-in cookie there itself.
 4. Login methods: tick **One-time PIN** (and **Google** if you added it).
 5. **Policies**, **Add a policy**: name `Julian only`, action **Allow**, Include, **Emails**, `hello@juliangigola.com`. Save.
-6. **Settings** (or Advanced), **Cookie settings**: SameSite attribute **Lax**, HTTP Only **on**.
-7. Save the app. Open it again and copy the **Application Audience (AUD) Tag** from its Overview.
+6. **Cookie settings**: SameSite **Lax**, HTTP Only **on**, **Cookie Path Attribute off** (the site reads the
+   cookie on `/api/leads` and the other routes outside the app; with the path attribute on, it would not be sent there).
+7. Save. Then **Edit** the app, **Additional settings**, copy the **Application Audience (AUD) Tag**.
+
+### 3b. Let the phone app install
+
+A browser fetches an app's manifest without cookies, so Access would answer it with its login page. A second app
+lets those files through:
+
+1. **Add an application**, **Self-hosted**, name `juliangigola leads app files`.
+2. Public hostnames: `leads.juliangigola.com` path `admin/leads/manifest.webmanifest`, `leads.juliangigola.com`
+   path `leads-app`, and `juliangigola.com` path `admin/leads/manifest.webmanifest`.
+3. Policy: name `Public files`, action **Bypass**, Include **Everyone**. Save. The more specific path wins over step 3.
 
 ## 4. Worker secrets
 
@@ -50,7 +67,7 @@ Type the team name from step 1 (`jg`).
 npx wrangler versions secret put ACCESS_AUD
 ```
 
-Paste the AUD tag from step 3.7. Several tags go comma-separated (see Previews below).
+Paste the AUD tag from step 3, item 7. Several tags go comma-separated (see Previews below).
 
 ```powershell
 npx wrangler versions secret put GITHUB_TOKEN
@@ -63,8 +80,11 @@ Then the secrets need a deploy to go live: tell JG - DEPLOY to ship an empty com
 ## 5. Check
 
 1. A private window: `juliangigola.com/admin`. Access asks for your email, mails a code to hello@.
-2. After the code: the editor opens connected, with no token box. Inbox, Traffic and the Leads desk open.
-3. Tell the thread "Access is live". A follow-up PR then removes the pasted key and token from /admin.
+2. After the code: the editor opens connected, with no token box. Inbox and Traffic open.
+3. Open `/admin/leads` and change one thing (mark a lead read). This proves the cookie reaches `/api/leads`
+   and a write from the page is accepted. Do the same once on `leads.juliangigola.com`.
+4. Tell the thread "Access is live" and whether step 3 worked. The follow-up PR, which removes the pasted key and
+   token from /admin, waits on that check.
 
 ## Previews (workers.dev), for QA
 

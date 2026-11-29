@@ -91,6 +91,12 @@ describe("viaAccess", () => {
       new Request(url, { method: "PATCH", headers: { cookie: `CF_Authorization=${t}`, ...(origin && { origin }) } });
     expect(await viaAccess(write("https://juliangigola.com"), env)).toBe(true);
     expect(await viaAccess(write("https://evil.example"), env)).toBe(false);
+    // admin. and leads. hosts: the page's origin matches the Host it was served on.
+    const leads = new Request("https://leads.juliangigola.com/api/leads", {
+      method: "POST",
+      headers: { cookie: `CF_Authorization=${t}`, origin: "https://leads.juliangigola.com", host: "leads.juliangigola.com" },
+    });
+    expect(await viaAccess(leads, env)).toBe(true);
     expect(await viaAccess(write(), env)).toBe(false);
   });
 

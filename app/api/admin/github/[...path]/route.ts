@@ -21,9 +21,10 @@ const B = REPO.branch;
 async function forward(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const { env } = await getCloudflareContext({ async: true });
   if (!(await viaAccess(request, env))) return json({ error: "Not authorized." }, 401);
-  if (!env.GITHUB_TOKEN) return json({ error: "This build has no GITHUB_TOKEN. Set it with wrangler versions secret put." }, 503);
+  // `message`, as GitHub words its errors, so the editor shows it.
+  if (!env.GITHUB_TOKEN) return json({ message: "This build has no GITHUB_TOKEN. Set it with wrangler versions secret put." }, 503);
   const path = (await params).path.join("/");
-  if (!allowed(request.method, path)) return json({ error: "Not a call /admin makes." }, 403);
+  if (!allowed(request.method, path)) return json({ message: "Not a call /admin makes." }, 403);
 
   const write = request.method !== "GET";
   const res = await outbound(`${GITHUB_API}/repos/${REPO.owner}/${REPO.repo}/${path}${path.startsWith("contents/") ? `?ref=${B}` : ""}`, {

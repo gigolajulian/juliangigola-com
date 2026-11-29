@@ -71,7 +71,7 @@ const contentUrl = (t: string) => `${repoBase(t)}/contents/${CONTENT_PATH}?ref=$
 export async function loadRepo(
   t: string,
   baseline: Draft,
-): Promise<{ error: string } | { sha: string; content: SiteContent; repo: Draft }> {
+): Promise<{ error: string; status?: number } | { sha: string; content: SiteContent; repo: Draft }> {
   try {
     const res = await outbound(contentUrl(t), { headers: headers(t), cache: "no-store" });
     if (!res.ok) {
@@ -80,6 +80,7 @@ export async function loadRepo(
       // retries it and the page looks broken rather than logged out.
       if (res.status === 401 && t !== SERVER_TOKEN) localRemove(TOKEN_STORE);
       return {
+        status: res.status,
         error:
           res.status === 401
             ? "GitHub rejected that token. It has probably expired. Make a new one and paste it in."

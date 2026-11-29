@@ -25,12 +25,13 @@ export const teamOrigin = (team: string) =>
 
 type Jwk = JsonWebKey & { kid?: string };
 // The team's public keys, per isolate. Refetched when a token names a kid not seen yet (Access rotates its keys).
-let keys: { team: string; byKid: Map<string, CryptoKey> } | null = null;
+// At most once a minute, so a made-up kid cannot make every request a call to the certs endpoint.
+let keys: { team: string; byKid: Map<string, CryptoKey>; at: number } | null = null;
 /** Drops the cached keys (tests). */
 export const forgetAccessKeys = () => (keys = null);
 
 async function keyFor(team: string, kid: string): Promise<CryptoKey | undefined> {
-  if (keys?.team === team && keys.byKid.has(kid)) return keys.byKid.get(kid);
+  if (keys?.team === team && (keys.byKid.has(kid) || Date.now() - keys.at < 60_000)) return keys.byKid.get(kid);
   const res = await outbound(`${team}/cdn-cgi/access/certs`);
   if (!res.ok) return undefined;
   const { keys: list = [] } = (await res.json()) as { keys?: Jwk[] };
@@ -39,7 +40,7 @@ async function keyFor(team: string, kid: string): Promise<CryptoKey | undefined>
     if (k.kty !== "RSA" || !k.kid) continue;
     byKid.set(k.kid, await crypto.subtle.importKey("jwk", k, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]));
   }
-  keys = { team, byKid };
+  keys = { team, byKid, at: Date.now() };
   return byKid.get(kid);
 }
 
@@ -95,5 +96,6 @@ export async function viaAccess(request: Request, env: AccessEnv): Promise<boole
   const header = request.headers.get("cf-access-jwt-assertion");
   if (!(await verifyAccess(accessToken(request), env))) return false;
   if (header || ["GET", "HEAD"].includes(request.method.toUpperCase())) return true;
-  return request.headers.get("origin") === new URL(request.url).origin;
+  const origin = request.headers.get("origin");
+  return !!origin && (origin === new URL(request.url).origin || origin === `https://${request.headers.get("host")}`);
 }

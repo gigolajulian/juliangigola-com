@@ -102,8 +102,8 @@ export function useContentSession({
     // The Access try is silent: the paste box stays usable while it asks.
     if (t !== SERVER_TOKEN) setStatus({ kind: "working", message: "Reading the current content…" });
     const r = await loadRepo(t, baseline.manifest);
-    // Not signed in through Access (or it is not set up yet): the paste box, with no error over it.
-    if ("error" in r) return setStatus(t === SERVER_TOKEN ? { kind: "idle" } : { kind: "error", message: r.error });
+    // Not signed in through Access (or it is not set up yet): the paste box, with no error over it. Anything else (no GITHUB_TOKEN) says so.
+    if ("error" in r) return setStatus(t === SERVER_TOKEN && r.status === 401 ? { kind: "idle" } : { kind: "error", message: r.error });
     setSha(r.sha);
     if (!dirty) {
       onRepo(r.content, r.repo);
