@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AdminError, adminCall, authed } from "@/lib/admin/admin-call";
+import { AdminError, adminCall } from "@/lib/admin/admin-call";
 
 /* ── traffic ──────────────────────────────────────────────────────
  * Who came to the site this week and from where, read from Cloudflare by
@@ -37,8 +37,6 @@ export function AdminTraffic() {
   const [busy, setBusy] = React.useState(false);
 
   const pull = React.useCallback(async () => {
-    const headers = authed();
-    if (!Object.keys(headers).length) return setError("Sign in with the admin key or the GitHub token first.");
     setBusy(true);
     try {
       const body = await adminCall<Partial<Data>>("/api/traffic", {}, "Cloudflare did not answer.");

@@ -21,7 +21,8 @@ const empty = (): Draft => ({
   order: [],
   covers: {},
   avatars: {},
-  slugs: {}, spreads: {},
+  slugs: {},
+  spreads: {},
   bts: {},
 });
 const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
@@ -51,12 +52,12 @@ describe("loadRepo", () => {
 
   it("forgets a token GitHub rejects, and names a token that cannot see the repo", async () => {
     fetch.mockResolvedValueOnce(reply({ message: "Bad credentials" }, 401));
-    expect(await loadRepo("tok", empty())).toEqual({ error: expect.stringContaining("rejected that token") });
+    expect(await loadRepo("tok", empty())).toEqual({ status: 401, error: expect.stringContaining("rejected that token") });
     expect(removeItem).toHaveBeenCalledWith("jg-admin-token");
     fetch.mockResolvedValueOnce(reply({}, 404));
-    expect(await loadRepo("tok", empty())).toEqual({ error: expect.stringContaining("Contents: read and write") });
+    expect(await loadRepo("tok", empty())).toEqual({ status: 404, error: expect.stringContaining("Contents: read and write") });
     fetch.mockResolvedValueOnce(reply({ message: "slow down" }, 403));
-    expect(await loadRepo("tok", empty())).toEqual({ error: "GitHub said 403: slow down" });
+    expect(await loadRepo("tok", empty())).toEqual({ status: 403, error: "GitHub said 403: slow down" });
   });
 
   it("says GitHub is unreachable instead of throwing, after its retries", async () => {

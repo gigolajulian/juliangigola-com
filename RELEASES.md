@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## 3.0.450
+
+No visible change for visitors. The admin pages are ready to sign in through Cloudflare Access, which switches on once its settings are added.
+
 ## 3.0.449
 
 The new design system is on for every visitor: one set of type, spacing and color across the site, in light and dark.

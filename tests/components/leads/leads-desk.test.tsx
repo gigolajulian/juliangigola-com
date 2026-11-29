@@ -22,7 +22,14 @@ describe("LeadsDesk", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((url: string) =>
-        Promise.resolve(new Response(JSON.stringify(url.includes("templates") ? { templates: [] } : { leads: [lead] }), { status: 200 })),
+        Promise.resolve(
+          new Response(
+            JSON.stringify(
+              url.includes("templates") ? { templates: [] } : url.includes("traffic") ? { visits: 0, days: [] } : { leads: [lead] },
+            ),
+            { status: 200 },
+          ),
+        ),
       ),
     );
     render(<LeadsDesk />);

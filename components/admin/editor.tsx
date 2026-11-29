@@ -20,6 +20,7 @@ import { CreditDesk } from "@/components/admin/admin-credits";
 import { byCodeUnit, cn } from "@/lib/utils";
 import { remapSlugs } from "@/components/admin/editor/remap-slugs";
 import { Connect, PublishStatus } from "@/components/admin/editor/connect";
+import { SERVER_TOKEN } from "@/lib/admin/github-repo";
 import type { AdminEditorProps } from "@/components/admin/editor/props";
 import { useDeployWatch } from "@/components/admin/editor/use-deploy-watch";
 
@@ -90,7 +91,14 @@ export function AdminEditor({
   const { listDraft, setListDraft, trash, setTrash, overrides, setOverrides, order, setOrder, covers, setCovers, avatars, setAvatars } =
     manifestDraft;
   const { hidden, unlisted, bts } = listDraft;
-  const { categories: recategorised, frames: reframed, credits: recredited, copy: recopied, slugs: reslugged, spreads: respread } = overrides;
+  const {
+    categories: recategorised,
+    frames: reframed,
+    credits: recredited,
+    copy: recopied,
+    slugs: reslugged,
+    spreads: respread,
+  } = overrides;
   /** The project open in the page-shaped editor, which replaces the tabs
       and the preview while it is up. */
   const [page, setPage] = React.useState<string | null>(null);
@@ -486,13 +494,15 @@ export function AdminEditor({
                 {sha ? (
                   <>
                     <PublishStatus status={status} />
-                    <button
-                      type="button"
-                      onClick={forget}
-                      className="label ml-auto border border-border px-4 py-2 press hoverable:hover:bg-card active:scale-[0.98]"
-                    >
-                      Forget token
-                    </button>
+                    {token === SERVER_TOKEN ? null : (
+                      <button
+                        type="button"
+                        onClick={forget}
+                        className="label ml-auto border border-border px-4 py-2 press hoverable:hover:bg-card active:scale-[0.98]"
+                      >
+                        Forget token
+                      </button>
+                    )}
                   </>
                 ) : (
                   <p className="label max-w-prose text-muted-foreground">

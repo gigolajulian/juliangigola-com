@@ -18,7 +18,7 @@ export const noSeal = () => json({ error: "Leads need LEADS_KEY on the Worker." 
 export async function gate(request: Request, noInbox = "This build has no inbox attached. Deploy with the INBOX namespace bound.") {
   const { env, seal, kv } = await sealedStore();
   // Who is asking first: what this build is missing is for /admin only.
-  const denied = await refuseAdmin(request, env.INBOX_KEY);
+  const denied = await refuseAdmin(request, env.INBOX_KEY, env);
   if (denied) return { error: denied };
   if (!kv) return { error: json({ error: noInbox }, 503) };
   return { env, kv, s: seal, notion: env.NOTION_TOKEN, vapid: env.VAPID_KEY };
