@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## 3.0.451
+
+No visible change for visitors. The QA test key for the admin pages can only read, and only on preview sites.
+
 ## 3.0.450
 
 No visible change for visitors. The admin pages are ready to sign in through Cloudflare Access, which switches on once its settings are added.
