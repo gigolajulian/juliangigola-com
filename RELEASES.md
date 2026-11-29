@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.454
+
+On iPhone and iPad the page scrolls on its own, without the smooth-scroll script, so less script loads up front. Desktop scrolling is unchanged.
+
 ## 3.0.453
 
 Pages load less script up front, and the small meta line sits at the bottom right of each page title. The admin pages now sign in through Cloudflare Access.
