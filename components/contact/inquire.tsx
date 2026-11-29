@@ -34,6 +34,16 @@ function Note({ from = "" }: { from?: string }) {
   const [about, setAbout] = React.useState(true); // the session chip can be turned off
   const [v, setV] = React.useState({ name: "", email: "", message: "" });
   const [err, setErr] = React.useState<Record<string, string>>({});
+  /* ds: the form keeps its height, so Sent can open above the screen or under the fixed header (the visitor was down at Send).
+     It comes to just under the header, and focus goes to it without a scroll of its own. */
+  const out = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const el = out.current;
+    if (!sent || !el || !dsOn()) return;
+    const top = el.getBoundingClientRect().top - (document.querySelector(".site-hdr")?.getBoundingClientRect().bottom ?? 0) - 24;
+    if (top < 0) scrollBy(0, top);
+    el.focus({ preventScroll: true });
+  }, [sent]);
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV({ ...v, [k]: e.target.value });
   const fld = (k: keyof typeof v, label: string, el: React.ReactNode) => (
     <div className={err[k] ? "fld bad" : "fld"}>
@@ -146,7 +156,7 @@ function Note({ from = "" }: { from?: string }) {
           </SendButton>
         </div>
       </div>
-      <div className="reach-out" hidden={!sent} role="status">
+      <div className="reach-out" hidden={!sent} role="status" ref={out} tabIndex={-1}>
         <span className="f-ok lbl">
           <Check />
           Sent
