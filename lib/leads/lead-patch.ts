@@ -10,7 +10,7 @@ import { buryLead, hasPerson, linkPeople, openLead, personKey, UNOPENABLE, write
 import { adoptLog } from "@/lib/leads/activity-log";
 import { notionPaper, notionStage } from "@/lib/leads/notion-lead";
 import { cleanPeople, cleanPlan, cleanTasks, merge } from "@/lib/leads/lead-crm";
-import { balance, cleanInvoice, invoiceCountKey, invoiceNo, invoicesTaken, usd } from "@/lib/leads/invoice";
+import { balance, cleanInvoice, invoiceCountKey, invoiceNo, invoicesTaken, takenBy, usd } from "@/lib/leads/invoice";
 import { logged } from "@/lib/utils";
 
 /** The changed lead, or why not and with which status. */
@@ -168,8 +168,9 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
       invoices: [...(lead.invoices ?? []), made],
       events: [...lead.events, { at, kind: "invoice" as const, note: `${made.no}, ${usd(balance(made))} due` }].slice(-50),
     };
-    // A typed number is his own: it does not use up the month's next one.
-    if (!bill.no) await inbox.put(invoiceCountKey(bill.date), String(n + 1));
+    // A typed number is his own: it moves the month's count only when it is in the month's own format, so the next made one never repeats it.
+    const count = bill.no ? Math.max(n, takenBy(bill.no, bill.date)) : n + 1;
+    if (count !== n) await inbox.put(invoiceCountKey(bill.date), String(count));
   }
   // Settled by hand (cash, Zelle), or opened again.
   if (invoicePaid && typeof invoicePaid.no === "string") {

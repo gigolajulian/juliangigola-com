@@ -11,6 +11,7 @@ import {
   mmyy,
   namesInvoice,
   overdue,
+  takenBy,
   usdTrim,
   type InvoiceDetails,
 } from "@/lib/leads/invoice";
@@ -60,6 +61,11 @@ describe("invoice", () => {
     expect(cleanInvoice({ no: "1126-2", date: "2026-11-09", lines: line })).toMatchObject({ no: "1126-2" });
     expect(cleanInvoice({ no: "abc", date: "2026-11-09", lines: line })).toEqual({ error: "Bad invoice number." });
     expect(cleanInvoice({ date: "2026-11-09", lines: line })).not.toHaveProperty("no");
+  });
+  it("counts a typed number against the month only in the month's own format", () => {
+    expect(["1126", "1126-2", "1126-3", "11262", "1026-2"].map((no) => takenBy(no, "2026-11-09"))).toEqual([1, 2, 3, 0, 0]);
+    // The next made number after a typed "1126-2" is "1126-3", never "1126-2" again.
+    expect(invoiceNo("2026-11-09", Math.max(1, takenBy("1126-2", "2026-11-09")))).toBe("1126-3");
   });
   describe("design B", () => {
     const b = {
