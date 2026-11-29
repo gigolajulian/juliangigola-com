@@ -369,6 +369,8 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
   const [date, setDate] = React.useState(ymdPT);
   const [due, setDue] = React.useState(() => plusDays(ymdPT(), 7));
   const [no, setNo] = React.useState("");
+  // Typed over the month's next number: one he sent before the desk made invoices.
+  const typedNo = React.useRef(false);
   const shot = l.when ? l.when.slice(0, 10) : ymdPT();
   const [project, setProject] = React.useState(full.company ?? "");
   const [caption, setCaption] = React.useState(`Editorial · ${shortDate(shot, true)}`);
@@ -395,7 +397,7 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
   React.useEffect(() => {
     deskCall<{ from: InvoiceFrom | null; no?: string }>({ path: `/invoice-from?no=${date}` })
       .then((o) => {
-        setNo(o.no ?? "");
+        if (!typedNo.current) setNo(o.no ?? "");
         setFrom((f) => f ?? { ...EMPTY_FROM, ...o.from });
         if (!o.from?.name || !o.from.bank) setEditFrom(true);
       })
@@ -476,6 +478,7 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
       // Saved once: a retry after a failed PDF makes the PDF again, never a second invoice.
       saved.current ??= await patch({
         invoice: {
+          ...(typedNo.current ? { no } : {}),
           date,
           lines: lines.map((x) => ({ desc: x.desc.trim(), sub: x.sub.trim(), qty: 1, rate: Number(x.amt) })),
           paid: dep,
@@ -604,9 +607,20 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
           </fieldset>
           <fieldset className="grid grid-cols-3 gap-2.5">
             <legend className={legend}>Invoice</legend>
-            <div className={fieldLabelClass}>
-              No.<span className="flex min-h-11 items-center font-mono text-[15px] text-foreground">{no || "…"}</span>
-            </div>
+            <label className={fieldLabelClass}>
+              No.
+              <input
+                inputMode="numeric"
+                maxLength={9}
+                pattern="\d{4,6}(-\d{1,2})?"
+                value={no}
+                onChange={(e) => {
+                  typedNo.current = true;
+                  setNo(e.target.value.trim());
+                }}
+                className={cn(fieldClass, "font-mono")}
+              />
+            </label>
             <label className={fieldLabelClass}>
               Issued
               <input

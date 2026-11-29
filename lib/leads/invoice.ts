@@ -124,8 +124,12 @@ const text = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(
 const amount = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 1e7 ? cents(v) : null);
 
 /** What the desk sent, checked, or why not. */
-export function cleanInvoice(v: unknown): Omit<Invoice, "no" | "at"> | { error: string } {
+/** `no` is there only when he typed his own number (one sent before the desk made invoices, like 11262). */
+export function cleanInvoice(v: unknown): (Omit<Invoice, "no" | "at"> & { no?: string }) | { error: string } {
   const o = asRecord(v);
+  const no = text(o.no, 12);
+  if (no && !/^\d{4,6}(-\d{1,2})?$/.test(no)) return { error: "Bad invoice number." };
+  const typed = no ? { no } : {};
   const date = text(o.date, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) return { error: "Bad date." };
   if (!Array.isArray(o.lines) || !o.lines.length || o.lines.length > MAX_LINES) return { error: `One to ${MAX_LINES} lines.` };
@@ -141,7 +145,7 @@ export function cleanInvoice(v: unknown): Omit<Invoice, "no" | "at"> | { error: 
   const paid = amount(o.paid ?? 0);
   if (paid === null || paid < 0) return { error: "Bad deposit." };
   const notes = text(o.notes, 600);
-  if (o.b === undefined) return { date, lines, paid, ...(notes ? { notes } : {}) };
+  if (o.b === undefined) return { date, lines, paid, ...(notes ? { notes } : {}), ...typed };
   const b = cleanDetails(
     o.b,
     o.lines.map((l) => asRecord(l).sub),
@@ -153,7 +157,7 @@ export function cleanInvoice(v: unknown): Omit<Invoice, "no" | "at"> | { error: 
     const sub = text(b.subs[i], 60);
     if (sub) l.sub = sub;
   });
-  return { date, lines, paid, b: b.b };
+  return { date, lines, paid, b: b.b, ...typed };
 }
 
 const unit = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
