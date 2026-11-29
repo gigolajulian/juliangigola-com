@@ -105,6 +105,9 @@ export const PHOTO_KEY = /^invoice-photo:[0-9a-f]{32}$/;
 export const mmyy = (date: string) => date.slice(5, 7) + date.slice(2, 4);
 /** The number for an invoice dated `date` when `taken` invoices already carry that month: 1126, 1126-2, 1126-3. */
 export const invoiceNo = (date: string, taken: number) => (taken > 0 ? `${mmyy(date)}-${taken + 1}` : mmyy(date));
+/** How many of the month's numbers a typed `no` uses up: "1126" 1, "1126-3" 3, and 0 for one outside the month's own format ("11262"). */
+export const takenBy = (no: string, date: string) =>
+  no === mmyy(date) ? 1 : Number(no.match(new RegExp(`^${mmyy(date)}-(\\d+)$`))?.[1] ?? 0);
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 export const subtotal = (lines: InvoiceLine[]) => cents(lines.reduce((s, l) => s + l.qty * l.rate, 0));
