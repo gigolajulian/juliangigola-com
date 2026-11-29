@@ -123,6 +123,21 @@ describe("QA's service token", () => {
     expect(await at("https://abc123-juliangigola.gigolajulian.workers.dev/api/inbox")).toBe(true);
     expect(await at("https://juliangigola.com/api/inbox")).toBe(false);
   });
+
+  it("reads only: a write on a preview is refused", async () => {
+    const t = await service();
+    const call = (method: string) =>
+      viaAccess(
+        new Request("https://juliangigola.gigolajulian.workers.dev/api/admin/github/git/blobs", {
+          method,
+          headers: { "cf-access-jwt-assertion": t },
+        }),
+        qa,
+      );
+    expect(await call("GET")).toBe(true);
+    expect(await call("POST")).toBe(false);
+    expect(await call("PATCH")).toBe(false);
+  });
 });
 
 describe("the GitHub pass-through's allowlist", () => {

@@ -11,8 +11,8 @@
  * workers.dev previews are separate Access apps with their own tags), not
  * expired, and the email is hello@. ACCESS_TEAM or ACCESS_AUD unset: nothing
  * passes this way. QA's automated browser signs in with an Access service
- * token instead (`common_name` = ACCESS_SERVICE_ID), on workers.dev only, so
- * that token never opens the live site.
+ * token instead (`common_name` = ACCESS_SERVICE_ID), on workers.dev only and
+ * for reads only, so that token never opens the live site or writes anything.
  * ─────────────────────────────────────────────────────────────── */
 import { outbound } from "@/lib/net";
 
@@ -102,7 +102,9 @@ export async function viaAccess(request: Request, env: AccessEnv): Promise<boole
   const header = request.headers.get("cf-access-jwt-assertion");
   const who = await verifyAccess(accessToken(request), env);
   if (!who) return false;
-  if (who === SERVICE && !new URL(request.url).hostname.endsWith(".workers.dev")) return false;
+  // QA's token reads previews, never writes: a preview with GITHUB_TOKEN would otherwise let it publish to main.
+  if (who === SERVICE)
+    return new URL(request.url).hostname.endsWith(".workers.dev") && ["GET", "HEAD"].includes(request.method.toUpperCase());
   if (header || ["GET", "HEAD"].includes(request.method.toUpperCase())) return true;
   const origin = request.headers.get("origin");
   return !!origin && (origin === new URL(request.url).origin || origin === `https://${request.headers.get("host")}`);
