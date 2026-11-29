@@ -332,7 +332,7 @@ Checks:
 - With scroll observers off, every block is visible.
 - Both themes and reduced motion pass before a surface is done.
 - Every component that appears has a defined enter from the motion tokens; no pop-in, no flash, no layout jump, on cold load too.
-Design system preview (approved by Julian 2026-11-28, built behind `?ds`, lib/flags/ds.ts and app/styles/ds.css; these are standing rules for the preview and for the site once it ships):
+Design system (approved by Julian 2026-11-28; live as the default for everyone, lib/flags/ds.ts and app/styles/ds.css). Rollback: `?ds=0` puts one tab back on the old look; `NEXT_PUBLIC_DS=0` in `.env.production` plus a deploy puts everyone back. Standing rules:
 - The One Clock Rule. Six durations, each with one job: press 120ms, hover 200ms, small 300ms, page 500ms, photo 700ms, show 1200ms (`--ds-press` to `--ds-show`), on the three curves (out, move, drawer). No other duration in new work. The splash, the booking Confirm (450/600ms), the project open, the page changes and the home scroll keep their own timings.
 - The No Singles Rule. A project page is built from four blocks: hero, pair, row (three), full. No photo sits small and off to one side. A lone portrait is centered and large; a landscape runs full width.
 - The Nothing Cropped Rule. In a pair or a row the frames share one height and each keeps its own ratio. Frames keep the site's order and none is dropped.

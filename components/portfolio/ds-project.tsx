@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useDs } from "@/lib/flags/ds";
 import { v4pages } from "@/lib/flags/v4pages";
+import { noSubscribe } from "@/lib/utils";
 import type { SpreadBlock } from "@/lib/work/spreads";
 
 /* The project page's pieces of the design system preview (`?ds`, lib/flags/ds.ts), kept out of the
@@ -23,6 +24,11 @@ const SIZES: Record<SpreadBlock["kind"], string> = {
 /** The frames after the hero as edited spreads (pair, row of three, full), and the phone's counter bar. */
 export function DsSpreads({ frames, blocks, ask }: { frames: DsFrame[]; blocks: SpreadBlock[]; ask: string }) {
   const on = useDs();
+  const here = React.useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  ); // the bar's portal needs <body>: after hydration only
   const [at, setAt] = React.useState(1);
   const [end, setEnd] = React.useState(false);
   const n = frames.length;
@@ -78,19 +84,20 @@ export function DsSpreads({ frames, blocks, ask }: { frames: DsFrame[]; blocks: 
         ))}
       </div>
       {/* On <body>: the page's wrapper holds fixed boxes to the page, and the bar belongs to the screen. */}
-      {createPortal(
-        <div className="v3 contents">
-          <div className="ds-bar" data-end={end ? "" : undefined} inert={end}>
-            <span className="lbl mute">
-              <b>{nn(at)}</b> / {nn(n)}
-            </span>
-            <Link className="btn fill" href={ask}>
-              Inquire
-            </Link>
-          </div>
-        </div>,
-        document.body,
-      )}
+      {here &&
+        createPortal(
+          <div className="v3 contents">
+            <div className="ds-bar" data-end={end ? "" : undefined} inert={end}>
+              <span className="lbl mute">
+                <b>{nn(at)}</b> / {nn(n)}
+              </span>
+              <Link className="btn fill" href={ask}>
+                Inquire
+              </Link>
+            </div>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
