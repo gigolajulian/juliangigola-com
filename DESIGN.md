@@ -317,7 +317,7 @@ Rules:
 Don't:
 - Don't use a pill for anything but a filter chip in V3.
 - Don't use glow, neon, gradients as decoration, or shadows under cards.
-- Don't put a decorative eyebrow or kicker above a title; only the audience lines over the doors and the service-page keyword line stay.
+- Don't put a decorative eyebrow or kicker above a title; only the audience lines over the doors, the service-page keyword line and the page head's path line (design system preview: wayfinding with the page's count, the same on every page) stay.
 - Don't add a third type family or a weight between the 900 titles and the mono (the hero tagline's Geist Mono is the one exception).
 - Don't set type below 9px.
 - Don't use the teal accent as a fill or for status.
