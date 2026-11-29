@@ -8,7 +8,7 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## 3.0.446
 
-No visible change for visitors. Behind the scenes: fixes for the new design preview, and invoice numbers can be typed in the leads desk.
+In Safari the cover shows before the page finishes loading. Behind the scenes: fixes for the new design preview, and invoice numbers can be typed in the leads desk.
 
 ## 3.0.445
 
