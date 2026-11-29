@@ -18,8 +18,12 @@ for (const r of RATIOS) {
         const res = await page.goto(path, { waitUntil: "load" });
         expect(res?.status(), "status").toBe(200);
         await expect(page.locator("h1, h2").first()).toBeAttached();
-        // the root layout's Lenis starts once the page has hydrated (components/site/smooth-scroll.tsx)
-        await page.locator("html.lenis").waitFor({ state: "attached" });
+        // hydrated: React has claimed the root layout's <body>
+        await page.waitForFunction(() => Object.keys(document.body).some((k) => k.startsWith("__reactFiber")));
+        // Lenis runs on a mouse or trackpad only; touch screens scroll natively and never load it (components/site/smooth-scroll.tsx)
+        if (await page.evaluate(() => matchMedia("(hover: none) and (pointer: coarse)").matches))
+          await expect(page.locator("html.lenis")).toHaveCount(0);
+        else await page.locator("html.lenis").waitFor({ state: "attached" });
         expect(errors).toEqual([]);
         await ctx.close();
       });
