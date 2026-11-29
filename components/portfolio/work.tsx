@@ -8,8 +8,6 @@ import { useDs } from "@/lib/flags/ds";
 import { createPortal } from "react-dom";
 import type { Flip as FlipT } from "gsap/Flip";
 import { loadFlip } from "@/lib/motion/gsap-lazy";
-import { DsEye } from "@/components/site/ds-head";
-import { pad } from "@/lib/utils";
 import { PageFoot } from "@/components/site/foot";
 import DISC from "@/lib/work/discipline-order.json";
 import { Drift } from "@/components/portfolio/drift";
@@ -425,7 +423,6 @@ export function WorkIndex({
         id="p-work"
       >
         <div className="pg-head">
-          <DsEye path={filter === "All" ? "Portfolio" : `Portfolio · ${filter}`} right={pad(list.length)} />
           <h1 className="pg-t">{filter === "All" ? "Portfolio" : filter}</h1>
         </div>
         {/* One sticky glass bar on desktop; display:contents elsewhere. */}

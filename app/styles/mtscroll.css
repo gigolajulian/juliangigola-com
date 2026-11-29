@@ -128,7 +128,7 @@
 
 /* ── Have something in mind? (was By quote, 3.5): the ask and its two ways in on 5 columns, the four kinds of work as rows on 7 ── */
 [data-mtscroll] .mt-ask{display:grid;grid-template-columns:5fr 7fr;gap:calc(80 * var(--u));padding:calc(120 * var(--u)) calc(36 * var(--u));border-top:1px solid var(--hair)}
-[data-mtscroll] .mt-ask-h{margin:0;font:900 calc(88 * var(--u))/.9 var(--display);letter-spacing:-.05em}
+[data-mtscroll] .mt-ask-h{margin:0;font:900 calc(88 * var(--u))/1 var(--display);letter-spacing:-.05em}
 [data-mtscroll] .mt-ask-note{margin:calc(40 * var(--u)) 0 0;max-width:44ch;font:500 max(13px,calc(14 * var(--u)))/1.5 var(--display);color:var(--mute)}
 [data-mtscroll] .mt .mt-ask-note b{font-weight:inherit;color:var(--ink)}
 [data-mtscroll] .mt-ask-cta{display:flex;flex-direction:column;align-items:flex-start;gap:18px;margin-top:calc(32 * var(--u))}
@@ -174,7 +174,7 @@
 [data-mtscroll] .mt-st{padding:calc(140 * var(--u)) calc(36 * var(--u)) 0}
 [data-mtscroll] .mt-st-in{display:grid;grid-template-columns:7fr 5fr;gap:calc(80 * var(--u))}
 [data-mtscroll] .mt-st-l{display:flex;flex-direction:column;justify-content:space-between;gap:calc(48 * var(--u))}
-[data-mtscroll] .mt-st-t{margin:0;max-width:17em;font:900 calc(64 * var(--u))/.98 var(--display);letter-spacing:-.045em;text-wrap:balance}
+[data-mtscroll] .mt-st-t{margin:0;max-width:17em;font:900 calc(64 * var(--u))/1.05 var(--display);letter-spacing:-.045em;text-wrap:balance}
 [data-mtscroll] .mt-st-b{display:grid;grid-template-columns:1fr auto;align-items:end;gap:calc(48 * var(--u))}
 [data-mtscroll] .mt-st-facts{display:grid;grid-template-columns:1fr 1fr;gap:18px 12px;margin:0;padding-top:18px;border-top:1px solid var(--hair)}
 [data-mtscroll] .mt-st-facts dd{margin:6px 0 0}

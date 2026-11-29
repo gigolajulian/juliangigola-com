@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## 3.0.452
+
+Easier taps: the home gallery link, the clear-search button and the stacked credit links on project pages each have a larger target. Portfolio and Contact drop the small label that repeated the heading, and apostrophes are curly across the site.
+
 ## 3.0.451
 
 No visible change for visitors. The QA test key for the admin pages can only read, and only on preview sites.

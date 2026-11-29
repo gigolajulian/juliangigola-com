@@ -44,7 +44,7 @@ export const CAMPUS_GUIDES: CampusGuide[] = [
     spots: [
       {
         name: "Tower Hall and Tower Lawn",
-        note: "Everyone wants this one, and it's worth it. Late in the afternoon the tower catches the sun, and the lawn gives you room to throw your cap.",
+        note: "Everyone wants this one, and it’s worth it. Late in the afternoon the tower catches the sun, and the lawn gives you room to throw your cap.",
         frames: [g("14")],
       },
       {
@@ -54,7 +54,7 @@ export const CAMPUS_GUIDES: CampusGuide[] = [
       },
       {
         name: "The brick steps",
-        note: "Red brick, a black rail and an old lamp post. It's an easy place to sit and relax, and a good spot for a photo with your family.",
+        note: "Red brick, a black rail and an old lamp post. It’s an easy place to sit and relax, and a good spot for a photo with your family.",
         frames: [g("02")],
       },
       {
@@ -64,7 +64,7 @@ export const CAMPUS_GUIDES: CampusGuide[] = [
       },
       {
         name: "The glass walkways",
-        note: "All that glass and steel bounces light back at you, so it looks good even at noon. That's why I usually start here.",
+        note: "All that glass and steel bounces light back at you, so it looks good even at noon. That’s why I usually start here.",
         frames: [g("13"), g("03")],
       },
     ],
@@ -78,14 +78,14 @@ export const CAMPUS_GUIDES: CampusGuide[] = [
       },
       {
         q: "What time of day is best for photos at SJSU?",
-        a: "Late afternoon. That's when Tower Hall and the palms get the low sun. If midday is all you have, I'll start at the glass walkways.",
+        a: "Late afternoon. That’s when Tower Hall and the palms get the low sun. If midday is all you have, I’ll start at the glass walkways.",
       },
       {
         q: "How much are graduation photos at SJSU?",
         a:
           grad.from === null
-            ? "I quote it when you get in touch, and there's no travel fee for SJSU."
-            : `It's $${grad.from.toLocaleString("en-US")} for 90 minutes on campus. That covers two outfit changes, an edited gallery and a print release, and there's no travel fee for SJSU.`,
+            ? "I quote it when you get in touch, and there’s no travel fee for SJSU."
+            : `It’s $${grad.from.toLocaleString("en-US")} for 90 minutes on campus. That covers two outfit changes, an edited gallery and a print release, and there’s no travel fee for SJSU.`,
       },
       {
         q: "When should I book my SJSU grad photos?",

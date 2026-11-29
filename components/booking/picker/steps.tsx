@@ -61,7 +61,7 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
   React.useLayoutEffect(() => {
     const dir = Math.sign(STEP_AT[step] - STEP_AT[was.current]);
     was.current = step;
-    // Back to the taller Time step keeps You's scroll too; FlowShell only sees forward steps.
+    // Back to the taller Time step keeps You’s scroll too; FlowShell only sees forward steps.
     const rail = v3root.current?.querySelector<HTMLElement>(".rail");
     if (dir < 0 && rail && rail.getBoundingClientRect().top < 64) rail.scrollIntoView({ block: "start" });
   }, [step]);
@@ -209,7 +209,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     ].join("\r\n");
     return shell({
       ok: "Booked",
-      head: `${booked.name}, you're in.`,
+      head: `${booked.name}, you’re in.`,
       sub: `Your confirmation is on its way to ${booked.email}.`,
       body: (
         <div className="done-lines">

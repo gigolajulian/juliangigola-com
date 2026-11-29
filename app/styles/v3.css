@@ -1095,6 +1095,7 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 @media (hover:hover){.v3 .lg-toc a:hover{color:var(--ink)}}
 .v3 .lg-clause{max-width:65ch;padding-bottom:56px;scroll-margin-top:88px}
 .v3 .lg-clause>.lbl{display:flex;gap:16px}
+.v3 .lg-clause em{font-style:normal;color:var(--ink)} /* Plex Mono ships no italic here; a slanted fake reads worse than none */
 .v3 .lg-clause h3{font:800 clamp(1.5rem,calc(2.4*var(--v3u)),2rem)/1.05 var(--display);letter-spacing:-.03em;margin:10px 0 18px}
 .v3 .lg-text{font-size:15px;line-height:1.65;color:var(--ink);text-wrap:pretty;overflow-wrap:break-word}
 .v3 .lg-text p+p{margin-top:14px}.v3 .lg-text p{margin:0}
@@ -1722,9 +1723,10 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 :is(.wsearch,.hsearch) input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 .v3 .wclr{display:grid;place-items:center;flex:none;width:36px;height:100%;padding:0;background:none;border:0;color:var(--mute);cursor:pointer;opacity:0;scale:.6;pointer-events:none;transition:opacity .15s,scale .5s var(--ease-spring)}
 .v3 [data-has]>.wclr{opacity:1;scale:1;pointer-events:auto}
+.v3 .wclr{position:relative}@media (pointer:coarse){.v3 .wclr::after{content:"";position:absolute;top:50%;left:50%;width:44px;height:44px;translate:-50% -50%}}
 .v3 .wclr i{display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--mute);color:var(--card)}
 @media (hover:hover){.v3 .wclr:hover i{background:var(--ink)}}
-.v3 .wkey{position:absolute;right:10px;font:400 10px/1 var(--mono);letter-spacing:0;color:var(--mute);border:1px solid var(--line);border-radius:3px;padding:3px 5px;pointer-events:none;transition:opacity .15s}
+.v3 .wkey{position:absolute;right:10px;font:400 11px/1 var(--mono);letter-spacing:0;color:var(--mute);border:1px solid var(--line);border-radius:3px;padding:3px 5px;pointer-events:none;transition:opacity .15s}
 .v3 .wsearch:is([data-has],:focus-within) .wkey{opacity:0}
 @media not all and (hover:hover) and (pointer:fine){.v3 .wkey{display:none}}
 .v3 .wclose{display:none}

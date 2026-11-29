@@ -87,7 +87,7 @@ export function DsSpreads({ frames, blocks, ask }: { frames: DsFrame[]; blocks: 
       {here &&
         createPortal(
           <div className="v3 contents">
-            <div className="ds-bar" data-end={end ? "" : undefined} inert={end}>
+            <div className="ds-bar" role="region" aria-label="Frame count and inquire" data-end={end ? "" : undefined} inert={end}>
               <span className="lbl mute">
                 <b>{nn(at)}</b> / {nn(n)}
               </span>

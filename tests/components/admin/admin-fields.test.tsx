@@ -20,10 +20,10 @@ describe("SessionFields", () => {
     expect(set).toHaveBeenLastCalledWith("sessions", [{ ...session, from: 650 }]);
   });
 
-  it("What's included is one per line, blank lines dropped", () => {
+  it("What’s included is one per line, blank lines dropped", () => {
     const set = vi.fn();
     render(<SessionFields draft={draft({ sessions: [session] })} set={set} />);
-    fireEvent.change(screen.getByLabelText(/What's included/), { target: { value: " 20 frames \n\n Retouching " } });
+    fireEvent.change(screen.getByLabelText(/What’s included/), { target: { value: " 20 frames \n\n Retouching " } });
     expect(set).toHaveBeenLastCalledWith("sessions", [{ ...session, includes: ["20 frames", "Retouching"] }]);
   });
 });

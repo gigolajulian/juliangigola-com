@@ -224,7 +224,7 @@ export function SessionFields(p: FieldsProps) {
             <textarea rows={2} value={session.blurb} onChange={(e) => updateSession(i, { blurb: e.target.value })} className={inputClass} />
           </Field>
 
-          <Field label="What's included" hint="One per line.">
+          <Field label="What’s included" hint="One per line.">
             <textarea
               rows={4}
               value={session.includes.join("\n")}

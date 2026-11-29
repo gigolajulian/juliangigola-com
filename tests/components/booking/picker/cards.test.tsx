@@ -206,7 +206,7 @@ describe("BookSteps", () => {
     fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: "ana@example.com" } });
     fireEvent.click(day("Book the call"));
 
-    await screen.findByRole("heading", { name: "Ana, you're in." });
+    await screen.findByRole("heading", { name: "Ana, you’re in." });
     await screen.findByText("Booked");
     const [, init] = calls().find(([u]) => u === "/api/book")!;
     // The phone is optional on V3.

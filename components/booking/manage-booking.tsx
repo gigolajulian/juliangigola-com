@@ -10,7 +10,7 @@ import type { clientView } from "@/lib/booking/engine";
 import { postJson } from "@/lib/http";
 
 /* ── a client's own booking: reschedule or cancel ─────────────────
- * Opened from the links in the "You're in." mail (`app/booking/[id]`).
+ * Opened from the links in the "You’re in." mail (`app/booking/[id]`).
  * Reschedule reuses the picker; picking a time moves the booking. Cancel
  * says first whether the deposit comes back (48 hours or more before the
  * start), then asks to confirm.
@@ -91,11 +91,11 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
         <p>
           {refunded === true
             ? back && back < usd
-              ? `It's canceled, and $${back} of your $${usd} deposit is on its way back to your card. Banks take 5 to 10 days.`
-              : `It's canceled, and your $${usd} deposit is on its way back to your card. Banks take 5 to 10 days.`
+              ? `It’s canceled, and $${back} of your $${usd} deposit is on its way back to your card. Banks take 5 to 10 days.`
+              : `It’s canceled, and your $${usd} deposit is on its way back to your card. Banks take 5 to 10 days.`
             : refunded === false && b.paid && share
-              ? "It's canceled. The refund did not go through on its own; I'll send it by hand and email you."
-              : "It's canceled. A note is on its way to your inbox."}{" "}
+              ? "It’s canceled. The refund did not go through on its own; I’ll send it by hand and email you."
+              : "It’s canceled. A note is on its way to your inbox."}{" "}
           <Link href="/book" className="underline">
             Book another time
           </Link>
@@ -108,12 +108,12 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
             {!b.paid
               ? "Cancel this call?"
               : share === 1
-                ? `It's ${REFUND_HOURS} hours or more before your session, so your $${usd} deposit is refunded to your card.`
+                ? `It’s ${REFUND_HOURS} hours or more before your session, so your $${usd} deposit is refunded to your card.`
                 : share === EARLY_SHARE
-                  ? `It's ${REFUND_HOURS} hours or more before your session, so $${part} of your $${usd} deposit is refunded to your card. $${usd - part} is kept as the booking fee.`
+                  ? `It’s ${REFUND_HOURS} hours or more before your session, so $${part} of your $${usd} deposit is refunded to your card. $${usd - part} is kept as the booking fee.`
                   : share
-                    ? `It's under ${REFUND_HOURS} hours before ${first}, so $${part} of your $${usd} deposit is refunded to your card and $${usd - part} is kept.${movable ? " Moving to another date carries the whole deposit over." : ""}`
-                    : `It's under ${PART_HOURS} hours before ${first}, so the $${usd} deposit is not refunded.`}
+                    ? `It’s under ${REFUND_HOURS} hours before ${first}, so $${part} of your $${usd} deposit is refunded to your card and $${usd - part} is kept.${movable ? " Moving to another date carries the whole deposit over." : ""}`
+                    : `It’s under ${PART_HOURS} hours before ${first}, so the $${usd} deposit is not refunded.`}
           </p>
           <div className="flex gap-3">
             <button type="button" className="btn fill" disabled={state === "busy"} onClick={() => act({ action: "cancel" })}>
@@ -130,7 +130,7 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
             path={`juliangigola/${b.slug}`}
             title={b.session}
             onPicked={(start) => act({ action: "reschedule", start })}
-            fallback={<p>Times did not load. Reply to your confirmation email and I&apos;ll move it.</p>}
+            fallback={<p>Times did not load. Reply to your confirmation email and I’ll move it.</p>}
           />
           {b.paid ? (
             <p className="mute">
