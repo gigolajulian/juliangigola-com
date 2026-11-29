@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## 3.0.448
+
+In the new design preview, the Sent message after a note opens just under the header instead of behind it.
+
 ## 3.0.447
 
 No visible change for visitors. In the leads desk, a typed invoice number moves the month's numbering on to match.
