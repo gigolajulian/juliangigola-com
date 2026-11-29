@@ -1062,3 +1062,81 @@ html[data-ds] .v3 .ds-next {
     animation: ds-fade var(--ds-small) var(--ds-out) backwards;
   }
 }
+
+/* ── Review fixes (fresh review of the preview, 2026-11-28) ───────────────── */
+/* Motion: what sits on the film is the on-photo set in both themes (the photo is always night). The current
+   film is marked by an underline, not the theme's teal, and every title carries a tight dark halo. */
+html[data-ds] .v3 .mo-index button {
+  color: rgb(var(--on-photo));
+  text-shadow:
+    0 0 2px rgb(var(--scrim) / 0.9),
+    0 0 8px rgb(var(--scrim) / 0.8),
+    0 0 20px rgb(var(--scrim) / 0.6);
+}
+html[data-ds] .v3 .mo-index button:not([aria-current]) {
+  opacity: 0.86;
+}
+html[data-ds] .v3 .mo-index button[aria-current] span {
+  color: inherit;
+}
+html[data-ds] .v3 .mo-index button[aria-current] {
+  text-decoration: underline 1px;
+  text-underline-offset: 6px;
+}
+/* Home hero: a frame's name is never cut. On a phone column it takes a second line. */
+@media (max-width: 599px) {
+  html[data-ds] .mt .mt-col figcaption span {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+/* the footer's last line wraps before "Legal" leaves the screen (it did at exactly 300px) */
+@media (max-width: 320px) {
+  html[data-ds] .v3 .v4f-line {
+    flex-wrap: wrap;
+  }
+}
+/* Home hero doors are flat: no drop shadow, no blurred plate, no text shadow. The second door is a plain dark
+   plate, dark enough that its words hold over any frame. */
+html[data-ds] .mt .mt-hero .mt-ctas .btn {
+  box-shadow: none;
+}
+html[data-ds] .mt .mt-hero .mt-ctas .btn:not(.fill) {
+  background: linear-gradient(#fff, #fff) right / 0 100% no-repeat rgb(0 0 0 / 72%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  text-shadow: none;
+}
+/* A lone behind-the-scenes clip is centered and large, like a lone frame. */
+html[data-ds] .v3 .pj-bts .grid:has(> :only-child) {
+  grid-template-columns: minmax(0, 560px);
+  justify-content: center;
+}
+/* Contact doors: the photo is night in both themes, with light ink on it. */
+html[data-ds] .v3 .door {
+  --ink: rgb(var(--on-photo));
+  --mute: rgb(var(--on-photo) / 0.78);
+  --line: rgb(var(--on-photo) / 0.22);
+  --bg: rgb(var(--scrim));
+  color: var(--ink);
+}
+html[data-ds] .v3 .door > img {
+  opacity: 1;
+}
+html[data-ds] .v3 .door::after {
+  background: linear-gradient(to top, rgb(var(--scrim) / 0.88) 22%, rgb(var(--scrim) / 0.3) 78%);
+}
+/* Book: the title takes the shared size, and the steps rail sits clear above it like every path line. */
+html[data-ds] .v3 .pk .f-head h1 {
+  font: 900 clamp(3rem, calc(8 * var(--v3u)), 7rem) / 0.86 var(--display);
+  letter-spacing: -0.05em;
+}
+html[data-ds] .v3 .pk > .rail {
+  margin-bottom: -20px;
+}
+@media (max-width: 700px) {
+  html[data-ds] .v3 .pk > .rail {
+    margin-bottom: -11px;
+  }
+}

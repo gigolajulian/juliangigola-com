@@ -11,11 +11,13 @@
 type Tag = { getAttribute(n: string): string | null; setAttribute(n: string, v: string): void } & Record<"before" | "after" | "prepend", (html: string, o: { html: boolean }) => void>;
 declare const HTMLRewriter: new () => { on(sel: string, h: { element(e: Tag): void }): InstanceType<typeof HTMLRewriter>; transform(r: Response): Response };
 
-const WAIT = "html:has(link[data-precedence][media=print])";
+// `data-fp` is set by script, so a visit without JavaScript never waits on sheets that will not switch
+const WAIT = "html[data-fp]:has(link[data-precedence][media=print])";
 export const FIRST_PAINT_CSS =
   `${WAIT}{--bg:oklch(0.145 0.003 70);--ink:oklch(0.955 0.004 80);--mono:ui-monospace,monospace;background:var(--bg)}` +
   `${WAIT}[data-theme=light]{--bg:oklch(0.945 0.003 250);--ink:oklch(0.185 0.003 70)}` +
-  `${WAIT} body{display:none}`;
+  // what is under <body>, not <body> itself: Safari shows nothing of a new page until its <body> is visible, or until load
+  `${WAIT} body>*{display:none}`;
 
 /* Only where the cover is likely to show, by the rules in `layout.tsx` (its head script decides for sure): a first
    arrival on an inner page. Elsewhere the page would sit hidden on the ground for as long as the blocking sheets
@@ -31,7 +33,7 @@ export function getsCover(req: Request): boolean {
 export function firstPaint(req: Request, res: Response): Response {
   if (!res.headers.get("content-type")?.startsWith("text/html") || !getsCover(req)) return res;
   return new HTMLRewriter()
-    .on("head", { element: (e) => void e.prepend(`<style>${FIRST_PAINT_CSS}</style>`, { html: true }) })
+    .on("head", { element: (e) => void e.prepend(`<script>document.documentElement.dataset.fp=""</script><style>${FIRST_PAINT_CSS}</style>`, { html: true }) })
     .on("link[rel=stylesheet][data-precedence]", {
       element(e) {
         const href = e.getAttribute("href");
@@ -41,8 +43,8 @@ export function firstPaint(req: Request, res: Response): Response {
         // a sheet that fails still lets the page show, as it would have before
         e.setAttribute("onload", "this.media='all'");
         e.setAttribute("onerror", "this.media='all'");
-        // without JavaScript nothing switches the media back: the plain blocking link, and the page shown
-        e.after(`<noscript><link rel="stylesheet" href="${href}"><style>body{display:revert!important}</style></noscript>`, { html: true });
+        // without JavaScript nothing switches the media back: the plain blocking link
+        e.after(`<noscript><link rel="stylesheet" href="${href}"></noscript>`, { html: true });
       },
     })
     .transform(res);

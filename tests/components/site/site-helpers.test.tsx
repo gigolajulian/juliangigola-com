@@ -101,7 +101,8 @@ describe("jg-cover", () => {
     const d = covers[0] as HTMLElement;
     expect(d.getAttribute("aria-hidden")).toBe("true");
     expect(d.style.position).toBe("fixed");
-    expect(d.querySelector(".ink svg path")).not.toBeNull();
+    // the monogram is an image drawn in the ink colour (Safari paints a new page once it holds one)
+    expect((d.querySelector(".ink img") as HTMLImageElement).src).toMatch(/^data:image\/svg\+xml,.*path/);
     expect(d.querySelector(".ln u")).not.toBeNull();
     vi.advanceTimersByTime(10000);
     expect(d.style.opacity).toBe("0");
