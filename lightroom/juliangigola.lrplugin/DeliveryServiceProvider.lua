@@ -60,6 +60,8 @@ function provider.updateExportSettings(s)
   s.LR_format = "JPEG"
   s.LR_jpeg_quality = 1
   s.LR_jpeg_useLimitSize = false
+  s.LR_size_resolution = 300  -- Julian 2026-11-29: finals at least 300 ppi
+  s.LR_size_resolutionUnits = "inch"
   s.LR_export_colorSpace = "sRGB"
   s.LR_size_doConstrain = false
   s.LR_useWatermark = false
@@ -318,7 +320,7 @@ function provider.deliverSet()
       end
     end
     lines[#lines + 1] = ("%s: %d Green"):format(c:getName(), #photos)
-    if #photos > 0 then plans[#plans + 1] = { name = c:getName(), photos = photos } end
+    if #photos > 0 then plans[#plans + 1] = { name = Shoot.modelLabel(c:getName()), photos = photos } end
   end
   if #plans == 0 then
     LrDialogs.message("Deliver collection set", ("No photo in %s has the Green label yet."):format(name))
