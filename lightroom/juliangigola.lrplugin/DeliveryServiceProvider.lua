@@ -60,6 +60,8 @@ function provider.updateExportSettings(s)
   s.LR_format = "JPEG"
   s.LR_jpeg_quality = 1
   s.LR_jpeg_useLimitSize = false
+  s.LR_size_resolution = 300  -- Julian 2026-11-29: finals at least 300 ppi
+  s.LR_size_resolutionUnits = "inch"
   s.LR_export_colorSpace = "sRGB"
   s.LR_size_doConstrain = false
   s.LR_useWatermark = false
@@ -318,7 +320,7 @@ function provider.deliverSet()
       end
     end
     lines[#lines + 1] = ("%s: %d Green"):format(c:getName(), #photos)
-    if #photos > 0 then plans[#plans + 1] = { name = c:getName(), photos = photos } end
+    if #photos > 0 then plans[#plans + 1] = { name = Shoot.modelLabel(c:getName()), photos = photos } end
   end
   if #plans == 0 then
     LrDialogs.message("Deliver collection set", ("No photo in %s has the Green label yet."):format(name))
@@ -329,12 +331,19 @@ function provider.deliverSet()
     -- A new gallery for the shoot, named by the set and dated by its earliest capture.
     remote = Site.send("POST", nil, { action = "create", name = name, day = Site.day(all) }).token
   end
+  -- Two writes: Lightroom cannot read a collection (getPhotos) in the write that made it.
+  local made = {}
   catalog:withWriteAccessDo("Deliver collection set", function()
     local ps = existing or service:createPublishedCollectionSet(name, nil, true)
     ps:setRemoteId(remote)
-    for _, plan in ipairs(plans) do
-      local pc = service:createPublishedCollection(plan.name, ps, true)
-      pc:setRemoteId(remote)
+    for i, plan in ipairs(plans) do
+      made[i] = service:createPublishedCollection(plan.name, ps, true)
+      made[i]:setRemoteId(remote)
+    end
+  end, { timeout = 30 })
+  catalog:withWriteAccessDo("Deliver collection set", function()
+    for i, plan in ipairs(plans) do
+      local pc = made[i]
       local keep = {}
       for _, photo in ipairs(plan.photos) do keep[photo.localIdentifier] = true end
       local gone = {}

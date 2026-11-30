@@ -259,12 +259,13 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 :root .proof .pw-layer[data-flat]>.drift-wall{transition:scale 1.3s cubic-bezier(.45,0,.2,1)}
 /* The wall's own splash (proof-wall.tsx): the name rising out of its line, as the site's splash has it, and a line under it
    filling as the wall's photographs come in. It lifts once they are all in, and the wall streams in under it. */
-.pw-splash{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:26px;background:var(--background);transition:opacity .8s cubic-bezier(.4,0,.2,1),visibility 0s .8s}
-.pw-splash[data-out]{opacity:0;visibility:hidden}
+.pw-splash{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:26px;background:var(--background);transition:translate .95s cubic-bezier(.76,0,.24,1),visibility 0s .95s}
+/* Julian: the splash wipes up off the wall in one move, the line along its bottom as the edge; no fade (2026-11-29) */
+.pw-splash[data-out]{translate:0 -100%;visibility:hidden}
 /* phone: a third smaller than 13vw */
-.pw-splash-name{display:flex;gap:.22em;font:900 min(8.67vw,6.67rem)/.86 var(--font-display);letter-spacing:-.05em;color:var(--foreground);white-space:nowrap;transition:translate .8s cubic-bezier(.4,0,.2,1)}
+.pw-splash-name{display:flex;gap:.22em;font:900 min(8.67vw,6.67rem)/.86 var(--font-display);letter-spacing:-.05em;color:var(--foreground);white-space:nowrap;transition:translate .95s cubic-bezier(.76,0,.24,1)}
 @media (min-width:700px){.pw-splash-name{font-size:min(4.33vw,3.33rem)}}
-.pw-splash[data-out] .pw-splash-name{translate:0 -10px}
+.pw-splash[data-out] .pw-splash-name{translate:0 -18vh}
 .pw-splash-name>span{display:inline-flex;overflow:hidden;padding:.04em 0 .2em;margin-bottom:-.16em}
 .pw-splash-name>span>span{display:inline-block;animation:pw-rise .9s cubic-bezier(.16,1,.3,1) both}
 .pw-splash-name>span+span>span{animation-delay:.08s}
