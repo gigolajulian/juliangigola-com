@@ -550,6 +550,12 @@ html[data-mt-intro] .mt-hero :is(.mt-scrim,h1,.mt-cap,.mt-ctas,figcaption),html[
 [data-mtscroll] .mt-bq-h .lbl{display:block;margin-top:10px}
 [data-mtscroll] .mt-next{display:none;margin:0}
 [data-mtscroll] .mt-book .mt-photo>.qp{object-fit:cover}
+/* laptops (800 to 1050 tall): the session links line fits the screen on arrival, as live did before it; 1080 and up, and phones, keep their spacing */
+@media (min-width:1024px) and (min-height:600px) and (max-height:1079.98px){
+  [data-mtscroll] .mt-book .mt-br{padding:calc(8 * var(--u)) 0 calc(11 * var(--u))!important}
+  [data-mtscroll] .mt-book .mt-bq-h{margin-bottom:calc(20 * var(--u))}
+  [data-mtscroll] .mt-pages{margin-top:calc(14 * var(--u))}
+}
 [data-mtscroll] .mt-photo-n{position:absolute;z-index:2;left:14px;bottom:12px;color:rgb(var(--on-photo));text-shadow:0 0 2px rgb(0 0 0 / .9),0 1px 10px rgb(0 0 0 / .7)}
 @media (min-width:1024px) and (min-height:600px){
   [data-mtscroll] .mt-bq-h{font-size:calc(112 * var(--u));line-height:.9;letter-spacing:-.055em;margin-bottom:calc(30 * var(--u))}
