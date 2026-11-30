@@ -34,7 +34,7 @@ for (const r of RATIOS) {
 test("All sessions goes to /book", async ({ browser, browserName }) => {
   const { ctx, page } = await open(browser, browserName, RATIOS[4]);
   await page.goto("/#sessions", { waitUntil: "load" });
-  await page.locator("#sessions a.mt-link").click();
+  await page.locator('#sessions a.mt-link[href="/book"]').click();
   await page.waitForURL(/\/book$/);
   await ctx.close();
 });

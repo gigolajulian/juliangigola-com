@@ -116,6 +116,9 @@
 [data-mtscroll] .mt-brs.pair{display:grid;grid-template-columns:1fr 1fr;column-gap:calc(28 * var(--u));border-bottom:1px solid var(--hair)}
 [data-mtscroll] .mt-act{display:flex;flex-direction:column;align-items:flex-end;gap:calc(14 * var(--u));margin-top:calc(18 * var(--u))}
 [data-mtscroll] .mt-dep{margin:calc(20 * var(--u)) 0 0}
+/* the line under the Sessions list: four named links to the landing pages, quiet under the deposit note */
+[data-mtscroll] .mt-pages{display:flex;flex-wrap:wrap;align-items:center;column-gap:calc(18 * var(--u));margin-top:calc(22 * var(--u));padding-top:calc(6 * var(--u));border-top:1px solid var(--hair)}
+[data-mtscroll] .mt-pages>.lbl{margin-right:calc(6 * var(--u))}
 [data-mtscroll] .mt-photo{position:absolute;margin:0;top:calc(78 * var(--u));height:min(calc(802 * var(--u)),calc(max(100svh,600px) - 98 * var(--u)));aspect-ratio:3/4;overflow:hidden;background:var(--card)}
 [data-mtscroll] .mt-book .mt-photo{right:calc(20 * var(--u))}
 [data-mtscroll] .mt-photo>:is(img,.duo,.cl,.op){position:absolute;inset:0;opacity:0;transition:opacity .4s ease-out}
@@ -303,6 +306,8 @@
   [data-mtscroll] .mt-brs.pair .mt-br{flex-direction:column;gap:4px}
   [data-mtscroll] .mt-brs.pair .mt-br b{font-size:22px}
   [data-mtscroll] .mt .mt-dep{margin-top:10px;font:500 13px/1.45 var(--display);letter-spacing:0;text-transform:none;color:var(--grey)}
+  [data-mtscroll] .mt-pages{column-gap:18px;margin-top:6px;padding-top:4px}
+  [data-mtscroll] .mt-pages>.lbl{flex-basis:100%;margin:0;padding-top:10px}
   [data-mtscroll] .mt-bar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:12px;padding:12px max(16px,env(safe-area-inset-right)) max(30px,calc(env(safe-area-inset-bottom) + 12px)) max(16px,env(safe-area-inset-left));background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-top:1px solid var(--hair)}
   [data-mtscroll] .mt-bar>p,[data-mtscroll] .mt-bar>a{margin:0;flex:none;line-height:1.4}
   [data-mtscroll] .mt-bar .btn{flex:1;min-height:48px}
@@ -545,6 +550,12 @@ html[data-mt-intro] .mt-hero :is(.mt-scrim,h1,.mt-cap,.mt-ctas,figcaption),html[
 [data-mtscroll] .mt-bq-h .lbl{display:block;margin-top:10px}
 [data-mtscroll] .mt-next{display:none;margin:0}
 [data-mtscroll] .mt-book .mt-photo>.qp{object-fit:cover}
+/* laptops (800 to 1050 tall): the session links line fits the screen on arrival, as live did before it; 1080 and up, and phones, keep their spacing */
+@media (min-width:1024px) and (min-height:600px) and (max-height:1440px){
+  [data-mtscroll] .mt-book .mt-br{padding:calc(8 * var(--u)) 0 calc(11 * var(--u))!important}
+  [data-mtscroll] .mt-book .mt-bq-h{margin-bottom:calc(20 * var(--u))}
+  [data-mtscroll] .mt-pages{margin-top:calc(14 * var(--u))}
+}
 [data-mtscroll] .mt-photo-n{position:absolute;z-index:2;left:14px;bottom:12px;color:rgb(var(--on-photo));text-shadow:0 0 2px rgb(0 0 0 / .9),0 1px 10px rgb(0 0 0 / .7)}
 @media (min-width:1024px) and (min-height:600px){
   [data-mtscroll] .mt-bq-h{font-size:calc(112 * var(--u));line-height:.9;letter-spacing:-.055em;margin-bottom:calc(30 * var(--u))}

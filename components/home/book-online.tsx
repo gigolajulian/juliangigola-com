@@ -29,6 +29,13 @@ export const ABOUT: Record<string, string> = {
   portraits: "/portraits",
 };
 const aboutHref = (slug: string) => ABOUT[slug] ?? `/book/${slug}`;
+/** The line under the list names each landing page as it ranks, so crawlers and visitors reach all four from the home. */
+const MORE = [
+  ["Portraits", "portraits"],
+  ["Headshots", "headshots"],
+  ["Graduation photos", "graduation"],
+  ["Model digitals", "studio-digitals"],
+] as const;
 
 type Flow = typeof import("@/components/booking/book").BookFlow;
 let Flow: Flow | undefined;
@@ -218,6 +225,14 @@ export function BookOnline({
                 </Link>
               </div>
               <p className="lbl mute mt-dep">{r.dep} deposit secures your date and goes toward your balance.</p>
+              <nav className="mt-pages" aria-label="Session pages">
+                <span className="lbl mute">More on each session</span>
+                {MORE.map(([label, slug]) => (
+                  <Link key={slug} className="mt-link" href={aboutHref(slug)}>
+                    {label}
+                  </Link>
+                ))}
+              </nav>
             </>
           )}
         </div>
