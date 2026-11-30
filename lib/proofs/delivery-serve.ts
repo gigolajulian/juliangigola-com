@@ -120,7 +120,7 @@ export async function previews(env: Pick<Env, "PROOFS" | "IMAGES">, token: strin
   const full = await env.PROOFS.get(finalKey(token, id));
   if (!full) return null;
   const big = await (
-    await env.IMAGES.input(full.body).transform({ width: PREVIEW_W, fit: "scale-down" }).output({ format: "image/jpeg", quality: 85 })
+    await env.IMAGES.input(full.body).transform({ width: PREVIEW_W, fit: "scale-down" }).output({ format: "image/jpeg", quality: 92 })
   )
     .response()
     .arrayBuffer();

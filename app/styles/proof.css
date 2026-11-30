@@ -229,6 +229,9 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 /* Until the page knows it has the wall (the flag is read in the browser), nothing of the plain gate shows: it flashed
    for a frame before the splash. `data-proofwall` is set before the first paint (layout.tsx). */
 :root[data-proofwall] .proof:not([data-wall]):has(.proof-gate,.dlv-gate){visibility:hidden}
+/* A delivery this browser already opened (`data-dlv-kept`, set before the first paint in layout.tsx): no gate, wall or
+   splash on the way to the gallery, only the dark page until the kept address is in (`data-in`). */
+:root[data-dlv-kept] .proof[data-dlv]:not([data-in]){visibility:hidden}
 .pw-layer{position:fixed;inset:0;z-index:0;background:var(--background)}
 /* Julian: hovering a photo does nothing here, and the wall sits under a blur */
 /* Julian: hovering the wall does nothing. The tiles take the pointer back (drift-wall.css), so they are let go too. */
@@ -272,7 +275,9 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 @keyframes pw-rise{from{transform:translateY(105%)}}
 /* Julian: the line runs across the bottom of the page. */
 .pw-splash-bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:color-mix(in oklab,var(--foreground) 10%,transparent);overflow:hidden}
-.pw-splash-bar>i{display:block;height:100%;background:var(--foreground);transform-origin:left;transition:transform .35s cubic-bezier(.4,0,.2,1)}
+.pw-splash-bar>i{display:block;height:100%;background:var(--foreground);transform-origin:left;transition:transform .35s cubic-bezier(.4,0,.2,1),background-color .2s .35s}
+/* Julian: once the line is full it turns black, then the splash wipes up with it as the edge (2026-11-30) */
+.pw-splash[data-full] .pw-splash-bar>i{background:#000}
 @media (prefers-reduced-motion:reduce){.pw-splash,.pw-splash-name,.pw-splash-bar>i{transition:none}.pw-splash-name>span>span{animation:none}}
 .pw-layer[data-flat] .drift-wall__inner{opacity:1;filter:none;transition:opacity .9s ease,filter .9s ease}
 .pw-layer[data-flat] .drift-wall__overlay{opacity:0}
@@ -338,6 +343,19 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
   .proof .proof-card h1{font-size:34px}
   .proof .proof-card input{padding:6px 0}
   .proof .pw-card{top:calc(50% + 24px)}
+}
+/* Julian: "Your photos are ready." on one line at every size. The title is 11.8em wide, so it takes 1/12 of the card's
+   width (the card is its container); on a desktop the card is 520px, not 440, so the title stays near 37px. Proof is untouched. */
+.proof .pw-card[data-dlv]{container-type:inline-size}
+.proof .pw-card[data-dlv] h1{white-space:nowrap;font-size:min(52px,100cqi / 12)}
+@media (min-width:521px) and (min-height:501px){.proof .pw-card[data-dlv]{width:min(520px,calc(100% - 36px))}}
+/* a phone on its side: the title has the left column, (card - 28px gap) / 2.15 */
+@media (max-height:500px) and (orientation:landscape){.proof .pw-card[data-dlv] h1{font-size:min(34px,(100cqi - 28px) / 2.15 / 12)}}
+/* A phone on its side in Safari with the tab bar is 293px tall (MAC on #1691): the wall card ran 27px off the bottom, covering
+   the wordmark. There the note goes and the rows tighten; the delivery card keeps its count line. */
+@media (max-height:340px) and (orientation:landscape){
+  .proof .pw-card{row-gap:6px;padding:14px 24px}
+  .proof .pw-card .proof-mu{display:none}
 }
 /* Julian: "navbar background not needed" on the wall's sign-in: the wordmark sits straight on the wall. */
 .proof[data-wall="gate"] .proof-top{background:none;border-bottom-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
