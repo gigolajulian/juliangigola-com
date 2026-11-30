@@ -27,12 +27,29 @@ blocked. The terms name Google as the text-only exception.
 - Footer's hidden city text gone; the site description names only the SF Bay Area, the cities live in JSON-LD `areaServed` (lib/og/seo.ts) and San Jose has its own pages (checked 2026-11-21)
 - Search numbers in /admin Traffic (Google) and the Agentic OS dashboard (Google and Bing), 2026-10-05
 - Campus guide: "Best spots for SJSU grad photos" at /graduation-photos/sjsu, linked from /graduation-photos, in the sitemap, FAQ and breadcrumb data; copy signed off by Julian 2026-11-03. Uses only the SJSU frames (01-04, 13-15); 05-11 are USF and Sac State
+- /book/<session> canonical points at its landing page (/book/headshots -> /headshots, graduation, studio digitals -> /model-digitals, portraits, weddings); sessions without one keep their own. Homepage "More about this session" goes to the landing page too (Julian 2026-11-29)
 
 ## Next (code)
 
 1. Campus guides: SCU and SF State, as data in `lib/graduation/campus-guides.ts` (SJSU is done). Live before January for spring commencement. Copy needs Julian's sign-off. No photos of mine at either yet.
 2. After the Google Business Profile is verified: add it (and Yelp) to `sameAs` in the structured data, and a "Leave a review" link.
 3. Session links wrap under "Book a session" at 1280px wide (layout, not ranking).
+
+From the claude-seo audit, 2026-11-29 (each one measured on the live site the same day):
+
+4. Structured data says San Francisco, the pages say San Jose: `addressLocality` on the business and `homeLocation` on the Person are "San Francisco", while the service text says "My studio is in San Jose" (10 times on /san-jose-photographer). Pick one in `lib/og/seo.ts`. Julian decides which.
+5. The homepage links to no service page: no /headshots, /portraits, /graduation-photos, /weddings or city page, only /portfolio/*, /book and /book/brand-photography. The footer's session links go to /book/*. Point them (or the Sessions screen) at the landing pages.
+6. /portfolio/weddings is in the sitemap but its canonical is /weddings (also listed). Drop it from the sitemap. Every other /portfolio page in the sitemap has its own canonical.
+7. /graduation-photos: 6 images, 4 with empty alt and 2 with "Graduation sample frame". Use the described SJSU frames.
+8. /graduation-photos/sjsu has FAQ and breadcrumb data but no Service node (provider, areaServed San Jose); /headshots has one.
+9. Service `areaServed` on /headshots, /portraits, /weddings lists Los Angeles and New York beside the Bay Area cities. Keep if the travel line is wanted there; otherwise Bay Area only.
+10. /contact/form is indexable and self-canonical but not in the sitemap. (/book/* is done, see Done.)
+11. /portfolio, /portfolio/<slug> and /book carry only the sitewide graph: no BreadcrumbList, no CollectionPage or CreativeWork.
+12. Portfolio titles and descriptions are one formula ("NOVA | Julian Gigola", "Editorial by Julian Gigola, with model Koi Nova."). A descriptor in the title would say what the set is. Copy is Julian's.
+13. /portraits title and h1 name San Francisco and San Jose, never "Bay Area".
+14. Lab only, check on a real phone before acting: main-thread blocking on mobile /portfolio (3.7 s) and /headshots (1.6 s) under 4x CPU slowdown. LCP and CLS are fine everywhere.
+
+Checked and clean on 2026-11-29: 157 sitemap URLs all 200, redirects, canonicals, one h1 per page, security headers, server-rendered HTML, JSON-LD valid with no broken @id, /book controls all named. Optional and unproven, not planned: llms.txt, Content-Signal in robots.txt, Markdown delivery, WebMCP.
 
 ## Julian only
 
@@ -45,5 +62,7 @@ blocked. The terms name Google as the text-only exception.
 - Decide on photos for the Google profile (they help ranking; conflicts with keeping photos away from Google).
 - Confirm copy Claude wrote: team headshots, campus spots, travel lines, weddings text (`lib/booking.ts`).
 - AI scrapers blocked at the edge (done 2026-10-07): AI Crawl Control blocks the named training crawlers, and a custom rule "Block other scrapers" returns 403 to Diffbot, omgili, ImagesiftBot, img2dataset, AI2Bot, PanguBot, ICC-Crawler, Scrapy and python-requests. Checked with `curl -A`; Googlebot, Bingbot, OAI-SearchBot, PerplexityBot and browsers still get 200. Claude-User is also set to Block in AI Crawl Control.
-- Cloudflare AI Crawl Control: check OAI-SearchBot, Claude-SearchBot, PerplexityBot aren't blocked at the edge.
+- Cloudflare AI Crawl Control: checked 2026-11-29 with each user agent from this PC. OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, Bingbot, Googlebot: 200. **PerplexityBot: 403** ("Your request was blocked."). Look in Cloudflare (AI Crawl Control and the "Block other scrapers" rule) for PerplexityBot and allow it. A faked user agent can be blocked where the real crawler is not, so the dashboard is the proof.
+- Search results for "headshot / graduation / wedding photographer san jose" are mostly directories (Thumbtack, Bark, Snappr, Zola, The Knot). Listings there do more than page changes for those searches (audit 2026-11-29, not live Google).
+- /weddings shows no price while the FAQ asks what a wedding photographer costs. A "from" price is Julian's call.
 - Monthly: Search Console, Bing AI Performance report, and ask ChatGPT, Gemini and Perplexity "best headshot photographer in San Jose".
