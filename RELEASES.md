@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.458
+
+On iPhone and iPad, each model in a client gallery has Save to Photos, which puts that model's photos straight into the camera roll. The full-size zip stays, marked as best on a computer.
+
 ## v3.0.457
 
 The Home link in the header and footer loads ahead again, so going home is instant. Other links still load when you point at or tap them.
