@@ -158,29 +158,89 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
     window.location.assign(href);
   };
   const zipLabel = (what: string, label: string) => (done[what] ? `Downloaded · ${day(done[what])}` : label);
-  const enter = (address: string, name?: string) => {
+  // The address is kept per gallery, so a client coming back is not asked again.
+  const emailKey = `dlv-email:${id}`;
+  /** `fresh` is a real gate submit: only that is logged as an open, and only that keeps the address. */
+  const enter = (address: string, name?: string, fresh = true) => {
     setEmail(address);
     // a kept value that is not JSON leaves the list empty
     try {
       setDone(JSON.parse(localGet(keyOf(address)) ?? "{}"));
     } catch {}
+    if (!fresh) return;
+    localSet(emailKey, address);
     track({ email: address, kind: "open", ...(name ? { name } : {}) });
   };
 
+  /* Back steps inside the gallery: opening a model or a photo pushes an entry
+     (`?m=<model>&p=<photo id>`, so a reload lands there too); arrow steps replace it.
+     `back` marks an entry this page pushed, so closing it is a real history.back(). */
+  const defaultView = models.length ? "models" : "all";
+  const listOf = (v: string) => (v === "all" || v === "models" ? finals : finals.filter((f) => f.model === v));
+  const nav = (v: string, o: number | null, push: boolean) => {
+    const u = new URL(location.href);
+    u.searchParams.delete("m");
+    u.searchParams.delete("p");
+    if (v !== "all" && v !== "models") u.searchParams.set("m", v);
+    const f = o === null ? null : listOf(v)[o];
+    if (f) u.searchParams.set("p", f.id);
+    const back = push || Boolean((history.state as { dlv?: { back?: boolean } } | null)?.dlv?.back);
+    history[push ? "pushState" : "replaceState"]({ ...history.state, dlv: { v, o, back } }, "", u.pathname + u.search + u.hash);
+    setView(v);
+    setOpen(o);
+  };
+  const pushed = () => Boolean((history.state as { dlv?: { back?: boolean } } | null)?.dlv?.back);
+  const closePhoto = () => {
+    if (pushed() && (history.state as { dlv?: { o?: number | null } }).dlv?.o != null) history.back();
+    else nav(view, null, false);
+  };
+
+  // On load: a kept address skips the gate (no "open" logged), and `?m=`/`?p=` reopen the model and photo.
+  React.useEffect(() => {
+    const kept = localGet(emailKey);
+    if (kept && isEmail(kept)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration, storage is client-only
+      enter(kept, undefined, false);
+      setOpened(true);
+    }
+    const q = new URLSearchParams(location.search);
+    const m = q.get("m");
+    const v = m && models.some(([k]) => k === m) ? m : null;
+    const i = q.get("p") ? listOf(v ?? defaultView).findIndex((f) => f.id === q.get("p")) : -1;
+    if (v || i >= 0) {
+      setView(v ?? defaultView);
+      setOpen(i >= 0 ? i : null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
+  }, []);
+  React.useEffect(() => {
+    const pop = (e: PopStateEvent) => {
+      const s = (e.state as { dlv?: { v: string; o: number | null } } | null)?.dlv;
+      const v = s?.v ?? defaultView;
+      if (v !== view) scrollTo({ top: 0 });
+      setView(v);
+      setOpen(s?.o ?? null);
+    };
+    addEventListener("popstate", pop);
+    return () => removeEventListener("popstate", pop);
+  }, [view, defaultView]);
+
   const step = (i: number, d: number) => (i + d + shown.length) % shown.length;
+  const show = (i: number) => nav(view, i, false);
   React.useEffect(() => {
     if (open === null) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(null);
-      if (e.key === "ArrowRight") setOpen((o) => (o === null ? o : step(o, 1)));
-      if (e.key === "ArrowLeft") setOpen((o) => (o === null ? o : step(o, -1)));
+      if (e.key === "Escape") closePhoto();
+      if (e.key === "ArrowRight") show(step(open, 1));
+      if (e.key === "ArrowLeft") show(step(open, -1));
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
   });
+  /** A model pushes an entry; back to the list pops it when this page pushed it, else replaces. */
   const go = (v: string) => {
-    setView(v);
-    setOpen(null);
+    if (v === "models" && pushed()) history.back();
+    else nav(v, null, v !== "all" && v !== "models");
     scrollTo({ top: 0 });
   };
 
@@ -286,8 +346,16 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
               return (
                 <div key={k} className="dlv-card">
                   <div className="dlv-cover">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- private final, 800px copy */}
-                    <img src={`${src(top)}&w=800`} alt="" loading={i < 6 ? "eager" : "lazy"} draggable={false} />
+                    {/* The 2000px copy only where 800 is soft: a full-width phone card at 2-3x. Desktop cards stay 800. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element -- private final, 800px or 2000px copy */}
+                    <img
+                      src={`${src(top)}&w=800`}
+                      srcSet={`${src(top)}&w=800 800w, ${src(top)} 2000w`}
+                      sizes="(max-width: 700px) 100vw, 400px"
+                      alt=""
+                      loading={i < 6 ? "eager" : "lazy"}
+                      draggable={false}
+                    />
                     <span className="dlv-num" aria-hidden="true">
                       {modelLabel(k)}
                     </span>
@@ -333,7 +401,7 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
                   height={f.h || undefined}
                   draggable={false}
                 />
-                <button type="button" className="proof-open" aria-label={`Open photo ${i + 1}`} onClick={() => setOpen(i)} />
+                <button type="button" className="proof-open" aria-label={`Open photo ${i + 1}`} onClick={() => nav(view, i, true)} />
                 <span className="proof-no">
                   {ordinal(i)}
                   {initial.labels ? ` · ${f.file}` : ""}
@@ -361,14 +429,14 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
         />
       ) : null}
 
-      {open !== null && shown[open] ? (
+      {!walling && open !== null && shown[open] ? (
         <div className="proof-lb" role="dialog" aria-modal="true" aria-label={`Photo ${open + 1}`}>
           <div className="proof-lt">
             <span>
               {one ? `${modelLabel(one[0])} · ` : ""}
               {ordinal(open)} / {shown.length}
             </span>
-            <button type="button" className="proof-close" onClick={() => setOpen(null)}>
+            <button type="button" className="proof-close" onClick={closePhoto}>
               Close
             </button>
           </div>
@@ -377,16 +445,16 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
             onTouchStart={(e) => (swipe.current = e.touches[0].clientX)}
             onTouchEnd={(e) => {
               const dx = e.changedTouches[0].clientX - (swipe.current ?? e.changedTouches[0].clientX);
-              if (Math.abs(dx) > 50) setOpen(step(open, dx < 0 ? 1 : -1));
+              if (Math.abs(dx) > 50) show(step(open, dx < 0 ? 1 : -1));
               swipe.current = null;
             }}
           >
-            <button type="button" className="proof-arr l" aria-label="Previous" onClick={() => setOpen(step(open, -1))}>
+            <button type="button" className="proof-arr l" aria-label="Previous" onClick={() => show(step(open, -1))}>
               &larr;
             </button>
             {/* eslint-disable-next-line @next/next/no-img-element -- private final, 2000px copy */}
             <img src={src(shown[open])} alt={`Photo ${open + 1}`} />
-            <button type="button" className="proof-arr r" aria-label="Next" onClick={() => setOpen(step(open, 1))}>
+            <button type="button" className="proof-arr r" aria-label="Next" onClick={() => show(step(open, 1))}>
               &rarr;
             </button>
           </div>

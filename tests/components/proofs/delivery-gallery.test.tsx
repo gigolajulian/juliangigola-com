@@ -104,4 +104,46 @@ describe("DeliveryGallery", () => {
     fireEvent.click(screen.getByRole("button", { name: "ALL PHOTOS" }));
     expect(screen.getAllByRole("button", { name: /^Open photo/ })).toHaveLength(3);
   });
+  it("a kept address skips the gate and logs no second open", async () => {
+    render(<DeliveryGallery id="d1" initial={delivery()} />).unmount();
+    localStorage.setItem("dlv-email:d1", "a@b.co");
+    localStorage.setItem("dlv-done:d1:a@b.co", JSON.stringify({ all: "2026-11-19T12:00:00Z" }));
+    render(<DeliveryGallery id="d1" initial={delivery()} />);
+    expect(await screen.findByRole("button", { name: /^Downloaded · / })).toBeTruthy();
+    expect(screen.queryByLabelText("Your email")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a gate submit keeps the address for this gallery", () => {
+    render(<DeliveryGallery id="d1" initial={delivery()} />);
+    enter(" a@b.co ");
+    expect(localStorage.getItem("dlv-email:d1")).toBe("a@b.co");
+  });
+
+  it("Back closes the photo, then returns to the models, and arrows add no entries", async () => {
+    const finals = [final("a", { model: "M2" }), final("b", { model: "M2" }), final("c", { model: "M10" })];
+    render(<DeliveryGallery id="d1" initial={delivery({ finals })} />);
+    enter();
+    const start = history.length;
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Open model/ }))[0]);
+    expect(location.search).toContain("m=M2");
+    fireEvent.click(screen.getByRole("button", { name: "Open photo 1" }));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByRole("dialog", { name: "Photo 2" })).toBeTruthy();
+    expect(location.search).toContain("p=b");
+    expect(history.length).toBe(start + 2);
+    history.back();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("heading", { name: "SUBJECT2" })).toBeTruthy();
+    history.back();
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Open model/ })).toHaveLength(2));
+  });
+
+  it("a reload on a photo URL lands on that photo", async () => {
+    const finals = [final("a", { model: "M2" }), final("b", { model: "M2" })];
+    localStorage.setItem("dlv-email:d1", "a@b.co");
+    history.replaceState(null, "", "/?proofwall=0&m=M2&p=b");
+    render(<DeliveryGallery id="d1" initial={delivery({ finals })} />);
+    expect(await screen.findByRole("dialog", { name: "Photo 2" })).toBeTruthy();
+  });
 });
