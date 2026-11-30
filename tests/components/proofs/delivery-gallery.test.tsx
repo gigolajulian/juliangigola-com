@@ -104,4 +104,22 @@ describe("DeliveryGallery", () => {
     fireEvent.click(screen.getByRole("button", { name: "ALL PHOTOS" }));
     expect(screen.getAllByRole("button", { name: /^Open photo/ })).toHaveLength(3);
   });
+
+  it("on a phone a model's photos go to the share sheet, and a refused share waits for a second tap", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const share = vi.fn().mockRejectedValueOnce(Object.assign(new Error("late"), { name: "NotAllowedError" })).mockResolvedValue(undefined);
+    Object.assign(navigator, { canShare: () => true, share });
+    const finals = [final("a", { model: "M2" }), final("b", { model: "M2" })];
+    render(<DeliveryGallery id="d1" initial={delivery({ finals })} />);
+    enter();
+    fireEvent.click(await screen.findByRole("button", { name: "Save to Photos" }));
+    // Safari refused the share after the wait: the photos stay ready for a fresh tap.
+    fireEvent.click(await screen.findByRole("button", { name: "Tap to save 2 photos" }));
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(2));
+    expect(share.mock.calls[1][0].files.map((f: File) => f.name)).toEqual(["a.jpg", "b.jpg"]);
+    expect(fetchMock.mock.calls.map((c) => (c as unknown[])[0])).toContain("/delivery/d1/f/a?v=7");
+    await waitFor(() => expect(fetchMock.mock.calls.at(-1)?.[0 as never]).toBe("/api/proof/d1/track"));
+    delete (navigator as { share?: unknown }).share;
+    delete (navigator as { canShare?: unknown }).canShare;
+  });
 });
