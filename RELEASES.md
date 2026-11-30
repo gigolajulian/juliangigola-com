@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.457
+
+The Home link in the header and footer loads ahead again, so going home is instant. Other links still load when you point at or tap them.
+
 ## v3.0.456
 
 Client galleries: Back stays in the gallery, your email is remembered, covers are sharp, and big downloads resume after a drop. Header and footer links load their page when you point at or tap them, so simple pages download less. Booking pages point search engines at each session landing page.
