@@ -42,4 +42,9 @@ assert(#plan.relink == 2)
 assert(#plan.onlyHere == 1 and plan.onlyHere[1] == "Other catalog")
 assert(#plan.onlySite == 1 and plan.onlySite[1] == "Site only")
 
+-- A model collection named by number shows as the number; a named one keeps its name.
+assert(S.modelLabel("PARADOX02 M01") == "01" and S.modelLabel("PARADOX02 M20") == "20")
+assert(S.modelLabel("M7") == "07" and S.modelLabel("m12") == "12")
+assert(S.modelLabel("Marcus") == "Marcus" and S.modelLabel("Tom12") == "Tom12" and S.modelLabel("04") == "04")
+
 print("Shoot.test.lua: ok")

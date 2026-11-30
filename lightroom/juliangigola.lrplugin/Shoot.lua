@@ -79,4 +79,11 @@ function M.planGalleries(locals, site)
   return out
 end
 
+--- The model label for a collection in a shoot's set (Julian 2026-11-29, "name the models 01, 02"): a name that is
+--- or ends in M and a number ("PARADOX02 M01", "M7") is that number, two digits at least. Any other name stays as it is.
+function M.modelLabel(name)
+  local n = name:match("^[Mm](%d+)$") or name:match("%s[Mm](%d+)$")
+  return n and ("%02d"):format(tonumber(n)) or name
+end
+
 return M
