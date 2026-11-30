@@ -10,8 +10,9 @@ html[data-mt-motion] .mt-hero .mt-col figcaption span { transition: opacity .15s
 /* Phones and tablets: the name block holds on screen while the wall scrolls under it (desktop pins the whole stage instead). The stage keeps its own height, so the block takes no room. hero.ts sinks it out at the end. */
 /* svh plus a translate, not dvh: Safari resizes dvh in steps as its bar collapses, and a dvh block jumped down 4 times on the first scroll (40px on an iPhone).
    The block is laid out on the small viewport and glides down by what the bar gives back, so the buttons still land on the lower edge.
-   The curve starts slow: a flick's first dvh step is 27px in one frame. A short landscape window takes its own height. */
-html[data-mt-motion]:not([data-mt-held]) .mt-hero .mt-name { position: sticky; top: 0; height: max(100svh, 600px); translate: 0 calc(100dvh - 100svh); transition: translate .32s cubic-bezier(.4, 0, .2, 1); }
+   Linear: Safari restarts the transition at each dvh step. A fast start jumped 11px on a flick's first step, a slow start paused then jumped 9px mid drag (iPhone sim).
+   A short landscape window takes its own height. */
+html[data-mt-motion]:not([data-mt-held]) .mt-hero .mt-name { position: sticky; top: 0; height: max(100svh, 600px); translate: 0 calc(100dvh - 100svh); transition: translate .4s linear; }
 @media (max-height: 599px) { html[data-mt-motion]:not([data-mt-held]) .mt-hero .mt-name { height: 100svh; } }
 /* The idle wall's card turn (hero.ts sets html[data-mt-flip] and --mt-flip): the idle wall turns the card about its vertical axis, the old photo away and the new one in,
    once the new one has loaded. One from/to pair a face, so the move curve runs once and the card is fastest edge-on. The new photo keeps a single animation: its end clears the old one (hero.tsx). */
