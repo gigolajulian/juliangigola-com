@@ -203,7 +203,7 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
       // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration, storage is client-only
       enter(kept, undefined, false);
       setOpened(true);
-    }
+    } else delete document.documentElement.dataset.dlvKept; // a kept value that is no address: show the gate after all
     const q = new URLSearchParams(location.search);
     const m = q.get("m");
     const v = m && models.some(([k]) => k === m) ? m : null;
@@ -248,7 +248,7 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
   // `?proofwall=0`: the split gate, as before.
   if (!email && !wall) {
     return (
-      <div className="proof">
+      <div className="proof" data-dlv="">
         <SplitGate
           cover={src(finals.find((f) => f.id === initial.cover) ?? finals[0])}
           subhead={initial.subhead}
@@ -262,7 +262,7 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
   const zipHref = (k: string) => `/delivery/${id}/zip?m=${encodeURIComponent(k)}`;
 
   return (
-    <div className="proof" data-wall={wall ? (walling ? (email ? "settle" : "gate") : "on") : undefined}>
+    <div className="proof" data-dlv="" data-in={email ? "" : undefined} data-wall={wall ? (walling ? (email ? "settle" : "gate") : "on") : undefined}>
       <div inert={walling || open !== null || undefined}>
         <ProofCursor />
         <header className="proof-top dlv-top">

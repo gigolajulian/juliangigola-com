@@ -159,6 +159,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
          * actually showing; `components/site/chrome.tsx` rewrites them when it changes.
          *
          * The proof gate's wall (the default; `?proofwall=0` for the plain gate) is always dark.
+         * A delivery whose address this browser kept (`dlv-email:<id>`) marks `data-dlv-kept`, so its gate
+         * never paints on the way to the gallery (components/proofs/delivery.tsx, proof.css).
          *
          * Storage throws outright in some privacy modes rather than
          * returning null, so the whole thing is wrapped; a failure there
@@ -166,7 +168,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
          */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){var t=null;try{t=sessionStorage.getItem("theme")}catch(e){}var l=t==="light"||(t!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches);if((location.pathname.indexOf("/proof")===0||location.pathname.indexOf("/delivery")===0)&&!/[?&]proofwall=0/.test(location.search)){l=false;document.documentElement.dataset.proofwall=""}document.documentElement.dataset.theme=l?"light":"dark";var m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++)m[i].setAttribute("content",l?"#ffffff":"#000000")})()`,
+            __html: `(function(){var t=null;try{t=sessionStorage.getItem("theme")}catch(e){}var l=t==="light"||(t!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches);if((location.pathname.indexOf("/proof")===0||location.pathname.indexOf("/delivery")===0)&&!/[?&]proofwall=0/.test(location.search)){l=false;document.documentElement.dataset.proofwall=""}document.documentElement.dataset.theme=l?"light":"dark";var m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++)m[i].setAttribute("content",l?"#ffffff":"#000000");try{var d=location.pathname.split("/");if(d[1]==="delivery"&&d[2]&&localStorage.getItem("dlv-email:"+d[2]))document.documentElement.dataset.dlvKept=""}catch(e){}})()`,
           }}
         />
         {/* Whether this visit gets the opening, decided before the first

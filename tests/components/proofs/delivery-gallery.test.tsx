@@ -155,4 +155,15 @@ describe("DeliveryGallery", () => {
     expect(container.querySelector("[inert]")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
+  it("a kept address marks the gallery in, so the pre-paint hide lifts; a broken one clears the hide", async () => {
+    localStorage.setItem("dlv-email:d1", "a@b.co");
+    document.documentElement.dataset.dlvKept = "";
+    const { container, unmount } = render(<DeliveryGallery id="d1" initial={delivery()} />);
+    await waitFor(() => expect(container.querySelector(".proof[data-dlv]")?.hasAttribute("data-in")).toBe(true));
+    unmount();
+    localStorage.setItem("dlv-email:d1", "not an address");
+    render(<DeliveryGallery id="d1" initial={delivery()} />);
+    await waitFor(() => expect(document.documentElement.dataset.dlvKept).toBeUndefined());
+    expect(screen.getByLabelText("Your email")).toBeTruthy();
+  });
 });
