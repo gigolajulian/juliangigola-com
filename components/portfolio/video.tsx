@@ -107,7 +107,8 @@ function Loop({ v }: { v: Video }) {
       title=""
       aria-hidden
       tabIndex={-1}
-      allow="autoplay"
+      /* fullscreen too: YouTube's player checks it on start, and WebKit throws when it's not allowed */
+      allow="autoplay; fullscreen"
     />
   );
 }
