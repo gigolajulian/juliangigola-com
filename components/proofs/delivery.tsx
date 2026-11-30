@@ -31,12 +31,10 @@ const ordinal = (i: number) => pad(i + 1);
 /** The delivery's door: the cover photo beside (or above) a header, a line and the email. */
 function SplitGate({
   cover,
-  sub,
   subhead,
   onEnter,
 }: {
   cover: string;
-  sub: string;
   subhead?: string | null;
   onEnter: (email: string) => void;
 }) {
@@ -61,12 +59,11 @@ function SplitGate({
           Julian Gigola
         </Link>
         <div>
-          <h1>Your photos.</h1>
+          <h1>Your photos are ready.</h1>
           {subhead ? <p className="proof-sub">{subhead}</p> : null}
-          <p className="proof-mu">{sub}</p>
         </div>
         <label>
-          <span className="proof-lab">Your email</span>
+          <span className="proof-lab">Email</span>
           <input
             type="email"
             inputMode="email"
@@ -86,8 +83,9 @@ function SplitGate({
           </p>
         ) : null}
         <button type="submit" className="proof-btn" data-off={!isEmail(value) || undefined}>
-          Open photos
+          Open
         </button>
+        <p className="proof-mu">View and download your photos at full resolution.</p>
       </form>
     </div>
   );
@@ -252,7 +250,6 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
         <SplitGate
           cover={src(finals.find((f) => f.id === initial.cover) ?? finals[0])}
           subhead={initial.subhead}
-          sub={`Your photos at full resolution.${closes ? ` Save them by ${closes}.` : ""}`}
           onEnter={(address) => enter(address)}
         />
       </div>
@@ -420,10 +417,11 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
           grid={grid}
           isEmail={isEmail}
           words={{
-            lab: `Finals · ${models.length ? `${models.length} models · ` : ""}${finals.length} photos`,
-            title: "Your photos.",
-            cta: "Open photos",
-            note: closes ? `The link closes ${closes}.` : "Your photos at full resolution.",
+            title: "Your photos are ready.",
+            name: "Name",
+            email: "Email",
+            cta: "Open",
+            note: "View and download your photos at full resolution.",
           }}
           onAccept={(name, address) => enter(address, name)}
           onDone={() => setOpened(true)}

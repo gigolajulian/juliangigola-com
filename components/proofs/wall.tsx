@@ -84,7 +84,7 @@ export function ProofWall({
 }: {
   frames: Frame[];
   /** The card's words; the proof gate's by default. The delivery passes its own. */
-  words?: { lab: string; title: string; cta: string; note: string };
+  words?: { lab?: string; title: string; cta: string; note: string; name?: string; email?: string };
   /** The gallery's subheading under the heading, when Julian set one. */
   sub?: string | null;
   /** The wall tuned per screen (lib/proofs/gridwall.ts); null before the client knows its size. */
@@ -483,12 +483,12 @@ export function ProofWall({
         }}
       >
         <div>
-          <p className="proof-lab">{words?.lab ?? `Proofs · ${frames.length} frames`}</p>
+          {words && !words.lab ? null : <p className="proof-lab">{words?.lab ?? `Proofs · ${frames.length} frames`}</p>}
           <h1>{words?.title ?? "Pick your proofs."}</h1>
           {sub ? <p className="proof-sub">{sub}</p> : null}
         </div>
         <label>
-          <span className="proof-lab">Your name</span>
+          <span className="proof-lab">{words?.name ?? "Your name"}</span>
           <input
             ref={nameField}
             name="name"
@@ -504,7 +504,7 @@ export function ProofWall({
           />
         </label>
         <label>
-          <span className="proof-lab">Your email</span>
+          <span className="proof-lab">{words?.email ?? "Your email"}</span>
           <input
             type="email"
             name="email"

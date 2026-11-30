@@ -14,7 +14,7 @@ const isEmail = (v: string) => /^\S+@\S+\.\S+$/.test(v.trim());
 function Gate(props: {
   onAccept: (n: string, e: string) => void;
   onDone: () => void;
-  words?: { lab: string; title: string; cta: string; note: string };
+  words?: React.ComponentProps<typeof ProofWall>["words"];
 }) {
   const grid = React.useRef<HTMLDivElement>(null);
   return (
@@ -79,11 +79,15 @@ describe("ProofWall", () => {
       <Gate
         onAccept={() => {}}
         onDone={() => {}}
-        words={{ lab: "Finals · 3 photos", title: "Your photos.", cta: "Open photos", note: "The link closes Dec 1." }}
+        words={{ title: "Your photos are ready.", name: "Name", email: "Email", cta: "Open", note: "At full resolution." }}
       />,
     );
-    expect(screen.getByRole("heading", { name: "Your photos." })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Open photos" })).toBeTruthy();
-    expect(screen.getByText("The link closes Dec 1.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Your photos are ready." })).toBeTruthy();
+    expect(screen.getByLabelText("Name")).toBeTruthy();
+    expect(screen.getByLabelText("Email")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open" })).toBeTruthy();
+    expect(screen.getByText("At full resolution.")).toBeTruthy();
+    // No count line when the words leave it out.
+    expect(screen.queryByText(/frames|photos ·/)).toBeNull();
   });
 });

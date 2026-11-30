@@ -46,8 +46,8 @@ afterEach(() => {
 });
 
 const enter = (email = "a@b.co") => {
-  fireEvent.change(screen.getByLabelText("Your email"), { target: { value: email } });
-  fireEvent.submit(screen.getByRole("button", { name: "Open photos" }).closest("form")!);
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
+  fireEvent.submit(screen.getByRole("button", { name: "Open" }).closest("form")!);
 };
 
 describe("DeliveryGallery", () => {
@@ -110,7 +110,7 @@ describe("DeliveryGallery", () => {
     localStorage.setItem("dlv-done:d1:a@b.co", JSON.stringify({ all: "2026-11-19T12:00:00Z" }));
     render(<DeliveryGallery id="d1" initial={delivery()} />);
     expect(await screen.findByRole("button", { name: /^Downloaded · / })).toBeTruthy();
-    expect(screen.queryByLabelText("Your email")).toBeNull();
+    expect(screen.queryByLabelText("Email")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -164,6 +164,6 @@ describe("DeliveryGallery", () => {
     localStorage.setItem("dlv-email:d1", "not an address");
     render(<DeliveryGallery id="d1" initial={delivery()} />);
     await waitFor(() => expect(document.documentElement.dataset.dlvKept).toBeUndefined());
-    expect(screen.getByLabelText("Your email")).toBeTruthy();
+    expect(screen.getByLabelText("Email")).toBeTruthy();
   });
 });
