@@ -96,7 +96,10 @@ export function pickSheetBody(text: string, finals: Pick<ProofFrame, "id" | "w">
   const one = o && typeof o === "object" && !Array.isArray(o) ? Object.values(o) : [];
   const inner = (one.length === 1 && one[0] && typeof one[0] === "object" && !Array.isArray(one[0]) ? one[0] : c) as Record<string, unknown>;
   if (!("covers" in inner || "stars" in inner || "preview" in inner)) return { covers: inner };
-  const body: Record<string, unknown> = { covers: inner.covers ?? null, stars: inner.stars ?? null };
+  // Only the keys the paste has: a preview-only paste must not clear the saved covers or stars.
+  const body: Record<string, unknown> = {};
+  if ("covers" in inner) body.covers = inner.covers ?? null;
+  if ("stars" in inner) body.stars = inner.stars ?? null;
   const f = finals.find((x) => x.id === inner.preview);
   if (f) body.card = { id: f.id, x: 0, y: 0, w: f.w };
   return body;

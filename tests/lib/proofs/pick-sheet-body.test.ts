@@ -20,6 +20,11 @@ describe("pickSheetBody", () => {
     expect(pickSheetBody(JSON.stringify({ g1: { stars: [], preview: "99999999" } }), finals)).not.toHaveProperty("card");
   });
 
+  it("sends only the keys the paste has, so a preview alone keeps the saved covers and stars", () => {
+    expect(pickSheetBody(JSON.stringify({ g1: { preview: "86616252" } }), finals)).toEqual({ card: { id: "86616252", x: 0, y: 0, w: 4000 } });
+    expect(pickSheetBody(JSON.stringify({ g1: { stars: ["86616252"] } }), finals)).toEqual({ stars: ["86616252"] });
+  });
+
   it("takes a bare {model: [ids]} as covers, and refuses text that is not JSON", () => {
     expect(pickSheetBody('{"01":["86615815"]}', finals)).toEqual({ covers: { "01": ["86615815"] } });
     expect(pickSheetBody("not json", finals)).toBeNull();
