@@ -185,7 +185,8 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
     const f = o === null ? null : listOf(v)[o];
     if (f) u.searchParams.set("p", f.id);
     const back = push || Boolean((history.state as { dlv?: { back?: boolean } } | null)?.dlv?.back);
-    history[push ? "pushState" : "replaceState"]({ ...history.state, dlv: { v, o, back } }, "", u.pathname + u.search + u.hash);
+    // Only our own key: Next copies its router state in and syncs its URL (a spread `__NA` would skip that).
+    history[push ? "pushState" : "replaceState"]({ dlv: { v, o, back } }, "", u.pathname + u.search + u.hash);
     setView(v);
     setOpen(o);
   };

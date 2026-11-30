@@ -146,4 +146,13 @@ describe("DeliveryGallery", () => {
     render(<DeliveryGallery id="d1" initial={delivery({ finals })} />);
     expect(await screen.findByRole("dialog", { name: "Photo 2" })).toBeTruthy();
   });
+  it("on the default wall gate, a kept address opens the photos with no wall and no fetch", async () => {
+    history.replaceState(null, "", "/");
+    localStorage.setItem("dlv-email:d1", "a@b.co");
+    const { container } = render(<DeliveryGallery id="d1" initial={delivery()} />);
+    await waitFor(() => expect(container.querySelector(".proof")?.getAttribute("data-wall")).toBe("on"));
+    expect(screen.getAllByRole("button", { name: /^Open photo/ })).toHaveLength(3);
+    expect(container.querySelector("[inert]")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
