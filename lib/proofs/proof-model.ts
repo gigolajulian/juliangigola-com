@@ -116,6 +116,8 @@ export type Proof = {
   subhead?: string;
   /** File names on the thumbnails, proof and delivery. Unset is off: Lightroom names stay Julian's unless he turns this on. */
   labels?: boolean;
+  /** Per model on the delivery, Julian's cover then the next three (final ids, his pick sheet), shown first on its card and page. */
+  covers?: Record<string, string[]>;
   /** When the one reminder per stage went out: stamped before the mail, so a second is refused. */
   reminded?: { proofs?: string; finals?: string };
 };
@@ -432,7 +434,7 @@ export type PublicProof = ReturnType<typeof publicView>;
 
 /** What the delivery page gets: the finals in shot order, file names included (they are the files they download). */
 export function deliveryView(p: Proof) {
-  const finals = shotOrder(p.finals ?? []);
+  const finals = withCovers(shotOrder(p.finals ?? []), p.covers);
   // The gate's photo: Julian's preview pick when it is one of the finals, else the first final.
   const cover = finals.find((f) => f.id === p.card?.id)?.id ?? finals[0]?.id ?? null;
   return {
@@ -453,6 +455,21 @@ export function deliveryView(p: Proof) {
   };
 }
 export type PublicDelivery = ReturnType<typeof deliveryView>;
+
+/** Each model's picks first, in pick order, in that model's own slots: the models keep their places. The first pick is its top. */
+export function withCovers<F extends { id: string; model?: string | null; top?: boolean }>(finals: F[], covers?: Record<string, string[]>): F[] {
+  if (!covers) return finals;
+  const out = [...finals];
+  for (const [model, ids] of Object.entries(covers)) {
+    const slots = finals.flatMap((f, i) => (f.model === model ? [i] : []));
+    const mine = slots.map((i) => finals[i]);
+    const picked = ids.map((id) => mine.find((f) => f.id === id)).filter((f): f is F => !!f);
+    if (!picked.length) continue;
+    const order = [...picked, ...mine.filter((f) => !picked.includes(f))];
+    slots.forEach((i, k) => (out[i] = { ...order[k], top: k === 0 }));
+  }
+  return out;
+}
 
 /** The client's selects, kept to frames that exist, deduped, in pick order. */
 export function cleanSelects(given: unknown, frames: ProofFrame[]): string[] {
@@ -489,6 +506,7 @@ type Settings = Partial<
     | "offline"
     | "subhead"
     | "labels"
+    | "covers"
   >
 >;
 export function cleanSettings(given: Record<string, unknown>): Settings {
@@ -523,6 +541,17 @@ export function cleanSettings(given: Record<string, unknown>): Settings {
   else if (NOTIFY.includes(given.notify as Notify)) out.notify = given.notify as Notify;
   if (typeof given.subhead === "string") out.subhead = given.subhead.replace(/\s+/g, " ").trim().slice(0, 80) || undefined;
   if (typeof given.labels === "boolean") out.labels = given.labels || undefined;
+  // The pick sheet's copy: {model: [cover, next three]}; null or {} clears it.
+  if (given.covers === null) out.covers = undefined;
+  else if (given.covers && typeof given.covers === "object" && !Array.isArray(given.covers)) {
+    const c: Record<string, string[]> = {};
+    for (const [m, ids] of Object.entries(given.covers as Record<string, unknown>).slice(0, 200))
+      if (m.length <= 60 && Array.isArray(ids)) {
+        const ok = [...new Set(ids.filter(isFrameId))].slice(0, 4);
+        if (ok.length) c[m] = ok;
+      }
+    out.covers = Object.keys(c).length ? c : undefined;
+  }
   if (typeof given.offline === "boolean") out.offline = given.offline || undefined;
   if (typeof given.watermark === "boolean" || given.watermark === "true" || given.watermark === "false")
     out.watermark = given.watermark === true || given.watermark === "true";
