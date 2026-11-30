@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { PageFoot } from "@/components/site/foot";
-import Link from "next/link";
+import Link from "./intent-link";
 import { THEME_COLOR } from "@/lib/theme-color";
 import { usePathname } from "next/navigation";
 import { scrollTop } from "./smooth-scroll";

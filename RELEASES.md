@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.456
+
+Client galleries: Back stays in the gallery, your email is remembered, covers are sharp, and big downloads resume after a drop. Header and footer links load their page when you point at or tap them, so simple pages download less. Booking pages point search engines at each session landing page.
+
 ## v3.0.455
 
 The delivery page intro now wipes up to reveal the gallery. Lightroom finals export at 300 ppi, and model labels use the model number.

@@ -4,7 +4,9 @@ import * as service from "@/app/[service]/page";
 import * as book from "@/app/book/[slug]/page";
 import * as campus from "@/app/graduation-photos/[campus]/page";
 import { LINKABLE, UNLISTED } from "@/lib/work/work";
-import { BOOK_MENU, BOOKING_PAGES } from "@/lib/booking/service-pages";
+import { BOOK_MENU, BOOKING_PAGES, pageForSession } from "@/lib/booking/service-pages";
+import { BOOK_ROWS } from "@/lib/home/data";
+import { ABOUT } from "@/components/home/book-online";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { CAMPUS_GUIDES } from "@/lib/graduation/campus-guides";
 import { SESSION_SEO } from "@/lib/og/seo";
@@ -50,8 +52,21 @@ describe("/book/[slug]", () => {
       const m = await book.generateMetadata(params({ slug }));
       const name = BOOK_MENU.find((x) => x.slug === slug)?.name ?? SESSIONS[slug as keyof typeof SESSIONS].name;
       expect(m.title).toBe(`Book ${name.toLowerCase()}`);
-      expect(m.alternates?.canonical).toMatch(/^\/book\//);
+      expect(m.alternates?.canonical).toMatch(/^\/[a-z/-]+$/);
     }
+  });
+
+  it("points a session with a landing page at that page, so the two never compete in search", async () => {
+    const canon = async (slug: string) => (await book.generateMetadata(params({ slug }))).alternates?.canonical;
+    expect(await canon("headshots")).toBe("/headshots");
+    expect(await canon("graduation")).toBe("/graduation-photos");
+    expect(await canon("studio-digitals")).toBe("/model-digitals");
+    expect(await canon("portraits")).toBe("/portraits");
+    expect(await canon("model-test")).toBe("/book/model-test");
+  });
+
+  it("sends the homepage's 'More about this session' to the same landing pages", () => {
+    for (const r of BOOK_ROWS) expect(ABOUT[r.slug] ?? `/book/${r.slug}`).toBe(pageForSession(r.slug) ? `/${pageForSession(r.slug)!.slug}` : `/book/${r.slug}`);
   });
 
   it("has a consultation page of its own and nothing for an unknown slug", async () => {
