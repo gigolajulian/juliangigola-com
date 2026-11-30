@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.459
+
+Client galleries open on a new sign-in card: "Your photos are ready.", name, email and Open, over the same photo wall as proofs, now sized right on iPhone. Reloading a gallery no longer flashes the sign-in screen. Photos for posting and texting are saved at higher quality in new galleries. Page splashes end with the line turning black, then wiping up.
+
 ## v3.0.458
 
 On iPhone and iPad, each model in a client gallery has Save to Photos, which puts that model's photos straight into the camera roll. The full-size zip stays, marked as best on a computer.
