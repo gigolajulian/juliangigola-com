@@ -31,7 +31,7 @@ export function upstreamError(label: string, e: unknown, error: string) {
 
 type Limiter = { limit(o: { key: string }): Promise<{ success: boolean }> };
 
-/** A rate-limit binding (`PUBLIC_WRITE_LIMIT` five a minute, `DOWNLOAD_LIMIT` sixty) per address and `kind`, and per
+/** A rate-limit binding (`PUBLIC_WRITE_LIMIT` five a minute, `DOWNLOAD_LIMIT` 120) per address and `kind`, and per
     `target` when given (a link, a gallery, an address typed in): many addresses aimed at one target meet the same
     limit as one. The 429 to answer, or null to go on. */
 export async function limited(limiter: Limiter, kind: string, request: Request, target?: string) {

@@ -93,8 +93,10 @@
   "ratelimits": [
     { "name": "PUBLIC_WRITE_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
     /* Delivery downloads (`app/delivery/[id]`), per address: a client saving photos one by one stays well under it,
-       a script trying links does not. */
-    { "name": "DOWNLOAD_LIMIT", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
+       a script trying links does not. Also the polls and logs in lib/http.ts `limited`. */
+    { "name": "DOWNLOAD_LIMIT", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
+    /* One delivery from every address together: a link forwarded to ~40 people (models, stylists) all saving at once. */
+    { "name": "DOWNLOAD_LIMIT_GALLERY", "namespace_id": "1003", "simple": { "limit": 1200, "period": 60 } }
   ],
 
   /* The booking lock (`worker/booking-lock.ts`): one instance, every
