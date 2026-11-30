@@ -344,6 +344,19 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
   .proof .proof-card input{padding:6px 0}
   .proof .pw-card{top:calc(50% + 24px)}
 }
+/* Julian: "Your photos are ready." on one line at every size. The title is 11.8em wide, so it takes 1/12 of the card's
+   width (the card is its container); on a desktop the card is 520px, not 440, so the title stays near 37px. Proof is untouched. */
+.proof .pw-card[data-dlv]{container-type:inline-size}
+.proof .pw-card[data-dlv] h1{white-space:nowrap;font-size:min(52px,100cqi / 12)}
+@media (min-width:521px) and (min-height:501px){.proof .pw-card[data-dlv]{width:min(520px,calc(100% - 36px))}}
+/* a phone on its side: the title has the left column, (card - 28px gap) / 2.15 */
+@media (max-height:500px) and (orientation:landscape){.proof .pw-card[data-dlv] h1{font-size:min(34px,(100cqi - 28px) / 2.15 / 12)}}
+/* A phone on its side in Safari with the tab bar is 293px tall (MAC on #1691): the wall card ran 27px off the bottom, covering
+   the wordmark. There the note goes and the rows tighten; the delivery card keeps its count line. */
+@media (max-height:340px) and (orientation:landscape){
+  .proof .pw-card{row-gap:6px;padding:14px 24px}
+  .proof .pw-card .proof-mu{display:none}
+}
 /* Julian: "navbar background not needed" on the wall's sign-in: the wordmark sits straight on the wall. */
 .proof[data-wall="gate"] .proof-top{background:none;border-bottom-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
 /* Julian: "button needs to show but grayed out across": Open proofs is there with the card, dim until the name and email are good. */

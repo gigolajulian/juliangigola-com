@@ -19,6 +19,7 @@ import { useClock } from "@/components/proofs/use-clock";
 import { closingSoon, modelLabel, type PublicDelivery } from "@/lib/proofs/proof-model";
 import { ProofCursor } from "@/components/proofs/cursor";
 import { ProofWall } from "@/components/proofs/wall";
+import { useGridwall } from "@/lib/proofs/gridwall";
 import { qflag } from "@/lib/flags/query";
 import { isEmail, noSubscribe, pad } from "@/lib/utils";
 import { TZ } from "@/lib/time-zone";
@@ -111,6 +112,9 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
   const wall = React.useSyncExternalStore(noSubscribe, readWall, () => false);
   const phone = React.useSyncExternalStore(noSubscribe, readPhone, () => false);
   const grid = React.useRef<HTMLDivElement>(null);
+  // The models view is one column on a phone: the gate wall stands on the photo grid's columns instead, as the proof gate does (Julian: "too zoomed in").
+  const wallGrid = React.useRef<HTMLDivElement>(null);
+  const tune = useGridwall();
   // Models in key order, photos inside each in shot order. Empty for a delivery with no models: it looks as before.
   const models = React.useMemo(() => {
     const by = new Map<string, Final[]>();
@@ -393,6 +397,7 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
           </div>
         )}
 
+        {view === "models" ? <div className="proof-grid" ref={wallGrid} aria-hidden style={{ height: 0, paddingBottom: 0, visibility: "hidden" }} /> : null}
         {view === "models" ? (
           <div className="proof-grid dlv-models" ref={grid}>
             {models.map(([k, fs], i) => {
@@ -479,13 +484,16 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
         <ProofWall
           frames={wallFrames}
           sub={initial.subhead}
-          grid={grid}
+          grid={view === "models" ? wallGrid : grid}
+          tune={tune}
           isEmail={isEmail}
           words={{
-            lab: `Finals · ${models.length ? `${models.length} models · ` : ""}${finals.length} photos`,
-            title: "Your photos.",
-            cta: "Open photos",
-            note: closes ? `The link closes ${closes}.` : "Your photos at full resolution.",
+            title: "Your photos are ready.",
+            name: "Name",
+            email: "Email",
+            note: "View and download your photos at full resolution.",
+            cta: "Open",
+            foot: `Finals · ${models.length ? `${models.length} models · ` : ""}${finals.length} photos`,
           }}
           onAccept={(name, address) => enter(address, name)}
           onDone={() => setOpened(true)}

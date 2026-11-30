@@ -84,7 +84,8 @@ export function ProofWall({
 }: {
   frames: Frame[];
   /** The card's words; the proof gate's by default. The delivery passes its own. */
-  words?: { lab: string; title: string; cta: string; note: string };
+  /** `foot`: a last line under the button; the note then sits above the button (the delivery gate, Julian 2026-11-30). */
+  words?: { lab?: string; title: string; cta: string; note: string; name?: string; email?: string; foot?: string };
   /** The gallery's subheading under the heading, when Julian set one. */
   sub?: string | null;
   /** The wall tuned per screen (lib/proofs/gridwall.ts); null before the client knows its size. */
@@ -459,6 +460,7 @@ export function ProofWall({
           The phone portrait sheet is full width: it lays out at width/scale so the scaled card ends exactly at the screen edges. */}
       <form
         className="proof-card pw-card"
+        data-dlv={words ? "" : undefined}
         style={
           tune
             ? innerWidth <= 520
@@ -483,12 +485,12 @@ export function ProofWall({
         }}
       >
         <div>
-          <p className="proof-lab">{words?.lab ?? `Proofs · ${frames.length} frames`}</p>
+          {words && !words.lab ? null : <p className="proof-lab">{words?.lab ?? `Proofs · ${frames.length} frames`}</p>}
           <h1>{words?.title ?? "Pick your proofs."}</h1>
           {sub ? <p className="proof-sub">{sub}</p> : null}
         </div>
         <label>
-          <span className="proof-lab">Your name</span>
+          <span className="proof-lab">{words?.name ?? "Your name"}</span>
           <input
             ref={nameField}
             name="name"
@@ -504,7 +506,7 @@ export function ProofWall({
           />
         </label>
         <label>
-          <span className="proof-lab">Your email</span>
+          <span className="proof-lab">{words?.email ?? "Your email"}</span>
           <input
             type="email"
             name="email"
@@ -525,10 +527,11 @@ export function ProofWall({
             {bad}
           </p>
         ) : null}
+        {words?.foot ? <p className="proof-mu">{words.note}</p> : null}
         <button type="submit" className="proof-btn" data-off={!name.trim() || !isEmail(email) || undefined}>
           {words?.cta ?? "Open proofs"}
         </button>
-        <p className="proof-mu">{words?.note ?? "Keep track of your favorites."}</p>
+        {words?.foot ? <p className="proof-lab">{words.foot}</p> : <p className="proof-mu">{words?.note ?? "Keep track of your favorites."}</p>}
       </form>
     </>
   );
