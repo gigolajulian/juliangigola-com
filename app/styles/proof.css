@@ -494,5 +494,5 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 @container (max-width:520px){.dlv-top>span{display:none}}
 
 /* A model on a phone: Save to Photos and the zip as two equal halves, 8px apart; a long label ("Tap to save 11 photos") wraps inside its half */
-.dlv-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.dlv-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-bottom:14px}
 .proof .dlv-pair .proof-btn{white-space:normal;padding:13px 8px;text-align:center}
