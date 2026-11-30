@@ -1,7 +1,7 @@
 import { keepNames } from "@/lib/keep-names";
 
 /* ── the JG cover: a first arrival on an inner page, and the booking wait
- * (Exposure, Julian 2026-11-28; `?loader=fill` keeps the J and G that fill,
+ * (the wipe, Julian 2026-11-30; `?loader=fill` keeps the J and G that fill,
  * `?loader=orb` the orb) ─────────────────────────────────────────────
  * Run as the page is read, so the first paint is the monogram on the page's
  * own ground, never the page and then a cover over it. The monogram
@@ -117,12 +117,9 @@ function cover(lay: (d: HTMLElement) => void, markup: string) {
   }, 10000);
 }
 
-/* Exposure (Julian, 2026-11-28: "EXPOSURE IS GOOD"): the line has finished
-   (its driver fills it), then the mark lifts 6px and fades with the caption
-   and the line, and the ground fades slowly while the page settles up into
-   place and comes up from dark, like a print developing. Each step starts
-   before the last ends, so nothing snaps. Once per cover; the ground is the
-   page's own colour all the way, so no frame is black. */
+/* The wipe (Julian, 2026-11-30: "match this everywhere but the homepage hero splash", the delivery splash): the line has
+   finished (its driver fills it), turns black, then the cover wipes up off the page in one move, the line along its
+   bottom as the edge and the monogram leading. The page under is already in place; nothing fades. Once per cover. */
 export function reveal(cover: HTMLElement) {
   if (cover.dataset.go) return;
   cover.dataset.go = "";
@@ -133,33 +130,28 @@ export function reveal(cover: HTMLElement) {
     unhold();
     return cover.remove();
   }
-  // motion turned down: the same cover, no lift, settle or ramp; it leaves with a plain fade
+  // motion turned down: no wipe, a plain fade
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     unhold();
     cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "linear", fill: "forwards" }).onfinish = () => cover.remove();
     return;
   }
-  const OUT = "cubic-bezier(.4,0,.2,1)";
-  const fade = (sel: string, ms: number, lift = false) =>
-    cover.querySelector(sel)?.animate(lift ? [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-6px)" }] : [{ opacity: 1 }, { opacity: 0 }], {
-      duration: ms,
-      easing: OUT,
-      fill: "forwards",
-    });
-  fade(".ln", 300);
-  fade(".cap", 300);
-  fade(".ink", 450, true);
-  // over the calendar only, the rest of the page is already in place and stays still
-  const page = cover.dataset.box === undefined ? document.getElementById("main") : null;
+  cover.querySelector(".ln u")?.animate([{ background: "#000" }], { duration: 200, easing: "linear", fill: "forwards" });
   setTimeout(() => {
-    // the page shows through only now, so it is unhidden as the ground starts to fade (MAC on #1372)
     unhold();
-    if (page) {
-      page.animate([{ transform: "translateY(14px)" }, { transform: "none" }], { duration: 1100, easing: "cubic-bezier(.16,1,.3,1)" });
-      page.animate([{ filter: "brightness(.55)" }, { filter: "brightness(1)" }], { duration: 1000, easing: "cubic-bezier(.3,0,.2,1)" });
-    }
-    gr.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 750, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" }).onfinish = () => cover.remove();
-  }, 150);
+    // the children move, not the cover: over the calendar the cover is a clipped box, so they wipe up inside it
+    const H = cover.dataset.box === undefined ? innerHeight : cover.clientHeight;
+    const wipe = { duration: 950, easing: "cubic-bezier(.76,0,.24,1)", fill: "forwards" } as const;
+    // `at`: the translate it already has (the monogram is centred with -50% -50%)
+    const up = (sel: string, by: number, at = ["0px", "0px"]) =>
+      cover.querySelector(sel)?.animate([{ translate: at.join(" ") }, { translate: `${at[0]} calc(${at[1]} - ${by}px)` }], wipe);
+    // the ground ends on the line, so the line is its edge (the whole-screen cover runs 200px past it, under the Safari toolbar)
+    Object.assign(gr.style, { bottom: "auto", height: `${H}px` });
+    up(".ln", H);
+    up(".cap", H);
+    up(".ink", H + innerHeight * 0.18, ["-50%", "-50%"]);
+    gr.animate([{ translate: "0 0" }, { translate: `0 ${-H}px` }], wipe).onfinish = () => cover.remove();
+  }, 220);
 }
 
 /* A first arrival on an inner page (`data-cover-intro`, `layout.tsx`, Julian 2026-11-21: "A, once per visit"): the

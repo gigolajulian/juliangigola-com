@@ -26,7 +26,7 @@ const READY_CAP_MS = 4000; // the card comes up by then, whatever the wall's pho
 const PRELOAD_CAP_MS = 8000; // the longest the splash holds for the wall's photographs on a slow connection
 const RETURN_CAP_MS = 2500; // the same on a return visit, when most photographs are cached
 const SPLASH_MIN_MS = 1100; // the name's rise plays out even when everything is cached
-const BAR_DONE_MS = 380; // the line runs full before the splash lifts
+const BAR_DONE_MS = 620; // the line runs full (350ms), turns black (200ms), then the splash lifts
 const ROWS = 6; // a wall column's length (DriftWall takes at most six)
 const GLIDE_MS = 1600; // the wall turning flat while every column glides into its slot (proof.css --dw-flat)
 const DECODE_CAP_MS = 1500; // the longest the hand-over waits on the gallery's first screen being drawn
@@ -403,7 +403,7 @@ export function ProofWall({
 
   return (
     <>
-      <div className="pw-splash" data-out={loaded || undefined} aria-hidden>
+      <div className="pw-splash" data-out={loaded || undefined} data-full={progress >= 1 || undefined} aria-hidden>
         <div className="pw-splash-name">
           <span>
             <span>Julian</span>

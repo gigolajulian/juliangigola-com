@@ -272,7 +272,9 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 @keyframes pw-rise{from{transform:translateY(105%)}}
 /* Julian: the line runs across the bottom of the page. */
 .pw-splash-bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:color-mix(in oklab,var(--foreground) 10%,transparent);overflow:hidden}
-.pw-splash-bar>i{display:block;height:100%;background:var(--foreground);transform-origin:left;transition:transform .35s cubic-bezier(.4,0,.2,1)}
+.pw-splash-bar>i{display:block;height:100%;background:var(--foreground);transform-origin:left;transition:transform .35s cubic-bezier(.4,0,.2,1),background-color .2s .35s}
+/* Julian: once the line is full it turns black, then the splash wipes up with it as the edge (2026-11-30) */
+.pw-splash[data-full] .pw-splash-bar>i{background:#000}
 @media (prefers-reduced-motion:reduce){.pw-splash,.pw-splash-name,.pw-splash-bar>i{transition:none}.pw-splash-name>span>span{animation:none}}
 .pw-layer[data-flat] .drift-wall__inner{opacity:1;filter:none;transition:opacity .9s ease,filter .9s ease}
 .pw-layer[data-flat] .drift-wall__overlay{opacity:0}
