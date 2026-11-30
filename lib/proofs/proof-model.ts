@@ -118,6 +118,8 @@ export type Proof = {
   labels?: boolean;
   /** Per model on the delivery, Julian's cover then the next three (final ids, his pick sheet), shown first on its card and page. */
   covers?: Record<string, string[]>;
+  /** Finals Julian starred on the pick sheet: five stars on top of Lightroom's, so they join the wall. */
+  stars?: string[];
   /** When the one reminder per stage went out: stamped before the mail, so a second is refused. */
   reminded?: { proofs?: string; finals?: string };
 };
@@ -434,7 +436,11 @@ export type PublicProof = ReturnType<typeof publicView>;
 
 /** What the delivery page gets: the finals in shot order, file names included (they are the files they download). */
 export function deliveryView(p: Proof) {
-  const finals = withCovers(shotOrder(p.finals ?? []), p.covers);
+  const starred = new Set(p.stars);
+  const finals = withCovers(
+    shotOrder(p.finals ?? []).map((f) => (starred.has(f.id) ? { ...f, top: true } : f)),
+    p.covers,
+  );
   // The gate's photo: Julian's preview pick when it is one of the finals, else the first final.
   const cover = finals.find((f) => f.id === p.card?.id)?.id ?? finals[0]?.id ?? null;
   return {
@@ -456,7 +462,8 @@ export function deliveryView(p: Proof) {
 }
 export type PublicDelivery = ReturnType<typeof deliveryView>;
 
-/** Each model's picks first, in pick order, in that model's own slots: the models keep their places. The first pick is its top. */
+/** Each model's picks first, in pick order, in that model's own slots: the models keep their places. The first pick is starred, so it
+ * is the card's cover (the card takes a model's first star); other stars stay for the wall. */
 export function withCovers<F extends { id: string; model?: string | null; top?: boolean }>(finals: F[], covers?: Record<string, string[]>): F[] {
   if (!covers) return finals;
   const out = [...finals];
@@ -466,7 +473,7 @@ export function withCovers<F extends { id: string; model?: string | null; top?: 
     const picked = ids.map((id) => mine.find((f) => f.id === id)).filter((f): f is F => !!f);
     if (!picked.length) continue;
     const order = [...picked, ...mine.filter((f) => !picked.includes(f))];
-    slots.forEach((i, k) => (out[i] = { ...order[k], top: k === 0 }));
+    slots.forEach((i, k) => (out[i] = { ...order[k], top: k === 0 || !!order[k].top }));
   }
   return out;
 }
@@ -507,6 +514,7 @@ type Settings = Partial<
     | "subhead"
     | "labels"
     | "covers"
+    | "stars"
   >
 >;
 export function cleanSettings(given: Record<string, unknown>): Settings {
@@ -552,6 +560,9 @@ export function cleanSettings(given: Record<string, unknown>): Settings {
       }
     out.covers = Object.keys(c).length ? c : undefined;
   }
+  if (given.stars === null) out.stars = undefined;
+  else if (Array.isArray(given.stars)) out.stars = [...new Set(given.stars.filter(isFrameId))].slice(0, 2000);
+  if (out.stars && !out.stars.length) out.stars = undefined;
   if (typeof given.offline === "boolean") out.offline = given.offline || undefined;
   if (typeof given.watermark === "boolean" || given.watermark === "true" || given.watermark === "false")
     out.watermark = given.watermark === true || given.watermark === "true";

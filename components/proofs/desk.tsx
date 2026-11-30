@@ -367,7 +367,7 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
   const sendReminder = () => act({ action: "remind" }, "POST", "Reminder sent.").then(() => setReminder(null));
   const saveSettings = () => act({ balance: set.balance, included: set.included, price: set.price, days: set.days }, "PATCH", "Saved.");
   const savePass = () => act({ password: pass }, "PATCH", "Password saved.").then(() => setPass(""));
-  // The pick sheet copies {galleryId: {model: [ids]}}; a bare {model: [ids]} works too.
+  // The pick sheet copies {galleryId: {covers: {model: [ids]}, stars: [ids]}}; a bare {model: [ids]} works too.
   const saveCovers = () => {
     let c: unknown;
     try {
@@ -377,8 +377,9 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
     }
     const o = c as Record<string, unknown>;
     const one = o && typeof o === "object" && !Array.isArray(o) ? Object.values(o) : [];
-    const picks = one.length === 1 && one[0] && typeof one[0] === "object" && !Array.isArray(one[0]) ? one[0] : c;
-    return act({ covers: picks }, "PATCH", "Model covers saved.").then(() => setCovers(""));
+    const inner = (one.length === 1 && one[0] && typeof one[0] === "object" && !Array.isArray(one[0]) ? one[0] : c) as Record<string, unknown>;
+    const body = "covers" in inner || "stars" in inner ? { covers: inner.covers ?? null, stars: inner.stars ?? null } : { covers: inner };
+    return act(body, "PATCH", "Pick sheet saved.").then(() => setCovers(""));
   };
   const send = () => act({ action: "send", subject }, "POST", "Sent.");
   const sendFinals = () =>
@@ -536,15 +537,19 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
           {p.finals?.some((f) => f.model) ? (
             <HStack gap={2} vAlign="end">
               <TextInput
-                label="Model covers"
+                label="Pick sheet"
                 isOptional
                 value={covers}
                 onChange={setCovers}
-                placeholder={p.covers ? `Set for ${Object.keys(p.covers).length} models. Paste new picks to change` : "Paste Copy values from the pick sheet"}
+                placeholder={
+                  p.covers || p.stars
+                    ? `${Object.keys(p.covers ?? {}).length} model covers, ${p.stars?.length ?? 0} stars. Paste new values to change`
+                    : "Paste Copy values from the pick sheet"
+                }
               />
               {covers ? <Button label="Save" clickAction={saveCovers} /> : null}
-              {p.covers && !covers ? (
-                <Button label="Clear" variant="ghost" clickAction={() => act({ covers: null }, "PATCH", "Model covers cleared.")} />
+              {(p.covers || p.stars) && !covers ? (
+                <Button label="Clear" variant="ghost" clickAction={() => act({ covers: null, stars: null }, "PATCH", "Pick sheet cleared.")} />
               ) : null}
             </HStack>
           ) : null}
