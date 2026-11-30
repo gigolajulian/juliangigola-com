@@ -29,7 +29,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { Slider } from "@astryxdesign/core/Slider";
 import { useSiteThemeRead } from "@/lib/site-theme";
 import { LockedGate } from "@/components/desk/sign-in";
-import { proofApi, cardCrop, pastCloseDate, cropAt, proofStatus, type ProofRow } from "@/lib/proofs/proof-desk";
+import { proofApi, cardCrop, pastCloseDate, cropAt, proofStatus, pickSheetBody, type ProofRow } from "@/lib/proofs/proof-desk";
 import { ActivityDesk } from "@/components/proofs/activity";
 import { Timeline } from "@/components/proofs/timeline";
 import { useClock } from "@/components/proofs/use-clock";
@@ -367,18 +367,10 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
   const sendReminder = () => act({ action: "remind" }, "POST", "Reminder sent.").then(() => setReminder(null));
   const saveSettings = () => act({ balance: set.balance, included: set.included, price: set.price, days: set.days }, "PATCH", "Saved.");
   const savePass = () => act({ password: pass }, "PATCH", "Password saved.").then(() => setPass(""));
-  // The pick sheet copies {galleryId: {covers: {model: [ids]}, stars: [ids]}}; a bare {model: [ids]} works too.
+  // The pick sheet copies {galleryId: {covers: {model: [ids]}, stars: [ids], preview: id}}; a bare {model: [ids]} works too.
   const saveCovers = () => {
-    let c: unknown;
-    try {
-      c = JSON.parse(covers);
-    } catch {
-      return setNote("Those covers are not the pick sheet's copy.");
-    }
-    const o = c as Record<string, unknown>;
-    const one = o && typeof o === "object" && !Array.isArray(o) ? Object.values(o) : [];
-    const inner = (one.length === 1 && one[0] && typeof one[0] === "object" && !Array.isArray(one[0]) ? one[0] : c) as Record<string, unknown>;
-    const body = "covers" in inner || "stars" in inner ? { covers: inner.covers ?? null, stars: inner.stars ?? null } : { covers: inner };
+    const body = pickSheetBody(covers, p.finals);
+    if (!body) return setNote("Those covers are not the pick sheet's copy.");
     return act(body, "PATCH", "Pick sheet saved.").then(() => setCovers(""));
   };
   const send = () => act({ action: "send", subject }, "POST", "Sent.");
@@ -543,7 +535,7 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
                 onChange={setCovers}
                 placeholder={
                   p.covers || p.stars
-                    ? `${Object.keys(p.covers ?? {}).length} model covers, ${p.stars?.length ?? 0} stars. Paste new values to change`
+                    ? `${Object.keys(p.covers ?? {}).length} model covers, ${p.stars?.length ?? 0} stars${p.card && p.finals?.some((f) => f.id === p.card?.id) ? ", link preview set" : ""}. Paste new values to change`
                     : "Paste Copy values from the pick sheet"
                 }
               />

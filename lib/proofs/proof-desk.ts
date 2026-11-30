@@ -79,3 +79,25 @@ export function feed(rows: Pick<Proof, "token" | "name" | "viewers" | "finals">[
   }
   return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, n);
 }
+
+/**
+ * The pick sheet's Copy values as a gallery PATCH: {galleryId: {covers, stars, preview}}, or a bare {model: [ids]}.
+ * `preview` is a final id: it becomes the link-preview card (the delivery uses only its id), and the gate's cover.
+ * Null when the text is not JSON.
+ */
+export function pickSheetBody(text: string, finals: Pick<ProofFrame, "id" | "w">[] = []): Record<string, unknown> | null {
+  let c: unknown;
+  try {
+    c = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const o = c as Record<string, unknown>;
+  const one = o && typeof o === "object" && !Array.isArray(o) ? Object.values(o) : [];
+  const inner = (one.length === 1 && one[0] && typeof one[0] === "object" && !Array.isArray(one[0]) ? one[0] : c) as Record<string, unknown>;
+  if (!("covers" in inner || "stars" in inner || "preview" in inner)) return { covers: inner };
+  const body: Record<string, unknown> = { covers: inner.covers ?? null, stars: inner.stars ?? null };
+  const f = finals.find((x) => x.id === inner.preview);
+  if (f) body.card = { id: f.id, x: 0, y: 0, w: f.w };
+  return body;
+}
