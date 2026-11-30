@@ -95,6 +95,13 @@ function SplitGate({
 
 type Final = PublicDelivery["finals"][number];
 const readWall = () => !qflag("proofwall", "0");
+/** An iPhone or iPad whose share sheet takes files: its "Save Images" is the one way into Photos. Android saves a download to its gallery by itself. */
+const readPhone = () =>
+  (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) &&
+  !!navigator.canShare?.({ files: [new File([], "a.jpg", { type: "image/jpeg" })] });
+// Under the zip button, not in it: the long label ran off a phone screen.
+const BIG_HINT = "Full size is best on a computer.";
+const FILES_HINT = "The zip is in Files, under Downloads. Tap it, select all, then Share and Save Images.";
 const day = (s: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: TZ }).format(new Date(s));
 
 export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDelivery }) {
@@ -102,6 +109,7 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
   const [email, setEmail] = React.useState<string | null>(null);
   const [opened, setOpened] = React.useState(false);
   const wall = React.useSyncExternalStore(noSubscribe, readWall, () => false);
+  const phone = React.useSyncExternalStore(noSubscribe, readPhone, () => false);
   const grid = React.useRef<HTMLDivElement>(null);
   // Models in key order, photos inside each in shot order. Empty for a delivery with no models: it looks as before.
   const models = React.useMemo(() => {
@@ -148,15 +156,55 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
     [id],
   );
   /** Logged first, then the browser takes the file: a plain link, so phones save it their own way. */
-  const download = (what: string, href: string) => {
+  const zipHref = (k: string) => `/delivery/${id}/zip?m=${encodeURIComponent(k)}`;
+  const took = (what: string) => {
     if (email) track({ email, kind: "download", id: what });
     if (doneKey && (what === "all" || models.some(([k]) => k === what))) {
       const next = { ...done, [what]: new Date().toISOString() };
       setDone(next);
       localSet(doneKey, JSON.stringify(next));
     }
+  };
+  const download = (what: string, href: string) => {
+    took(what);
     window.location.assign(href);
   };
+  /* On a phone a model's 2000px copies go to the share sheet, where "Save Images" puts them in Photos; a zip only reaches Files.
+     shortcut: one sheet per model, every copy held in memory; batch it when a model passes about 50 photos. */
+  const [share, setShare] = React.useState<{ k: string; files?: File[] } | null>(null);
+  // The zip a phone just took, this visit only: the Files steps show under its button.
+  const [zipped, setZipped] = React.useState<string | null>(null);
+  const zip = (what: string, href: string) => {
+    if (phone) setZipped(what);
+    download(what, href);
+  };
+  const toPhotos = async (k: string, fs: Final[]) => {
+    if (share && !share.files) return; // a set is on its way: a second tap must not start another, or the zip
+    let files = share?.k === k ? share.files : undefined;
+    try {
+      if (!files) {
+        setShare({ k });
+        files = await Promise.all(
+          fs.map(async (f) => {
+            // once more for a copy that was still being made (503)
+            const r = await fetch(src(f)).then((x) => (x.ok ? x : fetch(src(f))));
+            if (!r.ok) throw new Error(String(r.status));
+            return new File([await r.blob()], f.file, { type: "image/jpeg" });
+          }),
+        );
+      }
+      await navigator.share({ files });
+      took(k);
+      setShare(null);
+    } catch (e) {
+      // Safari wants a fresh tap when the photos took too long to arrive, and a closed sheet may be reopened: keep them ready.
+      if (files && ["NotAllowedError", "AbortError"].includes((e as Error).name)) return setShare({ k, files });
+      setShare(null);
+      download(k, zipHref(k));
+    }
+  };
+  const photosLabel = (k: string, n: number) =>
+    share?.k !== k ? "Save to Photos" : share.files ? `Tap to save ${n} photos` : "Getting photos…";
   const zipLabel = (what: string, label: string) => (done[what] ? `Downloaded · ${day(done[what])}` : label);
   // The address is kept per gallery, so a client coming back is not asked again.
   const emailKey = `dlv-email:${id}`;
@@ -259,8 +307,6 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
     );
   }
 
-  const zipHref = (k: string) => `/delivery/${id}/zip?m=${encodeURIComponent(k)}`;
-
   return (
     <div className="proof" data-wall={wall ? (walling ? (email ? "settle" : "gate") : "on") : undefined}>
       <div inert={walling || open !== null || undefined}>
@@ -297,14 +343,20 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
             </p>
             {/* A numbered model reads SUBJECT02 in the tiles' heavy face; a named model keeps its name. */}
             <h1>{/^\d+$/.test(modelLabel(one[0])) ? `SUBJECT${modelLabel(one[0])}` : modelLabel(one[0])}</h1>
+            {phone ? (
+              <button type="button" className="proof-btn" onClick={() => toPhotos(one[0], one[1])}>
+                {photosLabel(one[0], one[1].length)}
+              </button>
+            ) : null}
             <button
               type="button"
-              className="proof-btn"
-              data-done={done[one[0]] ? "" : undefined}
-              onClick={() => download(one[0], zipHref(one[0]))}
+              className={phone ? "proof-btn ghost" : "proof-btn"}
+              data-done={done[one[0]] && !phone ? "" : undefined}
+              onClick={() => zip(one[0], zipHref(one[0]))}
             >
-              {zipLabel(one[0], `Download zip · ${sizeOf(one[1])}`)}
+              {phone ? `Full size zip · ${sizeOf(one[1])}` : zipLabel(one[0], `Download zip · ${sizeOf(one[1])}`)}
             </button>
+            {phone ? <p className="proof-mu">{zipped === one[0] ? FILES_HINT : BIG_HINT}</p> : null}
           </div>
         ) : (
           <div className="proof-intro dlv-intro">
@@ -316,7 +368,9 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
             <h1>Your photos.</h1>
             {initial.subhead ? <p className="proof-sub">{initial.subhead}</p> : null}
             <p className="proof-mu" style={{ marginTop: 18 }}>
-              {models.length
+              {models.length && phone
+                ? "Grouped by model. Save a model's photos to your camera roll here, and take the full-size files on a computer."
+                : models.length
                 ? "Full-size JPEGs, grouped by model. Open a model to see its photos, take one model as a zip, or take everything at once."
                 : "Full-size JPEGs. Save the ones you want, or all of them at once."}
             </p>
@@ -325,10 +379,11 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
                 type="button"
                 className="proof-btn"
                 data-done={done.all ? "" : undefined}
-                onClick={() => download("all", `/delivery/${id}/zip`)}
+                onClick={() => zip("all", `/delivery/${id}/zip`)}
               >
                 {zipLabel("all", `Download all · ${size(total)}`)}
               </button>
+              {phone ? <p className="proof-mu">{zipped === "all" ? FILES_HINT : BIG_HINT}</p> : null}
               {closes ? (
                 <p className="proof-mu">
                   <b>Closes {closes}</b>. Keep a copy.
@@ -375,8 +430,15 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
                   ) : null}
                   <div className="dlv-cap">
                     <span>{fs.length} photos</span>
-                    <button type="button" className="dlv-zip" data-done={done[k] ? "" : undefined} onClick={() => download(k, zipHref(k))}>
-                      {done[k] ? (
+                    <button
+                      type="button"
+                      className="dlv-zip"
+                      data-done={done[k] && share?.k !== k ? "" : undefined}
+                      onClick={() => (phone ? toPhotos(k, fs) : download(k, zipHref(k)))}
+                    >
+                      {phone && (!done[k] || share?.k === k) ? (
+                        photosLabel(k, fs.length)
+                      ) : done[k] ? (
                         zipLabel(k, "")
                       ) : (
                         <>
