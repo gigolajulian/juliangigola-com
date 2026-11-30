@@ -95,9 +95,9 @@ function SplitGate({
 
 type Final = PublicDelivery["finals"][number];
 const readWall = () => !qflag("proofwall", "0");
-/** A phone whose share sheet takes files (iOS 15+, Android Chrome). Desktop Chrome shares too, so touch decides. */
+/** An iPhone or iPad whose share sheet takes files: its "Save Images" is the one way into Photos. Android saves a download to its gallery by itself. */
 const readPhone = () =>
-  !!globalThis.matchMedia?.("(pointer: coarse)").matches &&
+  (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) &&
   !!navigator.canShare?.({ files: [new File([], "a.jpg", { type: "image/jpeg" })] });
 const FILES_HINT = "The zip is in Files, under Downloads. Tap it, select all, then Share and Save Images.";
 const day = (s: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: TZ }).format(new Date(s));
@@ -170,14 +170,22 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
   /* On a phone a model's 2000px copies go to the share sheet, where "Save Images" puts them in Photos; a zip only reaches Files.
      shortcut: one sheet per model, every copy held in memory; batch it when a model passes about 50 photos. */
   const [share, setShare] = React.useState<{ k: string; files?: File[] } | null>(null);
+  // The zip a phone just took, this visit only: the Files steps show under its button.
+  const [zipped, setZipped] = React.useState<string | null>(null);
+  const zip = (what: string, href: string) => {
+    if (phone) setZipped(what);
+    download(what, href);
+  };
   const toPhotos = async (k: string, fs: Final[]) => {
+    if (share && !share.files) return; // a set is on its way: a second tap must not start another, or the zip
     let files = share?.k === k ? share.files : undefined;
     try {
       if (!files) {
         setShare({ k });
         files = await Promise.all(
           fs.map(async (f) => {
-            const r = await fetch(src(f));
+            // once more for a copy that was still being made (503)
+            const r = await fetch(src(f)).then((x) => (x.ok ? x : fetch(src(f))));
             if (!r.ok) throw new Error(String(r.status));
             return new File([await r.blob()], f.file, { type: "image/jpeg" });
           }),
@@ -281,11 +289,11 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
               type="button"
               className={phone ? "proof-btn ghost" : "proof-btn"}
               data-done={done[one[0]] && !phone ? "" : undefined}
-              onClick={() => download(one[0], zipHref(one[0]))}
+              onClick={() => zip(one[0], zipHref(one[0]))}
             >
               {phone ? `Full size zip · ${sizeOf(one[1])} · best on a computer` : zipLabel(one[0], `Download zip · ${sizeOf(one[1])}`)}
             </button>
-            {phone && done[one[0]] ? <p className="proof-mu">{FILES_HINT}</p> : null}
+            {zipped === one[0] ? <p className="proof-mu">{FILES_HINT}</p> : null}
           </div>
         ) : (
           <div className="proof-intro dlv-intro">
@@ -308,11 +316,11 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
                 type="button"
                 className="proof-btn"
                 data-done={done.all ? "" : undefined}
-                onClick={() => download("all", `/delivery/${id}/zip`)}
+                onClick={() => zip("all", `/delivery/${id}/zip`)}
               >
                 {zipLabel("all", `Download all · ${size(total)}${phone ? " · best on a computer" : ""}`)}
               </button>
-              {phone && done.all ? <p className="proof-mu">{FILES_HINT}</p> : null}
+              {zipped === "all" ? <p className="proof-mu">{FILES_HINT}</p> : null}
               {closes ? (
                 <p className="proof-mu">
                   <b>Closes {closes}</b>. Keep a copy.
