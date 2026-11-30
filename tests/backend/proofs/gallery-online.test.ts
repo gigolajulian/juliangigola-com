@@ -43,6 +43,7 @@ beforeEach(() => {
     PROOFS: { get: async () => ({ body: new Response("abc").body, size: 3 }) },
     PUBLIC_WRITE_LIMIT: { limit: async () => ({ success: ++tries <= 5 }) },
     DOWNLOAD_LIMIT: { limit: async () => ({ success: true }) },
+    DELIVERY_LIMIT: { limit: async () => ({ success: true }) },
   };
 });
 const post = (body: unknown, cookie?: string) =>
@@ -145,7 +146,7 @@ describe("per target", () => {
   it("limits the delivery's downloads per delivery from every address together", async () => {
     await put(gallery({ deliveredAt: "2026-11-02T00:00:00Z" }));
     const lim = refusesTargets();
-    ctx.env.DOWNLOAD_LIMIT = lim;
+    ctx.env.DELIVERY_LIMIT = lim;
     expect((await save()).status).toBe(429);
     expect(lim.keys).toContain(`dl:t:${ID}`);
   });

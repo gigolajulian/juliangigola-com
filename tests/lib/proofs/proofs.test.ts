@@ -41,6 +41,8 @@ describe("proofs", () => {
   it("previews a delivery by its first five-star final in shot order, or none", () => {
     const fin = (id: string, t: number, top?: boolean) => ({ id, file: `${id}.jpg`, w: 1, h: 1, bytes: 1, crc: 1, t, top });
     expect(previewFinal({ finals: [fin("late", 30, true), fin("plain", 10), fin("early", 20, true)] })?.id).toBe("early");
+    expect(previewFinal({ finals: [fin("early", 20, true), fin("plain", 10)], card: { id: "plain", x: 0, y: 0, w: 50 } })?.id).toBe("plain");
+    expect(previewFinal({ finals: [fin("early", 20, true)], card: { id: "gone", x: 0, y: 0, w: 50 } })?.id).toBe("early");
     expect(previewFinal({ finals: [fin("plain", 10)] })).toBeNull();
     expect(previewFinal({})).toBeNull();
   });

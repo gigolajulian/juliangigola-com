@@ -37,6 +37,7 @@ beforeEach(async () => {
       },
     },
     DOWNLOAD_LIMIT: { limit: async () => ({ success: true }) },
+    DELIVERY_LIMIT: { limit: async () => ({ success: true }) },
   };
   const finals = [
     { id: "a", file: "A.jpg", w: 1, h: 1, bytes: 3, crc: 0, model: "M04" },

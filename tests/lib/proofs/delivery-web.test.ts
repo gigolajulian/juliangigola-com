@@ -18,6 +18,7 @@ beforeEach(async () => {
     LEADS_KEY,
     PROOFS: { get: async (k: string) => (asked.push(k), { body: new Response("webcopy").body, size: 7 }) },
     DOWNLOAD_LIMIT: { limit: async () => ({ success: true }) },
+    DELIVERY_LIMIT: { limit: async () => ({ success: true }) },
   };
   const p = {
     token: ID,

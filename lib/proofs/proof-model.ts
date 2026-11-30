@@ -430,8 +430,12 @@ export function publicView(p: Proof) {
 }
 export type PublicProof = ReturnType<typeof publicView>;
 
-/** The delivery link's preview photo (Julian 2026-11-29): the first five-star final in shot order. None: the site's own card. */
-export const previewFinal = (p: Pick<Proof, "finals">) => shotOrder(p.finals ?? []).find((f) => f.top) ?? null;
+/** The delivery link's preview photo (Julian 2026-11-29): his preview pick when it is a final, else the first five-star
+ *  final in shot order. Neither: the site's own card. */
+export const previewFinal = (p: Pick<Proof, "finals" | "card">) => {
+  const finals = shotOrder(p.finals ?? []);
+  return finals.find((f) => f.id === p.card?.id) ?? finals.find((f) => f.top) ?? null;
+};
 export const DELIVERY_CARD = { width: 1200, height: 630 } as const;
 
 /** What the delivery page gets: the finals in shot order, file names included (they are the files they download). */

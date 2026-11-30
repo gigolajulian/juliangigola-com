@@ -19,7 +19,7 @@ declare global {
   }
 }
 
-type Env = Pick<CloudflareEnv, "INBOX" | "PROOFS" | "IMAGES" | "LEADS_KEY" | "DOWNLOAD_LIMIT">;
+type Env = Pick<CloudflareEnv, "INBOX" | "PROOFS" | "IMAGES" | "LEADS_KEY" | "DOWNLOAD_LIMIT" | "DELIVERY_LIMIT">;
 
 /**
  * The gallery a delivery link opens, or null. By its public id only, and only a strong one (Send finals moves an old
@@ -51,11 +51,11 @@ export const attachment = (name: string) =>
 const PRIVATE = { "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow" };
 const notFound = () => new Response("Not found", { status: 404 });
 
-/** Sixty a minute per address, and per delivery from every address together. */
+/** Sixty a minute per address, and six hundred per delivery from every address together. */
 async function tooManyDownloads(env: Env, request: Request, id: string) {
   const ok =
     (await env.DOWNLOAD_LIMIT.limit({ key: request.headers.get("cf-connecting-ip") ?? "unknown" })).success &&
-    (await env.DOWNLOAD_LIMIT.limit({ key: `dl:t:${id}` })).success;
+    (await env.DELIVERY_LIMIT.limit({ key: `dl:t:${id}` })).success;
   return ok ? null : new Response("Too many downloads. Wait a minute.", { status: 429, headers: { "retry-after": "60" } });
 }
 

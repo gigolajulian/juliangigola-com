@@ -8,6 +8,7 @@ interface __BaseEnv_CloudflareEnv {
 	BEACON: AnalyticsEngineDataset;
 	PUBLIC_WRITE_LIMIT: RateLimit;
 	DOWNLOAD_LIMIT: RateLimit;
+	DELIVERY_LIMIT: RateLimit;
 	IMAGES: ImagesBinding;
 	ASSETS: Fetcher;
 	BOOKING_LOCK: DurableObjectNamespace;
