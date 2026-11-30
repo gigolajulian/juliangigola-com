@@ -6,7 +6,7 @@ import { useClock } from "@/components/proofs/use-clock";
 import { amountOwed, cardPrice, closingSoon, lookStarts, shotOrder, THUMB_W, type PublicProof } from "@/lib/proofs/proof-model";
 import { ProofWall } from "@/components/proofs/wall";
 import { ProofCursor } from "@/components/proofs/cursor";
-import { gridwallFor } from "@/lib/proofs/gridwall";
+import { useGridwall } from "@/lib/proofs/gridwall";
 import { qflag } from "@/lib/flags/query";
 import { looksLikeEmail, noSubscribe } from "@/lib/utils";
 import { localRemove, sessionGet, sessionRemove, sessionSet } from "@/lib/storage";
@@ -43,12 +43,6 @@ type Job = "track" | "send";
 // The gate as the grid's own wall (components/proofs/wall.tsx) by default;
 // `?proofwall=0` for the plain gate. Read on the client only.
 const readWall = () => !qflag("proofwall", "0");
-// The wall tuned per screen in the gridwall tuner. The window's size, so it compares; empty on the server.
-const onResize = (cb: () => void) => {
-  addEventListener("resize", cb);
-  return () => removeEventListener("resize", cb);
-};
-const readGw = () => `${innerWidth}x${innerHeight}`;
 /** A frame's address at full size, and the 800px copy the grid and the walls use. */
 const frameSrc = (token: string, id: string) => `/proof/${token}/f/${encodeURIComponent(id)}`;
 const thumbOf = (token: string, id: string) => `${frameSrc(token, id)}?w=${THUMB_W}`;
@@ -321,12 +315,7 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
   // When they sent, whether the receipt mail went out and what was paid, so the done screen says only what is true.
   const [sent, setSent] = React.useState<Sent>({ at: initial.submittedAt, mailed: initial.mailed, paid: initial.paid });
   const wall = React.useSyncExternalStore(noSubscribe, readWall, () => false);
-  const gw = React.useSyncExternalStore(onResize, readGw, () => "");
-  const tune = React.useMemo(() => {
-    if (!gw) return null;
-    const [w, h] = gw.split("x").map(Number);
-    return gridwallFor(w, h);
-  }, [gw]);
+  const tune = useGridwall();
   // The name greets them in the header for this visit only; it is not saved or sent.
   const [hello, setHello] = React.useState<string | null>(null);
   const [opened, setOpened] = React.useState(false);
