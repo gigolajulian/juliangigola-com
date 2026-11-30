@@ -18,6 +18,10 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   useParams: () => ({}),
 }));
+// The delivery's metadata reads its gallery: shut here, so it is the plain one.
+vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: async () => ({ env: {} }) }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+const deliveryMeta = await delivery.generateMetadata({ params: Promise.resolve({ id: "11072026-jcmjd7c7" }) });
 
 /* The pages no stranger should find: every one is out of the index, and the
    per-person ones are rendered per request. The bodies need the Worker's
@@ -29,7 +33,7 @@ describe("private pages", () => {
     ["proofs", proofs.metadata, "PROOFS"],
     ["booking", booking.metadata, "Your booking"],
     ["contract", contract.metadata, "Contract"],
-    ["delivery", delivery.metadata, "Your photos"],
+    ["delivery", deliveryMeta, "Your photos"],
   ])("%s is titled and kept out of the index", (_, m, title) => {
     expect(m.title).toBe(title);
     expect(m.robots).toMatchObject({ index: false, follow: false });
@@ -40,7 +44,7 @@ describe("private pages", () => {
   });
 
   it("keeps a delivery's photos out of image search and the LEADS desk installable", () => {
-    expect(delivery.metadata.robots).toMatchObject({ googleBot: { noimageindex: true } });
+    expect(deliveryMeta.robots).toMatchObject({ googleBot: { noimageindex: true } });
     expect(leads.metadata.appleWebApp).toMatchObject({ capable: true, title: "LEADS" });
     expect(leads.viewport).toMatchObject({ viewportFit: "cover" });
   });

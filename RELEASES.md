@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.460
+
+A client gallery link now previews with the gallery's own cover photo. In the desk, a Pick sheet field sets each model's cover and next three photos, and which photos have 5 stars.
+
 ## v3.0.459
 
 Client galleries open on a new sign-in card: "Your photos are ready.", name, email and Open, over the same photo wall as proofs, now sized right on iPhone. Reloading a gallery no longer flashes the sign-in screen. Photos for posting and texting are saved at higher quality in new galleries. Page splashes end with the line turning black, then wiping up.

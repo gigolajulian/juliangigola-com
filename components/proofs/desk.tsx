@@ -284,6 +284,7 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
   const [subject, setSubject] = React.useState("Your proofs are ready");
   const [finalsSubject, setFinalsSubject] = React.useState("Your photos are ready");
   const [sub, setSub] = React.useState(p.subhead ?? "");
+  const [covers, setCovers] = React.useState("");
   const [tab, setTab] = React.useState<"gallery" | "activity" | "selects">("gallery");
   const [set, setSet] = React.useState({
     balance: String(p.balance ?? 0),
@@ -366,6 +367,20 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
   const sendReminder = () => act({ action: "remind" }, "POST", "Reminder sent.").then(() => setReminder(null));
   const saveSettings = () => act({ balance: set.balance, included: set.included, price: set.price, days: set.days }, "PATCH", "Saved.");
   const savePass = () => act({ password: pass }, "PATCH", "Password saved.").then(() => setPass(""));
+  // The pick sheet copies {galleryId: {covers: {model: [ids]}, stars: [ids]}}; a bare {model: [ids]} works too.
+  const saveCovers = () => {
+    let c: unknown;
+    try {
+      c = JSON.parse(covers);
+    } catch {
+      return setNote("Those covers are not the pick sheet's copy.");
+    }
+    const o = c as Record<string, unknown>;
+    const one = o && typeof o === "object" && !Array.isArray(o) ? Object.values(o) : [];
+    const inner = (one.length === 1 && one[0] && typeof one[0] === "object" && !Array.isArray(one[0]) ? one[0] : c) as Record<string, unknown>;
+    const body = "covers" in inner || "stars" in inner ? { covers: inner.covers ?? null, stars: inner.stars ?? null } : { covers: inner };
+    return act(body, "PATCH", "Pick sheet saved.").then(() => setCovers(""));
+  };
   const send = () => act({ action: "send", subject }, "POST", "Sent.");
   const sendFinals = () =>
     confirm(
@@ -519,6 +534,25 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
               <Button label="Save" clickAction={() => act({ subhead: sub }, "PATCH", "Subheading saved.")} />
             ) : null}
           </HStack>
+          {p.finals?.some((f) => f.model) ? (
+            <HStack gap={2} vAlign="end">
+              <TextInput
+                label="Pick sheet"
+                isOptional
+                value={covers}
+                onChange={setCovers}
+                placeholder={
+                  p.covers || p.stars
+                    ? `${Object.keys(p.covers ?? {}).length} model covers, ${p.stars?.length ?? 0} stars. Paste new values to change`
+                    : "Paste Copy values from the pick sheet"
+                }
+              />
+              {covers ? <Button label="Save" clickAction={saveCovers} /> : null}
+              {(p.covers || p.stars) && !covers ? (
+                <Button label="Clear" variant="ghost" clickAction={() => act({ covers: null, stars: null }, "PATCH", "Pick sheet cleared.")} />
+              ) : null}
+            </HStack>
+          ) : null}
           <Switch
             label="File names on thumbnails"
             description="The client sees each Lightroom file name under its photo"
