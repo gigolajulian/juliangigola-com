@@ -99,6 +99,8 @@ const readWall = () => !qflag("proofwall", "0");
 const readPhone = () =>
   (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) &&
   !!navigator.canShare?.({ files: [new File([], "a.jpg", { type: "image/jpeg" })] });
+// Under the zip button, not in it: the long label ran off a phone screen.
+const BIG_HINT = "Full size is best on a computer.";
 const FILES_HINT = "The zip is in Files, under Downloads. Tap it, select all, then Share and Save Images.";
 const day = (s: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: TZ }).format(new Date(s));
 
@@ -291,9 +293,9 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
               data-done={done[one[0]] && !phone ? "" : undefined}
               onClick={() => zip(one[0], zipHref(one[0]))}
             >
-              {phone ? `Full size zip · ${sizeOf(one[1])} · best on a computer` : zipLabel(one[0], `Download zip · ${sizeOf(one[1])}`)}
+              {phone ? `Full size zip · ${sizeOf(one[1])}` : zipLabel(one[0], `Download zip · ${sizeOf(one[1])}`)}
             </button>
-            {zipped === one[0] ? <p className="proof-mu">{FILES_HINT}</p> : null}
+            {phone ? <p className="proof-mu">{zipped === one[0] ? FILES_HINT : BIG_HINT}</p> : null}
           </div>
         ) : (
           <div className="proof-intro dlv-intro">
@@ -318,9 +320,9 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
                 data-done={done.all ? "" : undefined}
                 onClick={() => zip("all", `/delivery/${id}/zip`)}
               >
-                {zipLabel("all", `Download all · ${size(total)}${phone ? " · best on a computer" : ""}`)}
+                {zipLabel("all", `Download all · ${size(total)}`)}
               </button>
-              {zipped === "all" ? <p className="proof-mu">{FILES_HINT}</p> : null}
+              {phone ? <p className="proof-mu">{zipped === "all" ? FILES_HINT : BIG_HINT}</p> : null}
               {closes ? (
                 <p className="proof-mu">
                   <b>Closes {closes}</b>. Keep a copy.
