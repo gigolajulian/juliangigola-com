@@ -229,6 +229,9 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 /* Until the page knows it has the wall (the flag is read in the browser), nothing of the plain gate shows: it flashed
    for a frame before the splash. `data-proofwall` is set before the first paint (layout.tsx). */
 :root[data-proofwall] .proof:not([data-wall]):has(.proof-gate,.dlv-gate){visibility:hidden}
+/* A delivery this browser already opened (`data-dlv-kept`, set before the first paint in layout.tsx): no gate, wall or
+   splash on the way to the gallery, only the dark page until the kept address is in (`data-in`). */
+:root[data-dlv-kept] .proof[data-dlv]:not([data-in]){visibility:hidden}
 .pw-layer{position:fixed;inset:0;z-index:0;background:var(--background)}
 /* Julian: hovering a photo does nothing here, and the wall sits under a blur */
 /* Julian: hovering the wall does nothing. The tiles take the pointer back (drift-wall.css), so they are let go too. */
