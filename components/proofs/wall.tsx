@@ -460,6 +460,7 @@ export function ProofWall({
           The phone portrait sheet is full width: it lays out at width/scale so the scaled card ends exactly at the screen edges. */}
       <form
         className="proof-card pw-card"
+        data-dlv={words ? "" : undefined}
         style={
           tune
             ? innerWidth <= 520

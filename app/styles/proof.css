@@ -328,6 +328,8 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
   .proof[data-wall] .proof-intro{padding-left:18px;padding-right:18px}
   .proof[data-wall] .proof-intro h1{font-size:clamp(20px,calc((100cqi - 36px) / (var(--len,17) * .5)),44px);min-height:2.2em}
   .proof .pw-card{top:auto}
+  /* Julian: "Your photos are ready." on one line on a phone. The title is 11.8em wide; the card lays out at 1/1.04 of the screen with 20px sides (gridwall phone card). */
+  .proof .pw-card[data-dlv] h1{white-space:nowrap;font-size:min(44px,calc((100cqi / 1.04 - 40px) / 12))}
 }
 /* A phone on its side (Julian: "overlay looks horrible" at 844x390): the card was taller than the screen, the wall's and the
    plain gate's both. Under 500px tall it goes two columns, the heading left and the form right, below the header. */
