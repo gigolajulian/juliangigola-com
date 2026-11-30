@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Relative imports: the coverage scanner resolves `@/` under src/, which this repo does not have.
 import { openDelivery, storeFinal } from "../../../lib/proofs/delivery";
+import { storeWeb } from "../../../lib/proofs/delivery-serve";
 import { crc32 } from "../../../lib/proofs/zip";
 import { sealer } from "@/lib/seal";
 import { finalKey, PREVIEW_W, THUMB_W, type Proof } from "../../../lib/proofs/proof-model";
@@ -78,6 +79,13 @@ describe("storeFinal", () => {
     expect(out.bytes).toBe(1);
     expect(PROOFS.kept.has(finalKey(TOKEN, "a"))).toBe(true);
     expect(PROOFS.deleted).toEqual([[finalKey(TOKEN, "a", PREVIEW_W), finalKey(TOKEN, "a", THUMB_W)]]);
+  });
+
+  it("keeps a web copy Lightroom cut itself and makes the small one from it (a final over Images' 20 MB)", async () => {
+    const PROOFS = bucket();
+    await storeWeb({ PROOFS, IMAGES: images() } as never, TOKEN, "a", new Uint8Array([5, 6]).buffer);
+    expect([...PROOFS.kept.get(finalKey(TOKEN, "a", PREVIEW_W))!]).toEqual([5, 6]);
+    expect([...PROOFS.kept.get(finalKey(TOKEN, "a", THUMB_W))!]).toEqual([9, 9]);
   });
 
   it("still answers when the cleanup delete fails too", async () => {

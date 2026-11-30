@@ -61,6 +61,21 @@ describe("republishing a final from Lightroom", () => {
     expect(store.has(finalKey(TOKEN, "a", THUMB_W))).toBe(false);
     // The page's image URLs change with the file, so a cached old copy is not shown.
     expect(deliveryView(p).finals[0].v).not.toBe(first.crc);
+
+    // A file too big for Images: Lightroom sends its own 2000px copy. It lands beside the final, never over it.
+    ctx.env.IMAGES = { input: () => ({ transform: () => ({ output: async () => ({ response: () => new Response("sm") }) }) }) };
+    const web = (id: string) =>
+      PUT(
+        new Request(`https://juliangigola.com/api/proof?token=${TOKEN}&id=${id}&web=1`, {
+          method: "PUT",
+          body: "web",
+          headers: { "x-admin-key": KEY, "content-type": "image/jpeg" },
+        }),
+      );
+    expect((await web("a"))!.status).toBe(200);
+    expect([store.get(finalKey(TOKEN, "a")), store.get(finalKey(TOKEN, "a", PREVIEW_W)), store.get(finalKey(TOKEN, "a", THUMB_W))]).toEqual([8, 3, 2]);
+    expect((await readProof(kv as never, s, TOKEN))!.finals).toEqual(p.finals);
+    expect((await web("nope"))!.status).toBe(404);
     vi.unstubAllGlobals();
   });
 });

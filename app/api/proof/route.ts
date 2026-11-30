@@ -27,6 +27,7 @@ import {
  *   PATCH  {token, ...settings}        name, email, note, included, price, days, watermark
  *   PUT    ?token&id&file&w&h  <jpeg>  add or replace one frame
  *   PUT    ?token&id&...&final=1[&model=<label>&top=1] <jpeg> add or replace one final (Lightroom's Delivery service)
+ *   PUT    ?token&id&web=1 <jpeg>      a stored final's 2000px copy, for a file over Cloudflare Images' 20 MB
  *   DELETE ?token&id | &ids            drop frames
  *   DELETE ?token&ids&final=1          drop finals
  *   DELETE ?token                      drop the gallery and its frames

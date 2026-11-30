@@ -11,6 +11,7 @@ import {
   isStrongId,
   isToken,
   lookStarts,
+  previewFinal,
   proofDay,
   proofId,
   amountOwed,
@@ -36,6 +37,12 @@ describe("proofs", () => {
     expect(lookStarts(shotOrder(f))).toEqual([0, 2]);
     expect(lookStarts([{ t: 1 }, { t: 2 }])).toEqual([]);
     expect(lookStarts([{ t: 1 }, {}])).toEqual([]);
+  });
+  it("previews a delivery by its first five-star final in shot order, or none", () => {
+    const fin = (id: string, t: number, top?: boolean) => ({ id, file: `${id}.jpg`, w: 1, h: 1, bytes: 1, crc: 1, t, top });
+    expect(previewFinal({ finals: [fin("late", 30, true), fin("plain", 10), fin("early", 20, true)] })?.id).toBe("early");
+    expect(previewFinal({ finals: [fin("plain", 10)] })).toBeNull();
+    expect(previewFinal({})).toBeNull();
   });
   it("prices only the frames past the included ones", () => {
     expect(extraFrames(12, 10, 15)).toEqual({ n: 2, dollars: 30 });

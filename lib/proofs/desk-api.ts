@@ -41,6 +41,7 @@ import { isEmail, logged } from "@/lib/utils";
 import { forDesk, hashPass, listProofs, nextProofId, readProof, writeProof } from "@/lib/proofs/proof-store";
 import { deliveryUrl, proofMail, proofUrl, reminderMail, webImages } from "@/lib/proofs/proof-mail";
 import { MAX_FINAL, storeFinal } from "@/lib/proofs/delivery";
+import { storeWeb } from "@/lib/proofs/delivery-serve";
 import { recheckTransfer } from "@/lib/proofs/submit";
 import { deliverFinals, dropKeys, relinkProof, sendProofs, sendReminder, type Refused } from "@/lib/proofs/actions";
 import { bodyOf, json } from "@/lib/http";
@@ -257,7 +258,8 @@ export async function saveSettings(g: Gated, b: Record<string, unknown>) {
 }
 
 /**
- * One frame from Lightroom (`?token&id&file&w&h`), or one final with `&final=1[&model=<label>&top=1]` (the Delivery service).
+ * One frame from Lightroom (`?token&id&file&w&h`), or one final with `&final=1[&model=<label>&top=1]` (the Delivery service),
+ * or a stored final's own 2000px copy with only `?token&id&web=1`.
  * shortcut: read, add, write is not atomic, so the plugin uploads one frame at a time; a Durable Object if uploads ever run in parallel.
  */
 export async function putFrame(g: Gated, request: Request) {
@@ -269,8 +271,20 @@ export async function putFrame(g: Gated, request: Request) {
     h = Number(q.get("h")) || 0;
   // Capture time from Lightroom, Unix seconds; anything implausible is dropped, not refused.
   const t = Math.round(Number(q.get("t")));
-  if (!isToken(token) || !isFrameId(id) || !file) return json({ error: "token, id and file are required." }, 400);
+  const web = q.get("web") === "1";
+  if (!isToken(token) || !isFrameId(id) || (!file && !web)) return json({ error: "token, id and file are required." }, 400);
   if (!(request.headers.get("content-type") ?? "").startsWith("image/jpeg")) return json({ error: "Send a JPEG." }, 415);
+  if (web) {
+    // The 2000px copy of a final already stored, cut by Lightroom when the file is too big for Images (`storeWeb`).
+    // Sent with no `file` and no `final`, so a site from before this refuses it and never takes it for the final itself.
+    const big = await request.arrayBuffer();
+    if (!big.byteLength || big.byteLength > MAX_FRAME) return json({ error: "Web copy is empty or over 8 MB." }, 413);
+    const p = await openProof(g, token);
+    if (p instanceof Response) return p;
+    if (!p?.finals?.some((f) => f.id === id)) return noGallery();
+    await storeWeb(g.env, token, id, big);
+    return json({ ok: true });
+  }
   if (q.get("final") === "1") {
     // Full size: streamed to R2, never held in the Worker.
     const length = Number(request.headers.get("content-length"));

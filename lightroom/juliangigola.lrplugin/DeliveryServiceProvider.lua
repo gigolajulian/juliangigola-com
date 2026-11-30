@@ -158,9 +158,23 @@ function provider.processRenderedPhotos(functionContext, exportContext)
       -- Five stars: on the delivery's gate wall.
       if photo:getRawMetadata("rating") == 5 then q = q .. "&top=1" end
       -- A full-size final is tens of MB: ten minutes before giving up on a slow connection.
-      local b, hd = LrHttp.post(Site.API .. q, Image.readBytes(path), Site.headers("image/jpeg"), "PUT", 600)
-      LrFileUtils.delete(path)
+      local bytes = Image.readBytes(path)
+      local b, hd = LrHttp.post(Site.API .. q, bytes, Site.headers("image/jpeg"), "PUT", 600)
       local pass, res = pcall(Site.check, b, hd, "upload " .. file)
+      -- Over 19 MB the site cannot cut the web copies (Cloudflare Images takes 20 MB at most), so one cut here follows the file.
+      if pass and #bytes > 19 * 1024 * 1024 then
+        local final = res
+        pass, res = pcall(function()
+          local web = Image.web(path)
+          -- No file and no final in this query: a site that does not know `web` refuses it, and can never store it as the final.
+          local wq = ("?token=%s&id=%s&web=1"):format(enc(remote), enc(id))
+          local wb, wh = LrHttp.post(Site.API .. wq, Image.readBytes(web), Site.headers("image/jpeg"), "PUT", 120)
+          LrFileUtils.delete(web)
+          Site.check(wb, wh, "web copy of " .. file)
+          return final
+        end)
+      end
+      LrFileUtils.delete(path)
       if pass then
         url = res.url or url
         rendition:recordPublishedPhotoId(id)

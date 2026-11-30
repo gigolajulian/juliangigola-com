@@ -82,6 +82,13 @@ export async function previews(env: Pick<Env, "PROOFS" | "IMAGES">, token: strin
   )
     .response()
     .arrayBuffer();
+  await storeWeb(env, token, id, big);
+  return true;
+}
+
+/** Keeps a final's 2000px copy and cuts the 800px one from it. Also the way in for a copy Lightroom cut itself:
+ *  Images refuses an input over 20 MB (measured 2026-11-29: four finals of 20.2 to 24 MB had no web copies). */
+export async function storeWeb(env: Pick<Env, "PROOFS" | "IMAGES">, token: string, id: string, big: ArrayBuffer) {
   await env.PROOFS.put(finalKey(token, id, PREVIEW_W), big, { httpMetadata: { contentType: "image/jpeg" } });
   const small = await (
     await env.IMAGES.input(new Response(big).body!)
@@ -91,7 +98,6 @@ export async function previews(env: Pick<Env, "PROOFS" | "IMAGES">, token: strin
     .response()
     .arrayBuffer();
   await env.PROOFS.put(finalKey(token, id, THUMB_W), small, { httpMetadata: { contentType: "image/jpeg" } });
-  return true;
 }
 
 /** A web copy of a final, made now if the upload could not. Never the full file. */

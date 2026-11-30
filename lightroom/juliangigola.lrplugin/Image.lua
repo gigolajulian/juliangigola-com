@@ -75,6 +75,14 @@ function I.cover(path)
   return out
 end
 
+--- A final's 2000px web copy, for a file too big for the site to cut its own. Returns its path.
+function I.web(path)
+  local out = temp("jpg")
+  -- Always a downscale: a JPEG over 19 MB is far wider than 2000px.
+  run(('ffmpeg -v error -y -i "%s" -vf "scale=2000:-2:flags=lanczos" -q:v 2 "%s"'):format(path, out))
+  return out
+end
+
 I.temp = temp
 
 return I
