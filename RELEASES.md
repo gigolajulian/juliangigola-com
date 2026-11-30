@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.455
+
+The delivery page intro now wipes up to reveal the gallery. Lightroom finals export at 300 ppi, and model labels use the model number.
+
 ## v3.0.454
 
 On iPhone and iPad the page scrolls on its own, without the smooth-scroll script, so less script loads up front. Desktop scrolling is unchanged.
