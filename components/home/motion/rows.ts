@@ -66,7 +66,8 @@ function mount(s: Films, i: number) {
   f.src = src + (yt ? "&enablejsapi=1" : "");
   // YouTube picks its quality from the player's size and ignores a quality setting (720p at 1440 wide, measured): rows.css draws it at twice the size, scaled back
   if (yt) f.setAttribute("data-big", "");
-  f.allow = "autoplay";
+  // fullscreen too: YouTube's player checks it on start, and WebKit throws when it's not allowed
+  f.allow = "autoplay; fullscreen";
   f.tabIndex = -1;
   f.setAttribute("aria-hidden", "true");
   f.onload = () => {
