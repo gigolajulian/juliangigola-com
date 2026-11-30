@@ -128,7 +128,9 @@ export function deliveryMail(p: Proof) {
   const url = deliveryUrl(publicId(p));
   const n = p.finals?.length ?? 0;
   const closes = p.closesAt ? day(p.closesAt) : "";
-  const lead = `Thanks again for the shoot. Your ${n} finished ${n === 1 ? "photo is" : "photos are"} ready, full size. Save them one by one or all at once.`;
+  const lead = `Thanks again for the shoot. Your ${n} finished ${n === 1 ? "photo is" : "photos are"} ready, full size. Save them one by one or all at once.${
+    p.finals?.some((f) => f.model) ? " Each model has its own zip on the gallery, much quicker than Download all." : ""
+  }`;
   const terms: [string, string][] = [
     ["Photos", String(n)],
     ["Format", "JPEG, full size"],
