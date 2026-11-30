@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { BOOK_MENU } from "@/lib/booking/service-pages";
+import { BOOK_MENU, bookingHref, pageForSession } from "@/lib/booking/service-pages";
 import { SessionBook } from "@/components/booking/book";
 import { SESSIONS, isSession } from "@/lib/booking/catalog";
 import { shareOg } from "@/lib/og/share";
@@ -29,8 +29,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // The session in lowercase in the title, as in "Book studio digitals".
   const title = `Book ${(name ?? slug).toLowerCase()}`;
   const card = shareOg(title, `${name ?? "A session"} with Julian Gigola in the San Francisco Bay Area. Pick a time on my calendar.`);
-  if (!m && isSession(slug)) return { title, description: SESSIONS[slug].blurb, alternates: { canonical: `/book/${slug}` }, ...card };
-  return m ? { title, description: m.blurb, alternates: { canonical: `/book/${m.slug}` }, ...card } : {};
+  // A session with a landing page (/headshots) sends search there; the booking step stays out of the race (2026-11-29).
+  const home = pageForSession(slug);
+  const canonical = home ? bookingHref(home) : `/book/${slug}`;
+  if (!m && isSession(slug)) return { title, description: SESSIONS[slug].blurb, alternates: { canonical }, ...card };
+  return m ? { title, description: m.blurb, alternates: { canonical }, ...card } : {};
 }
 
 export default async function BookSession({ params }: { params: Promise<{ slug: string }> }) {

@@ -20,6 +20,16 @@ import { CardsCtx } from "./ctx";
    fetched once the Sessions block nears the screen, on a row's hover or focus, and after the page has loaded and gone
    idle (for a footer link that opens a booking straight away), so the first tap never waits on it. Not React.lazy:
    a Suspense reveal is held about 300ms even when the module is already here. */
+/** "More about this session" goes to the session's landing page, the one meant to rank (2026-11-29). A plain map: the
+ *  page list (`lib/booking/service-pages.ts`) is too heavy for this client chunk; a test holds the two in step. */
+export const ABOUT: Record<string, string> = {
+  headshots: "/headshots",
+  graduation: "/graduation-photos",
+  "studio-digitals": "/model-digitals",
+  portraits: "/portraits",
+};
+const aboutHref = (slug: string) => ABOUT[slug] ?? `/book/${slug}`;
+
 type Flow = typeof import("@/components/booking/book").BookFlow;
 let Flow: Flow | undefined;
 let flow: Promise<unknown> | undefined;
@@ -147,7 +157,7 @@ export function BookOnline({
                 <button type="button" className="mt-link" onClick={onClose}>
                   Back
                 </button>
-                <Link className="mt-link" href={`/book/${r.slug}`}>
+                <Link className="mt-link" href={aboutHref(r.slug)}>
                   More about this session
                 </Link>
               </div>
