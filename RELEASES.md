@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.461
+
+The home page video preview no longer throws an error in Safari.
+
 ## v3.0.460
 
 A client gallery link now previews with the gallery's own cover photo. In the desk, a Pick sheet field sets each model's cover and next three photos, and which photos have 5 stars.
