@@ -341,6 +341,12 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
   .proof .proof-card input{padding:6px 0}
   .proof .pw-card{top:calc(50% + 24px)}
 }
+/* A phone on its side in Safari with the tab bar is 293px tall (MAC on #1691): the wall card ran 27px off the bottom, covering
+   the wordmark. There the note goes and the rows tighten; the delivery card keeps its count line. */
+@media (max-height:340px) and (orientation:landscape){
+  .proof .pw-card{row-gap:6px;padding:14px 24px}
+  .proof .pw-card .proof-mu{display:none}
+}
 /* Julian: "navbar background not needed" on the wall's sign-in: the wordmark sits straight on the wall. */
 .proof[data-wall="gate"] .proof-top{background:none;border-bottom-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
 /* Julian: "button needs to show but grayed out across": Open proofs is there with the card, dim until the name and email are good. */
