@@ -551,7 +551,7 @@ html[data-mt-intro] .mt-hero :is(.mt-scrim,h1,.mt-cap,.mt-ctas,figcaption),html[
 [data-mtscroll] .mt-next{display:none;margin:0}
 [data-mtscroll] .mt-book .mt-photo>.qp{object-fit:cover}
 /* laptops (800 to 1050 tall): the session links line fits the screen on arrival, as live did before it; 1080 and up, and phones, keep their spacing */
-@media (min-width:1024px) and (min-height:600px) and (max-height:1200px){
+@media (min-width:1024px) and (min-height:600px) and (max-height:1440px){
   [data-mtscroll] .mt-book .mt-br{padding:calc(8 * var(--u)) 0 calc(11 * var(--u))!important}
   [data-mtscroll] .mt-book .mt-bq-h{margin-bottom:calc(20 * var(--u))}
   [data-mtscroll] .mt-pages{margin-top:calc(14 * var(--u))}
