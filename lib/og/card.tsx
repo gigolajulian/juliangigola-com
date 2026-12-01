@@ -6,15 +6,14 @@ import framing from "@/lib/og/framing.json";
 import picks from "@/lib/og/picks.json";
 import type { Frame } from "@/lib/work/work-types";
 
-/* The share card (1200x630): the work on the right, the name on the left.
-   Two verticals when the opening frames are verticals, otherwise one
-   horizontal beside one vertical. Rendered at build time, so the fonts and
-   photographs are read from disk. */
+/* The share card (1200x630), "three frames" (Julian, 2026-12-01): the cover
+   in the middle third, where every square crop lands, a portrait either
+   side, and the JG monogram, the title and one line centred on a dark scrim
+   at the foot. A landscape cover runs alone, full bleed; no frames is type
+   only. Rendered at build time, so the fonts and photographs are read from disk. */
 
 export const CARD_SIZE = { width: 1200, height: 630 };
 export const CARD_TYPE = "image/jpeg";
-
-const ACCENT = "#50b7b7";
 /** The site wordmark: mixed case, set tight, as in the header. */
 const WORDMARK = "Julian Gigola";
 const portrait = (f: Frame) => f.height > f.width;
@@ -24,13 +23,16 @@ const portrait = (f: Frame) => f.height > f.width;
    size and alt, and sharp cannot load there: a top-level import took /book down. */
 const loadSharp = () => import("sharp").then((m) => m.default);
 
-/** The frames a card shows. The first of the pool is always one of them. */
-export const pickFrames = (pool: Frame[]): Frame[] => {
+/** The frames a card shows, cover first: a landscape cover alone, else the
+    cover and the next two portraits (from the first eight of the pool, then
+    `spare`). Fewer than two to go beside it: the cover alone. */
+export const pickFrames = (pool: Frame[], spare: Frame[] = []): Frame[] => {
   const [first, ...rest] = pool;
   if (!first) return [];
-  if (portrait(first) && rest[0] && portrait(rest[0])) return [first, rest[0]];
-  const mate = rest.slice(0, 5).find((f) => portrait(f) !== portrait(first));
-  return mate ? [first, mate] : [first];
+  if (!portrait(first)) return [first];
+  const seen = new Set([first.src]);
+  const sides = [...rest.slice(0, 8), ...spare].filter((f) => portrait(f) && !seen.has(f.src) && !!seen.add(f.src)).slice(0, 2);
+  return sides.length === 2 ? [first, ...sides] : [first];
 };
 
 /* Hand framing, from the Reframe page: where the middle of the slot falls on
@@ -142,132 +144,138 @@ export const framesOf = (srcs: string[]) =>
   );
 
 export type Card = {
+  /** Keys Julian's picks and framing with the title ("kicker|title"); not drawn. */
   kicker: string;
   title: string;
-  /** "by Julian Gigola" on a project; a short line elsewhere. */
+  /** The one line under the title. */
   byline?: string;
   frames: Frame[];
-  /** Keep the title on one line (the name is never split). */
-  oneLine?: boolean;
-  /** Show these frames as given, without picking a pair. */
+  /** Portraits to go beside the cover when the frames run short. */
+  spare?: Frame[];
+  /** Show these frames as given (cover first), without picking. */
   exact?: boolean;
   /** The client's mark (`clientMark`), set in place of the title. */
   mark?: string | null;
-  /** Width of the text panel; the home card gives its wordmark more room. */
-  panel?: number;
+  /** Only the scrim and lockup, as a transparent PNG, for a card composed later (a delivery's, `lib/proofs/delivery-card.ts`). */
+  overlay?: boolean;
 };
 
 /* Photos Julian picked on the Reframe page, by "kicker|title": cover first. */
 const PICKS = picks as Record<string, string[]>;
 
+/** The JG monogram (logo/kit/icon.svg) without its tile. */
+const MONOGRAM =
+  "M546 20Q403 20 278.0 -30.0Q153 -80 76.5 -187.0Q0 -294 0 -466V-472H404V-466Q404 -410 421.0 -371.5Q438 -333 470.0 -313.5Q502 -294 546 -294Q591 -294 622.5 -313.5Q654 -333 670.0 -372.0Q686 -411 686 -468V-1490H1084V-468Q1084 -323 1018.5 -213.0Q953 -103 832.0 -41.5Q711 20 546 20ZM1829.12 20Q1612.12 20 1447.62 -72.5Q1283.12 -165 1191.12 -336.0Q1099.12 -507 1099.12 -742Q1099.12 -988 1197.62 -1159.5Q1296.12 -1331 1461.12 -1420.5Q1626.12 -1510 1827.12 -1510Q1959.12 -1510 2072.62 -1472.5Q2186.12 -1435 2274.12 -1366.0Q2362.12 -1297 2415.62 -1203.5Q2469.12 -1110 2481.12 -998H2073.12Q2064.12 -1036 2043.62 -1066.0Q2023.12 -1096 1992.62 -1116.5Q1962.12 -1137 1922.62 -1147.5Q1883.12 -1158 1835.12 -1158Q1734.12 -1158 1662.12 -1109.5Q1590.12 -1061 1552.62 -969.0Q1515.12 -877 1515.12 -748Q1515.12 -617 1551.12 -524.0Q1587.12 -431 1657.62 -381.5Q1728.12 -332 1833.12 -332Q1925.12 -332 1986.62 -359.0Q2048.12 -386 2078.62 -435.5Q2109.12 -485 2109.12 -552L2179.12 -544H1839.12V-832H2499.12V-626Q2499.12 -422 2413.12 -277.5Q2327.12 -133 2175.62 -56.5Q2024.12 20 1829.12 20Z";
+
+/* Under the lockup, so the line holds 4.5:1 over a white seamless (the Photo Is Always Night rule). */
+const SCRIM = "linear-gradient(to bottom, rgba(10,10,9,0) 0%, rgba(10,10,9,0.55) 45%, rgba(10,10,9,0.92) 100%)";
+
+/* Slots, left to right: a side, the cover, a side (398 + 4 + 396 + 4 + 398). */
+const SLOTS = [398, 396, 398];
+const GAP = 4;
+const H = 630;
+
 export async function renderCard({
   kicker,
   title: raw,
-  byline = "by Julian Gigola",
+  byline = WORDMARK,
   frames: given,
-  oneLine,
+  spare = [],
   exact: givenExact,
   mark,
-  panel,
+  overlay,
 }: Card) {
   const picked = PICKS[`${kicker}|${raw}`];
   const frames = picked?.length ? await framesOf(picked) : given;
-  const exact = picked?.length ? true : givenExact;
+  // Three hand picks are the card as given; fewer keep their order and the page's own frames fill the sides.
+  const exact = (picked?.length ? true : givenExact) && frames.length >= 3;
   const isMark = raw === WORDMARK;
   const title = isMark ? raw : raw.toUpperCase();
-  const shown = (exact ? frames.slice(0, 2) : pickFrames(frames)).reverse(); // the cover (first frame) sits on the right
-  const PANEL = frames.length ? (panel ?? 400) : 1200,
-    GAP = 6,
-    W = 1200 - PANEL,
-    H = 630;
-  const two = shown.length === 2;
-  const widths = two
-    ? portrait(shown[0]) === portrait(shown[1])
-      ? [(W - GAP) / 2, (W - GAP) / 2]
-      : portrait(shown[0])
-        ? [Math.min(300, W / 2 - GAP), W - Math.min(300, W / 2 - GAP) - GAP]
-        : [W - Math.min(300, W / 2 - GAP) - GAP, Math.min(300, W / 2 - GAP)]
-    : [W];
+  const chosen = exact ? frames.slice(0, 3) : pickFrames(picked?.length ? [...frames, ...given] : frames, spare);
+  const three = chosen.length === 3;
+  const shown = three ? [chosen[1], chosen[0], chosen[2]] : chosen.slice(0, 1); // the cover in the middle
+  const widths = three ? SLOTS : [1200];
   const crops = await Promise.all(shown.map((f, i) => dataUri(`${kicker}|${raw}`, f.src, widths[i], H)));
-  const uris = crops.map((c) => c.uri);
   const [black, mono] = await Promise.all([font("InterTight-900.ttf"), font("IBMPlexMono-500.ttf")]);
-  const longest = oneLine ? title.length : Math.max(...title.split(/\s+/).map((w) => w.length));
-  const size = Math.max(
-    36,
-    Math.min(
-      isMark ? 120 : frames.length ? 80 : 100,
-      Math.floor(((PANEL - 80) * (frames.length ? 1 : 0.7)) / (longest * (isMark ? 0.46 : oneLine ? 0.68 : 0.7))),
-    ),
-  );
+  const has = overlay || shown.length > 0;
+  const ground = overlay ? "transparent" : "#0b0a09";
+  // One line, fitted to the square-safe middle (560px) or, type only, most of the card.
+  const room = has ? 560 : 1000;
+  const size = Math.max(40, Math.min(has ? 92 : 110, Math.floor(room / (title.length * (isMark ? 0.5 : 0.62)))));
 
   const res = new ImageResponse(
-    <div style={{ display: "flex", width: 1800, height: 945, background: "#0b0b0a" }}>
+    <div style={{ display: "flex", width: 1800, height: 945, background: ground }}>
       <div
         style={{
           display: "flex",
+          position: "relative",
           width: 1200,
           height: H,
-          background: "#0b0b0a",
+          background: ground,
           color: "#f2f1ee",
+          fontFamily: "Plex",
           transform: "scale(1.5)",
           transformOrigin: "top left",
         }}
       >
+        {crops.map((c, i) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={i}
+            src={c.uri}
+            alt=""
+            width={widths[i]}
+            height={H}
+            style={{ width: widths[i], height: H, objectFit: "cover", marginLeft: i ? GAP : 0 }}
+          />
+        ))}
+        {has ? (
+          <div style={{ display: "flex", position: "absolute", left: 0, right: 0, bottom: 0, height: 300, backgroundImage: SCRIM }} />
+        ) : null}
         <div
           style={{
             display: "flex",
             flexDirection: "column",
-            justifyContent: "space-between",
-            width: PANEL,
-            padding: "44px 40px",
-            fontFamily: "Plex",
+            alignItems: "center",
+            position: "absolute",
+            left: 0,
+            right: 0,
+            ...(has ? { bottom: 40 } : { top: 0, bottom: 0, justifyContent: "center" }),
           }}
         >
-          <div style={{ display: "flex", fontFamily: "Tight", fontSize: 26, letterSpacing: -1.2 }}>{mark ? WORDMARK : ""}</div>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ display: "flex", fontSize: 18, letterSpacing: 3, color: ACCENT, textTransform: "uppercase" }}>{kicker}</div>
+          <svg viewBox="0 -1530 2520 1570" width={48} height={30} style={{ marginBottom: 18 }}>
+            <path d={MONOGRAM} fill="#f2f1ee" />
+          </svg>
+          {mark ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={mark} alt="" style={{ maxWidth: 360, maxHeight: 110, objectFit: "contain" }} />
+          ) : (
             <div
               style={{
                 display: "flex",
                 fontFamily: "Tight",
                 fontSize: size,
-                lineHeight: 1.0,
-                letterSpacing: isMark ? -size * 0.05 : -1.5,
-                marginTop: 18,
-                whiteSpace: oneLine ? "nowrap" : "normal",
+                lineHeight: 0.92,
+                letterSpacing: -size * (isMark ? 0.05 : 0.03),
+                whiteSpace: "nowrap",
               }}
             >
               {title}
             </div>
-            <div style={{ display: "flex", flexDirection: "column", fontSize: 20, color: "#bdbbb5", marginTop: 8 }}>
-              {byline.split("\n").map((l) => (
-                <div key={l} style={{ display: "flex", whiteSpace: "nowrap" }}>
-                  {l}
-                </div>
-              ))}
-            </div>
+          )}
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              textAlign: "center",
+              maxWidth: 560,
+              marginTop: 14,
+              fontSize: 22,
+              color: "#bdbbb5",
+            }}
+          >
+            {byline}
           </div>
-          <div style={{ display: "flex", height: 56, alignItems: "flex-end" }}>
-            {mark ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={mark} alt="" style={{ maxWidth: 150, maxHeight: 56, objectFit: "contain", objectPosition: "left bottom" }} />
-            ) : isMark ? null : (
-              <div style={{ display: "flex", fontFamily: "Tight", fontSize: 26, letterSpacing: -1.2 }}>{WORDMARK}</div>
-            )}
-          </div>
-        </div>
-        <div style={{ display: frames.length ? "flex" : "none", width: W, height: H }}>
-          {uris.map((u, i) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              key={i}
-              src={u}
-              alt=""
-              width={widths[i]}
-              height={H}
-              style={{ width: widths[i], height: H, objectFit: "cover", marginLeft: i ? GAP : 0 }}
-            />
-          ))}
         </div>
       </div>
     </div>,
@@ -280,6 +288,7 @@ export async function renderCard({
       ],
     },
   );
+  if (overlay) return res;
   // JPEG, not the PNG satori makes: 2 MB a card across 130 projects filled the build output (Vercel failed) and is heavy for a share preview.
   const jpeg = await (
     await loadSharp()

@@ -1,0 +1,20 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "plex",
+        "createdAt": "2026-12-01T08:41:46.630Z",
+        "reason": "satori alias for IBM Plex Mono (lib/og-fonts), which DESIGN.md lists"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "tight",
+        "createdAt": "2026-12-01T08:41:46.766Z",
+        "reason": "satori alias for Inter Tight 900 (lib/og-fonts), which DESIGN.md lists"
+      }
+    ]
+  }
+}
