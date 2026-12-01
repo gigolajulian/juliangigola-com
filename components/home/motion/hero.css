@@ -15,6 +15,11 @@ html[data-mt-motion] .mt-hero .mt-col figcaption span { transition: opacity .15s
    A short landscape window takes its own height. */
 html[data-mt-motion]:not([data-mt-held]) .mt-hero .mt-name { position: sticky; top: 0; height: max(100svh, 600px); translate: 0 calc(100dvh - 100svh); transition: translate .32s cubic-bezier(.32, .72, 0, 1); }
 @media (max-height: 599px) { html[data-mt-motion]:not([data-mt-held]) .mt-hero .mt-name { height: 100svh; } }
+/* Trial, ?herofade=hold|ride (touch-parity.ts): Julian's iPhone recording still showed the glide jerking 2 to 10px a frame. Anything that follows the bar moves in Safari's steps.
+   hold: the block holds still on the small viewport, no glide (the buttons end about 40px above the lower edge once the bar is gone).
+   ride: not pinned; the block scrolls up with the photos and fades as it rises (hero.ts sink), so nothing follows the bar at all. */
+html[data-mt-motion][data-herofade]:not([data-mt-held]) .mt-hero .mt-name { translate: none; transition: none; }
+html[data-mt-motion][data-herofade="ride"]:not([data-mt-held]) .mt-hero .mt-name { position: absolute; }
 /* The idle wall's card turn (hero.ts sets html[data-mt-flip] and --mt-flip): the idle wall turns the card about its vertical axis, the old photo away and the new one in,
    once the new one has loaded. One from/to pair a face, so the move curve runs once and the card is fastest edge-on. The new photo keeps a single animation: its end clears the old one (hero.tsx). */
 html[data-mt-flip] .mt-hero .ph:has(> img.mt-dev[data-on]) { perspective: 1600px; overflow: visible; background: none; }

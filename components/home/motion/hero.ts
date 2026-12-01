@@ -61,7 +61,9 @@ function park(ctas: HTMLElement | null, on: boolean, why: "out" | "past" = "out"
    a soft start and then an even pace (t*t*(2-t)), not the s-curve whose middle ran at 1.5 times the scroll. */
 function sink(st: State, ctx: { vh: number; top: number }) {
   const gap = st.more ? st.more.getBoundingClientRect().top - ctx.vh : 0;
-  const t = clamp(1 - gap / Math.max(1, 0.75 * (gap - ctx.top)));
+  // trial ?herofade=ride: the block scrolls with the page, so it fades on its own rise, from a tenth of a screen to just past half
+  const ride = document.documentElement.getAttribute("data-herofade") === "ride";
+  const t = ride ? clamp((-ctx.top - 0.1 * ctx.vh) / (0.45 * ctx.vh)) : clamp(1 - gap / Math.max(1, 0.75 * (gap - ctx.top)));
   const e = Math.round(t * t * (2 - t) * 1000) / 1000;
   if (!st.name || e === st.exit) return;
   st.exit = e;
