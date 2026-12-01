@@ -759,6 +759,8 @@ html:root:root .v3 .mt-hero .mt-name .mt-name-in .mt-cap.mt-cap{font-family:var(
   :root:root:root[data-mtscroll] .mt-hero .mt-stage{height:auto}
   :root:root:root[data-mtscroll] .mt-hero .mt-name{position:relative;inset:auto;height:auto;padding:calc(84px + env(safe-area-inset-top,0px)) 12px 28px;pointer-events:auto}
   :root:root:root[data-mtscroll] .mt-hero .mt-scrim{display:none}
+  /* WebKit cut the g's tail and the caps' tops at the .86 line box inside the transformed stage (iPhone sim, #1714): room for the ink, taken back by the margin */
+  :root:root:root[data-mtscroll] .mt-hero .mt-name h1{padding-block:.14em;margin-block:-.14em}
   :root:root:root[data-mtscroll] .mt-hero .mt-name h1{position:static;font-size:calc((100vw - 24px) / 5.6);line-height:.9;color:var(--ink);text-shadow:none}
   :root:root:root[data-mtscroll] .mt-hero .mt-name .mt-cap{position:static;margin:14px 4px 18px;color:var(--ink);text-shadow:none}
   :root:root:root[data-mtscroll] .mt-hero .mt-ctas{position:static;display:grid;grid-template-columns:1fr 1fr;gap:8px}
