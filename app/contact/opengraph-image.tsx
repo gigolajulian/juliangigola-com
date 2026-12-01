@@ -10,7 +10,7 @@ export default function Image() {
   return renderCard({
     kicker: "Contact",
     title: "Inquire",
-    byline: "Campaigns, editorial,\ncover art",
+    byline: "Campaigns, editorial, cover art",
     frames: [...pool.slice(4), ...pool.slice(0, 4)],
   });
 }

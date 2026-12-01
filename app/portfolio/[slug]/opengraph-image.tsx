@@ -9,7 +9,7 @@ export const size = CARD_SIZE;
 export const contentType = CARD_TYPE;
 export const alt = "Julian Gigola";
 
-/* A project names the frame that sits beside its cover when the second in order is not the one. */
+/* A project names a frame to sit beside its cover when the next in order is not the one. */
 const SECOND: Record<string, string> = { ukiyosunknown: "/work/ukiyosunknown/03.jpg" };
 
 export function generateStaticParams() {
@@ -23,5 +23,6 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const file = key && (await readdir(join(process.cwd(), "assets/clients"))).find((f) => f.replace(/\.\w+$/, "") === key);
   const mark = file ? await clientMark(file) : null;
   const second = SECOND[p.slug] && p.images.find((f) => f.src === SECOND[p.slug]);
-  return renderCard({ kicker: discipline, title: p.name, frames: second ? [p.images[0], second] : p.images, exact: !!second, mark });
+  const frames = second ? [p.images[0], second, ...p.images.filter((f) => f !== p.images[0] && f !== second)] : p.images;
+  return renderCard({ kicker: discipline, title: p.name, byline: `${discipline} · Julian Gigola`, frames, mark });
 }

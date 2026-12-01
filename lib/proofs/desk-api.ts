@@ -41,6 +41,7 @@ import { isEmail, logged } from "@/lib/utils";
 import { forDesk, hashPass, listProofs, nextProofId, readProof, writeProof } from "@/lib/proofs/proof-store";
 import { deliveryUrl, proofMail, proofUrl, reminderMail, webImages } from "@/lib/proofs/proof-mail";
 import { MAX_FINAL, storeFinal } from "@/lib/proofs/delivery";
+import { deliveryCardKeys } from "@/lib/proofs/delivery-card";
 import { recheckTransfer } from "@/lib/proofs/submit";
 import { deliverFinals, dropKeys, relinkProof, sendProofs, sendReminder, type Refused } from "@/lib/proofs/actions";
 import { bodyOf, json } from "@/lib/http";
@@ -334,7 +335,7 @@ export async function dropFiles(g: Gated, { token, ids, final }: { token: string
   if (final) {
     // Lightroom's Delivery service: finals out of the gallery. The record stays; the proof side owns it.
     if (!ids?.length || ids.length > 1000 || !ids.every(isFrameId)) return json({ error: "Bad frame id." }, 400);
-    const keys = ids.flatMap((id) => finalKeys(token, id));
+    const keys = [...ids.flatMap((id) => finalKeys(token, id)), ...deliveryCardKeys(p, ids)];
     await dropKeys(g.r2, keys);
     const gone = new Set(ids);
     await writeProof(g.kv, g.s, { ...p, finals: (p.finals ?? []).filter((f) => !gone.has(f.id)) });

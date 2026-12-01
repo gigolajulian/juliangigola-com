@@ -28,7 +28,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   return renderCard({
     kicker: "Book a session",
     title: m?.name ?? (isSession(slug) ? SESSIONS[slug].name : slug[0].toUpperCase() + slug.slice(1)),
-    byline: "with Julian Gigola",
+    byline: "Book a session · Julian Gigola",
     frames: frames.length ? frames : FEATURED.map((p) => p.images[0]),
   });
 }
