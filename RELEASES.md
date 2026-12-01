@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.462
+
+On phones the name on the home page glides with the Safari bar instead of jumping. The delivery gallery shows the model buttons side by side on phones.
+
 ## v3.0.461
 
 The home page video preview no longer throws an error in Safari.
