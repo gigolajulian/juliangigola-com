@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.467
+
+On phones the splash pushes into the photo wall under the name and fades out.
+
 ## v3.0.466
 
 On iPhone the g in Gigola is no longer cut off in the home page name.
