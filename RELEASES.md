@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.466
+
+On iPhone the g in Gigola is no longer cut off in the home page name.
+
 ## v3.0.465
 
 On phones the name opens the home page as a masthead.
