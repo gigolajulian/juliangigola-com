@@ -1,10 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
+import { LogoBand } from "@/components/about/logo-band";
 import { Marks } from "@/components/site/duo";
 import { ABOUT_FACTS, ABOUT_SENTENCE } from "@/lib/home/data";
 
 /* The statement, straight after the hero: who I work for in one sentence, the facts, my portrait, and the clients
-   as one row of marks. Keeps the `#about` anchor the header and the /about redirect land on. */
+   as one drifting line of marks (About's band). Keeps the `#about` anchor the header and the /about redirect land on. */
 export function HomeAbout() {
   return (
     <section id="about" className="mt-about" aria-label="About" data-mt="about">
@@ -37,7 +38,9 @@ export function HomeAbout() {
             <br />
             published by
           </span>
-          <Marks />
+          <LogoBand>
+            <Marks />
+          </LogoBand>
         </div>
       </div>
     </section>
