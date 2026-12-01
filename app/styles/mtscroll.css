@@ -757,7 +757,7 @@ html:root:root .v3 .mt-hero .mt-name .mt-name-in .mt-cap.mt-cap{font-family:var(
    The name is one line, edge to edge: Inter Tight 900 at -.05em is 5.6em wide. */
 @media (max-width:599px){
   :root:root:root[data-mtscroll] .mt-hero .mt-stage{height:auto}
-  :root:root:root[data-mtscroll] .mt-hero .mt-name{position:relative;inset:auto;height:auto;padding:calc(64px + env(safe-area-inset-top,0px)) 12px 28px;pointer-events:auto}
+  :root:root:root[data-mtscroll] .mt-hero .mt-name{position:relative;inset:auto;height:auto;padding:calc(84px + env(safe-area-inset-top,0px)) 12px 28px;pointer-events:auto}
   :root:root:root[data-mtscroll] .mt-hero .mt-scrim{display:none}
   :root:root:root[data-mtscroll] .mt-hero .mt-name h1{position:static;font-size:calc((100vw - 24px) / 5.6);line-height:.9;color:var(--ink);text-shadow:none}
   :root:root:root[data-mtscroll] .mt-hero .mt-name .mt-cap{position:static;margin:14px 4px 18px;color:var(--ink);text-shadow:none}

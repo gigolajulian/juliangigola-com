@@ -62,7 +62,8 @@ function park(ctas: HTMLElement | null, on: boolean, why: "out" | "past" = "out"
 function sink(st: State, ctx: { vh: number; vw: number; top: number }) {
   // a phone's masthead scrolls away in the flow (mtscroll.css): no fade, it is out once the name has passed under the bar
   if (ctx.vw < 600 && st.name) {
-    const out = (st.texts[0]?.getBoundingClientRect().bottom ?? 0) <= 56;
+    const bar = document.querySelector(".site-hdr")?.getBoundingClientRect().bottom ?? 56;
+    const out = (st.texts[0]?.getBoundingClientRect().bottom ?? 0) <= bar;
     st.name.style.opacity = "";
     if (out === st.out) return;
     st.out = out;
