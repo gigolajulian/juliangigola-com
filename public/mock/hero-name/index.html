@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0a09">
+<title>Hero name: phone prototypes</title>
+<style>
+@font-face{font-family:"Inter Tight";src:url(InterTight-Variable.woff2) format("woff2");font-weight:500 900}
+@font-face{font-family:"IBM Plex Mono";src:url(IBMPlexMono-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"IBM Plex Mono";src:url(IBMPlexMono-500.woff2) format("woff2");font-weight:500}
+:root{--bg:#0b0a09;--ink:#f2f1ee;--mute:oklch(0.78 0.005 80);--line:oklch(1 0 0 / 20%);--pu:calc(100vw / 390)}
+*{box-sizing:border-box;margin:0}
+html{background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
+body{font:400 12px/1.4 "IBM Plex Mono",ui-monospace,monospace}
+a{color:inherit;text-decoration:none}
+
+/* header: in flow at the top, like the site's bar */
+.hdr{position:sticky;top:0;z-index:5;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:linear-gradient(var(--bg) 40%,transparent)}
+.wm{font:900 17px/1 "Inter Tight";letter-spacing:-.04em;opacity:0;transition:opacity .2s}
+html[data-nameout] .wm{opacity:1}
+.sw{display:flex;gap:10px;font:500 10px/1 "IBM Plex Mono";letter-spacing:.1em;text-transform:uppercase}
+.sw a{color:var(--mute);padding:8px 0}
+.sw a[aria-current]{color:var(--ink);border-bottom:1px solid var(--ink)}
+
+h1{font:900 min(68px,calc(65.5 * var(--pu)))/.9 "Inter Tight";letter-spacing:-.05em;white-space:nowrap}
+.cap{font:400 min(12px,calc(9.8 * var(--pu)))/1.35 "IBM Plex Mono";letter-spacing:.09em;text-transform:uppercase}
+.ctas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{display:flex;align-items:center;justify-content:center;height:40px;border:1px solid var(--line);font:500 10px/1 "IBM Plex Mono";letter-spacing:.12em;text-transform:uppercase;background:rgb(11 10 9 / 55%)}
+.btn.fill{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+/* the wall: two columns, the phone layout */
+.wall{display:grid;grid-template-columns:1fr 1fr;gap:28px 16px;padding:0 16px 40px}
+.wall figure:nth-child(even){margin-top:64px}
+.wall figure:nth-child(even) + figure{margin-top:-64px}
+.wall img{display:block;width:100%;aspect-ratio:171/214;object-fit:cover;background:#151413}
+.wall figcaption{padding-top:4px;font-size:11px;line-height:1.1;letter-spacing:.06em;text-transform:uppercase}
+.wall figcaption small{display:block;color:var(--mute);font-size:10px}
+.more{display:flex;justify-content:center;padding:24px 0 48px}
+.next{padding:40px 16px 60vh;border-top:1px solid var(--line)}
+.next p{font:800 26px/1.05 "Inter Tight";letter-spacing:-.03em;max-width:12em}
+
+/* ---- A · TOP: the name block lives at the top, under the bar. The top edge never moves when Safari's bar folds. ---- */
+[data-o="top"] .hero{position:relative}
+[data-o="top"] .name{position:sticky;top:48px;z-index:4;padding:4px 12px 40px;margin-top:-48px;padding-top:52px;background:linear-gradient(var(--bg) 0,rgb(11 10 9 / 92%) 55%,rgb(11 10 9 / 0%));pointer-events:none}
+[data-o="top"] .name .cap{margin:10px 4px 14px}
+[data-o="top"] .name .ctas{pointer-events:auto}
+[data-o="top"] .wall{padding-top:8px}
+
+/* ---- B · TITLE: one full photo is the first screen, the name sits on it, nothing pinned ---- */
+[data-o="title"] .lead{position:relative;height:100svh;min-height:560px;margin-top:-48px;overflow:hidden}
+[data-o="title"] .lead img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+[data-o="title"] .lead::after{content:"";position:absolute;inset:auto 0 0;height:55%;background:linear-gradient(transparent,rgb(11 10 9 / 85%))}
+[data-o="title"] .lead .in{position:absolute;z-index:1;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));padding:0 12px}
+[data-o="title"] .lead .cap{margin:10px 4px 16px}
+[data-o="title"] .wall{padding-top:36px}
+
+/* ---- C · MASTHEAD: the name opens the page on the dark ground, the wall starts right under it, nothing pinned ---- */
+[data-o="mast"] .mast{padding:24px 12px 28px}
+[data-o="mast"] .mast h1{font-size:calc(100vw * .195);line-height:.84;white-space:normal}
+[data-o="mast"] .mast .cap{margin:16px 4px 18px;color:var(--mute)}
+[data-o="mast"] .mast .cap b{color:var(--ink);font-weight:500}
+
+/* each layout only shows its own block */
+[data-o] .opt{display:none}
+[data-o="top"] .opt.top,[data-o="title"] .opt.title,[data-o="mast"] .opt.mast{display:block}
+
+.note{position:absolute;right:12px;top:58px;z-index:6;font:400 10px/1.4 "IBM Plex Mono";color:var(--mute);letter-spacing:.06em;text-transform:uppercase;text-align:right;pointer-events:none}
+</style>
+</head>
+<body>
+<header class="hdr">
+  <span class="wm">Julian Gigola</span>
+  <nav class="sw" aria-label="Prototype">
+    <a href="?o=top" data-k="top">A Top</a>
+    <a href="?o=title" data-k="title">B Title</a>
+    <a href="?o=mast" data-k="mast">C Masthead</a>
+  </nav>
+</header>
+
+<main class="hero">
+  <!-- A -->
+  <div class="opt top name">
+    <h1>Julian Gigola</h1>
+    <p class="cap">Photographer and creative director<br>San Francisco Bay Area</p>
+    <div class="ctas"><a class="btn fill" href="#">Inquire</a><a class="btn" href="#">Book a session</a></div>
+  </div>
+
+  <!-- B -->
+  <section class="opt title lead">
+    <img src="/work/aera-wraith/01.jpg" alt="">
+    <div class="in">
+      <h1>Julian Gigola</h1>
+      <p class="cap">Photographer and creative director<br>San Francisco Bay Area</p>
+      <div class="ctas"><a class="btn fill" href="#">Inquire</a><a class="btn" href="#">Book a session</a></div>
+    </div>
+  </section>
+
+  <!-- C -->
+  <section class="opt mast">
+    <h1>Julian<br>Gigola</h1>
+    <p class="cap"><b>Photographer and creative director</b><br>San Francisco Bay Area</p>
+    <div class="ctas"><a class="btn fill" href="#">Inquire</a><a class="btn" href="#">Book a session</a></div>
+  </section>
+
+  <div class="wall">
+    <figure><img src="/work/celestis/01.jpg" alt=""><figcaption>Celestis 03<small>Editorial</small></figcaption></figure>
+    <figure><img src="/work/aesc/01.jpg" alt=""><figcaption>Aesc 02<small>Editorial</small></figcaption></figure>
+    <figure><img src="/work/echo-void/01.jpg" alt=""><figcaption>Echo Void 05<small>Editorial</small></figcaption></figure>
+    <figure><img src="/work/nyx/01.jpg" alt=""><figcaption>Nyx 06<small>Editorial</small></figcaption></figure>
+    <figure><img src="/work/vendetta/01.jpg" alt=""><figcaption>Vendetta 12<small>Chroma</small></figcaption></figure>
+    <figure><img src="/work/stratus-lookbook-vol-1/01.jpg" alt=""><figcaption>Stratus Lookbook Vol. 1<small>Editorial</small></figcaption></figure>
+    <figure><img src="/work/mirage/01.jpg" alt=""><figcaption>Mirage 16<small>Chroma</small></figcaption></figure>
+    <figure><img src="/work/decoy/01.jpg" alt=""><figcaption>Decoy 04<small>Editorial</small></figcaption></figure>
+    <figure><img src="/work/astral-allure/02.jpg" alt=""><figcaption>Astral Allure 04<small>Editorial</small></figcaption></figure>
+    <figure><img src="/work/liminal/01.jpg" alt=""><figcaption>Liminal 01<small>Chroma</small></figcaption></figure>
+    <figure><img src="/work/celestial-duality/01.jpg" alt=""><figcaption>Celestial Duality<small>Editorial</small></figcaption></figure>
+    <figure><img src="/work/future-noir/01.jpg" alt=""><figcaption>Future Noir<small>Editorial</small></figcaption></figure>
+  </div>
+  <div class="more"><a class="btn" style="padding:0 28px" href="#">See the work</a></div>
+</main>
+<section class="next"><p>I help emerging labels, musicians and technology brands find the image.</p></section>
+
+<script>
+const k = new URLSearchParams(location.search).get("o");
+const o = ["top", "title", "mast"].includes(k) ? k : "top";
+document.documentElement.dataset.o = o;
+document.querySelector(`[data-k="${o}"]`).setAttribute("aria-current", "page");
+// the bar's wordmark comes in once the big name has left the screen (A: once the wall has passed under it)
+const big = document.querySelector(`.opt.${o} h1`);
+const out = () => {
+  const r = big.getBoundingClientRect();
+  const gone = o === "top" ? document.querySelector(".more").getBoundingClientRect().top < innerHeight * 0.5 : r.bottom < 48;
+  document.documentElement.toggleAttribute("data-nameout", gone);
+};
+addEventListener("scroll", out, { passive: true });
+out();
+</script>
+</body>
+</html>
