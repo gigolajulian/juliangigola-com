@@ -38,7 +38,7 @@ const DEEP_PUSH = 3350; // the full canvas holds about a second before the push
 const DEEP_LAND = 4850; // the push lands here (1500ms) and holds to the end
 // the push lands and stays, with no overshoot
 const DEPTHS = [0.5, 0.28, 0.62, 0.36, 0.56, 0.22, 0.44]; // per extra column: 0 the hero's plane, 1 the lens
-const PUSH_Y = 1150; // design px below the hero's top: the point of the wall the push goes into
+const PUSH_Y = 1150; // design px below the wall's top: the point of the wall the push goes into (the wall's top was the hero's until the phone masthead put the name above it)
 const WIDE = 3300; // px: from this window width the wall's six rows draw 80 extras, not 60
 
 /* Return visits: a browser that has seen the intro in the last 30 days gets it in 3.2s. The same
@@ -78,7 +78,7 @@ function onScreen(hero: HTMLElement, wall: HTMLElement) {
   const W = window.innerWidth;
   const H = window.innerHeight;
   const u = (wall.querySelector(".mt-col:not(.side) figure:not(.xr) .ph")?.getBoundingClientRect().width ?? 403) / 403;
-  const cy = hero.getBoundingClientRect().top + PUSH_Y * u; // build(): py, in screen space
+  const cy = wall.getBoundingClientRect().top + PUSH_Y * u; // build(): py, in screen space
   const hit = (r: DOMRect, l: number, t: number, rt: number, b: number) =>
     r.width > 0 && r.right > l && r.left < rt && r.bottom > t && r.top < b;
   const imgs = [...document.querySelectorAll<HTMLImageElement>("main img")].filter((i) => i.offsetParent !== null);
@@ -133,7 +133,7 @@ function canvasOf(hero: HTMLElement, wall: HTMLElement) {
 
   // the view: scale S0 around a point of the wall that sits at the screen centre
   const px = W / 2 - wr.left;
-  const py = hero.getBoundingClientRect().top - wr.top + PUSH_Y * u;
+  const py = PUSH_Y * u;
   const ty = H / 2 - (wr.top + py);
   const xmin = px - W / (2 * S0);
   const xmax = px + W / (2 * S0);
@@ -488,6 +488,9 @@ export function HomeIntro({ extras = [] }: { extras?: HomeFrame[] }) {
       fadeIn(".mt-hero .mt-cap, .mt-hero .mt-ctas, .site-hdr", land + 130, 600);
       fadeIn(".mt-hero figcaption", land - 100, 450);
       veil();
+      // the layers the splash made go out over 260ms before finish() removes them: on a phone the frames left over the masthead cut to black (iPhone sim, a915255)
+      // one end keyframe, so each fades from wherever its own animations left it
+      made.forEach((n) => play(n, [{ opacity: 0 }], { duration: 260, delay: END - 300, easing: OUT }));
 
       root.dataset.mtIntro = "2";
       const t0 = performance.now();
