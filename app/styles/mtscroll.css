@@ -195,7 +195,7 @@
 [data-mtscroll] .mt-st-logos .lg-row::-webkit-scrollbar{display:none}
 [data-mtscroll] .mt-st-logos .lg-row:focus-visible{-webkit-mask:none;mask:none;outline-offset:-1px}
 [data-mtscroll] .mt-st-logos .lg{display:flex;align-items:center;width:max-content;will-change:transform;backface-visibility:hidden}
-[data-mtscroll] .mt-st-logos .lg>a{padding-inline:calc(20 * var(--u))}
+[data-mtscroll] .mt-st-logos .lg>a{padding-inline:calc(44 * var(--u))}
 
 /* ── Footer (3.10) ── */
 [data-mtscroll] .mt-foot{--phr:var(--phrase)}
@@ -351,7 +351,7 @@
   @media (min-width:700px){[data-mtscroll] .mt-st-in{display:grid;grid-template-columns:7fr 5fr;gap:32px;align-items:end}[data-mtscroll] .mt-st-ph{margin-top:0;max-width:none}}
   [data-mtscroll] .mt-st-logos{flex-wrap:nowrap;justify-content:flex-start;gap:28px;margin:48px -16px 0;padding:28px 0 28px 16px}
   [data-mtscroll] .mt-st-logos .lg-row{-webkit-mask:linear-gradient(90deg,transparent,#000 12%);mask:linear-gradient(90deg,transparent,#000 12%)}
-  [data-mtscroll] .mt-st-logos .lg>a{padding-inline:14px}
+  [data-mtscroll] .mt-st-logos .lg>a{padding-inline:28px}
 
   /* Footer: link groups, the wall as one row under them, the phrase. */
   [data-mtscroll] .mt-foot .mt-stage{height:auto;overflow:visible;padding-top:40px;display:flex;flex-direction:column}
