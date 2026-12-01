@@ -347,20 +347,24 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
             </p>
             {/* A numbered model reads SUBJECT02 in the tiles' heavy face; a named model keeps its name. */}
             <h1>{/^\d+$/.test(modelLabel(one[0])) ? `SUBJECT${modelLabel(one[0])}` : modelLabel(one[0])}</h1>
+            {/* A phone: the two side by side, equal halves, the zip's size in the line under (Julian picked B, 2026-11-30) */}
             {phone ? (
-              <button type="button" className="proof-btn" onClick={() => toPhotos(one[0], one[1])}>
-                {photosLabel(one[0], one[1].length)}
+              <>
+                <div className="dlv-pair">
+                  <button type="button" className="proof-btn" onClick={() => toPhotos(one[0], one[1])}>
+                    {photosLabel(one[0], one[1].length)}
+                  </button>
+                  <button type="button" className="proof-btn ghost" onClick={() => zip(one[0], zipHref(one[0]))}>
+                    Full size zip
+                  </button>
+                </div>
+                <p className="proof-mu">{zipped === one[0] ? FILES_HINT : `Zip is ${sizeOf(one[1])}. ${BIG_HINT}`}</p>
+              </>
+            ) : (
+              <button type="button" className="proof-btn" data-done={done[one[0]] ? "" : undefined} onClick={() => zip(one[0], zipHref(one[0]))}>
+                {zipLabel(one[0], `Download zip · ${sizeOf(one[1])}`)}
               </button>
-            ) : null}
-            <button
-              type="button"
-              className={phone ? "proof-btn ghost" : "proof-btn"}
-              data-done={done[one[0]] && !phone ? "" : undefined}
-              onClick={() => zip(one[0], zipHref(one[0]))}
-            >
-              {phone ? `Full size zip · ${sizeOf(one[1])}` : zipLabel(one[0], `Download zip · ${sizeOf(one[1])}`)}
-            </button>
-            {phone ? <p className="proof-mu">{zipped === one[0] ? FILES_HINT : BIG_HINT}</p> : null}
+            )}
           </div>
         ) : (
           <div className="proof-intro dlv-intro">
