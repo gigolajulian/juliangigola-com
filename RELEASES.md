@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.465
+
+On phones the name opens the home page as a masthead.
+
 ## v3.0.464
 
 The cover-art link preview shows the full album title.
