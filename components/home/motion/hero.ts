@@ -59,7 +59,17 @@ function park(ctas: HTMLElement | null, on: boolean, why: "out" | "past" = "out"
 /* The name's way out, the same on every layout: the whole block fades as one piece, no lift, and is gone as See the work's top edge enters the window.
    It takes the last three quarters of the scroll up to that point,
    a soft start and then an even pace (t*t*(2-t)), not the s-curve whose middle ran at 1.5 times the scroll. */
-function sink(st: State, ctx: { vh: number; top: number }) {
+function sink(st: State, ctx: { vh: number; vw: number; top: number }) {
+  // a phone's masthead scrolls away in the flow (mtscroll.css): no fade, it is out once the name has passed under the bar
+  if (ctx.vw < 600 && st.name) {
+    const out = (st.texts[0]?.getBoundingClientRect().bottom ?? 0) <= 56;
+    st.name.style.opacity = "";
+    if (out === st.out) return;
+    st.out = out;
+    park(st.ctas, out);
+    document.documentElement.toggleAttribute("data-mt-nameout", out);
+    return;
+  }
   const gap = st.more ? st.more.getBoundingClientRect().top - ctx.vh : 0;
   const t = clamp(1 - gap / Math.max(1, 0.75 * (gap - ctx.top)));
   const e = Math.round(t * t * (2 - t) * 1000) / 1000;
@@ -375,6 +385,6 @@ function heroFrame(st: State, p: number, el: HTMLElement, ctx: Ctx) {
   sink(st, ctx);
   // phones and tablets too: captions would run through the name and tagline. Only while the name is on screen.
   const on = !st.out && el.getBoundingClientRect().bottom > 0; // read before tone, as before the split
-  toneCaptions(st);
+  if (mode !== "p") toneCaptions(st); // a phone's tagline is one ink on the page, nothing to tone
   clearance(st, on);
 }

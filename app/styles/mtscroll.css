@@ -752,3 +752,17 @@ html:root:root .v3 .mt-hero .mt-name .mt-name-in .mt-cap.mt-cap{font-family:var(
 /* the inquiry card's frame on a slow line, held near the card's own first height (home.tsx) */
 [data-mtscroll] .mt-inq-wait{width:min(640px,calc(100vw - 32px));min-height:min(520px,calc(100svh - 32px));padding:34px 36px 30px}
 @media (max-width:599px){[data-mtscroll] .mt-inq-wait{min-height:min(600px,calc(100svh - 32px));padding:28px 16px 16px}}
+/* Phone hero, masthead (Julian picked C, 2026-12-01): the name, the tagline and the buttons open the page on the ground, in the flow, and the wall starts under them.
+   Nothing is pinned to the lower edge any more: a block that followed Safari's bar moved in its steps and jittered on every first scroll (#1704 and the trials after it).
+   The name is one line, edge to edge: Inter Tight 900 at -.05em is 5.6em wide. */
+@media (max-width:599px){
+  :root:root:root[data-mtscroll] .mt-hero .mt-stage{height:auto}
+  :root:root:root[data-mtscroll] .mt-hero .mt-name{position:relative;inset:auto;height:auto;padding:calc(64px + env(safe-area-inset-top,0px)) 12px 28px;pointer-events:auto}
+  :root:root:root[data-mtscroll] .mt-hero .mt-scrim{display:none}
+  :root:root:root[data-mtscroll] .mt-hero .mt-name h1{position:static;font-size:calc((100vw - 24px) / 5.6);line-height:.9;color:var(--ink);text-shadow:none}
+  :root:root:root[data-mtscroll] .mt-hero .mt-name .mt-cap{position:static;margin:14px 4px 18px;color:var(--ink);text-shadow:none}
+  :root:root:root[data-mtscroll] .mt-hero .mt-ctas{position:static;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  :root:root:root[data-mtscroll] .mt-hero .mt-ctas .btn{box-shadow:none;min-height:48px}
+  /* the wall keeps its own frame: its first row sat 68 phone units down to clear the bar, the masthead clears it now */
+  :root:root:root[data-mtscroll] .mt-hero .mt-wall{position:relative;inset:auto;height:calc(1650 * var(--pu));margin-top:calc(-52 * var(--pu))}
+}
