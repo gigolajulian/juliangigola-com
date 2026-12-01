@@ -488,6 +488,9 @@ export function HomeIntro({ extras = [] }: { extras?: HomeFrame[] }) {
       fadeIn(".mt-hero .mt-cap, .mt-hero .mt-ctas, .site-hdr", land + 130, 600);
       fadeIn(".mt-hero figcaption", land - 100, 450);
       veil();
+      // the layers the splash made go out over 260ms before finish() removes them: on a phone the frames left over the masthead cut to black (iPhone sim, a915255)
+      // one end keyframe, so each fades from wherever its own animations left it
+      made.forEach((n) => play(n, [{ opacity: 0 }], { duration: 260, delay: END - 300, easing: OUT }));
 
       root.dataset.mtIntro = "2";
       const t0 = performance.now();
