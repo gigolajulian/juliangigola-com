@@ -8,10 +8,9 @@ export const alt = "Julian Gigola";
 export default function Image() {
   const frame = (src: string, width: number, height: number) => ({ src, width, height, alt: "", color: "#0b0b0a" });
   return renderCard({
-    exact: true,
     kicker: "Biography",
     title: "About",
-    byline: "Photographer and\ncreative director",
+    byline: "Photographer and creative director",
     frames: [frame("/about/julian-studio.jpg", 2048, 1365)],
   });
 }

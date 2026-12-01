@@ -9,11 +9,9 @@ export default function Image() {
   const pool = FEATURED.map((p) => p.images[0]);
   return renderCard({
     kicker: "Portfolio",
-    title: "Julian Gigola",
-    byline: "Selected work",
-    oneLine: true,
-    panel: 620,
-    exact: true,
+    title: "Portfolio",
+    byline: "Selected work · Julian Gigola",
     frames: [pool[3]],
+    spare: pool,
   });
 }
