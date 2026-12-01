@@ -59,6 +59,7 @@ function park(ctas: HTMLElement | null, on: boolean, why: "out" | "past" = "out"
 /* The name's way out, the same on every layout: the whole block fades as one piece, no lift, and is gone as See the work's top edge enters the window.
    It takes the last three quarters of the scroll up to that point,
    a soft start and then an even pace (t*t*(2-t)), not the s-curve whose middle ran at 1.5 times the scroll. */
+const RIDE_CSS = typeof CSS !== "undefined" && CSS.supports("animation-timeline: scroll()");
 function sink(st: State, ctx: { vh: number; top: number }) {
   const gap = st.more ? st.more.getBoundingClientRect().top - ctx.vh : 0;
   // trial ?herofade=ride: the block scrolls with the page, so it fades on its own rise, from a tenth of a screen to just past half
@@ -68,7 +69,8 @@ function sink(st: State, ctx: { vh: number; top: number }) {
   if (!st.name || e === st.exit) return;
   st.exit = e;
   st.out = e >= 1;
-  st.name.style.opacity = e ? String(1 - e) : "";
+  // ride with a scroll timeline: CSS fades it (hero.css), the script only parks the buttons
+  st.name.style.opacity = e && !(ride && RIDE_CSS) ? String(1 - e) : "";
   park(st.ctas, st.out);
   // the bar's wordmark comes in as the big name is out, and goes as it comes back (mtscroll.css)
   document.documentElement.toggleAttribute("data-mt-nameout", st.out);
