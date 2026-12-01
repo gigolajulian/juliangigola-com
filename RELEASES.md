@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.464
+
+The cover-art link preview shows the full album title.
+
 ## v3.0.463
 
 Link previews now show three frames on every page, with six new cards. The Paradox delivery link gets its own card.
