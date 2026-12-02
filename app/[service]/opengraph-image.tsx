@@ -16,7 +16,7 @@ export default async function Image({ params }: { params: Promise<{ service: str
   return renderCard({
     kicker: "Book a session",
     title: page.name,
-    byline: page.rate,
+    byline: "Book a session · Julian Gigola", // no price: a cached preview outlives a price change
     frames: frames.length ? frames : FEATURED.map((p) => p.images[0]),
   });
 }

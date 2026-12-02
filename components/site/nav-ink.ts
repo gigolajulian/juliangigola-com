@@ -490,8 +490,11 @@ function markNameGone(b: Bar) {
   const nr = nm?.getBoundingClientRect();
   const blk = nm?.closest<HTMLElement>("[data-mt-name]");
   const br = blk?.getBoundingClientRect() ?? nr;
-  const shows =
-    !!br && br.bottom > -80 && br.top < innerHeight && blk?.style.visibility !== "hidden" && parseFloat(blk?.style.opacity || "1") > 0.02;
+  // a phone's masthead (mtscroll.css) scrolls in the flow: hero.ts marks the name out once it has passed under the bar, and the buttons below it don't hold the wordmark back
+  const phone = innerWidth < 600 && !!blk;
+  const shows = phone
+    ? !document.documentElement.hasAttribute("data-mt-nameout")
+    : !!br && br.bottom > -80 && br.top < innerHeight && blk?.style.visibility !== "hidden" && parseFloat(blk?.style.opacity || "1") > 0.02;
   b.root.toggleAttribute("data-navnamegone", !shows);
 }
 

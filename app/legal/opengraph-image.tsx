@@ -9,7 +9,6 @@ export default function Image() {
     kicker: "Legal",
     title: "Terms and privacy",
     byline: "The site, the photographs and your data",
-    oneLine: true,
     frames: [],
   });
 }

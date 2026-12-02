@@ -26,6 +26,7 @@ export function LogoBand({ children }: { children: React.ReactNode }) {
         for (const c of set) {
           const k = c.cloneNode(true) as Element;
           k.setAttribute("aria-hidden", "true");
+          k.setAttribute("inert", ""); // copies of links stay out of the tab order
           copies.push(track.appendChild(k));
         }
       }

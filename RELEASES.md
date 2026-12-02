@@ -6,6 +6,34 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.468
+
+On phones, scrolling from the home page hero to About is a plain scroll; the photo wall no longer runs ahead and snaps back. Also shipped in v3.0.467: the client logos on the home page drift as one line, like the About page.
+
+## v3.0.467
+
+On phones the splash pushes into the photo wall under the name and fades out.
+
+## v3.0.466
+
+On iPhone the g in Gigola is no longer cut off in the home page name.
+
+## v3.0.465
+
+On phones the name opens the home page as a masthead.
+
+## v3.0.464
+
+The cover-art link preview shows the full album title.
+
+## v3.0.463
+
+Link previews now show three frames on every page, with six new cards. The Paradox delivery link gets its own card.
+
+## v3.0.462
+
+On phones the name on the home page glides with the Safari bar instead of jumping. The delivery gallery shows the model buttons side by side on phones.
+
 ## v3.0.461
 
 The home page video preview no longer throws an error in Safari.

@@ -6,6 +6,7 @@ import { deliveryIn } from "@/lib/proofs/delivery-serve";
 import { PassGate, Shut } from "@/components/proofs/pass-gate";
 import { deliveryView, THUMB_W } from "@/lib/proofs/proof-model";
 import { DeliveryGallery } from "@/components/proofs/delivery";
+import { DCARD, deliveryCardOf } from "@/lib/proofs/delivery-card";
 
 /* ── /delivery/<id>: a client's finished photos ──────────────────
  * Unlisted like /proof: noindex, no sitemap. The link preview is the
@@ -34,9 +35,12 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const g = await gallery(id);
   const v = "shut" in g ? null : deliveryView(g.p);
   const f = v?.finals.find((x) => x.id === v.cover);
-  if (!f) return base;
+  if (!f || "shut" in g) return base;
   const w = Math.min(THUMB_W, f.w);
-  const image = { url: `/delivery/${id}/f/${f.id}?w=${THUMB_W}`, width: w, height: Math.round((f.h * w) / f.w), alt: "" };
+  // Julian's three-frame card where the gallery has one (`DELIVERY_CARDS`), else the cover.
+  const image = deliveryCardOf(g.p)
+    ? { url: `/delivery/${id}/card`, width: DCARD.w, height: DCARD.h, alt: "" }
+    : { url: `/delivery/${id}/f/${f.id}?w=${THUMB_W}`, width: w, height: Math.round((f.h * w) / f.w), alt: "" };
   return {
     ...base,
     openGraph: { title: "Your photos", description: "Photos from Julian Gigola.", images: [image] },

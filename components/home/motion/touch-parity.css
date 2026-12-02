@@ -23,3 +23,9 @@ html[data-mt-motion][data-tp]:not([data-mt-held]) .mt-motion { position: relativ
   html[data-mt-motion][data-tp] .mt-hero a.fig .ph { transition: scale .16s cubic-bezier(.23, 1, .32, 1); }
   html[data-mt-motion][data-tp] .mt-hero a.fig:active .ph { scale: .97; }
 }
+
+/* Phones: the hero hands over to About in plain scroll. The sink above and flow.css's slower wall are written by script from --out every frame, and on an iPhone
+   the script trails the compositor's scroll: the wall ran ahead, then snapped back, as About came over it (Julian's recording, v3.0.465). The masthead already scrolls plain (#1714). */
+@media (max-width: 599px) {
+  html[data-mt-motion][data-tp]:not([data-mt-held]) .mt-hero :is(.mt-stage, .mt-wall, .mt-more) { transform: none; opacity: 1; }
+}

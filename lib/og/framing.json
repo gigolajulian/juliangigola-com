@@ -84,7 +84,7 @@
   "y": 0.4808,
   "z": 1.04
  },
- "Portfolio|Julian Gigola|/work/azure-bloom/08.jpg": {
+ "Portfolio|Portfolio|/work/azure-bloom/08.jpg": {
   "x": 0.5,
   "y": 0.4659,
   "z": 1
@@ -137,6 +137,11 @@
  "Brand Campaigns|WIRED MAGAZINE|/work/wired-magazine/05.jpg": {
   "x": 0.4982,
   "y": 0.5,
+  "z": 1
+ },
+ "Guide|Cover art|/covers/est-modvs-in-rebvs-a.jpg": {
+  "x": 0.5,
+  "y": 0.2625,
   "z": 1
  }
 }

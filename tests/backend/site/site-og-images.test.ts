@@ -10,13 +10,38 @@ import * as portfolio from "@/app/portfolio/(index)/opengraph-image";
 import * as video from "@/app/portfolio/(index)/video/opengraph-image";
 import * as project from "@/app/portfolio/[slug]/opengraph-image";
 import * as service from "@/app/[service]/opengraph-image";
+import * as bts from "@/app/bts/opengraph-image";
+import * as campus from "@/app/graduation-photos/[campus]/opengraph-image";
+import * as headshots from "@/app/headshots/[kind]/opengraph-image";
+import * as coverArt from "@/app/music-photography/cover-art/opengraph-image";
+import * as sanFrancisco from "@/app/san-francisco-photographer/opengraph-image";
+import * as sanJose from "@/app/san-jose-photographer/opengraph-image";
 import { LINKABLE } from "@/lib/work/work";
 import { BOOKING_PAGES } from "@/lib/booking/service-pages";
 import { SESSIONS } from "@/lib/booking/catalog";
+import { CAMPUS_GUIDES } from "@/lib/graduation/campus-guides";
 
 /* Every share card is the same 1200x630 JPEG with the site's name as its
    alt; the dynamic ones are drawn for each address the page prerenders. */
-const CARDS = { home, about, book, bookSlug, contact, contactForm, legal, portfolio, video, project, service };
+const CARDS = {
+  home,
+  about,
+  book,
+  bookSlug,
+  contact,
+  contactForm,
+  legal,
+  portfolio,
+  video,
+  project,
+  service,
+  bts,
+  campus,
+  headshots,
+  coverArt,
+  sanFrancisco,
+  sanJose,
+};
 
 describe("opengraph images", () => {
   it.each(Object.entries(CARDS))("%s is a 1200x630 JPEG named for the site", (_, card) => {
@@ -30,5 +55,6 @@ describe("opengraph images", () => {
     expect(project.generateStaticParams()).toEqual(LINKABLE.map((p) => ({ slug: p.slug })));
     expect(service.generateStaticParams()).toEqual(BOOKING_PAGES.map((p) => ({ service: p.slug })));
     expect(bookSlug.generateStaticParams()).toEqual(Object.keys(SESSIONS).map((slug) => ({ slug })));
+    expect(campus.generateStaticParams()).toEqual(CAMPUS_GUIDES.map((c) => ({ campus: c.slug })));
   });
 });
