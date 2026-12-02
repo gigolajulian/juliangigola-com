@@ -7,4 +7,6 @@ description = "made-up keys in tests"
 paths = [
   # scrub() is tested on key-shaped fakes; none was ever a real key.
   '''^tests/lib/scrub\.test\.ts$''',
+  # bedrock's proof records: sha256 content hashes of test files, keyed by path, which read as generic API keys.
+  '''^\.bedrock/proofs\.json$''',
 ]

@@ -1,0 +1,17 @@
+# gitleaks findings checked by hand on 2026-12-02 and found to be made-up values, one per line (commit:file:rule:line).
+# Test fixtures (gallery and proof tokens such as "AbCdEfGh12345678"; the date-style ids answer the same 404 shell as a random id).
+1090fae3fced86eda9be3734d9093a2baa9a728d:tests/backend/proof-frame-routes.test.ts:generic-api-key:19
+13880261811c759de02bee226a732f4eb15e0689:tests/backend/proof-delete.test.ts:generic-api-key:11
+1fea0256815c5a4609c9dd2e6b3d6a7c0359c604:tests/lib/proofs/gallery-gate.test.ts:generic-api-key:7
+25bcf1007183b08ae290c853cfc5be94bf2fc2bb:tests/backend/delivery.test.ts:generic-api-key:25
+63f4d4f3617b2799f9f120bc9515758344f55499:tests/backend/final-republish.test.ts:generic-api-key:10
+7aacb75500033b26010c83cb8d2c7243eee5826a:tests/backend/proof-outage.test.ts:generic-api-key:13
+7d3630d24ebcaf472381075209c7179dc18bbc46:tests/backend/gallery-notify.test.ts:generic-api-key:17
+986686e082baf493aa8e48e915e7364d5ac04ecd:tests/backend/proofs/proof-post-split.test.ts:generic-api-key:16
+a176e4e62450ebc2ed089d3a5a15b3bd2d088aca:tests/backend/api-proof-token.test.ts:generic-api-key:14
+a3f85317168d050daa12d003096fe5a726d2367d:lightroom/Shoot.test.lua:generic-api-key:27
+af862621f2bed78a9f2110838e26d4ebc1e58616:tests/backend/gallery-gate.test.ts:generic-api-key:6
+cbd06b39670b894e6590efed34147a5e21869b1b:tests/backend/proofs/gallery-notify.test.ts:generic-api-key:105
+f8bc293f55604e022a2d9e7dbb7de6ed8a6fea25:tests/backend/proof-token.test.ts:generic-api-key:14
+# A localhost dev script's session token in an old layout (removed since; localhost only, never a service key).
+4da6739b7cfef86630bfaed849d5172c033d91c0:app/layout.tsx:generic-api-key:262
