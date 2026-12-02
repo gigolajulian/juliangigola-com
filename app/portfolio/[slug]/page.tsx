@@ -36,7 +36,7 @@ export function generateStaticParams() {
 export async function generateMetadata(props: PageProps<"/portfolio/[slug]">): Promise<Metadata> {
   const { slug } = await props.params;
   const project = getProject(slug);
-  if (!project) return {};
+  if (!project) return { title: "Frame not found", robots: { index: false, follow: true } }; // see app/[service]/page.tsx
 
   /* A bookable session's gallery (Headshots, Graduation, Weddings) keeps the
      title `lib/og/seo.ts` gives it for the search; its share card is unified. */

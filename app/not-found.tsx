@@ -111,10 +111,6 @@ export default function NotFound() {
 
           <div className="rise foot-line lbl mute" style={{ ["--reveal-delay" as string]: "240ms" }}>
             <span>&copy; {new Date().getFullYear()} Julian Gigola</span>
-            <span className="inline-flex items-center gap-2">
-              <span aria-hidden className="nf-dot" />
-              <span data-focus-readout>Focus</span>
-            </span>
             <span>San Francisco Bay Area</span>
           </div>
         </section>
