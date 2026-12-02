@@ -1,8 +1,8 @@
 diff --git a/components/site/chrome.tsx b/components/site/chrome.tsx
-index 8f030275..7b00e196 100644
+index 698e31d2..fccaeffd 100644
 --- a/components/site/chrome.tsx
 +++ b/components/site/chrome.tsx
-@@ -100,7 +100,9 @@ export const NAV = [
+@@ -141,7 +141,9 @@ export const NAV = [
  const current = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
  
  /** Client proof galleries carry their own bar (`components/proofs/gallery.tsx`). */

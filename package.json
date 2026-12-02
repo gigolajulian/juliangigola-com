@@ -61,6 +61,8 @@
   "overrides": {
     "@ts-morph/common": {
       "minimatch": "^11.0.1"
-    }
+    },
+    "ws": "^8.23.0",
+    "terser": "^5.51.3"
   }
 }

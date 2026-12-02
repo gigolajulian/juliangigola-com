@@ -90,6 +90,8 @@ export type Store = {
 
 // Stripe caps a metadata value at 500 characters.
 const cap = (s: unknown, n = 500) => (typeof s === "string" ? s.trim().slice(0, n) : "");
+/** One line, control characters out: a name or phone goes into mail headers (to-name, alert subject), so a typed newline must not. */
+const line = (s: unknown, n: number) => cap(typeof s === "string" ? s.replace(/[\x00-\x1f\x7f]+/g, " ") : s, n);
 
 /** The visitor's booking, checked, or the reason it is not one. `call`: a free call (`app/api/book`), not a paid session. */
 export type Parsed = { ok: true; booking: Booking & { via?: CallVia } } | { ok: false; reason: string };
@@ -106,7 +108,7 @@ export function parseBooking(raw: unknown, call = false): Parsed {
   } catch {
     return { ok: false, reason: "Unknown time zone." };
   }
-  const name = cap(b.name, 120);
+  const name = line(b.name, 120);
   const email = cap(b.email, 200);
   if (!name) return { ok: false, reason: "Add your name." };
   if (!looksLikeEmail(email)) return { ok: false, reason: "That email does not look right." };
@@ -116,7 +118,7 @@ export function parseBooking(raw: unknown, call = false): Parsed {
     timeZone,
     name,
     email,
-    phone: cap(b.phone, 20) || undefined,
+    phone: line(b.phone, 20) || undefined,
     where: cap(b.where) || undefined,
     notes: cap(b.notes) || undefined,
   };

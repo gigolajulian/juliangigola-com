@@ -1,8 +1,8 @@
 diff --git a/app/styles/v4pages.css b/app/styles/v4pages.css
-index 867fd0bd..40cf417a 100644
+index c380903e..7220de6d 100644
 --- a/app/styles/v4pages.css
 +++ b/app/styles/v4pages.css
-@@ -239,7 +239,7 @@ html:root .cv4a .cv4b{display:flex;flex-wrap:wrap;gap:12px}
+@@ -237,7 +237,7 @@ html:root .cv4a .cv4b{display:flex;flex-wrap:wrap;gap:12px}
     `data-v4d` (components/portfolio/drift.tsx): only tiles near the screen move, since each moving
     tile is its own compositor layer. ── */
  @supports (animation-timeline: view()) {
