@@ -60,19 +60,36 @@ export function useTurnstile() {
     if (on) void load();
   }, [on]);
 
-  /** The panel's box over the button: as wide as the form allows (420 at most), its right and bottom edges on the button's. */
-  const measure = React.useCallback(() => {
-    const b = button.current?.getBoundingClientRect();
+  /** The panel's box: it takes the place of the button's row (Back and Send) and grows down from that row's top edge,
+   *  never up over the fields. `open`: about to show, so a panel that would run off the bottom first scrolls the page up. */
+  const measure = React.useCallback((open = false) => {
+    let b = button.current?.getBoundingClientRect();
     if (!b) return;
-    const width = Math.min(420, innerWidth - 32);
-    // from the button's left edge where it fits, else from its right edge, never off screen
-    const left = b.left + width <= innerWidth - 16 ? b.left : Math.max(16, b.right - width);
     const h = panel.current?.offsetHeight ?? 220;
-    const top = b.bottom - h;
+    const over = b.top + h - (innerHeight - 16);
+    if (open && over > 0) {
+      scrollBy({ top: over, behavior: "instant" });
+      b = button.current!.getBoundingClientRect();
+    }
+    const width = Math.min(420, innerWidth - 32);
+    // from the row's left edge where it fits, else from the button's right edge, never off screen
+    const row = button.current!.parentElement?.getBoundingClientRect().left ?? b.left;
+    const left = row + width <= innerWidth - 16 ? Math.max(16, row) : Math.max(16, b.right - width);
+    // the page cannot scroll far enough (a short page, a phone's sticky bar): it rises to stay on screen, and then to the
+    // top of the field it would land in, so no field is cut in half
+    let top = Math.min(b.top, innerHeight - 16 - h);
+    const form = button.current!.closest("form");
+    if (top < b.top && form)
+      for (const l of form.querySelectorAll("label, fieldset")) {
+        // a field is its label's wrapper (label and input together) where it has one
+        const r = (l.parentElement && l.parentElement !== form ? l.parentElement : l).getBoundingClientRect();
+        if (r.top < top && r.bottom > top) top = r.top;
+      }
+    const t = b.top - top;
     const l = b.left - left;
     // it starts as the button: the button's own fill, then turns to the panel's ground as it opens
     const fill = getComputedStyle(button.current!).backgroundColor;
-    setShape({ left, top, width, fill, from: `inset(${h - b.height}px ${width - l - b.width}px 0px ${l}px)` });
+    setShape({ left, top, width, fill, from: `inset(${t}px ${width - l - b.width}px ${h - t - b.height}px ${l}px)` });
   }, []);
 
   const finish = React.useCallback((c: Check) => {
@@ -118,7 +135,7 @@ export function useTurnstile() {
           // Cloudflare wants a tap: the button opens into the panel.
           "before-interactive-callback": () => {
             asked.current = true;
-            measure();
+            measure(true);
             requestAnimationFrame(() => setPhase("open"));
           },
         };
