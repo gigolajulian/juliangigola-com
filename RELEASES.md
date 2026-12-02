@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.468
+
+On phones, scrolling from the home page hero to About is a plain scroll; the photo wall no longer runs ahead and snaps back. Also shipped in v3.0.467: the client logos on the home page drift as one line, like the About page.
+
 ## v3.0.467
 
 On phones the splash pushes into the photo wall under the name and fades out.
