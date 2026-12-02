@@ -1,4 +1,9 @@
 {
+ "INP-1": {
+  "file": "lib/booking/engine.ts",
+  "find": "  const name = line(b.name, 120);",
+  "replace": "  const name = cap(b.name, 120);"
+ },
  "WEB-10": {
   "file": "lib/booking/deposit.ts",
   "find": "Math.abs(now / 1000 - +t) > TOLERANCE_S) return false;",

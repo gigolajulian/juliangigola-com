@@ -1,8 +1,8 @@
 diff --git a/lib/booking/engine.ts b/lib/booking/engine.ts
-index 5a8bbb16..050e8e12 100644
+index 08c7b1a3..69f7d21c 100644
 --- a/lib/booking/engine.ts
 +++ b/lib/booking/engine.ts
-@@ -189,7 +189,7 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
+@@ -191,7 +191,7 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
    if (!rule) return { ok: false, reason: "unknown" };
    // A deposit books once, however often Stripe delivers it.
    if (b.intent) {
@@ -12,7 +12,7 @@ index 5a8bbb16..050e8e12 100644
      if (r) return { ok: true, record: r };
    }
 diff --git a/lib/leads/enquiry-action.ts b/lib/leads/enquiry-action.ts
-index 6c56f865..e6e83227 100644
+index 429e42f5..ac4af518 100644
 --- a/lib/leads/enquiry-action.ts
 +++ b/lib/leads/enquiry-action.ts
 @@ -176,7 +176,7 @@ function mailtoFor(type: string, values: Values): string {
