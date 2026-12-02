@@ -146,6 +146,29 @@ export const MOTION_SEO = {
     "Music videos and brand films directed and shot by Julian Gigola across the Bay Area, from San Francisco and Oakland to San Jose.",
 };
 
+/* ── a project, at /portfolio/<slug> ─────────────────────────────
+ * "WIRED MAGAZINE | Julian Gigola" said nothing anybody types, and the
+ * search results showed it with no clicks (Search Console, 2026-12-02). The
+ * project keeps its own name, as styled, and gains what kind of work it is.
+ * ─────────────────────────────────────────────────────────────── */
+
+/** What a project in each discipline is, in the words a search uses. */
+const PROJECT_KIND: Record<string, string> = {
+  Editorial: "Fashion Editorial",
+  "Brand Campaigns": "Brand Campaign",
+  Portraits: "Portrait Series",
+  Chroma: "Color Portrait Series",
+  "Studio Digitals": "Model Digitals",
+  "Artist Presskit": "Artist Press Photos",
+};
+
+export const projectTitle = (name: string, discipline: string) =>
+  name.toLowerCase() === discipline.toLowerCase() ? name : `${name}, ${PROJECT_KIND[discipline] ?? discipline}`;
+
+const WHO = "Photographer and creative director in the San Francisco Bay Area.";
+/** The credits line, then who made it while there is room for it under ~160. */
+export const projectDescription = (facts: string) => (facts.length + WHO.length < 160 ? `${facts} ${WHO}` : facts);
+
 /* ── the sessions, at /portfolio/<slug> ───────────────────────────
  * Headshots, Graduation and Weddings are each one gallery under the
  * session's own slug. All three are booked at their own pages now

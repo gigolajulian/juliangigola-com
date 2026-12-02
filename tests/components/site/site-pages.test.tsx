@@ -56,7 +56,7 @@ const og = (title: string) => ({ openGraph: { title: `${title} | Julian Gigola` 
 
 describe("static page metadata", () => {
   it.each([
-    ["about", about.metadata, "About", "/about", "About"],
+    ["about", about.metadata, { absolute: "About Julian Gigola | Photographer, SF Bay Area" }, "/about", "About"],
     ["bts", bts.metadata, "Behind the scenes", "/bts", null],
     ["contact", contact.metadata, "Inquire", "/contact", "Inquire"],
     ["contact/form", commission.metadata, "Commissions", "/contact/form", "Commissions"],
@@ -64,7 +64,7 @@ describe("static page metadata", () => {
     ["portfolio", portfolio.metadata, "Photography Portfolio, San Francisco Bay Area", "/portfolio", "Portfolio"],
     ["video", video.metadata, MOTION_SEO.title, "/portfolio/video", "Video"],
   ])("%s claims its title, canonical and share text", (_, m, title, canonical, share) => {
-    expect(m.title).toBe(title);
+    expect(m.title).toEqual(title);
     expect(m.description).toBeTruthy();
     expect(m.alternates?.canonical).toBe(canonical);
     if (share) expect(m).toMatchObject(og(share));
