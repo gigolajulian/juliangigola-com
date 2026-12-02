@@ -22,7 +22,7 @@ describe("/portfolio/[slug]", () => {
     expect(project.generateStaticParams()).toEqual(LINKABLE.map((p) => ({ slug: p.slug })));
   });
 
-  it("claims its own canonical, noindexes an unlisted one, and is empty for an unknown slug", async () => {
+  it("claims its own canonical, noindexes an unlisted one, and titles an unknown slug as the 404", async () => {
     for (const p of LINKABLE) {
       const m = await project.generateMetadata(params({ slug: p.slug }));
       expect(m.alternates?.canonical).toBe(p.slug === "weddings" ? "/weddings" : `/portfolio/${p.slug}`);
@@ -30,7 +30,7 @@ describe("/portfolio/[slug]", () => {
       if (UNLISTED.has(p.slug)) expect(m.robots).toEqual({ index: false, follow: true });
       else expect(m.robots).toBeUndefined();
     }
-    expect(await project.generateMetadata(params({ slug: "no-such-project" }))).toEqual({});
+    expect(await project.generateMetadata(params({ slug: "no-such-project" }))).toEqual({ title: "Frame not found", robots: { index: false, follow: true } });
   });
 });
 
@@ -41,7 +41,7 @@ describe("/[service]", () => {
       const m = await service.generateMetadata(params({ service: p.slug }));
       expect(m).toMatchObject({ title: p.title, description: p.description, alternates: { canonical: `/${p.slug}` } });
     }
-    expect(await service.generateMetadata(params({ service: "nope" }))).toEqual({});
+    expect(await service.generateMetadata(params({ service: "nope" }))).toEqual({ title: "Frame not found", robots: { index: false, follow: true } });
   });
 });
 
@@ -85,6 +85,6 @@ describe("/graduation-photos/[campus]", () => {
       const m = await campus.generateMetadata(params({ campus: c.slug }));
       expect(m).toMatchObject({ title: c.title, alternates: { canonical: `/graduation-photos/${c.slug}` } });
     }
-    expect(await campus.generateMetadata(params({ campus: "nope" }))).toEqual({});
+    expect(await campus.generateMetadata(params({ campus: "nope" }))).toEqual({ title: "Frame not found", robots: { index: false, follow: true } });
   });
 });

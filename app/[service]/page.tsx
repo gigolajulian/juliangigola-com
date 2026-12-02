@@ -27,7 +27,8 @@ export function generateStaticParams() {
 export async function generateMetadata(props: PageProps<"/[service]">): Promise<Metadata> {
   const { service } = await props.params;
   const page = bookingPage(service);
-  if (!page) return {};
+  // A miss renders not-found.tsx; with {} here the client swapped its title for the homepage's after hydration (audit 2026-12-02).
+  if (!page) return { title: "Frame not found", robots: { index: false, follow: true } };
   return {
     title: page.title,
     description: page.description,

@@ -28,6 +28,15 @@ describe("POST /api/beacon", () => {
     expect(writeDataPoint).not.toHaveBeenCalled();
   });
 
+  it("drops the writes past the per-address limit, still answering 204", async () => {
+    const writeDataPoint = vi.fn();
+    const keys: string[] = [];
+    ctx.env = { BEACON: { writeDataPoint }, DOWNLOAD_LIMIT: { limit: async ({ key }: { key: string }) => (keys.push(key), { success: false }) } };
+    expect((await post(JSON.stringify(ok))).status).toBe(204);
+    expect(writeDataPoint).not.toHaveBeenCalled();
+    expect(keys[0]).toMatch(/^beacon:/);
+  });
+
   it("answers 204 without the BEACON binding", async () => {
     ctx.env = {};
     expect((await post(JSON.stringify(ok))).status).toBe(204);

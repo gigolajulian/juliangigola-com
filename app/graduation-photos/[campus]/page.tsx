@@ -23,7 +23,7 @@ export function generateStaticParams() {
 export async function generateMetadata(props: PageProps<"/graduation-photos/[campus]">): Promise<Metadata> {
   const { campus } = await props.params;
   const c = campusGuide(campus);
-  if (!c) return {};
+  if (!c) return { title: "Frame not found", robots: { index: false, follow: true } }; // see app/[service]/page.tsx
   return {
     title: c.title,
     description: c.description,

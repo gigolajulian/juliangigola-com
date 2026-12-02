@@ -59,7 +59,9 @@ body:has([data-fit-page]) {
   height: 100dvh;
   overflow: hidden;
 }
-body:has([data-fit-page]) footer {
+/* footer.v4f too: `.v3 .v4f` outranked a bare footer, so it came back clipped with 16 links you could tab into (audit 2026-12-02) */
+body:has([data-fit-page]) footer,
+body:has([data-fit-page]) footer.v4f {
   display: none;
 }
 

@@ -823,16 +823,19 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
     /* At most every 50ms while scrolling. The v4 hero's wall glides on for about a second after the last scroll
        event, so it keeps looking through that second too: one look at 120ms left the ink a photo behind (QA). */
     let until = 0;
+    /* `data-navtop` is any page's top (scrollY <= 8): only the home's hero has moving photos, so only it is looked at
+       every frame. Read as any top, every page sat at the top looking 60 times a second (audit 2026-12-02). */
+    const overHero = () => path === "/" && root.hasAttribute("data-navtop");
     const tail = () => {
       b.raf ||= requestAnimationFrame(look);
       // over the homepage hero the words sit on moving photos with no ground: every frame there, 60ms elsewhere
-      if (performance.now() < until) b.timer = window.setTimeout(tail, root.hasAttribute("data-navtop") ? 16 : 60);
+      if (performance.now() < until) b.timer = window.setTimeout(tail, overHero() ? 16 : 60);
     };
     const ask = () => {
       until = performance.now() + 1100;
       clearTimeout(b.timer);
       b.timer = window.setTimeout(tail, 60);
-      if (!b.raf && performance.now() - b.last > (root.hasAttribute("data-navtop") ? 12 : 50)) b.raf = requestAnimationFrame(look);
+      if (!b.raf && performance.now() - b.last > (overHero() ? 12 : 50)) b.raf = requestAnimationFrame(look);
     };
     poke = ask;
     const loaded = (e: Event) => (e.target instanceof HTMLImageElement || e.target instanceof HTMLVideoElement) && ask();
@@ -845,8 +848,16 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
     const watch = new MutationObserver(ask);
     watch.observe(root, { attributeFilter: ["data-theme", "data-tuck", "data-mt-intro", "data-mt-pasthero"] });
     look();
-    // Photos also move with no scroll event (the v4 hero glides on after the wheel stops, films play): look again twice a second.
-    const again = window.setInterval(() => document.hidden || (ask(), masks.scan(), masks.kick(), copyAhead()), 500);
+    /* Photos also move with no scroll event (the v4 hero glides on after the wheel stops, films play): look again twice a second.
+       One look, not ask(): ask() pushes the 1.1s tail past the next tick, so the 60ms looks never stopped (audit 2026-12-02:
+       /portfolio 68 to 84% busy at rest). Over the home hero the words sit on moving photos, so the tail stays there. */
+    const once = () => {
+      b.raf ||= requestAnimationFrame(look);
+    };
+    const again = window.setInterval(
+      () => document.hidden || ((overHero() ? ask() : once()), masks.scan(), masks.kick(), copyAhead()),
+      500,
+    );
     return () => {
       removeEventListener("scroll", ask);
       removeEventListener("scroll", masks.kick);
