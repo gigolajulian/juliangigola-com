@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.471
+
+Security upkeep: booking names and phone numbers stay on one line, a secret scanner runs on every change, dependency overrides clear the npm audit, and the workers.dev address is off.
+
 ## v3.0.470
 
 Home hero captions drop the frame numbers and use short names.
