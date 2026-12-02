@@ -7,5 +7,5 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request, { params }: { params: Promise<{ token: string }> }) {
   const b = (await bodyOf(request, BODY_MAX)) ?? {};
-  return unlock((await params).token, request, b.password);
+  return unlock((await params).token, request, b.password, b.turnstile);
 }
