@@ -11,8 +11,8 @@ import { wallItem } from "@/lib/work/wall-tile";
  * where it set Space Grotesk, Geist Mono where it set Space Mono.
  *
  * The idea is a frame the lens has not found. The numerals open out of
- * focus and the pointer pulls them sharp (`not-found-scene.tsx`); a readout
- * in the foot reports the focus until it locks; the page is tagged like a
+ * focus and the pointer pulls them sharp (`not-found-scene.tsx`); the page
+ * is tagged like a
  * contact sheet — FRAME NOT FOUND, ERROR 404, the path that was asked for —
  * and offers the disciplines as somewhere to go instead, with live counts.
  *
@@ -111,10 +111,6 @@ export default function NotFound() {
 
           <div className="rise foot-line lbl mute" style={{ ["--reveal-delay" as string]: "240ms" }}>
             <span>&copy; {new Date().getFullYear()} Julian Gigola</span>
-            <span className="inline-flex items-center gap-2">
-              <span aria-hidden className="nf-dot" />
-              <span data-focus-readout>Focus</span>
-            </span>
             <span>San Francisco Bay Area</span>
           </div>
         </section>
