@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { refused, verifyTurnstile } from "@/lib/turnstile";
+import { isLiveHost, refused, secretFor, verifyTurnstile } from "@/lib/turnstile";
 
 const answer = (body: unknown, ok = true) => vi.fn(async () => new Response(JSON.stringify(body), { status: ok ? 200 : 500 }));
 
@@ -37,5 +37,16 @@ describe("verifyTurnstile", () => {
     expect(refused("down")).toBe(false);
     expect(await verifyTurnstile(42)).toBe("bad");
     expect(await verifyTurnstile("x".repeat(2049))).toBe("bad");
+  });
+});
+
+describe("secretFor", () => {
+  it("uses the real secret on the live site only, picked by host, and the test secret everywhere else", () => {
+    const env = { TURNSTILE_SECRET: "real" };
+    expect(secretFor(env, "juliangigola.com")).toBe("real");
+    expect(secretFor(env, "www.juliangigola.com")).toBe("real");
+    for (const h of ["localhost:3000", "x.jg-website-new.workers.dev", "juliangigola.com.evil.test", null])
+      expect(secretFor(env, h)).toBeUndefined();
+    expect(isLiveHost("juliangigola.com:443")).toBe(true);
   });
 });

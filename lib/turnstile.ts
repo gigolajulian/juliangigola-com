@@ -6,8 +6,8 @@
  * the box in it (components/turnstile.tsx).
  *
  * The server checks a token only when one is sent, so with the flag off
- * nothing changes and nothing is protected yet. Enforcing it waits on the
- * real widget, a Cloudflare account change that needs Julian's own word.
+ * nothing changes and nothing is protected yet. Enforcing it on every form
+ * is a later step, on Julian's word.
  * ─────────────────────────────────────────────────────────────────── */
 
 import { outbound } from "@/lib/net";
@@ -15,8 +15,19 @@ import { outbound } from "@/lib/net";
 /** The form field (and JSON key) the token rides in. */
 export const TURNSTILE_FIELD = "turnstile";
 
-// shortcut: Cloudflare's published test keys (developers.cloudflare.com/turnstile/troubleshooting/testing), not secrets.
-// Swap for the real sitekey and a TURNSTILE_SECRET env secret once Julian's widget exists.
+/** The real widget, "juliangigola.com forms" (Managed). The site key is public; its secret is the TURNSTILE_SECRET env secret. */
+export const SITEKEY = "0x4AAAAAAGcb0wwRX7IjYRqk";
+
+/** The live site's own hosts: the real widget runs there and only there. */
+export const isLiveHost = (host?: string | null) => !!host && /^(www\.)?juliangigola\.com$/.test(host.split(":")[0]);
+
+/** The secret a request is checked with, picked by the host it arrived on, never by anything the client sends: the real
+ *  one on the live site once it is set, else Cloudflare's always-pass test secret (localhost, previews, before the deploy). */
+export const secretFor = (env: { TURNSTILE_SECRET?: string }, host?: string | null) =>
+  isLiveHost(host) ? env.TURNSTILE_SECRET : undefined;
+
+// Cloudflare's published test keys (developers.cloudflare.com/turnstile/troubleshooting/testing), not secrets: off the
+// live site only (components/turnstile.tsx), where the real widget's hostnames do not reach.
 export const TEST_SITEKEY = {
   /** Always passes, unseen. */
   pass: "1x00000000000000000000AA",

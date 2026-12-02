@@ -18,7 +18,7 @@ import {
 import { isEmail } from "@/lib/utils";
 import { checkPass, guardOf, passCookie, passValue, shutReason, readPublic, writeProof } from "@/lib/proofs/proof-store";
 import { bodyOf, json, limited, limitedFor, upstreamError } from "@/lib/http";
-import { refused, verifyTurnstile } from "@/lib/turnstile";
+import { refused, secretFor, verifyTurnstile } from "@/lib/turnstile";
 import { sha256Hex } from "@/lib/token";
 import { alertHello } from "@/lib/email/hello-mail";
 import { actionAlert, worthMail } from "@/lib/proofs/proof-mail";
@@ -68,7 +68,7 @@ export async function unlock(token: string, request: Request, password: unknown,
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
   const misses = p.botCheck ? `passmiss:${(await sha256Hex(`${token}:${ip}`)).slice(0, 32)}` : "";
   if (misses && Number((await kv.get(misses)) ?? 0) >= 2) {
-    const v = await verifyTurnstile(check, ip, env.TURNSTILE_SECRET);
+    const v = await verifyTurnstile(check, ip, secretFor(env, new URL(request.url).hostname));
     if (v === "none" || refused(v)) return json({ error: "One quick check first.", code: "check" }, 403);
   }
   if (typeof password !== "string" || password.length > 200 || !(await checkPass(p.pass, password))) {

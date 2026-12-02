@@ -5,7 +5,7 @@ import { afterBooked, confirmOf } from "@/lib/booking/confirm";
 import { alertHello } from "@/lib/email/hello-mail";
 import { whenPT } from "@/lib/time-zone";
 import { sha256Hex } from "@/lib/token";
-import { TURNSTILE_FIELD, refused, verifyTurnstile } from "@/lib/turnstile";
+import { TURNSTILE_FIELD, refused, secretFor, verifyTurnstile } from "@/lib/turnstile";
 import { SMALL_BODY, bodyOf, json, limited, limitedFor, taken, upstreamError } from "@/lib/http";
 
 // A booked call answers { id, start, end, where }; errors answer { error: string }, as every other booking route does.
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   const raw = await bodyOf(request, SMALL_BODY);
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
   // Turnstile (lib/turnstile.ts): checked when the picker sent a token, which it does only under ?turnstile=1 for now.
-  if (refused(await verifyTurnstile((raw as Record<string, unknown> | null)?.[TURNSTILE_FIELD], ip, env.TURNSTILE_SECRET)))
+  if (refused(await verifyTurnstile((raw as Record<string, unknown> | null)?.[TURNSTILE_FIELD], ip, secretFor(env, new URL(request.url).hostname))))
     return json({ error: "That did not pass the bot check. Try again.", code: "check" }, 403);
   const booked = await bookCall(env, raw, ip);
   if (booked instanceof Response) return booked;

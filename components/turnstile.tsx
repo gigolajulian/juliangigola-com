@@ -1,8 +1,9 @@
 "use client";
 
 /* ── Turnstile in the button (Julian's option 2, 2026-12-02) ─────────
- * Behind ?turnstile=1 (always passes, unseen) and ?turnstile=2 (always
- * asks: the flagged path), off by default. A normal visitor sees nothing:
+ * Behind ?turnstile=1, off by default: the real widget on the live site;
+ * elsewhere Cloudflare's test keys, 1 always passes unseen and 2 always
+ * asks (the flagged path). A normal visitor sees nothing:
  * the widget runs while the button sends. When Cloudflare wants a tap,
  * the button grows from its own edges into an opaque panel holding the
  * box (spring 500ms), and closes back into it (ease-out 400ms) once the
@@ -12,7 +13,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { qflag } from "@/lib/flags/query";
-import { TEST_SITEKEY } from "@/lib/turnstile";
+import { SITEKEY, TEST_SITEKEY, isLiveHost } from "@/lib/turnstile";
 
 type Api = {
   render: (el: HTMLElement, o: Record<string, unknown>) => string;
@@ -45,7 +46,14 @@ type Shape = { left: number; top: number; width: number; from: string; fill: str
 
 export function useTurnstile() {
   const on = qflag("turnstile", "[12]");
-  const sitekey = qflag("turnstile", "2") ? TEST_SITEKEY.flagged : TEST_SITEKEY.pass;
+  // the real widget on the live site (there ?turnstile=2 is the same as 1: Cloudflare decides who is flagged); the test
+  // keys everywhere else, where 2 forces the box
+  const sitekey =
+    typeof location !== "undefined" && isLiveHost(location.hostname)
+      ? SITEKEY
+      : qflag("turnstile", "2")
+        ? TEST_SITEKEY.flagged
+        : TEST_SITEKEY.pass;
   const [phase, setPhase] = React.useState<"" | "open" | "closing">("");
   const [shape, setShape] = React.useState<Shape | null>(null);
   const slot = React.useRef<HTMLDivElement | null>(null);
