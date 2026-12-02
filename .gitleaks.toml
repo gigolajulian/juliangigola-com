@@ -1,0 +1,12 @@
+# gitleaks (CI job "secrets"): the default rules, plus files that hold only made-up keys on purpose.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "made-up keys in tests"
+paths = [
+  # scrub() is tested on key-shaped fakes; none was ever a real key.
+  '''^tests/lib/scrub\.test\.ts$''',
+  # bedrock's proof records: sha256 content hashes of test files, keyed by path, which read as generic API keys.
+  '''^\.bedrock/proofs\.json$''',
+]
