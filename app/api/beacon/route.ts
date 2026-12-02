@@ -24,6 +24,9 @@ export async function POST(request: Request) {
   }
   const { env } = await getCloudflareContext({ async: true });
   if (!b || !env.BEACON) return done();
+  // 120 beacons a minute per address (DOWNLOAD_LIMIT); past it the writes are dropped, still 204, so a flood fills nothing.
+  if (env.DOWNLOAD_LIMIT && !(await env.DOWNLOAD_LIMIT.limit({ key: `beacon:${request.headers.get("cf-connecting-ip") ?? "unknown"}` })).success)
+    return done();
 
   if (b.v) env.BEACON.writeDataPoint({ indexes: [b.p], blobs: [b.p, "view", "", b.dev], doubles: [0, 0, b.d] });
   for (const [x, y, label] of b.c) {
