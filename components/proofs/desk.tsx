@@ -37,6 +37,7 @@ import { loadErrorText, LOCKED, stampPT } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { extraFrames, publicId, remindState, THUMB_W, type CardCrop } from "@/lib/proofs/proof-model";
 import { DAY_MS } from "@/lib/time-zone";
+import { qflag } from "@/lib/flags/query";
 
 const CLASSIC = "/admin";
 // The small copy the client's grid uses: every frame on the desk is a thumbnail. Once delivered the proof copies are gone: the finals' small copies stand in.
@@ -577,6 +578,15 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
             value={!!p.watermark}
             onChange={(on) => act({ watermark: on }, "PATCH", on ? "Watermark on." : "Watermark off.")}
           />
+          {/* Turnstile preview (?turnstile=1|2): a password gate asks for the bot check from a visitor's third wrong try. */}
+          {p.hasPass && qflag("turnstile", "[12]") ? (
+            <Switch
+              label="Bot check"
+              description="From the third wrong password, Cloudflare checks the visitor first"
+              value={!!p.botCheck}
+              onChange={(on) => act({ botCheck: on }, "PATCH", on ? "Bot check on." : "Bot check off.")}
+            />
+          ) : null}
           <LinkPreview p={p} save={(card) => act({ card }, "PATCH", card ? "Link preview saved." : "Link preview back to auto.")} />
         </VStack>
       ) : null}

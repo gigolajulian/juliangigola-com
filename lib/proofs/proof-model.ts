@@ -116,6 +116,8 @@ export type Proof = {
   subhead?: string;
   /** File names on the thumbnails, proof and delivery. Unset is off: Lightroom names stay Julian's unless he turns this on. */
   labels?: boolean;
+  /** Turnstile on the password gate from a visitor's third wrong try (lib/turnstile.ts). Unset is off: galleries already up keep today's gate. */
+  botCheck?: boolean;
   /** Per model on the delivery, Julian's cover then the next three (final ids, his pick sheet), shown first on its card and page. */
   covers?: Record<string, string[]>;
   /** Finals Julian starred on the pick sheet: five stars on top of Lightroom's, so they join the wall. */
@@ -513,6 +515,7 @@ type Settings = Partial<
     | "offline"
     | "subhead"
     | "labels"
+    | "botCheck"
     | "covers"
     | "stars"
   >
@@ -549,6 +552,7 @@ export function cleanSettings(given: Record<string, unknown>): Settings {
   else if (NOTIFY.includes(given.notify as Notify)) out.notify = given.notify as Notify;
   if (typeof given.subhead === "string") out.subhead = given.subhead.replace(/\s+/g, " ").trim().slice(0, 80) || undefined;
   if (typeof given.labels === "boolean") out.labels = given.labels || undefined;
+  if (typeof given.botCheck === "boolean") out.botCheck = given.botCheck || undefined;
   // The pick sheet's copy: {model: [cover, next three]}; null or {} clears it.
   if (given.covers === null) out.covers = undefined;
   else if (given.covers && typeof given.covers === "object" && !Array.isArray(given.covers)) {

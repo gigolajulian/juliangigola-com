@@ -15,3 +15,4 @@ cbd06b39670b894e6590efed34147a5e21869b1b:tests/backend/proofs/gallery-notify.tes
 f8bc293f55604e022a2d9e7dbb7de6ed8a6fea25:tests/backend/proof-token.test.ts:generic-api-key:14
 # A localhost dev script's session token in an old layout (removed since; localhost only, never a service key).
 4da6739b7cfef86630bfaed849d5172c033d91c0:app/layout.tsx:generic-api-key:262
+a265763b8dc3b16e73394765e886c846d24a9652:tests/backend/proofs/unlock-bot-check.test.ts:generic-api-key:14

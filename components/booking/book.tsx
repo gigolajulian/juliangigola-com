@@ -327,7 +327,7 @@ function OnRequest(props: { slug: SessionSlug; shell: Shell }) {
 
 function OnRequestFlow({ slug, shell, stamp }: { slug: SessionSlug; shell: Shell; stamp: string }) {
   const S = SESSIONS[slug];
-  const { state, pending, sent, st, send } = useEnquiry();
+  const { state, pending, sent, st, send, ts } = useEnquiry();
   const today = React.useMemo(() => new Date(stamp), [stamp]);
   const [k, setK] = React.useState(1);
   const [view, setView] = React.useState<"week" | "month">("month");
@@ -439,7 +439,7 @@ function OnRequestFlow({ slug, shell, stamp }: { slug: SessionSlug; shell: Shell
           <button type="button" className="btn" onClick={() => go(2)}>
             Back
           </button>
-          <SendButton st={st} pending={pending}>
+          <SendButton st={st} pending={pending} ts={ts}>
             Send request
           </SendButton>
         </>

@@ -28,6 +28,7 @@ import { SkyTimes, SkyWeather } from "@/components/booking/picker/sky-times";
 import { skyOn } from "@/lib/flags/sky-flag";
 import { partOf, pacific, sunsetLabel, skyColors } from "@/lib/booking/sky";
 import { DAY_MS } from "@/lib/time-zone";
+import { TurnstilePanel } from "@/components/turnstile";
 
 /** The quiet that ends a trackpad flick: events closer than this are still the same push. */
 const GESTURE_GAP_MS = 120;
@@ -117,6 +118,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     choose,
     today,
     book,
+    ts,
     refill,
     date,
   } = c;
@@ -303,7 +305,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           setBad(no);
           setBlank({ name: !String(data.get("name") || "").trim(), email: !String(data.get("email") || "").trim() });
           if (Object.keys(no).length) return form.querySelector<HTMLElement>(`#f-${Object.keys(no)[0]}`)?.focus();
-          void book(data);
+          void book(data, (e.nativeEvent as SubmitEvent).submitter);
         }}
       >
         {shell({
@@ -361,6 +363,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               <button type="submit" className="btn fill" disabled={step === "sending" || step === "check"}>
                 {paid ? `Continue to $${usd} deposit` : "Book the call"}
               </button>
+              <TurnstilePanel ts={ts} />
             </>
           ),
         })}

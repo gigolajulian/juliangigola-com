@@ -10,6 +10,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { postJson } from "@/lib/http";
+import { TurnstilePanel, useTurnstile } from "@/components/turnstile";
 
 export function PassGate({ id, kind }: { id: string; kind: "proofs" | "photos" }) {
   const [value, setValue] = React.useState("");
@@ -17,11 +18,20 @@ export function PassGate({ id, kind }: { id: string; kind: "proofs" | "photos" }
   const [busy, setBusy] = React.useState(false);
   const [shown, setShown] = React.useState(false);
   const field = React.useRef<HTMLInputElement>(null);
+  const btn = React.useRef<HTMLButtonElement>(null);
+  const ts = useTurnstile();
   const submit = async () => {
     if (!value) return setBad("Add the password.");
     setBusy(true);
     setBad(null);
-    const r = await postJson(`/api/proof/${id}/unlock`, { password: value });
+    let r = await postJson(`/api/proof/${id}/unlock`, { password: value });
+    // Bot check on for this gallery, third try on (lib/proofs/gallery-api.ts): Turnstile, then the same try again.
+    if (!r.ok && r.code === "check" && ts.on) {
+      const c = await ts.get(btn.current);
+      if (c.cancel) return setBusy(false);
+      r = await postJson(`/api/proof/${id}/unlock`, { password: value, turnstile: c.token });
+      ts.reset();
+    }
     if (r.ok) return location.reload();
     setBad(r.status === 0 ? "No connection. Try again." : (r.error ?? "That did not work. Try again."));
     setBusy(false);
@@ -73,7 +83,7 @@ export function PassGate({ id, kind }: { id: string; kind: "proofs" | "photos" }
               {bad}
             </p>
           ) : null}
-          <button type="submit" className="proof-btn" disabled={busy} data-off={!value || undefined}>
+          <button ref={btn} type="submit" className="proof-btn" disabled={busy} data-off={!value || undefined}>
             {busy ? "Checking" : `Open ${kind}`}
           </button>
           <p className="proof-mu">
@@ -83,6 +93,7 @@ export function PassGate({ id, kind }: { id: string; kind: "proofs" | "photos" }
             </a>
             .
           </p>
+          <TurnstilePanel ts={ts} />
         </form>
       </div>
     </div>

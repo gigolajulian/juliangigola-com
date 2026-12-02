@@ -9,6 +9,7 @@ import { later } from "@/lib/later";
 import imageLoader from "@/image-loader";
 import LOOKS from "@/lib/leads/looks.json";
 import { sha256Hex } from "@/lib/token";
+import { TURNSTILE_FIELD, refused, secretFor, verifyTurnstile } from "@/lib/turnstile";
 import {
   COOLDOWN_MS,
   DAILY_CAP,
@@ -89,6 +90,15 @@ export async function submitEnquiry(_prev: ContactState, formData: FormData): Pr
   if (read("company") !== "") return { status: "sent", message: SENT };
 
   const values = readValues(read);
+  // Turnstile (lib/turnstile.ts): checked when the form sent a token, which it does only under ?turnstile=1 for now.
+  const token = read(TURNSTILE_FIELD);
+  if (token) {
+    const h = await headers();
+    const ip = h.get("cf-connecting-ip");
+    const { env } = await getCloudflareContext({ async: true }).catch(() => ({ env: {} as Partial<CloudflareEnv> }));
+    if (refused(await verifyTurnstile(token, ip, secretFor(env, h.get("host")))))
+      return { status: "error", values, message: "That did not pass the bot check. Try again." };
+  }
   const errors = problems(values);
   if (Object.keys(errors).length) {
     return {

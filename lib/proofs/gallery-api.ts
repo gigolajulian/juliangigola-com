@@ -18,6 +18,7 @@ import {
 import { isEmail } from "@/lib/utils";
 import { checkPass, guardOf, passCookie, passValue, shutReason, readPublic, writeProof } from "@/lib/proofs/proof-store";
 import { bodyOf, json, limited, limitedFor, upstreamError } from "@/lib/http";
+import { refused, secretFor, verifyTurnstile } from "@/lib/turnstile";
 import { sha256Hex } from "@/lib/token";
 import { alertHello } from "@/lib/email/hello-mail";
 import { actionAlert, worthMail } from "@/lib/proofs/proof-mail";
@@ -44,7 +45,7 @@ async function load(token: string, request: Request) {
 }
 
 /** The gate's password: rate-limited per address, and a right one answers with the cookie every later call needs. */
-export async function unlock(token: string, request: Request, password: unknown) {
+export async function unlock(token: string, request: Request, password: unknown, check?: unknown) {
   const { env, seal, kv } = await sealedStore();
   if (!kv || !seal || !isToken(token)) return json({ error: "This gallery closed." }, 404);
   const p = await readPublic(kv, seal, token, guardOf(env, request.headers));
@@ -63,8 +64,16 @@ export async function unlock(token: string, request: Request, password: unknown)
     res.headers.set("retry-after", "60");
     return res;
   }
+  // Bot check on (his switch per gallery): from this address's third try on, a try needs a Turnstile token that passes.
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const misses = p.botCheck ? `passmiss:${(await sha256Hex(`${token}:${ip}`)).slice(0, 32)}` : "";
+  if (misses && Number((await kv.get(misses)) ?? 0) >= 2) {
+    const v = await verifyTurnstile(check, ip, secretFor(env, new URL(request.url).hostname));
+    if (v === "none" || refused(v)) return json({ error: "One quick check first.", code: "check" }, 403);
+  }
   if (typeof password !== "string" || password.length > 200 || !(await checkPass(p.pass, password))) {
     if (await limitedFor(env.PUBLIC_WRITE_LIMIT, "pass-miss", token)) await kv.put(shut, "1", { expirationTtl: 60 });
+    if (misses) await kv.put(misses, String(Number((await kv.get(misses)) ?? 0) + 1), { expirationTtl: 3600 });
     return json({ error: "That password is not right." }, 403);
   }
   const res = json({ ok: true });
