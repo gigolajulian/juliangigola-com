@@ -9,7 +9,7 @@ import { BOOK_ROWS } from "@/lib/home/data";
 import { ABOUT } from "@/components/home/book-online";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { CAMPUS_GUIDES } from "@/lib/graduation/campus-guides";
-import { SESSION_SEO } from "@/lib/og/seo";
+import { DISCIPLINE_SEO, SESSION_SEO } from "@/lib/og/seo";
 
 /* The dynamic pages' static params and metadata: which addresses are
    prerendered, the canonical each one claims, and an empty answer (the
@@ -26,10 +26,21 @@ describe("/portfolio/[slug]", () => {
     for (const p of LINKABLE) {
       const m = await project.generateMetadata(params({ slug: p.slug }));
       expect(m.alternates?.canonical).toBe(p.slug === "weddings" ? "/weddings" : `/portfolio/${p.slug}`);
-      expect(m.title).toBe(SESSION_SEO[p.slug]?.title ?? p.name);
+      const seo = SESSION_SEO[p.slug] ?? DISCIPLINE_SEO[p.slug];
+      // a session or one-gallery discipline is titled for its search; a project keeps its name and says what it is
+      if (seo) expect(m.title).toBe(seo.title);
+      else {
+        expect(String(m.title).startsWith(p.name), p.slug).toBe(true);
+        expect(String(m.description).length, p.slug).toBeLessThanOrEqual(165);
+      }
       if (UNLISTED.has(p.slug)) expect(m.robots).toEqual({ index: false, follow: true });
       else expect(m.robots).toBeUndefined();
     }
+    expect(await project.generateMetadata(params({ slug: "wired-magazine" }))).toMatchObject({
+      title: "WIRED MAGAZINE, Brand Campaign",
+      description: "Brand Campaigns by Julian Gigola, with client Wired. Photographer and creative director in the San Francisco Bay Area.",
+    });
+    expect((await project.generateMetadata(params({ slug: "coverart" }))).title).toBe("Album & Single Cover Art, SF Bay Area");
     expect(await project.generateMetadata(params({ slug: "no-such-project" }))).toEqual({ title: "Frame not found", robots: { index: false, follow: true } });
   });
 });

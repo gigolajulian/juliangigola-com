@@ -29,6 +29,8 @@ blocked. The terms name Google as the text-only exception.
 - Campus guide: "Best spots for SJSU grad photos" at /graduation-photos/sjsu, linked from /graduation-photos, in the sitemap, FAQ and breadcrumb data; copy signed off by Julian 2026-11-03. Uses only the SJSU frames (01-04, 13-15); 05-11 are USF and Sac State
 - /book/<session> canonical points at its landing page (/book/headshots -> /headshots, graduation, studio digitals -> /model-digitals, portraits, weddings); sessions without one keep their own. Homepage "More about this session" goes to the landing page too (Julian 2026-11-29)
 
+- Search Console check 2026-12-02 (2026-09-25 to 2026-11-30, the property's whole history): 17 clicks, 65 impressions; queries anonymized, so no query-level competing pages can be measured. Zero-click pages in the top 10 got new titles: project pages now "<NAME>, <kind>" with who made it in the description; Cover Art, Events and Automotive use their discipline titles (`DISCIPLINE_SEO`, orphaned since the discipline page was removed); /about is "About Julian Gigola | Photographer, SF Bay Area". Closes the old "portfolio titles are one formula" item.
+
 ## Next (code)
 
 1. Campus guides: SCU and SF State, as data in `lib/graduation/campus-guides.ts` (SJSU is done). Live before January for spring commencement. Copy needs Julian's sign-off. No photos of mine at either yet.
@@ -45,7 +47,7 @@ From the claude-seo audit, 2026-11-29 (each one measured on the live site the sa
 9. Service `areaServed` on /headshots, /portraits, /weddings lists Los Angeles and New York beside the Bay Area cities. Keep if the travel line is wanted there; otherwise Bay Area only.
 10. /contact/form is indexable and self-canonical but not in the sitemap. (/book/* is done, see Done.)
 11. /portfolio, /portfolio/<slug> and /book carry only the sitewide graph: no BreadcrumbList, no CollectionPage or CreativeWork.
-12. Portfolio titles and descriptions are one formula ("NOVA | Julian Gigola", "Editorial by Julian Gigola, with model Koi Nova."). A descriptor in the title would say what the set is. Copy is Julian's.
+12. Re-check Search Console around 2027-01-15 for /about, /portfolio/wired-magazine and /portfolio/coverart (titles changed 2026-12-02). Judge on clicks, not CTR: the whole site had 65 impressions from 2026-09-25 to 2026-11-30.
 13. /portraits title and h1 name San Francisco and San Jose, never "Bay Area".
 14. Lab only, check on a real phone before acting: main-thread blocking on mobile /portfolio (3.7 s) and /headshots (1.6 s) under 4x CPU slowdown. LCP and CLS are fine everywhere.
 

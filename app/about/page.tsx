@@ -3,7 +3,8 @@ import { shareOg } from "@/lib/og/share";
 import { About } from "@/components/about/about";
 
 export const metadata: Metadata = {
-  title: "About",
+  // The name leads here, so the layout's " | Julian Gigola" would say it twice.
+  title: { absolute: "About Julian Gigola | Photographer, SF Bay Area" },
   description:
     "Julian Gigola photographs people, mostly for fashion, music and brands, and covers headshots, portraits, graduations and weddings across San Francisco, San Jose and the Bay Area.",
   alternates: { canonical: "/about" },
