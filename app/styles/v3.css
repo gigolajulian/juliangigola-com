@@ -462,7 +462,11 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .days button{padding:12px 0 10px}
 .v3 .kinds{grid-template-columns:repeat(2,minmax(0,1fr))}
 .v3 .kind{min-height:84px}
-.v3 .kind b{font-size:1.25rem}}
+.v3 .kind b{font-size:1.25rem}
+/* Audit 2026-12-02: the tiles stopped 90px short of the full-width Continue bar at 768, and a tile tabbed to
+   under that bar stayed hidden behind it. The column runs full, as on portrait tablets; focus scrolls clear of the bar. */
+.v3 .f-body{max-width:none}
+html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 @media (max-width:800px){.v3 .rail li.cur{flex:2.4}}
 .v3 .stabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 @media (max-width:700px){.v3 .stabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -1078,7 +1082,10 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 @media (hover:hover) and (prefers-reduced-motion:no-preference){:root[data-v3motion] .v3 .nf-list b{transition:color .2s,translate .3s cubic-bezier(.2,.8,.2,1)}
 :root[data-v3motion] .v3 .nf-list a:hover b{translate:8px 0}}
 .v3.nf .foot-line{margin-top:auto}
-@media (max-width:700px){.v3 .nf-grid{grid-template-columns:1fr}.v3 .nf-list,.v3 .nf-p{display:none}.v3.nf .ctas{margin-top:24px}}
+@media (max-width:700px){.v3 .nf-grid{grid-template-columns:1fr}.v3 .nf-list,.v3 .nf-p{display:none}.v3.nf .ctas{margin-top:24px}
+/* The path is filled in after load ("this address" to /THE-PATH) and wrapped the slate to a second line, moving
+   the page 33px (CLS 0.104, audit 2026-12-02): it always takes its own line, one line long. */
+.v3 .nf-slate>[data-requested-path]{display:block;flex-basis:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 .v3 .vt{margin:0}.v3 .vt.wide{grid-column:1/-1}
 .v3 .vt .ph{position:relative;aspect-ratio:16/9;background:var(--card);border-radius:4px;overflow:hidden}
 .v3 .vt button{all:unset;position:absolute;inset:0;cursor:pointer}
