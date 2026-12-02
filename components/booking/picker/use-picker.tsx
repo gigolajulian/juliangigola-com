@@ -11,6 +11,7 @@ import { forgetTimes, useSlots } from "@/components/booking/picker/use-slots";
 import { usePickerDays } from "@/components/booking/picker/use-days";
 import { warmGsap } from "@/lib/motion/gsap-lazy";
 import { postJson } from "@/lib/http";
+import { useTurnstile } from "@/components/turnstile";
 
 /* ── the time picker ──────────────────────────────────────────────
  * The open times, in two plain steps: a day, then a time. Days
@@ -138,7 +139,8 @@ export function usePicker({ path, title, className, skin, onPicked, startView }:
   const phoneOptional = !!skin;
   const orbMoment = !skin;
 
-  const book = async (form: FormData) => {
+  const ts = useTurnstile();
+  const book = async (form: FormData, button?: HTMLElement | null) => {
     if (!pick) return;
     const f = readBookingForm(form, slug);
     typed.current = f.typed;
@@ -173,8 +175,15 @@ export function usePicker({ path, title, className, skin, onPicked, startView }:
       void load(true);
     };
     try {
+      // Turnstile (?turnstile=1|2): unseen unless Cloudflare wants a tap, then the button opens into its panel.
+      const c = await ts.get(button ?? null);
+      if (c.cancel) {
+        setStep("form");
+        return;
+      }
       if (!sim) {
         const r = await postJson("/api/book", {
+          ...(c.token ? { turnstile: c.token } : {}),
           slug,
           start,
           timeZone: tz,
@@ -184,6 +193,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView }:
           via: f.via,
           ...extra,
         });
+        ts.reset();
         if (!r.ok) {
           failed(r);
           return;
@@ -259,6 +269,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView }:
     setOk,
     open,
     book,
+    ts,
     refill,
   };
 }
@@ -341,7 +352,8 @@ export type Picker = Pick<Props, "title" | "className" | "skin"> &
     ok: "" | "spin" | "tick";
     setOk: Setter<"" | "spin" | "tick">;
     open: (date: string) => Set<number>;
-    book: (form: FormData) => Promise<void>;
+    book: (form: FormData, button?: HTMLElement | null) => Promise<void>;
+    ts: ReturnType<typeof useTurnstile>;
     refill: (f: HTMLFormElement | null) => void;
   };
 

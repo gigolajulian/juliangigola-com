@@ -30,7 +30,7 @@ function useFrom() {
 }
 
 function Note({ from = "" }: { from?: string }) {
-  const { state, pending, sent, st, send } = useEnquiry();
+  const { state, pending, sent, st, send, ts } = useEnquiry();
   const [about, setAbout] = React.useState(true); // the session chip can be turned off
   const [v, setV] = React.useState({ name: "", email: "", message: "" });
   const [err, setErr] = React.useState<Record<string, string>>({});
@@ -151,7 +151,7 @@ function Note({ from = "" }: { from?: string }) {
         <ReferencePicks resync={state} v3 />
         <Failed state={state} />
         <div className="reach-send">
-          <SendButton st={st} pending={pending}>
+          <SendButton st={st} pending={pending} ts={ts}>
             Send note
           </SendButton>
         </div>
@@ -261,7 +261,7 @@ const TYPE: Record<string, string> = {
 
 export function CommissionForm() {
   const router = useRouter();
-  const { state, pending, sent, st, send } = useEnquiry();
+  const { state, pending, sent, st, send, ts } = useEnquiry();
   const [k, setK] = React.useState(1);
   const [kinds, setKinds] = React.useState<string[]>([]);
   const [pick, setPick] = React.useState({ when: "", budget: "" });
@@ -430,7 +430,7 @@ export function CommissionForm() {
                     Back
                   </button>
                 ) : null}
-                <SendButton st={st} pending={pending}>
+                <SendButton st={st} pending={pending} ts={ts}>
                   {cta}
                 </SendButton>
               </>

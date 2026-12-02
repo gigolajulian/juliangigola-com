@@ -119,4 +119,7 @@ interface CloudflareEnv {
    * Contents read and write. The browser never holds it. Set with `wrangler versions secret put GITHUB_TOKEN`.
    */
   GITHUB_TOKEN?: string;
+
+  /** Turnstile's secret for the real widget (lib/turnstile.ts). Unset: Cloudflare's always-pass test secret. */
+  TURNSTILE_SECRET?: string;
 }

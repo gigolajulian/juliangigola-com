@@ -23,7 +23,7 @@ const readDraft = (): typeof EMPTY => ({ ...EMPTY, ...sessionJson<Partial<typeof
 
 function Form({ from, opt, reply, onClose }: { from: InquiryMode; opt?: QuoteOpt; reply: string | null; onClose: () => void }) {
   const router = useRouter();
-  const { state, pending, sent, st, send } = useEnquiry();
+  const { state, pending, sent, st, send, ts } = useEnquiry();
   const [chip, setChip] = React.useState(opt?.chips[0] ?? "");
   const [v, setV] = React.useState(readDraft);
   const [err, setErr] = React.useState<Record<string, string>>({});
@@ -147,7 +147,7 @@ function Form({ from, opt, reply, onClose }: { from: InquiryMode; opt?: QuoteOpt
           <Failed state={state} />
         </>
       )}
-      <SendButton className="btn fill mt-send" st={st} pending={pending}>
+      <SendButton className="btn fill mt-send" st={st} pending={pending} ts={ts}>
         {call ? "Pick a call time" : quote ? "Send" : "Send note"}
       </SendButton>
       {reply ? <p className="lbl mute mt-reply">Replies {reply}</p> : null}

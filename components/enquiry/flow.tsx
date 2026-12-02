@@ -2,6 +2,8 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { INITIAL, submitOrKeep } from "@/components/enquiry/submit";
+import { TurnstilePanel, useTurnstile } from "@/components/turnstile";
+import { TURNSTILE_FIELD } from "@/lib/turnstile";
 import { trailContext } from "@/components/analytics/visit-trail";
 import type { ContactState } from "@/lib/leads/enquiry";
 import { looksLikeEmail, pad } from "@/lib/utils";
@@ -287,16 +289,34 @@ const FILL = 1500; // the fill's one sweep (ds.css `ds-fill`)
 const SENT_HOLD = 900; // how long the green Sent stays before the Sent screen
 
 /** The form's send button. With the flag off it is the plain button; ds adds the fill and the three stacked labels. */
-export function SendButton({ st, pending, className = "btn fill", children }: { st: 0 | 1 | 2; pending: boolean; className?: string; children: React.ReactNode }) {
+export function SendButton({
+  st,
+  pending,
+  className = "btn fill",
+  ts,
+  children,
+}: {
+  st: 0 | 1 | 2;
+  pending: boolean;
+  className?: string;
+  /** useEnquiry's Turnstile: its panel opens out of this button (?turnstile=1|2). */
+  ts?: ReturnType<typeof useTurnstile>;
+  children: React.ReactNode;
+}) {
   const ds = useDs();
+  const panel = ts ? <TurnstilePanel ts={ts} /> : null;
   if (!ds)
     return (
-      <button type="submit" className={className} disabled={pending}>
-        {children}
-      </button>
+      <>
+        <button type="submit" className={className} disabled={pending || !!ts?.phase}>
+          {children}
+        </button>
+        {panel}
+      </>
     );
   return (
-    <button type="submit" className={`${className} ds-sb`} data-st={st} disabled={pending || st > 0}>
+    <>
+    <button type="submit" className={`${className} ds-sb`} data-st={st} disabled={pending || st > 0 || !!ts?.phase}>
       <i aria-hidden />
       <span className="ds-sb-lb">
         <span className="ds-sb-ll">
@@ -308,6 +328,8 @@ export function SendButton({ st, pending, className = "btn fill", children }: { 
         </span>
       </span>
     </button>
+    {panel}
+    </>
   );
 }
 
@@ -329,16 +351,26 @@ export function useEnquiry() {
       b = setTimeout(() => setHeld(true), rest + SENT_HOLD);
     return () => (clearTimeout(a), clearTimeout(b));
   }, [real, ds]);
-  const send = (form: HTMLFormElement) => {
+  const ts = useTurnstile();
+  // the button reads Sending while Turnstile checks, so the check adds no wait of its own
+  const [checking, setChecking] = React.useState(false);
+  const send = async (form: HTMLFormElement) => {
     t0.current = performance.now();
+    setChecking(true);
+    // Turnstile (?turnstile=1|2): unseen unless Cloudflare wants a tap, then the button opens into its panel.
+    const c = await ts.get(form.querySelector<HTMLElement>("[type=submit]"));
+    setChecking(false);
+    if (c.cancel) return;
     if (simSent()) return setSim(true);
     const ctx = form.elements.namedItem("context");
     if (ctx instanceof HTMLInputElement) ctx.value = trailContext();
     const data = new FormData(form);
+    if (c.token) data.set(TURNSTILE_FIELD, c.token);
+    ts.reset();
     React.startTransition(() => act(data));
   };
-  const st: 0 | 1 | 2 = real ? (filled ? 2 : 1) : pending ? 1 : 0;
-  return { state, pending, sent: ds ? held : real, st, send };
+  const st: 0 | 1 | 2 = real ? (filled ? 2 : 1) : pending || checking ? 1 : 0;
+  return { state, pending: pending || checking, sent: ds ? held : real, st, send, ts };
 }
 
 export const Hidden = ({ type, detail }: { type: string; detail?: string }) => (
