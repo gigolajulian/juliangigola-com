@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.473
+
+Bots probing for admin pages get a tiny 404. The visit beacon has a per-address write limit. Audit fixes: the header settles its color at rest, the 404 page has its footer, page titles and layout shift are fixed, and the contact form fits at tablet width.
+
 ## v3.0.472
 
 Turnstile bot check, option 2, available behind ?turnstile=1 or ?turnstile=2 on the booking, enquiry and proofing forms.
