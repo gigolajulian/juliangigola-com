@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.469
+
+Dependency updates: lenis smooth scroll 1.3.29, wrangler 4.169 and three build tools.
+
 ## v3.0.468
 
 On phones, scrolling from the home page hero to About is a plain scroll; the photo wall no longer runs ahead and snaps back. Also shipped in v3.0.467: the client logos on the home page drift as one line, like the About page.
