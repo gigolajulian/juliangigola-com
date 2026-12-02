@@ -71,10 +71,20 @@ export function useTurnstile() {
       scrollBy({ top: over, behavior: "instant" });
       b = button.current!.getBoundingClientRect();
     }
-    const width = Math.min(420, innerWidth - 32);
-    // from the row's left edge where it fits, else from the button's right edge, never off screen
-    const row = button.current!.parentElement?.getBoundingClientRect().left ?? b.left;
-    const left = row + width <= innerWidth - 16 ? Math.max(16, row) : Math.max(16, b.right - width);
+    // the row is the button and what sits beside it (Back): from the first one's left edge to the button's right edge,
+    // never off screen
+    const at = b;
+    const row = Math.min(
+      b.left,
+      ...[...(button.current!.parentElement?.children ?? [])]
+        .map((c) => c.getBoundingClientRect())
+        .filter((r) => r.width && r.top < at.bottom && r.bottom > at.top)
+        .map((r) => r.left),
+    );
+    const width = Math.min(Math.max(b.right - row, 340), innerWidth - 32);
+    // widened to the right while it stays inside the form, else to the left from the button's right edge
+    const end = Math.min(innerWidth - 16, button.current!.closest("form")?.getBoundingClientRect().right ?? innerWidth);
+    const left = Math.max(16, row + width <= end ? row : b.right - width);
     // the page cannot scroll far enough (a short page, a phone's sticky bar): it rises to stay on screen, and then to the
     // top of the field it would land in, so no field is cut in half
     let top = Math.min(b.top, innerHeight - 16 - h);
