@@ -9,6 +9,10 @@
   // `worker.ts` wraps OpenNext's `.open-next/worker.js` (delivery downloads first).
   "main": "worker.ts",
 
+  // Served only at juliangigola.com (a custom domain set in the dashboard). The workers.dev address sat outside
+  // the zone, so the WAF rules and AI Crawl Control did not apply there; QA tests local builds (2026-12-01).
+  "workers_dev": false,
+
   // Must be 2024-09-23 or later for the adapter. `nodejs_compat` is not
   // optional: Next's server code reaches for Node built-ins, and without the
   // flag the Worker fails at import time rather than at a request.
