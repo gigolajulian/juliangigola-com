@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.470
+
+Home hero captions drop the frame numbers and use short names.
+
 ## v3.0.469
 
 Dependency updates: lenis smooth scroll 1.3.29, wrangler 4.169 and three build tools.
