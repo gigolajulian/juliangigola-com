@@ -1,0 +1,2 @@
+# A break patch is applied byte for byte: git must never convert its line endings.
+*.patch -text
