@@ -1,4 +1,4 @@
-import { BOOK_ROWS, COMM_HOME, COMM_KEYS, SESSION_SAMPLES, FILM_DRESS, FILM_FILES, FILM_PICKS, GALLERY_KEYS, HERO_KEYS, HERO_KEYS_DARK, type HomeData, type HomeFrame } from "@/lib/home/data";
+import { BOOK_ROWS, COMM_HOME, COMM_KEYS, SESSION_SAMPLES, FILM_DRESS, FILM_FILES, FILM_PICKS, GALLERY_KEYS, HERO_KEYS, HERO_SHORT, HERO_KEYS_DARK, type HomeData, type HomeFrame } from "@/lib/home/data";
 import { PROJECTS, categoryLabel, getProject } from "@/lib/work/work";
 import { CONTENT } from "@/lib/content";
 import { REEL, posterFor, previewUrl } from "@/lib/work/videos";
@@ -22,6 +22,12 @@ const frame = (key: string): HomeFrame => {
     ratio: f ? +(f.height / f.width).toFixed(3) : 1.25,
   };
 };
+// a frame on the hero wall: the project's name with no frame number (Julian, 2026-12-01), the short one where the full
+// one would run to two lines (HERO_SHORT)
+const wallFrame = (key: string): HomeFrame => {
+  const f = frame(key);
+  return { ...f, name: HERO_SHORT[f.slug] ?? getProject(f.slug)?.name ?? f.slug };
+};
 const markOf = (client: string) =>
   client === "Sammy Shiblaq" ? "empire" : client === "Imanemun" ? "paydar" : client.toLowerCase().replace(/\s+/g, "-");
 // the site's own file for a film, starting at the same second as its player preview (`#t=8s` in the preview URL)
@@ -30,17 +36,17 @@ const file = (title: string, preview?: string) =>
 const vid = (title: string) => CONTENT.videos.find((v) => v.title === title);
 const used = new Set([...HERO_KEYS, ...COMM_KEYS].map((k) => k.split("/")[0]));
 export const HOME_DATA: HomeData = {
-  hero: HERO_KEYS.map(frame),
-  heroDark: HERO_KEYS_DARK.map(frame),
+  hero: HERO_KEYS.map(wallFrame),
+  heroDark: HERO_KEYS_DARK.map(wallFrame),
   gallery: GALLERY_KEYS.map(([key, x]) => ({ ...frame(key), title: getProject(key.split("/")[0])?.name ?? "", x })),
   // Side columns on wide screens (spec 5): Commissions frames, then each project's first frame not already on the wall.
   // 70 of them: wide screens show 30 on the wall itself (side columns, rows five and six) and the intro canvas draws 30 more.
   // Only projects whose files sit under /work/<slug>/: `frame` builds that path, and Cover art keeps its files in /covers/ (it 404ed).
   extras: [
-    ...COMM_KEYS.map(frame),
+    ...COMM_KEYS.map(wallFrame),
     ...PROJECTS.filter((p) => !used.has(p.slug) && p.images[0]?.src.startsWith(`/work/${p.slug}/`))
       .slice(0, 70)
-      .map((p) => frame(`${p.slug}/${p.images[0].src.split("/").pop()!.replace(".jpg", "")}`)),
+      .map((p) => wallFrame(`${p.slug}/${p.images[0].src.split("/").pop()!.replace(".jpg", "")}`)),
   ],
   commissions: COMM_HOME.map(frame),
   films: FILM_PICKS.map(([title, kind]) => {

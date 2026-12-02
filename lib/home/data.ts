@@ -39,6 +39,16 @@ export type HomeData = {
 };
 
 /* Julian's arranger save (save.json), in order. Key `<slug>/<NN>`. */
+/* Julian (2026-12-01): shorter names on the hero wall, so a caption never runs to two lines in a phone's narrowest column.
+   The project pages keep the full name. */
+export const HERO_SHORT: Record<string, string> = {
+  diesel: "DIESEL",
+  "liquid-metal-dreams": "LIQUID METAL",
+  "retro-reverie-vol-01": "RETRO REVERIE I",
+  "retro-reverie-vol-02": "RETRO REVERIE II",
+  "steampunk-files-001": "STEAMPUNK FILES",
+  "stratus-lookbook-vol-1": "STRATUS LOOKBOOK",
+};
 export const HERO_KEYS = [
   "threshold/05",
   "i-wanna-be-a-human/01",
