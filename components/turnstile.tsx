@@ -65,7 +65,8 @@ export function useTurnstile() {
     const b = button.current?.getBoundingClientRect();
     if (!b) return;
     const width = Math.min(420, innerWidth - 32);
-    const left = Math.max(16, Math.min(b.right - width, innerWidth - 16 - width));
+    // from the button's left edge where it fits, else from its right edge, never off screen
+    const left = b.left + width <= innerWidth - 16 ? b.left : Math.max(16, b.right - width);
     const h = panel.current?.offsetHeight ?? 220;
     const top = b.bottom - h;
     const l = b.left - left;
