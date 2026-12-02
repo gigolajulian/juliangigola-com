@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.472
+
+Turnstile bot check, option 2, available behind ?turnstile=1 or ?turnstile=2 on the booking, enquiry and proofing forms.
+
 ## v3.0.471
 
 Security upkeep: booking names and phone numbers stay on one line, a secret scanner runs on every change, dependency overrides clear the npm audit, and the workers.dev address is off.
