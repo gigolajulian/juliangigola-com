@@ -12,6 +12,7 @@ import openNext from "./.open-next/worker.js";
 import { deliveryDownload } from "./lib/proofs/delivery-serve";
 import { filmRange } from "./lib/films-range";
 import { firstPaint } from "./lib/first-paint";
+import { scannerMiss } from "./lib/scanner-miss";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: made by `opennextjs-cloudflare build`
@@ -19,7 +20,12 @@ export { DOQueueHandler, DOShardedTagCache, BucketCachePurge } from "./.open-nex
 
 const site = {
   async fetch(request: Request, env: CloudflareEnv, ctx: unknown) {
-    return (await filmRange(request, env)) ?? (await deliveryDownload(request, env)) ?? firstPaint(request, await openNext.fetch(request, env, ctx));
+    return (
+      scannerMiss(request) ??
+      (await filmRange(request, env)) ??
+      (await deliveryDownload(request, env)) ??
+      firstPaint(request, await openNext.fetch(request, env, ctx))
+    );
   },
 };
 export default site;
