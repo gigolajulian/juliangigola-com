@@ -72,7 +72,6 @@ export function useTurnstile() {
   const roomFor = React.useRef<HTMLFormElement | null>(null);
   const drawn = React.useRef("");
   const extra = React.useRef(0);
-  const risen = React.useRef(0);
   // per press: did Cloudflare ask for a tap (the widget is rendered once, its callbacks read this)
   const asked = React.useRef(false);
 
@@ -85,10 +84,20 @@ export function useTurnstile() {
   const measure = React.useCallback((open = false, follow = false) => {
     if (!button.current) return;
     const h = panel.current?.offsetHeight ?? 220;
+    // Send in a bar pinned to the screen (a phone's sticky bar): the panel is fixed too, follows each scroll, and grows up
+    // from the Send row (its bottom on the row's), so it sits in the same place on the row stuck or not, always on
+    // screen, and needs no room. Anywhere else it sits in the page's own coordinates (absolute), so it scrolls with the
+    // page itself, never a frame behind (Safari).
+    let pinned = false;
+    for (let e = button.current.parentElement; e && e !== document.body; e = e.parentElement)
+      if (/sticky|fixed/.test(getComputedStyle(e).position)) {
+        pinned = true;
+        break;
+      }
     // The form makes room under the panel, so it never lies over what follows the form (the footer): the page grows,
     // and scrolls it into view below (Julian's pick A, 2026-12-02).
     // only for a panel showing (or about to): a press that passes without a tap leaves the form alone
-    const room = !follow && (open || roomFor.current) ? button.current.closest("form") : null;
+    const room = !pinned && !follow && (open || roomFor.current) ? button.current.closest("form") : null;
     if (room) {
       // worked out against the form without the room it already has, so nothing is taken off first (which would pull
       // a page scrolled to its end back up); in viewport terms on both sides, so the same at any scroll
@@ -100,7 +109,7 @@ export function useTurnstile() {
     }
     let b = button.current.getBoundingClientRect();
     const over = b.top + h - (innerHeight - 16);
-    if (open && over > 0) {
+    if (open && !pinned && over > 0) {
       scrollBy({ top: over, behavior: "instant" });
       b = button.current!.getBoundingClientRect();
     }
@@ -120,29 +129,18 @@ export function useTurnstile() {
     const left = Math.max(16, row + width <= end ? row : b.right - width);
     // the page cannot scroll far enough (a short page, a phone's sticky bar): it rises to stay on screen, and then to the
     // top of the field it would land in, so no field is cut in half
-    // a scroll (pinned only): it moves with the button as it sits now, risen or not, and never off the bottom
-    let top = follow ? Math.min(b.top - risen.current, innerHeight - 16 - h) : Math.min(b.top, innerHeight - 16 - h);
+    let top = pinned ? b.bottom - h : Math.min(b.top, innerHeight - 16 - h);
     const form = button.current!.closest("form");
-    if (!follow && top < b.top && form)
+    if (!pinned && top < b.top && form)
       for (const l of form.querySelectorAll("label, fieldset")) {
         // a field is its label's wrapper (label and input together) where it has one
         const r = (l.parentElement && l.parentElement !== form ? l.parentElement : l).getBoundingClientRect();
         if (r.top < top && r.bottom > top) top = r.top;
       }
     const t = b.top - top;
-    risen.current = t;
     const l = b.left - left;
     // it starts as the button: the button's own fill, then turns to the panel's ground as it opens
     const fill = getComputedStyle(button.current!).backgroundColor;
-    // Send in a bar pinned to the screen (a phone's sticky bar): the panel is fixed too and follows each scroll.
-    // Anywhere else it sits in the page's own coordinates (absolute), so it scrolls with the page itself, never a
-    // frame behind (Safari).
-    let pinned = false;
-    for (let e = button.current!.parentElement; e && e !== document.body; e = e.parentElement)
-      if (/sticky|fixed/.test(getComputedStyle(e).position)) {
-        pinned = true;
-        break;
-      }
     // a scroll: straight onto the panel, in the same frame, not through a render a frame later
     if (follow && panel.current) {
       panel.current.style.top = `${pinned ? top : top + scrollY}px`;
@@ -167,13 +165,20 @@ export function useTurnstile() {
       const room = roomFor.current;
       // off the books now, so a scroll during the close does not give the room back
       roomFor.current = null;
-      if (room) {
-        room.style.transition = `padding-bottom ${ms}ms cubic-bezier(.23,1,.32,1)`;
-        room.style.paddingBottom = "";
-      }
+      // driven frame by frame from this one (a CSS transition started a few frames late in Safari, then dropped at once)
+      const had = extra.current;
+      if (room && had) {
+        const base = parseFloat(getComputedStyle(room).paddingBottom) - had;
+        const t0 = performance.now();
+        const step = (now: number) => {
+          const k = Math.min(1, (now - t0) / ms);
+          room.style.paddingBottom = k < 1 ? `${base + had * (1 - k) ** 3}px` : "";
+          if (k < 1) requestAnimationFrame(step);
+        };
+        step(t0);
+      } else if (room) room.style.paddingBottom = "";
       window.setTimeout(() => {
         setPhase("");
-        if (room) room.style.transition = "";
         roomFor.current = null;
         extra.current = 0;
         finish(c);
