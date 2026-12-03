@@ -17,7 +17,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Divider } from "@astryxdesign/core/Divider";
 import { About, joinParts, Age, Next } from "@/components/leads/row";
-import { SkeletonLine, SkeletonRows } from "@/components/leads/skeletons";
+import { SkeletonRows, SkeletonText } from "@/components/leads/skeletons";
 import { dueTasks, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
 import { dayShort } from "@/components/leads/plan";
 import {
@@ -96,9 +96,7 @@ function Stat({ v, sub }: { v: React.ReactNode; sub: React.ReactNode }) {
     <VStack gap={0.5}>
       {/* undefined: the list has not landed (the skeleton, desk motion) */}
       {v === undefined ? (
-        <VStack height={27} vAlign="center">
-          <SkeletonLine width={44} size={22} />
-        </VStack>
+        <SkeletonText type="large" weight="bold" width={44} />
       ) : (
         <Text type="large" weight="bold" hasTabularNumbers textWrap="nowrap">
           {v}
@@ -267,7 +265,7 @@ export function TodayDesk({
           </Grid>
           <Divider />
           {loading ? (
-            <SkeletonRows n={1} lines={1} />
+            <SkeletonRows n={1} kind="agenda" />
           ) : agenda.length ? (
             <List hasDividers>
               {agenda.map(({ d, isToday, e }, i) => (
@@ -313,9 +311,7 @@ export function TodayDesk({
         <LayoutContent role="main" label="Today" padding={4}>
           <VStack gap={6}>
             {loading ? (
-              <VStack height={26} vAlign="center">
-                <SkeletonLine width="62%" size={20} />
-              </VStack>
+              <SkeletonText type="large" width="62%" />
             ) : (
               <Text type="large" color="secondary">
                 {line ? `${line[0].toUpperCase()}${line.slice(1)}.` : "Nothing on the books this week."}

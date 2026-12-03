@@ -40,7 +40,7 @@ import { localGet, localRemove, localSet } from "@/lib/storage";
 import { leadIdOf, leadStoreKey, leadSummary, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
 import { TodayDesk } from "@/components/leads/today";
 import { EdgeBack, isStandalone, STILL_CSS, swipeBackOn, useLeadHistory } from "@/components/leads/swipe-back";
-import { SkeletonLine, SkeletonRows } from "@/components/leads/skeletons";
+import { SkeletonRows, SkeletonText } from "@/components/leads/skeletons";
 import { NewLeadDesk } from "@/components/leads/new-lead";
 import { BoardDesk } from "@/components/leads/board";
 import { CalendarDesk } from "@/components/leads/calendar";
@@ -447,8 +447,8 @@ export function LeadsDesk() {
             {wait && !boarding ? (
               [3, 2].map((n, i) => (
                 <VStack key={i} gap={1}>
-                  <SkeletonLine width={i ? 64 : 90} size={14} />
-                  <SkeletonRows n={n} lines={size === "phone" ? 2 : 3} />
+                  <SkeletonText type="label" weight="semibold" width={i ? 64 : 90} />
+                  <SkeletonRows n={n} snippet={size !== "phone"} />
                 </VStack>
               ))
             ) : !leads && !error ? (
