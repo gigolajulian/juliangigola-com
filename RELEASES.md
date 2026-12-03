@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.482
+
+The Leads desk refuses a save from a stale tab and asks it to reload, so an old tab cannot overwrite newer changes.
+
 ## v3.0.481
 
 Bot check follow-ups: the panel sits right at the phone edge, the Back label reads in the right case, and a half-written enquiry survives a theme switch.
