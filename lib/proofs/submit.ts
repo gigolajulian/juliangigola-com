@@ -4,7 +4,7 @@ import { statusOf } from "@/lib/http";
 import { recordLead } from "@/lib/leads/lead-store";
 import { alertLines, proofUrl, receiptMail, sendClient } from "@/lib/proofs/proof-mail";
 import { cardPrice, amountOwed, publicId, viewerKey, type Proof } from "@/lib/proofs/proof-model";
-import { writeProof } from "@/lib/proofs/proof-store";
+import { writeProof, writeViews } from "@/lib/proofs/proof-store";
 import type { InboxKV as KV } from "@/lib/kv";
 import type { Seal } from "@/lib/seal";
 
@@ -32,6 +32,8 @@ export async function finalize(env: Env, kv: KV, s: Seal, p: Proof, paid?: Proof
     done = { ...done, viewers: { ...done.viewers, [k]: { ...v, last: at, events } } };
   }
   await writeProof(kv, s, done);
+  // The sender's "send" line lives with the other visits (`readViews`).
+  if (k && done.viewers?.[k]) await writeViews(kv, s, done);
   if (to) {
     await recordLead(env, to, {
       event: { at, kind: "selects", ref: `selects:${done.token}:${at}`, note: `${done.selects.length} frames, ${done.name}` },

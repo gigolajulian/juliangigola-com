@@ -4,7 +4,7 @@
 import type { InboxKV as KV } from "@/lib/kv";
 import type { Seal } from "@/lib/seal";
 import { logged } from "@/lib/utils";
-import { type Proof, aliasKey, isDateId, isOpen, isStrongId, proofDay, proofKey, publicId, shootIdTag } from "@/lib/proofs/proof-model";
+import { type Proof, aliasKey, isDateId, isOpen, isStrongId, proofDay, proofKey, publicId, shootIdTag, viewsKey } from "@/lib/proofs/proof-model";
 import { sha256Hex } from "@/lib/token";
 
 /* ── the gate's password ──────────────────────────────────────────
@@ -78,7 +78,34 @@ export function forDesk<T extends Proof>(p: T): Omit<T, "pass"> & { hasPass: boo
 /** One gallery, opened. Null when it is not there; throws when it cannot be opened (a rotated LEADS_KEY), like `readLead` and `readContract`. */
 export async function readProof(kv: KV, s: Seal, token: string): Promise<Proof | null> {
   const raw = await kv.get(proofKey(token));
-  return raw ? s.open<Proof>(raw) : null;
+  if (!raw) return null;
+  const p = await s.open<Proof>(raw);
+  // Visitors' writes live in their own key, laid over the gallery so every reader sees them as before.
+  const v = await readViews(kv, s, token);
+  return v ? withViews(p, v) : p;
+}
+
+/* ── what visitors write, apart from the gallery (MAC audit of 8853ae1, 2026-12-03) ──
+ * A visit, autosaved picks, looks and the page's view count used to read the whole gallery and write all of it back, so a
+ * visitor's stale copy could undo Julian's Offline, password or Relink, or wipe a just-paid submission. Visitors now write
+ * only `proofviews:<token>`; the gallery record is written by the desk and by finalize. Two visitors in the same second can
+ * still drop one log line from each other (shortcut: one key per gallery, a Durable Object if that ever matters). */
+export type Views = Pick<Proof, "viewers" | "selects" | "firstSelectAt" | "firstDownloadAt" | "views" | "firstViewAt">;
+const VIEW_FIELDS = ["viewers", "selects", "firstSelectAt", "firstDownloadAt", "views", "firstViewAt"] as const;
+
+export async function readViews(kv: KV, s: Seal, token: string): Promise<Partial<Views> | null> {
+  const raw = await kv.get(viewsKey(token));
+  return raw ? s.open<Partial<Views>>(raw) : null;
+}
+/** The visitor fields of a gallery (as read, with any change made to it), written to their own key only. */
+export async function writeViews(kv: KV, s: Seal, p: Proof): Promise<void> {
+  const v = Object.fromEntries(VIEW_FIELDS.map((k) => [k, p[k]]).filter(([, x]) => x !== undefined));
+  await kv.put(viewsKey(p.token), await s.seal(v));
+}
+/** The gallery with its visitors' fields on top. Once sent, the selects are the gallery's own (finalize wrote them). */
+export function withViews(p: Proof, v: Partial<Views>): Proof {
+  const { selects, ...rest } = v;
+  return { ...p, ...rest, ...(p.submittedAt || !selects ? {} : { selects }) };
 }
 
 /** A gallery by its storage token or a renamed gallery's date id. */
