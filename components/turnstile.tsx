@@ -1,9 +1,9 @@
 "use client";
 
 /* ── Turnstile in the button (Julian's option 2, 2026-12-02) ─────────
- * Behind ?turnstile=1, off by default: the real widget on the live site;
- * elsewhere Cloudflare's test keys, 1 always passes unseen and 2 always
- * asks (the flagged path). A normal visitor sees nothing:
+ * On for everyone (2026-12-03): the real widget on the live site;
+ * elsewhere Cloudflare's test keys, which always pass unseen, or always
+ * ask with ?turnstile=2 (the flagged path). A normal visitor sees nothing:
  * the widget runs while the button sends. When Cloudflare wants a tap,
  * the button grows from its own edges into an opaque panel holding the
  * box (spring 500ms), and closes back into it (ease-out 400ms) once the
@@ -36,6 +36,12 @@ const load = () =>
     s.async = true;
     s.onload = () => done(window.turnstile ?? null);
     s.onerror = () => ((script = null), done(null));
+    // A script that never answers (a blocker, a dropped request) must not hold the button: after 8 s the form sends without a
+    // token, and the live server answers with the email link (lib/leads/enquiry-action.ts).
+    window.setTimeout(() => {
+      if (!window.turnstile) script = null;
+      done(window.turnstile ?? null);
+    }, 8000);
     document.head.append(s);
   }));
 
@@ -45,7 +51,8 @@ export type Check = { token?: string; cancel?: boolean };
 type Shape = { left: number; top: number; width: number; from: string; fill: string };
 
 export function useTurnstile() {
-  const on = qflag("turnstile", "[12]");
+  // On for everyone (2026-12-03); ?turnstile=0 turns the widget off in one browser, and the live server then refuses the post.
+  const on = !qflag("turnstile", "0");
   // the real widget on the live site (there ?turnstile=2 is the same as 1: Cloudflare decides who is flagged); the test
   // keys everywhere else, where 2 forces the box
   const sitekey =

@@ -1,13 +1,14 @@
 /* ── Turnstile (Cloudflare's bot check) ──────────────────────────────
  * Julian's option 2 (2026-12-02): on the contact form, the free call and
- * a gallery's password gate, behind ?turnstile=1 while it is looked at.
+ * a gallery's password gate (that one per gallery, its Bot check switch).
  * A normal visitor never sees it: the widget runs unseen while the button
  * sends. A visitor Cloudflare flags gets a panel out of the button with
  * the box in it (components/turnstile.tsx).
  *
- * The server checks a token only when one is sent, so with the flag off
- * nothing changes and nothing is protected yet. Enforcing it on every form
- * is a later step, on Julian's word.
+ * On for every visitor since Julian's "turn it on for all" after the Mac
+ * pass (2026-12-03): on the live site the contact form and the free call
+ * refuse a post with no token (`stops`). ?turnstile=0 turns the widget off
+ * in one browser for testing; the server still asks for the token.
  * ─────────────────────────────────────────────────────────────────── */
 
 import { outbound } from "@/lib/net";
@@ -55,6 +56,10 @@ export async function verifyTurnstile(token: unknown, ip?: string | null, secret
     return "down";
   }
 }
+
+/** Whether a form stops: a refused token always; no token at all on the live site (`secret` set), since a bot simply leaves it
+ *  out. Off the live site a missing token passes (tests, localhost). Siteverify down still lets it through (`refused`). */
+export const stops = (v: Verdict, secret?: string) => refused(v) || (v === "none" && !!secret);
 
 /** Only a token Cloudflare refused stops a form. Siteverify unreachable lets it through: a lead or a booking lost to an
  *  outage costs more than one bot, and the honeypot and rate limits still stand. */
