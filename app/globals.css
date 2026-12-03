@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "shadcn/tailwind.css";
+@import "./styles/shadcn.css";
 
 /**
  * The styles live in `app/styles/`, one file per area, imported below in
