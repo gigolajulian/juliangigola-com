@@ -39,6 +39,8 @@ import { KEY_STORE, TOKEN_STORE } from "@/lib/admin/admin-github";
 import { localGet, localRemove, localSet } from "@/lib/storage";
 import { leadIdOf, leadStoreKey, leadSummary, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
 import { TodayDesk } from "@/components/leads/today";
+import { EdgeBack, isStandalone, STILL_CSS, swipeBackOn, useLeadHistory } from "@/components/leads/swipe-back";
+import { SkeletonLine, SkeletonRows } from "@/components/leads/skeletons";
 import { NewLeadDesk } from "@/components/leads/new-lead";
 import { BoardDesk } from "@/components/leads/board";
 import { CalendarDesk } from "@/components/leads/calendar";
@@ -204,6 +206,9 @@ const groupAt =
     return "waiting";
   };
 
+/** A phone's tab roots, and the pages beside them; anything else on a phone is opened from More and pushes over it. */
+const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "new"];
+
 export function LeadsDesk() {
   const [leads, setLeads] = React.useState<LeadSummary[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -231,6 +236,21 @@ export function LeadsDesk() {
   // Wide from 1180, an iPad on its side: the rail below is what leaves room for the open lead.
   const isMid = useMediaQuery("(max-width: 1179px)");
   const railed = useMediaQuery("(max-width: 1279px)");
+  // desk motion (off with ?swipeback=0): a lead, or a page opened from More on a phone, pushes in over the page below and is a history entry;
+  // in the installed app it drags off from the left edge (components/leads/swipe-back.tsx)
+  const swipe = swipeBackOn();
+  const sub = isPhone && !ROOTS.includes(screen);
+  const closeLead = React.useCallback(() => setOpen(null), []);
+  const stepBack = React.useCallback(() => {
+    if (open) setOpen(null);
+    else {
+      setScreen("more");
+      setProofPick(null);
+    }
+  }, [open]);
+  useLeadHistory(swipe, open ?? (sub ? screen : null), stepBack);
+  // the animated back a lead's own back button runs, set by EdgeBack
+  const edgePop = React.useRef<(() => void) | null>(null);
   const size: Size = isPhone ? "phone" : isMid ? "mid" : "wide";
 
   const load = React.useCallback(() => {
@@ -331,7 +351,9 @@ export function LeadsDesk() {
   const tomorrow = (l: LeadSummary) => act(l, { snoozeUntil: dayOn() });
   // The board is for a laptop: a phone keeps the list.
   const boarding = board && size !== "phone";
-  const eyebrow = `${at ? stamp(at) : ""} · ${needs} NEED YOU`;
+  // desk motion: counts read "–" until the list lands, not 0
+  const wait = swipe && !leads && !error;
+  const eyebrow = `${at ? stamp(at) : ""} · ${wait ? "–" : needs} NEED YOU`;
 
   const newLead =
     size === "phone" ? (
@@ -360,8 +382,8 @@ export function LeadsDesk() {
       layout={size === "wide" ? "hug" : "fill"}
       size={size === "phone" ? "lg" : "md"}
     >
-      <SegmentedControlItem value="leads" label={`Open ${openCount}`} />
-      <SegmentedControlItem value="aside" label={`Put aside ${asideCount}`} />
+      <SegmentedControlItem value="leads" label={`Open ${wait ? "–" : openCount}`} />
+      <SegmentedControlItem value="aside" label={`Put aside ${wait ? "–" : asideCount}`} />
     </SegmentedControl>
   );
   const view = (
@@ -422,7 +444,16 @@ export function LeadsDesk() {
         <LayoutContent role="main" label="Leads" padding={4}>
           <VStack gap={6}>
             {error ? <Text color="secondary">{error}</Text> : null}
-            {!leads && !error ? <Eyebrow>LOADING LEADS</Eyebrow> : null}
+            {wait && !boarding ? (
+              [3, 2].map((n, i) => (
+                <VStack key={i} gap={1}>
+                  <SkeletonLine width={i ? 64 : 90} size={14} />
+                  <SkeletonRows n={n} lines={size === "phone" ? 2 : 3} />
+                </VStack>
+              ))
+            ) : !leads && !error ? (
+              <Eyebrow>LOADING LEADS</Eyebrow>
+            ) : null}
             {boarding ? (
               <BoardDesk
                 leads={live.filter((l) => !l.archivedAt && l.stage !== "Lost" && matches(l, words))}
@@ -512,7 +543,7 @@ export function LeadsDesk() {
       summary={current}
       initial={fresh?.email === current.email ? fresh : null}
       onChange={changed}
-      onBack={() => setOpen(null)}
+      onBack={swipe ? () => (edgePop.current ? edgePop.current() : closeLead()) : closeLead}
       reload={load}
       templates={templates}
       others={live.filter((o) => o.id !== current.id)}
@@ -566,20 +597,21 @@ export function LeadsDesk() {
     calendar: <CalendarDesk leads={live.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
     new: <NewLeadDesk leads={live} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
     // Today waits for the first list; until then the screen is home.
-    today: leads ? <TodayDesk leads={live} size={size} open={openLead} show={() => show("leads")} /> : undefined,
+    today:
+      leads || wait ? <TodayDesk leads={live} size={size} open={openLead} show={() => show("leads")} loading={wait} /> : undefined,
   };
-  const page = lead ?? pages[screen] ?? home;
-  const section = lead ? null : sectionOf(screen);
   // Leads carries its own Open / Put aside switch under the title; the other groups keep the tab row.
-  const shown =
-    section && section[2].length > 1 && section[0] !== "leads" ? (
+  const framed = (v: View) => {
+    const page = pages[v] ?? home;
+    const section = sectionOf(v);
+    return section && section[2].length > 1 && section[0] !== "leads" ? (
       <Layout
         height="fill"
         header={
           <LayoutHeader>
-            <TabList value={screen} onChange={(v) => isView(v) && show(v)} hasDivider layout="hug">
-              {section[2].map(([label, v]) => (
-                <Tab key={v} value={v} label={label} />
+            <TabList value={v} onChange={(to) => isView(to) && show(to)} hasDivider layout="hug">
+              {section[2].map(([label, to]) => (
+                <Tab key={to} value={to} label={label} />
               ))}
             </TabList>
           </LayoutHeader>
@@ -589,6 +621,9 @@ export function LeadsDesk() {
     ) : (
       page
     );
+  };
+  const base = framed(screen);
+  const shown = lead ?? base;
   // eslint-disable-next-line react-hooks/refs -- only the touch handlers read it; set after the sign-in return, so no hook can
   pullOk.current = !lead;
   if (!mode) return null;
@@ -616,7 +651,25 @@ export function LeadsDesk() {
   const phoneShell = (
     <>
       {pullNote}
-      <Layout height="fill" content={<React.Fragment key={tick}>{shown}</React.Fragment>} />
+      <Layout
+        height="fill"
+        content={
+          <React.Fragment key={tick}>
+            {swipe ? (
+              <EdgeBack
+                under={!lead && sub ? framed("more") : base}
+                top={lead ?? (sub ? base : null)}
+                depth={lead ? 2 : sub ? 1 : 0}
+                pop={stepBack}
+                popRef={edgePop}
+                live={isStandalone()}
+              />
+            ) : (
+              shown
+            )}
+          </React.Fragment>
+        }
+      />
       {lead ? null : (
         <div style={frostBar}>
           <TabBar view={screen} go={show} needs={needs} />
@@ -628,10 +681,11 @@ export function LeadsDesk() {
     <Theme theme={leadsTheme} mode={mode}>
       {/* The site sets mono capitals everywhere; Astryx sets its own type inside. */}
       {/* The site's capitals are unlayered element rules, so they beat Astryx's layers; this beats them inside the desk. */}
-      <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}`}</style>
+      <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${swipe ? STILL_CSS : ""}`}</style>
       <div
         data-astryx-desk=""
         data-bars={size === "phone" ? "" : undefined}
+        data-motion={swipe ? "" : undefined}
         data-glass={mode === "dark" ? "" : undefined}
         // Enter takes the first result when none is marked yet: the palette marks one only after an arrow key.
         onKeyDownCapture={(e) => {
