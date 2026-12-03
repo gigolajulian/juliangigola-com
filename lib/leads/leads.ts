@@ -128,6 +128,8 @@ export type LeadPatch = {
   release?: string;
   /** An invoice settled by hand (cash, Zelle), or opened again. */
   invoicePaid?: { no: string; paid: boolean };
+  /** Money in with no desk invoice (Zelle, Venmo, cash, an outside invoice number), or `undo` with a logged one's ref. */
+  payment?: { amount?: number; date?: string; method?: string; ref?: string; undo?: string };
   /** The whole list of people on the lead, replacing what was there. */
   people?: Person[];
   /** The shoot plan, replacing what was there; null clears it. */
@@ -590,6 +592,17 @@ export function backfillLead(lead: Lead | null, email: string, rows: InboxRow[])
 
 /** A reminder's "What for", and every step line: fits two lines of a row at 390px. */
 export const REMIND_MAX = 28;
+
+/** How a payment logged by hand came in (`payment` on a patch). */
+export const PAY_METHODS = ["Stripe", "Zelle", "Venmo", "Cash", "Check", "Other"] as const;
+/** A payment logged by hand is ref'd `hand:<id>`; its undo is ref'd `undo:hand:<id>`. */
+export const HAND_PAY = "hand:";
+
+/** Payments logged by hand on this lead and still standing (not undone), newest first. */
+export function handPayments(events: LeadEvent[]): LeadEvent[] {
+  const undone = new Set(events.filter((e) => e.ref?.startsWith(`undo:${HAND_PAY}`)).map((e) => e.ref!.slice(5)));
+  return events.filter((e) => e.kind === "payment" && e.ref?.startsWith(HAND_PAY) && !undone.has(e.ref)).reverse();
+}
 
 /** The row's one-word tag for the type of shoot; the full kind stays on the lead. */
 const TAGS: [RegExp, string][] = [

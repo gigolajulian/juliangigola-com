@@ -6,7 +6,7 @@
 import { callSheet, fillTemplate, mailable, TEMPLATES, type Template } from "@/lib/leads/lead-crm";
 import { balance, depositOfLead, isSettled, subtotal } from "@/lib/leads/invoice";
 import { dateTimeLabel, needsRenewal, nextStep } from "@/lib/leads/lead-desk";
-import { isLate, NUDGES, quoteNudge, type Lead, type LeadEvent, type LeadSummary } from "@/lib/leads/leads";
+import { handPayments, isLate, NUDGES, quoteNudge, type Lead, type LeadEvent, type LeadSummary } from "@/lib/leads/leads";
 
 /** A mail to write: to, subject, body. */
 export type MailParts = [to: string, subject: string, body: string];
@@ -82,7 +82,7 @@ export function leadView(lead: Lead | null, summary: LeadSummary, templates: Tem
   const owed = invoices.length
     ? invoices.filter((v) => !isSettled(v)).reduce((n, v) => n + balance(v), 0)
     : full?.quote !== undefined
-      ? full.quote - (full.deposit ? depositOfLead(full) : 0)
+      ? full.quote - (full.deposit ? depositOfLead(full) : 0) - handPayments(full.events).reduce((n, e) => n + (e.amount ?? 0), 0)
       : undefined;
   const paidAt = full?.deposit ? full.events.find((e) => e.kind === "booking")?.at : undefined;
 

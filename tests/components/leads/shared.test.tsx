@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { filterLabel, kindOf, mailto } from "@/components/leads/shared";
+import { eventSentence, filterLabel, kindOf, mailto } from "@/components/leads/shared";
 import { centsLabel, matches, dollarsLabel, nextStep, inFilter } from "@/lib/leads/lead-desk";
 import { adminCall } from "@/lib/admin/admin-call";
 import type { LeadSummary } from "@/lib/leads/leads";
@@ -80,5 +80,13 @@ describe("leads/shared", () => {
     const url = mailto("a@x.com", "Hi", "Thanks", { name: "Ana", at: iso, text: "Can we shoot?" });
     expect(url.startsWith("mailto:a@x.com?")).toBe(true);
     expect(decodeURIComponent(url)).toContain("> Can we shoot?");
+  });
+});
+
+describe("eventSentence, payments", () => {
+  const at = "2026-12-02T12:00:00Z";
+  it("says a hand payment and its undo in plain dollars, the minus before the sign", () => {
+    expect(eventSentence({ at, kind: "payment", amount: 200, note: "Zelle, 1226" })).toBe("Paid $200, Zelle, 1226");
+    expect(eventSentence({ at, kind: "payment", amount: -200, note: "Undone: Zelle, 1226" })).toBe("-$200, Undone: Zelle, 1226");
   });
 });

@@ -45,8 +45,10 @@ import type { Enquiry } from "@/lib/leads/enquiry";
 import { canonical } from "@/lib/seal";
 import { leadView, type LeadView } from "@/lib/leads/lead-view";
 import {
+  handPayments,
   isStage,
   PAPER,
+  PAY_METHODS,
   REMIND_MAX,
   STAGES,
   trashDaysLeft,
@@ -98,7 +100,8 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
 /** A section title with its actions at the end. */
 function Head({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <HStack gap={2} vAlign="center">
+    // Wraps rather than squeezes: on a phone the actions drop under the title at full size (QA #1748, 390px).
+    <HStack gap={2} vAlign="center" wrap="wrap">
       <StackItem size="fill">
         <Heading level={2}>{title}</Heading>
       </StackItem>
@@ -244,7 +247,7 @@ function useLeadDetail({
   return { lead, message, msgKey, proofs, log, missed, patch };
 }
 
-type Editing = "contact" | "quote" | "remind" | "licence" | "snooze" | "merge" | "invoice" | "deliver" | null;
+type Editing = "contact" | "quote" | "remind" | "licence" | "snooze" | "merge" | "invoice" | "deliver" | "payment" | null;
 
 /** The lead page's actions that do more than one PATCH: snooze, archive and stage (also on keys:
     R reply, S snooze, E archive, T task, 1 to 9 stage), and cancelling or marking a no-show on the booking the site made.
@@ -806,8 +809,15 @@ export function LeadDesk({
                       isDisabled={!lead}
                       onClick={() => setEditing("quote")}
                     />
+                    <Button label="Log payment" variant="ghost" size="sm" isDisabled={!lead} onClick={() => setEditing("payment")} />
                     <Button label="New invoice" variant="secondary" size="sm" isDisabled={!lead} onClick={() => setEditing("invoice")} />
                   </Head>
+                  {editing === "payment" ? (
+                    <PaymentForm
+                      onSave={(p) => run(patch({ payment: p }), "Payment logged.")}
+                      onCancel={() => setEditing(null)}
+                    />
+                  ) : null}
                   {editing === "quote" ? (
                     <QuoteForm
                       value={lead?.quote}
@@ -833,6 +843,27 @@ export function LeadDesk({
                         <Text color="secondary">None</Text>
                       )}
                     </MetadataListItem>
+                    {lead
+                      ? handPayments(lead.events).map((e) => (
+                          <MetadataListItem key={e.ref} label="Paid">
+                            <HStack gap={2} vAlign="center">
+                              <StackItem size="fill">
+                                <Text type="code">
+                                  {usd(e.amount ?? 0)}, {e.note}, {dayLabel(e.at)}
+                                </Text>
+                              </StackItem>
+                              <StackItem size="static">
+                                <Button
+                                  label="Undo"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => run(patch({ payment: { undo: e.ref } }), "Payment undone.")}
+                                />
+                              </StackItem>
+                            </HStack>
+                          </MetadataListItem>
+                        ))
+                      : null}
                     {invoiced !== undefined ? (
                       <MetadataListItem label="Invoiced">
                         <Text type="code">{usd(invoiced)}</Text>
@@ -1213,6 +1244,29 @@ function DeliverForm({
       />
       {has ? <Button label="Clear" variant="ghost" size="sm" onClick={() => onSave(null)} /> : null}
       <Button label="Cancel" variant="ghost" size="sm" onClick={onCancel} />
+    </HStack>
+  );
+}
+
+/** Money in with no desk invoice: Zelle, Venmo, cash, an outside invoice number. */
+function PaymentForm({ onSave, onCancel }: { onSave: (p: NonNullable<LeadPatch["payment"]>) => void; onCancel: () => void }) {
+  const [amount, setAmount] = React.useState<number | null>(null);
+  const [date, setDate] = React.useState(() => new Date().toLocaleDateString("en-CA"));
+  const [method, setMethod] = React.useState<string>("Zelle");
+  const [ref, setRef] = React.useState("");
+  const ok = !!amount && amount > 0 && !!date;
+  const save = () => ok && onSave({ amount: amount!, date, method, ref });
+  return (
+    <HStack gap={2} vAlign="end" wrap="wrap">
+      <NumberInput label="Amount in dollars" size="sm" value={amount} onChange={(v) => setAmount(v ?? null)} min={0} width={150} onEnter={save} />
+      <DateInput label="Paid on" size="sm" value={(date || undefined) as never} onChange={(v) => setDate(v ?? "")} />
+      <Selector label="How" size="sm" value={method} onChange={setMethod} options={[...PAY_METHODS]} />
+      <TextInput label="Reference" size="sm" value={ref} onChange={setRef} placeholder="Invoice 11262" width={180} />
+      {/* Log and Cancel wrap together, never apart. */}
+      <HStack gap={2}>
+        <Button label="Log" variant="primary" size="sm" isDisabled={!ok} onClick={save} />
+        <Button label="Cancel" variant="ghost" size="sm" onClick={onCancel} />
+      </HStack>
     </HStack>
   );
 }
