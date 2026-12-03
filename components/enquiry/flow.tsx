@@ -354,11 +354,15 @@ export function useEnquiry() {
   const ts = useTurnstile();
   // the button reads Sending while Turnstile checks, so the check adds no wait of its own
   const [checking, setChecking] = React.useState(false);
+  // A second press while the check runs (or the post is in flight) is ignored: one press, one enquiry (QA #1756).
+  const busy = React.useRef(false);
   const send = async (form: HTMLFormElement) => {
+    if (busy.current || pending) return;
+    busy.current = true;
     t0.current = performance.now();
     setChecking(true);
     // Turnstile: unseen unless Cloudflare wants a tap, then the button opens into its panel.
-    const c = await ts.get(form.querySelector<HTMLElement>("[type=submit]"));
+    const c = await ts.get(form.querySelector<HTMLElement>("[type=submit]")).finally(() => (busy.current = false));
     setChecking(false);
     if (c.cancel) return;
     if (simSent()) return setSim(true);
