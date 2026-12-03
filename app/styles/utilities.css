@@ -355,7 +355,7 @@
 /* Turnstile's panel (components/turnstile.tsx, ?turnstile=1|2): the submit button grows from its own edges into an
    opaque panel holding Cloudflare's box, then closes back into it. Crisp and opaque the whole way: no goo, no blur.
    Spring 500ms open, ease-out 400ms close. It follows the site's light or dark, as the widget in it does (Julian, 2026-12-02). */
-.ts-pn{--ts-ground:oklch(0.185 0.003 70);--ts-ink:oklch(0.955 0.004 80);--ts-mute:oklch(0.655 0.005 80);position:fixed;z-index:200;text-transform:none;text-align:left;visibility:hidden;pointer-events:none;color:var(--ts-ink);background:var(--fill,var(--ts-ground));
+.ts-pn{--ts-ground:oklch(0.185 0.003 70);--ts-ink:oklch(0.955 0.004 80);--ts-mute:oklch(0.655 0.005 80);position:absolute;z-index:200;text-transform:none;text-align:left;visibility:hidden;pointer-events:none;color:var(--ts-ink);background:var(--fill,var(--ts-ground));
   clip-path:var(--from,inset(0));transition:clip-path .4s var(--ease-out-strong),background-color .3s var(--ease-out-strong),visibility 0s .4s}
 .ts-pn[data-phase=open]{visibility:visible;pointer-events:auto;clip-path:inset(0);background:var(--ts-ground);
   transition:clip-path .5s var(--ease-spring),background-color .3s var(--ease-out-strong),visibility 0s}

@@ -72,7 +72,6 @@ export function useTurnstile() {
   const roomFor = React.useRef<HTMLFormElement | null>(null);
   const drawn = React.useRef("");
   const extra = React.useRef(0);
-  const risen = React.useRef(0);
   // per press: did Cloudflare ask for a tap (the widget is rendered once, its callbacks read this)
   const asked = React.useRef(false);
 
@@ -82,7 +81,7 @@ export function useTurnstile() {
 
   /** The panel's box: it takes the place of the button's row (Back and Send) and grows down from that row's top edge,
    *  never up over the fields. `open`: about to show, so a panel that would run off the bottom first scrolls the page up. */
-  const measure = React.useCallback((open = false, follow = false) => {
+  const measure = React.useCallback((open = false) => {
     if (!button.current) return;
     const h = panel.current?.offsetHeight ?? 220;
     // The form makes room under the panel, so it never lies over what follows the form (the footer): the page grows,
@@ -120,21 +119,20 @@ export function useTurnstile() {
     const left = Math.max(16, row + width <= end ? row : b.right - width);
     // the page cannot scroll far enough (a short page, a phone's sticky bar): it rises to stay on screen, and then to the
     // top of the field it would land in, so no field is cut in half
-    // a scroll: it moves with the button as it sits now, risen or not
-    let top = follow ? b.top - risen.current : Math.min(b.top, innerHeight - 16 - h);
+    let top = Math.min(b.top, innerHeight - 16 - h);
     const form = button.current!.closest("form");
-    if (!follow && top < b.top && form)
+    if (top < b.top && form)
       for (const l of form.querySelectorAll("label, fieldset")) {
         // a field is its label's wrapper (label and input together) where it has one
         const r = (l.parentElement && l.parentElement !== form ? l.parentElement : l).getBoundingClientRect();
         if (r.top < top && r.bottom > top) top = r.top;
       }
     const t = b.top - top;
-    risen.current = t;
     const l = b.left - left;
     // it starts as the button: the button's own fill, then turns to the panel's ground as it opens
     const fill = getComputedStyle(button.current!).backgroundColor;
-    setShape({ left, top, width, fill, from: `inset(${t}px ${width - l - b.width}px ${h - t - b.height}px ${l}px)` });
+    // in the page's own coordinates (the panel is absolute): it scrolls with the page itself, never a frame behind
+    setShape({ left: left + scrollX, top: top + scrollY, width, fill, from: `inset(${t}px ${width - l - b.width}px ${h - t - b.height}px ${l}px)` });
   }, []);
 
   const finish = React.useCallback((c: Check) => {
@@ -149,9 +147,15 @@ export function useTurnstile() {
       if (!settle.current) return;
       setPhase("closing");
       const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 200 : 400;
+      // the room closes with the panel, so a page scrolled to its end settles down with it instead of dropping at once
+      const room = roomFor.current;
+      if (room) {
+        room.style.transition = `padding-bottom ${ms}ms cubic-bezier(.23,1,.32,1)`;
+        room.style.paddingBottom = "";
+      }
       window.setTimeout(() => {
         setPhase("");
-        if (roomFor.current) roomFor.current.style.paddingBottom = "";
+        if (room) room.style.transition = "";
         roomFor.current = null;
         extra.current = 0;
         finish(c);
@@ -219,17 +223,18 @@ export function useTurnstile() {
     close({ cancel: true });
   }, [reset, close]);
 
+  // back from the back/forward cache with the panel up: put it away
+  React.useEffect(() => {
+    const shown = (e: PageTransitionEvent) => e.persisted && settle.current && back();
+    addEventListener("pageshow", shown);
+    return () => removeEventListener("pageshow", shown);
+  }, [back]);
+
   React.useEffect(() => {
     if (!phase) return;
-    // fixed to the screen, so it follows the button through a resize and any scroll (the page's, or a dialog's)
     const r = () => measure();
-    const f = () => measure(false, true);
     addEventListener("resize", r);
-    addEventListener("scroll", f, { capture: true, passive: true });
-    return () => {
-      removeEventListener("resize", r);
-      removeEventListener("scroll", f, { capture: true });
-    };
+    return () => removeEventListener("resize", r);
   }, [phase, measure]);
 
   // callback refs, not ref objects: the panel takes them while it renders
