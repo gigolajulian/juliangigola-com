@@ -354,20 +354,22 @@
 
 /* Turnstile's panel (components/turnstile.tsx, ?turnstile=1|2): the submit button grows from its own edges into an
    opaque panel holding Cloudflare's box, then closes back into it. Crisp and opaque the whole way: no goo, no blur.
-   Spring 500ms open, ease-out 400ms close. Dark always, like the widget in it. */
-.ts-pn{position:fixed;z-index:200;text-transform:none;text-align:left;visibility:hidden;pointer-events:none;color:oklch(0.955 0.004 80);background:var(--fill,oklch(0.185 0.003 70));
+   Spring 500ms open, ease-out 400ms close. It follows the site's light or dark, as the widget in it does (Julian, 2026-12-02). */
+.ts-pn{--ts-ground:oklch(0.185 0.003 70);--ts-ink:oklch(0.955 0.004 80);--ts-mute:oklch(0.655 0.005 80);position:absolute;z-index:200;text-transform:none;text-align:left;visibility:hidden;pointer-events:none;color:var(--ts-ink);background:var(--fill,var(--ts-ground));
   clip-path:var(--from,inset(0));transition:clip-path .4s var(--ease-out-strong),background-color .3s var(--ease-out-strong),visibility 0s .4s}
-.ts-pn[data-phase=open]{visibility:visible;pointer-events:auto;clip-path:inset(0);background:oklch(0.185 0.003 70);
+.ts-pn[data-phase=open]{visibility:visible;pointer-events:auto;clip-path:inset(0);background:var(--ts-ground);
   transition:clip-path .5s var(--ease-spring),background-color .3s var(--ease-out-strong),visibility 0s}
 .ts-pn[data-phase=closing]{visibility:visible}
 .ts-in{display:flex;flex-direction:column;gap:12px;padding:18px 18px 16px;opacity:0;transition:opacity .15s}
 .ts-pn[data-phase=open] .ts-in{opacity:1;transition:opacity .2s .2s}
 .ts-in h3{margin:0;font:900 24px/1 var(--font-display,system-ui);letter-spacing:-.035em;outline:none}
-.ts-in p{margin:-4px 0 0;font:12px/1.55 var(--font-mono,ui-monospace,monospace);color:oklch(0.655 0.005 80)}
+.ts-in p{margin:-4px 0 0;font:12px/1.55 var(--font-mono,ui-monospace,monospace);color:var(--ts-mute)}
 .ts-slot{min-height:65px}
 .ts-slot iframe{max-width:100%}
-.ts-back{align-self:flex-start;background:none;border:0;padding:12px 0;min-height:44px;font:11px var(--font-mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase;color:oklch(0.655 0.005 80);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.ts-back:hover{color:oklch(0.955 0.004 80)}
+.ts-back{align-self:flex-start;background:none;border:0;padding:12px 0;min-height:44px;font:11px var(--font-mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--ts-mute);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.ts-back:hover{color:var(--ts-ink)}
+:root[data-theme=light] .ts-pn{--ts-ground:var(--l-card);--ts-ink:var(--l-ink);--ts-mute:var(--l-mute)}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]) .ts-pn{--ts-ground:var(--l-card);--ts-ink:var(--l-ink);--ts-mute:var(--l-mute)}}
 @media (prefers-reduced-motion:reduce){
   .ts-pn,.ts-pn[data-phase=open]{clip-path:inset(0);opacity:0;transition:opacity .2s,visibility 0s .2s}
   .ts-pn[data-phase=open]{opacity:1;transition:opacity .2s,visibility 0s}

@@ -11,7 +11,7 @@
  * ─────────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { qflag } from "@/lib/flags/query";
 import { SITEKEY, TEST_SITEKEY, isLiveHost } from "@/lib/turnstile";
 
@@ -63,11 +63,18 @@ export function useTurnstile() {
         : TEST_SITEKEY.pass;
   const [phase, setPhase] = React.useState<"" | "open" | "closing">("");
   const [shape, setShape] = React.useState<Shape | null>(null);
+  // where the panel lives: the body, or the bar Send is pinned in (a phone's sticky bar)
+  const [host, setHost] = React.useState<HTMLElement | null>(null);
+  const hostRef = React.useRef<HTMLElement | null>(null);
   const slot = React.useRef<HTMLDivElement | null>(null);
   const panel = React.useRef<HTMLDivElement | null>(null);
   const button = React.useRef<HTMLElement | null>(null);
   const widget = React.useRef<string | null>(null);
   const settle = React.useRef<((c: Check) => void) | null>(null);
+  // the form given room under the panel while it is open
+  const roomFor = React.useRef<HTMLFormElement | null>(null);
+  const drawn = React.useRef("");
+  const extra = React.useRef(0);
   // per press: did Cloudflare ask for a tap (the widget is rendered once, its callbacks read this)
   const asked = React.useRef(false);
 
@@ -78,11 +85,30 @@ export function useTurnstile() {
   /** The panel's box: it takes the place of the button's row (Back and Send) and grows down from that row's top edge,
    *  never up over the fields. `open`: about to show, so a panel that would run off the bottom first scrolls the page up. */
   const measure = React.useCallback((open = false) => {
-    let b = button.current?.getBoundingClientRect();
-    if (!b) return;
+    if (!button.current) return;
     const h = panel.current?.offsetHeight ?? 220;
+    // Send in a bar pinned to the screen (a phone's sticky bar): the panel lives inside that bar, so the browser moves
+    // the two together (an iOS bounce fires no scroll events), and grows up from the Send row (its bottom on the
+    // row's), the same place stuck or not, needing no room. Anywhere else it sits in the page's own coordinates, so it
+    // scrolls with the page itself, never a frame behind (Safari).
+    const bar = hostRef.current;
+    const pinned = !!bar;
+    // The form makes room under the panel, so it never lies over what follows the form (the footer): the page grows,
+    // and scrolls it into view below (Julian's pick A, 2026-12-02).
+    // only for a panel showing (or about to): a press that passes without a tap leaves the form alone
+    const room = !pinned && (open || roomFor.current) ? button.current.closest("form") : null;
+    if (room) {
+      // worked out against the form without the room it already has, so nothing is taken off first (which would pull
+      // a page scrolled to its end back up); in viewport terms on both sides, so the same at any scroll
+      const had = extra.current;
+      const need = Math.max(0, Math.ceil(button.current.getBoundingClientRect().top + h + 24 - (room.getBoundingClientRect().bottom - had)));
+      if (need !== had) room.style.paddingBottom = `${parseFloat(getComputedStyle(room).paddingBottom) - had + need}px`;
+      extra.current = need;
+      roomFor.current = room;
+    }
+    let b = button.current.getBoundingClientRect();
     const over = b.top + h - (innerHeight - 16);
-    if (open && over > 0) {
+    if (open && !pinned && over > 0) {
       scrollBy({ top: over, behavior: "instant" });
       b = button.current!.getBoundingClientRect();
     }
@@ -102,9 +128,9 @@ export function useTurnstile() {
     const left = Math.max(16, row + width <= end ? row : b.right - width);
     // the page cannot scroll far enough (a short page, a phone's sticky bar): it rises to stay on screen, and then to the
     // top of the field it would land in, so no field is cut in half
-    let top = Math.min(b.top, innerHeight - 16 - h);
+    let top = pinned ? b.bottom - h : Math.min(b.top, innerHeight - 16 - h);
     const form = button.current!.closest("form");
-    if (top < b.top && form)
+    if (!pinned && top < b.top && form)
       for (const l of form.querySelectorAll("label, fieldset")) {
         // a field is its label's wrapper (label and input together) where it has one
         const r = (l.parentElement && l.parentElement !== form ? l.parentElement : l).getBoundingClientRect();
@@ -114,7 +140,11 @@ export function useTurnstile() {
     const l = b.left - left;
     // it starts as the button: the button's own fill, then turns to the panel's ground as it opens
     const fill = getComputedStyle(button.current!).backgroundColor;
-    setShape({ left, top, width, fill, from: `inset(${t}px ${width - l - b.width}px ${h - t - b.height}px ${l}px)` });
+    // in the bar's own box when pinned, else the page's
+    const o = bar ? bar.getBoundingClientRect() : null;
+    const dx = o ? -o.left - bar!.clientLeft : scrollX;
+    const dy = o ? -o.top - bar!.clientTop : scrollY;
+    setShape({ left: left + dx, top: top + dy, width, fill, from: `inset(${t}px ${width - l - b.width}px ${h - t - b.height}px ${l}px)` });
   }, []);
 
   const finish = React.useCallback((c: Check) => {
@@ -129,8 +159,26 @@ export function useTurnstile() {
       if (!settle.current) return;
       setPhase("closing");
       const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 200 : 400;
+      // the room closes with the panel, so a page scrolled to its end settles down with it instead of dropping at once
+      const room = roomFor.current;
+      // off the books now, so a scroll during the close does not give the room back
+      roomFor.current = null;
+      // driven frame by frame from this one (a CSS transition started a few frames late in Safari, then dropped at once)
+      const had = extra.current;
+      if (room && had) {
+        const base = parseFloat(getComputedStyle(room).paddingBottom) - had;
+        const t0 = performance.now();
+        const step = (now: number) => {
+          const k = Math.min(1, (now - t0) / ms);
+          room.style.paddingBottom = k < 1 ? `${base + had * (1 - k) ** 3}px` : "";
+          if (k < 1) requestAnimationFrame(step);
+        };
+        step(t0);
+      } else if (room) room.style.paddingBottom = "";
       window.setTimeout(() => {
         setPhase("");
+        roomFor.current = null;
+        extra.current = 0;
         finish(c);
         // the button is still disabled until the form re-renders without the panel: focus it once it can take focus
         const el = button.current;
@@ -152,13 +200,28 @@ export function useTurnstile() {
       const api = await load();
       if (!api || !slot.current) return {};
       button.current = el;
+      // the bar Send is pinned in, if any, holds the panel; a move there is a new slot, so the widget renders again
+      let bar: HTMLElement | null = null;
+      for (let e = el.parentElement; e && e !== document.body; e = e.parentElement)
+        if (/sticky|fixed/.test(getComputedStyle(e).position)) {
+          bar = e;
+          break;
+        }
+      if (bar !== hostRef.current) {
+        if (widget.current) api.remove(widget.current);
+        widget.current = null;
+        hostRef.current = bar;
+        flushSync(() => setHost(bar));
+        if (!slot.current) return {};
+      }
       measure();
       return new Promise<Check>((done) => {
         settle.current = done;
         asked.current = false;
         const opts = {
           sitekey,
-          theme: "dark",
+          // the site's own light or dark (the root's color-scheme), not the system's
+          theme: getComputedStyle(document.documentElement).colorScheme.includes("light") ? "light" : "dark",
           appearance: "interaction-only",
           execution: "execute",
           callback: (token: string) => (asked.current ? close({ token }) : finish({ token })),
@@ -171,6 +234,12 @@ export function useTurnstile() {
             requestAnimationFrame(() => setPhase("open"));
           },
         };
+        // the theme is the widget's own from its first render: a flip since then renders it again
+        if (widget.current && drawn.current !== opts.theme) {
+          api.remove(widget.current);
+          widget.current = null;
+        }
+        drawn.current = opts.theme;
         if (widget.current) api.reset(widget.current);
         else widget.current = api.render(slot.current!, opts);
         api.execute(slot.current!);
@@ -189,6 +258,13 @@ export function useTurnstile() {
     close({ cancel: true });
   }, [reset, close]);
 
+  // back from the back/forward cache with the panel up: put it away
+  React.useEffect(() => {
+    const shown = (e: PageTransitionEvent) => e.persisted && settle.current && back();
+    addEventListener("pageshow", shown);
+    return () => removeEventListener("pageshow", shown);
+  }, [back]);
+
   React.useEffect(() => {
     if (!phase) return;
     const r = () => measure();
@@ -199,13 +275,13 @@ export function useTurnstile() {
   // callback refs, not ref objects: the panel takes them while it renders
   const setSlot = React.useCallback((el: HTMLDivElement | null) => void (slot.current = el), []);
   const setPanel = React.useCallback((el: HTMLDivElement | null) => void (panel.current = el), []);
-  return { on, get, reset, phase, shape, setSlot, setPanel, back };
+  return { on, get, reset, phase, shape, host, setSlot, setPanel, back };
 }
 
 const noop = () => () => {};
 
 /** The panel the button opens into. Rendered once per form, under the flag only; the widget lives in it from the start. */
-export function TurnstilePanel({ ts: { on, phase, shape: s, setSlot, setPanel, back } }: { ts: ReturnType<typeof useTurnstile> }) {
+export function TurnstilePanel({ ts: { on, phase, shape: s, host, setSlot, setPanel, back } }: { ts: ReturnType<typeof useTurnstile> }) {
   // the page's body exists on the client only: nothing in the server's HTML, so hydration matches
   const mounted = React.useSyncExternalStore(noop, () => true, () => false);
   const head = React.useRef<HTMLHeadingElement>(null);
@@ -236,6 +312,6 @@ export function TurnstilePanel({ ts: { on, phase, shape: s, setSlot, setPanel, b
         </button>
       </div>
     </div>,
-    document.body,
+    host ?? document.body,
   );
 }
