@@ -281,12 +281,14 @@ export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?:
   } catch (e) {
     console.error("booking inbox", String(e));
   }
-  // The lead desk: the person's row moves to Call booked or Confirmed.
+  // The lead desk: the person's row moves to Call booked or Confirmed. The Stripe link goes on the lead too: its Deposit row,
+  // balance and paid flag read `deposit` (the site engine's bookings had none until 2026-12-03, Yves Roland Kolé's showed "None").
   await recordLead(env, r.email, {
     event: { at: r.at, kind: r.call ? "call" : "booking", ref: r.id, note: r.session },
     name: r.name,
     kind: r.slug,
     when: r.start,
+    ...(deposit ? { deposit } : {}),
   });
   await toNotion(env.NOTION_TOKEN, {
     stored,
