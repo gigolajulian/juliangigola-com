@@ -16,7 +16,7 @@ import { getJson, postJson } from "@/lib/http";
  * the time through the lock, GET /api/deposit/<id> says how that went.
  * ─────────────────────────────────────────────────────────────────── */
 
-type StripeError = { type: string; message?: string };
+type StripeError = { type: string; message?: string; payment_intent?: { status?: string } };
 type Stripe = {
   elements: (o: object) => Elements;
   confirmCardPayment: (secret: string, o: object) => Promise<{ error?: StripeError }>;
@@ -157,8 +157,12 @@ export function DepositStep({
   const usd = depositFor(body.slug);
   const payLabel = stage === "paying" ? "Paying" : stage === "confirming" ? "Confirming" : error ? `Try again · $${usd}` : null;
 
-  /* The intent, made on Pay (409 `taken`: the time has gone). */
+  /* The intent, made on Pay (409 `taken`: the time has gone). A retry with the same details confirms the one already
+     made: a second intent for a payment whose answer was lost would be refused as "taken" and refunded (audit 8853ae1). */
+  const kept = React.useRef<{ key: string; made: { clientSecret: string; intentId: string } } | null>(null);
   const make = async (): Promise<{ clientSecret: string; intentId: string } | null> => {
+    const key = JSON.stringify(body);
+    if (kept.current?.key === key) return kept.current.made;
     const r = await postJson<{ clientSecret: string; intentId: string }>("/api/deposit", body);
     if (!r.ok && r.code === "taken") {
       setStage("taken");
@@ -168,6 +172,7 @@ export function DepositStep({
     const made = r.data;
     // References ride beside the intent before the charge, so the "Deposit paid" mail finds them. Never in the way of paying.
     if (refs) await fetch(`/api/deposit/${encodeURIComponent(made.intentId)}`, { method: "PUT", body: refs }).catch(() => {});
+    kept.current = { key, made };
     return made;
   };
   const back = (msg: string) => {
@@ -190,7 +195,9 @@ export function DepositStep({
     setStage("slow");
   };
   // The wallet's handler is set once; it calls these as they are now.
-  const no = (e: StripeError) => back(words(e));
+  // Confirmed again after a lost answer, Stripe refuses an intent that already went through: that one is paid.
+  const no = (e: StripeError, intentId: string) =>
+    e.payment_intent?.status === "succeeded" || e.payment_intent?.status === "processing" ? void paid(intentId) : back(words(e));
   const now = React.useRef({ make, back, words, paid, no });
   React.useEffect(() => {
     now.current = { make, back, words, paid, no };
@@ -250,7 +257,7 @@ export function DepositStep({
                 payment_method_data: { billing_details: { name: body.name, email: body.email } },
               },
             });
-            if (no) return now.current.no(no);
+            if (no) return now.current.no(no, m.intentId);
             void now.current.paid(m.intentId);
           } catch {
             now.current.back(PAY_FAILED);
@@ -315,7 +322,7 @@ export function DepositStep({
     const { error: no } = await e.stripe
       .confirmCardPayment(m.clientSecret, { payment_method: { card: e.card, billing_details: { name: body.name, email: body.email } } })
       .catch(() => ({ error: { type: "api_connection_error" } as StripeError }));
-    if (no) return now.current.no(no);
+    if (no) return now.current.no(no, m.intentId);
     void paid(m.intentId);
   };
   const retry = () => {
