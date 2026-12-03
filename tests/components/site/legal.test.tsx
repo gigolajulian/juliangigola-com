@@ -6,7 +6,7 @@ describe("LegalPage", () => {
   it("lays out each document with its contents and anchored clauses", async () => {
     render(
       <LegalPage>
-        <LegalColumn id="terms" title="Terms of use" label="Terms" effective="2026-10-01">
+        <LegalColumn id="terms" title="Terms of use" effective="2026-10-01">
           <Clause title="Ownership">All photos are mine.</Clause>
           <Clause title="What you may do">Look.</Clause>
         </LegalColumn>
@@ -21,7 +21,7 @@ describe("LegalPage", () => {
 
   it("Clause and LegalColumn draw nothing on their own", () => {
     const { container } = render(
-      <LegalColumn id="x" title="X" label="X" effective="2026-01-01">
+      <LegalColumn id="x" title="X" effective="2026-01-01">
         <Clause title="A">a</Clause>
       </LegalColumn>,
     );
