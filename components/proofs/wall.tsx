@@ -203,6 +203,8 @@ export function ProofWall({
   function open() {
     if (flat || leaving) return;
     if (reducedMotion()) reveal(true);
+    // iPhone and iPad (Julian): the wall blurs and darkens away and the gallery comes up; the glide stays on desktop
+    else if (matchMedia("(pointer: coarse)").matches) void reveal(false);
     else void glide();
   }
 
