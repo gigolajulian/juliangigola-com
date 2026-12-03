@@ -1,6 +1,7 @@
 import type { HoursKV } from "../lib/booking/slots";
 import { asRecord } from "../lib/json";
 import {
+  bookingByIntent,
   bookOwn,
   cancelOwn,
   dueHeadsUp,
@@ -59,6 +60,7 @@ export class BookingLock {
       setHours: (hours) => this.serial(async () => (await writeHours(store, hours), { hours })),
       take: ({ key, day, cap }) => this.serial(() => takeQuota(store, String(key), String(day), Number(cap))),
       get: async (id) => ({ record: (await findBooking(store, String(id))) ?? null }),
+      byIntent: async (intent) => ({ record: await bookingByIntent(store, String(intent)) }),
     };
   }
 
