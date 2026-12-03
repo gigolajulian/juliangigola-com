@@ -208,6 +208,8 @@ export async function bookDeposit(
   intent: string,
   metadata: { [k: string]: string } | undefined,
   cents?: number,
+  /** When the intent was made (Stripe's `created`, ms): the notice is counted from the card, not from the webhook. */
+  created?: number,
 ): Promise<Status> {
   const parsed = fromMetadata(metadata);
   // What the intent took, from Stripe; unset, the session's own deposit.
@@ -271,7 +273,7 @@ export async function bookDeposit(
     // Only the booking itself may end in a refund: a step after it never undoes a booked time.
     // An error can come after the lock booked (its answer lost on the way back), so it is asked once more before
     // any refund: a book by intent returns the booking it already made (`bookOwn`) instead of booking twice.
-    const book = () => lockOp(env, "book", { ...want, intent, deposit: usd });
+    const book = () => lockOp(env, "book", { ...want, intent, deposit: usd, ...(created ? { at: created } : {}) });
     const own = await book()
       .catch(async (e: unknown) => {
         console.error("deposit book", String(e));

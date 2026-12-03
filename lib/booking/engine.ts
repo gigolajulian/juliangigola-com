@@ -131,7 +131,10 @@ export function parseBooking(raw: unknown, call = false): Parsed {
 
 /** How a free call is held: by video on its Meet link, or I ring the number. */
 export type CallVia = "Phone" | "Video";
-export type BookInput = Booking & { via?: CallVia; intent?: string; deposit?: number };
+/** `at`: when a deposit's intent was made (ms). The notice rule counts from it, so paying a minute after picking the
+    earliest slot still books; held to the last hour, so an old intent cannot reach back further. */
+export type BookInput = Booking & { via?: CallVia; intent?: string; deposit?: number; at?: number };
+export const NOTICE_GRACE_MS = 3600e3;
 /** What a booking's deposit was, in dollars: as stored, or the $100 every earlier one paid. Nothing if it took none. */
 export const depositPaid = (r: { intent?: string; deposit?: number }) => (r.intent ? (r.deposit ?? LEGACY_DEPOSIT) : undefined);
 export type BookResult = { ok: true; record: BookingRecord } | { ok: false; reason: "taken" | "unknown" };
@@ -196,7 +199,9 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
     const r = had && (await findBooking(store, had));
     if (r) return { ok: true, record: r };
   }
-  if (!(await openNow(secret, b.slug, b.start, { kv, hours: await readHours(store) }))) return { ok: false, reason: "taken" };
+  const now = Date.now();
+  const at = typeof b.at === "number" && b.at < now ? Math.max(b.at, now - NOTICE_GRACE_MS) : now;
+  if (!(await openNow(secret, b.slug, b.start, { kv, hours: await readHours(store), now: at }))) return { ok: false, reason: "taken" };
 
   const id = newId();
   const end = new Date(Date.parse(b.start) + rule.length * MINUTE_MS).toISOString();
