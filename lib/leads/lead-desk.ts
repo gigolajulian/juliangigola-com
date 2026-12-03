@@ -32,9 +32,12 @@ export type Size = "phone" | "mid" | "wide";
 export const deskCall = <T = Record<string, unknown>>({ path = "", ...init }: RequestInit & { path?: string } = {}) =>
   adminCall<T>(`/api/leads${path}`, init);
 
-/** One hand change to a lead, sent by its plain id (never its KV key); answers with the lead as stored. */
-export const sendLeadPatch = (id: string, body: LeadPatch) =>
-  deskCall<{ lead: Lead }>({ method: "PATCH", body: JSON.stringify({ id, ...body }) }).then((o) => o.lead);
+/** One hand change to a lead, sent by its plain id (never its KV key); answers with the lead as stored.
+    `rev`: the lead's `rev` as this screen read it; the server answers 409 (`STALE`) when another write came since. */
+export const sendLeadPatch = (id: string, body: LeadPatch, rev?: number) =>
+  deskCall<{ lead: Lead }>({ method: "PATCH", body: JSON.stringify({ id, ...body, ...(rev !== undefined ? { rev } : {}) }) }).then(
+    (o) => o.lead,
+  );
 
 /** A change to the open lead; answers with the lead as stored. */
 export type Patch = (b: LeadPatch) => Promise<Lead>;

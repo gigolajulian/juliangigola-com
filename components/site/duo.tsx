@@ -49,18 +49,6 @@ export function Duo({
   );
 }
 
-/** Text that changes with the theme (a caption under a Duo). */
-export function ThemeText({ dark, light }: { dark: string; light: string }) {
-  return dark === light ? (
-    <>{dark}</>
-  ) : (
-    <>
-      <span className="v3d">{dark}</span>
-      <span className="v3l">{light}</span>
-    </>
-  );
-}
-
 /* The client marks in `currentColor`, at the master's sizes, in the strip's
    order (DESIGN.md, Logo strip). The About grid reuses them. */
 const MARKS: [slug: string, name: string, w: number, h: number][] = [

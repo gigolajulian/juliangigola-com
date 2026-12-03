@@ -72,29 +72,6 @@ function Tile({ frame, name, n, sizes, className = "" }: { frame: Frame; name: s
   );
 }
 
-/** Two rows that run sideways on the strip, two columns down a phone. */
-export function BtsStripGrid({ bts, name }: { bts: Bts; name: string }) {
-  return (
-    <div
-      data-hash="bts-frames"
-      data-tick
-      className="grid shrink-0 grid-cols-2 gap-2 max-sm:w-full sm:h-full sm:auto-cols-max sm:grid-flow-col sm:grid-cols-none sm:grid-rows-2 sm:gap-3"
-    >
-      {bts.frames.map((f, i) => (
-        <Tile
-          key={f.src}
-          frame={f}
-          name={name}
-          n={i + 1}
-          sizes="(min-width: 40rem) 30vw, 50vw"
-          // A vertical clip stands the full height of the strip, both rows.
-          className={`sm:h-full ${f.src.endsWith(".mp4") && f.height > f.width ? "sm:row-span-2" : ""}`}
-        />
-      ))}
-    </div>
-  );
-}
-
 /** A grid down the page, for /bts. */
 export function BtsPageGrid({ bts, name }: { bts: Bts; name: string }) {
   return (

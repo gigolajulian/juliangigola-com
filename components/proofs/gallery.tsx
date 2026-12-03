@@ -528,7 +528,7 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
               {ordered.map((id) => (
                 <div key={id}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- private frame */}
-                  <img src={thumb(id)} alt={`Frame ${(byId.get(id) ?? 0) + 1}`} />
+                  <img src={thumb(id)} loading="lazy" decoding="async" alt={`Frame ${(byId.get(id) ?? 0) + 1}`} />
                   <i>{ordinal(byId.get(id) ?? 0)}</i>
                 </div>
               ))}
@@ -650,7 +650,7 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
                     <div className="proof-srow" key={id}>
                       <button type="button" onClick={() => setOpen(i)} aria-label={`Open frame ${i + 1}`}>
                         {/* eslint-disable-next-line @next/next/no-img-element -- private frame */}
-                        <img src={thumb(id)} alt="" />
+                        <img src={thumb(id)} loading="lazy" decoding="async" alt="" />
                       </button>
                       <div>
                         <p className="proof-fn">{ordinal(i)}</p>
@@ -949,7 +949,7 @@ function Checkout({
         {ordered.map((id) => (
           <div key={id}>
             {/* eslint-disable-next-line @next/next/no-img-element -- private frame */}
-            <img src={thumb(id)} alt={`Frame ${(byId.get(id) ?? 0) + 1}`} />
+            <img src={thumb(id)} loading="lazy" decoding="async" alt={`Frame ${(byId.get(id) ?? 0) + 1}`} />
             <i>{ordinal(byId.get(id) ?? 0)}</i>
           </div>
         ))}

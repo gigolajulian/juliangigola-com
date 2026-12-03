@@ -342,7 +342,7 @@ export function LeadsDesk() {
   const changed = (l: Lead) => setLeads((rs) => rs?.map((r) => (r.email === l.email ? { ...r, ...leadSummary(l), id: r.id } : r)) ?? null);
   /** A swipe or a button here: the same PATCH the lead's own Snooze, Archive and stage buttons send. */
   const act = (l: LeadSummary, body: LeadPatch) =>
-    sendLeadPatch(l.id!, body)
+    sendLeadPatch(l.id!, body, l.rev)
       .then(changed)
       .catch((e: unknown) => {
         alert(errorText(e));

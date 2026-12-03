@@ -106,4 +106,15 @@ describe("POST /api/stripe", () => {
     await deliver(event(charge, "charge.refunded"));
     expect((await logOf(kv, "r@example.com")).map((e) => [e.kind, e.amount, e.ref])).toEqual([["refund", 100, "refund-pi_TEST1234567894"]]);
   });
+
+  it("logs a second refund on one charge at its own amount, not the running total", async () => {
+    const kv = new FakeKV();
+    ctx.env = { ...ctx.env, INBOX: kv, LEADS_KEY };
+    const charge = (refunded: number) => ({ id: "ch_3", payment_intent: "pi_TEST1234567895", amount: 30000, amount_refunded: refunded, receipt_email: "r@example.com" });
+    const refund = (refunded: number, before: number) =>
+      JSON.stringify({ type: "charge.refunded", data: { object: charge(refunded), previous_attributes: { amount_refunded: before } } });
+    await deliver(refund(5000, 0));
+    await deliver(refund(12000, 5000));
+    expect((await logOf(kv, "r@example.com")).map((e) => e.amount)).toEqual([50, 70]);
+  });
 });

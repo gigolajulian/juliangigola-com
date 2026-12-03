@@ -70,7 +70,7 @@ export function InvoicesDesk({
     lead(id).then(setFull, (e: unknown) => setNote(errorText(e)));
   };
   const patch: Patch = async (body) => {
-    const next = await sendLeadPatch(making!, body);
+    const next = await sendLeadPatch(making!, body, full?.rev);
     setFull(next);
     changed(next);
     return next;
