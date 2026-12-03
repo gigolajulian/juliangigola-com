@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { pad } from "@/lib/utils";
 
 /* ── the copyright notice ─────────────────────────────────────────
  * Right-clicking a photograph says who owns it instead of offering to
@@ -37,19 +36,6 @@ const EASE = {
   out: "cubic-bezier(0.215, 0.61, 0.355, 1)",
 };
 
-/** Which frame of which set it is, as a contact sheet labels it: the
-    project's title and the frame's place in its strip ("BYTE ME · 03 / 10").
-    Empty off a strip (the cover, the lightbox), where there is no count. */
-function slugOf(target: HTMLElement) {
-  const cell = target.closest(".strip-cell");
-  const title = document.querySelector("main h1")?.textContent?.trim();
-  if (!cell?.parentElement || !title) return "";
-  const frames = [...cell.parentElement.children].filter((c) => c.classList.contains("strip-cell") && c.querySelector("img"));
-  const n = frames.indexOf(cell);
-  if (n < 0) return "";
-  return `${title} · ${pad(n + 1)} / ${pad(frames.length)}`;
-}
-
 export function PhotoNotice() {
   /**
    * When it was raised, and where.
@@ -68,8 +54,6 @@ export function PhotoNotice() {
     y: number;
     /** Down again, kept where it was so it fades out there. */
     open: boolean;
-    /** The frame reached for, as a contact sheet labels it. */
-    slug: string;
   } | null>(null);
 
   React.useEffect(() => {
@@ -100,7 +84,6 @@ export function PhotoNotice() {
         x: e.clientX,
         y: e.clientY,
         open: true,
-        slug: slugOf(target),
       });
     };
 
@@ -230,7 +213,7 @@ export function PhotoNotice() {
       {/* Said once per raise; the lines below stay through the fade out. */}
       {shown ? (
         <span className="sr-only">
-          This photo{raised?.slug ? `, ${raised.slug},` : ""} is copyright &copy; {year} Julian Gigola. All rights reserved.
+          This photo is copyright &copy; {year} Julian Gigola. All rights reserved.
         </span>
       ) : null}
       {/* In a box of its own, so nothing that styles an icon's direct
@@ -249,16 +232,7 @@ export function PhotoNotice() {
             Julian Gigola
           </span>
         </span>
-        {/* One line, both ends. At this width the
-            set's name never fits beside "All rights reserved", so the
-            line keeps the frame's place in it; the name is read out in
-            full above. */}
         <span aria-hidden className="notice-foot mt-2 flex gap-2 overflow-hidden border-t border-foreground/15 pt-1.5">
-          {raised?.slug ? (
-            <span data-line className="label shrink-0 text-muted-foreground">
-              {raised.slug.split(" · ").pop()}
-            </span>
-          ) : null}
           <span data-line className="label ml-auto shrink-0 text-foreground/80">
             All rights reserved
           </span>

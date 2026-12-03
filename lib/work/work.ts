@@ -781,16 +781,6 @@ export const WALL: WallTile[] = [...FEATURED, ...PROJECTS.filter((p) => !FEATURE
 );
 
 /**
- * The same wall for one kind of session, behind its booking page's
- * questions: every frame of its gallery, or of every project in its
- * discipline, each opening the project it is from.
- */
-export const wallOf = (slug: string): WallTile[] => {
-  const one = getProject(slug);
-  return (one ? [one] : projectsIn(slug)).flatMap((p) => p.images.map((f) => wallTile(f.src, p.name, `/portfolio/${p.slug}`)));
-};
-
-/**
  * The discipline after this one, for a page that *is* a discipline.
  *
  * A gallery published under its own slug has no sibling project to go to —

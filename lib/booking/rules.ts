@@ -60,8 +60,9 @@ export type Rule = {
 const SHOOT = { notice: 2880, before: 60, after: 60, ahead: 180 };
 const CALL = { length: 15, after: 0, interval: 30, call: true };
 
-/** Every bookable event, by its slug: the part after the slash in a session's `cal` ("juliangigola/portraits"). */
-export const EVENTS: Record<string, Rule> = {
+/** Every bookable event, by its slug: the part after the slash in a session's `cal` ("juliangigola/portraits").
+    A null prototype: a slug from a URL like "constructor" or "toString" finds nothing, not Object's own (audit 8853ae1). */
+export const EVENTS: Record<string, Rule> = Object.assign(Object.create(null) as Record<string, Rule>, {
   portraits: { title: "Portraits", length: 60, ...SHOOT },
   headshots: { title: "Headshots", length: 45, ...SHOOT },
   graduation: { title: "Graduation photos", length: 90, ...SHOOT },
@@ -72,7 +73,7 @@ export const EVENTS: Record<string, Rule> = {
   consultation: { title: "Consultation", notice: 120, ...CALL },
   "music-call": { title: "Music call", notice: 120, ...CALL },
   "wedding-call": { title: "Wedding call", notice: 120, ...CALL },
-};
+});
 
 /** A cancel 48 hours or more before the start refunds 90% of the deposit
     (10% is the booking fee: no refund is free, and it covers Stripe's own fee, which a refund does

@@ -261,7 +261,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <PageTransition>{children}</PageTransition>
         </main>
         <SiteFooter />
-        {/* FocusField and CardTilt were unmounted (2026-11-25): no page renders the galleries and cards they target. */}
         <MotionGate>
           {/* A photograph's hover waits 600ms after a page lands: `hover-settle.tsx`. */}
           <HoverSettle />

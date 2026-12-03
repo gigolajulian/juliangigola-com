@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "shadcn/tailwind.css";
+@import "./styles/shadcn.css";
 
 /**
  * The styles live in `app/styles/`, one file per area, imported below in
@@ -42,7 +42,6 @@
 @import "./styles/strip-motion.css";
 @import "./styles/utilities.css";
 @import "./styles/header.css";
-@import "./styles/admin.css";
 @import "./styles/transitions.css";
 @import "./styles/portfolio.css";
 @import "./styles/glass.css";
@@ -51,7 +50,6 @@
 @import "./styles/drift-wall.css";
 @import "./styles/ultrawide.css";
 @import "./styles/contact.css";
-@import "./styles/proof.css";
 @import "./styles/editorial.css";
 @import "./styles/devices.css";
 @import "./styles/v3.css";

@@ -58,6 +58,10 @@ describe("paidFor", () => {
     stripeSays(() => ({ body: { payment_status: "paid", metadata: { proof: "tok1" } } }));
     expect(await paidFor("k", proof(), "cs_test_A")).toBeNull();
   });
+  it("refuses a session an earlier visit already finalized", async () => {
+    stripeSays(() => ({ body: { payment_status: "paid", amount_total: 5000, metadata: { proof: "tok1", finalized: "1" } } }));
+    expect(await paidFor("k", proof(), "cs_test_A")).toBeNull();
+  });
   it("refuses a paid session whose charge was refunded, whole or in part", async () => {
     const refunded = (charge: Record<string, unknown>) =>
       stripeSays(() => ({ body: { payment_status: "paid", amount_total: 5000, metadata: { proof: "tok1" }, payment_intent: { latest_charge: charge } } }));

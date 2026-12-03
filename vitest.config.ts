@@ -17,11 +17,9 @@ const alias = { "@": fileURLToPath(new URL(".", import.meta.url)) };
 
 const FRONTEND_LIB = [
   "tests/lib/flags/**/*.test.ts",
-  "tests/lib/graduation/grad-year.test.ts",
   "tests/lib/home/**/*.test.ts",
   "tests/lib/json.test.ts",
   "tests/lib/keep-names.test.ts",
-  "tests/lib/motion/hold-ease.test.ts",
   "tests/lib/motion/spring.test.ts",
   "tests/lib/motion/throw.test.ts",
   "tests/lib/motion/wheel.test.ts",

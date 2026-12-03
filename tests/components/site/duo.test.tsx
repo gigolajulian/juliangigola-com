@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { Duo, Mark, Marks, ThemeText } from "@/components/site/duo";
+import { Duo, Mark, Marks } from "@/components/site/duo";
 
 describe("duo", () => {
   it("Duo renders a dark and a light frame", () => {
@@ -9,13 +9,6 @@ describe("duo", () => {
     expect(imgs).toHaveLength(2);
     expect(imgs[0].className).toBe("v3d");
     expect(imgs[1].getAttribute("alt")).toBe("Light");
-  });
-
-  it("ThemeText collapses when both words match", () => {
-    const { container } = render(<ThemeText dark="Same" light="Same" />);
-    expect(container.innerHTML).toBe("Same");
-    render(<ThemeText dark="Night" light="Day" />);
-    expect(screen.getByText("Day").className).toBe("v3l");
   });
 
   it("Marks links strip marks and hides them when asked", () => {
