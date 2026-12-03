@@ -183,6 +183,10 @@ export const SESSIONS = Object.fromEntries(
   ]),
 ) as Record<SessionSlug, Session>;
 export const isSession = (s?: string): s is SessionSlug => !!s && Object.hasOwn(SESSIONS, s);
+/** The fixed price of the session a booking's event belongs to ("digitals" → studio digitals, $300), or null for one quoted
+    by hand (weddings) or with no price set. The lead desk takes it as the quote (`recordBooking`). */
+export const priceOfEvent = (event: string): number | null =>
+  Object.values(SESSIONS).find((s) => eventOf(s) === event)?.from ?? null;
 /** The session tabs' order (DESIGN.md, Stepper). */
 export const TAB_ORDER: SessionSlug[] = [
   "portraits",
