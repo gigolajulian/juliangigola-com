@@ -48,7 +48,7 @@ const load = () =>
 /** What a check ended in: a token for the server, nothing (Turnstile off or broken: the server lets it through), or the visitor backed out. */
 export type Check = { token?: string; cancel?: boolean };
 
-type Shape = { left: number; top: number; width: number; from: string; fill: string };
+type Shape = { left: number; top: number; width: number; from: string; fill: string; pinned: boolean };
 
 export function useTurnstile() {
   // On for everyone (2026-12-03); ?turnstile=0 turns the widget off in one browser, and the live server then refuses the post.
@@ -72,6 +72,7 @@ export function useTurnstile() {
   const roomFor = React.useRef<HTMLFormElement | null>(null);
   const drawn = React.useRef("");
   const extra = React.useRef(0);
+  const risen = React.useRef(0);
   // per press: did Cloudflare ask for a tap (the widget is rendered once, its callbacks read this)
   const asked = React.useRef(false);
 
@@ -81,13 +82,13 @@ export function useTurnstile() {
 
   /** The panel's box: it takes the place of the button's row (Back and Send) and grows down from that row's top edge,
    *  never up over the fields. `open`: about to show, so a panel that would run off the bottom first scrolls the page up. */
-  const measure = React.useCallback((open = false) => {
+  const measure = React.useCallback((open = false, follow = false) => {
     if (!button.current) return;
     const h = panel.current?.offsetHeight ?? 220;
     // The form makes room under the panel, so it never lies over what follows the form (the footer): the page grows,
     // and scrolls it into view below (Julian's pick A, 2026-12-02).
     // only for a panel showing (or about to): a press that passes without a tap leaves the form alone
-    const room = open || roomFor.current ? button.current.closest("form") : null;
+    const room = !follow && (open || roomFor.current) ? button.current.closest("form") : null;
     if (room) {
       // worked out against the form without the room it already has, so nothing is taken off first (which would pull
       // a page scrolled to its end back up); in viewport terms on both sides, so the same at any scroll
@@ -119,20 +120,35 @@ export function useTurnstile() {
     const left = Math.max(16, row + width <= end ? row : b.right - width);
     // the page cannot scroll far enough (a short page, a phone's sticky bar): it rises to stay on screen, and then to the
     // top of the field it would land in, so no field is cut in half
-    let top = Math.min(b.top, innerHeight - 16 - h);
+    // a scroll (pinned only): it moves with the button as it sits now, risen or not, and never off the bottom
+    let top = follow ? Math.min(b.top - risen.current, innerHeight - 16 - h) : Math.min(b.top, innerHeight - 16 - h);
     const form = button.current!.closest("form");
-    if (top < b.top && form)
+    if (!follow && top < b.top && form)
       for (const l of form.querySelectorAll("label, fieldset")) {
         // a field is its label's wrapper (label and input together) where it has one
         const r = (l.parentElement && l.parentElement !== form ? l.parentElement : l).getBoundingClientRect();
         if (r.top < top && r.bottom > top) top = r.top;
       }
     const t = b.top - top;
+    risen.current = t;
     const l = b.left - left;
     // it starts as the button: the button's own fill, then turns to the panel's ground as it opens
     const fill = getComputedStyle(button.current!).backgroundColor;
-    // in the page's own coordinates (the panel is absolute): it scrolls with the page itself, never a frame behind
-    setShape({ left: left + scrollX, top: top + scrollY, width, fill, from: `inset(${t}px ${width - l - b.width}px ${h - t - b.height}px ${l}px)` });
+    // Send in a bar pinned to the screen (a phone's sticky bar): the panel is fixed too and follows each scroll.
+    // Anywhere else it sits in the page's own coordinates (absolute), so it scrolls with the page itself, never a
+    // frame behind (Safari).
+    let pinned = false;
+    for (let e = button.current!.parentElement; e && e !== document.body; e = e.parentElement)
+      if (/sticky|fixed/.test(getComputedStyle(e).position)) {
+        pinned = true;
+        break;
+      }
+    // a scroll: straight onto the panel, in the same frame, not through a render a frame later
+    if (follow && panel.current) {
+      panel.current.style.top = `${pinned ? top : top + scrollY}px`;
+      return;
+    }
+    setShape({ pinned, left: pinned ? left : left + scrollX, top: pinned ? top : top + scrollY, width, fill, from: `inset(${t}px ${width - l - b.width}px ${h - t - b.height}px ${l}px)` });
   }, []);
 
   const finish = React.useCallback((c: Check) => {
@@ -149,6 +165,8 @@ export function useTurnstile() {
       const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 200 : 400;
       // the room closes with the panel, so a page scrolled to its end settles down with it instead of dropping at once
       const room = roomFor.current;
+      // off the books now, so a scroll during the close does not give the room back
+      roomFor.current = null;
       if (room) {
         room.style.transition = `padding-bottom ${ms}ms cubic-bezier(.23,1,.32,1)`;
         room.style.paddingBottom = "";
@@ -233,9 +251,14 @@ export function useTurnstile() {
   React.useEffect(() => {
     if (!phase) return;
     const r = () => measure();
+    const f = () => measure(false, true);
     addEventListener("resize", r);
-    return () => removeEventListener("resize", r);
-  }, [phase, measure]);
+    if (shape?.pinned) addEventListener("scroll", f, { capture: true, passive: true });
+    return () => {
+      removeEventListener("resize", r);
+      removeEventListener("scroll", f, { capture: true });
+    };
+  }, [phase, measure, shape?.pinned]);
 
   // callback refs, not ref objects: the panel takes them while it renders
   const setSlot = React.useCallback((el: HTMLDivElement | null) => void (slot.current = el), []);
@@ -264,7 +287,7 @@ export function TurnstilePanel({ ts: { on, phase, shape: s, setSlot, setPanel, b
       aria-labelledby="ts-h"
       aria-hidden={!phase || undefined}
       onKeyDown={(e) => e.key === "Escape" && back()}
-      style={s ? ({ left: s.left, top: s.top, width: s.width, "--from": s.from, "--fill": s.fill } as React.CSSProperties) : undefined}
+      style={s ? ({ position: s.pinned ? "fixed" : undefined, left: s.left, top: s.top, width: s.width, "--from": s.from, "--fill": s.fill } as React.CSSProperties) : undefined}
     >
       <div className="ts-in">
         <h3 id="ts-h" ref={head} tabIndex={-1}>
