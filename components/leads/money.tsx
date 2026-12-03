@@ -13,7 +13,9 @@ import { Heading, Text } from "@astryxdesign/core/Text";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Table } from "@astryxdesign/core/Table";
-import { centsLabel, dayLabel } from "@/lib/leads/lead-desk";
+import { centsLabel, dayLabel, deskCall } from "@/lib/leads/lead-desk";
+import { usd } from "@/lib/leads/invoice";
+import type { Ledger, LedgerRow } from "@/lib/leads/lead-crm";
 import { adminCall } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { StatTile } from "@/components/leads/numbers";
@@ -33,6 +35,60 @@ export const TXN_LABEL: Record<string, string> = {
 
 type Row = Txn & Record<string, unknown>;
 const kind = (t: Txn) => TXN_LABEL[t.type] ?? t.type.replace(/_/g, " ");
+
+/** Every payment the desk knows, from the activity log: Stripe, invoices marked paid, money logged by hand, refunds. */
+function Payments() {
+  const [l, setL] = React.useState<Ledger | null>(null);
+  const [err, setErr] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    deskCall<{ ledger: Ledger }>({ path: "/stats" })
+      .then((o) => setL(o.ledger))
+      .catch((e: unknown) => setErr(errorText(e)));
+  }, []);
+  if (err) return <Text color="secondary">{err}</Text>;
+  if (!l) return null;
+  return (
+    <VStack gap={2}>
+      <Heading level={2}>Payments</Heading>
+      <Grid columns={{ minWidth: 180 }} gap={3}>
+        <StatTile k="Paid" v={usd(l.paidAll)} hint="All time, less refunds" />
+        <StatTile k="This month" v={usd(l.paidMonth)} hint="Paid since the 1st" />
+        <StatTile k="Outstanding" v={usd(l.outstanding)} hint="Quotes on booked jobs, less paid" />
+      </Grid>
+      {l.rows.length ? (
+        <Table<LedgerRow & Record<string, unknown>>
+          data={l.rows.map((r, i) => ({ ...r, id: `${r.at}-${i}` })) as (LedgerRow & Record<string, unknown>)[]}
+          idKey="id"
+          textOverflow="truncate"
+          columns={[
+            { key: "at", header: "Date", renderCell: (r) => dayLabel(r.at) },
+            { key: "name", header: "Client", renderCell: (r) => r.name },
+            {
+              key: "kind",
+              header: "How",
+              renderCell: (r) =>
+                r.kind === "refund" ? "Refund" : r.kind === "invoice-paid" ? `Invoice ${r.note ?? ""}`.trim() : r.note || "Payment",
+            },
+            {
+              key: "amount",
+              header: "Amount",
+              align: "end",
+              renderCell: (r) => (
+                <Text type="code" weight="medium" color={r.amount < 0 ? "secondary" : undefined}>
+                  {usd(r.amount)}
+                </Text>
+              ),
+            },
+          ]}
+        />
+      ) : (
+        <Text type="supporting" color="secondary">
+          No payments yet.
+        </Text>
+      )}
+    </VStack>
+  );
+}
 
 export function MoneyDesk() {
   const [top, setTop] = React.useState<{ available: number; pending: number; test: boolean } | null>(null);
@@ -86,6 +142,7 @@ export function MoneyDesk() {
       content={
         <LayoutContent role="main" label="Money" padding={4}>
           <VStack gap={6}>
+            <Payments />
             {err && !top ? <Text color="secondary">{err}</Text> : null}
             {!top && !err ? (
               <Text type="code" size="sm" color="secondary">
