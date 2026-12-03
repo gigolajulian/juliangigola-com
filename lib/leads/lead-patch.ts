@@ -28,6 +28,9 @@ export function cleanPayment(p: NonNullable<LeadPatch["payment"]>): { amount: nu
   return { amount, at, note: ref ? `${p.method}, ${ref}` : p.method! };
 }
 
+/** The 409 a stale tab gets; the desk reloads the lead and shows these words. */
+export const STALE = "This lead changed on another screen. It's reloaded: try that again.";
+
 /** The changed lead, or why not and with which status. */
 export type PatchResult = { lead: Lead } | { error: string; status: number };
 const refuse = (error: string, status: number): PatchResult => ({ error, status });
@@ -86,6 +89,10 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const opened = await openLead(inbox, seal, id);
   if (opened === undefined) return refuse(UNOPENABLE, 500);
   if (!opened) return refuse("Gone.", 404);
+  // A tab that read an older copy (a webhook, Gmail or the other screen wrote since) is told so, not let write it back.
+  // No rev sent (a script, a tab from before this check): it goes through as before.
+  const rev = (given as { rev?: unknown }).rev;
+  if (typeof rev === "number" && rev !== (opened.rev ?? 0)) return refuse(STALE, 409);
   let lead = opened;
   const wasPeople = lead.people;
   if (people !== undefined) {
@@ -250,7 +257,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     lead = { ...lead, events: [...lead.events, { at: pay.at, kind: "payment" as const, amount: pay.amount, ref, note: pay.note }].slice(-50) };
   }
   for (const k of Object.keys(lead) as (keyof Lead)[]) if (lead[k] === undefined) delete lead[k];
-  await writeLead(inbox, seal, id, lead, from);
+  lead = await writeLead(inbox, seal, id, lead, from);
   // Their mail finds this lead from now on; a merged record's people now point here too.
   if (people !== undefined || merged) await linkPeople(inbox, seal, id, lead.people, merged ? undefined : wasPeople);
   if (merged) {
