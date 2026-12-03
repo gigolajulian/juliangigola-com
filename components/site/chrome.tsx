@@ -85,15 +85,15 @@ const fade = (to: Theme, from: HTMLElement) => {
   pending = to;
   root.dataset.themefx = "";
   const t = document.startViewTransition(() => set(to));
-  // while a view transition runs every click lands on <html>, whatever pointer-events says: one on the toggle's own
-  // box is a press of the toggle
-  const again = (e: MouseEvent) => {
+  // while a view transition runs every pointer lands on <html>, whatever pointer-events says: a press going down on the
+  // toggle's own box presses it (on the way down, as its click may come after the fade, on <html>, and be lost)
+  const again = (e: PointerEvent) => {
     const b = from.getBoundingClientRect();
-    if (e.target !== root || e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) return;
-    removeEventListener("click", again, true);
+    if (e.button || e.target !== root || e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) return;
+    removeEventListener("pointerdown", again, true);
     from.click();
   };
-  addEventListener("click", again, true);
+  addEventListener("pointerdown", again, true);
   t.ready.then(() =>
     root.animate(
       { opacity: [0, 1] },
@@ -105,7 +105,7 @@ const fade = (to: Theme, from: HTMLElement) => {
     ),
   );
   t.finished.finally(() => {
-    removeEventListener("click", again, true);
+    removeEventListener("pointerdown", again, true);
     if (n !== fades) return;
     pending = null;
     delete root.dataset.themefx;
