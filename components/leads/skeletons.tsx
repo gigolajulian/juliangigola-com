@@ -8,34 +8,65 @@
  * staggers by row; reduced motion holds it still (Astryx's own).
  * ─────────────────────────────────────────────────────────────────────── */
 
-import { VStack } from "@astryxdesign/core/Layout";
+import * as React from "react";
+import { HStack, StackItem, VStack } from "@astryxdesign/core/Layout";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Text } from "@astryxdesign/core/Text";
 
-/** Lead rows as they will draw: a dot, the name, then one or two lines under it. */
-export function SkeletonRows({ n = 3, lines = 2 }: { n?: number; lines?: number }) {
+type TextLook = Pick<React.ComponentProps<typeof Text>, "type" | "size" | "weight">;
+
+/** A line still to come, in the very line box of the text that replaces it (same type, size and weight, so the same
+ *  height at every width), with the grey bar centred in it. */
+export function SkeletonText({ width, index = 0, ...look }: TextLook & { width: number | string; index?: number }) {
   return (
-    <List hasDividers aria-hidden>
-      {Array.from({ length: n }, (_, i) => (
-        <ListItem
-          key={i}
-          align="first-line"
-          startContent={<Skeleton width={8} height={8} radius="rounded" index={i * 3} />}
-          label={<Skeleton width={`${46 - ((i * 13) % 18)}%`} height={18} radius={1} index={i * 3} />}
-          description={
-            <VStack gap={1}>
-              {Array.from({ length: lines }, (_, j) => (
-                <Skeleton key={j} width={`${j ? 34 : 58 - ((i * 7) % 15)}%`} height={12} radius={1} index={i * 3 + j + 1} />
-              ))}
-            </VStack>
-          }
-        />
-      ))}
-    </List>
+    <div style={{ position: "relative" }} aria-hidden>
+      <Text {...look}>{" "}</Text>
+      <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center" }}>
+        <Skeleton width={width} height="62%" radius={1} index={index} />
+      </div>
+    </div>
   );
 }
 
-/** One line of text still to come, at the height of `size` px type. */
-export const SkeletonLine = ({ width, size = 16, index = 0 }: { width: number | string; size?: number; index?: number }) => (
-  <Skeleton width={width} height={Math.round(size * 0.75)} radius={1} index={index} />
-);
+/**
+ * Rows as they will draw. "lead": a lead row (the name, what it is, the next step), with `snippet` their last words
+ * between, as the Leads list shows beside a phone; "agenda": a This week row (what, then when).
+ */
+export function SkeletonRows({ n = 3, kind = "lead", snippet = false }: { n?: number; kind?: "lead" | "agenda"; snippet?: boolean }) {
+  return (
+    <List hasDividers aria-hidden>
+      {Array.from({ length: n }, (_, i) => {
+        const k = i * 4;
+        const w = (base: number) => `${base - ((i * 13) % 18)}%`;
+        return kind === "agenda" ? (
+          <ListItem
+            key={i}
+            label={<SkeletonText type="body" width={w(52)} index={k} />}
+            description={<SkeletonText type="supporting" width={w(40)} index={k + 1} />}
+          />
+        ) : (
+          <ListItem
+            key={i}
+            align="first-line"
+            startContent={<Skeleton width={8} height={8} radius="rounded" index={k} />}
+            label={
+              <HStack gap={2} vAlign="center">
+                <StackItem size="fill">
+                  <SkeletonText type="large" weight="semibold" width={w(48)} index={k} />
+                </StackItem>
+              </HStack>
+            }
+            description={
+              <VStack gap={1}>
+                <SkeletonText type="body" size="sm" width={w(58)} index={k + 1} />
+                {snippet ? <SkeletonText type="body" width={w(80)} index={k + 2} /> : null}
+                <SkeletonText type="body" weight="semibold" width={w(30)} index={k + 3} />
+              </VStack>
+            }
+          />
+        );
+      })}
+    </List>
+  );
+}
