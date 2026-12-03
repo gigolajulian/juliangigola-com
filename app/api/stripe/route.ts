@@ -35,6 +35,8 @@ export async function POST(request: Request) {
         id?: string;
         amount?: number;
         amount_received?: number;
+        /** When the intent was made, in seconds. */
+        created?: number;
         currency?: string;
         receipt_email?: string | null;
         latest_charge?: string | null;
@@ -65,6 +67,7 @@ export async function POST(request: Request) {
     pi.id,
     pi.metadata,
     pi.amount_received ?? pi.amount,
+    typeof pi.created === "number" ? pi.created * 1000 : undefined,
     // The mails follow the answer: a slow send must not keep Stripe waiting until it drops the call.
     ctx && ((p) => ctx.waitUntil(p)),
   );

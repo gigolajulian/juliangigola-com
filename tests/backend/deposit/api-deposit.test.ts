@@ -497,3 +497,20 @@ describe("references with a deposit", () => {
     expect(kv().puts.filter((k) => k.startsWith("dref:"))).toEqual([]);
   });
 });
+
+// Last in the file: it moves the clock, and a test after it would inherit the shift.
+describe("the notice rule", () => {
+  it("counts the 48 hour notice from when the card was opened, not from the webhook", async () => {
+    // The webhook lands 3 minutes past the 48 hour line; the card was opened 5 minutes before that.
+    const now = Date.parse(START) - 48 * 3600e3 + 3 * 6e4;
+    vi.useFakeTimers({ now, toFake: ["Date"] });
+    try {
+      const body = JSON.stringify({ ...JSON.parse(paid()), data: { object: { ...JSON.parse(paid()).data.object, created: Math.floor((now - 5 * 6e4) / 1000) } } });
+      expect((await deliver(body)).status).toBe(200);
+      expect(calls.filter(inserted)).toHaveLength(1);
+      expect(calls.some((c) => c.url.endsWith("/refunds"))).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

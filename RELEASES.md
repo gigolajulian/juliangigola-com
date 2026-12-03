@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.483
+
+On iPhone, the delivery lightbox saves one photo to Photos. Audit fixes behind the scenes: a tagged deposit books at any price, a paid proof send finalizes once, a second refund logs its own amount, admin and proof styles stay off public pages, proof thumbnails load lazily, the Leads list loads in batches, and dead code is gone.
+
 ## v3.0.482
 
 The Leads desk refuses a save from a stale tab and asks it to reload, so an old tab cannot overwrite newer changes.
