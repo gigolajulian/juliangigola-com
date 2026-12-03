@@ -122,6 +122,8 @@ export type LeadPatch = {
   mergeFrom?: string;
   invoice?: unknown;
   licence?: { use?: string; end?: string } | null;
+  /** The delivery due day and edits owed; null clears it. */
+  deliver?: { due?: string; count?: number } | null;
   contract?: string;
   release?: string;
   /** An invoice settled by hand (cash, Zelle), or opened again. */
@@ -218,6 +220,8 @@ export type Lead = {
   invoices?: Invoice[];
   /** Opt-in, for commercial work: what the photos may be used for, and the day that ends (YYYY-MM-DD). */
   licence?: Licence;
+  /** The finals he owes: the day they are due (YYYY-MM-DD) and how many edits. Shown on Today; galleries live in Proofs. */
+  deliver?: { due?: string; count?: number };
   /** More people on the job: kept in the full record, never the list summary. */
   people?: Person[];
   plan?: ShootPlan;

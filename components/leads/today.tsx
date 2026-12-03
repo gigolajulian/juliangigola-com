@@ -65,6 +65,12 @@ export function daysOf(leads: LeadSummary[], from: string, n: number) {
       const ms = Date.parse(l.when);
       put(ymdPT(ms), { small: `${clock(ms)} ${callOrShoot(l)}`, text: who, l });
     }
+    // The finals owed: on their day, or today in the accent once that day has passed.
+    if (l.deliver?.due && !isFinishedStage(l.stage)) {
+      const late = l.deliver.due < today;
+      const text = l.deliver.count ? `${l.deliver.count} edits due` : "Delivery due";
+      put(late ? today : l.deliver.due, { small: late ? "Delivery late" : "Delivery", text, who, l });
+    }
     const step = needsMe(l) ? nextStep(l) : null;
     if (step) put(today, { small: "Due", text: step, who, due: true, l });
     else if (l.due && Date.parse(l.due) > now())
@@ -123,7 +129,7 @@ export function TodayDesk({
   const moves = leads.filter(needsMe).sort((a, b) => b.lastAt.localeCompare(a.lastAt));
   const late = moves.filter((l) => isLate(l, now())).length;
   // the whole week, days already past included: the card under it lists them, and a call done on Saturday is still this week's call
-  const booked = week.flatMap((x) => x.evs.filter((e) => !e.due && e.small !== "Reminder"));
+  const booked = week.flatMap((x) => x.evs.filter((e) => !e.due && e.small !== "Reminder" && !e.small.startsWith("Delivery")));
   const calls = booked.filter((e) => isCall(e.l)).length;
   const shoots = booked.length - calls;
   const coming = leads.filter((l) => inFilter(l, "upcoming")).sort((a, b) => a.when!.localeCompare(b.when!));
