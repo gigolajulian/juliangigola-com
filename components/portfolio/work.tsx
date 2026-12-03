@@ -8,6 +8,7 @@ import { useDs } from "@/lib/flags/ds";
 import { createPortal } from "react-dom";
 import type { Flip as FlipT } from "gsap/Flip";
 import { loadFlip } from "@/lib/motion/gsap-lazy";
+import { whenIdle } from "@/lib/when-idle";
 import { PageFoot } from "@/components/site/foot";
 import DISC from "@/lib/work/discipline-order.json";
 import { Drift } from "@/components/portfolio/drift";
@@ -128,11 +129,16 @@ export function WorkIndex({
      (GSAP Flip). */
   const flip = React.useRef<ReturnType<typeof FlipT.getState> | null>(null);
   const Flip = React.useRef<typeof FlipT | null>(null);
-  React.useEffect(() => {
-    void loadFlip().then((F) => {
-      Flip.current = F;
-    });
-  }, []);
+  // Once idle: gsap's chunks landing in <head> mid-commit restyled the whole page twice on load (/portfolio profile).
+  React.useEffect(
+    () =>
+      whenIdle(() => {
+        void loadFlip().then((F) => {
+          Flip.current = F;
+        });
+      }),
+    [],
+  );
   const flipAt = React.useRef(0); // the page's scroll when the covers were read
   const gridWas = React.useRef<{ el: HTMLElement; r: DOMRect } | null>(null); // and the grid they sat in, for the ones that leave
   /* A chip or a view button answers the click first: `next` is what the visitor picked, painted on the control in this
@@ -407,7 +413,18 @@ export function WorkIndex({
   };
   const searchField = (head: boolean) => <SearchField head={head} raw={raw} setRaw={setRaw} setRowOn={setRowOn} close={close} />;
   const views = (
-    <Views canvas={canvas} view={viewOn} back={back} setBack={setBack} go={go} unfold={unfold} fold={fold} rep={rep} warm={warm} warmCanvas={() => warmCanvas(CV_AHEAD)} />
+    <Views
+      canvas={canvas}
+      view={viewOn}
+      back={back}
+      setBack={setBack}
+      go={go}
+      unfold={unfold}
+      fold={fold}
+      rep={rep}
+      warm={warm}
+      warmCanvas={() => warmCanvas(CV_AHEAD)}
+    />
   );
 
   return (
