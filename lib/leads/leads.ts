@@ -176,6 +176,9 @@ export type Person = {
 export type Lead = {
   /** The shape this record was written in (`LEAD_VERSION`); none means version 1. */
   v?: number;
+  /** Bumped by every write (`writeLead`): a desk PATCH sends the one it read, and a stale tab gets 409 instead of
+      writing back an older copy over a payment, a reply or the other screen's notes (MAC audit of 8853ae1). */
+  rev?: number;
   /** An email address, or `ig:@handle` / `tel:+n` for a lead added by hand without one. Check `mailable()` before mailing it. */
   email: string;
   name: string;

@@ -161,6 +161,23 @@ describe("patchLead: fields", () => {
     expect((await stored()).deposit).toBe(link);
   });
 
+  it("refuses a stale tab with 409, so a payment the webhook wrote since is never written over", async () => {
+    const read = await stored();
+    // The Stripe webhook records a payment after the desk read the lead.
+    const paid = applyLeadEvent(read, EMAIL, { event: { at: "2026-11-02T10:00:00Z", kind: "payment", ref: "pi_1", amount: 200 } });
+    await writeLead(kv as never, s, id, paid, read);
+    kv.puts = [];
+    const stale = await patch({ notes: "old tab", rev: read.rev });
+    expect(stale.status).toBe(409);
+    expect(kv.puts).toEqual([]);
+    expect((await stored()).events.some((e) => e.ref === "pi_1")).toBe(true);
+    // With the rev it now holds, the same edit goes through and answers the next rev.
+    const fresh = await patch({ notes: "new tab", rev: (await stored()).rev });
+    expect(fresh.status).toBe(200);
+    expect(fresh.body.lead?.rev).toBe((await stored()).rev);
+    expect((await stored()).notes).toBe("new tab");
+  });
+
   it("calls no Notion without a token", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
