@@ -32,6 +32,7 @@ const GLIDE_MS = 1600; // the wall turning flat while every column glides into i
 const DECODE_CAP_MS = 1500; // the longest the hand-over waits on the gallery's first screen being drawn
 const CARD_OUT_MS = 450; // `reveal`: the card gone before the gallery comes up
 const RISE_MS = 900;
+const GLIDE_OFF_MS = 1100; // ?gate=glideoff: a column's eased run off screen
 
 type Frame = { src: string; w: number; h: number };
 type Box = { x: number; y: number; w: number; h: number; img: HTMLImageElement };
@@ -105,6 +106,7 @@ export function ProofWall({
   const [ready, setReady] = React.useState(false);
   const [flat, setFlat] = React.useState(false);
   const [leaving, setLeaving] = React.useState(false);
+  const [glidingOff, setGlidingOff] = React.useState(false);
   const shown = React.useCallback(() => {
     window.setTimeout(() => setReady(true), reducedMotion() ? 0 : READY_AFTER_MS);
   }, []);
@@ -203,9 +205,28 @@ export function ProofWall({
   function open() {
     if (flat || leaving) return;
     if (reducedMotion()) reveal(true);
-    // iPhone and iPad (Julian): the wall blurs and darkens away and the gallery comes up; the glide stays on desktop
-    else if (matchMedia("(pointer: coarse)").matches) void reveal(false);
+    // Julian: "glide off screen". Opt-in preview until he says yes, then it replaces glide() everywhere.
+    else if (new URLSearchParams(location.search).get("gate") === "glideoff") glideOff();
     else void glide();
+  }
+
+  /** ?gate=glideoff: the wall's columns stop and glide off screen, every other one up or down, from the middle out,
+   *  while the card goes and the gallery's first screen comes up under them (`reveal`, with its blur held off). */
+  function glideOff() {
+    const tracks = [...(layer.current?.querySelectorAll<HTMLElement>(".drift-wall__track") ?? [])];
+    for (const t of tracks) for (const an of t.getAnimations()) an.pause();
+    const mid = (tracks.length - 1) / 2;
+    tracks.forEach((t, i) =>
+      // `translate`, not `transform`: the track's own drift transform stays where it stopped.
+      t.animate([{ translate: "0 0" }, { translate: `0 ${(i % 2 ? 1 : -1) * innerHeight * 1.8}px` }], {
+        duration: GLIDE_OFF_MS,
+        delay: Math.abs(i - mid) * 50,
+        easing: "cubic-bezier(.65,0,.35,1)",
+        fill: "forwards",
+      }),
+    );
+    setGlidingOff(true);
+    void reveal(false);
   }
 
   /** Every wall column's tiles where they would stand with the wall flat and face on (laid out flat for a moment, unpainted). */
@@ -426,6 +447,7 @@ export function ProofWall({
         data-ready={ready || undefined}
         data-flat={flat || undefined}
         data-leave={leaving || undefined}
+        data-off={glidingOff || undefined}
       >
         {wall && loaded ? (
           <DriftWall
