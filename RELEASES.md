@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.487
+
+The client gallery gate now glides off screen by default.
+
 ## v3.0.486
 
 The client gallery gate gets a glide off screen preview behind a flag, for review only.
