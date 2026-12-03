@@ -16,21 +16,6 @@ export type LeadKey =
   | { do: "task" }
   | { do: "stage"; at: number };
 
-/** Every shortcut, for the ? overlay. */
-export const LEAD_KEYS: [string, string][] = [
-  ["⌘K or Ctrl K", "Jump to a lead"],
-  ["J / K", "Next / previous lead"],
-  ["R", "Reply in Gmail"],
-  ["S, then 1 / 3 / W", "Snooze 1 day, 3 days, a week"],
-  ["E", "Archive"],
-  ["T", "Add a task"],
-  ["1 to 9, 0", "Set the stage (0 is Lost)"],
-  ["N", "New lead"],
-  ["U", "Refresh"],
-  ["Esc", "Close"],
-  ["?", "These shortcuts"],
-];
-
 type Press = { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean };
 
 /** `typing`: a text field has focus (notes autosave), so only ⌘K gets through. */
