@@ -157,10 +157,25 @@ async function refsOf(inbox: Env["INBOX"], intent: string): Promise<{ files: Att
   }
 }
 
+/** "Portraits, <when>, <name>, $100": the tail of a deposit mail's subject. */
+const whatOf = (who: Booking | undefined, usd: number) =>
+  who ? [SESSION[who.slug] ?? who.slug, whenPT(who.start), who.name, `$${usd}`].join(", ") : `$${usd}`;
+
+/** A deposit paid and left unsettled: a line on the client's lead, flagged so the desk shows it. */
+const flagStuck = async (env: Env, who: Booking | undefined, intent: string, note: string) => {
+  if (who)
+    await recordLead(env, who.email, {
+      event: { at: new Date().toISOString(), kind: "deposit-stuck", ref: intent, note },
+      name: who.name,
+      kind: who.slug,
+      flag: "stuck",
+    });
+};
+
 /** A plain mail to hello@ saying how a deposit ended. A failed send is logged, never a failed webhook. */
 async function tell(env: Env, status: keyof typeof SAID, b: Booking | string, link: string, intent: string, usd: number, broke = "") {
   const who = typeof b === "string" ? undefined : b;
-  const what = who ? [SESSION[who.slug] ?? who.slug, whenPT(who.start), who.name, `$${usd}`].join(", ") : `$${usd}`;
+  const what = whatOf(who, usd);
   const refs = await refsOf(env.INBOX, intent);
   // A refund after an error is not a taken time: say what broke.
   const next =
@@ -210,17 +225,11 @@ export async function bookDeposit(
     if (r.status === "booking" && r.warned) return "failed";
     if (r.status === "booking" && Date.now() - Date.parse(r.at) > STUCK_MS) {
       const who = parsed.ok ? parsed.booking : undefined;
-      const what = who ? [SESSION[who.slug] ?? who.slug, whenPT(who.start), who.name, `$${usd}`].join(", ") : `$${usd}`;
+      const what = whatOf(who, usd);
       await env.INBOX.put(key, JSON.stringify({ ...r, warned: true }), { expirationTtl: 90 * 864e2 }).catch(
         logged("deposit record", "warned"),
       );
-      if (who)
-        await recordLead(env, who.email, {
-          event: { at: new Date().toISOString(), kind: "deposit-stuck", ref: intent, note: what },
-          name: who.name,
-          kind: who.slug,
-          flag: "stuck",
-        });
+      await flagStuck(env, who, intent, what);
       const subject = `Deposit stuck: check Stripe and the calendar: ${what}`;
       await alertAndLog(
         env,
@@ -328,12 +337,7 @@ export async function bookDeposit(
       type: "booking",
     };
     await env.INBOX.put(enquiryKey(now, id.slice(0, 8)), JSON.stringify(row), { metadata: summary(row) });
-    await recordLead(env, who.email, {
-      event: { at: row.at, kind: "deposit-stuck", ref: intent, note: row.detail },
-      name: who.name,
-      kind: typeof b === "string" ? undefined : b.slug,
-      flag: "stuck",
-    });
+    await flagStuck(env, typeof b === "string" ? undefined : b, intent, row.detail);
     await tell(env, "failed", b, link, intent, usd);
     return "failed";
   }
