@@ -41,6 +41,8 @@ export async function POST(request: Request) {
         description?: string | null;
         metadata?: { [k: string]: string };
       };
+      /** What changed: on charge.refunded, the refunded total before this refund. */
+      previous_attributes?: { amount_refunded?: number };
     };
   };
   try {
@@ -48,7 +50,7 @@ export async function POST(request: Request) {
   } catch {
     return text("Not JSON.", 400);
   }
-  if (event.type === "charge.refunded") return refunded(env, event.data?.object as Charge | undefined);
+  if (event.type === "charge.refunded") return refunded(env, event.data?.object as Charge | undefined, event.data?.previous_attributes);
   if (event.type !== "payment_intent.succeeded") return text("ok", 200);
 
   const pi = event.data?.object;
@@ -76,12 +78,13 @@ type Charge = {
   amount_refunded?: number;
   receipt_email?: string | null;
   billing_details?: { email?: string | null };
-  refunds?: { data?: { amount?: number }[] };
 };
 
 /** A refund, from the site or by hand in the dashboard, on the client's activity log. A full refund shares the
- * site's own ref (`refund-<intent>`), so a cancel's refund is never logged twice; a partial one is keyed by the running total. */
-async function refunded(env: CloudflareEnv, c: Charge | undefined) {
+ * site's own ref (`refund-<intent>`), so a cancel's refund is never logged twice; a partial one is keyed by the running total.
+ * The amount is this refund alone: the new refunded total less the one before it (`previous_attributes`), so a second
+ * refund on one charge is never logged at the running total (audit 8853ae1, should-fix 7). */
+async function refunded(env: CloudflareEnv, c: Charge | undefined, prev?: { amount_refunded?: number }) {
   const email = c?.receipt_email || c?.billing_details?.email;
   if (!c?.payment_intent || !email || !c.amount_refunded) return text("ok", 200);
   const full = c.amount_refunded >= (c.amount ?? Infinity);
@@ -91,7 +94,7 @@ async function refunded(env: CloudflareEnv, c: Charge | undefined) {
       kind: "refund",
       ref: full ? `refund-${c.payment_intent}` : `refund-${c.payment_intent}-${c.amount_refunded}`,
       note: "Stripe",
-      amount: (c.refunds?.data?.[0]?.amount ?? c.amount_refunded) / 100,
+      amount: (c.amount_refunded - (prev?.amount_refunded ?? 0)) / 100,
     },
   });
   return text("ok", 200);
