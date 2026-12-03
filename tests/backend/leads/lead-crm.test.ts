@@ -128,10 +128,31 @@ describe("templates, numbers, export", () => {
     expect(s.total).toBe(3);
     expect(s.replyHours).toBe(6);
     expect(s.bookedRate).toBe(0.5);
-    expect(s.sources[0]).toEqual({ source: "instagram.com", leads: 2, booked: 1 });
+    expect(s.sources[0]).toEqual({ source: "instagram.com", leads: 2, booked: 1, paid: 0 });
     expect(s.lost).toEqual([{ reason: "Price", n: 1 }]);
     expect(s).toMatchObject({ pipeline: 1500, won: 900 });
     expect(s.weeks.reduce((n, w) => n + w.inquiries, 0)).toBe(3);
+  });
+
+  it("adds up dollars paid by month (last 12, Pacific) and by source, from the activity log", () => {
+    const now = Date.parse("2026-12-02T20:00:00Z");
+    const mk = (id: string, source: string): Lead & { id: string } =>
+      ({ id, email: `${id}@x.com`, name: id, source, stage: "Confirmed", firstAt: "2026-10-01T00:00:00Z", lastAt: "2026-10-01T00:00:00Z", events: [] }) as never;
+    const e = (lead: string, at: string, kind: string, amount: number) => ({ lead, email: "", name: lead, event: { at, kind, amount } }) as never;
+    const s = stats([mk("a", "instagram.com"), mk("b", "google.com")], now, [
+      e("a", "2026-11-16T12:00:00Z", "payment", 1500),
+      // 6 PM Pacific on Nov 30 is Dec 1 in UTC: it counts in November.
+      e("a", "2026-12-01T02:00:00Z", "invoice-paid", 150),
+      e("b", "2026-12-01T12:00:00Z", "payment", 400),
+      e("b", "2026-12-01T13:00:00Z", "refund", 100),
+      e("b", "2025-11-30T12:00:00Z", "payment", 999),
+    ]);
+    expect(s.paidByMonth).toHaveLength(12);
+    expect(s.paidByMonth[0].month).toBe("2026-01");
+    expect(s.paidByMonth.at(-1)).toEqual({ month: "2026-12", paid: 300 });
+    expect(s.paidByMonth.at(-2)).toEqual({ month: "2026-11", paid: 1650 });
+    expect(s.sources.find((r) => r.source === "instagram.com")?.paid).toBe(1650);
+    expect(s.sources.find((r) => r.source === "google.com")?.paid).toBe(1299);
   });
 
   it("exports CSV with quotes escaped and formulas defused", () => {
@@ -246,7 +267,7 @@ describe("the API", () => {
       name: "Maya",
       source: "instagram.com",
     });
-    expect((await (await desk("GET", "/stats")).json()).stats.sources).toEqual([{ source: "instagram.com", leads: 1, booked: 0 }]);
+    expect((await (await desk("GET", "/stats")).json()).stats.sources).toEqual([{ source: "instagram.com", leads: 1, booked: 0, paid: 0 }]);
     const file = await desk("GET", "/csv");
     expect(file.headers.get("content-type")).toContain("text/csv");
     expect(file.headers.get("cache-control")).toContain("no-store");

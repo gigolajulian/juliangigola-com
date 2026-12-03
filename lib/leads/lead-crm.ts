@@ -366,7 +366,10 @@ export type Stats = {
   weeks: { start: string; inquiries: number; booked: number }[];
   replyHours: number | null;
   bookedRate: number | null;
-  sources: { source: string; leads: number; booked: number }[];
+  /** `paid`: dollars paid by that source's leads, less refunds. */
+  sources: { source: string; leads: number; booked: number; paid: number }[];
+  /** Dollars paid per month, the last 12, oldest first (Pacific months, `YYYY-MM`). */
+  paidByMonth: { month: string; paid: number }[];
   lost: { reason: string; n: number }[];
   pipeline: number;
   won: number;
@@ -417,13 +420,27 @@ export function stats(all: (Lead & { id?: string })[], now: number, master: Mast
   // Booked rate over leads old enough to have been decided (a week in).
   const decided = leads.filter((l) => now - Date.parse(l.firstAt) > WEEK_MS);
   const won = (l: Lead) => WON.includes(l.stage);
-  const src = new Map<string, { leads: number; booked: number }>();
-  for (const l of leads) {
+  const src = new Map<string, { leads: number; booked: number; paid: number }>();
+  leads.forEach((l, i) => {
     const k = l.source || "Not recorded";
-    const s = src.get(k) ?? { leads: 0, booked: 0 };
+    const s = src.get(k) ?? { leads: 0, booked: 0, paid: 0 };
     s.leads++;
     if (won(l)) s.booked++;
+    s.paid += clients[i].paid;
     src.set(k, s);
+  });
+  // Dollars by month, from the same log paid total reads; trash left out as above.
+  const month = (t: number | string) => new Date(t).toLocaleDateString("en-CA", { timeZone: TZ }).slice(0, 7);
+  const [y, mo] = month(now).split("-").map(Number);
+  const paidByMonth = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(Date.UTC(y, mo - 12 + i, 1));
+    return { month: d.toISOString().slice(0, 7), paid: 0 };
+  });
+  const live = new Set(leads.flatMap((l) => (l.id ? [l.id] : [])));
+  for (const m of master) {
+    if (!live.has(m.lead)) continue;
+    const row = paidByMonth.find((r) => r.month === month(m.event.at));
+    if (row) row.paid += paidTotal([m.event]);
   }
   const lost = new Map<string, number>();
   for (const l of leads)
@@ -436,6 +453,7 @@ export function stats(all: (Lead & { id?: string })[], now: number, master: Mast
     replyHours: median(waits),
     bookedRate: decided.length ? decided.filter(won).length / decided.length : null,
     sources: [...src].map(([source, v]) => ({ source, ...v })).sort((a, b) => b.leads - a.leads),
+    paidByMonth,
     lost: [...lost].map(([reason, n]) => ({ reason, n })).sort((a, b) => b.n - a.n),
     pipeline: leads.filter((l) => l.stage === "Quoted" && !l.archivedAt).reduce((n, l) => n + (l.quote ?? 0), 0),
     won: leads.filter(won).reduce((n, l) => n + (l.quote ?? 0), 0),
