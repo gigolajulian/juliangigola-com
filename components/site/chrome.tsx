@@ -78,13 +78,22 @@ const ms = (v: string) => parseFloat(v) * (/[^m]s\s*$/.test(v) ? 1000 : 1);
    page; and a fade cut short by the next one leaves the snapshot rules to it. */
 let pending: Theme | null = null;
 let fades = 0;
-const fade = (to: Theme) => {
+const fade = (to: Theme, from: HTMLElement) => {
   const root = document.documentElement;
   const cs = getComputedStyle(root);
   const n = ++fades;
   pending = to;
   root.dataset.themefx = "";
   const t = document.startViewTransition(() => set(to));
+  // while a view transition runs every click lands on <html>, whatever pointer-events says: one on the toggle's own
+  // box is a press of the toggle
+  const again = (e: MouseEvent) => {
+    const b = from.getBoundingClientRect();
+    if (e.target !== root || e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) return;
+    removeEventListener("click", again, true);
+    from.click();
+  };
+  addEventListener("click", again, true);
   t.ready.then(() =>
     root.animate(
       { opacity: [0, 1] },
@@ -96,6 +105,7 @@ const fade = (to: Theme) => {
     ),
   );
   t.finished.finally(() => {
+    removeEventListener("click", again, true);
     if (n !== fades) return;
     pending = null;
     delete root.dataset.themefx;
@@ -134,7 +144,7 @@ function ThemeButton() {
     if (!reload && radialOn()) radial(e.currentTarget, () => set(next));
     /* ds: the page fades to the other theme in 300ms. Not where the page reloads. */
     else if (ds && !reload && typeof document.startViewTransition === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-      fade(next);
+      fade(next, e.currentTarget);
     else {
       // without view transitions: colors only (ds.css `data-ds-fade`)
       if (ds && !reload) {
