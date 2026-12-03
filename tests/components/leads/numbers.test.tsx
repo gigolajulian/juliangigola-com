@@ -15,7 +15,11 @@ describe("StatsDesk", () => {
       pipeline: 1800,
       won: 3600,
       weeks: [{ start: "2026-11-02", inquiries: 3, booked: 1 }],
-      sources: [{ source: "Instagram DM", leads: 3, booked: 1 }],
+      sources: [{ source: "Instagram DM", leads: 3, booked: 1, paid: 1200 }],
+      paidByMonth: [
+        { month: "2026-10", paid: 0 },
+        { month: "2026-11", paid: 1200 },
+      ],
       lost: [],
       stages: { Inquiry: 2 },
       total: 3,
@@ -31,6 +35,9 @@ describe("StatsDesk", () => {
     expect(screen.getByText("Ana")).toBeTruthy();
     expect(screen.getByText("FORECAST")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "$1,530" })).toBeTruthy();
+    // Dollars by month, newest first, and on the source line.
+    expect(screen.getByText("Nov 2026")).toBeTruthy();
+    expect(screen.getByText(/3 in · 1 booked · \$1,200 paid/)).toBeTruthy();
   });
 });
 
