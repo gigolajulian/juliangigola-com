@@ -15,6 +15,7 @@ import { bookingEnquiry, enquiryKey, summary } from "@/lib/leads/enquiry";
 import { looksLikeEmail } from "@/lib/utils";
 import { takesDeposit, LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import { recordLead, type LeadStore } from "@/lib/leads/lead-store";
+import { priceOfEvent } from "@/lib/booking/catalog";
 import { toNotion } from "@/lib/leads/notion-lead";
 import { openNow, type HoursKV } from "@/lib/booking/slots";
 import { HttpError, statusOf } from "@/lib/http";
@@ -283,12 +284,15 @@ export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?:
   }
   // The lead desk: the person's row moves to Call booked or Confirmed. The Stripe link goes on the lead too: its Deposit row,
   // balance and paid flag read `deposit` (the site engine's bookings had none until 2026-12-03, Yves Roland Kolé's showed "None").
+  // A session with a fixed price brings its quote (studio digitals $300), kept only while the lead has none of his own.
+  const price = r.call ? null : priceOfEvent(r.slug);
   await recordLead(env, r.email, {
     event: { at: r.at, kind: r.call ? "call" : "booking", ref: r.id, note: r.session },
     name: r.name,
     kind: r.slug,
     when: r.start,
     ...(deposit ? { deposit } : {}),
+    ...(price != null ? { quote: price } : {}),
   });
   await toNotion(env.NOTION_TOKEN, {
     stored,

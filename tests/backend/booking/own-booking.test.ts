@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEmail, FakeKV, FakeStore, fakeLock, LEADS_KEY, refusesTargets } from "../fakes";
 import { readLog } from "@/lib/leads/activity-log";
-import { readLead } from "@/lib/leads/lead-store";
+import { readLead, writeLead } from "@/lib/leads/lead-store";
 import { depositOfLead } from "@/lib/leads/invoice";
+import { applyLeadEvent } from "@/lib/leads/leads";
+import { priceOfEvent } from "@/lib/booking/catalog";
 import { sealer } from "@/lib/seal";
 import { forgetToken } from "@/lib/google";
 import { BookingLock } from "@/worker/booking-lock";
@@ -216,6 +218,18 @@ describe("bookDeposit (a paid session on the site's engine)", () => {
     const lead = await readLead(kv as never, s, await s.id("qa@example.com"));
     expect(lead?.deposit).toContain("pi_TEST1234567890");
     expect(depositOfLead(lead!)).toBe(250);
+    // Portraits has a fixed price: it is the quote, so the balance is the price less the deposit.
+    expect(lead?.quote).toBe(priceOfEvent("portraits"));
+  });
+
+  it("keeps a quote he set himself, and gives a call none", async () => {
+    ctx.env = { ...ctx.env, LEADS_KEY };
+    const s = (await sealer(LEADS_KEY))!;
+    const id = await s.id("qa@example.com");
+    await writeLead(kv as never, s, id, { ...applyLeadEvent(null, "qa@example.com", { event: { at: START, kind: "inquiry" } }), quote: 999 });
+    expect(await bookDeposit(env(), "pi_TEST1234567890", META)).toBe("booked");
+    expect((await readLead(kv as never, s, id))?.quote).toBe(999);
+    expect(priceOfEvent("weddings")).toBeNull();
   });
 
   it("refunds when the time is gone", async () => {

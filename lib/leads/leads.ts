@@ -306,6 +306,8 @@ export type Change = {
   kind?: string;
   when?: string;
   deposit?: string;
+  /** A booked session's fixed price (`SESSIONS[slug].from`): the lead's quote, only while it has none of his own. */
+  quote?: number;
   flag?: Flag;
   /** Julian's own stage move (kind "stage"): any direction. */
   stage?: Stage;
@@ -406,6 +408,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   if (c.kind) next.kind = c.kind;
   if (c.when) next.when = c.when;
   if (c.deposit) next.deposit = c.deposit;
+  if (c.quote !== undefined && next.quote === undefined) next.quote = c.quote;
   if (c.flag && !next.flags?.includes(c.flag)) next.flags = [...(next.flags ?? []), c.flag];
   if (c.snippet !== undefined) Object.assign(next, { snippet: c.snippet.replace(/\s+/g, " ").trim().slice(0, 140), refs: c.refs });
   if (c.source && !next.source) next.source = c.source.slice(0, 40);
