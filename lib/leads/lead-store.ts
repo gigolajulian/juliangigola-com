@@ -78,8 +78,8 @@ const SHRINK: ((m: LeadSummary) => LeadSummary)[] = [
     The summary shrinks until it fits, so a long CJK name and message never
     make the put throw and the lead go unrecorded.
     `from`: the lead before this write (null for a new one); its new events go to the activity log. Left out (a move, a backfill), nothing is logged. */
-export async function writeLead(kv: KV, s: Sealer, id: string, given: Lead, from?: Lead | null): Promise<void> {
-  const lead = { ...given, v: LEAD_VERSION };
+export async function writeLead(kv: KV, s: Sealer, id: string, given: Lead, from?: Lead | null): Promise<Lead> {
+  const lead = { ...given, v: LEAD_VERSION, rev: (given.rev ?? 0) + 1 };
   let summary = leadSummary(lead);
   let meta = await s.seal(summary);
   for (const cut of SHRINK) {
@@ -90,6 +90,7 @@ export async function writeLead(kv: KV, s: Sealer, id: string, given: Lead, from
   await kv.put(leadStoreKey(id), await s.seal(lead), { metadata: { s: meta } });
   // The log never blocks the lead: it is already stored.
   if (from !== undefined) await appendLog(kv, s, id, lead, newEvents(from?.events, lead.events)).catch(logged("activity log"));
+  return lead;
 }
 
 const CANON = "leads:canon";

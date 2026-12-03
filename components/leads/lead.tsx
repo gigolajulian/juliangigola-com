@@ -62,6 +62,7 @@ import { fillTemplate, mailable, type Template } from "@/lib/leads/lead-crm";
 import { leadKey, typingIn } from "@/lib/leads/lead-keys";
 import { depositOfLead, usd } from "@/lib/leads/invoice";
 import { ago, dateTimeLabel, dayLabel, deskCall, now, needsRenewal, isSnoozed, sendLeadPatch } from "@/lib/leads/lead-desk";
+import { statusOf } from "@/lib/http";
 import { DAY_MS } from "@/lib/time-zone";
 import { adminCall, authed } from "@/lib/admin/admin-call";
 import { glyph } from "@/components/desk/chrome";
@@ -192,9 +193,24 @@ function useLeadDetail({
     [],
   );
 
+  // The rev this screen holds, read at send time (a ref, so `patch` stays stable for the lead).
+  const rev = React.useRef<number | undefined>(undefined);
+  React.useEffect(() => {
+    rev.current = lead?.rev;
+  }, [lead]);
   const patch = React.useCallback(
     async (body: LeadPatch) => {
-      const next = await sendLeadPatch(id, body);
+      let next: Lead;
+      try {
+        next = await sendLeadPatch(id, body, rev.current);
+      } catch (e) {
+        // Another screen or the server wrote since this one read: take the stored lead, and let the note say so.
+        if (statusOf(e) === 409)
+          await deskCall<{ lead: Lead }>({ path: `?id=${encodeURIComponent(id)}` })
+            .then(({ lead: l }) => (setLead(l), onChange(l)))
+            .catch(() => {});
+        throw e;
+      }
       setLead(next);
       onChange(next);
       // A merge deletes the other record; the list has to drop it.
