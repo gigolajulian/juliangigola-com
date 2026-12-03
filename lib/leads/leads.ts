@@ -128,6 +128,8 @@ export type LeadPatch = {
   release?: string;
   /** An invoice settled by hand (cash, Zelle), or opened again. */
   invoicePaid?: { no: string; paid: boolean };
+  /** A site deposit's Stripe dashboard link, for a lead booked before the engine set it (`recordBooking`, 2026-12-03). */
+  deposit?: string;
   /** Money in with no desk invoice (Zelle, Venmo, cash, an outside invoice number), or `undo` with a logged one's ref. */
   payment?: { amount?: number; date?: string; method?: string; ref?: string; undo?: string };
   /** The whole list of people on the lead, replacing what was there. */

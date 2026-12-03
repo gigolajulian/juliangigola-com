@@ -152,6 +152,15 @@ describe("patchLead: fields", () => {
     expect((await stored()).deliver).toBeUndefined();
   });
 
+  it("sets a site deposit's Stripe link, and refuses anything that is not one", async () => {
+    const link = "https://dashboard.stripe.com/payments/pi_3Ui4YN2Bylws4J9O";
+    for (const bad of ["https://evil.example/pi_1", "https://dashboard.stripe.com/payments/ch_123456789", 5])
+      expect((await patch({ deposit: bad })).status).toBe(400);
+    expect((await stored()).deposit).toBeUndefined();
+    await patch({ deposit: link });
+    expect((await stored()).deposit).toBe(link);
+  });
+
   it("calls no Notion without a token", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
