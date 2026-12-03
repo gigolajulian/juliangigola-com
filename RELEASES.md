@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.484
+
+Deposits: the 48 hour notice counts from when the card is paid, the Stripe webhook answers first, and a deposit stuck behind the booking lock finishes as booked. Proof gallery visitors no longer write the gallery record. The booking worker is redeployed with these.
+
 ## v3.0.483
 
 On iPhone, the delivery lightbox saves one photo to Photos. Audit fixes behind the scenes: a tagged deposit books at any price, a paid proof send finalizes once, a second refund logs its own amount, admin and proof styles stay off public pages, proof thumbnails load lazily, the Leads list loads in batches, and dead code is gone.

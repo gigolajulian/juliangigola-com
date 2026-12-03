@@ -383,6 +383,19 @@ describe("telling Julian", () => {
     expect(mails).toHaveLength(1);
   });
 
+  it("finishes as booked when the Worker stopped after the lock booked, and sends the client's confirmation", async () => {
+    await deliver(paid());
+    // The record as a Worker cut off right after the lock booked would leave it.
+    await kv().put(`deposit:${PI}`, JSON.stringify({ status: "booking", at: new Date(Date.now() - 3 * 60 * 1000).toISOString() }));
+    mails.length = 0;
+    sent.length = 0;
+    expect((await deliver(paid())).status).toBe(200);
+    expect(kv().json(`deposit:${PI}`).status).toBe("booked");
+    expect(mails.map((m) => m.subject)).not.toContainEqual(expect.stringMatching(/^Deposit stuck/));
+    expect(sent).toHaveLength(1);
+    expect(calls.filter(inserted)).toHaveLength(1);
+  });
+
   it("says nothing while a booking is under two minutes old, and asks Stripe to come back", async () => {
     await kv().put(`deposit:${PI}`, JSON.stringify({ status: "booking", at: new Date().toISOString() }));
     expect((await deliver(paid())).status).toBe(503);
@@ -482,5 +495,22 @@ describe("references with a deposit", () => {
     expect((await send(refs())).status).toBe(404);
     expect((await send(refs(), "../INBOX")).status).toBe(404);
     expect(kv().puts.filter((k) => k.startsWith("dref:"))).toEqual([]);
+  });
+});
+
+// Last in the file: it moves the clock, and a test after it would inherit the shift.
+describe("the notice rule", () => {
+  it("counts the 48 hour notice from when the card was opened, not from the webhook", async () => {
+    // The webhook lands 3 minutes past the 48 hour line; the card was opened 5 minutes before that.
+    const now = Date.parse(START) - 48 * 3600e3 + 3 * 6e4;
+    vi.useFakeTimers({ now, toFake: ["Date"] });
+    try {
+      const body = JSON.stringify({ ...JSON.parse(paid()), data: { object: { ...JSON.parse(paid()).data.object, created: Math.floor((now - 5 * 6e4) / 1000) } } });
+      expect((await deliver(body)).status).toBe(200);
+      expect(calls.filter(inserted)).toHaveLength(1);
+      expect(calls.some((c) => c.url.endsWith("/refunds"))).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

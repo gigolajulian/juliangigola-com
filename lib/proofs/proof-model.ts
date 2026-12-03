@@ -250,6 +250,9 @@ export const DEFAULTS = { included: 10, price: 15, days: 14, watermark: true } a
 
 export const proofKey = (token: string) => `proof:${token}`;
 export const aliasKey = (id: string) => `proofalias:${id}`;
+/** What visitors write about a gallery, kept apart from it (`readViews`, `lib/proofs/proof-store.ts`). Not under `proof:`,
+    so `listProofs` never lists it. */
+export const viewsKey = (token: string) => `proofviews:${token}`;
 /** The id the client's link carries. */
 export const publicId = (p: Pick<Proof, "token" | "link">) => p.link ?? p.token;
 export const frameKey = (token: string, id: string) => `${token}/${id}.jpg`;

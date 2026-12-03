@@ -16,7 +16,7 @@ import {
   type Proof,
 } from "@/lib/proofs/proof-model";
 import { isEmail } from "@/lib/utils";
-import { checkPass, guardOf, passCookie, passValue, shutReason, readPublic, writeProof } from "@/lib/proofs/proof-store";
+import { checkPass, guardOf, passCookie, passValue, shutReason, readPublic, writeProof, writeViews } from "@/lib/proofs/proof-store";
 import { bodyOf, json, limited, limitedFor, upstreamError } from "@/lib/http";
 import { refused, secretFor, verifyTurnstile } from "@/lib/turnstile";
 import { sha256Hex } from "@/lib/token";
@@ -119,7 +119,8 @@ export async function selectsPatch(token: string, request: Request) {
     selects,
     firstSelectAt: g.proof.firstSelectAt ?? (selects.length && g.proof.sentAt ? new Date().toISOString() : undefined),
   };
-  await writeProof(g.kv, g.seal, next);
+  // A visitor writes only the visitors' key, never the gallery (`readViews`).
+  await writeViews(g.kv, g.seal, next);
   return json({ ok: true });
 }
 
@@ -153,7 +154,7 @@ export async function track(token: string, request: Request, b: Record<string, u
   // The client's first download of the finals moves their lead to Delivered. Against the gallery's address, so the right lead moves.
   const first = dl && g.proof.deliveredAt && !g.proof.firstDownloadAt && !isTestEmail(b.email);
   if (first) next = { ...next, firstDownloadAt: new Date().toISOString() };
-  await writeProof(g.kv, g.seal, next);
+  await writeViews(g.kv, g.seal, next);
   if (first)
     await recordLead(g.env, g.proof.email ?? b.email, {
       event: { at: next.firstDownloadAt!, kind: "download", ref: g.proof.token, note: g.proof.name },

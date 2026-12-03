@@ -131,7 +131,10 @@ export function parseBooking(raw: unknown, call = false): Parsed {
 
 /** How a free call is held: by video on its Meet link, or I ring the number. */
 export type CallVia = "Phone" | "Video";
-export type BookInput = Booking & { via?: CallVia; intent?: string; deposit?: number };
+/** `at`: when a deposit's intent was made (ms). The notice rule counts from it, so paying a minute after picking the
+    earliest slot still books; held to the last hour, so an old intent cannot reach back further. */
+export type BookInput = Booking & { via?: CallVia; intent?: string; deposit?: number; at?: number };
+export const NOTICE_GRACE_MS = 3600e3;
 /** What a booking's deposit was, in dollars: as stored, or the $100 every earlier one paid. Nothing if it took none. */
 export const depositPaid = (r: { intent?: string; deposit?: number }) => (r.intent ? (r.deposit ?? LEGACY_DEPOSIT) : undefined);
 export type BookResult = { ok: true; record: BookingRecord } | { ok: false; reason: "taken" | "unknown" };
@@ -186,17 +189,24 @@ function description(b: BookInput, id: string) {
     .join("\n");
 }
 
+/** The booking a deposit's intent already made, if any. */
+export const bookingByIntent = async (store: Store, intent: string) => {
+  const id = await store.get<string>(intentKey(intent));
+  return (id && (await findBooking(store, id))) || null;
+};
+
 /** Books `b` if its time is still open. Call it only through the lock. Throws when Google fails. */
 export async function bookOwn(store: Store, secret: string | undefined, b: BookInput, kv?: HoursKV): Promise<BookResult> {
   const rule = EVENTS[b.slug];
   if (!rule) return { ok: false, reason: "unknown" };
   // A deposit books once, however often Stripe delivers it.
   if (b.intent) {
-    const had = await store.get<string>(intentKey(b.intent));
-    const r = had && (await findBooking(store, had));
+    const r = await bookingByIntent(store, b.intent);
     if (r) return { ok: true, record: r };
   }
-  if (!(await openNow(secret, b.slug, b.start, { kv, hours: await readHours(store) }))) return { ok: false, reason: "taken" };
+  const now = Date.now();
+  const at = typeof b.at === "number" && b.at < now ? Math.max(b.at, now - NOTICE_GRACE_MS) : now;
+  if (!(await openNow(secret, b.slug, b.start, { kv, hours: await readHours(store), now: at }))) return { ok: false, reason: "taken" };
 
   const id = newId();
   const end = new Date(Date.parse(b.start) + rule.length * MINUTE_MS).toISOString();
@@ -436,6 +446,8 @@ export type LockOps = {
   /** One more against a daily quota (`key`, `day`), if it is under `cap`: race-safe, the lock runs one op at a time. */
   take: [{ key: string; day: string; cap: number }, { ok: boolean; count: number }];
   get: [string, { record: BookingRecord | null }];
+  /** The booking a deposit's intent made, read only: a stuck webhook asks it before warning hello@. */
+  byIntent: [string, { record: BookingRecord | null }];
 };
 
 /** The longest a lock call may take: a booking inserts a Calendar event inside it. */

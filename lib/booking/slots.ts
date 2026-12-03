@@ -288,7 +288,7 @@ export async function openStarts(
 }
 
 /** Whether `start` (ISO) is still open for `slug`, asking Google now. */
-export async function openNow(secret: string | undefined, slug: string, start: string, opts: Omit<SlotOpts, "now"> = {}) {
+export async function openNow(secret: string | undefined, slug: string, start: string, opts: SlotOpts = {}) {
   const t = Date.parse(start);
   return (await openStarts(secret, slug, t - DAY_MS, t + DAY_MS, opts)).includes(t);
 }

@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 const text = (body: string, status: number) => new Response(body, { status, headers: NO_STORE });
 
 export async function POST(request: Request) {
-  const { env } = await getCloudflareContext({ async: true });
+  const { env, ctx } = await getCloudflareContext({ async: true });
   if (!env.STRIPE_WEBHOOK_SECRET || !env.STRIPE_SECRET_KEY || !env.INBOX) return text("Not set up.", 503);
 
   const body = await request.text();
@@ -35,6 +35,8 @@ export async function POST(request: Request) {
         id?: string;
         amount?: number;
         amount_received?: number;
+        /** When the intent was made, in seconds. */
+        created?: number;
         currency?: string;
         receipt_email?: string | null;
         latest_charge?: string | null;
@@ -65,6 +67,9 @@ export async function POST(request: Request) {
     pi.id,
     pi.metadata,
     pi.amount_received ?? pi.amount,
+    typeof pi.created === "number" ? pi.created * 1000 : undefined,
+    // The mails follow the answer: a slow send must not keep Stripe waiting until it drops the call.
+    ctx && ((p) => ctx.waitUntil(p)),
   );
   // Still booking from an earlier delivery: Stripe retries until it ends or hello@ is warned.
   if (status === "booking") return text("Still booking.", 503);
