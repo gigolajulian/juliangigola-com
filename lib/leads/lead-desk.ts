@@ -117,6 +117,7 @@ export const dateTimeLabel = (iso: string) =>
     minute: "2-digit",
   }).format(new Date(iso));
 
-export const dollarsLabel = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+/** Whole dollars, the minus before the sign (-$50, never $-50), as `usd` does. */
+export const dollarsLabel = (n: number) => `${Math.round(n) < 0 ? "-" : ""}$${Math.abs(Math.round(n)).toLocaleString("en-US")}`;
 export const centsLabel = (cents: number) =>
   `${cents < 0 ? "−" : ""}$${(Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

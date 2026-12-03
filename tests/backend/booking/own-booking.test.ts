@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEmail, FakeKV, FakeStore, fakeLock, LEADS_KEY, refusesTargets } from "../fakes";
 import { readLog } from "@/lib/leads/activity-log";
+import { readLead } from "@/lib/leads/lead-store";
+import { depositOfLead } from "@/lib/leads/invoice";
 import { sealer } from "@/lib/seal";
 import { forgetToken } from "@/lib/google";
 import { BookingLock } from "@/worker/booking-lock";
@@ -210,6 +212,10 @@ describe("bookDeposit (a paid session on the site's engine)", () => {
       amount: 250,
       note: "Deposit",
     });
+    // The lead carries the Stripe link, so its Deposit row, balance and paid flag show the deposit.
+    const lead = await readLead(kv as never, s, await s.id("qa@example.com"));
+    expect(lead?.deposit).toContain("pi_TEST1234567890");
+    expect(depositOfLead(lead!)).toBe(250);
   });
 
   it("refunds when the time is gone", async () => {
