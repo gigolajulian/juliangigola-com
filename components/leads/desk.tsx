@@ -39,6 +39,7 @@ import { KEY_STORE, TOKEN_STORE } from "@/lib/admin/admin-github";
 import { localGet, localRemove, localSet } from "@/lib/storage";
 import { leadIdOf, leadStoreKey, leadSummary, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
 import { TodayDesk } from "@/components/leads/today";
+import { EdgeBack, isStandalone, swipeBackOn, useLeadHistory } from "@/components/leads/swipe-back";
 import { NewLeadDesk } from "@/components/leads/new-lead";
 import { BoardDesk } from "@/components/leads/board";
 import { CalendarDesk } from "@/components/leads/calendar";
@@ -231,6 +232,10 @@ export function LeadsDesk() {
   // Wide from 1180, an iPad on its side: the rail below is what leaves room for the open lead.
   const isMid = useMediaQuery("(max-width: 1179px)");
   const railed = useMediaQuery("(max-width: 1279px)");
+  // ?swipeback=1: an open lead is a history entry, and in the installed app it drags off from the left edge
+  const swipe = swipeBackOn();
+  const closeLead = React.useCallback(() => setOpen(null), []);
+  useLeadHistory(swipe, open, closeLead);
   const size: Size = isPhone ? "phone" : isMid ? "mid" : "wide";
 
   const load = React.useCallback(() => {
@@ -512,7 +517,7 @@ export function LeadsDesk() {
       summary={current}
       initial={fresh?.email === current.email ? fresh : null}
       onChange={changed}
-      onBack={() => setOpen(null)}
+      onBack={closeLead}
       reload={load}
       templates={templates}
       others={live.filter((o) => o.id !== current.id)}
@@ -568,10 +573,10 @@ export function LeadsDesk() {
     // Today waits for the first list; until then the screen is home.
     today: leads ? <TodayDesk leads={live} size={size} open={openLead} show={() => show("leads")} /> : undefined,
   };
-  const page = lead ?? pages[screen] ?? home;
-  const section = lead ? null : sectionOf(screen);
+  const page = pages[screen] ?? home;
+  const section = sectionOf(screen);
   // Leads carries its own Open / Put aside switch under the title; the other groups keep the tab row.
-  const shown =
+  const base =
     section && section[2].length > 1 && section[0] !== "leads" ? (
       <Layout
         height="fill"
@@ -589,6 +594,7 @@ export function LeadsDesk() {
     ) : (
       page
     );
+  const shown = lead ?? base;
   // eslint-disable-next-line react-hooks/refs -- only the touch handlers read it; set after the sign-in return, so no hook can
   pullOk.current = !lead;
   if (!mode) return null;
@@ -616,7 +622,20 @@ export function LeadsDesk() {
   const phoneShell = (
     <>
       {pullNote}
-      <Layout height="fill" content={<React.Fragment key={tick}>{shown}</React.Fragment>} />
+      <Layout
+        height="fill"
+        content={
+          <React.Fragment key={tick}>
+            {swipe ? (
+              <EdgeBack under={base} back={closeLead} live={isStandalone()}>
+                {lead}
+              </EdgeBack>
+            ) : (
+              shown
+            )}
+          </React.Fragment>
+        }
+      />
       {lead ? null : (
         <div style={frostBar}>
           <TabBar view={screen} go={show} needs={needs} />
