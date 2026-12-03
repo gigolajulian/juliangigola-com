@@ -17,10 +17,8 @@ export const depositFor = (slug: string) => (takesDeposit(slug) ? DEPOSIT[slug] 
 export const CURRENCY = "usd";
 export const DEPOSIT_KIND = "deposit";
 
-/** Whether a paid intent is one of the site's deposits, not any other payment on the account.
-    Any session's amount passes, not only its own slug's: an intent made at the old $100 just
-    before a price change must still book, or it sits paid and unbooked. */
+/** Whether a paid intent is one of the site's deposits, not any other payment on the account: the site's own `kind`
+    tag, in dollars. No amount check: an intent made at a price changed since the card opened must still book (or be
+    refunded and alerted), never sit paid and unbooked as an ordinary payment (MAC audit of 8853ae1, 2026-12-03). */
 export const isDeposit = (pi: { amount?: number; currency?: string; metadata?: { [k: string]: string } }) =>
-  pi.metadata?.kind === DEPOSIT_KIND &&
-  [...Object.values(DEPOSIT), LEGACY_DEPOSIT].some((d) => d * 100 === pi.amount) &&
-  pi.currency === CURRENCY;
+  pi.metadata?.kind === DEPOSIT_KIND && pi.currency === CURRENCY;
