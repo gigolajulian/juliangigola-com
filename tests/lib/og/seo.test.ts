@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DISCIPLINE_SEO, ldJson, serviceGraph, siteGraph, SITE } from "@/lib/og/seo";
+import { DISCIPLINE_SEO, projectDescription, projectTitle, ldJson, serviceGraph, siteGraph, SITE } from "@/lib/og/seo";
 import { formatPrice, SESSION_TYPES } from "@/lib/booking/catalog";
 import { projectFacts, shareMeta, shareOg } from "@/lib/og/share";
 import { BOOKING_URL, RESPONSE_TIME } from "@/lib/site";
@@ -61,6 +61,19 @@ describe("DISCIPLINE_SEO", () => {
     expect(new Set(titles).size).toBe(titles.length);
     for (const [slug, s] of Object.entries(DISCIPLINE_SEO)) expect(s.description(37).length, slug).toBeGreaterThan(50);
     expect(DISCIPLINE_SEO.editorial.description(37)).toContain("37 editorials");
+  });
+});
+
+describe("project titles", () => {
+  it("keeps the name and says what kind of work it is", () => {
+    expect(projectTitle("NYX", "Editorial")).toBe("NYX, Fashion Editorial");
+    expect(projectTitle("CRAVE", "Mixed Media")).toBe("CRAVE, Mixed Media");
+    expect(projectTitle("PLACES", "Places")).toBe("PLACES");
+  });
+  it("adds who made it only while it fits", () => {
+    expect(projectDescription("Editorial by Julian Gigola.")).toBe("Editorial by Julian Gigola. Photographer and creative director in the San Francisco Bay Area.");
+    const long = "x".repeat(120);
+    expect(projectDescription(long)).toBe(long);
   });
 });
 

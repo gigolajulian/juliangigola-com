@@ -5,13 +5,28 @@
  * ─────────────────────────────────────────────────────────────── */
 import type { InboxKV as KV } from "@/lib/kv";
 import type { Sealer } from "@/lib/seal";
-import { applyLeadEvent, isPaper, isStage, REMIND_MAX, type Lead, type LeadPatch } from "@/lib/leads/leads";
+import { applyLeadEvent, HAND_PAY, handPayments, isPaper, isStage, PAY_METHODS, REMIND_MAX, type Lead, type LeadPatch } from "@/lib/leads/leads";
 import { buryLead, hasPerson, linkPeople, openLead, personKey, UNOPENABLE, writeLead } from "@/lib/leads/lead-store";
 import { adoptLog } from "@/lib/leads/activity-log";
 import { notionPaper, notionStage } from "@/lib/leads/notion-lead";
 import { cleanPeople, cleanPlan, cleanTasks, merge } from "@/lib/leads/lead-crm";
 import { balance, cleanInvoice, invoiceCountKey, invoiceNo, invoicesTaken, takenBy, usd } from "@/lib/leads/invoice";
 import { logged } from "@/lib/utils";
+
+/** A hand payment checked: whole dollars and cents over 0, a day not in the future, a known method, an optional reference. */
+export function cleanPayment(p: NonNullable<LeadPatch["payment"]>): { amount: number; at: string; note: string } | { undo: string } | { error: string } {
+  if (typeof p !== "object" || p === null) return { error: "Bad payment." };
+  if (p.undo !== undefined) return typeof p.undo === "string" && p.undo.startsWith(HAND_PAY) ? { undo: p.undo } : { error: "Bad payment." };
+  const amount = typeof p.amount === "number" ? Math.round(p.amount * 100) / 100 : NaN;
+  if (!(amount > 0 && amount < 1e6)) return { error: "Bad amount." };
+  if (typeof p.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.date) || isNaN(Date.parse(p.date))) return { error: "Bad date." };
+  // Noon UTC keeps the day the same in Pacific time; a payment can be logged late, never ahead.
+  const at = `${p.date}T12:00:00.000Z`;
+  if (Date.parse(at) > Date.now() + 864e5) return { error: "That day has not come yet." };
+  if (!(PAY_METHODS as readonly unknown[]).includes(p.method)) return { error: "Pick how it was paid." };
+  const ref = typeof p.ref === "string" ? p.ref.replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, 40) : "";
+  return { amount, at, note: ref ? `${p.method}, ${ref}` : p.method! };
+}
 
 /** The changed lead, or why not and with which status. */
 export type PatchResult = { lead: Lead } | { error: string; status: number };
@@ -41,10 +56,14 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     contract,
     release,
     invoicePaid,
+    deliver,
+    payment,
     people,
     plan,
     tasks,
   } = given as LeadPatch & { id: string };
+  const pay = payment === undefined ? undefined : cleanPayment(payment);
+  if (pay && "error" in pay) return refuse(pay.error, 400);
   if ((contract !== undefined && !isPaper(contract)) || (release !== undefined && !isPaper(release))) return refuse("Unknown status.", 400);
   const bill = invoice === undefined ? undefined : cleanInvoice(invoice);
   if (bill && "error" in bill) return refuse(bill.error, 400);
@@ -53,6 +72,12 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   if (licence && !(typeof licence.end === "string" && /^\d{4}-\d{2}-\d{2}$/.test(licence.end) && !isNaN(Date.parse(licence.end))))
     return refuse("Bad date.", 400);
   if (stage !== undefined && !isStage(stage)) return refuse("Unknown stage.", 400);
+  if (
+    deliver &&
+    ((deliver.due !== undefined && !(typeof deliver.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(deliver.due) && !isNaN(Date.parse(deliver.due)))) ||
+      (deliver.count !== undefined && !(Number.isInteger(deliver.count) && deliver.count! >= 0 && deliver.count! < 10000)))
+  )
+    return refuse("Bad delivery.", 400);
   if (snoozeUntil !== undefined && snoozeUntil !== "" && isNaN(Date.parse(snoozeUntil))) return refuse("Bad time.", 400);
   const opened = await openLead(inbox, seal, id);
   if (opened === undefined) return refuse(UNOPENABLE, 500);
@@ -151,6 +176,10 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     };
   if (typeof lostReason === "string") lead = { ...lead, lostReason: cut(lostReason, 80) };
   if (licence !== undefined) lead = { ...lead, licence: licence ? { use: cut(licence.use, 80) ?? "", end: licence.end! } : undefined };
+  if (deliver !== undefined) {
+    const d = deliver && (deliver.due || deliver.count) ? { due: deliver.due || undefined, count: deliver.count || undefined } : undefined;
+    lead = { ...lead, deliver: d, events: [...lead.events, { at, kind: "edit" as const, note: "delivery" }].slice(-50) };
+  }
   // Another record of the same person folded into this one; the other goes for good, once this one is written.
   let merged: string | undefined;
   if (mergeId && other) {
@@ -199,6 +228,21 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
         ].slice(-50),
       };
     }
+  }
+  // Money in with no desk invoice: a payment line paid total counts. An undo is a negative line, as an invoice unmark is.
+  if (pay && "undo" in pay) {
+    const was = handPayments(lead.events).find((e) => e.ref === pay.undo);
+    if (!was) return refuse("No such payment.", 404);
+    lead = {
+      ...lead,
+      events: [
+        ...lead.events,
+        { at, kind: "payment" as const, amount: -(was.amount ?? 0), ref: `undo:${was.ref}`, note: `Undone: ${was.note ?? ""}`.trim() },
+      ].slice(-50),
+    };
+  } else if (pay) {
+    const ref = `${HAND_PAY}${crypto.randomUUID().slice(0, 8)}`;
+    lead = { ...lead, events: [...lead.events, { at: pay.at, kind: "payment" as const, amount: pay.amount, ref, note: pay.note }].slice(-50) };
   }
   for (const k of Object.keys(lead) as (keyof Lead)[]) if (lead[k] === undefined) delete lead[k];
   await writeLead(inbox, seal, id, lead, from);

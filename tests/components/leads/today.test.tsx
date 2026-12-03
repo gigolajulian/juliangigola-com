@@ -12,6 +12,8 @@ beforeEach(() => vi.useFakeTimers({ now: NOW, toFake: ["Date"] }));
 afterEach(() => vi.useRealTimers());
 
 const at = "2026-11-01T18:00:00.000Z";
+// A stage reached today, so no quiet rule asks for a move.
+const NOW_ISO = new Date(NOW).toISOString();
 const lead = (over: Partial<LeadSummary>): LeadSummary =>
   ({ id: "a", email: "ana@example.com", name: "Ana", stage: "Inquiry", stageAt: at, firstAt: at, lastAt: at, ...over }) as LeadSummary;
 
@@ -58,6 +60,20 @@ describe("daysOf", () => {
     );
     expect(days[1].evs).toEqual([expect.objectContaining({ small: "11:30 PM Shoot", text: "Ana" })]);
     expect(days[2].evs).toEqual([]);
+  });
+
+  it("puts finals owed on their due day, and today once that day has passed", () => {
+    const days = daysOf(
+      [
+        lead({ id: "a", stage: "Selecting", stageAt: NOW_ISO, deliver: { due: "2026-11-21", count: 40 } }),
+        lead({ id: "b", name: "Bo", stage: "Selecting", stageAt: NOW_ISO, deliver: { due: "2026-11-10" } }),
+        lead({ id: "c", stage: "Delivered", deliver: { due: "2026-11-21" } }),
+      ],
+      "2026-11-20",
+      2,
+    );
+    expect(days[0].evs).toEqual([expect.objectContaining({ small: "Delivery late", text: "Delivery due", who: "Bo" })]);
+    expect(days[1].evs).toEqual([expect.objectContaining({ small: "Delivery", text: "40 edits due", who: "Ana" })]);
   });
 
   it("leaves out archived leads and the dates of closed ones", () => {

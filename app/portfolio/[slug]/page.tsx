@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CoverPage } from "@/components/cover/cover-page";
-import { SESSION_SEO } from "@/lib/og/seo";
+import { DISCIPLINE_SEO, SESSION_SEO, projectDescription, projectTitle } from "@/lib/og/seo";
 import { projectFacts, shareMeta } from "@/lib/og/share";
 import { ProjectView } from "@/components/portfolio/project";
 import { SPREADS } from "@/lib/work/added";
@@ -43,8 +43,11 @@ export async function generateMetadata(props: PageProps<"/portfolio/[slug]">): P
   const session = SESSION_SEO[project.slug];
   const facts = projectFacts(project);
   const card = shareMeta(project.name, facts.description);
-  const title = session?.title ?? project.name;
-  const description = session?.description ?? facts.description;
+  // A discipline that is one gallery (Cover Art, Events, Automotive) is titled as the discipline.
+  const gallery = isDisciplineGallery(project) ? DISCIPLINE_SEO[project.slug] : undefined;
+  const count = project === COVER_ART ? COVER_RELEASES.length : project.images.length;
+  const title = session?.title ?? gallery?.title ?? projectTitle(project.name, facts.discipline);
+  const description = session?.description ?? gallery?.description(count) ?? projectDescription(facts.description);
 
   return {
     title,

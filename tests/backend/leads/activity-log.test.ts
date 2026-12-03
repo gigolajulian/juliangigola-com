@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { recordLead } from "@/lib/leads/lead-store";
 import { sealer } from "@/lib/seal";
 import { applyLeadEvent, type Lead } from "@/lib/leads/leads";
-import { newEvents, readLog, readMaster } from "@/lib/leads/activity-log";
+import { newEvents, paidTotal, readLog, readMaster } from "@/lib/leads/activity-log";
 import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
 import { desk } from "../desk-routes";
 import { byCodeUnit } from "@/lib/utils";
@@ -132,6 +132,35 @@ describe("the log", () => {
     await desk("PATCH", "", { body: JSON.stringify({ id, trash: true }) });
     await desk("DELETE");
     expect([...kv.data.keys()].filter((k) => k.startsWith("log"))).toEqual([]);
+  });
+
+  it("logs a payment with no desk invoice on top of a Stripe deposit, and an undo takes it off again", async () => {
+    await recordLead(env(), "a@example.com", { event: { at: t(0), kind: "inquiry", ref: "msg:a" }, name: "Ana" });
+    await recordLead(env(), "a@example.com", { event: { at: t(1), kind: "payment", ref: "pi_1", note: "Deposit", amount: 100 } });
+    const seal = await s();
+    const id = await seal.id("a@example.com");
+    const paid = async () => paidTotal(await readLog(kv as never, seal, id));
+    const res = await desk("PATCH", "", { body: JSON.stringify({ id, payment: { amount: 1500, date: "2026-11-16", method: "Zelle", ref: "11262" } }) });
+    const lead = (await res.json()).lead as Lead;
+    const logged = lead.events.at(-1)!;
+    expect(logged).toMatchObject({ kind: "payment", amount: 1500, note: "Zelle, 11262", at: "2026-11-16T12:00:00.000Z" });
+    expect(await paid()).toBe(1600);
+    await desk("PATCH", "", { body: JSON.stringify({ id, payment: { undo: logged.ref } }) });
+    expect(await paid()).toBe(100);
+    // Undone once is undone: a second tap finds nothing standing to undo.
+    expect((await desk("PATCH", "", { body: JSON.stringify({ id, payment: { undo: logged.ref } }) })).status).toBe(404);
+    expect(await paid()).toBe(100);
+  });
+
+  it("logs a payment on an Instagram lead and refuses a bad one", async () => {
+    await recordLead(env(), "ig:@ana.k", { event: { at: t(0), kind: "inquiry", ref: "dm:1" }, name: "Ana K" });
+    const seal = await s();
+    const id = await seal.id("ig:@ana.k");
+    for (const bad of [{ amount: 0 }, { amount: 50, date: "2099-01-01", method: "Cash" }, { amount: 50, date: "2026-11-12", method: "Gold" }])
+      expect((await desk("PATCH", "", { body: JSON.stringify({ id, payment: bad }) })).status).toBe(400);
+    const r = await desk("PATCH", "", { body: JSON.stringify({ id, payment: { amount: 150, date: "2026-11-12", method: "Venmo" } }) });
+    expect((await r.json()).lead.events.at(-1)).toMatchObject({ kind: "payment", amount: 150, note: "Venmo" });
+    expect(paidTotal(await readLog(kv as never, seal, id))).toBe(150);
   });
 
   it("exports both CSVs: clients with paid and open balance, every event", async () => {

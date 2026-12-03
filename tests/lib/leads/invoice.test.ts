@@ -12,6 +12,7 @@ import {
   namesInvoice,
   overdue,
   takenBy,
+  usd,
   usdTrim,
   type InvoiceDetails,
 } from "@/lib/leads/invoice";
@@ -92,6 +93,7 @@ describe("invoice", () => {
     });
     it("writes money and days as the page does", () => {
       expect([usdTrim(1500), usdTrim(1500.5), usdTrim(-100)]).toEqual(["$1,500", "$1,500.50", "-$100"]);
+      expect([usd(1500), usd(-50)]).toEqual(["$1,500.00", "-$50.00"]);
       expect([shortDate("2026-11-09"), shortDate("2026-11-16", true)]).toEqual(["9 Nov", "16 Nov 2026"]);
     });
   });
