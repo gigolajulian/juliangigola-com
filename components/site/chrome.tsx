@@ -69,6 +69,48 @@ const radial = (from: HTMLElement, apply: () => void) => {
   );
   t.finished.finally(() => delete root.dataset.themefx);
 };
+/* ds: the same flat snapshot, the new theme fading in over the old in 300ms. A colour transition on every element
+   (ds.css `data-ds-fade`, kept for browsers without view transitions) restyled the whole tree each frame: ~400ms
+   before the first frame. */
+// a CSS time in ms: the production build minifies "300ms" to ".3s"
+const ms = (v: string) => parseFloat(v) * (/[^m]s\s*$/.test(v) ? 1000 : 1);
+/* The theme a fade is still to apply (its snapshot is taken first), so a second press flips from it, not from the
+   page; and a fade cut short by the next one leaves the snapshot rules to it. */
+let pending: Theme | null = null;
+let fades = 0;
+const fade = (to: Theme, from: HTMLElement) => {
+  const root = document.documentElement;
+  const cs = getComputedStyle(root);
+  const n = ++fades;
+  pending = to;
+  root.dataset.themefx = "";
+  const t = document.startViewTransition(() => set(to));
+  // while a view transition runs every pointer lands on <html>, whatever pointer-events says: a press going down on the
+  // toggle's own box presses it (on the way down, as its click may come after the fade, on <html>, and be lost)
+  const again = (e: PointerEvent) => {
+    const b = from.getBoundingClientRect();
+    if (e.button || e.target !== root || e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) return;
+    removeEventListener("pointerdown", again, true);
+    from.click();
+  };
+  addEventListener("pointerdown", again, true);
+  t.ready.then(() =>
+    root.animate(
+      { opacity: [0, 1] },
+      {
+        duration: ms(cs.getPropertyValue("--ds-small")) || 300,
+        easing: cs.getPropertyValue("--ease-out-strong").trim() || "ease-out",
+        pseudoElement: "::view-transition-new(root)",
+      },
+    ),
+  );
+  t.finished.finally(() => {
+    removeEventListener("pointerdown", again, true);
+    if (n !== fades) return;
+    pending = null;
+    delete root.dataset.themefx;
+  });
+};
 
 function ThemeButton() {
   const [theme, setTheme] = React.useState<Theme | null>(null);
@@ -90,7 +132,7 @@ function ThemeButton() {
   const here = usePathname();
   React.useEffect(() => paint(read()), [here]);
   const flip = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const next: Theme = read() === "light" ? "dark" : "light";
+    const next: Theme = (pending ?? read()) === "light" ? "dark" : "light";
     const phone = matchMedia("(max-width: 700px) and (pointer: coarse)").matches;
     const ds = dsOn();
     /* iPhone Safari keeps the old colour in the bars above and below the
@@ -100,9 +142,11 @@ function ThemeButton() {
        sampled when it likes, and nothing done from the page made it sample again (three tries, real devices). */
     const reload = phone || (ds && /iPhone/.test(navigator.userAgent));
     if (!reload && radialOn()) radial(e.currentTarget, () => set(next));
+    /* ds: the page fades to the other theme in 300ms. Not where the page reloads. */
+    else if (ds && !reload && typeof document.startViewTransition === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      fade(next, e.currentTarget);
     else {
-      /* ds: the page fades to the other theme in 300ms (ds.css `data-ds-fade`: colors only, no view transition,
-         so the page changes keep theirs). Not where the page reloads. */
+      // without view transitions: colors only (ds.css `data-ds-fade`)
       if (ds && !reload) {
         const root = document.documentElement;
         root.dataset.dsFade = "";
