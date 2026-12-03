@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.476
+
+The Leads desk puts the minus before the dollar sign, and a booking puts its Stripe deposit link on the lead. Turnstile sends focus back to Send after Back or Escape. The card fields stop loading an unused font.
+
 ## v3.0.475
 
 The contact form and the free call ask every visitor for a quick bot check, and a second press while it runs is ignored. The Leads desk moves like an app by default: an edge swipe goes back from a lead, screens push in, the tab bar holds still, and a loader shows while it fetches.
