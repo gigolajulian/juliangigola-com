@@ -376,6 +376,20 @@ export type Stats = {
   /** Paid less refunds, averaged over clients who paid anything. */
   lifetime: number | null;
   top: { name: string; sessions: number; paid: number }[];
+  /** What open leads are likely to bring: each one's quote less paid, times its stage's FORECAST_WEIGHT. */
+  forecast: number;
+};
+
+/** How likely a lead at each stage is to pay its balance (Bookings mock, 2026-12-02). Delivered and Lost are not open. */
+export const FORECAST_WEIGHT: Partial<Record<Stage, number>> = {
+  Inquiry: 0.1,
+  Replied: 0.2,
+  "Call booked": 0.4,
+  Quoted: 0.5,
+  Confirmed: 0.9,
+  Shot: 1,
+  Invoiced: 1,
+  Selecting: 1,
 };
 
 /** The desk's numbers. Trash is left out; archived leads count. `master`: the whole activity log, for repeat clients and lifetime value. */
@@ -443,6 +457,14 @@ export function stats(all: (Lead & { id?: string })[], now: number, master: Mast
     repeat: clients.filter((c) => c.sessions >= 2).length,
     lifetime: paying.length ? paying.reduce((n, c) => n + c.paid, 0) / paying.length : null,
     top: paying.sort((a, b) => b.paid - a.paid).slice(0, 10),
+    // Archived leads are set aside, not open.
+    forecast: Math.round(
+      leads.reduce(
+        (n, l, i) =>
+          l.archivedAt || l.quote === undefined ? n : n + Math.max(0, l.quote - clients[i].paid) * (FORECAST_WEIGHT[l.stage] ?? 0),
+        0,
+      ),
+    ),
   };
 }
 

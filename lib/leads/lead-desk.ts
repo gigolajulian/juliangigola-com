@@ -10,6 +10,7 @@ import {
   isStage,
   myMove,
   paperDue,
+  quietStep,
   quoteNudge,
   renewDue,
   type Lead,
@@ -70,7 +71,7 @@ export function needsMe(l: LeadSummary) {
   if (isSetAside(l) || isFinishedStage(l.stage)) return false;
   if (due(l)) return true;
   if (isSnoozed(l)) return false;
-  return l.unread || isLate(l, now()) || !!l.flags?.length || !!paperDue(l, now()) || !!myMove(l, now());
+  return l.unread || isLate(l, now()) || !!l.flags?.length || !!paperDue(l, now()) || !!myMove(l, now()) || !!quietStep(l, now());
 }
 
 /** What to do next, in a word or two, and whether it is late. */
@@ -84,7 +85,7 @@ export function nextStep(l: LeadSummary): string | null {
   if (needsRenewal(l)) return "Renew licence";
   if (l.stage === "Inquiry") return "Reply";
   if (l.stage === "Quoted") return quoteNudge(l, now());
-  return myMove(l, now());
+  return myMove(l, now()) ?? quietStep(l, now());
 }
 
 export function inFilter(l: LeadSummary, f: Filter) {
