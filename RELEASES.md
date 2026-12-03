@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.486
+
+The client gallery gate gets a glide off screen preview behind a flag, for review only.
+
 ## v3.0.485
 
 Try again on the deposit card confirms the same payment instead of starting a new one. The delivery lightbox shows a lighter placeholder and loads the photos on either side ahead.
