@@ -72,6 +72,8 @@ const radial = (from: HTMLElement, apply: () => void) => {
 /* ds: the same flat snapshot, the new theme fading in over the old in 300ms. A colour transition on every element
    (ds.css `data-ds-fade`, kept for browsers without view transitions) restyled the whole tree each frame: ~400ms
    before the first frame. */
+// a CSS time in ms: the production build minifies "300ms" to ".3s"
+const ms = (v: string) => parseFloat(v) * (/[^m]s\s*$/.test(v) ? 1000 : 1);
 const fade = (apply: () => void) => {
   const root = document.documentElement;
   const cs = getComputedStyle(root);
@@ -81,7 +83,7 @@ const fade = (apply: () => void) => {
     root.animate(
       { opacity: [0, 1] },
       {
-        duration: parseFloat(cs.getPropertyValue("--ds-small")) || 300,
+        duration: ms(cs.getPropertyValue("--ds-small")) || 300,
         easing: cs.getPropertyValue("--ease-out-strong").trim() || "ease-out",
         pseudoElement: "::view-transition-new(root)",
       },
