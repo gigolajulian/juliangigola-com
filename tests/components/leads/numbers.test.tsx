@@ -22,12 +22,15 @@ describe("StatsDesk", () => {
       repeat: 1,
       lifetime: 1200,
       top: [{ name: "Ana", sessions: 2, paid: 1200 }],
+      forecast: 1530,
     };
     call.mockImplementation(async () => ({ stats }));
     render(<StatsDesk />);
     expect(await screen.findByText("40%")).toBeTruthy();
     expect(screen.getByText("Instagram DM")).toBeTruthy();
     expect(screen.getByText("Ana")).toBeTruthy();
+    expect(screen.getByText("FORECAST")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "$1,530" })).toBeTruthy();
   });
 });
 
