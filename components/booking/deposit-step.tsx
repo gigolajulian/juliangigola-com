@@ -103,7 +103,6 @@ function walletTheme(el: HTMLElement) {
   return dark ? { applePay: "black", googlePay: "black" } : { applePay: "white-outline", googlePay: "white" };
 }
 
-const FONTS = [{ cssSrc: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" }];
 const PAY_FAILED = "That did not go through. Try again, or write to hello@juliangigola.com.";
 
 /** The booking the card posts, with the phone it always asks for. */
@@ -207,7 +206,9 @@ export function DepositStep({
       .then((s) => {
         if (gone || !box.current || !number.current || !expiry.current || !cvc.current || !wallet.current) return;
         const style = fieldStyle(box.current);
-        const fields = s.elements({ fonts: FONTS });
+        // No web fonts: the card fields set Helvetica Neue (fieldStyle), the stand-in for the card's Neue Haas, which Adobe Fonts
+        // will not serve into Stripe's frame. The old Plex Mono load was unused since 2026-10-20 and the CSP refused it.
+        const fields = s.elements({});
         const card = fields.create("cardNumber", {
           style,
           showIcon: true,
