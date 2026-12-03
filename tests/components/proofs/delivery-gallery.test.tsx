@@ -127,6 +127,28 @@ describe("DeliveryGallery", () => {
     delete (navigator as { canShare?: unknown }).canShare;
   });
 
+  it("on a phone the lightbox shares that one photo's original into Photos, and falls back to its download", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)");
+    const share = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("no share"));
+    Object.assign(navigator, { canShare: () => true, share });
+    render(<DeliveryGallery id="d1" initial={delivery()} />);
+    enter();
+    fireEvent.click(await screen.findByRole("button", { name: "Open photo 2" }));
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save to Photos" }));
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    expect(share.mock.calls[0][0].files.map((f: File) => f.name)).toEqual(["b.jpg"]);
+    expect(fetchMock.mock.calls.map((c) => (c as unknown[])[0])).toContain("/delivery/d1/dl/b");
+    const tracks = () => fetchMock.mock.calls.filter((c) => (c as unknown[])[0] === "/api/proof/d1/track");
+    await waitFor(() => expect(tracks()).toHaveLength(2));
+    expect(JSON.parse((tracks()[1] as unknown as [string, RequestInit])[1].body as string)).toEqual({ email: "a@b.co", kind: "download", id: "b" });
+    // a share that fails for another reason hands over the original as a download, logged the same way
+    fireEvent.click(screen.getByRole("button", { name: "Save to Photos" }));
+    await waitFor(() => expect(tracks()).toHaveLength(3));
+    delete (navigator as { share?: unknown }).share;
+    delete (navigator as { canShare?: unknown }).canShare;
+  });
+
   it("a kept address skips the gate and logs no second open", async () => {
     render(<DeliveryGallery id="d1" initial={delivery()} />).unmount();
     localStorage.setItem("dlv-email:d1", "a@b.co");
