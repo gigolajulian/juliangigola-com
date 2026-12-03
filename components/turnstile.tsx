@@ -128,7 +128,8 @@ export function useTurnstile() {
     const left = Math.max(16, row + width <= end ? row : b.right - width);
     // the page cannot scroll far enough (a short page, a phone's sticky bar): it rises to stay on screen, and then to the
     // top of the field it would land in, so no field is cut in half
-    let top = pinned ? b.bottom - h : Math.min(b.top, innerHeight - 16 - h);
+    // pinned: 1px past the row's bottom, so no device pixel of its edge shows under it (iPhone, after a bounce)
+    let top = pinned ? b.bottom + 1 - h : Math.min(b.top, innerHeight - 16 - h);
     const form = button.current!.closest("form");
     if (!pinned && top < b.top && form)
       for (const l of form.querySelectorAll("label, fieldset")) {

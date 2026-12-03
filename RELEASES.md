@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.481
+
+Bot check follow-ups: the panel sits right at the phone edge, the Back label reads in the right case, and a half-written enquiry survives a theme switch.
+
 ## v3.0.480
 
 When the bot check panel opens, the contact form makes room for it, and the panel follows light and dark mode.
