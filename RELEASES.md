@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.478
+
+A booking for a fixed-price session fills in the quote on the lead by itself.
+
 ## v3.0.477
 
 The Leads desk loading placeholders sit in the real text lines, so Today no longer shifts when it lands.
