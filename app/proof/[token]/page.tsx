@@ -6,7 +6,7 @@ import { checkPaid, finalize, recheckTransfer } from "@/lib/proofs/submit";
 import { PAYMENTS_DOWN } from "@/lib/stripe";
 import { headers } from "next/headers";
 import { coverFrame, isToken, publicView } from "@/lib/proofs/proof-model";
-import { guardOf, readPublic, shutReason, writeProof } from "@/lib/proofs/proof-store";
+import { guardOf, readPublic, shutReason, writeProof, writeViews } from "@/lib/proofs/proof-store";
 import { PassGate, Shut } from "@/components/proofs/pass-gate";
 import { ProofGallery } from "@/components/proofs/gallery";
 import { CARD } from "@/lib/proofs/watermark";
@@ -76,7 +76,8 @@ export default async function ProofPage({
     if (moved) await writeProof(kv, s, (p = moved));
   }
   // Julian's own look before sending is not a client view.
-  if (!paid && p.sentAt) await writeProof(kv, s, { ...p, views: p.views + 1, firstViewAt: p.firstViewAt ?? new Date().toISOString() });
+  // The count goes to the visitors' key: a page load never writes the gallery itself back.
+  if (!paid && p.sentAt) await writeViews(kv, s, { ...p, views: p.views + 1, firstViewAt: p.firstViewAt ?? new Date().toISOString() });
 
   return <ProofGallery token={token} initial={publicView(p)} notice={notice} />;
 }

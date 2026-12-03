@@ -5,7 +5,7 @@ import { logged } from "@/lib/utils";
 import { recordLead } from "@/lib/leads/lead-store";
 import { alertLines, proofUrl, receiptMail, sendClient } from "@/lib/proofs/proof-mail";
 import { cardPrice, amountOwed, publicId, viewerKey, type Proof } from "@/lib/proofs/proof-model";
-import { writeProof } from "@/lib/proofs/proof-store";
+import { writeProof, writeViews } from "@/lib/proofs/proof-store";
 import type { InboxKV as KV } from "@/lib/kv";
 import type { Seal } from "@/lib/seal";
 
@@ -33,6 +33,8 @@ export async function finalize(env: Env, kv: KV, s: Seal, p: Proof, paid?: Proof
     done = { ...done, viewers: { ...done.viewers, [k]: { ...v, last: at, events } } };
   }
   await writeProof(kv, s, done);
+  // The sender's "send" line lives with the other visits (`readViews`).
+  if (k && done.viewers?.[k]) await writeViews(kv, s, done);
   // Stripe keeps the once-only mark, as it does for deposits: a later load with a stale record (the art director's
   // tab, a chat app's link preview) finds the session finalized and sends nothing twice (audit 8853ae1).
   // shortcut: read then write, so two loads in the same second could both send; a lock if that is ever seen.

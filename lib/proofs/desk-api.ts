@@ -35,10 +35,11 @@ import {
   remindState,
   shootDay,
   viewerKey,
+  viewsKey,
   type Proof,
 } from "@/lib/proofs/proof-model";
 import { isEmail, logged } from "@/lib/utils";
-import { forDesk, hashPass, listProofs, nextProofId, readProof, writeProof } from "@/lib/proofs/proof-store";
+import { forDesk, hashPass, listProofs, nextProofId, readProof, writeProof, writeViews } from "@/lib/proofs/proof-store";
 import { deliveryUrl, proofMail, proofUrl, reminderMail, webImages } from "@/lib/proofs/proof-mail";
 import { MAX_FINAL, storeFinal } from "@/lib/proofs/delivery";
 import { deliveryCardKeys } from "@/lib/proofs/delivery-card";
@@ -204,6 +205,8 @@ const ACTIONS: Record<string, (g: Gated, p: Proof, b: Record<string, unknown>, r
     delete viewers[who];
     const next: Proof = { ...p, viewers };
     await writeProof(g.kv, g.s, next);
+    // Visits live in their own key (`readViews`): drop it there too, or the read would bring it back.
+    await writeViews(g.kv, g.s, next);
     // The open also put a "proofs" line on their lead.
     await dropProofOpens(g.kv, g.s, who, p.token);
     return json({ proof: forDesk(next) });
@@ -351,12 +354,10 @@ export async function dropFiles(g: Gated, { token, ids, final }: { token: string
     const gone = new Set(ids);
     const notes = { ...p.notes };
     for (const id of ids) delete notes[id];
-    await writeProof(g.kv, g.s, {
-      ...p,
-      frames: p.frames.filter((f) => !gone.has(f.id)),
-      selects: p.selects.filter((s) => !gone.has(s)),
-      notes,
-    });
+    const next = { ...p, frames: p.frames.filter((f) => !gone.has(f.id)), selects: p.selects.filter((s) => !gone.has(s)), notes };
+    await writeProof(g.kv, g.s, next);
+    // The picks so far live in the visitors' key until sent: trim them there too.
+    if (!p.submittedAt) await writeViews(g.kv, g.s, next);
     return json({ ok: true });
   }
   // Finals published but not sent yet: dropping the record would orphan them in R2 and lose the delivery.
@@ -366,5 +367,6 @@ export async function dropFiles(g: Gated, { token, ids, final }: { token: string
   await dropKeys(g.r2, keys);
   if (p.link) await g.kv.delete(aliasKey(p.link));
   await g.kv.delete(proofKey(token));
+  await g.kv.delete(viewsKey(token));
   return json({ ok: true });
 }
