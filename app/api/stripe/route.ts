@@ -35,6 +35,8 @@ export async function POST(request: Request) {
         id?: string;
         amount?: number;
         amount_received?: number;
+        /** When the intent was made, in seconds. */
+        created?: number;
         currency?: string;
         receipt_email?: string | null;
         latest_charge?: string | null;
@@ -63,6 +65,7 @@ export async function POST(request: Request) {
     pi.id,
     pi.metadata,
     pi.amount_received ?? pi.amount,
+    typeof pi.created === "number" ? pi.created * 1000 : undefined,
   );
   // Still booking from an earlier delivery: Stripe retries until it ends or hello@ is warned.
   if (status === "booking") return text("Still booking.", 503);
