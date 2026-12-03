@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "@/app/styles/proof.css"; // the client pages only, never the public site
 import { sealedStore } from "@/lib/kv";
 import { publicContract, readContract } from "@/lib/contracts/contract";
 import { ContractSign } from "@/components/contracts/sign";
