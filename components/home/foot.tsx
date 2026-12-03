@@ -6,7 +6,7 @@ import Link from "next/link";
 import { BOOK_ROWS, QUOTE_OPTS } from "@/lib/home/data";
 import { CardsCtx } from "./ctx";
 import { matches } from "@/lib/device";
-import { useLocalTime } from "@/lib/local-time";
+import { FootLast, FootReach } from "@/components/site/foot-parts";
 
 /* Spec 3.10: HomeFoot. Four link columns, the "Contact me" phrase (a
    button that opens the inquiry card), one still of work behind under its
@@ -80,8 +80,6 @@ export function HomeFoot() {
   const wall = React.useRef<HTMLDivElement>(null);
   const [held, setHeld] = React.useState(false);
   const stills = useStills(wall, held);
-  const year = new Date().getFullYear();
-  const time = useLocalTime();
   return (
     <footer
       id="contact"
@@ -134,25 +132,7 @@ export function HomeFoot() {
               <Link href="/about">About</Link>
             </p>
           </div>
-          <div>
-            <p className="mute">Reach</p>
-            <p>
-              <a href="mailto:hello@juliangigola.com">
-                <span className="dk">hello@juliangigola.com</span>
-                <span className="po">Email me</span>
-              </a>
-            </p>
-            <p>
-              <a href="https://instagram.com/juliangigola" rel="noopener">
-                <span className="dk">Instagram&nbsp;</span>@juliangigola
-              </a>
-            </p>
-            <p className="mute mt-based">Based</p>
-            <p>
-              <span className="dk">San Francisco Bay Area</span>
-              <span className="po">SF Bay Area</span>
-            </p>
-          </div>
+          <FootReach based="mt-based" />
         </nav>
         <div className="mt-phrase">
           <button
@@ -174,16 +154,9 @@ export function HomeFoot() {
             Opens the inquiry card
           </span>
         </div>
-        <div className="mt-fline lbl mute">
-          <span>&copy; {year} Julian Gigola</span>
-          {time ? (
-            <span className="mt-ftime">
-              <span className="dk">San Jose </span>
-              <span className="t">{time}</span>
-            </span>
-          ) : null}
+        <FootLast line="mt-fline" time="mt-ftime">
           <Link href="/legal">Legal</Link>
-        </div>
+        </FootLast>
       </div>
     </footer>
   );

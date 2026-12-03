@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "./intent-link";
 import { usePathname } from "next/navigation";
-import { useLocalTime } from "@/lib/local-time";
+import { FootLast, FootReach } from "./foot-parts";
 import { media } from "@/lib/device";
 
 /* The ending of an inner page (inner-pages plan foot, g1):
@@ -56,8 +56,6 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
   const foot = React.useRef<HTMLElement>(null);
   const row = React.useRef<HTMLSpanElement>(null);
-  const time = useLocalTime();
-  const year = new Date().getFullYear();
   const phrase = phraseFor(usePathname());
 
   React.useEffect(() => {
@@ -174,25 +172,7 @@ export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
             <Link href="/about">About</Link>
           </p>
         </div>
-        <div>
-          <p className="mute">Reach</p>
-          <p>
-            <a href="mailto:hello@juliangigola.com">
-              <span className="dk">hello@juliangigola.com</span>
-              <span className="po">Email me</span>
-            </a>
-          </p>
-          <p>
-            <a href="https://instagram.com/juliangigola" rel="noopener">
-              <span className="dk">Instagram&nbsp;</span>@juliangigola
-            </a>
-          </p>
-          <p className="mute v4f-based">Based</p>
-          <p>
-            <span className="dk">San Francisco Bay Area</span>
-            <span className="po">SF Bay Area</span>
-          </p>
-        </div>
+        <FootReach based="v4f-based" />
       </nav>
       {/* bare, on a phone: one row instead of the columns (Julian: "too much info" at 390) */}
       {bare ? (
@@ -220,16 +200,9 @@ export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
           </span>
         </Link>
       )}
-      <div className="v4f-line lbl mute">
-        <span>&copy; {year} Julian Gigola</span>
-        {time ? (
-          <span className="v4f-time">
-            <span className="dk">San Jose </span>
-            <span className="t">{time}</span>
-          </span>
-        ) : null}
+      <FootLast line="v4f-line" time="v4f-time">
         <Link href="/legal">Legal</Link>
-      </div>
+      </FootLast>
     </footer>
   );
 }

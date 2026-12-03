@@ -99,7 +99,11 @@ function cover(lay: (d: HTMLElement) => void, markup: string) {
   };
   // `hand`: the picker is being drawn under it, so the mark holds still while the box grows to the calendar
   const go = () => {
-    if (!d.isConnected) return ro?.disconnect();
+    // gone (lifted, or removed early): it lets go of the page too
+    if (!d.isConnected) {
+      ro?.disconnect();
+      return removeEventListener("resize", go);
+    }
     if (box) fit();
     if (d.dataset.go === undefined && d.dataset.hand === undefined) lay(d);
   };
@@ -202,7 +206,7 @@ function drive(open: (c: HTMLElement) => void) {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", read, { once: true });
   else read();
   const tick = (now: number) => {
-    if (!d.isConnected) return;
+    if (!d.isConnected) return document.removeEventListener("load", check, true);
     if (readyAt === -1 && (still || now - at >= 800)) {
       readyAt = now;
       from = shown;
