@@ -299,6 +299,12 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
   });
+  // The photos either side load while this one is looked at, so an arrow or a swipe lands on a sharp frame.
+  const nextSrc = open !== null && shown.length > 1 ? src(shown[(open + 1) % shown.length]) : null;
+  const prevSrc = open !== null && shown.length > 2 ? src(shown[(open - 1 + shown.length) % shown.length]) : null;
+  React.useEffect(() => {
+    for (const s of [nextSrc, prevSrc]) if (s) new Image().src = s;
+  }, [nextSrc, prevSrc]);
   /** A model pushes an entry; back to the list pops it when this page pushed it, else replaces. */
   const go = (v: string) => {
     if (v === "models" && pushed()) history.back();
@@ -536,8 +542,16 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
             <button type="button" className="proof-arr l" aria-label="Previous" onClick={() => show(step(open, -1))}>
               &larr;
             </button>
+            {/* The grid's 800px copy, already in the cache, shows under the 2000px one until it arrives. */}
             {/* eslint-disable-next-line @next/next/no-img-element -- private final, 2000px copy */}
-            <img src={src(shown[open])} alt={`Photo ${open + 1}`} />
+            <img
+              key={shown[open].id}
+              src={src(shown[open])}
+              alt={`Photo ${open + 1}`}
+              width={shown[open].w}
+              height={shown[open].h}
+              style={{ background: `url("${src(shown[open])}&w=800") center / contain no-repeat` }}
+            />
             <button type="button" className="proof-arr r" aria-label="Next" onClick={() => show(step(open, 1))}>
               &rarr;
             </button>
