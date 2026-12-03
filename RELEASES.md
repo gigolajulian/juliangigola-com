@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.477
+
+The Leads desk loading placeholders sit in the real text lines, so Today no longer shifts when it lands.
+
 ## v3.0.476
 
 The Leads desk puts the minus before the dollar sign, and a booking puts its Stripe deposit link on the lead. Turnstile sends focus back to Send after Back or Escape. The card fields stop loading an unused font.
