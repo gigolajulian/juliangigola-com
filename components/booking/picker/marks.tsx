@@ -1,6 +1,4 @@
 import * as React from "react";
-import { Orb } from "@/components/effects/orb";
-import type { Step } from "@/components/booking/picker/parts";
 
 /* The editorial card's drawn marks: plain elements, no state. */
 
@@ -18,36 +16,6 @@ export const arrowMark = () => (
     <path d="M20.5 8H2.5M6.5 5 2.5 8 6.5 11" />
   </svg>
 );
-
-/* Booking: the orb, then the ring and its check, over the card. */
-export const busyMark = (step: Step) =>
-  step === "sending" || step === "check" ? (
-    <div role="status" aria-live="polite" className="absolute inset-0 z-20 bg-background/85 backdrop-blur-md">
-      {/* The orb in the middle of the card, its word under it, out of
-              the reckoning (QA on #143); a phone's card taller than the
-              screen keeps it in the middle of what shows. */}
-      <div className="sticky top-0 flex h-full max-h-[100svh] flex-col items-center justify-center">
-        <div className="relative -translate-y-[var(--card-lift,0px)]">
-          <div className="tp-status relative size-28" data-ok={step === "check" ? "" : undefined}>
-            {/* Julian: the solving orb while it books; the ring and
-                  tick once it is booked. */}
-            {step === "sending" ? (
-              <span className="absolute inset-0 grid place-items-center text-foreground">
-                <Orb state="solving" size={64} />
-              </span>
-            ) : null}
-            <svg viewBox="0 0 112 112" className="absolute inset-0 size-full" fill="none" aria-hidden>
-              <circle className="tp-ring stroke-accent" cx="56" cy="56" r="44" strokeWidth="3" strokeLinecap="round" />
-              <path className="tp-tick stroke-accent" d="M38 58l12 12 24-26" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <p className="label absolute left-1/2 top-full mt-6 -translate-x-1/2 whitespace-nowrap text-muted-foreground">
-            {step === "check" ? "Booked" : "Booking"}
-          </p>
-        </div>
-      </div>
-    </div>
-  ) : null;
 
 /* Confirm's words turn into the orbs, then a check. */
 export const okMarkOf = (ok: "" | "spin" | "tick") =>

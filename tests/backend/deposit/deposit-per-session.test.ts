@@ -154,11 +154,13 @@ describe("the amount is the session's, set on the server", () => {
     expect(() => amountOf("wedding-call")).toThrow();
   });
 
-  it("takes any session's amount as a deposit, and no other", () => {
+  it("takes the site's tagged dollar intent as a deposit at any amount, an old price included, and nothing untagged", () => {
     const pi = (amount: number) => ({ amount, currency: "usd", metadata: { kind: "deposit" } });
     expect([10000, 15000, 20000, 25000].every((a) => isDeposit(pi(a)))).toBe(true);
-    expect(isDeposit(pi(5000))).toBe(false);
+    // A card opened at a price changed since: still a deposit, so it books or is refunded, never logged as a plain payment.
+    expect(isDeposit(pi(17500))).toBe(true);
     expect(isDeposit({ ...pi(20000), metadata: {} })).toBe(false);
+    expect(isDeposit({ ...pi(20000), currency: "eur" })).toBe(false);
   });
 });
 

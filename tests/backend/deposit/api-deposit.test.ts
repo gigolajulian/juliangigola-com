@@ -215,12 +215,18 @@ describe("POST /api/stripe", () => {
   });
 
   it("leaves every other payment on the account alone", async () => {
-    // A $100 charge made elsewhere, an invoice, a deposit-shaped intent at another amount.
-    for (const body of [paid({}), paid({ slug: "portraits", start: START }), paid(undefined, 30000)]) {
+    // A $100 charge made elsewhere, an invoice: no deposit tag.
+    for (const body of [paid({}), paid({ slug: "portraits", start: START })]) {
       expect((await deliver(body)).status).toBe(200);
     }
     expect(calls).toEqual([]);
     expect(kv().puts).toEqual([]);
+  });
+
+  it("books a deposit paid at a price changed since the card opened, never logging it as a plain payment", async () => {
+    expect((await deliver(paid(undefined, 30000))).status).toBe(200);
+    expect(calls.filter(inserted)).toHaveLength(1);
+    expect(kv().json(`deposit:${PI}`)).toMatchObject({ status: "booked" });
   });
 
   it("books through the lock on payment, once, however often Stripe delivers", async () => {

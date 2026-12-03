@@ -1,6 +1,7 @@
 import { alertHello } from "@/lib/email/hello-mail";
 import { stripe } from "@/lib/stripe";
 import { statusOf } from "@/lib/http";
+import { logged } from "@/lib/utils";
 import { recordLead } from "@/lib/leads/lead-store";
 import { alertLines, proofUrl, receiptMail, sendClient } from "@/lib/proofs/proof-mail";
 import { cardPrice, amountOwed, publicId, viewerKey, type Proof } from "@/lib/proofs/proof-model";
@@ -32,9 +33,17 @@ export async function finalize(env: Env, kv: KV, s: Seal, p: Proof, paid?: Proof
     done = { ...done, viewers: { ...done.viewers, [k]: { ...v, last: at, events } } };
   }
   await writeProof(kv, s, done);
+  // Stripe keeps the once-only mark, as it does for deposits: a later load with a stale record (the art director's
+  // tab, a chat app's link preview) finds the session finalized and sends nothing twice (audit 8853ae1).
+  // shortcut: read then write, so two loads in the same second could both send; a lock if that is ever seen.
+  if (paid && env.STRIPE_SECRET_KEY)
+    await stripe(env.STRIPE_SECRET_KEY, `/checkout/sessions/${paid.session}`, { "metadata[finalized]": "1" }).catch(
+      logged("proof finalized mark", done.token),
+    );
   if (to) {
     await recordLead(env, to, {
-      event: { at, kind: "selects", ref: `selects:${done.token}:${at}`, note: `${done.selects.length} frames, ${done.name}` },
+      // Keyed by the payment when there is one, so a repeat is the same line on the lead.
+      event: { at, kind: "selects", ref: `selects:${done.token}:${paid?.session ?? at}`, note: `${done.selects.length} frames, ${done.name}` },
     });
     // A shoot balance paid here settles its invoice; Stripe's webhook skips these (`metadata[proof]`).
     if (paid && !paid.pending && !paid.failed)
@@ -132,6 +141,8 @@ export async function paidFor(key: string, p: Proof, session: string): Promise<P
   const total = s.amount_total;
   if ((s.payment_status !== "paid" && !bank) || meta?.proof !== p.token || typeof total !== "number" || total < amountOwed(p).cents)
     return null;
+  // Already finalized by an earlier visit (`finalize`): this record is stale.
+  if (meta?.finalized === "1") return null;
   // Added to anything paid before the gallery was reopened.
   // A card payment carries Stripe's fee on top: only what was owed counts toward the balance and extras.
   return {

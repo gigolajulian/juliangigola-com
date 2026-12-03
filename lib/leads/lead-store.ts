@@ -41,16 +41,26 @@ export const UNOPENABLE = "That lead cannot be opened. LEADS_KEY may have change
 export const openLead = (kv: KV, s: Sealer, id: string, label = "lead open"): Promise<Lead | null | undefined> =>
   readLead(kv, s, id).catch(logged(label, id));
 
+/** Leads opened at once by `everyLead`: a cold KV read is about 10 ms, so 400 leads one by one kept Today waiting
+    about 4 s (audit 8853ae1). */
+const OPEN_BATCH = 16;
+
 /** Every lead, opened in full: for the numbers and the export, never the list.
     A lead that will not open (a rotated LEADS_KEY, a newer build's shape) is logged, mailed to hello@ and left out, so
     one bad record never fails the rest. `strict` throws instead: a copy that replaces the whole Sheet must not drop rows. */
 export async function everyLead(inbox: KV, seal: Sealer, { strict = false } = {}) {
   const out: (Lead & { id: string })[] = [];
   let skipped = 0;
-  for await (const k of everyKey(inbox, LEAD_PREFIX)) {
-    const l = await openLead(inbox, seal, leadIdOf(k.name), "lead skipped");
-    if (l) out.push(Object.assign(l, { id: leadIdOf(k.name) }));
-    else if (l === undefined) skipped++;
+  const ids: string[] = [];
+  for await (const k of everyKey(inbox, LEAD_PREFIX)) ids.push(leadIdOf(k.name));
+  // shortcut: still one read per lead, OPEN_BATCH at a time; open-task counts in the list metadata if Today slows again.
+  for (let i = 0; i < ids.length; i += OPEN_BATCH) {
+    const batch = ids.slice(i, i + OPEN_BATCH);
+    const opened = await Promise.all(batch.map((id) => openLead(inbox, seal, id, "lead skipped")));
+    opened.forEach((l, j) => {
+      if (l) out.push(Object.assign(l, { id: batch[j] }));
+      else if (l === undefined) skipped++;
+    });
   }
   if (skipped) {
     await alertLater("leads skipped", `${skipped} lead(s) would not open`);

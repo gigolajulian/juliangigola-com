@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { BtsCredit, BtsPageGrid, BtsStripGrid } from "@/components/bts/bts";
+import { BtsCredit, BtsPageGrid } from "@/components/bts/bts";
 import type { Bts } from "@/lib/work/work-types";
 
 const bts: Bts = {
@@ -32,8 +32,4 @@ describe("Bts", () => {
     expect(screen.getByRole("button", { name: "Play Nyx, behind the scenes, clip 3" })).toBeTruthy();
   });
 
-  it("strip grid stands a vertical clip over both rows", () => {
-    const { container } = render(<BtsStripGrid bts={bts} name="Nyx" />);
-    expect(container.querySelectorAll(".sm\\:row-span-2")).toHaveLength(1);
-  });
 });

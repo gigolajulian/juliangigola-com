@@ -182,7 +182,8 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
     if (phone) setZipped(what);
     download(what, href);
   };
-  const toPhotos = async (k: string, fs: Final[]) => {
+  // One photo from the lightbox goes in full size (its original), and falls back to that original's download.
+  const toPhotos = async (k: string, fs: Final[], url = src, fallback = zipHref(k)) => {
     if (share && !share.files) return; // a set is on its way: a second tap must not start another, or the zip
     let files = share?.k === k ? share.files : undefined;
     try {
@@ -191,7 +192,7 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
         files = await Promise.all(
           fs.map(async (f) => {
             // once more for a copy that was still being made (503)
-            const r = await fetch(src(f)).then((x) => (x.ok ? x : fetch(src(f))));
+            const r = await fetch(url(f)).then((x) => (x.ok ? x : fetch(url(f))));
             if (!r.ok) throw new Error(String(r.status));
             return new File([await r.blob()], f.file, { type: "image/jpeg" });
           }),
@@ -204,11 +205,19 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
       // Safari wants a fresh tap when the photos took too long to arrive, and a closed sheet may be reopened: keep them ready.
       if (files && ["NotAllowedError", "AbortError"].includes((e as Error).name)) return setShare({ k, files });
       setShare(null);
-      download(k, zipHref(k));
+      download(k, fallback);
     }
   };
   const photosLabel = (k: string, n: number) =>
-    share?.k !== k ? "Save to Photos" : share.files ? `Tap to save ${n} photos` : "Getting photos…";
+    share?.k !== k
+      ? "Save to Photos"
+      : share.files
+        ? n === 1
+          ? "Tap to save"
+          : `Tap to save ${n} photos`
+        : n === 1
+          ? "Getting photo…"
+          : "Getting photos…";
   const zipLabel = (what: string, label: string) => (done[what] ? `Downloaded · ${day(done[what])}` : label);
   // The address is kept per gallery, so a client coming back is not asked again.
   const emailKey = `dlv-email:${id}`;
@@ -546,9 +555,24 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
               >
                 Save for web
               </button>
-              <button type="button" className="proof-btn" onClick={() => download(shown[open].id, `/delivery/${id}/dl/${shown[open].id}`)}>
-                Save
-              </button>
+              {/* An iPhone's download lands in Files: there the original goes through the share sheet into Photos. */}
+              {phone ? (
+                <button
+                  type="button"
+                  className="proof-btn"
+                  onClick={() => {
+                    const f = shown[open];
+                    const dl = (x: { id: string }) => `/delivery/${id}/dl/${x.id}`;
+                    toPhotos(f.id, [f], dl, dl(f));
+                  }}
+                >
+                  {photosLabel(shown[open].id, 1)}
+                </button>
+              ) : (
+                <button type="button" className="proof-btn" onClick={() => download(shown[open].id, `/delivery/${id}/dl/${shown[open].id}`)}>
+                  Save
+                </button>
+              )}
             </div>
           </div>
         </div>
