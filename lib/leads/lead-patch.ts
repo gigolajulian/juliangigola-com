@@ -58,6 +58,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     invoicePaid,
     deliver,
     payment,
+    deposit,
     people,
     plan,
     tasks,
@@ -72,6 +73,9 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   if (licence && !(typeof licence.end === "string" && /^\d{4}-\d{2}-\d{2}$/.test(licence.end) && !isNaN(Date.parse(licence.end))))
     return refuse("Bad date.", 400);
   if (stage !== undefined && !isStage(stage)) return refuse("Unknown stage.", 400);
+  // Only a Stripe dashboard payment link: the lead page opens it as the deposit's "Stripe" button.
+  if (deposit !== undefined && !(typeof deposit === "string" && /^https:\/\/dashboard\.stripe\.com\/(test\/)?payments\/pi_[A-Za-z0-9]{8,64}$/.test(deposit)))
+    return refuse("Bad deposit link.", 400);
   if (
     deliver &&
     ((deliver.due !== undefined && !(typeof deliver.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(deliver.due) && !isNaN(Date.parse(deliver.due)))) ||
@@ -175,6 +179,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
       events: [...lead.events, { at, kind: "quote" as const, note: quote === null ? "" : String(quote) }].slice(-50),
     };
   if (typeof lostReason === "string") lead = { ...lead, lostReason: cut(lostReason, 80) };
+  if (deposit) lead = { ...lead, deposit, events: [...lead.events, { at, kind: "edit" as const, note: "deposit link" }].slice(-50) };
   if (licence !== undefined) lead = { ...lead, licence: licence ? { use: cut(licence.use, 80) ?? "", end: licence.end! } : undefined };
   if (deliver !== undefined) {
     const d = deliver && (deliver.due || deliver.count) ? { due: deliver.due || undefined, count: deliver.count || undefined } : undefined;
