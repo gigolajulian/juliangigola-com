@@ -24,7 +24,7 @@ const EMAIL = "hello@juliangigola.com";
 
 export function TermsColumn() {
   return (
-    <LegalColumn id="terms" title="Terms of Service" label="Terms of service" effective="2026-11-16">
+    <LegalColumn id="terms" title="Terms of Service" effective="2026-11-16">
       <Clause title="Definitions">
         <p>
           <strong>&ldquo;I&rdquo;, &ldquo;me&rdquo; and &ldquo;my&rdquo;</strong> mean Julian Gigola, a sole proprietor in the

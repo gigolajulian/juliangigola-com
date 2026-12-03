@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { IndexRow } from "@/components/site/index-row";
-import { DsEye, DsMeta } from "@/components/site/ds-head";
+import { DsMeta } from "@/components/site/ds-head";
 import { pad } from "@/lib/utils";
 
 /* ── the legal page ───────────────────────────────────────────────
@@ -34,15 +34,12 @@ const dated = (iso: string) =>
 export function LegalColumn({
   id,
   title,
-  label,
   effective,
   children,
 }: {
   /** Anchor, so `/legal#terms` and `/legal#privacy` still land here. */
   id: string;
   title: string;
-  /** The short name, carried into the running head and the reading column. */
-  label: string;
   /** ISO date, so the machine and the reader see the same day. */
   effective: string;
   children: React.ReactNode;
@@ -77,7 +74,6 @@ export function LegalColumn({
         {clauses.map((c) => (
           <article key={c.id} id={c.id} className="lg-clause">
             <p className="lbl mute">
-              {c.n === 1 ? label : null /* the part's name once, over its first clause (audit) */}
               <span>{pad(c.n)}</span>
             </p>
             <h3>{c.title}</h3>
@@ -107,7 +103,6 @@ export function LegalPage({ children }: { children: React.ReactNode }) {
     <div className="v3 contents">
       <section className="v3page" id="p-legal">
         <div className="pg-head">
-          <DsEye path="Legal" right="02 documents" />
           <h1 className="pg-t">Legal</h1>
           <DsMeta>
             <span>
