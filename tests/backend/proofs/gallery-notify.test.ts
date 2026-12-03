@@ -110,6 +110,22 @@ describe("instant mails", () => {
   });
 });
 
+describe("a paid send", () => {
+  it("marks the Checkout session finalized in Stripe, so a stale second load is refused", async () => {
+    const posts: { url: string; body: string }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") posts.push({ url: String(url), body: String(init.body) });
+      return Response.json({});
+    });
+    const env = { ...ctx.env, STRIPE_SECRET_KEY: "sk_test_x" };
+    const p = base({ selects: ["a"], submittedBy: "ana@gmail.com" });
+    await finalize(env as never, kv as never, await seal(), p, { session: "cs_test_A", amount: 1500, at: "" });
+    vi.unstubAllGlobals();
+    const mark = posts.find((c) => c.url.endsWith("/checkout/sessions/cs_test_A"));
+    expect(new URLSearchParams(mark?.body).get("metadata[finalized]")).toBe("1");
+  });
+});
+
 describe("daily summary", () => {
   const ev = (at: string, kind: "open" | "pick" | "send" | "download") => ({ at, kind });
   const viewer = (events: ReturnType<typeof ev>[]) => ({
