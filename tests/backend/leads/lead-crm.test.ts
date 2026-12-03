@@ -3,7 +3,7 @@ import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
 import { desk } from "../desk-routes";
 import { sealer } from "@/lib/seal";
 import { recordLead } from "@/lib/leads/lead-store";
-import { eventsCsv, fillTemplate, leadsCsv, identity, manualLead, merge, stats } from "@/lib/leads/lead-crm";
+import { eventsCsv, fillTemplate, leadsCsv, identity, ledger, manualLead, merge, stats } from "@/lib/leads/lead-crm";
 import type { Lead } from "@/lib/leads/leads";
 
 /* The desk as a CRM (`lib/leads/lead-crm.ts`, the routes under `app/api/leads`): leads
@@ -251,5 +251,49 @@ describe("the API", () => {
     expect(file.headers.get("content-type")).toContain("text/csv");
     expect(file.headers.get("cache-control")).toContain("no-store");
     expect(await file.text()).toContain("m@x.com");
+  });
+});
+
+describe("ledger", () => {
+  const lead = (id: string, over: Partial<Lead>): Lead & { id: string } =>
+    ({
+      id,
+      email: `${id}@example.com`,
+      name: id,
+      stage: "Confirmed",
+      firstAt: "2026-11-20T10:00:00Z",
+      lastAt: "2026-11-20T10:00:00Z",
+      events: [],
+      ...over,
+    }) as never;
+  const entry = (lead: string, at: string, kind: string, amount?: number, note?: string) =>
+    ({ lead, email: `${lead}@example.com`, name: lead, event: { at, kind, amount, note } }) as never;
+  const NOW = Date.parse("2026-12-02T20:00:00Z");
+
+  it("lists every payment newest first, totals all time and this month, and owes quote less paid on won leads", () => {
+    const leads = [
+      lead("ana", { quote: 1700 }),
+      lead("bo", { quote: 900, stage: "Quoted" }),
+      // An old delivered job with nothing on record is settled, as its invoices are.
+      lead("cy", { quote: 500, stage: "Delivered", firstAt: "2026-09-01T10:00:00Z" }),
+      lead("gone", { quote: 999, trashedAt: "2026-11-30T10:00:00Z" }),
+    ];
+    const master = [
+      entry("ana", "2026-11-16T12:00:00.000Z", "payment", 400, "Deposit"),
+      entry("ana", "2026-12-01T12:00:00.000Z", "payment", 1000, "Zelle, 11262"),
+      entry("ana", "2026-12-01T13:00:00.000Z", "refund", 100),
+      entry("gone", "2026-12-01T12:00:00.000Z", "payment", 50),
+      entry("ana", "2026-11-15T10:00:00Z", "inquiry"),
+    ];
+    const l = ledger(leads, NOW, master);
+    expect(l.rows.map((r) => [r.kind, r.amount])).toEqual([
+      ["refund", -100],
+      ["payment", 1000],
+      ["payment", 400],
+    ]);
+    expect(l.paidAll).toBe(1300);
+    expect(l.paidMonth).toBe(900);
+    // ana: 1700 less 1300. bo is not won, cy is old with no record, gone is in the trash.
+    expect(l.outstanding).toBe(400);
   });
 });

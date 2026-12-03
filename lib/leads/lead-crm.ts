@@ -9,7 +9,7 @@
 import { DAY_MS, TZ, WEEK_MS } from "@/lib/time-zone";
 import { canonical } from "@/lib/seal";
 import { isStage, STAGES, WON, type Lead, type LeadEvent, type Person, type ShootPlan, type Stage, type Task } from "./leads";
-import { balance, isSettled } from "./invoice";
+import { balance, isSettled, PAID_BEFORE } from "./invoice";
 import { csvCell, paidTotal, type MasterEntry } from "./activity-log";
 import { byCodeUnit } from "@/lib/utils";
 import { asRecord, isRecord } from "@/lib/json";
@@ -443,6 +443,44 @@ export function stats(all: (Lead & { id?: string })[], now: number, master: Mast
     repeat: clients.filter((c) => c.sessions >= 2).length,
     lifetime: paying.length ? paying.reduce((n, c) => n + c.paid, 0) / paying.length : null,
     top: paying.sort((a, b) => b.paid - a.paid).slice(0, 10),
+  };
+}
+
+export type LedgerRow = { at: string; name: string; kind: "payment" | "invoice-paid" | "refund"; amount: number; note?: string };
+export type Ledger = { rows: LedgerRow[]; paidAll: number; paidMonth: number; outstanding: number };
+const MONEY_KINDS = new Set(["payment", "invoice-paid", "refund"]);
+
+/** Every payment on the desk from the activity log (Stripe, invoices marked paid, money logged by hand, refunds), newest first,
+ *  and its totals. Outstanding: on a won lead, the quote less what it has paid; an old job with no payment on record
+ *  (first seen before PAID_BEFORE) counts as settled, as its invoices do. Trash is left out. */
+export function ledger(all: (Lead & { id?: string })[], now: number, master: MasterEntry[] = [], cap = 200): Ledger {
+  const live = new Set(all.filter((l) => !l.trashedAt && l.id).map((l) => l.id!));
+  const money = master.filter((m) => live.has(m.lead) && MONEY_KINDS.has(m.event.kind));
+  const month = (t: number | string) => new Date(t).toLocaleDateString("en-CA", { timeZone: TZ }).slice(0, 7);
+  const thisMonth = month(now);
+  const byLead = new Map<string, LeadEvent[]>();
+  for (const m of money) byLead.set(m.lead, [...(byLead.get(m.lead) ?? []), m.event]);
+  const outstanding = all
+    .filter((l) => !l.trashedAt && WON.includes(l.stage) && l.quote !== undefined)
+    .reduce((n, l) => {
+      const paid = paidTotal((l.id && byLead.get(l.id)) || []);
+      if (paid <= 0 && l.firstAt < PAID_BEFORE) return n;
+      return n + Math.max(0, l.quote! - paid);
+    }, 0);
+  return {
+    rows: money
+      .map((m) => ({
+        at: m.event.at,
+        name: m.name,
+        kind: m.event.kind as LedgerRow["kind"],
+        amount: m.event.kind === "refund" ? -(m.event.amount ?? 0) : (m.event.amount ?? 0),
+        note: m.event.note,
+      }))
+      .sort((a, b) => byCodeUnit(b.at, a.at))
+      .slice(0, cap),
+    paidAll: paidTotal(money.map((m) => m.event)),
+    paidMonth: paidTotal(money.filter((m) => month(m.event.at) === thisMonth).map((m) => m.event)),
+    outstanding,
   };
 }
 
