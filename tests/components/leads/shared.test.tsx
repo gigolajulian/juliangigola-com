@@ -70,6 +70,9 @@ describe("leads/shared", () => {
 
   it("formats money, cash, labels and kinds", () => {
     expect(dollarsLabel(1500.4)).toBe("$1,500");
+    // A refund-only month.
+    expect(dollarsLabel(-50)).toBe("-$50");
+    expect(dollarsLabel(-0.4)).toBe("$0");
     expect(centsLabel(-12345)).toBe("−$123.45");
     expect(filterLabel("needs")).toBe("Your move");
     expect(filterLabel("Quoted")).toBe("Quoted");
