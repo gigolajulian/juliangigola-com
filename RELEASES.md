@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.480
+
+When the bot check panel opens, the contact form makes room for it, and the panel follows light and dark mode.
+
 ## v3.0.479
 
 The theme toggle keeps its 300 ms fade and now answers a press in under a tenth of a second.
