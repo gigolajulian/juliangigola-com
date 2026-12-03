@@ -210,11 +210,65 @@ export async function bookDeposit(
   cents?: number,
   /** When the intent was made (Stripe's `created`, ms): the notice is counted from the card, not from the webhook. */
   created?: number,
+  wait?: (p: Promise<unknown>) => void,
 ): Promise<Status> {
   const parsed = fromMetadata(metadata);
   // What the intent took, from Stripe; unset, the session's own deposit.
   const usd = cents !== undefined ? cents / 100 : parsed.ok ? depositFor(parsed.booking.slug) : LEGACY_DEPOSIT;
   const key = recordKey(intent);
+  const link = dashboardLink(intent, env.STRIPE_SECRET_KEY);
+  // Mails and lead lines, once the status is saved: after Stripe has its answer when the route can wait, else now.
+  const after = async (p: Promise<unknown>) => {
+    if (wait) wait(p.catch(logged("deposit after", intent)));
+    else await p;
+  };
+
+  const put = async (r: Omit<DepositRecord, "at">) => {
+    const write = env.INBOX.put(key, JSON.stringify({ ...r, at: new Date().toISOString() }), { expirationTtl: 90 * 864e2 });
+    // "booking" must land, or a retry books twice. The outcome is only a
+    // record, and KV refuses a second write to a key within a second: a
+    // failed one must never turn a booking into a refund.
+    if (r.status === "booking") return write;
+    await write.catch(logged("deposit record", r.status));
+    // The card's copy (see 4. above). A failed copy only leaves the card on
+    // "Still confirming"; it must never turn a booking into a refund.
+    const form: { [k: string]: string } = { "metadata[outcome]": r.status };
+    if (r.booking) Object.assign(form, { "metadata[cal_uid]": r.booking.uid, "metadata[cal_start]": r.booking.start });
+    await stripe(env.STRIPE_SECRET_KEY, `/payment_intents/${intent}`, form).catch(logged("deposit metadata", r.status));
+  };
+
+  // A booked time: the status first, then hello@'s mail and the client's confirmation.
+  const booked = async (want: Booking, booking: BookingRecord): Promise<Status> => {
+    await put({ status: "booked", booking: { uid: booking.id, start: booking.start } });
+    await after(
+      (async () => {
+        await tell(env, "booked", want, link, intent, usd);
+        // Not `confirmOf`: this mail maps the paid Booking and adds the card Stripe charged. The fee comes from the record, so it says 90% back.
+        await afterBooked(
+          env,
+          booking,
+          async () => ({
+            ...want,
+            session: SESSION[want.slug] ?? want.slug,
+            start: booking.start,
+            end: booking.end,
+            uid: booking.id,
+            deposit: {
+              ref: intent,
+              at: new Date().toISOString(),
+              amount: usd,
+              card: await cardOf(env.STRIPE_SECRET_KEY, intent),
+              fee: booking.fee,
+            },
+            manage: await manageLinks(env.BOOKING_SECRET, booking),
+          }),
+          { deposit: link, email: want.email },
+        );
+      })(),
+    );
+    return "booked";
+  };
+
   const seen = await env.INBOX.get(key);
   if (seen) {
     const r = JSON.parse(seen) as DepositRecord;
@@ -226,6 +280,9 @@ export async function bookDeposit(
     // Stripe to come back (503). Once hello@ has heard, Stripe may stop.
     if (r.status === "booking" && r.warned) return "failed";
     if (r.status === "booking" && Date.now() - Date.parse(r.at) > STUCK_MS) {
+      // Cut off after the lock booked: the time is held, so finish it as booked instead of warning (audit 8853ae1).
+      const had = parsed.ok ? await lockOp(env, "byIntent", intent).catch(logged("deposit byIntent", intent)) : undefined;
+      if (parsed.ok && had?.record) return booked(parsed.booking, had.record);
       const who = parsed.ok ? parsed.booking : undefined;
       const what = whatOf(who, usd);
       await env.INBOX.put(key, JSON.stringify({ ...r, warned: true }), { expirationTtl: 90 * 864e2 }).catch(
@@ -248,22 +305,8 @@ export async function bookDeposit(
     return r.status;
   }
 
-  const put = async (r: Omit<DepositRecord, "at">) => {
-    const write = env.INBOX.put(key, JSON.stringify({ ...r, at: new Date().toISOString() }), { expirationTtl: 90 * 864e2 });
-    // "booking" must land, or a retry books twice. The outcome is only a
-    // record, and KV refuses a second write to a key within a second: a
-    // failed one must never turn a booking into a refund.
-    if (r.status === "booking") return write;
-    await write.catch(logged("deposit record", r.status));
-    // The card's copy (see 4. above). A failed copy only leaves the card on
-    // "Still confirming"; it must never turn a booking into a refund.
-    const form: { [k: string]: string } = { "metadata[outcome]": r.status };
-    if (r.booking) Object.assign(form, { "metadata[cal_uid]": r.booking.uid, "metadata[cal_start]": r.booking.start });
-    await stripe(env.STRIPE_SECRET_KEY, `/payment_intents/${intent}`, form).catch(logged("deposit metadata", r.status));
-  };
   await put({ status: "booking" });
 
-  const link = dashboardLink(intent, env.STRIPE_SECRET_KEY);
   let broke = "";
   // What tell() and the stuck row read: the booking, or why the metadata is not one.
   const b = parsed.ok ? parsed.booking : parsed.reason;
@@ -285,39 +328,13 @@ export async function bookDeposit(
         console.error("deposit book again", broke);
         return null;
       });
-    if (own?.ok) {
-      const booking = own.record;
-      await put({ status: "booked", booking: { uid: booking.id, start: booking.start } });
-      await tell(env, "booked", want, link, intent, usd);
-      // Not `confirmOf`: this mail maps the paid Booking and adds the card Stripe charged. The fee comes from the record, so it says 90% back.
-      await afterBooked(
-        env,
-        booking,
-        async () => ({
-          ...want,
-          session: SESSION[want.slug] ?? want.slug,
-          start: booking.start,
-          end: booking.end,
-          uid: booking.id,
-          deposit: {
-            ref: intent,
-            at: new Date().toISOString(),
-            amount: usd,
-            card: await cardOf(env.STRIPE_SECRET_KEY, intent),
-            fee: booking.fee,
-          },
-          manage: await manageLinks(env.BOOKING_SECRET, booking),
-        }),
-        { deposit: link, email: want.email },
-      );
-      return "booked";
-    }
+    if (own?.ok) return booked(want, own.record);
   }
 
   try {
     await stripe(env.STRIPE_SECRET_KEY, "/refunds", { payment_intent: intent }, `refund-${intent}`);
     await put({ status: "refunded" });
-    await tell(env, "refunded", b, link, intent, usd, broke);
+    await after(tell(env, "refunded", b, link, intent, usd, broke));
     return "refunded";
   } catch {
     await put({ status: "failed" });
@@ -340,7 +357,7 @@ export async function bookDeposit(
     };
     await env.INBOX.put(enquiryKey(now, id.slice(0, 8)), JSON.stringify(row), { metadata: summary(row) });
     await flagStuck(env, typeof b === "string" ? undefined : b, intent, row.detail);
-    await tell(env, "failed", b, link, intent, usd);
+    await after(tell(env, "failed", b, link, intent, usd));
     return "failed";
   }
 }

@@ -189,14 +189,19 @@ function description(b: BookInput, id: string) {
     .join("\n");
 }
 
+/** The booking a deposit's intent already made, if any. */
+export const bookingByIntent = async (store: Store, intent: string) => {
+  const id = await store.get<string>(intentKey(intent));
+  return (id && (await findBooking(store, id))) || null;
+};
+
 /** Books `b` if its time is still open. Call it only through the lock. Throws when Google fails. */
 export async function bookOwn(store: Store, secret: string | undefined, b: BookInput, kv?: HoursKV): Promise<BookResult> {
   const rule = EVENTS[b.slug];
   if (!rule) return { ok: false, reason: "unknown" };
   // A deposit books once, however often Stripe delivers it.
   if (b.intent) {
-    const had = await store.get<string>(intentKey(b.intent));
-    const r = had && (await findBooking(store, had));
+    const r = await bookingByIntent(store, b.intent);
     if (r) return { ok: true, record: r };
   }
   const now = Date.now();
@@ -441,6 +446,8 @@ export type LockOps = {
   /** One more against a daily quota (`key`, `day`), if it is under `cap`: race-safe, the lock runs one op at a time. */
   take: [{ key: string; day: string; cap: number }, { ok: boolean; count: number }];
   get: [string, { record: BookingRecord | null }];
+  /** The booking a deposit's intent made, read only: a stuck webhook asks it before warning hello@. */
+  byIntent: [string, { record: BookingRecord | null }];
 };
 
 /** The longest a lock call may take: a booking inserts a Calendar event inside it. */

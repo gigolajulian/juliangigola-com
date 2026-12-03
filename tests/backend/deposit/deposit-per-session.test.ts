@@ -18,9 +18,16 @@ vi.setSystemTime(new Date("2026-11-11T20:00:00Z"));
    books it, every mail and log says what was paid, and a cancel returns it. */
 
 const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
-vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx, (p) => p));
+// What a route hands waitUntil, so the webhook's mails can be awaited like the Worker would let them finish.
+const pending = vi.hoisted(() => [] as Promise<unknown>[]);
+vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx, (p) => pending.push(p)));
 const { POST: start } = await import("@/app/api/deposit/route");
-const { POST: hook } = await import("@/app/api/stripe/route");
+const { POST: stripeHook } = await import("@/app/api/stripe/route");
+const hook = async (r: Request) => {
+  const res = await stripeHook(r);
+  await Promise.all(pending.splice(0));
+  return res;
+};
 const { POST: change } = await import("@/app/api/booking/[id]/route");
 
 const WHSEC = "whsec_test";

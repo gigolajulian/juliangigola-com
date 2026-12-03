@@ -383,6 +383,19 @@ describe("telling Julian", () => {
     expect(mails).toHaveLength(1);
   });
 
+  it("finishes as booked when the Worker stopped after the lock booked, and sends the client's confirmation", async () => {
+    await deliver(paid());
+    // The record as a Worker cut off right after the lock booked would leave it.
+    await kv().put(`deposit:${PI}`, JSON.stringify({ status: "booking", at: new Date(Date.now() - 3 * 60 * 1000).toISOString() }));
+    mails.length = 0;
+    sent.length = 0;
+    expect((await deliver(paid())).status).toBe(200);
+    expect(kv().json(`deposit:${PI}`).status).toBe("booked");
+    expect(mails.map((m) => m.subject)).not.toContainEqual(expect.stringMatching(/^Deposit stuck/));
+    expect(sent).toHaveLength(1);
+    expect(calls.filter(inserted)).toHaveLength(1);
+  });
+
   it("says nothing while a booking is under two minutes old, and asks Stripe to come back", async () => {
     await kv().put(`deposit:${PI}`, JSON.stringify({ status: "booking", at: new Date().toISOString() }));
     expect((await deliver(paid())).status).toBe(503);
