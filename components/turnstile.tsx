@@ -131,8 +131,15 @@ export function useTurnstile() {
       const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 200 : 400;
       window.setTimeout(() => {
         setPhase("");
-        button.current?.focus({ preventScroll: true });
         finish(c);
+        // the button is still disabled until the form re-renders without the panel: focus it once it can take focus
+        const el = button.current;
+        const to = (n: number) => {
+          if (!el?.isConnected) return;
+          if (el.matches(":disabled") && n) requestAnimationFrame(() => to(n - 1));
+          else el.focus({ preventScroll: true });
+        };
+        to(30);
       }, ms);
     },
     [finish],
