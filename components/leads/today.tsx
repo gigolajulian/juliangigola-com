@@ -352,112 +352,127 @@ export function TodayDesk({
               </Grid>
             </Card>
             {size === "phone" ? rail : null}
-            {due.length ? (
-              <VStack gap={1}>
-                <Title count={due.length}>Tasks due</Title>
-                <List hasDividers>
-                  {due.map((x) => {
-                    const l = leads.find((y) => y.id === x.lead);
-                    return (
-                      <ListItem
-                        key={`${x.lead}-${x.id}`}
-                        onClick={l ? () => open(l) : undefined}
-                        label={x.text}
-                        description={x.name}
-                        endContent={
-                          x.late ? (
-                            <Badge label={lateBy(x.due!) === 1 ? "1 day late" : `${lateBy(x.due!)} days late`} variant="warning" />
-                          ) : (
-                            <Text type="code" size="sm" color="secondary" textWrap="nowrap">
-                              {x.due! <= plusDays(today, 6) ? whenDue(x.due!) : dayShort(x.due!)}
-                            </Text>
-                          )
-                        }
-                      />
-                    );
-                  })}
-                </List>
-              </VStack>
-            ) : null}
-            <VStack gap={1}>
-              <HStack vAlign="center">
-                <StackItem size="fill">
-                  <Title count={loading ? undefined : leadMoves.length}>Your move</Title>
-                </StackItem>
-                <Button label="All leads" variant="ghost" onClick={() => show()} />
-              </HStack>
-              {loading ? (
+            {/* Loading: Your move's header and grey rows, nothing under them. The real sections then mount as new
+                elements, so however many rows land, nothing that was on screen moves (a layout shift counts only
+                elements that were there before). */}
+            {loading ? (
+              <VStack key="wait" gap={1}>
+                <HStack vAlign="center">
+                  <StackItem size="fill">
+                    <Title>Your move</Title>
+                  </StackItem>
+                  <Button label="All leads" variant="ghost" onClick={() => show()} />
+                </HStack>
                 <SkeletonRows n={2} />
-              ) : leadMoves.length ? (
-                <List hasDividers>{leadMoves.map(row)}</List>
-              ) : (
-                <Text type="supporting" color="secondary">
-                  Nothing waiting on you.
-                </Text>
-              )}
-            </VStack>
-            {typeof pastDue === "string" ? (
-              <Text type="supporting" color="secondary">
-                {pastDue}
-              </Text>
-            ) : pastDue.length ? (
-              <VStack gap={1}>
-                <Title count={pastDue.length}>Overdue</Title>
-                <List hasDividers>
-                  {pastDue.map((i) => {
-                    const l = leads.find((x) => x.id === i.lead);
-                    return (
-                      <ListItem
-                        key={i.no}
-                        onClick={l ? () => open(l) : undefined}
-                        label={`${i.name}, invoice ${i.no}`}
-                        description={`${usd(balance(i))} was due ${shortDate(dueOf(i), true)}${i.sentAt ? "" : " · not sent"}`}
-                        endContent={<Badge label="Overdue" variant="error" />}
-                      />
-                    );
-                  })}
-                </List>
               </VStack>
-            ) : null}
-            {dueMoves.length ? (
-              <VStack gap={1}>
-                {/* a number, so Your move and Due add up to "on you" above; each row badges its own kind */}
-                <Title count={dueMoves.length}>Due</Title>
-                <List hasDividers>
-                  {dueMoves.map((l) => (
-                    <ListItem
-                      key={l.id}
-                      onClick={() => open(l)}
-                      label={nextStep(l) ?? l.stage}
-                      description={`${l.name || l.email}${l.when ? ` · ${callOrShoot(l)} ${dateTimeLabel(l.when)}` : ""}`}
-                      endContent={<Badge label={source(l)} variant={source(l) === "Proofs" ? "blue" : "neutral"} />}
-                    />
-                  ))}
-                </List>
-              </VStack>
-            ) : null}
-            <VStack gap={1}>
-              <Eyebrow>GALLERY ACTIVITY</Eyebrow>
-              {Array.isArray(acts) && acts.length ? (
-                <List hasDividers>
-                  {acts.map((a, i) => {
-                    const l = leads.find((x) => x.email.toLowerCase() === a.email);
-                    return (
-                      <ListItem
-                        key={`${a.token}-${a.email}-${a.at}-${i}`}
-                        onClick={l ? () => open(l) : undefined}
-                        label={`${a.who} ${a.what}`}
-                        description={`${a.gallery} · ${ago(a.at)}`}
-                      />
-                    );
-                  })}
-                </List>
-              ) : (
-                <Text type="supporting" color="secondary">
-                  {typeof acts === "string" ? acts : acts ? "No gallery activity yet." : "Loading galleries"}
-                </Text>
-              )}
-            </VStack>
+            ) : (
+              <React.Fragment key="ready">
+                {due.length ? (
+                  <VStack gap={1}>
+                    <Title count={due.length}>Tasks due</Title>
+                    <List hasDividers>
+                      {due.map((x) => {
+                        const l = leads.find((y) => y.id === x.lead);
+                        return (
+                          <ListItem
+                            key={`${x.lead}-${x.id}`}
+                            onClick={l ? () => open(l) : undefined}
+                            label={x.text}
+                            description={x.name}
+                            endContent={
+                              x.late ? (
+                                <Badge label={lateBy(x.due!) === 1 ? "1 day late" : `${lateBy(x.due!)} days late`} variant="warning" />
+                              ) : (
+                                <Text type="code" size="sm" color="secondary" textWrap="nowrap">
+                                  {x.due! <= plusDays(today, 6) ? whenDue(x.due!) : dayShort(x.due!)}
+                                </Text>
+                              )
+                            }
+                          />
+                        );
+                      })}
+                    </List>
+                  </VStack>
+                ) : null}
+                <VStack gap={1}>
+                  <HStack vAlign="center">
+                    <StackItem size="fill">
+                      <Title count={leadMoves.length}>Your move</Title>
+                    </StackItem>
+                    <Button label="All leads" variant="ghost" onClick={() => show()} />
+                  </HStack>
+                  {leadMoves.length ? (
+                    <List hasDividers>{leadMoves.map(row)}</List>
+                  ) : (
+                    <Text type="supporting" color="secondary">
+                      Nothing waiting on you.
+                    </Text>
+                  )}
+                </VStack>
+                {typeof pastDue === "string" ? (
+                  <Text type="supporting" color="secondary">
+                    {pastDue}
+                  </Text>
+                ) : pastDue.length ? (
+                  <VStack gap={1}>
+                    <Title count={pastDue.length}>Overdue</Title>
+                    <List hasDividers>
+                      {pastDue.map((i) => {
+                        const l = leads.find((x) => x.id === i.lead);
+                        return (
+                          <ListItem
+                            key={i.no}
+                            onClick={l ? () => open(l) : undefined}
+                            label={`${i.name}, invoice ${i.no}`}
+                            description={`${usd(balance(i))} was due ${shortDate(dueOf(i), true)}${i.sentAt ? "" : " · not sent"}`}
+                            endContent={<Badge label="Overdue" variant="error" />}
+                          />
+                        );
+                      })}
+                    </List>
+                  </VStack>
+                ) : null}
+                {dueMoves.length ? (
+                  <VStack gap={1}>
+                    {/* a number, so Your move and Due add up to "on you" above; each row badges its own kind */}
+                    <Title count={dueMoves.length}>Due</Title>
+                    <List hasDividers>
+                      {dueMoves.map((l) => (
+                        <ListItem
+                          key={l.id}
+                          onClick={() => open(l)}
+                          label={nextStep(l) ?? l.stage}
+                          description={`${l.name || l.email}${l.when ? ` · ${callOrShoot(l)} ${dateTimeLabel(l.when)}` : ""}`}
+                          endContent={<Badge label={source(l)} variant={source(l) === "Proofs" ? "blue" : "neutral"} />}
+                        />
+                      ))}
+                    </List>
+                  </VStack>
+                ) : null}
+                <VStack gap={1}>
+                  <Eyebrow>GALLERY ACTIVITY</Eyebrow>
+                  {Array.isArray(acts) && acts.length ? (
+                    <List hasDividers>
+                      {acts.map((a, i) => {
+                        const l = leads.find((x) => x.email.toLowerCase() === a.email);
+                        return (
+                          <ListItem
+                            key={`${a.token}-${a.email}-${a.at}-${i}`}
+                            onClick={l ? () => open(l) : undefined}
+                            label={`${a.who} ${a.what}`}
+                            description={`${a.gallery} · ${ago(a.at)}`}
+                          />
+                        );
+                      })}
+                    </List>
+                  ) : (
+                    <Text type="supporting" color="secondary">
+                      {typeof acts === "string" ? acts : acts ? "No gallery activity yet." : "Loading galleries"}
+                    </Text>
+                  )}
+                </VStack>
+              </React.Fragment>
+            )}
           </VStack>
         </LayoutContent>
       }
