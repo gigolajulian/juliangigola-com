@@ -58,6 +58,12 @@ const filterUrl = (slug?: string) => {
   if (u.href !== location.href) history.replaceState(history.state, "", u);
 };
 
+/* A cold load builds the first FIRST tiles and the rest once idle: building all ~140 at once held the first frame
+   (/portfolio profile, Julian: "do that", 2026-12-03). The server HTML carries the same first FIRST, so hydration
+   matches; the sitemap still lists every project. Later mounts in the same document build them all at once. */
+const FIRST = 24;
+let cold = true;
+
 export function WorkIndex({
   work: payload,
   chip = {},
@@ -70,6 +76,14 @@ export function WorkIndex({
   /* The payload's one-letter keys as names, once: everything below reads `WorkItem`. */
   const ds = useDs();
   const work = React.useMemo(() => payload.map(workItem), [payload]);
+  const [whole, setWhole] = React.useState(!cold);
+  React.useEffect(() => {
+    cold = false;
+    if (whole) return;
+    // A reload or a back/forward visit restores a scroll position that may be deep in the grid: build it all now.
+    const nav = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type;
+    return whenIdle(() => setWhole(true), nav === "reload" || nav === "back_forward" ? 1 : 1000);
+  }, [whole]);
   const [filter, setFilter] = React.useState("All");
   const [at, setAt] = React.useState<number | null>(null);
   const closeView = React.useCallback(() => setAt(null), []);
@@ -429,7 +443,7 @@ export function WorkIndex({
 
   return (
     <div className="v3 contents">
-      <Drift k={`${view}|${filter}|${q}|${list.length}`} />
+      <Drift k={`${view}|${filter}|${q}|${list.length}|${whole}`} />
       <section
         ref={page}
         className={
@@ -503,7 +517,7 @@ export function WorkIndex({
         ) : null}
         {view === "grid" && !shown ? (
           <div className="wgrid">
-            {list.map((p, n) => (
+            {(whole ? list : list.slice(0, FIRST)).map((p, n) => (
               <Tile key={p.slug} p={p} first={n < 12} />
             ))}
           </div>
