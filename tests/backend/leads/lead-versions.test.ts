@@ -55,3 +55,27 @@ describe("lead versions", () => {
     await expect(clientsCsv(kv as never, s, [], true)).rejects.toThrow(/would not open/);
   });
 });
+
+describe("everyLead", () => {
+  it("opens leads several at a time, in list order", async () => {
+    const kv = new FakeKV();
+    const s = await seal();
+    const env = { INBOX: kv as never, LEADS_KEY };
+    const emails = Array.from({ length: 20 }, (_, i) => `lead${String(i).padStart(2, "0")}@example.com`);
+    for (const email of emails) await recordLead(env, email, { event: { at: "2026-11-01T00:00:00Z", kind: "inquiry", ref: email } });
+    let open = 0;
+    let most = 0;
+    const get = kv.get.bind(kv);
+    kv.get = (async (key: string, type?: string) => {
+      most = Math.max(most, ++open);
+      await new Promise((go) => setTimeout(go, 1));
+      open--;
+      return get(key, type);
+    }) as typeof kv.get;
+    const leads = await everyLead(kv as never, s);
+    expect(most).toBeGreaterThan(1);
+    const listed = (await kv.list({ prefix: leadStoreKey("") })).keys.map((k) => k.name);
+    expect(leads.map((l) => leadStoreKey(l.id))).toEqual(listed);
+    expect(leads).toHaveLength(20);
+  });
+});
