@@ -17,7 +17,7 @@ const submit = () => fireEvent.submit(document.querySelector("form")!);
 
 describe("v4 inquiry card", () => {
   // the card keeps its draft for the visit (mt-inq-draft); each test starts with none
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => (sessionStorage.clear(), submitEnquiry.mockReset(), push.mockReset()));
   it("from the footer it is a plain note filed as other", () => {
     open({ from: "footer" });
     expect(screen.getByText("Contact me")).toBeTruthy();
@@ -50,6 +50,21 @@ describe("v4 inquiry card", () => {
     // typing in a field takes its error line away
     fireEvent.change(document.getElementById("mq-name")!, { target: { value: "Ana" } });
     expect(screen.getAllByRole("alert").length).toBe(2);
+  });
+
+  it("sends once, with the bot check's token, however often the button is pressed while it checks", async () => {
+    submitEnquiry.mockReset();
+    submitEnquiry.mockResolvedValue({ status: "sent", message: "Thanks." });
+    open({ from: "footer" });
+    fireEvent.change(document.getElementById("mq-name")!, { target: { value: "Ana" } });
+    fireEvent.change(document.getElementById("mq-email")!, { target: { value: "ana@example.com" } });
+    fireEvent.change(document.getElementById("mq-message")!, { target: { value: "A portrait in May." } });
+    submit();
+    submit();
+    await vi.waitFor(() => expect(submitEnquiry).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(submitEnquiry).toHaveBeenCalledTimes(1);
+    expect((submitEnquiry.mock.calls[0][1] as FormData).get("turnstile")).toBe("test-token");
   });
 
   it("sends a music video to the call booking instead of the form", () => {

@@ -35,6 +35,17 @@ window.scrollTo = () => {};
 if (!document.fonts) Object.defineProperty(document, "fonts", { value: { ready: Promise.resolve() }, configurable: true });
 if (!document.elementsFromPoint) document.elementsFromPoint = () => [];
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
+// Cloudflare's Turnstile never loads in jsdom, and it is on for every form (components/turnstile.tsx): a stand-in that passes
+// unseen at once, as it does for a normal visitor, so a form sends with a token.
+{
+  let pass: ((token: string) => void) | undefined;
+  window.turnstile = {
+    render: (_el, o) => ((pass = o.callback as typeof pass), "w1"),
+    execute: () => queueMicrotask(() => pass?.("test-token")),
+    reset: () => {},
+    remove: () => {},
+  };
+}
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push() {}, replace() {}, back() {}, forward() {}, refresh() {}, prefetch() {} }),

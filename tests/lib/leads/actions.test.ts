@@ -9,11 +9,11 @@ import { byCodeUnit } from "@/lib/utils";
    back that says why; the mail copy is best effort and never turns a
    stored enquiry into an error. No real mail is sent: EMAIL is a fake. */
 
-const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown>, cf: {} as Record<string, unknown>, ip: "203.0.113.7" }));
+const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown>, cf: {} as Record<string, unknown>, ip: "203.0.113.7", host: "localhost:3000" }));
 vi.mock("@opennextjs/cloudflare", () => ({
   getCloudflareContext: async () => ({ env: ctx.env, cf: ctx.cf, ctx: { waitUntil: () => {} } }),
 }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers({ "cf-connecting-ip": ctx.ip }) }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "cf-connecting-ip": ctx.ip, host: ctx.host }) }));
 
 const { submitEnquiry } = await import("@/lib/leads/enquiry-action");
 
@@ -39,6 +39,20 @@ beforeEach(() => {
 const msgs = () => [...kv.data.keys()].filter((k) => k.startsWith("msg:"));
 
 describe("submitEnquiry", () => {
+  it("on the live site, stores nothing without a Turnstile token and hands back the email link", async () => {
+    ctx.host = "juliangigola.com";
+    ctx.env = { ...ctx.env, TURNSTILE_SECRET: "real" };
+    try {
+      const res = await send();
+      expect(res).toMatchObject({ status: "error", message: expect.stringContaining("bot check") });
+      expect(res.mailto).toMatch(/^mailto:/);
+      expect(kv.puts).toEqual([]);
+      expect(email.sent).toEqual([]);
+    } finally {
+      ctx.host = "localhost:3000";
+    }
+  });
+
   it("answers the honeypot with success and stores nothing", async () => {
     const res = await send({ ...GOOD, company: "Spam LLC" });
     expect(res.status).toBe("sent");

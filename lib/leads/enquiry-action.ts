@@ -9,7 +9,7 @@ import { later } from "@/lib/later";
 import imageLoader from "@/image-loader";
 import LOOKS from "@/lib/leads/looks.json";
 import { sha256Hex } from "@/lib/token";
-import { TURNSTILE_FIELD, refused, secretFor, verifyTurnstile } from "@/lib/turnstile";
+import { TURNSTILE_FIELD, secretFor, stops, verifyTurnstile } from "@/lib/turnstile";
 import {
   COOLDOWN_MS,
   DAILY_CAP,
@@ -90,14 +90,24 @@ export async function submitEnquiry(_prev: ContactState, formData: FormData): Pr
   if (read("company") !== "") return { status: "sent", message: SENT };
 
   const values = readValues(read);
-  // Turnstile (lib/turnstile.ts): checked when the form sent a token, which it does only under ?turnstile=1 for now.
-  const token = read(TURNSTILE_FIELD);
-  if (token) {
-    const h = await headers();
+  // Turnstile (lib/turnstile.ts): on the live site a post with no token, or a refused one, stops here, with the email
+  // link so a person whose browser blocks the check can still reach me.
+  const h = await headers();
+  {
     const ip = h.get("cf-connecting-ip");
     const { env } = await getCloudflareContext({ async: true }).catch(() => ({ env: {} as Partial<CloudflareEnv> }));
-    if (refused(await verifyTurnstile(token, ip, secretFor(env, h.get("host")))))
-      return { status: "error", values, message: "That did not pass the bot check. Try again." };
+    const secret = secretFor(env, h.get("host"));
+    const v = await verifyTurnstile(read(TURNSTILE_FIELD), ip, secret);
+    if (stops(v, secret))
+      return {
+        status: "error",
+        values,
+        message:
+          v === "none"
+            ? "The bot check did not finish. Try again, or use the email link below."
+            : "That did not pass the bot check. Try again, or use the email link below.",
+        mailto: mailtoFor((SHOOT_TYPES as readonly string[]).includes(values.type) ? values.type : "other", values),
+      };
   }
   const errors = problems(values);
   if (Object.keys(errors).length) {
@@ -131,7 +141,7 @@ export async function submitEnquiry(_prev: ContactState, formData: FormData): Pr
 
     const now = Date.now();
     const day = new Date(now).toISOString().slice(0, 10);
-    const hash = await senderHash(await headers(), day);
+    const hash = await senderHash(h, day);
 
     const gate = await rateLimit(inbox, hash, now, values, mailto, env);
     if ("refused" in gate) return gate.refused;
