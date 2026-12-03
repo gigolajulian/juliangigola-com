@@ -69,6 +69,26 @@ const radial = (from: HTMLElement, apply: () => void) => {
   );
   t.finished.finally(() => delete root.dataset.themefx);
 };
+/* ds: the same flat snapshot, the new theme fading in over the old in 300ms. A colour transition on every element
+   (ds.css `data-ds-fade`, kept for browsers without view transitions) restyled the whole tree each frame: ~400ms
+   before the first frame. */
+const fade = (apply: () => void) => {
+  const root = document.documentElement;
+  const cs = getComputedStyle(root);
+  root.dataset.themefx = "";
+  const t = document.startViewTransition(apply);
+  t.ready.then(() =>
+    root.animate(
+      { opacity: [0, 1] },
+      {
+        duration: parseFloat(cs.getPropertyValue("--ds-small")) || 300,
+        easing: cs.getPropertyValue("--ease-out-strong").trim() || "ease-out",
+        pseudoElement: "::view-transition-new(root)",
+      },
+    ),
+  );
+  t.finished.finally(() => delete root.dataset.themefx);
+};
 
 function ThemeButton() {
   const [theme, setTheme] = React.useState<Theme | null>(null);
@@ -100,9 +120,11 @@ function ThemeButton() {
        sampled when it likes, and nothing done from the page made it sample again (three tries, real devices). */
     const reload = phone || (ds && /iPhone/.test(navigator.userAgent));
     if (!reload && radialOn()) radial(e.currentTarget, () => set(next));
+    /* ds: the page fades to the other theme in 300ms. Not where the page reloads. */
+    else if (ds && !reload && typeof document.startViewTransition === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      fade(() => set(next));
     else {
-      /* ds: the page fades to the other theme in 300ms (ds.css `data-ds-fade`: colors only, no view transition,
-         so the page changes keep theirs). Not where the page reloads. */
+      // without view transitions: colors only (ds.css `data-ds-fade`)
       if (ds && !reload) {
         const root = document.documentElement;
         root.dataset.dsFade = "";
