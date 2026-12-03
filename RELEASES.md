@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.479
+
+The theme toggle keeps its 300 ms fade and now answers a press in under a tenth of a second.
+
 ## v3.0.478
 
 A booking for a fixed-price session fills in the quote on the lead by itself.
