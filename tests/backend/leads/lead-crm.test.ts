@@ -131,6 +131,8 @@ describe("templates, numbers, export", () => {
     expect(s.sources[0]).toEqual({ source: "instagram.com", leads: 2, booked: 1, paid: 0 });
     expect(s.lost).toEqual([{ reason: "Price", n: 1 }]);
     expect(s).toMatchObject({ pipeline: 1500, won: 900 });
+    // Confirmed 900 at .9, Quoted 1500 at .5; Lost and trash count nothing.
+    expect(s.forecast).toBe(1560);
     expect(s.weeks.reduce((n, w) => n + w.inquiries, 0)).toBe(3);
   });
 

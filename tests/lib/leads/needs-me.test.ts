@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { needsMe } from "@/lib/leads/lead-desk";
+import { needsMe, nextStep } from "@/lib/leads/lead-desk";
 import { applyLeadEvent, type LeadSummary } from "@/lib/leads/leads";
 import { DAY_MS } from "@/lib/time-zone";
 
@@ -43,6 +43,21 @@ it.each([
   [{ renew: true, snoozed: true, unread: true }, false],
 ] as const)("%o needs me: %s", (o, want) => {
   expect(needsMe(lead(o))).toBe(want);
+});
+
+it.each([
+  ["Replied", 4, false, null],
+  ["Replied", 6, true, "Follow up"],
+  ["Selecting", 13, false, null],
+  ["Selecting", 15, true, "Ask for their picks"],
+  // Confirmed has no quiet rule of its own.
+  ["Confirmed", 30, false, null],
+] as const)("%s for %i days: needs me %s, step %s", (stage, days, want, step) => {
+  const l: LeadSummary = { ...lead({}), stage, stageAt: iso(-days * DAY_MS) };
+  expect(needsMe(l)).toBe(want);
+  expect(nextStep(l)).toBe(step);
+  // A snooze holds a quiet lead off, as it does the other rules.
+  expect(needsMe({ ...l, snoozeUntil: iso(DAY_MS) })).toBe(false);
 });
 
 it("fills the name of a lead first made from a mixed-case address with no name", () => {

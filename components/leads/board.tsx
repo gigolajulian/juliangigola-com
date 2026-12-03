@@ -11,7 +11,7 @@ import { HStack, VStack, StackItem, Card } from "@astryxdesign/core/Layout";
 import { ScrollableArea } from "@astryxdesign/core/ScrollableArea";
 import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
-import { STAGES, shootTag, type LeadSummary, type Stage } from "@/lib/leads/leads";
+import { daysInStage, overStage, STAGE_DAYS, STAGES, shootTag, type LeadSummary, type Stage } from "@/lib/leads/leads";
 import { dollarsLabel, nextStep } from "@/lib/leads/lead-desk";
 import { DAY_MS } from "@/lib/time-zone";
 
@@ -98,11 +98,26 @@ export function BoardDesk({
                     <Card padding={3}>
                       <VStack gap={1}>
                         <Text type="label">{l.name || l.email}</Text>
-                        <Text type="code" size="xsm" color="secondary">
-                          {[l.kind ? shootTag(l.kind)?.toUpperCase() : null, l.quote ? dollarsLabel(l.quote) : null]
-                            .filter(Boolean)
-                            .join(" · ") || " "}
-                        </Text>
+                        <HStack gap={2} vAlign="center">
+                          <StackItem size="fill">
+                            <Text type="code" size="xsm" color="secondary">
+                              {[l.kind ? shootTag(l.kind)?.toUpperCase() : null, l.quote ? dollarsLabel(l.quote) : null]
+                                .filter(Boolean)
+                                .join(" · ") || " "}
+                            </Text>
+                          </StackItem>
+                          {/* Days in this stage, in the accent past its STAGE_DAYS. */}
+                          {s in STAGE_DAYS ? (
+                            <Text
+                              type="code"
+                              size="xsm"
+                              color={overStage(l, now) ? "accent" : "secondary"}
+                              weight={overStage(l, now) ? "medium" : undefined}
+                            >
+                              {daysInStage(l, now)}D
+                            </Text>
+                          ) : null}
+                        </HStack>
                         {nextStep(l) ? (
                           <Text type="code" size="sm" color="accent">
                             {nextStep(l)} →

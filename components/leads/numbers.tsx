@@ -70,6 +70,7 @@ export function StatsDesk() {
             <StatTile k="First reply" v={hours(s.replyHours)} hint="median, inquiry to answer" />
             <StatTile k="Quoted, open" v={dollarsLabel(s.pipeline)} hint="waiting on an answer" />
             <StatTile k="Booked value" v={dollarsLabel(s.won)} hint="from the quotes you entered" />
+            <StatTile k="Forecast" v={dollarsLabel(s.forecast)} hint="open balances, weighted by stage" />
             <StatTile k="Repeat clients" v={String(s.repeat)} hint="two or more sessions or calls" />
             <StatTile
               k="Lifetime value"

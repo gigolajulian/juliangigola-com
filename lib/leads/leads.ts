@@ -487,6 +487,28 @@ export function isLate(l: Quoted, now: number, replyHours = REPLY_HOURS): boolea
   return quoteNudge(l, now) !== null;
 }
 
+/** How many days a lead may sit in a stage before the board shows it in the accent color (Bookings mock, 2026-12-02). */
+export const STAGE_DAYS: Partial<Record<Stage, number>> = {
+  Inquiry: 1,
+  Replied: 5,
+  "Call booked": 7,
+  Quoted: 5,
+  Shot: 7,
+  Invoiced: 14,
+  Selecting: 14,
+};
+/** Whole days since the lead reached its stage. */
+export const daysInStage = (l: Pick<Lead, "stageAt">, now: number) => Math.max(0, Math.floor((now - Date.parse(l.stageAt)) / DAY_MS));
+/** Past its stage's STAGE_DAYS. */
+export const overStage = (l: Pick<Lead, "stage" | "stageAt">, now: number) =>
+  STAGE_DAYS[l.stage] !== undefined && daysInStage(l, now) > STAGE_DAYS[l.stage]!;
+/** A Replied or Selecting lead gone quiet past its STAGE_DAYS: the other stages have their own rules (isLate, quoteNudge, myMove). */
+export function quietStep(l: Pick<Lead, "stage" | "stageAt" | "snoozeUntil">, now: number): string | null {
+  if (l.snoozeUntil && Date.parse(l.snoozeUntil) > now) return null;
+  if (!overStage(l, now)) return null;
+  return l.stage === "Replied" ? "Follow up" : l.stage === "Selecting" ? "Ask for their picks" : null;
+}
+
 /** The step that is Julian's with no reminder needed, or null: the invoice after a shoot, proofs after the invoice, a quote owed after the call. */
 export function myMove(l: Pick<Lead, "stage" | "when">, now: number): string | null {
   if (l.stage === "Shot") return "Send invoice";
