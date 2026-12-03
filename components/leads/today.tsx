@@ -17,6 +17,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Divider } from "@astryxdesign/core/Divider";
 import { About, joinParts, Age, Next } from "@/components/leads/row";
+import { SkeletonLine, SkeletonRows } from "@/components/leads/skeletons";
 import { dueTasks, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
 import { dayShort } from "@/components/leads/plan";
 import {
@@ -93,9 +94,16 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
 function Stat({ v, sub }: { v: React.ReactNode; sub: React.ReactNode }) {
   return (
     <VStack gap={0.5}>
-      <Text type="large" weight="bold" hasTabularNumbers textWrap="nowrap">
-        {v}
-      </Text>
+      {/* undefined: the list has not landed (the skeleton, ?swipeback=1) */}
+      {v === undefined ? (
+        <VStack height={27} vAlign="center">
+          <SkeletonLine width={44} size={22} />
+        </VStack>
+      ) : (
+        <Text type="large" weight="bold" hasTabularNumbers textWrap="nowrap">
+          {v}
+        </Text>
+      )}
       <Text type="supporting" size="xsm" maxLines={1}>
         {sub}
       </Text>
@@ -117,11 +125,14 @@ export function TodayDesk({
   size,
   open,
   show,
+  loading,
 }: {
   leads: LeadSummary[];
   size: Size;
   open: (l: LeadSummary) => void;
   show: () => void;
+  /** The list has not landed: what waits on it draws as skeleton (?swipeback=1). */
+  loading?: boolean;
 }) {
   const today = ymdPT(now());
   const monday = plusDays(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7));
@@ -229,7 +240,7 @@ export function TodayDesk({
   const agenda = week.flatMap(({ d, today: isToday, evs }) => evs.filter((e) => !e.due).map((e) => ({ d, isToday, e })));
   const rail = (
     <VStack gap={2}>
-      <Title count={`${many(shoots, "shoot")}, ${many(calls, "call")}`}>This week</Title>
+      <Title count={loading ? undefined : `${many(shoots, "shoot")}, ${many(calls, "call")}`}>This week</Title>
       <Card padding={0}>
         <VStack gap={0}>
           <Grid columns={7} gap={0}>
@@ -255,7 +266,9 @@ export function TodayDesk({
             })}
           </Grid>
           <Divider />
-          {agenda.length ? (
+          {loading ? (
+            <SkeletonRows n={1} lines={1} />
+          ) : agenda.length ? (
             <List hasDividers>
               {agenda.map(({ d, isToday, e }, i) => (
                 <ListItem
@@ -299,12 +312,18 @@ export function TodayDesk({
       content={
         <LayoutContent role="main" label="Today" padding={4}>
           <VStack gap={6}>
-            <Text type="large" color="secondary">
-              {line ? `${line[0].toUpperCase()}${line.slice(1)}.` : "Nothing on the books this week."}
-            </Text>
+            {loading ? (
+              <VStack height={26} vAlign="center">
+                <SkeletonLine width="62%" size={20} />
+              </VStack>
+            ) : (
+              <Text type="large" color="secondary">
+                {line ? `${line[0].toUpperCase()}${line.slice(1)}.` : "Nothing on the books this week."}
+              </Text>
+            )}
             <Card padding={3}>
               <Grid columns={size === "phone" ? 2 : 5} gap={2}>
-                <Stat v={moves.length} sub="on you" />
+                <Stat v={loading ? undefined : moves.length} sub="on you" />
                 <Stat
                   v={Array.isArray(taskRows) ? due.length : "–"}
                   sub={
@@ -318,7 +337,7 @@ export function TodayDesk({
                   }
                 />
                 <Stat
-                  v={shoots || !calls ? many(shoots, "shoot") : many(calls, "call")}
+                  v={loading ? undefined : shoots || !calls ? many(shoots, "shoot") : many(calls, "call")}
                   sub={shoots && calls ? `and ${many(calls, "call")}` : "this week"}
                 />
                 <Stat
@@ -367,11 +386,13 @@ export function TodayDesk({
             <VStack gap={1}>
               <HStack vAlign="center">
                 <StackItem size="fill">
-                  <Title count={leadMoves.length}>Your move</Title>
+                  <Title count={loading ? undefined : leadMoves.length}>Your move</Title>
                 </StackItem>
                 <Button label="All leads" variant="ghost" onClick={() => show()} />
               </HStack>
-              {leadMoves.length ? (
+              {loading ? (
+                <SkeletonRows n={2} />
+              ) : leadMoves.length ? (
                 <List hasDividers>{leadMoves.map(row)}</List>
               ) : (
                 <Text type="supporting" color="secondary">

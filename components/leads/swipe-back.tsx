@@ -1,12 +1,15 @@
 "use client";
 
-/* ── back from a lead: the browser's own back, and an edge swipe in the app ──
+/* ── the desk's pages as a phone stacks them ──────────────────────────────
  * Behind ?swipeback=1 until Julian has tried it on his iPhone (2026-12-02).
- * An open lead is a history entry, so Safari's own edge swipe, a browser's Back
- * and Android's back close it instead of leaving the desk. The home-screen app
- * has no back gesture of its own, so there the lead follows a finger dragged in
- * from the left edge: past a third of the screen, or flicked, it closes; let go
- * short and it settles back. A touch while it moves catches it again.
+ * A lead, or a page opened from More, pushes in from the right over the page
+ * it came from, which slides a little left and dims; back reverses it. Each
+ * level is a history entry, so Safari's own edge swipe, a browser's Back and
+ * Android's back step back inside the desk instead of leaving it. The
+ * home-screen app has no back gesture of its own, so there the page follows a
+ * finger dragged in from the left edge: past a third of the screen, or
+ * flicked, it goes; let go short and it settles back. Any motion can be caught
+ * mid-way. Reduced motion: pushes and backs fade.
  * ─────────────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
@@ -14,12 +17,17 @@ import { qflag } from "@/lib/flags/query";
 
 export const swipeBackOn = () => qflag("swipeback", "1");
 
+/** The page itself never scrolls or bounces, so the tab bar and header stay put through a scroll or a pull to refresh:
+ *  only the desk's own scroll area moves. */
+export const STILL_CSS =
+  "html:has([data-astryx-desk][data-motion]),html:has([data-astryx-desk][data-motion]) body{overflow:hidden;overscroll-behavior:none}";
+
 /** The installed app: no browser bar, so no back swipe of its own. */
 export const isStandalone = () =>
   typeof window !== "undefined" &&
   (matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true);
 
-/** An open lead as one history entry: back closes it; closing it any other way takes the entry off again. */
+/** A pushed page (`open`: its key) as one history entry: back closes it; closing it any other way takes the entry off. */
 export function useLeadHistory(on: boolean, open: string | null, close: () => void) {
   const pushed = React.useRef(false);
   // our own history.back() after a close in the page: its popstate is not a second back
@@ -51,33 +59,129 @@ export function useLeadHistory(on: boolean, open: string | null, close: () => vo
 
 /** How far in from the left edge a drag may start. */
 const EDGE = 24;
-const EASE = "cubic-bezier(.23,1,.32,1)";
+/** A push or a back, at rest speed. */
+const MS = 500;
+/** The page below: how far left it sits under a pushed page, and how dark. */
+const SHIFT = 0.28;
+const DIM = 0.32;
+// A critically damped spring (no overshoot, as iOS pushes a page), sampled for CSS linear().
+const SPRING = `linear(${Array.from({ length: 21 }, (_, i) => {
+  const t = (i / 20) * 9.5;
+  return (1 - (1 + t) * Math.exp(-t)).toFixed(4);
+}).join(",")})`;
 
 /**
- * The page under an open lead, and the lead over it. `under` keeps its place in the tree whether a lead is open
- * or not, so closing one never remounts the page below. With `live` (the installed app) the lead can be dragged
- * off from the left edge; `back` closes it.
+ * A pushed page over the page it came from. `under` keeps its place in the tree whether something is pushed or
+ * not, so going back never remounts the page below. `depth` rising pushes `top` in; `popRef` gets the animated back
+ * (a back button calls it); `pop` is the state change when that animation ends, or an edge swipe commits. With `live`
+ * (the installed app) the top page can be dragged off from the left edge.
  */
-export function EdgeBack({ under, back, live, children }: { under: React.ReactNode; back: () => void; live: boolean; children: React.ReactNode }) {
-  const [dragging, setDragging] = React.useState(false);
+export function EdgeBack({
+  under,
+  top,
+  depth,
+  pop,
+  popRef,
+  live,
+}: {
+  under: React.ReactNode;
+  top: React.ReactNode;
+  depth: number;
+  pop: () => void;
+  popRef?: React.RefObject<(() => void) | null>;
+  live: boolean;
+}) {
+  const [moving, setMoving] = React.useState(false);
   const over = React.useRef<HTMLDivElement>(null);
   const below = React.useRef<HTMLDivElement>(null);
-  const lead = children != null && children !== false;
+  const shade = React.useRef<HTMLDivElement>(null);
+  const was = React.useRef(depth);
+  // what to run when the motion under way ends; a newer motion replaces it
+  const after = React.useRef<(() => void) | null>(null);
+  const shown = top != null && top !== false;
 
-  // The lead covers the page below with the desk's own ground: in dark glass that is the desk's gradient, since the
-  // panels themselves are see-through there.
-  React.useLayoutEffect(() => {
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** The top page `x` px from its place (0 in, its width out), over `ms`; reduced motion fades instead of sliding. */
+  const put = React.useCallback((x: number, ms: number, fade = false) => {
     const el = over.current;
-    const desk = el?.closest<HTMLElement>("[data-astryx-desk]");
-    if (!el || !desk) return;
-    const cs = getComputedStyle(desk);
-    if (cs.backgroundImage !== "none" || cs.backgroundColor !== "rgba(0, 0, 0, 0)") el.style.background = cs.background;
-  }, [lead]);
+    if (!el) return;
+    const w = el.offsetWidth || 1;
+    const f = Math.min(1, Math.max(0, x / w));
+    const t = ms ? `${ms}ms ${fade ? "linear" : SPRING}` : "0s";
+    el.style.transition = `transform ${t}, opacity ${t}`;
+    el.style.transform = fade || !x ? "" : `translate3d(${x}px,0,0)`;
+    el.style.opacity = fade ? String(1 - f) : "";
+    if (below.current) {
+      below.current.style.transition = `transform ${t}`;
+      below.current.style.transform = fade || f === 1 ? "" : `translate3d(${-(1 - f) * SHIFT * 100}%,0,0)`;
+    }
+    if (shade.current) {
+      shade.current.style.transition = `opacity ${t}`;
+      shade.current.style.opacity = String((1 - f) * DIM);
+    }
+  }, []);
+  const at = () => {
+    const el = over.current;
+    if (!el) return 0;
+    const cs = getComputedStyle(el);
+    if (cs.opacity !== "1" && cs.transform === "none") return (1 - Number(cs.opacity)) * el.offsetWidth;
+    return new DOMMatrixReadOnly(cs.transform).m41 || 0;
+  };
+  /** Move to `x` from wherever it is now, then `then`. */
+  const go = React.useCallback(
+    (x: number, ms: number, then?: () => void, fade = false) => {
+      const el = over.current;
+      if (!el) return then?.();
+      put(x, ms, fade);
+      const done = () => {
+        if (after.current !== done) return;
+        after.current = null;
+        el.removeEventListener("transitionend", end);
+        then?.();
+      };
+      const end = (e: TransitionEvent) => e.target === el && done();
+      after.current = done;
+      el.addEventListener("transitionend", end);
+      // a transition the browser skips (hidden tab, nothing to move) still ends
+      window.setTimeout(done, ms + 80);
+    },
+    [put],
+  );
 
+  // A deeper page pushes in: it starts off to the right, the page below in place, then both move.
+  React.useLayoutEffect(() => {
+    const deeper = depth > was.current;
+    was.current = depth;
+    if (!deeper || !shown || !over.current) return;
+    const fade = calm();
+    setMoving(true);
+    put(over.current.offsetWidth, 0, fade);
+    requestAnimationFrame(() => requestAnimationFrame(() => go(0, fade ? 200 : MS, () => setMoving(false), fade)));
+  }, [depth, shown, put, go]);
+
+  /** Back with the motion: the page slides off (or fades), then the state changes. */
+  const back = React.useCallback(() => {
+    const el = over.current;
+    if (!el) return pop();
+    const fade = calm();
+    setMoving(true);
+    go(el.offsetWidth, fade ? 200 : MS * 0.8, () => {
+      setMoving(false);
+      pop();
+    }, fade);
+  }, [go, pop]);
+  React.useEffect(() => {
+    if (!popRef) return;
+    popRef.current = back;
+    return () => {
+      popRef.current = null;
+    };
+  }, [popRef, back]);
+
+  // The edge drag, in the installed app only (Safari draws its own).
   React.useEffect(() => {
     const el = over.current;
-    if (!live || !lead || !el) return;
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!live || !shown || !el) return;
     let mode: "" | "maybe" | "pan" = "";
     let x0 = 0,
       y0 = 0,
@@ -85,24 +189,13 @@ export function EdgeBack({ under, back, live, children }: { under: React.ReactNo
       v = 0,
       lastX = 0,
       lastT = 0;
-    const put = (x: number, ms: number) => {
-      const t = ms ? `transform ${ms}ms ${calm ? "linear" : EASE}` : "none";
-      el.style.transition = t;
-      el.style.transform = x ? `translate3d(${x}px,0,0)` : "";
-      const b = below.current;
-      if (b) {
-        b.style.transition = t;
-        // the page below drifts in from a little to the left, as on iOS; still with reduced motion
-        b.style.transform = calm || !x ? "" : `translate3d(${(x / el.offsetWidth - 1) * 25}%,0,0)`;
-      }
-    };
-    const at = () => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41 || 0;
     const start = (e: TouchEvent) => {
       if (e.touches.length !== 1) return;
       const x = e.touches[0].clientX;
       const now = at();
       // at rest only from the edge; moving, a touch anywhere on it catches it
       if (!now && x > EDGE) return;
+      after.current = null;
       mode = now ? "pan" : "maybe";
       x0 = x - now;
       y0 = e.touches[0].clientY;
@@ -111,7 +204,7 @@ export function EdgeBack({ under, back, live, children }: { under: React.ReactNo
       lastX = x;
       lastT = e.timeStamp;
       put(now, 0);
-      setDragging(true);
+      setMoving(true);
     };
     const move = (e: TouchEvent) => {
       if (!mode) return;
@@ -124,7 +217,7 @@ export function EdgeBack({ under, back, live, children }: { under: React.ReactNo
         // only a rightward, mostly sideways drag is ours: a scroll or a row's own swipe keeps its touch
         if (mx <= 0 || my > mx) {
           mode = "";
-          setDragging(false);
+          setMoving(false);
           return;
         }
         mode = "pan";
@@ -144,15 +237,13 @@ export function EdgeBack({ under, back, live, children }: { under: React.ReactNo
       }
       mode = "";
       const w = el.offsetWidth;
-      const go = v > 0.5 || (dx > w / 3 && v > -0.2);
-      const ms = calm ? 150 : Math.round(Math.min(320, Math.max(160, ((go ? w - dx : dx) / Math.max(Math.abs(v), 0.6)) * 1.2)));
-      put(go ? w : 0, ms);
-      const done = () => {
-        el.removeEventListener("transitionend", done);
-        setDragging(false);
-        if (go) back();
-      };
-      el.addEventListener("transitionend", done);
+      const leave = v > 0.5 || (dx > w / 3 && v > -0.2);
+      // the rest of the way at about the finger's speed, inside the spring's own range
+      const ms = Math.round(Math.min(MS, Math.max(220, ((leave ? w - dx : dx) / Math.max(Math.abs(v), 0.5)) * 2.2)));
+      go(leave ? w : 0, ms, () => {
+        setMoving(false);
+        if (leave) pop();
+      });
     };
     el.addEventListener("touchstart", start, { passive: true });
     el.addEventListener("touchmove", move, { passive: false });
@@ -164,25 +255,35 @@ export function EdgeBack({ under, back, live, children }: { under: React.ReactNo
       el.removeEventListener("touchend", end);
       el.removeEventListener("touchcancel", end);
     };
-  }, [live, lead, back]);
+  }, [live, shown, pop, put, go]);
 
-  const showUnder = !lead || dragging;
+  // The top page covers the one below with the desk's own ground: in dark glass that is the desk's gradient, since
+  // the panels themselves are see-through there.
+  React.useLayoutEffect(() => {
+    const el = over.current;
+    const desk = el?.closest<HTMLElement>("[data-astryx-desk]");
+    if (!el || !desk) return;
+    const cs = getComputedStyle(desk);
+    if (cs.backgroundImage !== "none" || cs.backgroundColor !== "rgba(0, 0, 0, 0)") el.style.background = cs.background;
+  }, [shown]);
+
   return (
     <div style={{ position: "relative", height: "100%", overflow: "hidden" }}>
-      <div ref={below} aria-hidden={lead || undefined} style={{ position: "absolute", inset: 0, pointerEvents: lead ? "none" : undefined }}>
-        {showUnder ? under : null}
+      <div ref={below} aria-hidden={shown || undefined} style={{ position: "absolute", inset: 0, pointerEvents: shown ? "none" : undefined }}>
+        {!shown || moving ? under : null}
+        <div ref={shade} style={{ position: "absolute", inset: 0, background: "#000", opacity: 0, pointerEvents: "none" }} />
       </div>
-      {lead ? (
+      {shown ? (
         <div
           ref={over}
           style={{
             position: "absolute",
             inset: 0,
             background: "var(--color-background-body)",
-            boxShadow: dragging ? "-12px 0 32px -16px rgba(0,0,0,.55)" : undefined,
+            boxShadow: moving ? "-12px 0 32px -16px rgba(0,0,0,.55)" : undefined,
           }}
         >
-          {children}
+          {top}
         </div>
       ) : null}
     </div>
