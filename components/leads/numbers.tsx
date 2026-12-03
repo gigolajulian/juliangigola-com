@@ -20,6 +20,8 @@ import { Page } from "@/components/leads/lists";
 
 const AdminTraffic = React.lazy(() => import("@/components/admin/admin-traffic").then((m) => ({ default: m.AdminTraffic })));
 const AdminSeo = React.lazy(() => import("@/components/admin/admin-seo").then((m) => ({ default: m.AdminSeo })));
+/** "2026-11" as "Nov 2026". */
+const monthLabel = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 const hours = (h: number | null) =>
   h === null ? "None yet" : h < 1 ? `${Math.round(h * 60)} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} d`;
 
@@ -141,12 +143,24 @@ export function StatsDesk() {
             </Text>
           </VStack>
           <VStack gap={2}>
+            <Heading level={2}>Paid by month</Heading>
+            <MetadataList>
+              {[...s.paidByMonth].reverse().map((r) => (
+                <MetadataListItem key={r.month} label={monthLabel(r.month)}>
+                  <Text type="code" color={r.paid ? undefined : "secondary"}>
+                    {dollarsLabel(r.paid)}
+                  </Text>
+                </MetadataListItem>
+              ))}
+            </MetadataList>
+          </VStack>
+          <VStack gap={2}>
             <Heading level={2}>Where they came from</Heading>
             {s.sources.length ? (
               <MetadataList>
                 {s.sources.map((r) => (
                   <MetadataListItem key={r.source} label={r.source}>
-                    {r.leads} in · {r.booked} booked
+                    {r.leads} in · {r.booked} booked{r.paid ? ` · ${dollarsLabel(r.paid)} paid` : ""}
                   </MetadataListItem>
                 ))}
               </MetadataList>
