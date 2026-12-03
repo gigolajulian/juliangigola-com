@@ -301,6 +301,9 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 :root .proof .pw-layer[data-leave]>.drift-wall{scale:1.07;transition:scale 1.4s cubic-bezier(.22,1,.36,1)}
 .pw-layer[data-leave] .drift-wall__inner{filter:blur(14px);opacity:.55;transition:filter .9s cubic-bezier(.22,1,.36,1),opacity .9s ease}
 .pw-layer[data-leave] .pw-vig{opacity:0;transition:opacity .6s ease}
+/* ?gate=glideoff: the photos glide off sharp, so the leave's blur, dim and push in are held off */
+:root .proof .pw-layer[data-off][data-leave]>.drift-wall{scale:none}
+.pw-layer[data-off][data-leave] .drift-wall__inner{filter:none;opacity:1}
 .proof .pw-card[data-out]{opacity:0;translate:0 14px;filter:blur(6px);pointer-events:none;transition:opacity .4s ease-in,translate .5s cubic-bezier(.4,0,1,1),filter .4s ease-in}
 @media (prefers-reduced-motion:reduce){.pw-layer>.drift-wall,.pw-vig,.proof .pw-card,.proof .pw-card>*{transition:none}}
 /* the 404's dusting of grain over its wall */
