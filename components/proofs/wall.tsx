@@ -13,12 +13,9 @@ import { localGet, localSet } from "@/lib/storage";
  * right to reach the gallery. So the wall is laid out on the gallery's
  * own columns: one wall column of the grid's width for each, carrying
  * that column's frames in order, with spare columns either side for the
- * tilt, its tiles in the gallery's own shape. On Open proofs ("the wall
- * becomes the gallery", Julian) each column carries on
- * from its speed at the click and eases into the slot where its photos
- * stand on the gallery's cells, while the wall turns flat and face on and
- * comes sharp. Once still the wall is the gallery to the pixel, and the
- * gallery takes over in place (`glide`).
+ * tilt, its tiles in the gallery's own shape. On Open proofs the
+ * columns glide off screen and the gallery comes up (`glideOff`, Julian:
+ * "glide off screen", made the default 2026-12-03).
  * ─────────────────────────────────────────────────────────────── */
 
 const READY_AFTER_MS = 900; // after the wall shows: the columns mostly in before the focus pull
@@ -28,27 +25,14 @@ const RETURN_CAP_MS = 2500; // the same on a return visit, when most photographs
 const SPLASH_MIN_MS = 1100; // the name's rise plays out even when everything is cached
 const BAR_DONE_MS = 620; // the line runs full (350ms), turns black (200ms), then the splash lifts
 const ROWS = 6; // a wall column's length (DriftWall takes at most six)
-const GLIDE_MS = 1600; // the wall turning flat while every column glides into its slot (proof.css --dw-flat)
 const DECODE_CAP_MS = 1500; // the longest the hand-over waits on the gallery's first screen being drawn
 const CARD_OUT_MS = 450; // `reveal`: the card gone before the gallery comes up
 const RISE_MS = 900;
-const GLIDE_OFF_MS = 1100; // ?gate=glideoff: a column's eased run off screen
+const GLIDE_OFF_MS = 1100; // a column's eased run off screen on Open
 
 type Frame = { src: string; w: number; h: number };
-type Box = { x: number; y: number; w: number; h: number; img: HTMLImageElement };
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** Every loaded wall tile within a screen of the view, as a box in the viewport. */
-function tilesNear(root: HTMLElement): Box[] {
-  const out: Box[] = [];
-  for (const img of root.querySelectorAll<HTMLImageElement>(".drift-wall__tile img.is-loaded")) {
-    const r = img.getBoundingClientRect();
-    if (r.width < 8 || r.width > innerWidth || r.bottom < -innerHeight || r.top > 2 * innerHeight) continue;
-    out.push({ x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, img });
-  }
-  return out;
-}
 
 /** The grid's columns as "count,width,gap,offset from the middle of the screen,top of its first row": a string, so it compares. */
 function gridShape(g: HTMLElement | null) {
@@ -104,7 +88,6 @@ export function ProofWall({
   // The wall streams in sharp, every other column from above and below, then racks
   // focus to blur as the card rises in, its lines one after another (`[data-ready]`, proof.css).
   const [ready, setReady] = React.useState(false);
-  const [flat, setFlat] = React.useState(false);
   const [leaving, setLeaving] = React.useState(false);
   const [glidingOff, setGlidingOff] = React.useState(false);
   const shown = React.useCallback(() => {
@@ -124,7 +107,7 @@ export function ProofWall({
   );
   const wall = React.useMemo(() => {
     if (!shape || !frames.length) return null;
-    const [n, w, gap, dx, top] = shape.split(",").map(Number);
+    const [n, w, gap, , top] = shape.split(",").map(Number);
     // Spare columns either side, enough to fill the tilted view (DriftWall's own "fill").
     const side = Math.max(1, Math.ceil((Math.ceil((innerWidth * (tune ? wallFill(innerWidth, innerHeight) : 1.5)) / (w + gap)) - n) / 2));
     const cols = n + 2 * side;
@@ -138,10 +121,10 @@ export function ProofWall({
         const i = c >= 0 && c < n ? c + r * n : spare++;
         items.push({ image: frames[i % frames.length].src });
       }
-    // Tiles in the gallery's own shape (the middle frame's), so the flat wall stands on its cells.
+    // Tiles in the gallery's own shape (the middle frame's), so the wall's columns line up on the grid's.
     const shapes = frames.map((f) => (f.w && f.h ? f.h / f.w : 4 / 3)).sort((a, b) => a - b);
     const tall = shapes[shapes.length >> 1];
-    return { items, cols, w, gap, dx, top, h: Math.round(w * tall) };
+    return { items, cols, w, gap, top, h: Math.round(w * tall) };
   }, [shape, frames, tune]);
 
   // Julian: photos loaded before they come into frame. Every photograph the wall carries is fetched and decoded
@@ -203,14 +186,12 @@ export function ProofWall({
   }, []);
 
   function open() {
-    if (flat || leaving) return;
+    if (leaving) return;
     if (reducedMotion()) reveal(true);
-    // Julian: "glide off screen". Opt-in preview until he says yes, then it replaces glide() everywhere.
-    else if (new URLSearchParams(location.search).get("gate") === "glideoff") glideOff();
-    else void glide();
+    else glideOff();
   }
 
-  /** ?gate=glideoff: the wall's columns stop and glide off screen, every other one up or down, from the middle out,
+  /** Open: the wall's columns stop and glide off screen, every other one up or down, from the middle out,
    *  while the card goes and the gallery's first screen comes up under them (`reveal`, with its blur held off). */
   function glideOff() {
     const tracks = [...(layer.current?.querySelectorAll<HTMLElement>(".drift-wall__track") ?? [])];
@@ -229,154 +210,8 @@ export function ProofWall({
     void reveal(false);
   }
 
-  /** Every wall column's tiles where they would stand with the wall flat and face on (laid out flat for a moment, unpainted). */
-  function flatTracks() {
-    const root = layer.current;
-    const dw = root?.querySelector<HTMLElement>(".drift-wall");
-    const plane = root?.querySelector<HTMLElement>(".drift-wall__plane");
-    if (!root || !dw || !plane || !wall) return [];
-    const was = [plane.style.transform, plane.style.transition, dw.style.scale, dw.style.transition];
-    plane.style.transition = dw.style.transition = "none";
-    plane.style.transform = `translate(calc(-50% + ${wall.dx}px), -50%)`;
-    dw.style.scale = "1";
-    const out = [...root.querySelectorAll<HTMLElement>(".drift-wall__track")].map((track) =>
-      [...track.querySelectorAll<HTMLImageElement>(".drift-wall__tile img")].map((img) => {
-        const r = img.getBoundingClientRect();
-        return { img, y: r.top + r.height / 2 };
-      }),
-    );
-    [plane.style.transform, plane.style.transition, dw.style.scale, dw.style.transition] = was;
-    plane.getBoundingClientRect();
-    return out;
-  }
-
-  /** The wall becomes the gallery from the moment of the click: each column's speed is
-   *  read as Open proofs is pressed and the column carries on from it, easing into the slot where its photos stand on the
-   *  gallery's cells, while the wall turns flat and face on and comes sharp. The tiles that land already carry the
-   *  gallery's frames (swapped while still soft, where a column stood on others); the ones above the grid fade. Once still,
-   *  the wall is the gallery to the pixel: the gallery shows over it and the wall goes, nothing moves. */
-  async function glide() {
-    const g = grid.current;
-    const root = layer.current;
-    if (!g || !root || !wall) return reveal(false);
-    const raf = () => new Promise<number>((r) => requestAnimationFrame(r));
-    const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
-    // The gallery's first screen drawn by the time the wall lands.
-    const imgs = [...g.querySelectorAll<HTMLImageElement>(".proof-cell img")].filter((i) => i.getBoundingClientRect().top < innerHeight);
-    for (const i of imgs) i.loading = "eager";
-    const drawn = Promise.race([Promise.all(imgs.map((i) => i.decode().catch(() => {}))), wait(GLIDE_MS + DECODE_CAP_MS)]);
-    // Each column's speed, in flat pixels a second, over two frames.
-    const t0 = await raf();
-    const a = flatTracks();
-    await raf();
-    const t1 = await raf();
-    const tracks = [...root.querySelectorAll<HTMLElement>(".drift-wall__track")];
-    for (const t of tracks) for (const an of t.getAnimations()) an.pause();
-    const b = flatTracks();
-    const dt = Math.max(1, t1 - t0) / 1000;
-    setLeaving(true);
-    setFlat(true);
-
-    const T = GLIDE_MS / 1000;
-    const pitch = wall.h + wall.gap;
-    const n = Number(shape.split(",")[0]);
-    const side = (wall.cols - n) / 2;
-    const cells = [...g.querySelectorAll<HTMLElement>(".proof-cell")];
-    const glides: Animation[] = [];
-    tracks.forEach((track, j) => {
-      const now = b[j] ?? [];
-      const v = now.length && a[j]?.length ? (now[0].y - a[j][0].y) / dt : 0;
-      const c = j - side;
-      // A coast: the speed it had, run down over the glide (start slope 3 on the curve, so a third of v·T).
-      let D = (v * T) / 3;
-      if (c >= 0 && c < n && cells[c]) {
-        const r0 = cells[c].getBoundingClientRect();
-        const y0 = r0.top + r0.height / 2;
-        const order = [...now].sort((p, q) => p.y - q.y);
-        // The slot ahead, the way it was going, if it is close; else the nearest: no column turns back far.
-        const ahead = order.filter((t) => Math.sign(y0 - t.y) === Math.sign(v) && Math.abs(y0 - t.y) < pitch * 0.6);
-        const pick = (ahead.length ? ahead : order).reduce((p, q) => (Math.abs(y0 - q.y) < Math.abs(y0 - p.y) ? q : p));
-        D = y0 - pick.y;
-        const k = order.indexOf(pick);
-        order.forEach((t, i) => {
-          const r = i - k;
-          if (r < 0) {
-            t.img
-              .closest(".drift-wall__inner")
-              ?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: GLIDE_MS * 0.55, easing: "ease-out", fill: "forwards" });
-            return;
-          }
-          const cell = cells[c + r * n];
-          if (!cell || t.y + D - pitch / 2 > innerHeight) return;
-          const want = cell.querySelector("img")?.getAttribute("src");
-          if (want && t.img.getAttribute("src") !== want) swap(t.img, want);
-        });
-      }
-      // The curve's start slope set to the column's own speed, so it carries on from where it was, then settles.
-      const y1 = Math.max(-0.3, Math.min(1, D ? (0.3 * v * T) / D : 0.9));
-      glides.push(
-        track.animate([{ translate: "0 0" }, { translate: `0 ${D}px` }], {
-          duration: GLIDE_MS,
-          easing: `cubic-bezier(.3,${y1},.25,1)`,
-          fill: "forwards",
-        }),
-      );
-    });
-    await Promise.all(glides.map((x) => x.finished.catch(() => {})));
-    await drawn;
-    handOver();
-  }
-
-  /** A tile's photograph changed under the blur: the new one fades in over it. */
-  function swap(img: HTMLImageElement, src: string) {
-    const ghost = img.cloneNode() as HTMLImageElement;
-    ghost.removeAttribute("srcset");
-    ghost.src = src;
-    ghost.style.cssText = "position:absolute;inset:0";
-    img.after(ghost);
-    ghost.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: "ease", fill: "backwards" }).finished.then(
-      () => (img.style.visibility = "hidden"),
-      () => {},
-    );
-  }
-
-  /** The wall standing still on the gallery: the gallery shows over it; a cell not quite on its tile eases the last of the way. */
-  function handOver() {
-    const root = layer.current;
-    const tiles = root ? tilesNear(root).filter((t) => t.img.style.visibility !== "hidden") : [];
-    flushSync(() => onAccept(name.trim().replace(/\s+/g, " "), email.trim()));
-    const anims: Animation[] = [];
-    for (const cell of grid.current?.querySelectorAll<HTMLElement>(".proof-cell") ?? []) {
-      const to = cell.getBoundingClientRect();
-      if (to.top > innerHeight) break;
-      const src = cell.querySelector("img")?.getAttribute("src");
-      const cx = to.left + to.width / 2;
-      const cy = to.top + to.height / 2;
-      let from: Box | null = null;
-      for (const t of tiles)
-        if (t.img.getAttribute("src") === src && (!from || Math.hypot(t.x - cx, t.y - cy) < Math.hypot(from.x - cx, from.y - cy))) from = t;
-      if (
-        from &&
-        Math.abs(from.x - cx) < 1.5 &&
-        Math.abs(from.y - cy) < 1.5 &&
-        Math.abs(from.w - to.width) < 2 &&
-        Math.abs(from.h - to.height) < 2
-      )
-        continue;
-      const kf: Keyframe[] = from
-        ? [
-            { transform: `translate(${from.x - cx}px, ${from.y - cy}px) scale(${from.w / to.width}, ${from.h / to.height})` },
-            { transform: "none" },
-          ]
-        : [{ opacity: 0 }, { opacity: 1 }];
-      anims.push(cell.animate(kf, { duration: tune ? GRIDWALL.handOver : 450, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" }));
-    }
-    const out = root?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: "ease-out", fill: "forwards" });
-    Promise.all([out?.finished, ...anims.map((x) => x.finished)].map((p) => p?.catch(() => {}))).then(onDone);
-  }
-
-  /** Reduced motion, or the wall not measurable: nothing travels. The card goes, the wall stops and racks out of focus,
-   *  and the gallery's first screen comes up in place over it once every photo in it is drawn. Reduced motion (Julian's
+  /** The card goes and the gallery's first screen comes up in place once every photo in it is drawn; under `glideOff`
+   *  the columns leave meanwhile. Reduced motion (Julian's
    *  call): the wall stays, held still by
    *  DriftWall, and the gallery fades in over it while it fades out. */
   async function reveal(still: boolean) {
@@ -445,7 +280,6 @@ export function ProofWall({
         className="pw-layer"
         data-gw={tune ? "" : undefined}
         data-ready={ready || undefined}
-        data-flat={flat || undefined}
         data-leave={leaving || undefined}
         data-off={glidingOff || undefined}
       >
@@ -472,7 +306,6 @@ export function ProofWall({
             dim={0.6}
             overlayColor="var(--background)"
             density={0.5}
-            flatten={flat ? wall.dx : undefined}
             hold={leaving}
             onShown={shown}
           />
@@ -499,7 +332,7 @@ export function ProofWall({
             : undefined
         }
         data-ready={ready || undefined}
-        data-out={flat || leaving || undefined}
+        data-out={leaving || undefined}
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
