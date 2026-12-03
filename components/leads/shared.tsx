@@ -112,7 +112,10 @@ function eventSentence(e: LeadEvent): string {
     case "invoice":
       return `Invoice ${e.note ?? ""}`;
     case "payment":
-      return `Paid $${(e.amount ?? 0).toLocaleString("en-US")}${e.note ? `, ${e.note}` : ""}`;
+      // An undone hand payment is a negative line: "-$200, Undone: Zelle, 11262", never "Paid $-200".
+      return (e.amount ?? 0) < 0
+        ? `-$${Math.abs(e.amount!).toLocaleString("en-US")}${e.note ? `, ${e.note}` : ""}`
+        : `Paid $${(e.amount ?? 0).toLocaleString("en-US")}${e.note ? `, ${e.note}` : ""}`;
     case "refund":
       return `Refunded $${(e.amount ?? 0).toLocaleString("en-US")}${e.note ? `, ${e.note}` : ""}`;
     case "reschedule":

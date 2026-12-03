@@ -100,7 +100,8 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
 /** A section title with its actions at the end. */
 function Head({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <HStack gap={2} vAlign="center">
+    // Wraps rather than squeezes: on a phone the actions drop under the title at full size (QA #1748, 390px).
+    <HStack gap={2} vAlign="center" wrap="wrap">
       <StackItem size="fill">
         <Heading level={2}>{title}</Heading>
       </StackItem>
@@ -851,12 +852,14 @@ export function LeadDesk({
                                   {usd(e.amount ?? 0)}, {e.note}, {dayLabel(e.at)}
                                 </Text>
                               </StackItem>
-                              <Button
-                                label="Undo"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => run(patch({ payment: { undo: e.ref } }), "Payment undone.")}
-                              />
+                              <StackItem size="static">
+                                <Button
+                                  label="Undo"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => run(patch({ payment: { undo: e.ref } }), "Payment undone.")}
+                                />
+                              </StackItem>
                             </HStack>
                           </MetadataListItem>
                         ))
@@ -1198,11 +1201,12 @@ function PaymentForm({ onSave, onCancel }: { onSave: (p: NonNullable<LeadPatch["
       <NumberInput label="Amount in dollars" size="sm" value={amount} onChange={(v) => setAmount(v ?? null)} min={0} width={150} onEnter={save} />
       <DateInput label="Paid on" size="sm" value={(date || undefined) as never} onChange={(v) => setDate(v ?? "")} />
       <Selector label="How" size="sm" value={method} onChange={setMethod} options={[...PAY_METHODS]} />
-      <StackItem size="fill">
-        <TextInput label="Reference" size="sm" value={ref} onChange={setRef} placeholder="Invoice 11262" />
-      </StackItem>
-      <Button label="Log" variant="primary" size="sm" isDisabled={!ok} onClick={save} />
-      <Button label="Cancel" variant="ghost" size="sm" onClick={onCancel} />
+      <TextInput label="Reference" size="sm" value={ref} onChange={setRef} placeholder="Invoice 11262" width={180} />
+      {/* Log and Cancel wrap together, never apart. */}
+      <HStack gap={2}>
+        <Button label="Log" variant="primary" size="sm" isDisabled={!ok} onClick={save} />
+        <Button label="Cancel" variant="ghost" size="sm" onClick={onCancel} />
+      </HStack>
     </HStack>
   );
 }
