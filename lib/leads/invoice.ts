@@ -112,7 +112,9 @@ export const takenBy = (no: string, date: string) =>
 const cents = (n: number) => Math.round(n * 100) / 100;
 export const subtotal = (lines: InvoiceLine[]) => cents(lines.reduce((s, l) => s + l.qty * l.rate, 0));
 export const balance = (i: Pick<Invoice, "lines" | "paid">) => cents(subtotal(i.lines) - i.paid);
-export const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Dollars and cents, the minus before the sign: -$50.00, never $-50.00. */
+export const usd = (n: number) =>
+  `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** "2026-11-09" as "9 Nov", or "9 Nov 2026". */
 export const shortDate = (iso: string, year = false) => {
