@@ -1,7 +1,7 @@
 "use client";
 
 /* ── the desk before its data: grey blocks where the rows will land ──────
- * Behind ?swipeback=1 with the rest of the desk motion (Julian's mock,
+ * Part of the desk motion, off with ?swipeback=0 (Julian's mock,
  * 2026-12-02). Real ListItems with Astryx's Skeleton for their text, so each
  * row is the height and padding of the row that replaces it and nothing moves
  * when the list lands. The pulse waits 300 ms (a fast load shows nothing) and

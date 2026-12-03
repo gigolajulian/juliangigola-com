@@ -94,7 +94,7 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
 function Stat({ v, sub }: { v: React.ReactNode; sub: React.ReactNode }) {
   return (
     <VStack gap={0.5}>
-      {/* undefined: the list has not landed (the skeleton, ?swipeback=1) */}
+      {/* undefined: the list has not landed (the skeleton, desk motion) */}
       {v === undefined ? (
         <VStack height={27} vAlign="center">
           <SkeletonLine width={44} size={22} />
@@ -131,7 +131,7 @@ export function TodayDesk({
   size: Size;
   open: (l: LeadSummary) => void;
   show: () => void;
-  /** The list has not landed: what waits on it draws as skeleton (?swipeback=1). */
+  /** The list has not landed: what waits on it draws as skeleton (desk motion). */
   loading?: boolean;
 }) {
   const today = ymdPT(now());

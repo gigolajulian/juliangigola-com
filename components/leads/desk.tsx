@@ -236,7 +236,7 @@ export function LeadsDesk() {
   // Wide from 1180, an iPad on its side: the rail below is what leaves room for the open lead.
   const isMid = useMediaQuery("(max-width: 1179px)");
   const railed = useMediaQuery("(max-width: 1279px)");
-  // ?swipeback=1: a lead, or a page opened from More on a phone, pushes in over the page below and is a history entry;
+  // desk motion (off with ?swipeback=0): a lead, or a page opened from More on a phone, pushes in over the page below and is a history entry;
   // in the installed app it drags off from the left edge (components/leads/swipe-back.tsx)
   const swipe = swipeBackOn();
   const sub = isPhone && !ROOTS.includes(screen);
@@ -351,7 +351,7 @@ export function LeadsDesk() {
   const tomorrow = (l: LeadSummary) => act(l, { snoozeUntil: dayOn() });
   // The board is for a laptop: a phone keeps the list.
   const boarding = board && size !== "phone";
-  // ?swipeback=1: counts read "–" until the list lands, not 0
+  // desk motion: counts read "–" until the list lands, not 0
   const wait = swipe && !leads && !error;
   const eyebrow = `${at ? stamp(at) : ""} · ${wait ? "–" : needs} NEED YOU`;
 

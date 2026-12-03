@@ -1,7 +1,7 @@
 "use client";
 
 /* ── the desk's pages as a phone stacks them ──────────────────────────────
- * Behind ?swipeback=1 until Julian has tried it on his iPhone (2026-12-02).
+ * On by default (Julian, 2026-12-02); ?swipeback=0 turns it off.
  * A lead, or a page opened from More, pushes in from the right over the page
  * it came from, which slides a little left and dims; back reverses it. Each
  * level is a history entry, so Safari's own edge swipe, a browser's Back and
@@ -15,7 +15,8 @@
 import * as React from "react";
 import { qflag } from "@/lib/flags/query";
 
-export const swipeBackOn = () => qflag("swipeback", "1");
+// on for everyone since Julian's "on by default" (2026-12-02); ?swipeback=0 turns it off
+export const swipeBackOn = () => !qflag("swipeback", "0");
 
 /** The page itself never scrolls or bounces, so the tab bar and header stay put through a scroll or a pull to refresh:
  *  only the desk's own scroll area moves. */
