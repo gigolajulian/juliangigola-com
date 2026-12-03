@@ -41,6 +41,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     contract,
     release,
     invoicePaid,
+    deliver,
     people,
     plan,
     tasks,
@@ -53,6 +54,12 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   if (licence && !(typeof licence.end === "string" && /^\d{4}-\d{2}-\d{2}$/.test(licence.end) && !isNaN(Date.parse(licence.end))))
     return refuse("Bad date.", 400);
   if (stage !== undefined && !isStage(stage)) return refuse("Unknown stage.", 400);
+  if (
+    deliver &&
+    ((deliver.due !== undefined && !(typeof deliver.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(deliver.due) && !isNaN(Date.parse(deliver.due)))) ||
+      (deliver.count !== undefined && !(Number.isInteger(deliver.count) && deliver.count! >= 0 && deliver.count! < 10000)))
+  )
+    return refuse("Bad delivery.", 400);
   if (snoozeUntil !== undefined && snoozeUntil !== "" && isNaN(Date.parse(snoozeUntil))) return refuse("Bad time.", 400);
   const opened = await openLead(inbox, seal, id);
   if (opened === undefined) return refuse(UNOPENABLE, 500);
@@ -151,6 +158,10 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     };
   if (typeof lostReason === "string") lead = { ...lead, lostReason: cut(lostReason, 80) };
   if (licence !== undefined) lead = { ...lead, licence: licence ? { use: cut(licence.use, 80) ?? "", end: licence.end! } : undefined };
+  if (deliver !== undefined) {
+    const d = deliver && (deliver.due || deliver.count) ? { due: deliver.due || undefined, count: deliver.count || undefined } : undefined;
+    lead = { ...lead, deliver: d, events: [...lead.events, { at, kind: "edit" as const, note: "delivery" }].slice(-50) };
+  }
   // Another record of the same person folded into this one; the other goes for good, once this one is written.
   let merged: string | undefined;
   if (mergeId && other) {

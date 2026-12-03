@@ -244,7 +244,7 @@ function useLeadDetail({
   return { lead, message, msgKey, proofs, log, missed, patch };
 }
 
-type Editing = "contact" | "quote" | "remind" | "licence" | "snooze" | "merge" | "invoice" | null;
+type Editing = "contact" | "quote" | "remind" | "licence" | "snooze" | "merge" | "invoice" | "deliver" | null;
 
 /** The lead page's actions that do more than one PATCH: snooze, archive and stage (also on keys:
     R reply, S snooze, E archive, T task, 1 to 9 stage), and cancelling or marking a no-show on the booking the site made.
@@ -931,6 +931,30 @@ export function LeadDesk({
                     <MetadataListItem label="Date">
                       {l.when ? dateTimeLabel(l.when) : <Text color="secondary">Not booked</Text>}
                     </MetadataListItem>
+                    <MetadataListItem label="Delivery">
+                      {editing === "deliver" ? null : (
+                        <HStack gap={2} vAlign="center">
+                          <StackItem size="fill">
+                            {lead?.deliver ? (
+                              <Text>
+                                {[lead.deliver.due ? `Due ${endDay(lead.deliver.due)}` : null, lead.deliver.count ? `${lead.deliver.count} edits` : null]
+                                  .filter(Boolean)
+                                  .join(", ")}
+                              </Text>
+                            ) : (
+                              <Text color="secondary">Not set</Text>
+                            )}
+                          </StackItem>
+                          <Button
+                            label={lead?.deliver ? "Edit" : "Set"}
+                            variant="ghost"
+                            size="sm"
+                            isDisabled={!lead}
+                            onClick={() => setEditing("deliver")}
+                          />
+                        </HStack>
+                      )}
+                    </MetadataListItem>
                     <MetadataListItem label="Reminder">
                       {lead?.remind ? (
                         `${dateTimeLabel(lead.remind.at)}${lead.remind.text ? `: ${lead.remind.text}` : ""}`
@@ -939,6 +963,13 @@ export function LeadDesk({
                       )}
                     </MetadataListItem>
                   </MetadataList>
+                  {editing === "deliver" ? (
+                    <DeliverForm
+                      has={lead?.deliver}
+                      onSave={(v) => run(patch({ deliver: v }), v ? "Delivery saved." : "Delivery cleared.")}
+                      onCancel={() => setEditing(null)}
+                    />
+                  ) : null}
                   {editing === "remind" ? (
                     <RemindForm
                       onSave={(iso, text) => run(patch({ remind: { at: iso, text } }), "Reminder set.")}
@@ -1152,6 +1183,35 @@ function QuoteForm({ value, onSave, onCancel }: { value?: number; onSave: (n: nu
         onEnter={() => onSave(n)}
       />
       <Button label="Save" variant="primary" size="sm" onClick={() => onSave(n)} />
+      <Button label="Cancel" variant="ghost" size="sm" onClick={onCancel} />
+    </HStack>
+  );
+}
+
+/** The finals owed: the day they are due and how many edits. */
+function DeliverForm({
+  has,
+  onSave,
+  onCancel,
+}: {
+  has?: { due?: string; count?: number };
+  onSave: (v: { due?: string; count?: number } | null) => void;
+  onCancel: () => void;
+}) {
+  const [due, setDue] = React.useState(has?.due ?? "");
+  const [count, setCount] = React.useState<number | null>(has?.count ?? null);
+  return (
+    <HStack gap={2} vAlign="end" wrap="wrap">
+      <DateInput label="Due" size="sm" value={(due || undefined) as never} onChange={(v) => setDue(v ?? "")} />
+      <NumberInput label="Edits" size="sm" value={count} onChange={(v) => setCount(v ?? null)} min={0} width={110} />
+      <Button
+        label="Save"
+        variant="primary"
+        size="sm"
+        isDisabled={!due && !count}
+        onClick={() => onSave({ ...(due ? { due } : {}), ...(count ? { count: Math.round(count) } : {}) })}
+      />
+      {has ? <Button label="Clear" variant="ghost" size="sm" onClick={() => onSave(null)} /> : null}
       <Button label="Cancel" variant="ghost" size="sm" onClick={onCancel} />
     </HStack>
   );

@@ -143,6 +143,15 @@ describe("patchLead: fields", () => {
     expect((await stored()).notes).toBeUndefined();
   });
 
+  it("keeps a delivery due day and edits owed, refuses a bad one, and clears it", async () => {
+    await patch({ deliver: { due: "2026-12-12", count: 40 } });
+    expect((await stored()).deliver).toEqual({ due: "2026-12-12", count: 40 });
+    for (const bad of [{ due: "12/12" }, { count: 2.5 }, { count: -1 }]) expect((await patch({ deliver: bad })).status).toBe(400);
+    expect((await stored()).deliver).toEqual({ due: "2026-12-12", count: 40 });
+    await patch({ deliver: null });
+    expect((await stored()).deliver).toBeUndefined();
+  });
+
   it("calls no Notion without a token", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
