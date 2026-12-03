@@ -41,6 +41,11 @@ describe("GET /api/slots", () => {
     expect((await get("slug=portraits&start=2026-11-18&end=2026-11-18&timeZone=Mars/Base")).status).toBe(400);
   });
 
+  it("refuses a slug named after Object's own members as an unknown session, not a thrown error", async () => {
+    for (const slug of ["constructor", "toString", "__proto__", "hasOwnProperty"])
+      expect((await get(`slug=${slug}&start=2026-11-18&end=2026-11-18`)).status).toBe(400);
+  });
+
   it("answers a Wednesday's open starts in the visitor's zone", async () => {
     const res = await get(OK);
     expect(res.status).toBe(200);
