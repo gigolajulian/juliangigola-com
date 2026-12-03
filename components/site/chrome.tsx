@@ -74,11 +74,17 @@ const radial = (from: HTMLElement, apply: () => void) => {
    before the first frame. */
 // a CSS time in ms: the production build minifies "300ms" to ".3s"
 const ms = (v: string) => parseFloat(v) * (/[^m]s\s*$/.test(v) ? 1000 : 1);
-const fade = (apply: () => void) => {
+/* The theme a fade is still to apply (its snapshot is taken first), so a second press flips from it, not from the
+   page; and a fade cut short by the next one leaves the snapshot rules to it. */
+let pending: Theme | null = null;
+let fades = 0;
+const fade = (to: Theme) => {
   const root = document.documentElement;
   const cs = getComputedStyle(root);
+  const n = ++fades;
+  pending = to;
   root.dataset.themefx = "";
-  const t = document.startViewTransition(apply);
+  const t = document.startViewTransition(() => set(to));
   t.ready.then(() =>
     root.animate(
       { opacity: [0, 1] },
@@ -89,7 +95,11 @@ const fade = (apply: () => void) => {
       },
     ),
   );
-  t.finished.finally(() => delete root.dataset.themefx);
+  t.finished.finally(() => {
+    if (n !== fades) return;
+    pending = null;
+    delete root.dataset.themefx;
+  });
 };
 
 function ThemeButton() {
@@ -112,7 +122,7 @@ function ThemeButton() {
   const here = usePathname();
   React.useEffect(() => paint(read()), [here]);
   const flip = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const next: Theme = read() === "light" ? "dark" : "light";
+    const next: Theme = (pending ?? read()) === "light" ? "dark" : "light";
     const phone = matchMedia("(max-width: 700px) and (pointer: coarse)").matches;
     const ds = dsOn();
     /* iPhone Safari keeps the old colour in the bars above and below the
@@ -124,7 +134,7 @@ function ThemeButton() {
     if (!reload && radialOn()) radial(e.currentTarget, () => set(next));
     /* ds: the page fades to the other theme in 300ms. Not where the page reloads. */
     else if (ds && !reload && typeof document.startViewTransition === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-      fade(() => set(next));
+      fade(next);
     else {
       // without view transitions: colors only (ds.css `data-ds-fade`)
       if (ds && !reload) {
