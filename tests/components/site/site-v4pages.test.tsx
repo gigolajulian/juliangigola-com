@@ -234,6 +234,12 @@ describe("ProjectViewer (view)", () => {
   });
 });
 
+// whenIdle (lib/when-idle.ts) runs its setup at once here, so the assert sees what the browser has once idle.
+const idleNow = () => {
+  vi.stubGlobal("requestIdleCallback", (fn: () => void) => (fn(), 1));
+  vi.stubGlobal("cancelIdleCallback", () => {});
+};
+
 describe("Drift (p3)", () => {
   const grid = () => (document.body.innerHTML = `<div id="p-work"><div class="wgrid"><a class="wt"></a><a class="wt"></a></div></div>`);
 
@@ -251,6 +257,7 @@ describe("Drift (p3)", () => {
     desktop();
     onScreen();
     vi.stubGlobal("CSS", { supports: () => true, escape: (s: string) => s });
+    idleNow();
     render(<Drift k="a" />);
     expect(document.querySelectorAll(".wt[data-v4d]")).toHaveLength(2);
     fireEvent.scroll(window);
