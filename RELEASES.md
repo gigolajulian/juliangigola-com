@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.474
+
+Some pages get clearer search titles and descriptions. The Leads desk logs a payment with no desk invoice, has a Payments ledger on Money, dollars by month and by source on Stats, days in stage with quiet leads and a forecast, and delivery due and edits owed on Today.
+
 ## v3.0.473
 
 Bots probing for admin pages get a tiny 404. The visit beacon has a per-address write limit. Audit fixes: the header settles its color at rest, the 404 page has its footer, page titles and layout shift are fixed, and the contact form fits at tablet width.
