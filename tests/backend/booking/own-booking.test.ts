@@ -139,6 +139,14 @@ describe("POST /api/book (a free call)", () => {
     expect((await post({ ...CALL, start: at(2), email: "someone-else@example.com" })).status).toBe(200);
   });
 
+  it("on the live site, books nothing without a Turnstile token", async () => {
+    ctx.env = { ...ctx.env, TURNSTILE_SECRET: "real" };
+    const r = await post(CALL);
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ code: "check" });
+    expect(inserts).toHaveLength(0);
+  });
+
   it("gives one of two tabs on the same time the booking, the other a 409", async () => {
     const [a, b] = await Promise.all([post(CALL), post(CALL)]);
     expect([a.status, b.status].sort((x, y) => x - y)).toEqual([200, 409]);

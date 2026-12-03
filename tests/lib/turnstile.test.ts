@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isLiveHost, refused, secretFor, verifyTurnstile } from "@/lib/turnstile";
+import { isLiveHost, refused, secretFor, stops, verifyTurnstile } from "@/lib/turnstile";
 
 const answer = (body: unknown, ok = true) => vi.fn(async () => new Response(JSON.stringify(body), { status: ok ? 200 : 500 }));
 
@@ -37,6 +37,16 @@ describe("verifyTurnstile", () => {
     expect(refused("down")).toBe(false);
     expect(await verifyTurnstile(42)).toBe("bad");
     expect(await verifyTurnstile("x".repeat(2049))).toBe("bad");
+  });
+});
+
+describe("stops", () => {
+  it("stops a missing token on the live site only, a refused one anywhere, and never an outage", () => {
+    expect(stops("none", "real")).toBe(true);
+    expect(stops("none", undefined)).toBe(false);
+    expect(stops("bad", undefined)).toBe(true);
+    expect(stops("down", "real")).toBe(false);
+    expect(stops("ok", "real")).toBe(false);
   });
 });
 

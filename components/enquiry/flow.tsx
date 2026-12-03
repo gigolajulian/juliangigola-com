@@ -299,7 +299,7 @@ export function SendButton({
   st: 0 | 1 | 2;
   pending: boolean;
   className?: string;
-  /** useEnquiry's Turnstile: its panel opens out of this button (?turnstile=1|2). */
+  /** useEnquiry's Turnstile: its panel opens out of this button. */
   ts?: ReturnType<typeof useTurnstile>;
   children: React.ReactNode;
 }) {
@@ -357,7 +357,7 @@ export function useEnquiry() {
   const send = async (form: HTMLFormElement) => {
     t0.current = performance.now();
     setChecking(true);
-    // Turnstile (?turnstile=1|2): unseen unless Cloudflare wants a tap, then the button opens into its panel.
+    // Turnstile: unseen unless Cloudflare wants a tap, then the button opens into its panel.
     const c = await ts.get(form.querySelector<HTMLElement>("[type=submit]"));
     setChecking(false);
     if (c.cancel) return;
