@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.485
+
+Try again on the deposit card confirms the same payment instead of starting a new one. The delivery lightbox shows a lighter placeholder and loads the photos on either side ahead.
+
 ## v3.0.484
 
 Deposits: the 48 hour notice counts from when the card is paid, the Stripe webhook answers first, and a deposit stuck behind the booking lock finishes as booked. Proof gallery visitors no longer write the gallery record. The booking worker is redeployed with these.
