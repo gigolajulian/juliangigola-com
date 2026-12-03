@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.475
+
+The contact form and the free call ask every visitor for a quick bot check, and a second press while it runs is ignored. The Leads desk moves like an app by default: an edge swipe goes back from a lead, screens push in, the tab bar holds still, and a loader shows while it fetches.
+
 ## v3.0.474
 
 Some pages get clearer search titles and descriptions. The Leads desk logs a payment with no desk invoice, has a Payments ledger on Money, dollars by month and by source on Stats, days in stage with quiet leads and a forecast, and delivery due and edits owed on Today.
