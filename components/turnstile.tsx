@@ -68,6 +68,9 @@ export function useTurnstile() {
   const button = React.useRef<HTMLElement | null>(null);
   const widget = React.useRef<string | null>(null);
   const settle = React.useRef<((c: Check) => void) | null>(null);
+  // the form given room under the panel while it is open
+  const roomFor = React.useRef<HTMLFormElement | null>(null);
+  const drawn = React.useRef("");
   // per press: did Cloudflare ask for a tap (the widget is rendered once, its callbacks read this)
   const asked = React.useRef(false);
 
@@ -78,9 +81,19 @@ export function useTurnstile() {
   /** The panel's box: it takes the place of the button's row (Back and Send) and grows down from that row's top edge,
    *  never up over the fields. `open`: about to show, so a panel that would run off the bottom first scrolls the page up. */
   const measure = React.useCallback((open = false) => {
-    let b = button.current?.getBoundingClientRect();
-    if (!b) return;
+    if (!button.current) return;
     const h = panel.current?.offsetHeight ?? 220;
+    // The form makes room under the panel, so it never lies over what follows the form (the footer): the page grows,
+    // and scrolls it into view below (Julian's pick A, 2026-12-02).
+    // only for a panel showing (or about to): a press that passes without a tap leaves the form alone
+    const room = open || roomFor.current ? button.current.closest("form") : null;
+    if (room) {
+      room.style.paddingBottom = "";
+      const below = button.current.getBoundingClientRect().top + h + 24 - room.getBoundingClientRect().bottom;
+      if (below > 0) room.style.paddingBottom = `${parseFloat(getComputedStyle(room).paddingBottom) + below}px`;
+      roomFor.current = room;
+    }
+    let b = button.current.getBoundingClientRect();
     const over = b.top + h - (innerHeight - 16);
     if (open && over > 0) {
       scrollBy({ top: over, behavior: "instant" });
@@ -131,6 +144,8 @@ export function useTurnstile() {
       const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 200 : 400;
       window.setTimeout(() => {
         setPhase("");
+        if (roomFor.current) roomFor.current.style.paddingBottom = "";
+        roomFor.current = null;
         finish(c);
         // the button is still disabled until the form re-renders without the panel: focus it once it can take focus
         const el = button.current;
@@ -158,7 +173,8 @@ export function useTurnstile() {
         asked.current = false;
         const opts = {
           sitekey,
-          theme: "dark",
+          // the site's own light or dark (the root's color-scheme), not the system's
+          theme: getComputedStyle(document.documentElement).colorScheme.includes("light") ? "light" : "dark",
           appearance: "interaction-only",
           execution: "execute",
           callback: (token: string) => (asked.current ? close({ token }) : finish({ token })),
@@ -171,6 +187,12 @@ export function useTurnstile() {
             requestAnimationFrame(() => setPhase("open"));
           },
         };
+        // the theme is the widget's own from its first render: a flip since then renders it again
+        if (widget.current && drawn.current !== opts.theme) {
+          api.remove(widget.current);
+          widget.current = null;
+        }
+        drawn.current = opts.theme;
         if (widget.current) api.reset(widget.current);
         else widget.current = api.render(slot.current!, opts);
         api.execute(slot.current!);
