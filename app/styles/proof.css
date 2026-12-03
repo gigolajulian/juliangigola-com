@@ -257,9 +257,6 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 .proof .pw-card[data-ready]>:nth-child(2){transition-delay:.26s}
 .proof .pw-card[data-ready]>:nth-child(3){transition-delay:.33s}
 .proof .pw-card[data-ready]>:nth-child(n+4){transition-delay:.4s}
-/* Open proofs: the wall eases flat, stops, comes sharp and full strength, lined up on the grid (proof-wall.tsx); the card sinks back. */
-.pw-layer[data-flat]>.drift-wall{scale:none}
-:root .proof .pw-layer[data-flat]>.drift-wall{transition:scale 1.3s cubic-bezier(.45,0,.2,1)}
 /* The wall's own splash (proof-wall.tsx): the name rising out of its line, as the site's splash has it, and a line under it
    filling as the wall's photographs come in. It lifts once they are all in, and the wall streams in under it. */
 .pw-splash{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:26px;background:var(--background);transition:translate .95s cubic-bezier(.76,0,.24,1),visibility 0s .95s}
@@ -279,29 +276,11 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 /* Julian: once the line is full it turns black, then the splash wipes up with it as the edge (2026-11-30) */
 .pw-splash[data-full] .pw-splash-bar>i{background:#000}
 @media (prefers-reduced-motion:reduce){.pw-splash,.pw-splash-name,.pw-splash-bar>i{transition:none}.pw-splash-name>span>span{animation:none}}
-.pw-layer[data-flat] .drift-wall__inner{opacity:1;filter:none;transition:opacity .9s ease,filter .9s ease}
-.pw-layer[data-flat] .drift-wall__overlay{opacity:0}
-.pw-layer[data-flat] :is(.pw-vig,.pw-grain){opacity:0;transition:opacity .5s ease}
-/* Open proofs: one 1.6s move, the plane turning flat (drift-wall.tsx) and the columns gliding in (proof-wall.tsx); focus
-   comes back in its second half, so the swapped tiles change under the blur. */
-.proof .pw-layer[data-flat][data-leave]{--dw-flat:1.6s}
-:root .proof .pw-layer[data-flat][data-leave]>.drift-wall{scale:none;transition:scale 1.6s cubic-bezier(.45,0,.2,1)}
-.pw-layer[data-flat][data-leave] .drift-wall__inner{opacity:1;filter:none;transition:filter .9s cubic-bezier(.4,0,.2,1) .6s,opacity .9s ease .3s}
-/* The tuned wall (`data-gw`): sharpening every tile's own blur at once dropped up to 100 frames of 330 in the 2.3s of Open proofs (144Hz, GPU on,
-   the gridwall tuner, 2026-11-11). The tiles hand their blur to one on the whole wall, and that one comes sharp: 0 frames over
-   25ms. The drift keeps the blur on each tile (a blur over the moving wall was redrawn every frame). */
-.pw-layer[data-gw][data-flat][data-leave] .drift-wall__inner{filter:none;transition:opacity .9s ease .3s}
-.pw-layer[data-gw][data-flat][data-leave]>.drift-wall{animation:pw-sharpen .9s cubic-bezier(.4,0,.2,1) .6s both}
-@keyframes pw-sharpen{from{filter:blur(6px)}}
-/* The tuned wall: the turn to flat starts quicker (Julian took the tuner's suggested easeIn .3, live .45): the columns are already moving. */
-.proof .pw-layer[data-gw]{--dw-flat-ease:cubic-bezier(.3,0,.2,1)}
-:root .proof .pw-layer[data-gw][data-flat][data-leave]>.drift-wall{transition:scale 1.6s var(--dw-flat-ease)}
-.pw-layer[data-flat][data-leave] .drift-wall__overlay{transition:opacity 1.2s ease .2s}
 /* `reveal` (reduced motion): the wall racks further out of focus and darkens as it stops; the gallery comes up over it. */
 :root .proof .pw-layer[data-leave]>.drift-wall{scale:1.07;transition:scale 1.4s cubic-bezier(.22,1,.36,1)}
 .pw-layer[data-leave] .drift-wall__inner{filter:blur(14px);opacity:.55;transition:filter .9s cubic-bezier(.22,1,.36,1),opacity .9s ease}
 .pw-layer[data-leave] .pw-vig{opacity:0;transition:opacity .6s ease}
-/* ?gate=glideoff: the photos glide off sharp, so the leave's blur, dim and push in are held off */
+/* Open (`glideOff`): the photos glide off sharp, so the leave's blur, dim and push in are held off */
 :root .proof .pw-layer[data-off][data-leave]>.drift-wall{scale:none}
 .pw-layer[data-off][data-leave] .drift-wall__inner{filter:none;opacity:1}
 .proof .pw-card[data-out]{opacity:0;translate:0 14px;filter:blur(6px);pointer-events:none;transition:opacity .4s ease-in,translate .5s cubic-bezier(.4,0,1,1),filter .4s ease-in}

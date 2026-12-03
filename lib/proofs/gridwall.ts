@@ -31,8 +31,6 @@ export const GRIDWALL = {
   /** The card's corners; the phone portrait card sits flush on the bottom edge and stays square. */
   cardRadius: 8,
   speed: 30,
-  /** Open proofs: a gallery cell not quite on its tile eases the last of the way over this (live 450). */
-  handOver: 500,
 };
 
 /** How many screens wide the wall runs: the site's 1.5 left the far edge bare on wide screens once the wall turns (32:9).
