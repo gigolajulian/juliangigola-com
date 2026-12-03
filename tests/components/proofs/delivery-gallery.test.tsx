@@ -89,6 +89,19 @@ describe("DeliveryGallery", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("the lightbox shows the 800px copy under the photo and loads the photos either side", async () => {
+    const loaded: string[] = [];
+    vi.stubGlobal("Image", class { set src(s: string) { loaded.push(s); } });
+    render(<DeliveryGallery id="d1" initial={delivery()} />);
+    enter();
+    fireEvent.click(await screen.findByRole("button", { name: "Open photo 1" }));
+    const img = screen.getByRole("img", { name: "Photo 1" });
+    expect(img.getAttribute("style")).toContain("/delivery/d1/f/a?v=7&w=800");
+    expect(loaded).toEqual(["/delivery/d1/f/b?v=7", "/delivery/d1/f/c?v=7"]);
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(loaded.slice(2)).toEqual(["/delivery/d1/f/c?v=7", "/delivery/d1/f/a?v=7"]);
+  });
+
   it("finals with models open on By model, and a model has its own photos and zip", async () => {
     const finals = [final("a", { model: "M10" }), final("b", { model: "M2" }), final("c", { model: "M2", top: true })];
     render(<DeliveryGallery id="d1" initial={delivery({ finals })} />);
