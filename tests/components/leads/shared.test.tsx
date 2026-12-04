@@ -90,6 +90,8 @@ describe("eventSentence, payments", () => {
   const at = "2026-12-02T12:00:00Z";
   it("says a hand payment and its undo in plain dollars, the minus before the sign", () => {
     expect(eventSentence({ at, kind: "payment", amount: 200, note: "Zelle, 1226" })).toBe("Paid $200, Zelle, 1226");
+    expect(eventSentence({ at, kind: "invoice", note: "Quote Q1226, $650.00" })).toBe("Quote Q1226, $650.00");
+    expect(eventSentence({ at, kind: "invoice", note: "1226, $500.00 due" })).toBe("Invoice 1226, $500.00 due");
     expect(eventSentence({ at, kind: "payment", amount: -200, note: "Undone: Zelle, 1226" })).toBe("-$200, Undone: Zelle, 1226");
   });
 });
