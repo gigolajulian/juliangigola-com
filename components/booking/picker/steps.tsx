@@ -107,7 +107,6 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     setAnchor,
     pick,
     chosen,
-    setChosen,
     step,
     setStep,
     paid,
@@ -599,10 +598,8 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       <button
         type="button"
         className="btn fill"
-        onClick={() => {
-          setChosen("time");
-          setStep("form");
-        }}
+        disabled={chosen !== "time"}
+        onClick={() => setStep("form")}
       >
         Continue
       </button>
