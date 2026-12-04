@@ -191,7 +191,17 @@ export function InvoicesDesk({
           density={isPhone ? "compact" : undefined} // the mock's phone table: tighter cells and type
           columns={(
             [
-              { key: "no", header: "No.", width: isPhone ? pixel(70) : undefined, renderCell: (r) => <Text type="code" size={isPhone ? "sm" : undefined}>{r.no}</Text> },
+              {
+                key: "no",
+                header: "No.",
+                width: isPhone ? pixel(78) : undefined,
+                renderCell: (r) => (
+                  // Phone: one line, 12 px as in the mock; 78 holds "Q1226-12".
+                  <Text type="code" size={isPhone ? "xsm" : undefined} textWrap="nowrap">
+                    {r.no}
+                  </Text>
+                ),
+              },
               {
                 key: "name",
                 header: "Client",
@@ -213,11 +223,11 @@ export function InvoicesDesk({
               {
                 key: "balance",
                 header: "Left",
-                // 94 holds $10,000.00 (77 wide) in small code type; money never wraps.
-                width: isPhone ? pixel(94) : undefined,
+                // 84 holds $10,000.00 in the same 12 px code type; money never wraps.
+                width: isPhone ? pixel(84) : undefined,
                 renderCell: (r) =>
                   isQuote(r) ? "" : (
-                    <Text type="code" size={isPhone ? "sm" : undefined} textWrap="nowrap">
+                    <Text type="code" size={isPhone ? "xsm" : undefined} textWrap="nowrap">
                       {usd(isSettled(r) ? 0 : Math.max(0, balance(r)))}
                     </Text>
                   ),
