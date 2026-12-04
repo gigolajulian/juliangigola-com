@@ -100,6 +100,8 @@
 /* "Play" and "Pause" share one cell sized to "Pause", so View more holds still when the label swaps */
 [data-mtscroll] .mt-mopause>span,[data-mtscroll] .mt-mopause::after{grid-area:1/1}
 [data-mtscroll] .mt-mopause::after{content:"Pause";visibility:hidden}
+/* a 44px target around the 24px label, the type does not move (::after is the sizer above) */
+[data-mtscroll] .mt-mopause{position:relative}[data-mtscroll] .mt-mopause::before{content:"";position:absolute;inset:-10px -8px}
 @media (prefers-reduced-motion:reduce){[data-mtscroll] .mt-mopause{display:none}}
 
 /* ── Book online (3.4) and By quote (3.5) ── */

@@ -461,11 +461,11 @@ html[data-ds] .mt .ds-gal-cap a {
   position: relative;
   pointer-events: auto;
 }
-/* a 29px target around the 13px line, the type does not move */
+/* a 45px target around the 13px line, the type does not move */
 html[data-ds] .mt .ds-gal-cap a::after {
   content: "";
   position: absolute;
-  inset: -8px -6px;
+  inset: -16px -6px;
 }
 
 /* Over the gallery the site header sits clear on the photo in both themes: no ground, no blur, no line, light ink.
