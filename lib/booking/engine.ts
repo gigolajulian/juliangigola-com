@@ -18,6 +18,7 @@ import { recordLead, type LeadStore } from "@/lib/leads/lead-store";
 import { priceOfEvent } from "@/lib/booking/catalog";
 import { toNotion } from "@/lib/leads/notion-lead";
 import { openNow, type HoursKV } from "@/lib/booking/slots";
+import type { SendRecord, SendResult } from "@/lib/leads/mail/send";
 import { HttpError, statusOf } from "@/lib/http";
 import { asRecord } from "@/lib/json";
 import { outbound } from "@/lib/net";
@@ -448,6 +449,10 @@ export type LockOps = {
   get: [string, { record: BookingRecord | null }];
   /** The booking a deposit's intent made, read only: a stuck webhook asks it before warning hello@. */
   byIntent: [string, { record: BookingRecord | null }];
+  /** Sends a Gmail draft once (`lib/leads/mail/send.ts`): the lock runs one at a time, so a repeat reads the first one's record. */
+  sendDraft: [{ id: string; messageId?: string }, SendResult];
+  /** A draft's send record, read only: the desk refuses to change or discard a draft that is sending or sent. */
+  sendState: [string, { record: SendRecord | null }];
 };
 
 /** The longest a lock call may take: a booking inserts a Calendar event inside it. */

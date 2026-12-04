@@ -16,6 +16,7 @@ import {
   type LockOps,
   type Store,
 } from "../lib/booking/engine";
+import { sendDraft, sendRecord } from "../lib/leads/mail/send";
 
 /* ── the booking lock: one Durable Object for hello@'s calendar ─────
  * Every booking passes through `serial`, so a recheck and its insert
@@ -61,6 +62,10 @@ export class BookingLock {
       take: ({ key, day, cap }) => this.serial(() => takeQuota(store, String(key), String(day), Number(cap))),
       get: async (id) => ({ record: (await findBooking(store, String(id))) ?? null }),
       byIntent: async (intent) => ({ record: await bookingByIntent(store, String(intent)) }),
+      // Queued with the bookings: Gmail's send happens inside, so a second tap waits and reads the first one's record.
+      sendDraft: ({ id, messageId }) =>
+        this.serial(() => sendDraft(store, env.GCAL_OAUTH, { id: String(id), messageId: messageId && String(messageId) })),
+      sendState: async (id) => ({ record: await sendRecord(store, String(id)) }),
     };
   }
 
