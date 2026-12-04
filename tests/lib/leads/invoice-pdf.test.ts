@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanFrom, type Invoice } from "@/lib/leads/invoice";
+import { cleanFrom, pageWords, type Invoice } from "@/lib/leads/invoice";
 import { fileName, invoicePdf, type InvoiceDoc } from "@/lib/leads/invoice-pdf";
 import { COL, coverFit } from "@/lib/leads/invoice-photo";
 
@@ -60,5 +60,56 @@ describe("coverFit", () => {
   });
   it("frames the column at 41% of A4", () => {
     expect(COL.w).toBeCloseTo(243.93, 2);
+  });
+});
+
+describe("quotes and payments on the page", () => {
+  const b = {
+    due: "2026-12-17",
+    to: { name: "Kai", company: "", email: "" },
+    project: "",
+    caption: "Portraits",
+    note: ["", "", ""],
+    depositNote: "Paid at booking",
+    photo: `invoice-photo:${"0".repeat(32)}`,
+    crop: { x: 0.5, y: 0.5, z: 1 },
+    tone: "dark",
+  } as Invoice["b"];
+  const quote: Invoice = { ...inv, no: "Q1226", paid: 0, b };
+  const paidIn = (n: number): Invoice => ({
+    ...inv,
+    b,
+    payments: [{ at: "2026-12-04T12:00:00Z", amount: n, how: "Zelle", ref: "hand:1" }],
+  });
+
+  it("a quote is titled, named and worded as one, with what books the date where the bank sits", () => {
+    expect(fileName(doc({ inv: quote }))).toBe("QUOTE Q1226 - KAI.pdf");
+    expect(pageWords(quote, 150)).toMatchObject({
+      title: "QUOTE",
+      to: "Prepared for",
+      taken: null,
+      total: "Total",
+      amount: 450,
+      due: "Valid until ",
+      book: ["Deposit $150 holds the date.", "Balance after the shoot."],
+    });
+  });
+  it("an invoice's deposit and payments are one row, and what is left is the big number", () => {
+    expect(pageWords({ ...inv, b })).toMatchObject({
+      title: "INVOICE",
+      taken: { t: "Deposit received", sub: "Paid at booking", n: -100 },
+      amount: 350,
+      book: null,
+    });
+    expect(pageWords(paidIn(200))).toMatchObject({ taken: { t: "Paid to date", n: -300 }, total: "Total due", amount: 150 });
+    expect(pageWords(paidIn(350))).toMatchObject({ total: "Paid in full", amount: 0 });
+  });
+  it("draws a quote and a part-paid invoice as one page each", async () => {
+    vi.stubGlobal("fetch", async (url: string) => new Response(await readFile(join(process.cwd(), "public", url))));
+    const jpeg = new Uint8Array(await readFile(join(process.cwd(), "public", "work", "sian", "01.jpg")));
+    for (const i of [quote, paidIn(200)]) {
+      const file = await invoicePdf(doc({ inv: i, deposit: 150 }), { jpeg, w: 100, h: 100 });
+      expect(new TextDecoder("latin1").decode(await file.arrayBuffer())).toContain("/Type /Pages /Count 1");
+    }
   });
 });
