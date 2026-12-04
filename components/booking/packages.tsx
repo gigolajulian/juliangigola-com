@@ -19,7 +19,7 @@ const CARDS = TAB_ORDER.filter((x) => x !== "consultation")
   .sort((a, b) => (a.from ?? Infinity) - (b.from ?? Infinity));
 /** A card's own photograph and crop (an object-position) where the calendar's is not the one (Julian's picks, mock B). */
 const PHOTO: Partial<Record<SessionSlug, [string, string]>> = {
-  portraits: ["/work/channel-orange/05.jpg", "50% 20%"],
+  portraits: ["/work/channel-orange/05.jpg", "50% 12%"],
   graduation: ["/work/graduation/03.jpg", "50% 25%"],
   "model-test": ["/work/sonder/05.jpg", "72% 50%"],
 };
@@ -63,7 +63,7 @@ export function Packages() {
                     />
                   </Link>
                   <h2>
-                    {s.name} <span>{s.from != null ? priceLabel(s) : "On request"}</span>
+                    {s.name} <span>{priceLabel(s)}</span>
                   </h2>
                   <ul className="pk-in">
                     {s.includes.map((x) => (

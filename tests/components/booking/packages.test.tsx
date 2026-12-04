@@ -13,13 +13,14 @@ describe("/book package cards", () => {
     render(<Packages />);
     const cards = [...document.querySelectorAll(".pk-c")];
     expect(cards).toHaveLength(6);
-    const prices = cards.map((c) => /\$(\d+)/.exec(c.querySelector("h2")!.textContent!)?.[1]).map((p) => (p ? Number(p) : Infinity));
+    const prices = cards.map((c) => /From \$(\d+)/.exec(c.querySelector("h2")!.textContent!)?.[1]).map((p) => (p ? Number(p) : Infinity));
     expect(prices).toEqual([...prices].sort((a, b) => a - b));
     const weddings = cards.at(-1)!;
     expect(weddings.querySelector("h2")!.textContent).toContain("On request");
     expect(weddings.querySelector(".pk-dl")!.textContent).toContain("Quote");
     const model = cards.find((c) => c.textContent!.includes(SESSIONS["model-test"].name))!;
     expect(model.querySelector(".pk-dl")!.textContent).toContain(`$${DEPOSIT["model-test"]}`);
+    expect(model.querySelector("h2")!.textContent).toContain(`$${DEPOSIT["model-test"]} deposit`);
     // studio-digitals books the `digitals` event: its deposit is that event's, not the legacy $100
     const digitals = cards.find((c) => c.textContent!.includes(SESSIONS["studio-digitals"].name))!;
     expect(digitals.querySelector(".pk-dl")!.textContent).toContain(`$${DEPOSIT.digitals}`);
