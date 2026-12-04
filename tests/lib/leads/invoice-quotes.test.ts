@@ -89,7 +89,7 @@ describe("numbers", () => {
 });
 
 describe("a quote becomes an invoice", () => {
-  it("takes the next invoice number, today's date, due in 14 days, the deposit off, and marks the quote", async () => {
+  it("takes the next invoice number, today's date, due in 7 days, the deposit off, and marks the quote", async () => {
     await seed({ deposit: "https://dashboard.stripe.com/payments/pi_12345678", kind: "portraits" });
     await patch({ quoteDoc: QUOTE });
     const r = await patch({ quoteToInvoice: "Q1226" });
@@ -97,7 +97,7 @@ describe("a quote becomes an invoice", () => {
     const made = r.lead!.invoices![0];
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
     expect(made.date).toBe(today);
-    expect(Date.parse(made.b!.due) - Date.parse(today)).toBe(14 * 864e5);
+    expect(Date.parse(made.b!.due) - Date.parse(today)).toBe(7 * 864e5);
     expect(made.no).toBe(`${today.slice(5, 7)}${today.slice(2, 4)}`);
     expect(made.paid).toBeGreaterThan(0);
     expect(made.lines).toEqual(r.lead!.quotes![0].lines);
