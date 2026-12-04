@@ -334,7 +334,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               ) : null}
               {asking ? f("detail", asking) : null}
               {needsWhere && !WHERE[slug] ? f("where", "Where") : null}
-              {f("notes", "Anything I should know")}
+              {f("notes", "Anything I should know", { area: true })}
               {paid ? <ReferencePicks resync={null} v3 /> : null}
               {error ? (
                 <p className="err" role="alert">
