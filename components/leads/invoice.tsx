@@ -9,12 +9,16 @@ import {
   balance,
   shortDate,
   depositOfLead,
+  isQuote,
   isSettled,
   MAX_INVOICE_ROWS,
+  pageWords,
+  subtotal,
   THANKS_NOTES,
   usd,
   usdTrim,
   type Crop,
+  type DocState,
   type Invoice,
   type InvoiceDetails,
   type InvoiceFrom,
@@ -26,7 +30,18 @@ import { btn, primary } from "@/components/desk/chrome";
 import { compose, fieldClass, fieldLabelClass, kindOf } from "@/components/leads/shared";
 import type { Patch } from "@/lib/leads/lead-desk";
 
-/** The PDF of one invoice. Loaded on the tap, fonts and all. A design B one fetches its sealed photo unless `src` is in hand. */
+/** A document's chip colour: the loud ones only for what needs him (Overdue), the rest tinted. */
+export const CHIP: Record<DocState, "neutral" | "blue" | "purple" | "success" | "error"> = {
+  Draft: "neutral",
+  Sent: "blue",
+  "Partly paid": "purple",
+  Paid: "success",
+  Overdue: "error",
+  Invoiced: "neutral",
+};
+
+/** The PDF of one invoice or quote. Loaded on the tap, fonts and all. A design B one fetches its sealed photo unless `src` is in hand.
+ *  A quote says what deposit books the date: the lead's, else its session's. */
 export async function makePdf(inv: Invoice, l: LeadSummary, full: Lead, src?: string) {
   const { from } = await deskCall<{ from: InvoiceFrom | null }>({ path: "/invoice-from" });
   if (!from?.name) throw new Error("Add your details for invoices first.");
@@ -39,7 +54,15 @@ export async function makePdf(inv: Invoice, l: LeadSummary, full: Lead, src?: st
     photo = await framed(src, inv.b.crop);
   }
   const { invoicePdf } = await import("@/lib/leads/invoice-pdf");
-  return invoicePdf({ from, inv, to: { name: l.name, email: mailable(l.email) ? l.email : undefined, phone: full.phone } }, photo);
+  return invoicePdf(
+    {
+      from,
+      inv,
+      to: { name: l.name, email: mailable(l.email) ? l.email : undefined, phone: full.phone },
+      ...(isQuote(inv) ? { deposit: depositOfLead(full) } : {}),
+    },
+    photo,
+  );
 }
 
 /** What he can do with the PDF. Nothing here sends. */
@@ -48,8 +71,11 @@ export function Deliver({ file, inv, l }: { file: File; inv: Invoice; l: LeadSum
   React.useEffect(() => () => URL.revokeObjectURL(url), [url]);
   const canShare = typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
   const first = l.name.split(" ")[0];
-  const subject = `Invoice ${inv.no}${l.kind ? `, ${kindOf(l.kind)}` : ""}`;
-  const body = `Hi ${first},\n\nAttached is invoice ${inv.no}. The balance is ${usd(balance(inv))}.\n\nThank you,\nJulian`;
+  // "Quote Q1226" and "Invoice 1226": the words the Gmail sync looks for to mark it sent.
+  const q = isQuote(inv);
+  const subject = `${q ? "Quote" : "Invoice"} ${inv.no}${l.kind ? `, ${kindOf(l.kind)}` : ""}`;
+  const said = q ? `The total is ${usd(subtotal(inv.lines))}.` : `The balance is ${usd(balance(inv))}.`;
+  const body = `Hi ${first},\n\nAttached is ${q ? "quote" : "invoice"} ${inv.no}. ${said}\n\nThank you,\nJulian`;
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap gap-2.5">
@@ -87,7 +113,8 @@ export function InvoiceRow({ inv, l, full }: { inv: Invoice; l: LeadSummary; ful
         <span>
           <b className="font-mono font-medium">{inv.no}</b>{" "}
           <span className="text-muted-foreground">
-            · {dayLabel(`${inv.date}T12:00:00`)} · {isSettled(inv) ? "paid" : `${usd(balance(inv))} due`}
+            · {dayLabel(`${inv.date}T12:00:00`)} ·{" "}
+            {isQuote(inv) ? `${usd(subtotal(inv.lines))} total` : isSettled(inv) ? "paid" : `${usd(balance(inv))} due`}
           </span>
         </span>
         {file ? null : (
@@ -172,6 +199,7 @@ type PageBProps = {
   note: string[];
   rows: { t: string; sub: string; n: number }[];
   total: number;
+  w: ReturnType<typeof pageWords>;
   from: InvoiceFrom | null;
   src: string | null;
   crop: Crop;
@@ -269,11 +297,11 @@ function PageB(p: PageBProps) {
       </div>
       <div className="col">
         <div className="hd">
-          <span className="wm">INVOICE</span>
+          <span className="wm">{p.w.title}</span>
           <span className="l">#{p.no || "…"}</span>
         </div>
         <div className="to">
-          <div className="l">Billed to</div>
+          <div className="l">{p.w.to}</div>
           {p.to.name}
           {p.to.company ? (
             <>
@@ -300,26 +328,39 @@ function PageB(p: PageBProps) {
           ))}
         </div>
         <div className="amount">
-          <div className="l">Total due</div>
+          <div className="l">{p.w.total}</div>
           <div className="k">{usdTrim(p.total)}</div>
           <div className="sub">
             <span>
               Issued <b>{p.date ? shortDate(p.date) : ""}</b>
             </span>
             <span>
-              Due <b className="v">{p.due ? shortDate(p.due, true) : ""}</b>
+              {p.w.due}
+              <b className="v">{p.due ? shortDate(p.due, true) : ""}</b>
             </span>
           </div>
         </div>
+        {/* A quote says what books the date where an invoice has the bank, as the PDF does. */}
         <div className="pay">
-          <div className="l">Bank transfer</div>
-          {f?.bank}
-          <br />
-          {f?.routing ? `Routing ${f.routing}` : null}
-          <br />
-          {f?.account ? `Account ${f.account}` : null}
-          <br />
-          <em>{f?.late}</em>
+          {p.w.book ? (
+            <>
+              <div className="l">To book</div>
+              {p.w.book[0]}
+              <br />
+              {p.w.book[1]}
+            </>
+          ) : (
+            <>
+              <div className="l">Bank transfer</div>
+              {f?.bank}
+              <br />
+              {f?.routing ? `Routing ${f.routing}` : null}
+              <br />
+              {f?.account ? `Account ${f.account}` : null}
+              <br />
+              <em>{f?.late}</em>
+            </>
+          )}
         </div>
         <div className="sign">
           <p>
@@ -363,10 +404,24 @@ function useDeskLeft() {
   return el;
 }
 
-export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: Lead; patch: Patch; done: () => void }) {
+/** `quote`: the same page titled QUOTE, numbered by the server in its own series (Q1226), with no deposit taken off. */
+export function InvoiceSheetB({
+  l,
+  full,
+  patch,
+  done,
+  quote = false,
+}: {
+  l: LeadSummary;
+  full: Lead;
+  patch: Patch;
+  done: () => void;
+  quote?: boolean;
+}) {
   const [from, setFrom] = React.useState<InvoiceFrom | null>(null);
   const [editFrom, setEditFrom] = React.useState(false);
   const [date, setDate] = React.useState(ymdPT);
+  // Invoices are due and quotes valid for 7 days (Julian, 2026-12-04: all 7 days).
   const [due, setDue] = React.useState(() => plusDays(ymdPT(), 7));
   const [no, setNo] = React.useState("");
   // Typed over the month's next number: one he sent before the desk made invoices.
@@ -395,18 +450,21 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
   const img = React.useRef<HTMLImageElement | null>(null);
 
   React.useEffect(() => {
-    deskCall<{ from: InvoiceFrom | null; no?: string }>({ path: `/invoice-from?no=${date}` })
+    deskCall<{ from: InvoiceFrom | null; no?: string; quoteNo?: string }>({ path: `/invoice-from?no=${date}` })
       .then((o) => {
-        if (!typedNo.current) setNo(o.no ?? "");
+        if (!typedNo.current) setNo((quote ? o.quoteNo : o.no) ?? "");
         setFrom((f) => f ?? { ...EMPTY_FROM, ...o.from });
         if (!o.from?.name || !o.from.bank) setEditFrom(true);
       })
       .catch((e: unknown) => setErr(errorText(e)));
-  }, [date]);
+  }, [date, quote]);
 
-  // The last B invoice on this lead lends its photo and framing, so a second one starts where the first ended.
+  // The last B invoice or quote on this lead lends its photo and framing, so the next one starts where that one ended.
   React.useEffect(() => {
-    const last = [...(full.invoices ?? [])].reverse().find((i) => i.b)?.b;
+    const last = [...(full.invoices ?? []), ...(full.quotes ?? [])]
+      .filter((i) => i.b)
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .at(-1)?.b;
     if (!last) return;
     deskCall<{ photo?: string }>({ path: `/invoice-photo?key=${last.photo}` })
       .then((o) => {
@@ -419,7 +477,7 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
       })
       // Only a head start: without it the sheet opens empty, as a first invoice does.
       .catch(() => {});
-  }, [full.invoices]);
+  }, [full.invoices, full.quotes]);
 
   // The tone follows the framing, read from the pixels under the wordmark.
   React.useEffect(() => {
@@ -449,12 +507,21 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
     }
   };
 
-  const dep = Number(paid) || 0;
-  const rows = [
-    ...lines.map((x) => ({ t: x.desc, sub: x.sub, n: Number(x.amt) || 0 })),
-    ...(dep ? [{ t: "Deposit received", sub: depositNote, n: -dep }] : []),
-  ];
-  const total = rows.reduce((s, r) => s + r.n, 0);
+  const dep = quote ? 0 : Number(paid) || 0;
+  // The page's words come from what the PDF uses, so the preview and the file never disagree.
+  const W = pageWords(
+    {
+      no: quote ? no || "Q" : no,
+      date,
+      at: "",
+      lines: lines.map((x) => ({ desc: x.desc, qty: 1, rate: Number(x.amt) || 0 })),
+      paid: dep,
+      b: { depositNote } as InvoiceDetails,
+    },
+    quote ? depositOfLead(full) : 0,
+  );
+  const rows = [...lines.map((x) => ({ t: x.desc, sub: x.sub, n: Number(x.amt) || 0 })), ...(W.taken ? [W.taken] : [])];
+  const total = W.amount;
   const setLine = (i: number, k: keyof LineB) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setLines(lines.map((x, j) => (j === i ? { ...x, [k]: k === "amt" ? e.target.value.replace(/[^\d.]/g, "") : e.target.value } : x)));
 
@@ -475,19 +542,17 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
         if (!o.key) throw new Error("Could not save the photo.");
         setPhotoKey((key = o.key));
       }
-      // Saved once: a retry after a failed PDF makes the PDF again, never a second invoice.
-      saved.current ??= await patch({
-        invoice: {
-          ...(typedNo.current ? { no } : {}),
-          date,
-          lines: lines.map((x) => ({ desc: x.desc.trim(), sub: x.sub.trim(), qty: 1, rate: Number(x.amt) })),
-          paid: dep,
-          b: { due, to, project, caption, note, depositNote, photo: key, crop, tone },
-        },
-      });
+      const doc = {
+        date,
+        lines: lines.map((x) => ({ desc: x.desc.trim(), sub: x.sub.trim(), qty: 1, rate: Number(x.amt) })),
+        paid: dep,
+        b: { due, to, project, caption, note, depositNote, photo: key, crop, tone },
+      };
+      // Saved once: a retry after a failed PDF makes the PDF again, never a second invoice. A quote's number is the server's.
+      saved.current ??= await patch(quote ? { quoteDoc: doc } : { invoice: { ...(typedNo.current ? { no } : {}), ...doc } });
       // The PATCH answers with the lead as stored, so no second read (that one asked for a key the full lead has no id for).
       const fresh = saved.current;
-      const inv = fresh.invoices!.at(-1)!;
+      const inv = (quote ? fresh.quotes : fresh.invoices)!.at(-1)!;
       setMade({ inv, file: await makePdf(inv, l, fresh, src) });
     } catch (e) {
       setErr(errorText(e));
@@ -500,7 +565,8 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
     return (
       <div className="grid gap-3 rounded-xl border border-border p-3.5">
         <p className="text-[15px]">
-          Invoice <b className="font-mono font-medium">{made.inv.no}</b> made, {usd(balance(made.inv))} due.
+          {quote ? "Quote" : "Invoice"} <b className="font-mono font-medium">{made.inv.no}</b> made,{" "}
+          {quote ? `${usd(subtotal(made.inv.lines))} total` : `${usd(balance(made.inv))} due`}.
         </p>
         <Deliver file={made.file} inv={made.inv} l={l} />
         <button type="button" onClick={done} className={cn(btn, "justify-self-start")}>
@@ -533,6 +599,7 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
               note={note}
               rows={rows}
               total={total}
+              w={W}
               from={from}
               src={src}
               crop={crop}
@@ -606,19 +673,21 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
             </label>
           </fieldset>
           <fieldset className="grid grid-cols-3 gap-2.5">
-            <legend className={legend}>Invoice</legend>
+            <legend className={legend}>{quote ? "Quote" : "Invoice"}</legend>
             <label className={fieldLabelClass}>
               No.
+              {/* A quote's number is its own series and the server's to give: shown, never typed. */}
               <input
                 inputMode="numeric"
                 maxLength={9}
-                pattern="\d{4,6}(-\d{1,2})?"
+                readOnly={quote}
+                pattern={quote ? undefined : "\d{4,6}(-\d{1,2})?"}
                 value={no}
                 onChange={(e) => {
                   typedNo.current = true;
                   setNo(e.target.value.trim());
                 }}
-                className={cn(fieldClass, "font-mono")}
+                className={cn(fieldClass, "font-mono", quote && "text-muted-foreground")}
               />
             </label>
             <label className={fieldLabelClass}>
@@ -632,7 +701,7 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
               />
             </label>
             <label className={fieldLabelClass}>
-              Due
+              {quote ? "Valid until" : "Due"}
               <input
                 type="date"
                 required
@@ -643,7 +712,7 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
             </label>
           </fieldset>
           <fieldset className="grid gap-2.5">
-            <legend className={legend}>Billed to</legend>
+            <legend className={legend}>{W.to}</legend>
             <label className={fieldLabelClass}>
               Name
               <input
@@ -722,7 +791,7 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
               </button>
             ) : null}
           </fieldset>
-          <fieldset className="grid grid-cols-[96px_minmax(0,1fr)] gap-2.5">
+          <fieldset className={cn("grid grid-cols-[96px_minmax(0,1fr)] gap-2.5", quote && "hidden")}>
             <legend className={legend}>Deposit received</legend>
             <label className={fieldLabelClass}>
               Amount
@@ -755,7 +824,8 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
             ))}
           </fieldset>
           <p className="flex justify-between font-mono text-[14px] text-muted-foreground">
-            Total due<b className="text-[16px] font-medium text-accent">{usd(total)}</b>
+            {W.total}
+            <b className="text-[16px] font-medium text-accent">{usd(total)}</b>
           </p>
           {err ? (
             <p role="alert" className="text-[15px] text-destructive">
@@ -763,7 +833,7 @@ export function InvoiceSheetB({ l, full, patch, done }: { l: LeadSummary; full: 
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2.5">
-            <button type="submit" disabled={busy || !no} className={cn(btn, primary)}>
+            <button type="submit" disabled={busy || (!quote && !no)} className={cn(btn, primary)}>
               {busy ? "Making" : "Save and make PDF"}
             </button>
             <button type="button" onClick={done} className={btn}>

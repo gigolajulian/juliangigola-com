@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LeadsDesk } from "@/components/leads/desk";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -39,6 +39,33 @@ describe("LeadsDesk", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Leads" })).toBeTruthy();
     expect((await screen.findAllByText("Ana")).length).toBeGreaterThan(0);
     expect(screen.getByText(/Your move/)).toBeTruthy();
+  });
+
+  it("moves a lead to the stage the LEADS app's right-click asks for, and ignores what is not a stage", async () => {
+    const fetchMock = vi.fn((url: string, init?: RequestInit) =>
+      Promise.resolve(
+        init?.method === "PATCH"
+          ? Response.json({ lead: { ...lead, stage: "Quoted", events: [] } })
+          : Response.json(
+              url.includes("templates") ? { templates: [] } : url.includes("traffic") ? { visits: 0, days: [] } : { leads: [lead] },
+            ),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<LeadsDesk />);
+    expect((await screen.findAllByText("Ana")).length).toBeGreaterThan(0);
+    const patches = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
+    act(() => {
+      dispatchEvent(new CustomEvent("leads:stage", { detail: { id: "a", stage: "Nonsense" } }));
+      dispatchEvent(new CustomEvent("leads:stage", { detail: { id: "nobody", stage: "Quoted" } }));
+      dispatchEvent(new CustomEvent("leads:stage", { detail: { id: "a", stage: "Inquiry" } }));
+    });
+    expect(patches()).toHaveLength(0);
+    act(() => {
+      dispatchEvent(new CustomEvent("leads:stage", { detail: { id: "a", stage: "Quoted" } }));
+    });
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    expect(JSON.parse(String(patches()[0][1]!.body))).toMatchObject({ id: "a", stage: "Quoted" });
   });
 
   it("says which parts of Today did not load instead of showing them empty", async () => {

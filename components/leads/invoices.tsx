@@ -1,9 +1,10 @@
 "use client";
 
 /* ── Money > Invoices on Astryx ───────────────────────────────────
- * Every invoice across leads, from `/api/leads/invoices` (invoices live
- * on full leads, never in the list's summaries). Paid by `isSettled`, Sent
- * when the Gmail sync saw hello@ mail it. New invoice picks the lead and
+ * Every invoice and quote across leads, from `/api/leads/invoices` (they live
+ * on full leads, never in the list's summaries). Each row's state is worked
+ * out by `stateChip`; the three tiles by `deskTotals`, invoices only, so a
+ * quote is never money owed. New invoice picks the lead and
  * opens the same design B sheet the lead page uses (InvoiceSheetB), whose
  * page sits beside the form once the content is 760 wide.
  * ─────────────────────────────────────────────────────────────── */
@@ -15,19 +16,30 @@ import { Text } from "@astryxdesign/core/Text";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Table } from "@astryxdesign/core/Table";
+import { Grid } from "@astryxdesign/core/Grid";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Page } from "@/components/leads/lists";
-import { Deliver, InvoiceSheetB, makePdf } from "@/components/leads/invoice";
+import { StatTile } from "@/components/leads/numbers";
+import { CHIP, Deliver, InvoiceSheetB, makePdf } from "@/components/leads/invoice";
 import { kindOf } from "@/components/leads/shared";
-import { balance, isSettled, subtotal, usd, type Invoice } from "@/lib/leads/invoice";
-import { dayLabel, deskCall, sendLeadPatch, type Patch } from "@/lib/leads/lead-desk";
+import { balance, deskTotals, isQuote, isSettled, overdue, stateChip, subtotal, usd, type Invoice } from "@/lib/leads/invoice";
+import { dayLabel, deskCall, sendLeadPatch, ymdPT, type Patch } from "@/lib/leads/lead-desk";
 import { errorText } from "@/lib/utils";
 import type { Lead, LeadSummary } from "@/lib/leads/leads";
 
-/** One invoice as `?invoices` answers it: the invoice, its lead's id and name. */
-export type InvoiceRow = Invoice & { lead: string; name: string };
+/** One invoice or quote as `/invoices` answers it: the document, its lead's id and name. */
+export type InvoiceRow = Invoice & { lead: string; name: string; invoicedAs?: string };
 type Row = InvoiceRow & Record<string, unknown>;
+type Show = "all" | "unpaid" | "overdue" | "quotes";
+const count = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "S"}`;
 
-export const status = (i: Invoice) => (isSettled(i) ? "Paid" : i.sentAt ? "Sent" : "Unpaid");
+/** The rows a filter shows: invoices and quotes together for All, newest first. */
+export function shown(invoices: InvoiceRow[], quotes: InvoiceRow[], show: Show, today: string) {
+  if (show === "quotes") return quotes;
+  if (show === "unpaid") return invoices.filter((r) => !isSettled(r));
+  if (show === "overdue") return invoices.filter((r) => overdue(r, today));
+  return [...invoices, ...quotes].sort((a, b) => b.at.localeCompare(a.at));
+}
 
 export function InvoicesDesk({
   leads,
@@ -38,15 +50,16 @@ export function InvoicesDesk({
   open: (l: LeadSummary) => void;
   changed: (l: Lead) => void;
 }) {
-  const [rows, setRows] = React.useState<InvoiceRow[] | null>(null);
+  const [docs, setDocs] = React.useState<{ invoices: InvoiceRow[]; quotes: InvoiceRow[] } | null>(null);
+  const [show, setShow] = React.useState<Show>("all");
   const [note, setNote] = React.useState<string | null>(null);
   const [made, setMade] = React.useState<{ inv: Invoice; l: LeadSummary; file: File } | null>(null);
   // null: the table. "": picking the lead. An id: that lead's sheet, once `full` is in.
   const [making, setMaking] = React.useState<string | null>(null);
   const [full, setFull] = React.useState<Lead | null>(null);
   const load = React.useCallback(() => {
-    deskCall<{ invoices: InvoiceRow[] }>({ path: "/invoices" })
-      .then((o) => setRows(o.invoices))
+    deskCall<{ invoices: InvoiceRow[]; quotes?: InvoiceRow[] }>({ path: "/invoices" })
+      .then((o) => setDocs({ invoices: o.invoices, quotes: o.quotes ?? [] }))
       .catch((e: unknown) => setNote(errorText(e)));
   }, []);
   React.useEffect(load, [load]);
@@ -76,10 +89,33 @@ export function InvoicesDesk({
     return next;
   };
 
-  const owed = (rows ?? []).filter((r) => !isSettled(r)).reduce((n, r) => n + balance(r), 0);
+  const today = ymdPT();
+  const rows = docs ? shown(docs.invoices, docs.quotes, show, today) : null;
+  const t = docs ? deskTotals(docs.invoices, today) : null;
   const picked = making ? byId(making) : undefined;
+  const month = new Date(`${today}T12:00:00`).toLocaleDateString("en-US", { month: "short" });
   return (
-    <Page eyebrow={rows ? `${rows.length} ON THE DESK · ${usd(owed)} UNPAID` : "LOADING"} title="Invoices">
+    <Page
+      eyebrow={docs ? `${count(docs.invoices.length, "INVOICE")} · ${count(docs.quotes.length, "QUOTE")}` : "LOADING"}
+      title="Invoices"
+    >
+      {t ? (
+        <Grid columns={{ minWidth: 180 }} gap={3}>
+          <StatTile k="Left to pay" v={usd(t.left)} hint="On open invoices" />
+          <StatTile k="Overdue" v={usd(t.over)} hint="Past their due day" />
+          <StatTile k={`Paid ${month}`} v={usd(t.paid)} hint="On invoices, since the 1st" />
+        </Grid>
+      ) : null}
+      {docs ? (
+        <HStack>
+          <SegmentedControl label="Show" size="sm" value={show} onChange={(v) => setShow(v as Show)}>
+            <SegmentedControlItem value="all" label="All" />
+            <SegmentedControlItem value="unpaid" label="Unpaid" />
+            <SegmentedControlItem value="overdue" label="Overdue" />
+            <SegmentedControlItem value="quotes" label="Quotes" />
+          </SegmentedControl>
+        </HStack>
+      ) : null}
       {making === null ? (
         <HStack>
           <Button label="New invoice" variant="secondary" size="sm" onClick={() => setMaking("")} />
@@ -152,13 +188,18 @@ export function InvoicesDesk({
             { key: "shoot", header: "Shoot", renderCell: (r) => kindOf(byId(r.lead)?.kind) ?? "" },
             { key: "date", header: "Date", renderCell: (r) => dayLabel(`${r.date}T12:00:00`) },
             { key: "total", header: "Total", renderCell: (r) => <Text type="code">{usd(subtotal(r.lines))}</Text> },
-            { key: "balance", header: "Balance", renderCell: (r) => <Text type="code">{usd(isSettled(r) ? 0 : balance(r))}</Text> },
+            {
+              key: "balance",
+              header: "Left",
+              renderCell: (r) => (isQuote(r) ? "" : <Text type="code">{usd(isSettled(r) ? 0 : Math.max(0, balance(r)))}</Text>),
+            },
             {
               key: "status",
-              header: "Status",
-              renderCell: (r) => (
-                <Badge label={status(r)} variant={status(r) === "Paid" ? "success" : status(r) === "Sent" ? "blue" : "neutral"} />
-              ),
+              header: "State",
+              renderCell: (r) => {
+                const c = stateChip(r, today, dayLabel);
+                return <Badge label={c.label} variant={CHIP[c.s]} />;
+              },
             },
             {
               key: "do",
@@ -173,7 +214,9 @@ export function InvoicesDesk({
           ]}
         />
       ) : rows ? (
-        <Text color="secondary">No invoices yet. New invoice makes one from a lead.</Text>
+        <Text color="secondary">
+          {show === "all" ? "No invoices yet. New invoice makes one from a lead." : "None here."}
+        </Text>
       ) : null}
     </Page>
   );

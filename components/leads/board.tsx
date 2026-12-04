@@ -83,6 +83,9 @@ export function BoardDesk({
                 {rows.map((l) => (
                   <div
                     key={l.id}
+                    data-lead-id={l.id}
+                    data-lead-stage={l.stage}
+                    data-lead-stages={STAGES.join("|")}
                     draggable
                     onDragStart={(e) => {
                       dragged.current = l;

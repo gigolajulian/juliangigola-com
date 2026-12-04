@@ -138,7 +138,7 @@
 /* ── Have something in mind? (was By quote, 3.5): the ask and its two ways in on 5 columns, the four kinds of work as rows on 7 ── */
 [data-mtscroll] .mt-ask{display:grid;grid-template-columns:5fr 7fr;gap:calc(80 * var(--u));padding:calc(120 * var(--u)) calc(36 * var(--u));border-top:1px solid var(--hair)}
 [data-mtscroll] .mt-ask-h{margin:0;font:900 calc(88 * var(--u))/1 var(--display);letter-spacing:-.05em}
-[data-mtscroll] .mt-ask-note{margin:calc(40 * var(--u)) 0 0;max-width:44ch;font:500 max(13px,calc(14 * var(--u)))/1.5 var(--display);color:var(--mute)}
+[data-mtscroll] .mt-ask-note{margin:calc(40 * var(--u)) 0 0;max-width:44ch;font:500 max(14px,calc(14 * var(--u)))/1.5 var(--display);color:var(--mute)}
 [data-mtscroll] .mt .mt-ask-note b{font-weight:inherit;color:var(--ink)}
 [data-mtscroll] .mt-ask-cta{display:flex;flex-direction:column;align-items:flex-start;gap:18px;margin-top:calc(32 * var(--u))}
 [data-mtscroll] .mt .mt-ask-cta .btn{width:calc(280 * var(--u))}
@@ -244,7 +244,7 @@
 [data-mtscroll] .mt-card .mt-close-t{position:absolute!important;top:22px;right:22px;display:grid;place-items:center;width:44px;min-width:44px;height:44px;padding:0!important;color:var(--mute);transition:color .15s ease-out}
 [data-mtscroll] .mt-card .mt-close-t:is(:hover,:focus-visible){color:var(--ink)}
 [data-mtscroll] .mt-card-t{font:900 56px/.95 var(--display);letter-spacing:-.05em;margin:0 0 12px}
-[data-mtscroll] .mt-card-l{margin:0 0 20px;color:var(--mute);font-size:13px}
+[data-mtscroll] .mt-card-l{margin:0 0 20px;color:var(--mute);font-size:14px}
 [data-mtscroll] .mt-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
 [data-mtscroll] .mt-chips button{padding:10px 14px!important;border:1px solid #3a3a3a!important;font-size:11px}
 [data-mtscroll] .mt-chips [aria-pressed="true"]{background:var(--ink)!important;color:var(--bg)!important;border-color:var(--ink)!important}
@@ -317,7 +317,7 @@
   [data-mtscroll] .mt-brs.pair{column-gap:14px}
   [data-mtscroll] .mt-brs.pair .mt-br{flex-direction:column;gap:4px}
   [data-mtscroll] .mt-brs.pair .mt-br b{font-size:22px}
-  [data-mtscroll] .mt .mt-dep{margin-top:10px;font:500 13px/1.45 var(--display);letter-spacing:0;text-transform:none;color:var(--grey)}
+  [data-mtscroll] .mt .mt-dep{margin-top:10px;font:500 14px/1.45 var(--display);letter-spacing:0;text-transform:none;color:var(--grey)}
   [data-mtscroll] .mt-pages{column-gap:18px;margin-top:6px;padding-top:4px}
   [data-mtscroll] .mt-pages>.lbl{flex-basis:100%;margin:0;padding-top:10px}
   [data-mtscroll] .mt-bar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:12px;padding:12px max(16px,env(safe-area-inset-right)) max(30px,calc(env(safe-area-inset-bottom) + 12px)) max(16px,env(safe-area-inset-left));background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-top:1px solid var(--hair)}
@@ -328,7 +328,7 @@
   /* Have something in mind?: one column, the rows under the ask, Inquire the full width. */
   [data-mtscroll] .mt-ask{display:block;padding:56px 16px}
   [data-mtscroll] .mt-ask-h{font-size:clamp(34px,11.3vw,64px)}
-  [data-mtscroll] .mt-ask-note{margin-top:30px;font-size:13px}
+  [data-mtscroll] .mt-ask-note{margin-top:30px;font-size:14px}
   [data-mtscroll] .mt-ask-cta{margin-top:24px}
   [data-mtscroll] .mt .mt-ask-cta .btn{width:100%}
   [data-mtscroll] .mt-ask-rows{margin-top:28px}

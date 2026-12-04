@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, type Mock } from "vitest";
-import { render, screen } from "@testing-library/react";
-import { InvoicesDesk, status } from "@/components/leads/invoices";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { InvoicesDesk, shown } from "@/components/leads/invoices";
 import { deskCall } from "@/lib/leads/lead-desk";
 import { inv, iso, lead } from "./leads-fixtures";
 
@@ -9,19 +9,35 @@ vi.mock("@/lib/leads/lead-desk", async (actual) => ({ ...(await actual<typeof im
 const call = deskCall as unknown as Mock;
 
 describe("InvoicesDesk", () => {
-  it("reads paid, sent and unpaid, and totals what is owed", async () => {
-    expect(status(inv("1", { paidAt: iso }))).toBe("Paid");
-    expect(status(inv("1", { at: "2026-10-01T00:00:00Z" }))).toBe("Paid"); // before the log, counts paid
-    expect(status(inv("1", { sentAt: iso }))).toBe("Sent");
-    expect(status(inv("1"))).toBe("Unpaid");
+  it("filters: All is invoices and quotes newest first, Unpaid and Overdue never a quote, Quotes only quotes", () => {
+    const open = inv("1226", { date: "2026-12-01", at: "2026-12-01T20:00:00Z", b: { due: "2026-12-10" } as never });
+    const late = inv("1126", { b: { due: "2026-11-30" } as never });
+    const paid = inv("1126-2", { paidAt: iso });
+    const q = inv("Q1226", { paid: 0, at: "2026-12-02T20:00:00Z" });
+    const nos = (rs: { no: string }[]) => rs.map((r) => r.no);
+    expect(nos(shown([open, late, paid], [q], "all", "2026-12-04"))).toEqual(["Q1226", "1226", "1126", "1126-2"]);
+    expect(nos(shown([open, late, paid], [q], "unpaid", "2026-12-04"))).toEqual(["1226", "1126"]);
+    expect(nos(shown([open, late, paid], [q], "overdue", "2026-12-04"))).toEqual(["1126"]);
+    expect(nos(shown([open, late, paid], [q], "quotes", "2026-12-04"))).toEqual(["Q1226"]);
+  });
 
-    call.mockImplementation(async () => ({ invoices: [inv("1126"), inv("1126-2", { paidAt: iso }), inv("1026", { lead: "gone" })] }));
+  it("shows each row's state and the tiles, counts a quote apart, and filters to quotes", async () => {
+    call.mockImplementation(async () => ({
+      invoices: [inv("1126"), inv("1126-2", { paidAt: iso }), inv("1026", { lead: "gone" })],
+      quotes: [inv("Q1226", { paid: 0, sentAt: iso })],
+    }));
     render(<InvoicesDesk leads={[lead("a", { name: "Ana Ruiz" })]} open={() => {}} changed={() => {}} />);
-    expect(await screen.findByText("3 ON THE DESK · $1,600.00 UNPAID")).toBeTruthy();
+    expect(await screen.findByText("3 INVOICES · 1 QUOTE")).toBeTruthy();
+    // Two open invoices at $800 each: the quote's $900 is never money owed.
+    expect(screen.getAllByText("$1,600.00").length).toBeGreaterThan(0);
     expect(screen.getByText("1126-2")).toBeTruthy();
+    expect(screen.getByText(/^Sent /)).toBeTruthy();
     // The invoice whose lead is gone cannot open.
     const opens = screen.getAllByRole("button", { name: "Open" }) as HTMLButtonElement[];
     expect(opens.filter((b) => b.disabled || b.getAttribute("aria-disabled") === "true")).toHaveLength(1);
+    fireEvent.click(screen.getByText("Quotes"));
+    expect(screen.getByText("Q1226")).toBeTruthy();
+    expect(screen.queryByText("1126-2")).toBeNull();
   });
 
   it("says so when there are none", async () => {

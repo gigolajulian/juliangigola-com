@@ -38,7 +38,7 @@ import { useSiteThemeRead } from "@/lib/site-theme";
 import type { Template } from "@/lib/leads/lead-crm";
 import { KEY_STORE, TOKEN_STORE } from "@/lib/admin/admin-github";
 import { localGet, localRemove, localSet } from "@/lib/storage";
-import { leadIdOf, leadStoreKey, leadSummary, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
+import { isStage, leadIdOf, leadStoreKey, leadSummary, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
 import { TodayDesk } from "@/components/leads/today";
 import { EdgeBack, isStandalone, STILL_CSS, swipeBackOn, useLeadHistory } from "@/components/leads/swipe-back";
 import { SkeletonRows, SkeletonText } from "@/components/leads/skeletons";
@@ -264,6 +264,23 @@ export function LeadsDesk() {
       .catch((e: unknown) => setError(loadErrorText(e)));
   }, []);
   React.useEffect(load, [load]);
+  // The LEADS desktop app's right-click Status menu (row.tsx LeadMark) asks with `leads:stage`:
+  // the same PATCH as dragging a board card, and the same alert and reload when it fails.
+  React.useEffect(() => {
+    const on = (e: Event) => {
+      const { id, stage } = (e as CustomEvent<{ id?: unknown; stage?: unknown }>).detail ?? {};
+      const l = leads?.find((r) => r.id === id);
+      if (!l || !isStage(stage) || l.stage === stage) return;
+      sendLeadPatch(l.id!, { stage }, l.rev)
+        .then((n) => setLeads((rs) => rs?.map((r) => (r.email === n.email ? { ...r, ...leadSummary(n), id: r.id } : r)) ?? null))
+        .catch((err: unknown) => {
+          alert(errorText(err));
+          load();
+        });
+    };
+    addEventListener("leads:stage", on);
+    return () => removeEventListener("leads:stage", on);
+  }, [leads, load]);
   // The installed app's badge: unread leads not put aside.
   React.useEffect(() => {
     if (leads) setUnreadBadge(leads.filter((l) => l.unread && !isSetAside(l)).length);

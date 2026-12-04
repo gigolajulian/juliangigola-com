@@ -1003,6 +1003,25 @@ html[data-ds] body > footer {
   --dur-photo: 600ms;
   --dur-show: 1000ms;
 }
+/* ── One Clock, the hard-coded values (trial, `?clock`, lib/flags/clock.ts) ──
+   v3.css reads its old 150 / 250 / 400ms and plain `ease` as `var(--oc-150, .15s)` and so on, so without the flag
+   nothing moves. With it they take the clock: hover 200, small 300, page 500, and the out curve. */
+html[data-clock] {
+  --oc-150: var(--ds-hover);
+  --oc-250: var(--ds-small);
+  --oc-400: var(--ds-page);
+  --oc-ease: var(--ease-out-strong);
+}
+/* The same standing decisions as the token remap above keep their timing. */
+html[data-clock]::view-transition,
+html[data-clock] .v3 :is(#p-flow, .flow, .sv-book, .site-hdr),
+html[data-clock] :is(.ed-btn, .drift-wall, dialog),
+html[data-clock] body > footer {
+  --oc-150: 0.15s;
+  --oc-250: 0.25s;
+  --oc-400: 0.4s;
+  --oc-ease: ease;
+}
 /* Tracking has three values: -0.05em on big titles, -0.04em on row titles, 0.14em on labels. The
    wordmark, the home cover and the booking card keep theirs (standing decisions). */
 html[data-ds]:root .v3 :is(.door h3, .reach-out b, .reach-call :is(h2, h3), .pj-ask h2, .cv-meta h2, #p-campus .s4-row h2, .nf-num, .v4f-row > span) {
@@ -1013,6 +1032,10 @@ html[data-ds]:root .v3 :is(.row .t, .clients b, .svc li, .ab-steps b, .fig b, .k
 }
 html[data-ds]:root .v3 :is(#p-bts .label, .pj-bts .label, .strip .idx small) {
   letter-spacing: var(--ds-track-label);
+}
+/* The Reading Size Rule (pick B1): no 13px reading text. The steps on /contact were 13px. */
+html[data-ds] .v3 .ab-steps p {
+  font-size: 0.875rem;
 }
 
 /* ── S2, Inquire carries the session ──────────────────────────────────────
@@ -1185,3 +1208,9 @@ html:not([data-ds]) .mt-wall .w-d,
 html[data-ds][data-theme="light"] .mt-wall .w-d,
 html[data-ds]:not([data-theme="light"]) .mt-wall .w-l { display: none; }
 .mt-wall i.w-l, .mt-wall i.w-d { font-style: normal; }
+
+/* The Title Weight Rule (pick C1): titles and tiles are 900. Legal's clause headings, the 404 list, the steps on
+   /contact and the inquiry kinds were 800. The package price and the figures face keep 800. */
+html[data-ds] .v3 :is(.lg-clause h3, .nf-list .row .t, .ab-steps b, .kind b) {
+  font-weight: 900;
+}
