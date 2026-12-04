@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { matches } from "@/lib/device";
 import { THEME_COLOR } from "@/lib/theme-color";
 import { sessionGet } from "@/lib/storage";
+import { applyDs } from "@/lib/flags/ds";
 
 /* ── the numerals, and the hand that focuses them ──────────────────
  * The 404 opens out of focus: the numerals sit under 16px of blur at 78%,
@@ -31,9 +32,11 @@ export function NotFoundScene({ children }: { children: React.ReactNode }) {
 
   /* A notFound() under a dynamic segment is served as Next's bare error
      shell and rendered on the client, where the layout's inline theme
-     script never runs. Same logic, before this tree's first paint. */
+     script never runs. Same logic, before this tree's first paint. The design
+     system flag (`data-ds`) is set by a head script too, so it gets the same. */
   React.useLayoutEffect(() => {
     const html = document.documentElement;
+    if (!("ds" in html.dataset)) applyDs();
     if (html.dataset.theme) return;
     const t = sessionGet("theme");
     const l = t === "light" || (t !== "dark" && matchMedia("(prefers-color-scheme: light)").matches);
