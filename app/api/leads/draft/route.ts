@@ -3,6 +3,7 @@ import { lockOp } from "@/lib/booking/engine";
 import { bodyOf, json, upstreamError } from "@/lib/http";
 import { recordLead } from "@/lib/leads/lead-store";
 import { discardDraft, listDrafts, needsReauth, readDraft, saveDraft } from "@/lib/leads/mail/drafts";
+import { newTrack, signTrack } from "@/lib/leads/mail/track";
 import { errorText, looksLikeEmail } from "@/lib/utils";
 
 /* ── Gmail drafts from the lead desk ─────────────────────────────
@@ -12,7 +13,9 @@ import { errorText, looksLikeEmail } from "@/lib/utils";
  * "drafted" on the lead once per draft. GET `?id=` reads one draft and its
  * send record; GET alone lists hello@'s drafts for the drafts tracker.
  * DELETE `?id=` discards one. A draft that is sending or sent can't be
- * changed or discarded. Nothing here sends: sending is Julian's tap in the
+ * changed or discarded. A tracked draft (the default) is noted in the lock,
+ * so the tracker keeps its opens and clicks and the Gmail sync can mark it
+ * sent or bounced (`lib/leads/mail/track.ts`). Nothing here sends: sending is Julian's tap in the
  * app (phase 3), through the booking lock. Behind the /admin gate.
  * ─────────────────────────────────────────────────────────────── */
 
@@ -63,10 +66,21 @@ export async function POST(request: Request) {
       if (!was) return json({ error: "No such draft: sent from Gmail, or discarded." }, 404);
       track = was.track;
     }
-    // On unless turned off; the id is read by phase 2's tracking. Kept across edits.
-    if (b.track !== false) track ??= crypto.randomUUID().replace(/-/g, "").slice(0, 24);
+    // On unless turned off, and kept across edits. No signing key, no tracking: the header and the pixel go together.
+    if (b.track !== false) track ??= newTrack();
     else track = undefined;
-    const draft = await saveDraft(g.env.GCAL_OAUTH, { to, subject, text, replyTo, track }, id);
+    const mark = track ? ((await signTrack(g.env.BOOKING_SECRET, track)) ?? undefined) : undefined;
+    if (!mark) track = undefined;
+    let draft = await saveDraft(g.env.GCAL_OAUTH, { to, subject, text, replyTo, track, mark }, id);
+    // Tracked only once noted: a lock that can't take it (down, or an older booking Worker) gets the draft saved
+    // again untracked, so a client never gets a pixel or a link the tracker won't answer.
+    if (track) {
+      const noted = await lockOp(g.env, "mailDraft", { track, to: to.toLowerCase(), draftId: draft.id, threadId: draft.threadId }).then(
+        () => true,
+        (e: unknown) => (console.error("draft: note tracking", String(e)), false),
+      );
+      if (!noted) draft = await saveDraft(g.env.GCAL_OAUTH, { to, subject, text, replyTo }, draft.id);
+    }
     await recordLead(g.env, to, { event: { at: new Date().toISOString(), kind: "drafted", ref: draft.id, note: subject.slice(0, 120) } });
     return json({ draft }, id ? 200 : 201);
   } catch (e) {

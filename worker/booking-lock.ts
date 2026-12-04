@@ -16,7 +16,9 @@ import {
   type LockOps,
   type Store,
 } from "../lib/booking/engine";
+import { readDraft } from "../lib/leads/mail/drafts";
 import { sendDraft, sendRecord } from "../lib/leads/mail/send";
+import { noteBounce, noteDraft, noteHit, noteSent, readTrack } from "../lib/leads/mail/track";
 
 /* ── the booking lock: one Durable Object for hello@'s calendar ─────
  * Every booking passes through `serial`, so a recheck and its insert
@@ -66,6 +68,12 @@ export class BookingLock {
       sendDraft: ({ id, messageId }) =>
         this.serial(() => sendDraft(store, env.GCAL_OAUTH, { id: String(id), messageId: messageId && String(messageId) })),
       sendState: async (id) => ({ record: await sendRecord(store, String(id)) }),
+      mailDraft: async (d) => (await noteDraft(store, d), { ok: true }),
+      mailHit: async ({ track, hit }) => ({ kept: await noteHit(store, String(track), hit) }),
+      // The thread fallback asks Gmail whether the noted draft is gone before it calls the draft sent.
+      mailSent: async (m) => ({ track: await noteSent(store, m, async (id) => !(await readDraft(env.GCAL_OAUTH, id))) }),
+      mailBounce: async (b) => ({ track: await noteBounce(store, b) }),
+      mailRead: (track) => readTrack(store, String(track)),
     };
   }
 

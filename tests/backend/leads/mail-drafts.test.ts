@@ -15,6 +15,7 @@ import { BookingLock } from "@/worker/booking-lock";
 const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
 const { POST, GET, DELETE } = await import("@/app/api/leads/draft/route");
+const { GET: TRACK } = await import("@/app/api/leads/track/route");
 
 type Msg = { id: string; threadId: string; labelIds: string[]; internalDate: string; raw?: string };
 let drafts: Map<string, Msg>;
@@ -60,6 +61,7 @@ beforeEach(() => {
     INBOX: kv,
     LEADS_KEY,
     GCAL_OAUTH: GOOGLE_OAUTH,
+    BOOKING_SECRET: "test-booking-secret",
     BOOKING_LOCK: fakeLock(new BookingLock({ storage: store }, { GCAL_OAUTH: GOOGLE_OAUTH })),
   };
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
@@ -294,5 +296,42 @@ describe("no email is ever sent twice", () => {
     sendMode = "ok";
     expect((await lockSend({ id })).status).toBe("sent");
     expect(sends).toBe(1);
+  });
+});
+
+describe("phase 2: a tracked draft", () => {
+  it("carries the pixel, is noted in the lock, and reads back as drafted", async () => {
+    const res = await call(POST, "POST", "", { ...MAIL, text: "Hi Ana,\n\nThe work: https://juliangigola.com/portfolio\n\nThanks," });
+    const { draft } = (await res.json()) as { draft: { id: string; track: string; threadId: string } };
+    const html = plain(drafts.get(draft.id)!.raw!);
+    expect(html).toContain(`https://juliangigola.com/m/o/${draft.track}.`);
+    expect(html).toContain(`https://juliangigola.com/m/c/${draft.track}.`);
+
+    const read = await TRACK(new Request(`https://juliangigola.com/api/leads/track?t=${draft.track}`, { headers: admin }));
+    expect(read.status).toBe(200);
+    const body = (await read.json()) as { record: { draftId: string; to: string; threadId: string }; state: { state: string } };
+    expect(body.record).toMatchObject({ draftId: draft.id, to: MAIL.to, threadId: draft.threadId });
+    expect(body.state.state).toBe("drafted");
+  });
+
+  it("has no pixel and no record when tracking is off, and the read route is admin only", async () => {
+    const { id } = await ((await call(POST, "POST", "", { ...MAIL, track: false })).json() as Promise<{ draft: { id: string } }>).then((j) => j.draft);
+    expect(plain(drafts.get(id)!.raw!)).not.toContain("/m/");
+    expect([...store.data.keys()].some((k) => k.startsWith("mail:"))).toBe(false);
+    expect((await TRACK(new Request("https://juliangigola.com/api/leads/track?t=0123456789abcdef01234567"))).status).toBe(401);
+  });
+});
+
+describe("phase 2: when the lock can't note a draft", () => {
+  it("saves it again untracked, so no pixel or tracked link reaches a client", async () => {
+    ctx.env.BOOKING_LOCK = fakeLock({ fetch: async () => Response.json({ error: "unknown op" }, { status: 400 }) });
+    const res = await call(POST, "POST", "", { ...MAIL, text: "Hi Ana,\n\nhttps://juliangigola.com/portfolio\n\nThanks," });
+    expect(res.status).toBe(201);
+    const { draft } = (await res.json()) as { draft: { id: string; track?: string } };
+    expect(drafts.size).toBe(1);
+    const raw = drafts.get(draft.id)!.raw!;
+    expect(plain(raw)).not.toContain("/m/");
+    expect(headersOf(raw)["x-jg-track"]).toBeUndefined();
+    expect(draft.track).toBeUndefined();
   });
 });

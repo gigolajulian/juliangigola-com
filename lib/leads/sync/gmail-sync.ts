@@ -1,3 +1,4 @@
+import { lockOp } from "@/lib/booking/engine";
 import { gcal } from "@/lib/google";
 import { statusOf } from "@/lib/http";
 import { sealer } from "@/lib/seal";
@@ -12,6 +13,10 @@ import { canonLeads, findLead, recordLead, type LeadStore } from "../lead-store"
  * is with: his sent mail as "replied", theirs as "wrote". Only people who are
  * already leads; the rest of his mail is never stored. The cursor is the
  * one plain value kept, a Gmail history id.
+ * Tracked email (`lib/leads/mail/track.ts`): a sent copy marks its track
+ * sent, and a mailer-daemon reply pointing back at it marks it bounced, with
+ * Gmail's reason. Bounces come from outside the lead list: the one kind of
+ * mail read that isn't a lead's, and only its headers and snippet.
  * ─────────────────────────────────────────────────────────────── */
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -21,11 +26,13 @@ const BUDGET = 25;
 const SKIP = ["SPAM", "TRASH", "DRAFT", "CHAT"];
 /** Headers and attachment names, no bodies: `format=metadata` has no part names, so the full format cut down by `fields`. */
 export const FIELDS =
-  "format=full&fields=id,labelIds,internalDate,payload(headers(name,value),parts(filename,parts(filename,parts(filename))))";
+  "format=full&fields=id,threadId,labelIds,internalDate,snippet,payload(headers(name,value),parts(filename,parts(filename,parts(filename))))";
 
 type Part = { filename?: string; parts?: Part[] };
 export type Msg = {
   id: string;
+  threadId?: string;
+  snippet?: string;
   labelIds?: string[];
   internalDate?: string;
   payload?: { headers?: { name: string; value: string }[]; parts?: Part[] };
@@ -64,8 +71,38 @@ export function mailChanges(m: Msg): { email: string; c: Change }[] {
   return email ? [{ email, c: { event: { ...event, kind: "wrote" as const }, ...(name && !name.includes("@") ? { name } : {}) } }] : [];
 }
 
+const BOUNCER = /mailer-daemon|postmaster/i;
+
+/** What one Gmail message means for tracked email: a sent copy, a bounce, or nothing. */
+export function trackChange(m: Msg) {
+  const h = (n: string) => m.payload?.headers?.find((x) => x.name.toLowerCase() === n)?.value ?? "";
+  const at = new Date(Number(m.internalDate) || Date.now()).toISOString();
+  if (m.labelIds?.includes("SENT")) {
+    const to = [...`${h("to")},${h("cc")}`.matchAll(ADDRESS)].map((x) => x[0].toLowerCase());
+    return {
+      sent: { track: h("x-jg-track") || undefined, threadId: m.threadId, to, at, id: m.id, messageId: h("message-id") || undefined },
+    };
+  }
+  if (!BOUNCER.test(h("from"))) return null;
+  const refs = `${h("in-reply-to")} ${h("references")}`.split(/\s+/).filter((r) => r.startsWith("<"));
+  return refs.length ? { bounce: { refs, at, reason: (m.snippet ?? "").slice(0, 300) } } : null;
+}
+
+type SyncEnv = LeadStore & Parameters<typeof lockOp>[0] & { GCAL_OAUTH?: string };
+
+/** Hands a sent copy or a bounce to the tracker. Never throws: the lock failing must not stall the cursor. */
+async function noteTracked(env: SyncEnv, m: Msg) {
+  const t = trackChange(m);
+  try {
+    if (t?.sent) await lockOp(env, "mailSent", t.sent);
+    else if (t?.bounce) await lockOp(env, "mailBounce", t.bounce);
+  } catch (e) {
+    console.error("gmail sync tracking", String(e));
+  }
+}
+
 /** Reads what is new in hello@'s mailbox and folds it into leads. Returns how many lead events it handed over (a repeat folds in as a no-op). */
-export async function syncGmail(env: LeadStore & { GCAL_OAUTH?: string }): Promise<number> {
+export async function syncGmail(env: SyncEnv): Promise<number> {
   const kv = env.INBOX;
   const s = await sealer(env.LEADS_KEY);
   if (!kv || !s) return 0;
@@ -111,6 +148,7 @@ export async function syncGmail(env: LeadStore & { GCAL_OAUTH?: string }): Promi
           if (statusOf(e) === 404) continue;
           throw e;
         }
+        await noteTracked(env, m);
         for (const { email, c } of mailChanges(m)) {
           // One lead that will not open must not stop the sync: the cursor would never move past it.
           try {
