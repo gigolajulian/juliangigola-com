@@ -1,7 +1,7 @@
 /* ── juliangigola-booking: the Worker that holds the booking lock ──
  * Deployed on its own (`npx wrangler deploy -c worker/wrangler.jsonc`),
  * never by Workers Builds. The site's Worker reaches the lock through its
- * BOOKING_LOCK binding (`script_name`); nothing is served here.
+ * BOOKING_LOCK binding (`script_name`).
  * Hourly, `scheduled` mails the day-before reminders (`remind`). Every ten
  * minutes it asks the site to fold hello@'s new Gmail into leads
  * (`app/api/leads/gmail`), so leads, their key and Gmail stay on the site,
@@ -11,6 +11,8 @@
  * Pacific run asks for the galleries' daily summary (`app/api/proof/daily`),
  * and `health` loads the site's main pages, mailing hello@ from book@ when one
  * fails. It goes through SITE, so it proves the site's Worker answers, not DNS.
+ * Its one route, juliangigola.com/m/*, is email tracking (`mailTrack`): the
+ * open pixel and the click redirect of `lib/leads/mail/track.ts`.
  * ─────────────────────────────────────────────────────────────── */
 
 import { lockOp, type BookingEnv } from "../lib/booking/engine";
@@ -18,12 +20,14 @@ import { manageLinks } from "../lib/booking/manage-link";
 import { confirmOf, sendConfirm } from "../lib/booking/confirm";
 import { TZ } from "../lib/time-zone";
 import { scrubConsole } from "../lib/scrub";
+import { proxyOf, safeTarget, verifyTrack, type TrackHit } from "../lib/leads/mail/track";
 
 export { BookingLock } from "./booking-lock";
 
 // Logs carry no addresses, phone numbers or keys (`lib/scrub.ts`).
 scrubConsole();
 
+type Ctx = { waitUntil(p: Promise<unknown>): void };
 type Env = Pick<BookingEnv, "BOOKING_LOCK" | "CLIENT_EMAIL" | "BOOKING_SECRET"> & { WORKER_KEY?: string; SITE?: CloudflareEnv["ASSETS"] };
 
 /** Mails every reminder and heads-up due now, then marks it, so the next hour skips it. A failed send is marked too, so a
@@ -103,12 +107,48 @@ export async function health(env: Env) {
   return bad;
 }
 
+const GIF = Uint8Array.from(atob("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"), (c) => c.charCodeAt(0));
+const NO_STORE = { "cache-control": "no-store, no-cache, must-revalidate, private", "x-robots-tag": "noindex" };
+
+/** Keeps one open or click in the lock, after the answer has gone. Never throws. */
+function keepHit(env: Env, ctx: Ctx, track: string, req: Request, kind: TrackHit["kind"], url?: string) {
+  const ua = req.headers.get("user-agent") ?? "";
+  const asn = (req as Request & { cf?: { asn?: number } }).cf?.asn;
+  const hit: TrackHit = { kind, at: new Date().toISOString(), proxy: proxyOf(ua, asn), ua: ua.slice(0, 200), ...(url ? { url } : {}) };
+  ctx.waitUntil(lockOp(env, "mailHit", { track, hit }).catch((e: unknown) => console.error("mail hit", String(e))));
+}
+
+/**
+ * /m/o/<id>.gif answers the 1x1 gif and /m/c/<id>?u= redirects to `u` when it
+ * is on juliangigola.com (400 otherwise, so it is never an open redirect).
+ * A hit is kept only when the id is one we signed; either way the reader gets
+ * the image or the page. Everything else here is a 404.
+ */
+export async function mailTrack(req: Request, env: Env, ctx: Ctx) {
+  const url = new URL(req.url);
+  let m = /^\/m\/o\/([^/]+)\.gif$/.exec(url.pathname);
+  if (m) {
+    const track = await verifyTrack(env.BOOKING_SECRET, m[1]);
+    if (track) keepHit(env, ctx, track, req, "open");
+    return new Response(GIF, { headers: { "content-type": "image/gif", ...NO_STORE } });
+  }
+  m = /^\/m\/c\/([^/]+)$/.exec(url.pathname);
+  if (m) {
+    const target = safeTarget(url.searchParams.get("u"));
+    if (!target) return new Response("Bad link.", { status: 400, headers: NO_STORE });
+    const track = await verifyTrack(env.BOOKING_SECRET, m[1]);
+    if (track) keepHit(env, ctx, track, req, "click", target);
+    return new Response(null, { status: 302, headers: { location: target, ...NO_STORE } });
+  }
+  return new Response("Not found.", { status: 404 });
+}
+
 export const HOURLY = "0 * * * *";
 export const WEEKLY = "0 16,17 * * 1";
 
 const worker = {
-  fetch: () => new Response("Not found.", { status: 404 }),
-  scheduled: (event: { cron: string }, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) =>
+  fetch: mailTrack,
+  scheduled: (event: { cron: string }, env: Env, ctx: Ctx) =>
     ctx.waitUntil(
       event.cron === HOURLY
         ? Promise.all([remind(env), daily(env), health(env)])

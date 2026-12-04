@@ -1,10 +1,14 @@
 import { gcal } from "@/lib/google";
+import { clickUrl, pixel, wraps } from "./track";
 
 /* ── an email from hello@, built for a Gmail draft ───────────────
  * Ported from MAIL PROTO's mail.py build(): an HTML part and a plain-text
  * part, his text in 14px Helvetica, the sign-off paragraph with margin 0,
  * then his Gmail signature. Links stay exactly as typed: the Gmail API
  * never rewrites them (the Claude Gmail connector did, into google.com/url).
+ * A tracked email (`mark`, the signed id) sends his public juliangigola.com
+ * links through the click tracker and ends with the open pixel
+ * (`./track.ts`); the text shown and the plain-text part stay as typed.
  * ─────────────────────────────────────────────────────────────── */
 
 export const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -36,25 +40,28 @@ export async function signature(secret: string | undefined, now = Date.now()): P
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const URL_RE = /https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]/g;
 
-/** One paragraph of his text: escaped, single newlines as <br>, each web address a link to exactly that address. */
-function para(text: string) {
+/** One paragraph of his text: escaped, single newlines as <br>, each web address a link to exactly that address (through the click tracker when `mark` is set and it is his public page). */
+function para(text: string, mark?: string) {
   let out = "";
   let last = 0;
   for (const m of text.matchAll(URL_RE)) {
-    out += esc(text.slice(last, m.index)) + `<a href="${esc(m[0])}">${esc(m[0])}</a>`;
+    const href = mark && wraps(m[0]) ? clickUrl(mark, m[0]) : m[0];
+    out += esc(text.slice(last, m.index)) + `<a href="${esc(href)}">${esc(m[0])}</a>`;
     last = m.index + m[0].length;
   }
   return (out + esc(text.slice(last))).replace(/\r?\n/g, "<br>");
 }
 
-/** His text as HTML: paragraphs on blank lines, the last one (the sign-off) with margin 0, then the signature. */
-export function bodyHtml(text: string, sig: string) {
+/** His text as HTML: paragraphs on blank lines, the last one (the sign-off) with margin 0, then the signature, then the pixel when tracked. */
+export function bodyHtml(text: string, sig: string, mark?: string) {
   const ps = text
     .trim()
     .split(/\r?\n\s*\r?\n/)
     .filter(Boolean);
   return (
-    ps.map((p, i) => `<p style="margin:${i === ps.length - 1 ? "0" : "0 0 12px"};${FONT}">${para(p.trim())}</p>`).join("") + `<br>${sig}`
+    ps.map((p, i) => `<p style="margin:${i === ps.length - 1 ? "0" : "0 0 12px"};${FONT}">${para(p.trim(), mark)}</p>`).join("") +
+    `<br>${sig}` +
+    (mark ? pixel(mark) : "")
   );
 }
 
@@ -74,7 +81,8 @@ const wrapped = (s: string) => b64(s).replace(/.{76}/g, "$&\r\n");
 export const raw = (mime: string) => b64(mime).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 export type Thread = { threadId: string; messageId: string; references?: string; subject?: string };
-export type Mail = { to: string; subject: string; text: string; track?: string; reply?: Thread };
+/** `track` is the bare id (the X-JG-Track header); `mark` the signed one for the HTML. Both or neither. */
+export type Mail = { to: string; subject: string; text: string; track?: string; mark?: string; reply?: Thread };
 
 /** The full MIME message: From hello@, To, Subject (Re: on a reply), the thread headers, and the two parts. */
 export function mime(m: Mail, sig: string): string {
@@ -94,5 +102,5 @@ export function mime(m: Mail, sig: string): string {
   const part = (type: string, body: string) =>
     [`--${boundary}`, `Content-Type: ${type}; charset="UTF-8"`, "Content-Transfer-Encoding: base64", "", wrapped(body)].join("\r\n");
   const text = `${m.text.trim()}\n\n${PLAIN_SIGNATURE}\n`;
-  return [...head, "", part("text/plain", text), part("text/html", bodyHtml(m.text, sig)), `--${boundary}--`, ""].join("\r\n");
+  return [...head, "", part("text/plain", text), part("text/html", bodyHtml(m.text, sig, m.mark)), `--${boundary}--`, ""].join("\r\n");
 }

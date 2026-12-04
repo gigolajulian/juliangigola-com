@@ -18,6 +18,10 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
 
+  // Email tracking (`mailTrack` in index.ts): the open pixel and click redirect. A route runs before the site's
+  // custom domain on the same host, so only /m/* reaches this Worker; the site has no /m pages.
+  "routes": [{ "pattern": "juliangigola.com/m/*", "zone_name": "juliangigola.com" }],
+
   "durable_objects": {
     "bindings": [{ "name": "BOOKING_LOCK", "class_name": "BookingLock" }]
   },

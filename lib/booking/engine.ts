@@ -19,6 +19,7 @@ import { priceOfEvent } from "@/lib/booking/catalog";
 import { toNotion } from "@/lib/leads/notion-lead";
 import { openNow, type HoursKV } from "@/lib/booking/slots";
 import type { SendRecord, SendResult } from "@/lib/leads/mail/send";
+import type { SentMail, TrackHit, TrackRecord } from "@/lib/leads/mail/track";
 import { HttpError, statusOf } from "@/lib/http";
 import { asRecord } from "@/lib/json";
 import { outbound } from "@/lib/net";
@@ -453,6 +454,12 @@ export type LockOps = {
   sendDraft: [{ id: string; messageId?: string }, SendResult];
   /** A draft's send record, read only: the desk refuses to change or discard a draft that is sending or sent. */
   sendState: [string, { record: SendRecord | null }];
+  /** Email tracking (`lib/leads/mail/track.ts`), none of it queued: each is a few storage calls with no fetch between. */
+  mailDraft: [{ track: string; to: string; draftId: string; threadId?: string }, { ok: true }];
+  mailHit: [{ track: string; hit: TrackHit }, { kept: boolean }];
+  mailSent: [SentMail, { track: string | null }];
+  mailBounce: [{ refs: string[]; at: string; reason: string }, { track: string | null }];
+  mailRead: [string, { record: TrackRecord | null; hits: TrackHit[] }];
 };
 
 /** The longest a lock call may take: a booking inserts a Calendar event inside it. */
