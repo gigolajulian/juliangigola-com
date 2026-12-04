@@ -15,7 +15,9 @@ import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Selector } from "@astryxdesign/core/Selector";
-import { Table } from "@astryxdesign/core/Table";
+import { Table, pixel, type TableColumn } from "@astryxdesign/core/Table";
+import { Link } from "@astryxdesign/core/Link";
+import { useMediaQuery } from "@astryxdesign/core/hooks";
 import { Grid } from "@astryxdesign/core/Grid";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Page } from "@/components/leads/lists";
@@ -31,6 +33,9 @@ import type { Lead, LeadSummary } from "@/lib/leads/leads";
 export type InvoiceRow = Invoice & { lead: string; name: string; invoicedAs?: string };
 type Row = InvoiceRow & Record<string, unknown>;
 type Show = "all" | "unpaid" | "overdue" | "quotes";
+// The phone table keeps No., Client, Left and State, as the approved mock did, so each cell reads whole at 390.
+// The client opens the lead there and wraps rather than cut; PDF stays on the lead page.
+const PHONE_HIDES = new Set(["shoot", "date", "total", "do"]);
 const count = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "S"}`;
 
 /** The rows a filter shows: invoices and quotes together for All, newest first. */
@@ -89,6 +94,7 @@ export function InvoicesDesk({
     return next;
   };
 
+  const isPhone = useMediaQuery("(max-width: 760px)"); // the desk's own phone line
   const today = ymdPT();
   const rows = docs ? shown(docs.invoices, docs.quotes, show, today) : null;
   const t = docs ? deskTotals(docs.invoices, today) : null;
@@ -181,37 +187,46 @@ export function InvoicesDesk({
         <Table<Row>
           data={rows as Row[]}
           idKey="no"
-          textOverflow="truncate"
-          columns={[
-            { key: "no", header: "No.", renderCell: (r) => <Text type="code">{r.no}</Text> },
-            { key: "name", header: "Client", renderCell: (r) => r.name },
-            { key: "shoot", header: "Shoot", renderCell: (r) => kindOf(byId(r.lead)?.kind) ?? "" },
-            { key: "date", header: "Date", renderCell: (r) => dayLabel(`${r.date}T12:00:00`) },
-            { key: "total", header: "Total", renderCell: (r) => <Text type="code">{usd(subtotal(r.lines))}</Text> },
-            {
-              key: "balance",
-              header: "Left",
-              renderCell: (r) => (isQuote(r) ? "" : <Text type="code">{usd(isSettled(r) ? 0 : Math.max(0, balance(r)))}</Text>),
-            },
-            {
-              key: "status",
-              header: "State",
-              renderCell: (r) => {
-                const c = stateChip(r, today, dayLabel);
-                return <Badge label={c.label} variant={CHIP[c.s]} />;
+          textOverflow={isPhone ? "wrap" : "truncate"}
+          columns={(
+            [
+              { key: "no", header: "No.", width: isPhone ? pixel(84) : undefined, renderCell: (r) => <Text type="code">{r.no}</Text> },
+              {
+                key: "name",
+                header: "Client",
+                renderCell: (r) => (isPhone && byId(r.lead) ? <Link onClick={() => open(byId(r.lead)!)}>{r.name}</Link> : r.name),
               },
-            },
-            {
-              key: "do",
-              header: "",
-              renderCell: (r) => (
-                <HStack gap={1}>
-                  <Button label="PDF" variant="ghost" size="sm" isDisabled={!byId(r.lead)} onClick={() => pdf(r)} />
-                  <Button label="Open" variant="ghost" size="sm" isDisabled={!byId(r.lead)} onClick={() => open(byId(r.lead)!)} />
-                </HStack>
-              ),
-            },
-          ]}
+              { key: "shoot", header: "Shoot", renderCell: (r) => kindOf(byId(r.lead)?.kind) ?? "" },
+              { key: "date", header: "Date", renderCell: (r) => dayLabel(`${r.date}T12:00:00`) },
+              { key: "total", header: "Total", renderCell: (r) => <Text type="code">{usd(subtotal(r.lines))}</Text> },
+              {
+                key: "balance",
+                header: "Left",
+                width: isPhone ? pixel(88) : undefined,
+                renderCell: (r) => (isQuote(r) ? "" : <Text type="code">{usd(isSettled(r) ? 0 : Math.max(0, balance(r)))}</Text>),
+              },
+              {
+                key: "status",
+                header: "State",
+                width: isPhone ? pixel(116) : undefined,
+                renderCell: (r) => {
+                  const c = stateChip(r, today, dayLabel);
+                  // Phone: the state word alone ("Overdue"), which fits whole; the day is on the lead page.
+                  return <Badge label={isPhone ? c.s : c.label} variant={CHIP[c.s]} />;
+                },
+              },
+              {
+                key: "do",
+                header: "",
+                renderCell: (r) => (
+                  <HStack gap={1}>
+                    <Button label="PDF" variant="ghost" size="sm" isDisabled={!byId(r.lead)} onClick={() => pdf(r)} />
+                    <Button label="Open" variant="ghost" size="sm" isDisabled={!byId(r.lead)} onClick={() => open(byId(r.lead)!)} />
+                  </HStack>
+                ),
+              },
+            ] satisfies TableColumn<Row>[]
+          ).filter((c) => !(isPhone && PHONE_HIDES.has(c.key)))}
         />
       ) : rows ? (
         <Text color="secondary">
