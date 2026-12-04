@@ -28,6 +28,7 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { LockedGate } from "@/components/desk/sign-in";
+import { MailDot } from "@/components/leads/mail-state";
 import { LeadDesk, type LeadAsk } from "@/components/leads/lead";
 import { FROST_ROOM, frostBar, GLASS, setUnreadBadge, WIN_CSS } from "@/components/leads/shared";
 import { deskCall, inFilter, isSetAside, matches, sendLeadPatch, type Size } from "@/lib/leads/lead-desk";
@@ -482,9 +483,12 @@ export function LeadsDesk() {
                           label={
                             <HStack gap={2} vAlign="center">
                               <StackItem size="fill">
-                                <Text type="large" weight="semibold">
-                                  {l.name}
-                                </Text>
+                                <HStack gap={2} vAlign="center">
+                                  <Text type="large" weight="semibold">
+                                    {l.name}
+                                  </Text>
+                                  <MailDot email={l.email} />
+                                </HStack>
                               </StackItem>
                               <Age l={l} />
                             </HStack>

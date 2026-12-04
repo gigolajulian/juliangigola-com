@@ -9,6 +9,7 @@
 
 import * as React from "react";
 import { Layout, LayoutContent, LayoutHeader, LayoutPanel, HStack, VStack, StackItem, Card } from "@astryxdesign/core/Layout";
+import { MailDot } from "@/components/leads/mail-state";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading, Text } from "@astryxdesign/core/Text";
@@ -216,9 +217,12 @@ export function TodayDesk({
       label={
         <HStack gap={2} vAlign="center">
           <StackItem size="fill">
-            <Text type="large" weight="semibold">
-              {l.name || l.email}
-            </Text>
+            <HStack gap={2} vAlign="center">
+              <Text type="large" weight="semibold">
+                {l.name || l.email}
+              </Text>
+              <MailDot email={l.email} />
+            </HStack>
           </StackItem>
           <Age l={l} />
         </HStack>
