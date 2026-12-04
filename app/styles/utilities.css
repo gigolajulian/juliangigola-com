@@ -375,3 +375,12 @@
   .ts-pn[data-phase=open]{opacity:1;transition:opacity .2s,visibility 0s}
   .ts-in,.ts-pn[data-phase=open] .ts-in{opacity:1;transition:none}
 }
+
+/* The drawn icon set (components/site/icon.tsx). Inline with a label it sits on the text's centre line and adds no
+   height to the line: the 16px box gives back 4px above and below. */
+.ic {
+  display: inline-block;
+  flex: none;
+  /* the margin box's bottom sits on the baseline, so the 16px box runs from 4px under it to 12px over it */
+  margin-block: -4px;
+}

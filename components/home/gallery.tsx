@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { HomeGalFrame } from "@/lib/home/data";
 import { projectHref } from "@/lib/work/project-href";
 import { pad } from "@/lib/utils";
+import { Icon } from "@/components/site/icon";
 
 /* ds (mock N3): a full-screen gallery on the home, between Commissions and Sessions. One frame edge to edge with
    one mono line. It plays by itself, a new frame every 4 seconds with a hard cut (DESIGN.md: Hard Cut), holds under the
@@ -91,7 +92,7 @@ export function HomeGallery({ frames }: { frames: HomeGalFrame[] }) {
         <span>
           {pad(at + 1)} / {pad(n)} · {f.title}
         </span>
-        <Link href={projectHref(f.slug)}>See the project →</Link>
+        <Link href={projectHref(f.slug)}>See the project <Icon name="right" /></Link>
       </p>
     </section>
   );
