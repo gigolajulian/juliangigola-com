@@ -96,6 +96,8 @@ for (const r of [...RATIOS, SHORT]) {
 
     // Another session starts over.
     await page.evaluate(() => scrollTo(0, 0));
+    // the tiles sit behind the session line's Change (booking mock, pick B)
+    await page.locator(".sline-chg").click();
     await page.locator(".stabs button[aria-checked=false]").first().click();
     await page.locator("[data-day]").first().waitFor({ timeout: 30_000 });
     await expect(confirm).toBeDisabled();
