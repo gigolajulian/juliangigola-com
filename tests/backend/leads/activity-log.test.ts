@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { recordLead } from "@/lib/leads/lead-store";
 import { sealer } from "@/lib/seal";
 import { applyLeadEvent, type Lead } from "@/lib/leads/leads";
+import { paidOn } from "@/lib/leads/invoice";
 import { newEvents, paidTotal, readLog, readMaster } from "@/lib/leads/activity-log";
 import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
 import { desk } from "../desk-routes";
@@ -41,7 +42,7 @@ describe("applyLeadEvent, money", () => {
     const deposit = applyLeadEvent(l, l.email, { event: { at: t(1), kind: "payment", ref: "pi_1", note: "Deposit", amount: 1700 } });
     expect(deposit.invoices!.every((v) => !v.paidAt)).toBe(true);
     const paid = applyLeadEvent(l, l.email, { event: { at: t(2), kind: "payment", ref: "pi_2", amount: 1700 }, settles: true });
-    expect(paid.invoices!.map((v) => !!v.paidAt)).toEqual([true, false]);
+    expect(paid.invoices!.map((v) => !!paidOn(v))).toEqual([true, false]);
   });
 
   it("leaves two invoices of the same balance alone unless the payment names one", () => {
@@ -56,7 +57,7 @@ describe("applyLeadEvent, money", () => {
       settles: true,
       invoiceNo: "1126-2",
     });
-    expect(named.invoices!.map((v) => !!v.paidAt)).toEqual([false, true]);
+    expect(named.invoices!.map((v) => !!paidOn(v))).toEqual([false, true]);
   });
 
   it("a cancel clears the booked time", () => {
@@ -140,7 +141,9 @@ describe("the log", () => {
     const seal = await s();
     const id = await seal.id("a@example.com");
     const paid = async () => paidTotal(await readLog(kv as never, seal, id));
-    const res = await desk("PATCH", "", { body: JSON.stringify({ id, payment: { amount: 1500, date: "2026-11-16", method: "Zelle", ref: "11262" } }) });
+    const res = await desk("PATCH", "", {
+      body: JSON.stringify({ id, payment: { amount: 1500, date: "2026-11-16", method: "Zelle", ref: "11262" } }),
+    });
     const lead = (await res.json()).lead as Lead;
     const logged = lead.events.at(-1)!;
     expect(logged).toMatchObject({ kind: "payment", amount: 1500, note: "Zelle, 11262", at: "2026-11-16T12:00:00.000Z" });
@@ -156,7 +159,11 @@ describe("the log", () => {
     await recordLead(env(), "ig:@ana.k", { event: { at: t(0), kind: "inquiry", ref: "dm:1" }, name: "Ana K" });
     const seal = await s();
     const id = await seal.id("ig:@ana.k");
-    for (const bad of [{ amount: 0 }, { amount: 50, date: "2099-01-01", method: "Cash" }, { amount: 50, date: "2026-11-12", method: "Gold" }])
+    for (const bad of [
+      { amount: 0 },
+      { amount: 50, date: "2099-01-01", method: "Cash" },
+      { amount: 50, date: "2026-11-12", method: "Gold" },
+    ])
       expect((await desk("PATCH", "", { body: JSON.stringify({ id, payment: bad }) })).status).toBe(400);
     const r = await desk("PATCH", "", { body: JSON.stringify({ id, payment: { amount: 150, date: "2026-11-12", method: "Venmo" } }) });
     expect((await r.json()).lead.events.at(-1)).toMatchObject({ kind: "payment", amount: 150, note: "Venmo" });

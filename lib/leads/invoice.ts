@@ -46,18 +46,43 @@ export type Invoice = {
   paidAt?: string;
   unpaid?: boolean;
   sentAt?: string;
+  /** Money taken against it after it was made: a Stripe payment matched to it, or one he logged (Zelle, cash). `ref` is the
+   *  payment event's, so a webhook retry adds nothing and an undo finds its row. */
+  payments?: InvoicePayment[];
 };
+export type InvoicePayment = { at: string; amount: number; how: string; ref: string };
+/** A quote (`lead.quotes`): the same page titled QUOTE, numbered Q1226 in its own series; `b.due` is the day it is valid until.
+ *  Kept apart from `lead.invoices`, so nothing that counts money owed ever counts a quote. `invoicedAs`: the invoice it became. */
+export type Quote = Invoice & { invoicedAs?: string };
 /** Invoices made before the activity log count as paid: read here, no record rewritten. */
 export const PAID_BEFORE = "2026-11-12";
-export const isSettled = (i: Pick<Invoice, "paidAt" | "unpaid" | "at">) => !!i.paidAt || (!i.unpaid && i.at < PAID_BEFORE);
+type Settles = Pick<Invoice, "paidAt" | "unpaid" | "at" | "payments"> & Partial<Pick<Invoice, "lines" | "paid">>;
+/** Its payments bring it to nothing left. */
+const paidDown = (i: Settles) => !!i.payments?.length && balance({ lines: i.lines ?? [], paid: i.paid ?? 0, payments: i.payments }) <= 0;
+/** Paid: marked by hand, paid down to nothing by its payments, or made before the activity log. */
+export const isSettled = (i: Settles) => !!i.paidAt || paidDown(i) || (!i.unpaid && i.at < PAID_BEFORE);
+/** When it was paid: his mark, else the payment that cleared it. */
+export const paidOn = (i: Settles) => i.paidAt ?? (paidDown(i) ? i.payments!.at(-1)!.at : undefined);
 /** Design B carries its due date; an invoice from before design B is due 14 days after its date. */
 export const dueOf = (i: Pick<Invoice, "date" | "b">) =>
   i.b?.due ?? new Date(Date.parse(`${i.date}T12:00:00Z`) + 14 * DAY_MS).toISOString().slice(0, 10);
 /** Unpaid and past its due date on `today` (YYYY-MM-DD, Pacific). */
-export const overdue = (i: Pick<Invoice, "date" | "b" | "paidAt" | "unpaid" | "at">, today: string) => !isSettled(i) && dueOf(i) < today;
+export const overdue = (i: Settles & Pick<Invoice, "date" | "b">, today: string) => !isSettled(i) && dueOf(i) < today;
+export type DocState = "Draft" | "Sent" | "Partly paid" | "Paid" | "Overdue" | "Invoiced";
+/** An invoice's state, worked out each time, never stored: Paid beats Overdue beats Partly paid beats Sent. Draft is made, not mailed yet. */
+export function invoiceState(i: Invoice, today: string): DocState {
+  if (isSettled(i)) return "Paid";
+  if (overdue(i, today)) return "Overdue";
+  if (paidIn(i) > 0) return "Partly paid";
+  return i.sentAt ? "Sent" : "Draft";
+}
+export const quoteState = (q: Quote): DocState => (q.invoicedAs ? "Invoiced" : q.sentAt ? "Sent" : "Draft");
 /** A sent mail's subject or attachment names (`text`) name invoice `no`: "Invoice 1126", "INVOICE 1126-2 - CLIENT.pdf". Never 1126 inside 1126-2 or 11260, and only beside the word invoice, so "1126 Main St" is not one. */
 export const namesInvoice = (text: string, no: string) =>
-  /invoice/i.test(text) && /^[\d-]+$/.test(no) && new RegExp(`(?<![\\d-])${no}(?!\\d|-\\d)`).test(text);
+  /invoice/i.test(text) && /^[\d-]+$/.test(no) && new RegExp(`(?<![\\dA-Za-z-])${no}(?!\\d|-\\d)`).test(text);
+/** The same for a quote: "Quote Q1226", "QUOTE Q1226-2 - CLIENT.pdf". */
+export const namesQuote = (text: string, no: string) =>
+  /quote/i.test(text) && /^Q[\d-]+$/.test(no) && new RegExp(`(?<![\\dA-Za-z-])${no}(?!\\d|-\\d)`, "i").test(text);
 /** His own details on every invoice. Kept sealed in KV, never in the code: the repo is public. Bank and tax lines are design B's. */
 export type InvoiceFrom = {
   name: string;
@@ -106,12 +131,17 @@ export const mmyy = (date: string) => date.slice(5, 7) + date.slice(2, 4);
 /** The number for an invoice dated `date` when `taken` invoices already carry that month: 1126, 1126-2, 1126-3. */
 export const invoiceNo = (date: string, taken: number) => (taken > 0 ? `${mmyy(date)}-${taken + 1}` : mmyy(date));
 /** How many of the month's numbers a typed `no` uses up: "1126" 1, "1126-3" 3, and 0 for one outside the month's own format ("11262"). */
+/** A quote's number in its own series: Q1226, Q1226-2. Invoice numbers never skip for a quote turned down. */
+export const quoteNo = (date: string, taken: number) => `Q${invoiceNo(date, taken)}`;
 export const takenBy = (no: string, date: string) =>
   no === mmyy(date) ? 1 : Number(no.match(new RegExp(`^${mmyy(date)}-(\\d+)$`))?.[1] ?? 0);
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 export const subtotal = (lines: InvoiceLine[]) => cents(lines.reduce((s, l) => s + l.qty * l.rate, 0));
-export const balance = (i: Pick<Invoice, "lines" | "paid">) => cents(subtotal(i.lines) - i.paid);
+/** What its payments add up to, the deposit (`paid`) not counted. */
+export const paidIn = (i: Pick<Invoice, "payments">) => cents((i.payments ?? []).reduce((s, p) => s + p.amount, 0));
+/** What is left to pay: the lines, less the deposit and every payment since. */
+export const balance = (i: Pick<Invoice, "lines" | "paid" | "payments">) => cents(subtotal(i.lines) - i.paid - paidIn(i));
 /** Dollars and cents, the minus before the sign: -$50.00, never $-50.00. */
 export const usd = (n: number) =>
   `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -163,6 +193,14 @@ export function cleanInvoice(v: unknown): (Omit<Invoice, "no" | "at"> & { no?: s
     if (sub) l.sub = sub;
   });
   return { date, lines, paid, b: b.b, ...typed };
+}
+
+/** A new quote checked: an invoice's checks, design B required, no typed number and no deposit taken off. */
+export function cleanQuote(v: unknown): Omit<Invoice, "no" | "at"> | { error: string } {
+  const q = cleanInvoice({ ...asRecord(v), no: undefined, paid: 0 });
+  if ("error" in q) return q;
+  if (!q.b) return { error: "A quote needs the page." };
+  return q;
 }
 
 const unit = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
@@ -221,3 +259,6 @@ export function cleanFrom(v: unknown): InvoiceFrom {
 /** How many invoices carry a month's number (`invoices:1126`), so the next is 1126-2. */
 export const invoiceCountKey = (date: string) => `invoices:${mmyy(date)}`;
 export const invoicesTaken = async (kv: Pick<KV, "get">, date: string) => Number(await kv.get(invoiceCountKey(date))) || 0;
+/** The same count for quotes (`quotes:1126`), apart from the invoices'. */
+export const quoteCountKey = (date: string) => `quotes:${mmyy(date)}`;
+export const quotesTaken = async (kv: Pick<KV, "get">, date: string) => Number(await kv.get(quoteCountKey(date))) || 0;
