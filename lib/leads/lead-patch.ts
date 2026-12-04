@@ -50,8 +50,11 @@ export function cleanPayment(
   if (!(amount > 0 && amount < 1e6)) return { error: "Bad amount." };
   if (typeof p.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.date) || isNaN(Date.parse(p.date))) return { error: "Bad date." };
   // Noon UTC keeps the day the same in Pacific time; a payment can be logged late, never ahead.
-  const at = `${p.date}T12:00:00.000Z`;
-  if (Date.parse(at) > Date.now() + 864e5) return { error: "That day has not come yet." };
+  const noon = `${p.date}T12:00:00.000Z`;
+  if (Date.parse(noon) > Date.now() + 864e5) return { error: "That day has not come yet." };
+  // Logged for today (Pacific): the time it was logged, so it sorts after what happened earlier today, as "Added by hand" (QA, 2026-12-04).
+  const now = new Date();
+  const at = p.date === new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(now) ? now.toISOString() : noon;
   if (!(PAY_METHODS as readonly unknown[]).includes(p.method)) return { error: "Pick how it was paid." };
   const ref =
     typeof p.ref === "string"

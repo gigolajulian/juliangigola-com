@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 // Relative imports: the coverage scanner resolves `@/` under src/, which this repo does not have.
-import { patchLead } from "../../../lib/leads/lead-patch";
+import { cleanPayment, patchLead } from "../../../lib/leads/lead-patch";
 import { sealer } from "@/lib/seal";
 import { readLead, writeLead } from "../../../lib/leads/lead-store";
 import { applyLeadEvent, type Lead } from "../../../lib/leads/leads";
@@ -218,5 +218,21 @@ describe("patchLead: invoices marked by hand", () => {
     const { status, body } = await patch({ invoice: BILL, invoicePaid: { no: "1126", paid: true } });
     expect(status).toBe(200);
     expect(body.lead?.invoices?.[0].paidAt).toBeTruthy();
+  });
+});
+
+describe("a hand payment's time", () => {
+  // QA, 2026-12-04: a payment logged today read noon UTC (4 AM Pacific), so it sorted below "Added by hand" an hour earlier.
+  it("is the time it was logged when it was paid today (Pacific), noon UTC for an earlier day", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-05T03:30:00Z")); // Dec 4, 7:30 PM Pacific: already Dec 5 in UTC
+    try {
+      const today = cleanPayment({ amount: 300, date: "2026-12-04", method: "Zelle" });
+      expect(today).toMatchObject({ at: "2026-12-05T03:30:00.000Z" });
+      const earlier = cleanPayment({ amount: 300, date: "2026-12-01", method: "Zelle" });
+      expect(earlier).toMatchObject({ at: "2026-12-01T12:00:00.000Z" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
