@@ -30,7 +30,7 @@ export function TimePicker(props: Props) {
       {skin!.shell({
         steps: v3steps,
         at: 1,
-        head: v3paid ? "Pick a time" : skin!.name === "Consultation" ? "Book a consultation" : "Book a call",
+        head: v3paid || skin!.name === "Consultation" ? "Pick a time" : "Book a call",
         sub: v3sub,
         body,
         sum: [],

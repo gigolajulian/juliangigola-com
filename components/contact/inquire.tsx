@@ -277,7 +277,7 @@ const STEPS = [
 ] as const;
 
 /* ── /contact/form: the commission stepper (Project, Scope, You, Sent) ── */
-const KINDS = ["Brand campaign", "Editorial", "Cover art", "Artist press kit", "Music video", "Event coverage", "Other"];
+const KINDS = ["Brand campaign", "Editorial", "Cover art", "Artist press kit", "Music video", "Event coverage", "Something else"];
 const WHEN = ["This month", "Next month", "Later this year", "Flexible"];
 const BUDGET = ["Under $2k", "$2k to $5k", "$5k to $10k", "$10k and up", "Not sure yet"];
 /* The inbox's shoot types (lib/leads/enquiry.ts SHOOT_TYPES). */
@@ -342,7 +342,10 @@ export function CommissionForm() {
                 aria-pressed={on}
                 onClick={() => setKinds(on ? kinds.filter((y) => y !== x) : [...kinds, x])}
               >
-                <b>{x}</b>
+                <b>
+                  {x}
+                  {x === "Something else" ? <Icon name="right" /> : null}
+                </b>
                 <span className="lbl">{on ? "Picked" : ""}</span>
               </button>
             );

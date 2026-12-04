@@ -111,12 +111,15 @@ function Tabs({ at }: { at: SessionSlug }) {
 function More({ on, go }: { on: boolean; go: (x: SessionSlug) => void }) {
   return (
     <div className="stabs-more">
-      <button type="button" className="stabs-call lbl" aria-pressed={on} onClick={() => go("consultation")}>
-        <span className="q">Rather talk first?</span>{" "}
-        <span className="a">
-          Free 15 min call <Icon name="right" />
-        </span>
-      </button>
+      {/* The call's own page does not link to itself (booking mock, call desktop A). */}
+      {on ? null : (
+        <button type="button" className="stabs-call lbl" onClick={() => go("consultation")}>
+          <span className="q">Rather talk first?</span>{" "}
+          <span className="a">
+            Free 15 min call <Icon name="right" />
+          </span>
+        </button>
+      )}
       {/* The art director's way out of the session flow (booking critique). */}
       <Link href="/contact/form" prefetch={false} className="stabs-call lbl">
         <span className="q">Commission or campaign?</span>{" "}
@@ -160,6 +163,12 @@ export function BookFlow({
   const more = tabs && TAB_ORDER.includes(slug);
   // the call is not a session: it keeps its own subtitle and no Change
   const line = more && slug !== "consultation";
+  // phones open the call on a day strip and its times as rows (booking mock, call phone A); the server and hydration read month
+  const callView = React.useSyncExternalStore(
+    noSubscribe,
+    () => (slug === "consultation" && matchMedia("(max-width:700px)").matches ? "week" : undefined),
+    () => undefined,
+  );
   /* The other sessions' photographs, once the page is idle, at the very
      copy the photo slot will ask for (its `sizes`, the theme showing, the
      phone frame where there is one). Safari shows a swapped src as an
@@ -188,6 +197,7 @@ export function BookFlow({
       {...p}
       // the session line takes the subtitle's place; the studio line moves under the times
       sub={line && p.at === 1 ? undefined : p.sub}
+      tag={slug === "consultation" && p.at === 1 ? "Consultation · 15 min" : undefined}
       h1={h1}
       lead={lead ? LEAD : undefined}
       body={
@@ -230,7 +240,7 @@ export function BookFlow({
       path={S.cal}
       title={`Pick a time for ${S.name}`}
       skin={{ shell, name: S.name, from: S.from }}
-      startView={startView}
+      startView={startView ?? callView}
     />
   );
 }
@@ -347,9 +357,7 @@ function OnRequest(props: { slug: SessionSlug; shell: Shell }) {
     at: 1,
     head: "Book a session",
     sub: "My studio is in San Jose, and I travel across the Bay Area.",
-    body: (
-      <p className="lbl mute">{SESSIONS[props.slug].name} is on request. Pick a preferred date and I’ll confirm it with a quote.</p>
-    ),
+    body: <p className="lbl mute">{SESSIONS[props.slug].name} is on request. Pick a preferred date and I’ll confirm it with a quote.</p>,
     sum: [],
   });
 }
@@ -554,11 +562,12 @@ export function CallDialog() {
                 onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
               >
                 <div className="dlg-x">
-                  <button type="button" onClick={() => dlg.current?.close()}>
-                    Close
+                  <button type="button" aria-label="Close" onClick={() => dlg.current?.close()}>
+                    <Icon name="close" size={20} />
                   </button>
                 </div>
-                <BookFlow slug="consultation" />
+                {/* No tiles and no ways out over the page that already is Inquire (booking mock, call dialog B). */}
+                <BookFlow slug="consultation" tabs={false} />
               </dialog>
             </div>,
             document.body,

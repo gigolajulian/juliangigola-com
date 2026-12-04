@@ -33,6 +33,7 @@ export function FlowShell({
   at,
   ok,
   head,
+  tag,
   sub,
   body,
   bar,
@@ -51,6 +52,8 @@ export function FlowShell({
   /** The last step's word over the head ("Booked", "Sent"). */
   ok?: string;
   head: React.ReactNode;
+  /** A mono label under the head (the call's "Consultation · 15 min"). */
+  tag?: React.ReactNode;
   sub?: React.ReactNode;
   body: React.ReactNode;
   bar?: React.ReactNode;
@@ -117,6 +120,7 @@ export function FlowShell({
               {head}
             </span>,
           )}
+          {tag ? <span className="f-tag lbl">{tag}</span> : null}
           {sub ? <p>{sub}</p> : null}
         </div>
         <div className="f-body">{body}</div>
@@ -305,19 +309,26 @@ export function SendButton({
     );
   return (
     <>
-    <button type="submit" className={`${className} ds-sb`} data-st={st} disabled={pending || st > 0 || !!ts?.phase}>
-      <i aria-hidden />
-      <span className="ds-sb-lb">
-        <span className="ds-sb-ll">
-          {[children, "Sending", <React.Fragment key="s"><Icon name="check" />Sent</React.Fragment>].map((l, k) => (
-            <span key={k} aria-hidden={st !== k}>
-              {l}
-            </span>
-          ))}
+      <button type="submit" className={`${className} ds-sb`} data-st={st} disabled={pending || st > 0 || !!ts?.phase}>
+        <i aria-hidden />
+        <span className="ds-sb-lb">
+          <span className="ds-sb-ll">
+            {[
+              children,
+              "Sending",
+              <React.Fragment key="s">
+                <Icon name="check" />
+                Sent
+              </React.Fragment>,
+            ].map((l, k) => (
+              <span key={k} aria-hidden={st !== k}>
+                {l}
+              </span>
+            ))}
+          </span>
         </span>
-      </span>
-    </button>
-    {panel}
+      </button>
+      {panel}
     </>
   );
 }
