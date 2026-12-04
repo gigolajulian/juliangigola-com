@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.490
+
+Lead emails record opens, link clicks, sends and bounces. The privacy policy notes this measurement.
+
 ## v3.0.489
 
 The leads desk writes Gmail drafts, one send per draft.
