@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { PkDots } from "@/components/booking/pk-dots";
-import { DsMeta } from "@/components/site/ds-head";
 import { PageFoot } from "@/components/site/foot";
 import { LENGTH, SESSIONS, TAB_ORDER, priceLabel, type SessionSlug } from "@/lib/booking/catalog";
 import { depositFor } from "@/lib/leads/deposit-terms";
@@ -42,9 +41,6 @@ export function Packages() {
           </ol>
           <div className="f-head">
             <h1>Book a session</h1>
-            <DsMeta>
-              <span>{pad(CARDS.length)} sessions</span>
-            </DsMeta>
           </div>
           <ul className="pk-row">
             {CARDS.map((s, k) => {

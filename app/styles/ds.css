@@ -884,8 +884,10 @@ html[data-ds] .v3 .sv-top::after {
 html[data-ds] .v3 .pk {
   padding-top: var(--ds-head-top);
 }
-html[data-ds] .v3 .pk .f-head .ds-hmt {
-  margin-top: 8px;
+/* No count row under the title (Julian: "whats the purpose?"): the title keeps the hairline itself. */
+html[data-ds] .v3 .pk .f-head h1 {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
 }
 /* Motion gets its title back: the head sits over the stage, and steps aside for a film's own page on a phone. */
 html[data-ds] .v3 #p-video > .pg-head {
