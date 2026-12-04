@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { CARD_SIZE, CARD_TYPE, framesOf, renderCard } from "@/lib/og/card";
 import { BOOKING_PAGES, bookingPage } from "@/lib/booking/service-pages";
 import { FEATURED } from "@/lib/work/work";
@@ -11,7 +12,8 @@ export function generateStaticParams() {
 }
 
 export default async function Image({ params }: { params: Promise<{ service: string }> }) {
-  const page = bookingPage((await params).service)!;
+  const page = bookingPage((await params).service);
+  if (!page) notFound();
   const frames = page.picks?.length ? await framesOf(page.picks) : page.tiles.map((t) => t.frame);
   return renderCard({
     kicker: "Book a session",
