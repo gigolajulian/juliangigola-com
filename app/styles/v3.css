@@ -422,7 +422,7 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .fld input,.v3 .fld textarea{background:transparent;border:0;border-bottom:1px solid color-mix(in srgb,var(--ink) 48%,transparent);color:var(--ink);font:inherit;padding:10px 0;border-radius:0;resize:none;color-scheme:inherit}
 .v3 .fld input:focus,.v3 .fld textarea:focus{outline:0;border-bottom-color:var(--accent)}
 /* `font:inherit` above beat the phone guard (14px, iOS zoomed on focus): restate it after. */
-@media (max-width:700px){.v3 .fld :is(input,textarea){font-size:max(16px,1em)}}
+@media (max-width:700px),(pointer:coarse){.v3 .fld :is(input,textarea){font-size:max(16px,1em)}}
 .v3 .fld.bad :is(input,textarea){border-bottom-color:var(--err)}
 /* Errors in the field, no box. Empty, the error is the placeholder in red; with text, it sits at the right of the label. */
 .v3 .fld.bad :is(input,textarea)::placeholder{color:var(--err);opacity:1}
@@ -478,8 +478,6 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 @media (min-width:1700px){
 .v3 .f-body:has(>.f-in>.cal){max-width:none;display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"tabs" "top" "cal" "fig" "times";align-items:start}
 .v3 .f-body:has(>.f-in>.cal)>.f-in>.times{grid-template-columns:repeat(5,minmax(0,1fr))}
-.v3 .f-body:has(>.f-in>.cal.month){grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-areas:"tabs tabs" "top fig" "cal times" "cal .";grid-template-rows:auto auto auto 1fr;column-gap:48px}
-.v3 .f-body:has(>.f-in>.cal.month)>.f-in>.times{grid-template-columns:repeat(3,minmax(0,1fr))}
 .v3 .f-body:has(>.f-in>.cal)>:not(.f-in){grid-column:1/-1}
 .v3 .f-body:has(>.f-in>.cal)>.stabs{grid-area:tabs;grid-template-columns:repeat(6,minmax(0,1fr))}
 .v3 .f-in>.cal-top{grid-area:top}
@@ -948,7 +946,7 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 .v3 .f-photo.over dl.get div{min-width:0}
 .v3 .f-photo.over dl.get dt{color:oklch(1 0 0 / 92%);text-wrap:balance}
 .v3 .f-photo.over dl.get dd{display:none}
-.v3 .flow:has(.f-foot) :is(.f-head>p,.f-body .inc,.f-body .stabs-more){display:none}
+.v3 .flow:has(.f-foot) :is(.f-head>p,.f-body .inc,.f-body .stabs-more,.f-body .f-studio){display:none}
 .v3 .f-wait{min-height:44.5rem} /* the calendar's own height beside the photo (713-726px), so the bar under it stays put when it draws */
 .v3 .f-foot{display:flex;flex-direction:column;padding-bottom:18px}
 .v3 .f-foot .f-where{margin:0;padding:0 0 14px;font-size:13px;line-height:1.45;color:var(--mute);text-wrap:balance}
@@ -956,12 +954,10 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 .v3 .f-foot .stabs-call:last-child{border-bottom:1px solid var(--line)}
 .v3 .f-foot .stabs-call .a{color:var(--ink)}
 .v3 .f-foot .stabs-call[aria-pressed="true"] .a{color:var(--accent)}
-.v3 .f-foot .stabs-call i{display:inline-block;font-style:normal;transition:transform 150ms cubic-bezier(.23,1,.32,1)}
-@media (hover:hover){.v3 .f-foot .stabs-call:hover{color:var(--mute)}.v3 .f-foot .stabs-call:hover .a{color:var(--accent)}.v3 .f-foot .stabs-call:hover i{transform:translateX(3px)}}
+.v3 .f-foot .stabs-call .ic{transition:transform 120ms cubic-bezier(.23,1,.32,1)}
+@media (hover:hover){.v3 .f-foot .stabs-call:hover{color:var(--mute)}.v3 .f-foot .stabs-call:hover .a{color:var(--accent)}.v3 .f-foot .stabs-call:hover .ic{transform:translateX(3px)}}
 @media (pointer:coarse){.v3 .f-foot .stabs-call{min-height:44px;padding-block:0}}
-@media (prefers-reduced-motion:reduce){.v3 .f-foot .stabs-call i{transition:none}}}
-.v3 .stabs-call i{display:none}
-.v3 .f-foot .stabs-call i{display:inline-block}
+@media (prefers-reduced-motion:reduce){.v3 .f-foot .stabs-call .ic{transition:none}}}
 /* A flow photo's phone frame (`photo.m`): it stands in for both themes' frames on phones. */
 .v3 .f-photo .v3m{display:none}
 @media (max-width:800px){.v3 .f-photo .ph:has(.v3m) :is(.v3d,.v3l){display:none}.v3 .f-photo .v3m{display:block}}
@@ -1865,7 +1861,6 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .pk-more a{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:48px;border-top:1px solid var(--line);color:var(--mute)}
 .v3 .pk-more a:nth-last-child(-n+2){border-bottom:1px solid var(--line)}
 .v3 .pk-more b{font-weight:400;color:var(--ink);white-space:nowrap}
-.v3 .pk-more i{font-style:normal}
 .v3 .pk-more a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .v3 .pk-dots{display:none}
 .v3 .rail a:focus-visible{outline:2px solid var(--accent);outline-offset:-1px}
@@ -1904,3 +1899,59 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 @keyframes pk-off-l{to{opacity:0;transform:translateX(-7vw)}}
 @keyframes pk-off-r{to{opacity:0;transform:translateX(7vw)}}
 @keyframes pk-step{from{opacity:0;translate:32px 0}}
+
+/* ── Booking and enquiry flow on the design system (DESIGN.additions, picks A1 to I3; booking mock 1796368952-1aaf, Julian's "build it") ── */
+/* Drawn icons (D1) sit on the text's line. */
+.v3 :is(.arrows button,.scrub .arr){display:inline-grid;place-items:center}
+/* Reading text 14 (B1). */
+.v3 .f-head p,.v3 .f-foot .f-where,.v3 .f-studio{font-size:14px}
+/* Tiles and sub-titles at 900 (C1). */
+.v3 .stabs b{font-weight:900}
+/* Fields (E1): 44 tall; long text boxed; an error is the red rule and a line under it. The 16px guard (#1832) now also covers touch tablets. */
+.v3 .fld :is(input,textarea){min-height:44px;line-height:1.5}
+.v3 .fld textarea{min-height:88px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--ink) 28%,transparent)}
+.v3 .fld textarea:focus{border-color:var(--accent)}
+.v3 .fld.bad textarea{border-color:var(--err)}
+.v3 .fld textarea:focus-visible{box-shadow:none}
+.v3 .fld .fe{margin:0;text-align:left;font-size:14px;line-height:1.4;text-transform:none;letter-spacing:0}
+/* Two labelled groups (F1). */
+.v3 .grp{display:grid;gap:24px;margin:0;padding:0;border:0;min-width:0}
+.v3 .grp legend{width:100%;margin:0 0 16px;padding:12px 0 0;border-top:1px solid var(--line);color:var(--ink);font-weight:500}
+.v3 .grp+.grp{margin-top:8px}
+/* You step: the day, time and session in one reading line. */
+.v3 .f-when{font:400 14px/1.4 var(--mono);color:color-mix(in srgb,var(--ink) 86%,transparent);font-variant-numeric:tabular-nums}
+/* Time step: the session line and Change, which opens the tiles in place. */
+.v3 .sline{display:flex;flex-direction:column;gap:12px}
+.v3 .sline-row{margin:0;display:flex;align-items:baseline;gap:12px;padding:12px 0;border-block:1px solid var(--line)}
+.v3 .sline-row b{font:900 1.125rem/1 var(--display);letter-spacing:-.03em}
+.v3 .sline-chg{position:relative;margin-left:auto;align-self:center;padding:0;background:none;border:0;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+/* 44 tall at least: the link's line plus 16 above and below */
+.v3 .sline-chg::after{content:"";position:absolute;inset:-16px -12px;min-height:44px}
+.v3 .sline-chg:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+/* Under the times on phones and upright tablets: what the session gets, the studio, the ways out. */
+.v3 .f-body ul.inc{list-style:none;margin:0;padding:16px 0 0;border-top:1px solid var(--line);display:grid;gap:8px;font-size:14px;line-height:1.4;color:color-mix(in srgb,var(--ink) 86%,transparent)}
+.v3 .f-body ul.inc li{display:flex;gap:12px;align-items:baseline}
+.v3 .f-body ul.inc li::before{content:"";flex:none;width:8px;height:1px;background:var(--accent);translate:0 -4px}
+.v3 .f-studio{margin:0;color:var(--mute)}
+.v3 .f-body .stabs-more{align-items:stretch;margin:0}
+.v3 .f-body .stabs-call{display:flex;justify-content:space-between;align-items:center;gap:16px;align-self:stretch;min-height:44px;padding:0;white-space:nowrap;font-size:11px;letter-spacing:.14em;border-top:1px solid var(--line);text-decoration:none}
+.v3 .f-body .stabs-call:last-child{border-bottom:1px solid var(--line)}
+.v3 .f-body .stabs-call .a{color:var(--ink)}
+/* The stepper: a done step carries a drawn check; the step back is a 44 tall hit area. */
+.v3 .rail .ic{margin-left:8px;vertical-align:-4px}
+.v3 .rail li:has(>a){overflow:visible}
+.v3 .rail a{position:relative}
+.v3 .rail a::after{content:"";position:absolute;inset:-4px 0 -10px}
+/* 44 tap areas (the 44 Tap Rule): the day's times and the options. */
+@media (pointer:coarse){.v3 .times button{min-height:44px}}
+/* Phones and upright tablets: the photo leaves the booking steps, so the calendar starts on the first screen (booking mock). */
+@media (max-width:700px),(max-width:1023.98px) and (orientation:portrait){
+.v3 #p-flow.bk .f-photo{display:none}
+.v3 #p-flow.bk .f-body ul.inc{display:grid}
+.v3 #p-flow.bk .f-body :is(.stabs-more,.f-studio){display:flex}
+.v3 #p-flow.bk .f-body .stabs-more{flex-direction:column}}
+/* The off state (G1): every disabled button in a flow (booking, contact, enquiry) reads off, as the step bar's always did. The send button keeps its own sending fill (ds.css). */
+.v3 .flow .btn:disabled:not(.ds-sb){opacity:.35;cursor:default;pointer-events:none}
+/* Continue stays in view on tablets and desktops too (900 tall check): the bar rides the foot of the column, as on phones. */
+@media (min-width:700px){.v3 .f-bar{position:sticky;bottom:0;z-index:2;padding-block:16px;background:var(--bg)}
+html:has(.v3 .f-bar){scroll-padding-bottom:96px}}

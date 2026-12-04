@@ -205,7 +205,7 @@ describe("BookSteps", () => {
     render(<Card path="julian/call" title="Pick a time" fallback={null} skin={skin} />);
     fireEvent.click(await screen.findByRole("button", { name: "11:00 AM" }));
     fireEvent.click(day("Continue"));
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("About you");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your details");
 
     fireEvent.click(day("Book the call"));
     expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual(["Add your name", "That email does not look right"]);

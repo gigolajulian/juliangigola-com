@@ -35,6 +35,7 @@ describe("session tabs carry intent to the next page once", () => {
   it("a picked tab skips the cover on the page it opens, and only there", () => {
     cover.mockClear();
     const a = render(<SessionBook slug="portraits" />);
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
     expect(cover).toHaveBeenCalledTimes(1); // a move in from elsewhere puts the cover up
     const next = radios()[1];
     fireEvent.click(next);
@@ -49,6 +50,7 @@ describe("session tabs carry intent to the next page once", () => {
 
   it("a tile picked by key takes the focus on its own page, once", () => {
     const a = render(<SessionBook slug="portraits" />);
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
     const group = screen.getByRole("radiogroup", { name: "Session" });
     fireEvent.keyDown(group, { key: "ArrowRight" });
     a.unmount();

@@ -10,7 +10,8 @@ import { weekdayDateLabel, localDayKey } from "@/components/booking/picker/dates
 import { duration } from "@/lib/booking/rules";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
 import { clockLabel } from "@/lib/booking/clock";
-import type { Shell } from "@/components/enquiry/flow";
+import { type Shell } from "@/components/enquiry/flow";
+import { Icon } from "@/components/site/icon";
 import {
   AHEAD,
   fromIso,
@@ -53,8 +54,6 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
   const wheelGate = React.useRef({ at: -Infinity, owned: false });
   /* A field's one sentence (master `check()`). */
   const [bad, setBad] = React.useState<Record<string, string>>({});
-  // Which errored fields were empty when checked: their error shows as the placeholder (v3 `Field`, flow.tsx).
-  const [blank, setBlank] = React.useState<Record<string, boolean>>({});
   const [stripEl, stripRef] = React.useState<HTMLDivElement | null>(null);
   const [more, setMore] = React.useState(false);
   const v3root = React.useRef<HTMLDivElement>(null);
@@ -84,7 +83,7 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
     void document.fonts?.ready.then(fit);
     return () => ro.disconnect();
   }, [stripEl, pick?.date, pick?.min, days, step]);
-  return { swipeX, wheelGate, bad, setBad, blank, setBlank, stripRef, more, setMore, v3root };
+  return { swipeX, wheelGate, bad, setBad, stripRef, more, setMore, v3root };
 }
 
 /* The V3 stepper: Time, You, (Deposit), Booked. The same
@@ -121,7 +120,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     refill,
     date,
   } = c;
-  const { swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, blank, setBlank } = l;
+  const { swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad } = l;
   const { v3steps, v3sub } = stepsCopy(paid, slug);
   const end = pick.min + length;
   const usd = depositFor(slug);
@@ -252,20 +251,12 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 </span>
               ) : null}
             </span>
-            {bad[k] && !blank[k] ? (
-              <span className="fe" aria-hidden="true">
-                {bad[k]}
-              </span>
-            ) : (
-              <span />
-            )}
           </label>
           {area ? (
             <textarea
               id={id}
               name={k}
               rows={3}
-              placeholder={bad[k] && blank[k] ? bad[k] : undefined}
               aria-invalid={!!bad[k] || undefined}
               aria-describedby={bad[k] ? `${id}-err` : undefined}
               aria-required={req || undefined}
@@ -276,14 +267,13 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               name={k}
               type={type}
               autoComplete={ac}
-              placeholder={bad[k] && blank[k] ? bad[k] : undefined}
               aria-invalid={!!bad[k] || undefined}
               aria-describedby={bad[k] ? `${id}-err` : undefined}
               aria-required={req || undefined}
             />
           )}
           {bad[k] ? (
-            <p className="sr-only" id={`${id}-err`} role="alert">
+            <p className="fe" id={`${id}-err`} role="alert">
               {bad[k]}
             </p>
           ) : null}
@@ -302,23 +292,27 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           if (!String(data.get("name") || "").trim()) no.name = "Add your name";
           if (!looksLikeEmail(String(data.get("email") || "").trim())) no.email = "That email does not look right";
           setBad(no);
-          setBlank({ name: !String(data.get("name") || "").trim(), email: !String(data.get("email") || "").trim() });
           if (Object.keys(no).length) return form.querySelector<HTMLElement>(`#f-${Object.keys(no)[0]}`)?.focus();
           void book(data, (e.nativeEvent as SubmitEvent).submitter);
         }}
       >
         {shell({
-          head: "About you",
-          sub: "Your confirmation goes to this email.",
+          head: "Your details",
           body: (
             <>
               {/* The photo's summary hides on phones: the day and time stay in view here (booking critique). */}
-              <p className="f-when lbl mute">
-                {weekdayDateLabel(date)} | {clockLabel(pick.min)} | {skin.name}
+              <p className="f-when">
+                {weekdayDateLabel(date)} · {clockLabel(pick.min)} · {skin.name}
               </p>
-              {f("name", "Name", { ac: "name", req: true })}
-              {f("email", "Email", { type: "email", ac: "email", req: true })}
-              {f("phone", "Phone", { type: "tel", ac: "tel" })}
+              {/* Two labelled groups (DESIGN.additions F1). */}
+              <fieldset className="grp">
+                <legend className="lbl">You</legend>
+                {f("name", "Name", { ac: "name", req: true })}
+                {f("email", "Email", { type: "email", ac: "email", req: true })}
+                {f("phone", "Phone", { type: "tel", ac: "tel" })}
+              </fieldset>
+              <fieldset className="grp">
+                <legend className="lbl">{paid ? "The shoot" : "The call"}</legend>
               {opts && opts.length > 1 ? (
                 <div className="fld" role="group" aria-label="Where">
                   <span className="lbl mute">Where</span>
@@ -340,7 +334,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               ) : null}
               {asking ? f("detail", asking) : null}
               {needsWhere && !WHERE[slug] ? f("where", "Where") : null}
-              {f("notes", "Anything I should know")}
+              {f("notes", "Anything I should know", { area: true })}
               {paid ? <ReferencePicks resync={null} v3 /> : null}
               {error ? (
                 <p className="err" role="alert">
@@ -354,6 +348,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                   the shoot.
                 </p>
               ) : null}
+              </fieldset>
             </>
           ),
           bar: (
@@ -401,7 +396,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       .find((p) => p.type === "timeZoneName")
       ?.value.replace(/ Time$/, "") ?? tz;
   return shell({
-    head: paid ? "Book a session" : skin?.name === "Consultation" ? "Book a consultation" : "Book a call",
+    head: paid ? "Pick a time" : skin?.name === "Consultation" ? "Book a consultation" : "Book a call",
     sub: v3sub,
     body: (
       // Rises in once the times arrive, in place of "Loading availability".
@@ -527,7 +522,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           </div>
           <div className="arrs">
             <button type="button" className="arr" aria-label="Earlier time" disabled={at0 <= 0} onClick={() => stepTime(-1)}>
-              ←
+              <Icon name="left" />
             </button>
             <button
               type="button"
@@ -536,7 +531,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               disabled={at0 < 0 || at0 >= times.length - 1}
               onClick={() => stepTime(1)}
             >
-              →
+              <Icon name="right" />
             </button>
           </div>
           <span className="lbl mute mline">
@@ -588,7 +583,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               })}
             </div>
             <p className="lbl mute swipe" aria-hidden>
-              Swipe for more times →
+              Swipe for more times <Icon name="right" />
             </p>
           </div>
         )}

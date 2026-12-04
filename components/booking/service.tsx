@@ -2,6 +2,7 @@ import { DsFaq } from "@/components/booking/ds-faq";
 import { DsNextOpen } from "@/components/booking/ds-next-open";
 import Image from "next/image";
 import Link from "next/link";
+import { Icon } from "@/components/site/icon";
 import { PageFoot } from "@/components/site/foot";
 import { BookFlow } from "@/components/booking/book";
 import { DotList } from "@/components/booking/flow";
@@ -156,7 +157,7 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
                   <li key={c.slug}>
                     <Link href={campusHref(c)}>
                       {c.h1}
-                      <span aria-hidden>→</span>
+                      <Icon name="right" />
                     </Link>
                   </li>
                 ))}
@@ -193,7 +194,7 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
                 <li key={p.slug}>
                   <Link href={bookingHref(p)}>
                     {whole(p.h1.replace(/\b(?!in\b)\w/g, (c) => c.toUpperCase()))}
-                    <span aria-hidden>→</span>
+                    <Icon name="right" />
                   </Link>
                 </li>
               ))}
