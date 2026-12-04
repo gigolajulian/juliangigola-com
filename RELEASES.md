@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.492
+
+The leads desk gets a Write reply sheet, a last email line and a mark in the lead list.
+
 ## v3.0.491
 
 The leads desk back end can send a lead email, for Julian only, and keeps the mail state on each lead.

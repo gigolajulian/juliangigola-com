@@ -68,6 +68,8 @@ import { adminCall, authed } from "@/lib/admin/admin-call";
 import { glyph } from "@/components/desk/chrome";
 import { compose, eventSentence, frostBar, isIosDevice, kindOf, mailto } from "@/components/leads/shared";
 import { People } from "@/components/leads/people";
+import { ComposeSheet } from "@/components/leads/compose";
+import { MailLine, refreshMail } from "@/components/leads/mail-state";
 import { Galleries } from "@/components/leads/galleries";
 import { PlanSection, TaskSection } from "@/components/leads/plan";
 
@@ -112,7 +114,7 @@ function Head({ title, children }: { title: string; children?: React.ReactNode }
 }
 
 /** The one filled button. Under a mouse its words turn to what sending it wins, and the plane flies (WIN_CSS in shared.tsx). */
-function Win({ label, win, href, onClick }: { label: string; win: string; href: string; onClick: () => void }) {
+function Win({ label, win, onClick }: { label: string; win: string; onClick: () => void }) {
   const [over, setOver] = React.useState(false);
   return (
     <span
@@ -125,9 +127,6 @@ function Win({ label, win, href, onClick }: { label: string; win: string; href: 
         label={over ? win : label}
         variant="primary"
         icon={<Icon icon={PlaneGlyph} />}
-        href={href}
-        target="_blank"
-        rel="noreferrer"
         onClick={onClick}
       />
     </span>
@@ -400,25 +399,36 @@ function LeadReplyBar({
   message,
   replyLink,
   onSent,
+  onWrite,
 }: {
   view: LeadView;
   templates: Template[];
   message: Enquiry | null;
   replyLink: React.RefObject<HTMLAnchorElement | null>;
   onSent: () => void;
+  /** Opens the compose sheet with this subject and message. */
+  onWrite: (start: { subject: string; text: string }) => void;
 }) {
   const { l, first, primary } = view;
   const replyHref = mail(l.email, `Re: your ${l.kind ?? "shoot"} inquiry`, `Hi ${first},\n\n`);
   const bookHref = mail(l.email, "Booking a time", `Hi ${first},\n\nYou can pick a time here: https://juliangigola.com/book\n\n`);
-  const primaryAction = primary ? { label: primary.label, win: primary.win, href: mail(...primary.mail) } : null;
   const usable = templates.filter((t) => t.id !== "renew" || l.licence);
   return (
     <HStack gap={2} wrap="wrap">
-      {primaryAction ? <Win label={primaryAction.label} win={primaryAction.win} href={primaryAction.href} onClick={onSent} /> : null}
+      {primary ? (
+        <Win label={primary.label} win={primary.win} onClick={() => onWrite({ subject: primary.mail[1], text: primary.mail[2] })} />
+      ) : (
+        <Button
+          label="Write reply"
+          variant="primary"
+          icon={<Icon icon={PlaneGlyph} />}
+          onClick={() => onWrite({ subject: `Re: your ${l.kind ?? "shoot"} inquiry`, text: `Hi ${first},\n\n` })}
+        />
+      )}
       <a ref={replyLink} href={replyHref} target="_blank" rel="noreferrer" hidden aria-hidden="true" tabIndex={-1} onClick={onSent} />
       <Button
         label="Reply in Gmail"
-        variant={primaryAction ? "secondary" : "primary"}
+        variant="secondary"
         icon={<Icon icon={MailGlyph} />}
         href={replyHref}
         target="_blank"
@@ -578,6 +588,7 @@ export function LeadDesk({
 }) {
   const [asked, setAsked] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
+  const [writing, setWriting] = React.useState<{ subject: string; text: string; n: number } | null>(null);
   const { lead, message, msgKey, proofs, log, missed, patch } = useLeadDetail({ summary, initial, onChange, reload, onLoadError: setNote });
   const view = leadView(lead, summary, templates, now());
   const actions = useLeadActions({
@@ -625,8 +636,34 @@ export function LeadDesk({
     />
   );
   const reply = mailOk ? (
-    <LeadReplyBar view={view} templates={templates} message={message} replyLink={replyLink} onSent={() => setAsked(true)} />
+    <LeadReplyBar
+      view={view}
+      templates={templates}
+      message={message}
+      replyLink={replyLink}
+      onSent={() => setAsked(true)}
+      onWrite={(start) => setWriting({ ...start, n: (writing?.n ?? 0) + 1 })}
+    />
   ) : null;
+  // Their last mail in Gmail, so his reply lands in its thread.
+  const replyTo = lead?.events.findLast((e) => e.kind === "wrote")?.ref;
+  const sheet =
+    mailOk && writing ? (
+      <ComposeSheet
+        key={writing.n}
+        isOpen
+        onOpenChange={(open) => !open && setWriting(null)}
+        lead={l}
+        templates={templates}
+        start={writing}
+        replyTo={replyTo}
+        onSent={(say) => {
+          setAsked(true);
+          setNote(say);
+          refreshMail();
+        }}
+      />
+    ) : null;
   const timeline = <LeadTimeline view={view} lead={lead} log={log} message={message} wide={size === "wide"} />;
 
   const at0 = ROAD.indexOf(l.stage as (typeof ROAD)[number]);
@@ -686,6 +723,8 @@ export function LeadDesk({
           <LayoutContent role="main" label="Lead" padding={4}>
             <VStack gap={4}>
               {nextCard}
+              {mailOk ? <MailLine email={l.email} /> : null}
+              {sheet}
               {note ? (
                 <Text type="code" size="sm" color="secondary" role="status">
                   {note}
