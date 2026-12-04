@@ -14,9 +14,9 @@ for (const r of [...RATIOS, SHORT]) {
     const confirm = page.getByRole("button", { name: CONFIRM });
     await page.locator("[data-day]").first().waitFor({ timeout: 30_000 });
 
-    // JG V3 (master stepper): it opens on the first open day and time, so
-    // Continue is on from the start; a day and a time change the pick.
-    await expect(confirm).toBeEnabled();
+    // JG V3 (master stepper): it opens on the first open day and time, but
+    // Continue waits until the visitor picks a time (#1833).
+    await expect(confirm).toBeDisabled();
     await page.locator("[data-day]:not([disabled]):visible").first().click();
     await pickTime(page);
     await expect(confirm).toBeEnabled();
@@ -98,7 +98,7 @@ for (const r of [...RATIOS, SHORT]) {
     await page.evaluate(() => scrollTo(0, 0));
     await page.locator(".stabs button[aria-checked=false]").first().click();
     await page.locator("[data-day]").first().waitFor({ timeout: 30_000 });
-    await expect(confirm).toBeEnabled();
+    await expect(confirm).toBeDisabled();
     expect(errors).toEqual([]);
     await ctx.close();
   });
