@@ -220,12 +220,15 @@ export function ComposeSheet({
               <VStack gap={2}>
                 <HStack gap={2} vAlign="center">
                   <StackItem size="fill">
-                    <Text type="body" weight="medium">
-                      Sending in {left} s
-                    </Text>
-                    <Text type="body" size="sm" color="secondary">
-                      to {mail.to.trim()}
-                    </Text>
+                    {/* Text is inline: the stack keeps the address on its own line (QA #1825). */}
+                    <VStack gap={0.5}>
+                      <Text type="body" weight="medium">
+                        Sending in {left} s
+                      </Text>
+                      <Text type="body" size="sm" color="secondary">
+                        to {mail.to.trim()}
+                      </Text>
+                    </VStack>
                   </StackItem>
                   <Button label="Undo" variant="primary" onClick={() => (stop(), setNote("Not sent."))} data-autofocus />
                 </HStack>
