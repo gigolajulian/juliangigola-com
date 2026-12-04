@@ -8,7 +8,7 @@
 import { Badge } from "@astryxdesign/core/Badge";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
-import { isLate, type LeadSummary } from "@/lib/leads/leads";
+import { isLate, STAGES, type LeadSummary } from "@/lib/leads/leads";
 import { ago, nextStep, now } from "@/lib/leads/lead-desk";
 
 /** "Consultation · Call booked · Sat, Nov 14, 12:00 PM": whatever parts there are. */
@@ -22,14 +22,30 @@ export function About({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * Which lead a row or card is, for the LEADS desktop app's right-click Status menu: the app finds this mark
+ * under the pointer and sends `leads:stage` back (LeadsDesk). `display: contents`, so it draws nothing.
+ */
+export function LeadMark({ l, children }: { l: LeadSummary; children: React.ReactNode }) {
+  return (
+    <span data-lead-id={l.id} data-lead-stage={l.stage} data-lead-stages={STAGES.join("|")} style={{ display: "contents" }}>
+      {children}
+    </span>
+  );
+}
+
 /** Time since they last wrote; a late lead (lib/leads isLate) says so. */
 export function Age({ l }: { l: LeadSummary }) {
-  return isLate(l, now()) ? (
-    <Badge label={`${ago(l.lastAt)} late`} variant="warning" />
-  ) : (
-    <Text type="code" size="xsm" color="secondary" hasTabularNumbers>
-      {ago(l.lastAt)}
-    </Text>
+  return (
+    <LeadMark l={l}>
+      {isLate(l, now()) ? (
+        <Badge label={`${ago(l.lastAt)} late`} variant="warning" />
+      ) : (
+        <Text type="code" size="xsm" color="secondary" hasTabularNumbers>
+          {ago(l.lastAt)}
+        </Text>
+      )}
+    </LeadMark>
   );
 }
 

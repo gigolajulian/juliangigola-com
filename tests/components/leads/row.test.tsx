@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { About, joinParts, Next } from "@/components/leads/row";
+import { About, Age, joinParts, Next } from "@/components/leads/row";
 import { lead } from "./leads-fixtures";
 
 describe("row", () => {
@@ -19,5 +19,13 @@ describe("row", () => {
   it("shows Reply on a fresh inquiry", () => {
     render(<Next l={lead("a")} />);
     expect(screen.getByText("Reply →")).toBeTruthy();
+  });
+
+  it("marks the row with its lead for the LEADS app's right-click Status menu", () => {
+    const { container } = render(<Age l={lead("a", { stage: "Quoted" } as never)} />);
+    const mark = container.querySelector<HTMLElement>("[data-lead-id]")!;
+    expect(mark.dataset.leadId).toBe("a");
+    expect(mark.dataset.leadStage).toBe("Quoted");
+    expect(mark.dataset.leadStages!.split("|")).toContain("Lost");
   });
 });
