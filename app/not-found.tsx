@@ -4,6 +4,7 @@ import { DriftWall, NotFoundScene } from "@/components/site/not-found-lazy";
 import { WALL, titleCase } from "@/lib/work/work";
 import { DISCIPLINES } from "@/lib/work/disciplines";
 import { wallItem } from "@/lib/work/wall-tile";
+import { Icon } from "@/components/site/icon";
 
 /* ── 404 ──────────────────────────────────────────────────────────
  * From a design Julian made in Claude Design and asked to have on the site,
@@ -35,8 +36,8 @@ export default function NotFound() {
     ...DISCIPLINES.filter((d) => d.href.startsWith("/portfolio"))
       .slice(0, 4)
       .map((d) => ({ label: titleCase(d.name), count: String(d.count), href: d.href })),
-    { label: "Book a session", count: "→", href: "/#sessions" },
-    { label: "Inquire", count: "→", href: "/contact/form" },
+    { label: "Book a session", count: <Icon name="right" />, href: "/#sessions" },
+    { label: "Inquire", count: <Icon name="right" />, href: "/contact/form" },
   ];
 
   return (
