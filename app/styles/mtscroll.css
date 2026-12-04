@@ -244,7 +244,7 @@
 [data-mtscroll] .mt-card .mt-close-t{position:absolute!important;top:22px;right:22px;display:grid;place-items:center;width:44px;min-width:44px;height:44px;padding:0!important;color:var(--mute);transition:color .15s ease-out}
 [data-mtscroll] .mt-card .mt-close-t:is(:hover,:focus-visible){color:var(--ink)}
 [data-mtscroll] .mt-card-t{font:900 56px/.95 var(--display);letter-spacing:-.05em;margin:0 0 12px}
-[data-mtscroll] .mt-card-l{margin:0 0 20px;color:var(--mute);font-size:13px}
+[data-mtscroll] .mt-card-l{margin:0 0 20px;color:var(--mute);font-size:14px}
 [data-mtscroll] .mt-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
 [data-mtscroll] .mt-chips button{padding:10px 14px!important;border:1px solid #3a3a3a!important;font-size:11px}
 [data-mtscroll] .mt-chips [aria-pressed="true"]{background:var(--ink)!important;color:var(--bg)!important;border-color:var(--ink)!important}
