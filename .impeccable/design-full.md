@@ -422,6 +422,71 @@ Square is the default for UI: buttons, fields, the error box, tabs, the call dia
 
 **The Pill Means Filter Rule.** In V3 a pill is a filter chip and nothing else. Buttons are square.
 
+## Tokens
+
+The design system's own tokens live in `app/styles/ds.css` on `:root` (the `--ds-*` names). New work reads these names, not raw values. The rules that use them sit under `html[data-ds]`, the default for everyone (`lib/flags/ds.ts`).
+
+### Time (the One Clock Rule)
+
+| Token | Value | Job |
+|---|---|---|
+| `--ds-press` | 120ms | a control giving under the pointer |
+| `--ds-hover` | 200ms | color and opacity on hover or focus |
+| `--ds-small` | 300ms | notices, errors, a press letting go, the theme crossfade |
+| `--ds-page` | 500ms | rows opening, a frame opening, the lightbox step |
+| `--ds-photo` | 700ms | a photo or a fill settling |
+| `--ds-show` | 1200ms | the slowest move on a page |
+
+### Curves
+
+| Token | Value | Job |
+|---|---|---|
+| `--ds-out` | `var(--ease-out-strong)`, cubic-bezier(0.23, 1, 0.32, 1) | enter, leave, answer a click |
+| `--ds-move` | `var(--ease-in-out-strong)`, cubic-bezier(0.77, 0, 0.175, 1) | something on screen travelling |
+| `--ds-drawer` | `var(--ease-drawer)`, cubic-bezier(0.32, 0.72, 0, 1) | sheets, a frame growing from its cell |
+
+### Type
+
+Eight steps, two registers: titles are Inter Tight 900, everything else is the mono.
+
+| Token | Value | Job |
+|---|---|---|
+| `--ds-t-name` | min(13vw, 10rem) | the name |
+| `--ds-t-page` | clamp(3rem, 8vw, 7rem) | page title |
+| `--ds-t-section` | clamp(2.5rem, 6vw, 5.5rem) | section title |
+| `--ds-t-row` | clamp(1.125rem, 1.6vw, 1.5rem) | row title |
+| `--ds-t-lead` | clamp(1rem, 1.3vw, 1.125rem) | lead line |
+| `--ds-t-body` | 0.875rem | reading text (14px, the Reading Size Rule) |
+| `--ds-t-label` | 0.6875rem | labels and buttons (11px) |
+| `--ds-t-caption` | 0.625rem | captions (10px) |
+| `--ds-track-title` | -0.05em | big titles |
+| `--ds-track-row` | -0.04em | row titles |
+| `--ds-track-label` | 0.14em | labels |
+
+### Space and corners
+
+| Token | Value | Job |
+|---|---|---|
+| `--ds-head-top` | 48px, 96px from 701px | header to the page head |
+| `--ds-rhythm` | 48px, 96px from 701px | between sections |
+| `--ds-grid-gap` | 72px | heading to grid on desktop |
+| `--ds-page-max` | 100rem | widest page |
+| `--ds-r` | 0 | frames and UI are square |
+| `--ds-r-pill` | 9999px | the filter chip, the only pill |
+| `--ds-r-dot` | 50% | dots |
+
+Not tokens yet: the spacing scale (4, 8, 12, 16, 24, 32, 48, 64, 96) and the three breakpoints (700px, 1024px, 1700px) are rules with raw values.
+
+### Older names
+
+Under `html[data-ds]` the older names in `app/styles/tokens.css` take the clock's values, so rules that read them move with it: `--dur-2xs` and `--dur-press` to press, `--dur-hover` to hover, `--dur-sm` and `--dur-small` to small, `--dur-lg` and `--dur-page` to page, `--dur-photo` to photo, `--dur-3xl` and `--dur-show` to show; `--text-display` to `--ds-t-page`, `--text-label` to `--ds-t-label`, its letter-spacing to `--ds-track-label`. `--dur-xs` (200ms), `--dur-md` (300ms), `--dur-xl` (500ms) and `--dur-2xl` (700ms) were on the clock already.
+
+Kept scopes hold the old timing (90, 100, 150, 250, 400, 420, 600, 1000ms): view transitions (the page change and the project open), the booking flow wherever it sits (`#p-flow`, `.flow`, `.sv-book`, a `dialog`), the header (`.site-hdr`), `.ed-btn`, the portfolio's drift wall and the footer.
+
+### Trial: `?clock`
+
+Off by default (`lib/flags/clock.ts`, `html[data-clock]`). `app/styles/v3.css` reads its hard-coded 150 / 250 / 400ms and plain `ease` as `var(--oc-150, .15s)`, `var(--oc-250, .25s)`, `var(--oc-400, .4s)` and `var(--oc-ease, ease)`. With the flag they take hover, small, page and the out curve; the kept scopes above stay as they were. Not a rule until Julian has looked.
+
 ## Components
 
 ### Buttons
