@@ -878,7 +878,8 @@ export function LeadDesk({
                 <VStack gap={3}>
                   <Head title="Money">
                     <Button
-                      label={lead?.quote !== undefined ? "Edit quote" : "Add a quote"}
+                      // The price he quoted, a number on the lead; "New quote" below is the document.
+                      label="Quoted price"
                       variant="ghost"
                       size="sm"
                       isDisabled={!lead}
@@ -902,7 +903,7 @@ export function LeadDesk({
                     />
                   ) : null}
                   <MetadataList>
-                    <MetadataListItem label="Quote">
+                    <MetadataListItem label="Quoted price">
                       {lead?.quote !== undefined ? <Text type="code">{usd(lead.quote)}</Text> : <Text color="secondary">None yet</Text>}
                     </MetadataListItem>
                     <MetadataListItem label="Deposit">

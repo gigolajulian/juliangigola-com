@@ -421,8 +421,8 @@ export function InvoiceSheetB({
   const [from, setFrom] = React.useState<InvoiceFrom | null>(null);
   const [editFrom, setEditFrom] = React.useState(false);
   const [date, setDate] = React.useState(ymdPT);
-  // A quote is valid for 14 days, as an invoice made from it is due in 14.
-  const [due, setDue] = React.useState(() => plusDays(ymdPT(), quote ? 14 : 7));
+  // Invoices are due and quotes valid for 7 days (Julian, 2026-12-04: all 7 days).
+  const [due, setDue] = React.useState(() => plusDays(ymdPT(), 7));
   const [no, setNo] = React.useState("");
   // Typed over the month's next number: one he sent before the desk made invoices.
   const typedNo = React.useRef(false);

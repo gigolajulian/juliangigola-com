@@ -52,7 +52,10 @@ describe("LeadDesk", () => {
     setup();
     expect(screen.getByRole("heading", { level: 1, name: "Ana Ruiz" })).toBeTruthy();
     expect(screen.getAllByRole("link", { name: /Reply in Gmail/ })[0].getAttribute("href")).toContain("ana%40x.com");
-    expect((await screen.findAllByText("$1,800.00")).length).toBe(2); // quote and balance, no deposit
+    expect((await screen.findAllByText("$1,800.00")).length).toBe(2); // quoted price and balance, no deposit
+    // The price is "Quoted price", apart from "New quote", the document.
+    expect(screen.getByRole("button", { name: "Quoted price" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New quote" })).toBeTruthy();
     expect((screen.getByLabelText(/Notes/) as HTMLTextAreaElement).value).toBe("Bring a stylist");
   });
 
