@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.493
+
+On the booking page, Continue on the Time step waits until a time is picked.
+
 ## v3.0.492
 
 The leads desk gets a Write reply sheet, a last email line and a mark in the lead list.
