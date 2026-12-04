@@ -14,8 +14,14 @@ import { BookingLock } from "@/worker/booking-lock";
 
 const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
+// Julian's own Access sign-in stands in as the header "human"; the real check is tested in tests/lib/admin/access.test.ts.
+vi.mock("@/lib/admin/access", async (real) => {
+  const m = await real<typeof import("@/lib/admin/access")>();
+  return { ...m, verifyAccess: async (token?: string) => (token === "human" ? m.ADMIN_EMAIL : token === "qa" ? m.SERVICE : null) };
+});
 const { POST, GET, DELETE } = await import("@/app/api/leads/draft/route");
 const { GET: TRACK } = await import("@/app/api/leads/track/route");
+const { POST: SEND } = await import("@/app/api/leads/send/route");
 
 type Msg = { id: string; threadId: string; labelIds: string[]; internalDate: string; raw?: string };
 let drafts: Map<string, Msg>;
@@ -333,5 +339,43 @@ describe("phase 2: when the lock can't note a draft", () => {
     expect(plain(raw)).not.toContain("/m/");
     expect(headersOf(raw)["x-jg-track"]).toBeUndefined();
     expect(draft.track).toBeUndefined();
+  });
+});
+
+describe("phase 3: Send", () => {
+  const send = (headers: Record<string, string>, body: unknown) =>
+    SEND(new Request("https://juliangigola.com/api/leads/send", { method: "POST", headers, body: JSON.stringify(body) }));
+  const human = { "cf-access-jwt-assertion": "human" };
+
+  it("refuses the admin key every Claude session holds, and QA's service token: nothing sent", async () => {
+    const d = await newDraft();
+    expect((await send(admin, { id: d.id, messageId: d.messageId })).status).toBe(403);
+    expect((await send({ "cf-access-jwt-assertion": "qa" }, { id: d.id, messageId: d.messageId })).status).toBe(403);
+    expect((await send({}, { id: d.id, messageId: d.messageId })).status).toBe(403);
+    expect(sends).toBe(0);
+  });
+
+  it("needs the version he saw", async () => {
+    const d = await newDraft();
+    expect((await send(human, { id: d.id })).status).toBe(400);
+    expect(sends).toBe(0);
+  });
+
+  it("sends once for his tap, however many taps arrive together, and marks the tracked email sent", async () => {
+    const d = (await (await call(POST, "POST", "", MAIL)).json()) as { draft: { id: string; messageId: string; track: string } };
+    const taps = await Promise.all([1, 2, 3].map(() => send(human, { id: d.draft.id, messageId: d.draft.messageId })));
+    expect(taps.map((r) => r.status)).toEqual([200, 200, 200]);
+    expect(sends).toBe(1);
+    const read = (await (await TRACK(new Request(`https://juliangigola.com/api/leads/track?t=${d.draft.track}`, { headers: admin }))).json()) as {
+      record: { sent?: { id: string } };
+    };
+    expect(read.record.sent?.id).toBe("s1");
+  });
+
+  it("sends nothing for a version edited in Gmail since", async () => {
+    const d = await newDraft();
+    const res = await send(human, { id: d.id, messageId: "m-old" });
+    expect(await res.json()).toMatchObject({ status: "edited" });
+    expect(sends).toBe(0);
   });
 });

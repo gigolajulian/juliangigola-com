@@ -1,0 +1,51 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { accessToken, ADMIN_EMAIL, verifyAccess } from "@/lib/admin/access";
+import { lockOp } from "@/lib/booking/engine";
+import { bodyOf, json } from "@/lib/http";
+import { readDraft } from "@/lib/leads/mail/drafts";
+
+/* ── POST /api/leads/send: Julian's Send, one email per draft ─────
+ * `{ id, messageId }`: the Gmail draft and the message the desk showed him.
+ * Only a Cloudflare Access sign-in as hello@ may send. The admin key and the
+ * GitHub token that every Claude session and script holds are refused here,
+ * so "Claude sessions make drafts, only his tap sends" holds in the server,
+ * not by habit. The send itself runs inside the booking lock
+ * (`lib/leads/mail/send.ts`): a second tap, a second device or a retry gets
+ * the first one's answer, a lost answer is settled by asking Gmail, never by
+ * sending again, and a draft changed or sent in Gmail since sends nothing.
+ * Nothing retries here: "unknown" means ask again in a minute (GET
+ * /api/leads/draft?id=). After a send the tracked email is marked sent at
+ * once; the bounce look runs when the desk reads it (`app/api/leads/track`).
+ * ─────────────────────────────────────────────────────────────── */
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  const { env } = await getCloudflareContext({ async: true });
+  if ((await verifyAccess(accessToken(request), env)) !== ADMIN_EMAIL)
+    return json({ error: "Only Julian's own sign-in can send. Open the desk at juliangigola.com/admin." }, 403);
+  const b = await bodyOf(request);
+  const id = typeof b?.id === "string" && b.id.length <= 64 ? b.id : "";
+  const messageId = typeof b?.messageId === "string" && b.messageId.length <= 64 ? b.messageId : "";
+  // The message he saw is required: a draft edited in Gmail since must not go out unseen.
+  if (!id || !messageId) return json({ error: "Which draft, and which version of it?" }, 400);
+
+  // Read before the lock so a sent copy can be marked sent; the lock re-reads it before sending.
+  const draft = await readDraft(env.GCAL_OAUTH, id).catch(() => null);
+  let result;
+  try {
+    result = await lockOp(env, "sendDraft", { id, messageId });
+  } catch (e) {
+    console.error("send: lock", String(e));
+    return json({ status: "unknown", error: "No answer yet. Nothing is sent twice: check again in a minute." }, 503);
+  }
+  if (result.status === "sent" && !result.again && draft?.track && result.record.sentId)
+    await lockOp(env, "mailSent", {
+      track: draft.track,
+      threadId: result.record.threadId,
+      to: [draft.to.toLowerCase()],
+      at: result.record.at,
+      id: result.record.sentId,
+    }).catch((e: unknown) => console.error("send: mark tracked", String(e)));
+  return json(result, result.status === "sent" ? 200 : result.status === "unknown" ? 202 : 409);
+}
