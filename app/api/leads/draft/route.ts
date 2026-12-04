@@ -71,12 +71,16 @@ export async function POST(request: Request) {
     else track = undefined;
     const mark = track ? ((await signTrack(g.env.BOOKING_SECRET, track)) ?? undefined) : undefined;
     if (!mark) track = undefined;
-    const draft = await saveDraft(g.env.GCAL_OAUTH, { to, subject, text, replyTo, track, mark }, id);
-    // A draft not noted still saves; its opens and clicks are then dropped by the tracker.
-    if (track)
-      await lockOp(g.env, "mailDraft", { track, to: to.toLowerCase(), draftId: draft.id, threadId: draft.threadId }).catch((e: unknown) =>
-        console.error("draft: note tracking", String(e)),
+    let draft = await saveDraft(g.env.GCAL_OAUTH, { to, subject, text, replyTo, track, mark }, id);
+    // Tracked only once noted: a lock that can't take it (down, or an older booking Worker) gets the draft saved
+    // again untracked, so a client never gets a pixel or a link the tracker won't answer.
+    if (track) {
+      const noted = await lockOp(g.env, "mailDraft", { track, to: to.toLowerCase(), draftId: draft.id, threadId: draft.threadId }).then(
+        () => true,
+        (e: unknown) => (console.error("draft: note tracking", String(e)), false),
       );
+      if (!noted) draft = await saveDraft(g.env.GCAL_OAUTH, { to, subject, text, replyTo }, draft.id);
+    }
     await recordLead(g.env, to, { event: { at: new Date().toISOString(), kind: "drafted", ref: draft.id, note: subject.slice(0, 120) } });
     return json({ draft }, id ? 200 : 201);
   } catch (e) {

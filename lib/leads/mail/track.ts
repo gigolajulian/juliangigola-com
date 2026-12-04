@@ -124,14 +124,15 @@ export type SentMail = { track?: string; threadId?: string; to: string[]; at: st
  * Marks a tracked email sent, from hello@'s Sent. Found by its X-JG-Track
  * header, else by its thread: shortcut: whether Gmail web keeps the header
  * on Send is untested, so the thread fallback takes the draft noted in that
- * thread when the recipient matches and it isn't marked sent yet; a later
- * untracked reply in the same thread is then ignored. Returns the track.
+ * thread when the recipient matches, it isn't marked sent yet, and the draft
+ * is gone from Gmail (`draftGone`); a reply he types by hand in that thread
+ * while the draft still waits, or after it went, is ignored. Returns the track.
  */
-export async function noteSent(store: Store, m: SentMail) {
+export async function noteSent(store: Store, m: SentMail, draftGone: (draftId: string) => Promise<boolean>) {
   const track = m.track && TRACK_RE.test(m.track) ? m.track : m.threadId ? await store.get<string>(threadKey(m.threadId)) : undefined;
   if (!track) return null;
   const r = await store.get<TrackRecord>(recKey(track));
-  if (!r || (!m.track && (r.sent || !m.to.includes(r.to.toLowerCase())))) return null;
+  if (!r || (!m.track && (r.sent || !m.to.includes(r.to.toLowerCase()) || !(await draftGone(r.draftId))))) return null;
   if (r.sent?.id === m.id) return track;
   await store.put(recKey(track), { ...r, sent: { at: m.at, id: m.id, ...(m.messageId ? { messageId: m.messageId } : {}) } });
   if (m.messageId) await store.put(midKey(m.messageId), track);

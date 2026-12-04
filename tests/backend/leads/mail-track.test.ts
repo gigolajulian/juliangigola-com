@@ -178,6 +178,7 @@ describe("sent and bounced, from hello@'s Gmail", () => {
     store = new FakeStore();
     await noteDraft(store, { track: T, to: "ana@example.com", draftId: "d1", threadId: "t1" });
   });
+  const gone = async () => true;
   const msg = (labelIds: string[], headers: Record<string, string>, extra: Partial<Msg> = {}): Msg => ({
     id: "s1",
     threadId: "t1",
@@ -189,7 +190,7 @@ describe("sent and bounced, from hello@'s Gmail", () => {
 
   it("marks it sent by its header, then bounced when mailer-daemon points back at its Message-Id", async () => {
     const sent = trackChange(msg(["SENT"], { To: "Ana <ana@example.com>", "X-JG-Track": T, "Message-ID": "<abc@mail.gmail.com>" }));
-    expect(await noteSent(store, sent!.sent!)).toBe(T);
+    expect(await noteSent(store, sent!.sent!, gone)).toBe(T);
 
     const bounce = trackChange(
       msg(
@@ -204,11 +205,15 @@ describe("sent and bounced, from hello@'s Gmail", () => {
     expect(record?.bounced?.reason).toBe("Address not found");
   });
 
-  it("falls back to the draft's thread when the header is gone, for the same recipient only", async () => {
-    expect(await noteSent(store, trackChange(msg(["SENT"], { To: "someone@else.com" }))!.sent!)).toBeNull();
-    expect(await noteSent(store, trackChange(msg(["SENT"], { To: "ana@example.com" }))!.sent!)).toBe(T);
+  it("falls back to the draft's thread when the header is gone: same recipient, and only once the draft is gone", async () => {
+    const plainSent = (to: string, id = "s1") => trackChange(msg(["SENT"], { To: to }, { id }))!.sent!;
+    expect(await noteSent(store, plainSent("someone@else.com"), gone)).toBeNull();
+    // He answers by hand in the thread while the tracked draft still waits: not the draft.
+    expect(await noteSent(store, plainSent("ana@example.com", "s0"), async () => false)).toBeNull();
+    expect((await readTrack(store, T)).record?.sent).toBeUndefined();
+    expect(await noteSent(store, plainSent("ana@example.com"), gone)).toBe(T);
     // A later untracked reply in the same thread doesn't move it.
-    expect(await noteSent(store, trackChange(msg(["SENT"], { To: "ana@example.com" }, { id: "s2" }))!.sent!)).toBeNull();
+    expect(await noteSent(store, plainSent("ana@example.com", "s2"), gone)).toBeNull();
     expect((await readTrack(store, T)).record?.sent?.id).toBe("s1");
   });
 

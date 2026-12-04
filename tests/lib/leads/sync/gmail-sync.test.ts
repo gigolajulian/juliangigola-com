@@ -4,6 +4,9 @@ import { forgetToken } from "@/lib/google";
 import { applyLeadEvent, leadStoreKey, type Lead } from "@/lib/leads/leads";
 import { recordLead, writeLead } from "@/lib/leads/lead-store";
 import { sealer } from "@/lib/seal";
+import { noteDraft, readTrack } from "@/lib/leads/mail/track";
+import { BookingLock } from "@/worker/booking-lock";
+import { FakeStore, fakeLock } from "../../../backend/fakes";
 
 const at = (h: number) => new Date(Date.UTC(2026, 10, 2, h)).toISOString();
 const email = "maya@example.com";
@@ -236,5 +239,47 @@ describe("syncGmail", () => {
     historyStatus = 404;
     expect(await syncGmail(env())).toBe(0);
     expect(data.get(CURSOR)).toBe("900");
+  });
+
+  describe("tracked email (phase 2)", () => {
+    const T = "0123456789abcdef01234567";
+    const tracked = (): Msg => ({
+      ...MAIL.a,
+      threadId: "t1",
+      payload: {
+        headers: [...MAIL.a.payload!.headers!, { name: "X-JG-Track", value: T }, { name: "Message-ID", value: "<a@mail.gmail.com>" }],
+      },
+    });
+
+    it("marks a sent copy sent in the lock, beside the lead's own event", async () => {
+      const store = new FakeStore();
+      await noteDraft(store, { track: T, to: email, draftId: "d1", threadId: "t1" });
+      const e = { ...env(), BOOKING_LOCK: fakeLock(new BookingLock({ storage: store }, { GCAL_OAUTH })) };
+      const was = MAIL.a;
+      MAIL.a = tracked();
+      try {
+        await recordLead(e, email, { event: { at: at(1), kind: "inquiry", ref: "msg:1" } });
+        data.set(CURSOR, "100");
+        expect(await syncGmail(e)).toBe(2);
+      } finally {
+        MAIL.a = was;
+      }
+      expect((await readTrack(store, T)).record?.sent).toMatchObject({ id: "a", messageId: "<a@mail.gmail.com>" });
+    });
+
+    it("still folds the leads and moves the cursor when the lock fails", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const e = { ...env(), BOOKING_LOCK: fakeLock({ fetch: async () => Response.json({ error: "unknown op" }, { status: 400 }) }) };
+      const was = MAIL.a;
+      MAIL.a = tracked();
+      try {
+        await recordLead(e, email, { event: { at: at(1), kind: "inquiry", ref: "msg:1" } });
+        data.set(CURSOR, "100");
+        expect(await syncGmail(e)).toBe(2);
+      } finally {
+        MAIL.a = was;
+      }
+      expect(data.get(CURSOR)).toBe("120");
+    });
   });
 });

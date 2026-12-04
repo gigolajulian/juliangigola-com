@@ -16,6 +16,7 @@ import {
   type LockOps,
   type Store,
 } from "../lib/booking/engine";
+import { readDraft } from "../lib/leads/mail/drafts";
 import { sendDraft, sendRecord } from "../lib/leads/mail/send";
 import { noteBounce, noteDraft, noteHit, noteSent, readTrack } from "../lib/leads/mail/track";
 
@@ -69,7 +70,8 @@ export class BookingLock {
       sendState: async (id) => ({ record: await sendRecord(store, String(id)) }),
       mailDraft: async (d) => (await noteDraft(store, d), { ok: true }),
       mailHit: async ({ track, hit }) => ({ kept: await noteHit(store, String(track), hit) }),
-      mailSent: async (m) => ({ track: await noteSent(store, m) }),
+      // The thread fallback asks Gmail whether the noted draft is gone before it calls the draft sent.
+      mailSent: async (m) => ({ track: await noteSent(store, m, async (id) => !(await readDraft(env.GCAL_OAUTH, id))) }),
       mailBounce: async (b) => ({ track: await noteBounce(store, b) }),
       mailRead: (track) => readTrack(store, String(track)),
     };

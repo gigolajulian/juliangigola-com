@@ -321,3 +321,17 @@ describe("phase 2: a tracked draft", () => {
     expect((await TRACK(new Request("https://juliangigola.com/api/leads/track?t=0123456789abcdef01234567"))).status).toBe(401);
   });
 });
+
+describe("phase 2: when the lock can't note a draft", () => {
+  it("saves it again untracked, so no pixel or tracked link reaches a client", async () => {
+    ctx.env.BOOKING_LOCK = fakeLock({ fetch: async () => Response.json({ error: "unknown op" }, { status: 400 }) });
+    const res = await call(POST, "POST", "", { ...MAIL, text: "Hi Ana,\n\nhttps://juliangigola.com/portfolio\n\nThanks," });
+    expect(res.status).toBe(201);
+    const { draft } = (await res.json()) as { draft: { id: string; track?: string } };
+    expect(drafts.size).toBe(1);
+    const raw = drafts.get(draft.id)!.raw!;
+    expect(plain(raw)).not.toContain("/m/");
+    expect(headersOf(raw)["x-jg-track"]).toBeUndefined();
+    expect(draft.track).toBeUndefined();
+  });
+});
