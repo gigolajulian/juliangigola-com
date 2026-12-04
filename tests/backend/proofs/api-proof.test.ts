@@ -137,6 +137,24 @@ describe("/api/proof", () => {
     expect(after.selects).toEqual(["a1"]);
   });
 
+  it("Make lead puts one guest on Leads with their first open and name, once", async () => {
+    const { token } = await (await call(POST, req("POST", { body: json({ action: "create", name: "Wedding" }) }))).json();
+    const s = (await sealer(LEADS_KEY))!;
+    const p = (await readProof(kv as never, s, token))!;
+    const v = { first: "2026-11-20T18:00:00Z", last: "2026-11-21T18:00:00Z", visits: 2, seconds: 0, picks: [], name: "Rosa" };
+    await writeProof(kv as never, s, { ...p, viewers: { "rosa@x.com": v } } as never);
+    expect((await call(POST, req("POST", { body: json({ action: "lead", token, email: "nobody@x.com" }) }))).status).toBe(404);
+    const res = await call(POST, req("POST", { body: json({ action: "lead", token, email: " Rosa@x.com " }) }));
+    expect(await res.json()).toEqual({ status: "written" });
+    const l = await readLead(kv as never, s, await s.id("rosa@x.com"));
+    expect(l).toMatchObject({ name: "Rosa" });
+    expect(l?.events).toEqual([expect.objectContaining({ at: v.first, kind: "proofs", ref: token, note: "Wedding" })]);
+    // A second tap adds nothing.
+    expect(await (await call(POST, req("POST", { body: json({ action: "lead", token, email: "rosa@x.com" }) }))).json()).toEqual({
+      status: "same",
+    });
+  });
+
   it("forget takes the gallery's opens off Leads, and a lead made only of them", async () => {
     const { token } = await (await call(POST, req("POST", { body: json({ action: "create", name: "Test" }) }))).json();
     const s = (await sealer(LEADS_KEY))!;

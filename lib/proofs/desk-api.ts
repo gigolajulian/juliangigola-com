@@ -17,7 +17,7 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import { sealedGate } from "@/lib/admin/gate";
-import { copiesFor, dropProofOpens } from "@/lib/leads/lead-store";
+import { copiesFor, dropProofOpens, recordLead } from "@/lib/leads/lead-store";
 import {
   cardKey,
   closesAt,
@@ -210,6 +210,18 @@ const ACTIONS: Record<string, (g: Gated, p: Proof, b: Record<string, unknown>, r
     // The open also put a "proofs" line on their lead.
     await dropProofOpens(g.kv, g.s, who, p.token);
     return json({ proof: forDesk(next) });
+  },
+  /** Make lead: one guest of the gallery onto the Leads desk, with their first open and the name they gave at the gate. */
+  async lead(g, p, b) {
+    const who = typeof b.email === "string" ? viewerKey(b.email) : "";
+    const v = who ? p.viewers?.[who] : undefined;
+    if (!v) return json({ error: "No visit from that address." }, 404);
+    const r = await recordLead(g.env, who, {
+      event: { at: v.first, kind: "proofs", ref: p.token, note: p.deliveredAt ? `${p.name}, finals` : p.name },
+      name: v.name,
+    });
+    if (r.status === "failed" || r.status === "skipped") return json({ error: "Leads could not be written. Try again." }, 503);
+    return json({ status: r.status });
   },
   /** Unlock the selects. */
   async reopen(g, p) {

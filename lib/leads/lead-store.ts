@@ -169,6 +169,18 @@ export async function findLead(kv: KV, s: Sealer, email: string): Promise<{ id: 
   return other && hasPerson(other, email) ? { id: to!, lead: other } : { id: own, lead: null };
 }
 
+/** Whether an address is on a lead already, as its own record or as a person on one. False when leads can't be read. */
+export async function onLead(env: LeadStore, email: string): Promise<boolean> {
+  const seal = sealer(env.LEADS_KEY);
+  if (!env.INBOX || !seal || !email.includes("@")) return false;
+  try {
+    return !!(await findLead(env.INBOX, await seal, email)).lead;
+  } catch (e) {
+    console.error("lead lookup", String(e));
+    return false;
+  }
+}
+
 /** Whether the lead still lists this address: an alias left behind (a lead recreated at the same id, a failed cleanup) routes nothing. */
 export const hasPerson = (lead: Lead, email: string) => !!lead.people?.some((p) => canonical(p.email) === canonical(email));
 
