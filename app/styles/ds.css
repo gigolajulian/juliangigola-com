@@ -1003,20 +1003,21 @@ html[data-ds] body > footer {
   --dur-photo: 600ms;
   --dur-show: 1000ms;
 }
-/* ── One Clock, the hard-coded values (trial, `?clock`, lib/flags/clock.ts) ──
-   v3.css reads its old 150 / 250 / 400ms and plain `ease` as `var(--oc-150, .15s)` and so on, so without the flag
-   nothing moves. With it they take the clock: hover 200, small 300, page 500, and the out curve. */
-html[data-clock] {
+/* ── One Clock, the hard-coded values ──
+   v3.css reads its old 150 / 250 / 400ms and plain `ease` as `var(--oc-150, .15s)` and so on; here they take the clock:
+   hover 200, small 300, page 500, and the out curve. On for everyone, no flag (Julian, 2026-12-04:
+   "make it a default"). */
+html {
   --oc-150: var(--ds-hover);
   --oc-250: var(--ds-small);
   --oc-400: var(--ds-page);
   --oc-ease: var(--ease-out-strong);
 }
 /* The same standing decisions as the token remap above keep their timing. */
-html[data-clock]::view-transition,
-html[data-clock] .v3 :is(#p-flow, .flow, .sv-book, .site-hdr),
-html[data-clock] :is(.ed-btn, .drift-wall, dialog),
-html[data-clock] body > footer {
+html::view-transition,
+html .v3 :is(#p-flow, .flow, .sv-book, .site-hdr),
+html :is(.ed-btn, .drift-wall, dialog),
+html body > footer {
   --oc-150: 0.15s;
   --oc-250: 0.25s;
   --oc-400: 0.4s;
