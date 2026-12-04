@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.495
+
+Form fields on phones are 16px, so iOS no longer zooms in on focus.
+
 ## v3.0.494
 
 The booking page drops the session count line under its title.
