@@ -113,3 +113,6 @@
 [data-flat] > :not(:first-child) {
   box-shadow: inset 1px 0 0 var(--border);
 }
+
+/* A reload or Back onto a scrolled /portfolio: unpainted until the scroll lands (app/layout.tsx, work.tsx). */
+html[data-pf-hold] body{visibility:hidden}

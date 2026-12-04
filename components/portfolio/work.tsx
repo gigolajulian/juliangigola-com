@@ -62,6 +62,7 @@ const filterUrl = (slug?: string) => {
    (/portfolio profile, Julian: "do that", 2026-12-03). The server HTML carries the same first FIRST, so hydration
    matches; the sitemap still lists every project. Later mounts in the same document build them all at once. */
 const FIRST = 24;
+const LEFT_AT = "portfolio-y";
 let cold = true;
 
 export function WorkIndex({
@@ -77,13 +78,33 @@ export function WorkIndex({
   const ds = useDs();
   const work = React.useMemo(() => payload.map(workItem), [payload]);
   const [whole, setWhole] = React.useState(!cold);
-  React.useEffect(() => {
+  const restoreTo = React.useRef(0);
+  React.useLayoutEffect(() => {
     cold = false;
     if (whole) return;
-    // A reload or a back/forward visit restores a scroll position that may be deep in the grid: build it all now.
     const nav = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type;
-    return whenIdle(() => setWhole(true), nav === "reload" || nav === "back_forward" ? 1 : 1000);
+    if (nav === "reload" || nav === "back_forward") {
+      /* The browser restored scroll before hydration, clamped to the 24-tile page: build it all, then scroll to where
+         the visitor left. shortcut: one saved position per tab, so Back to an older /portfolio entry could reuse a newer
+         one; key it by history entry if that shows up. */
+      const clamped = scrollY > 0 && scrollY >= document.documentElement.scrollHeight - innerHeight - 2;
+      if (clamped) try { restoreTo.current = Number(sessionStorage.getItem(LEFT_AT)) || 0; } catch {}
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- must commit before paint; one extra render, only on those visits
+      return setWhole(true);
+    }
+    return whenIdle(() => setWhole(true));
   }, [whole]);
+  React.useLayoutEffect(() => {
+    if (!whole) return;
+    if (restoreTo.current > scrollY) scrollTo(0, restoreTo.current);
+    restoreTo.current = 0;
+    delete document.documentElement.dataset.pfHold;
+  }, [whole]);
+  React.useEffect(() => {
+    const save = () => { try { sessionStorage.setItem(LEFT_AT, String(Math.round(scrollY))); } catch {} };
+    addEventListener("pagehide", save);
+    return () => removeEventListener("pagehide", save);
+  }, []);
   const [filter, setFilter] = React.useState("All");
   const [at, setAt] = React.useState<number | null>(null);
   const closeView = React.useCallback(() => setAt(null), []);
