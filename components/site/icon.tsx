@@ -13,7 +13,8 @@ export type IconName = keyof typeof PATHS;
 export function Icon({ name, size = 16 }: { name: IconName; size?: 16 | 20 | 24 }) {
   return (
     <svg className="ic" viewBox="0 0 16 16" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-      <path d={PATHS[name]} />
+      {/* pathLength 1: the Sent and Booked checks draw themselves (v3.css ok-draw, ds.css) */}
+      <path d={PATHS[name]} pathLength={1} />
     </svg>
   );
 }

@@ -4,7 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Dialog } from "radix-ui";
-import { Check, Failed, Hidden, NEED_MSG, SendButton, checkYou, first, useEnquiry } from "@/components/enquiry/flow";
+import { Icon } from "@/components/site/icon";
+import { Failed, Hidden, NEED_MSG, SendButton, checkYou, first, useEnquiry } from "@/components/enquiry/flow";
 import { CHIP_TYPE, QUOTE_OPTS, type QuoteOpt } from "@/lib/home/data";
 import { sessionJson, sessionRemove, sessionSet } from "@/lib/storage";
 import type { InquiryMode } from "./ctx";
@@ -78,7 +79,7 @@ function Form({ from, opt, reply, onClose }: { from: InquiryMode; opt?: QuoteOpt
     return (
       <div className="mt-sent" role="status">
         <span className="f-ok lbl">
-          <Check />
+          <Icon name="check" />
           Sent
         </span>
         <Dialog.Title className="mt-card-t">Sent</Dialog.Title>

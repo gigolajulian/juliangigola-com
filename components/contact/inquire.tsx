@@ -9,7 +9,8 @@ import { dsOn, useDs } from "@/lib/flags/ds";
 import { PageFoot } from "@/components/site/foot";
 import { CallDialog } from "@/components/booking/book";
 import { Duo } from "@/components/site/duo";
-import { Check, Failed, Field, FlowShell, Hidden, NEED_MSG, checkYou, first, SendButton, useEnquiry } from "@/components/enquiry/flow";
+import { Icon } from "@/components/site/icon";
+import { Failed, Field, FlowShell, Hidden, NEED_MSG, checkYou, first, SendButton, useEnquiry } from "@/components/enquiry/flow";
 import { CALL_CARD, DOORS } from "@/lib/photos";
 
 /* JG V3 Inquire (/inquire and /inquire/form). Both forms post
@@ -188,7 +189,7 @@ function Note({ from = "" }: { from?: string }) {
       </div>
       <div className="reach-out" hidden={!sent} role="status" ref={out} tabIndex={-1}>
         <span className="f-ok lbl">
-          <Check />
+          <Icon name="check" />
           Sent
         </span>
         <b>Thanks, {first(v.name)}.</b>

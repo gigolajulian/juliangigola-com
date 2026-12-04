@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Icon } from "@/components/site/icon";
 import { PkDots } from "@/components/booking/pk-dots";
 import { PageFoot } from "@/components/site/foot";
 import { LENGTH, SESSIONS, TAB_ORDER, priceLabel, type SessionSlug } from "@/lib/booking/catalog";
@@ -23,7 +24,7 @@ const STEPS = ["Session", "Time", "You", "Deposit", "Booked"];
 const MORE: [string, string, string][] = [
   [SESSIONS["model-test"].name, priceLabel(SESSIONS["model-test"]), "/book/model-test"],
   [SESSIONS.weddings.name, priceLabel(SESSIONS.weddings), "/book/weddings"],
-  ["Not sure what you need?", "Book a 15 min call", "/book/consultation"],
+  ["Rather talk first?", "Free 15 min call", "/book/consultation"],
   ["Commission or campaign?", "Inquire", "/contact/form"],
 ];
 
@@ -94,7 +95,8 @@ export function Packages() {
               <Link key={href} href={href} prefetch={false} data-step={href.startsWith("/book/") ? "" : undefined}>
                 <span>{q}</span>{" "}
                 <b>
-                  {a} <i aria-hidden="true">&rarr;</i>
+                  {a}
+                  <Icon name="right" />
                 </b>
               </Link>
             ))}
