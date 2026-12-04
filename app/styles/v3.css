@@ -1849,8 +1849,8 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 @media (min-width:1700px){.v3 .pk-row{grid-template-columns:repeat(6,minmax(0,1fr))}.v3 .pk-ph{aspect-ratio:4/5}}
 .v3 .pk-ph img{object-fit:cover}
 /* 15.5cqi: the longest title (6.3em) still fits its card on one line at a large default font (audit); at normal sizes the rem size is the smaller */
-.v3 .pk-c h2{margin:22px 0 0;font:900 min(clamp(1.5rem,2.4vw,2.125rem),15.5cqi)/.95 var(--display);letter-spacing:-.05em;white-space:nowrap}
-.v3 .pk-c h2 span{display:block;margin-top:8px;font-size:.5em;font-weight:800;letter-spacing:-.02em;color:var(--mute)}
+.v3 .pk-c h2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 12px;margin:22px 0 0;font:900 min(clamp(1.5rem,2.4vw,2.125rem),15.5cqi)/.95 var(--display);letter-spacing:-.05em;white-space:nowrap}
+.v3 .pk-c h2 span{font-size:.5em;font-weight:800;letter-spacing:-.02em;color:var(--mute)}
 .v3 .pk-in{list-style:none;flex:1;margin:16px 0 20px;padding:14px 0 0;border-top:1px solid var(--line);font-size:14px;line-height:1.5}
 .v3 .pk-in li{position:relative;padding-left:16px}
 /* a drawn tick: two sides of a box, turned */
@@ -1875,7 +1875,8 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .pk-row::-webkit-scrollbar{display:none}
 .v3 .pk-c{flex:0 0 min(84%,340px);scroll-snap-align:start}
 /* one card, photo to button, fits a phone screen under the header; the next card's edge shows at the right */
-.v3 .pk-ph{aspect-ratio:auto;height:clamp(150px,calc(100svh - 500px),425px)}
+/* 596 = card top (240) + name to button (344) + 12 clear, measured at 390x844; below ~750 tall the 150 floor wins and Book sits under the fold (Julian: "A, as built") */
+.v3 .pk-ph{aspect-ratio:auto;height:clamp(150px,calc(100svh - 596px),425px)}
 .v3 .pk-in{margin:12px 0 16px;padding-top:12px}
 .v3 .pk-in li+li{margin-top:8px}
 .v3 .pk-dl{margin-bottom:16px}
