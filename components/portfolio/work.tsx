@@ -98,6 +98,7 @@ export function WorkIndex({
     if (!whole) return;
     if (restoreTo.current > scrollY) scrollTo(0, restoreTo.current);
     restoreTo.current = 0;
+    delete document.documentElement.dataset.pfHold;
   }, [whole]);
   React.useEffect(() => {
     const save = () => { try { sessionStorage.setItem(LEFT_AT, String(Math.round(scrollY))); } catch {} };
