@@ -111,7 +111,7 @@ describe("submitEnquiry", () => {
     const again = await send();
     expect(again.status).toBe("error");
     expect(again.message).toMatch(/write again in 5 minutes/);
-    expect(again.mailto).toMatch(/^mailto:contact@juliangigola\.com\?subject=/);
+    expect(again.mailto).toMatch(/^mailto:hello@juliangigola\.com\?subject=/);
     expect(msgs()).toHaveLength(1);
   });
 

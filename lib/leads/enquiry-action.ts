@@ -189,7 +189,7 @@ function mailtoFor(type: string, values: Values): string {
   ]
     .filter((line) => line !== null)
     .join("\n");
-  return `mailto:${TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return `mailto:hello@juliangigola.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
 /** The day's count from the booking lock, taken and counted in one step so two sends at once cannot both pass the
