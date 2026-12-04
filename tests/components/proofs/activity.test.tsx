@@ -87,6 +87,29 @@ describe("ActivityDesk", () => {
     expect(await screen.findByText("maya@b.co forgotten.")).toBeTruthy();
   });
 
+  it("sections the client and the guests, five guests until Show all", () => {
+    const viewers: Record<string, Viewer> = { "maya@b.co": viewer({ name: "Maya", visits: 4 }) };
+    for (let i = 1; i <= 7; i++) viewers[`guest${i}@b.co`] = viewer({ last: `2026-11-1${i}T20:00:00Z` });
+    render(<ActivityDesk p={row({ email: "Maya@b.co", viewers })} changed={() => {}} />);
+    expect(screen.getByText("CLIENT")).toBeTruthy();
+    expect(screen.getByText("GUESTS · 7")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Maya · maya@b.co" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Make lead" })).toHaveLength(5);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 7" }));
+    expect(screen.getAllByRole("button", { name: "Make lead" })).toHaveLength(7);
+  });
+
+  it("Make lead sends that guest to Leads and marks them", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ status: "written" })));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ActivityDesk p={row({ email: "maya@b.co", viewers: { "maya@b.co": viewer(), "rosa@b.co": viewer() } })} changed={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Make lead" }));
+    expect(await screen.findByText("rosa@b.co added to Leads.")).toBeTruthy();
+    const [, init] = (fetchMock.mock.calls as unknown as [string, RequestInit][])[0];
+    expect(JSON.parse(init.body as string)).toEqual({ action: "lead", token: "t1", email: "rosa@b.co" });
+    expect(screen.getByText("On Leads")).toBeTruthy();
+  });
+
   it("Forget does nothing when he says no", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
