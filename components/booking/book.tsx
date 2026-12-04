@@ -319,7 +319,7 @@ export function SessionBook({ slug }: { slug: SessionSlug }) {
   );
   return (
     <div className="v3 contents">
-      <section ref={page} className="v3page" id="p-flow">
+      <section ref={page} className="v3page bk" id="p-flow">
         <BookFlow slug={slug} h1 lead />
       </section>
       <PageFoot bare />

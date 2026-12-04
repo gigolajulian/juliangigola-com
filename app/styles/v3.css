@@ -1915,29 +1915,30 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .fld textarea:focus-visible{box-shadow:none}
 .v3 .fld .fe{margin:0;text-align:left;font-size:14px;line-height:1.4;text-transform:none;letter-spacing:0}
 /* Two labelled groups (F1). */
-.v3 .grp{display:grid;gap:22px;margin:0;padding:0;border:0;min-width:0}
+.v3 .grp{display:grid;gap:24px;margin:0;padding:0;border:0;min-width:0}
 .v3 .grp legend{width:100%;margin:0 0 16px;padding:12px 0 0;border-top:1px solid var(--line);color:var(--ink);font-weight:500}
-.v3 .grp+.grp{margin-top:10px}
+.v3 .grp+.grp{margin-top:8px}
 /* You step: the day, time and session in one reading line. */
 .v3 .f-when{font:400 14px/1.4 var(--mono);color:color-mix(in srgb,var(--ink) 86%,transparent);font-variant-numeric:tabular-nums}
 /* Time step: the session line and Change, which opens the tiles in place. */
 .v3 .sline{display:flex;flex-direction:column;gap:12px}
-.v3 .sline-row{margin:0;display:flex;align-items:baseline;gap:10px;padding:12px 0;border-block:1px solid var(--line)}
+.v3 .sline-row{margin:0;display:flex;align-items:baseline;gap:12px;padding:12px 0;border-block:1px solid var(--line)}
 .v3 .sline-row b{font:900 1.125rem/1 var(--display);letter-spacing:-.03em}
 .v3 .sline-chg{position:relative;margin-left:auto;align-self:center;padding:0;background:none;border:0;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:4px}
-.v3 .sline-chg::after{content:"";position:absolute;inset:-14px -10px}
+/* 44 tall at least: the link's line plus 16 above and below */
+.v3 .sline-chg::after{content:"";position:absolute;inset:-16px -12px;min-height:44px}
 .v3 .sline-chg:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 /* Under the times on phones and upright tablets: what the session gets, the studio, the ways out. */
 .v3 .f-body ul.inc{list-style:none;margin:0;padding:16px 0 0;border-top:1px solid var(--line);display:grid;gap:8px;font-size:14px;line-height:1.4;color:color-mix(in srgb,var(--ink) 86%,transparent)}
-.v3 .f-body ul.inc li{display:flex;gap:10px;align-items:baseline}
+.v3 .f-body ul.inc li{display:flex;gap:12px;align-items:baseline}
 .v3 .f-body ul.inc li::before{content:"";flex:none;width:8px;height:1px;background:var(--accent);translate:0 -4px}
 .v3 .f-studio{margin:0;color:var(--mute)}
 .v3 .f-body .stabs-more{align-items:stretch;margin:0}
-.v3 .f-body .stabs-call{display:flex;justify-content:space-between;align-items:center;gap:16px;align-self:stretch;min-height:44px;padding:0;white-space:nowrap;font-size:.6875rem;letter-spacing:.06em;border-top:1px solid var(--line);text-decoration:none}
+.v3 .f-body .stabs-call{display:flex;justify-content:space-between;align-items:center;gap:16px;align-self:stretch;min-height:44px;padding:0;white-space:nowrap;font-size:11px;letter-spacing:.14em;border-top:1px solid var(--line);text-decoration:none}
 .v3 .f-body .stabs-call:last-child{border-bottom:1px solid var(--line)}
 .v3 .f-body .stabs-call .a{color:var(--ink)}
 /* The stepper: a done step carries a drawn check; the step back is a 44 tall hit area. */
-.v3 .rail .ic{margin-left:6px;vertical-align:-4px}
+.v3 .rail .ic{margin-left:8px;vertical-align:-4px}
 .v3 .rail li:has(>a){overflow:visible}
 .v3 .rail a{position:relative}
 .v3 .rail a::after{content:"";position:absolute;inset:-4px 0 -10px}
@@ -1945,11 +1946,12 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 @media (pointer:coarse){.v3 .times button{min-height:44px}}
 /* Phones and upright tablets: the photo leaves the booking steps, so the calendar starts on the first screen (booking mock). */
 @media (max-width:700px),(max-width:1023.98px) and (orientation:portrait){
-.v3 #p-flow .f-photo{display:none}
-.v3 #p-flow .f-body ul.inc{display:grid}
-.v3 #p-flow .f-body :is(.stabs-more,.f-studio){display:flex}
-.v3 #p-flow .f-body .stabs-more{flex-direction:column}}
-/* The off state (G1): every disabled button reads off, as the step bar's always did. The send button keeps its own sending fill (ds.css). */
-.v3 .btn:disabled:not(.ds-sb){opacity:.35;cursor:default;pointer-events:none}
+.v3 #p-flow.bk .f-photo{display:none}
+.v3 #p-flow.bk .f-body ul.inc{display:grid}
+.v3 #p-flow.bk .f-body :is(.stabs-more,.f-studio){display:flex}
+.v3 #p-flow.bk .f-body .stabs-more{flex-direction:column}}
+/* The off state (G1): every disabled button in a flow (booking, contact, enquiry) reads off, as the step bar's always did. The send button keeps its own sending fill (ds.css). */
+.v3 .flow .btn:disabled:not(.ds-sb){opacity:.35;cursor:default;pointer-events:none}
 /* Continue stays in view on tablets and desktops too (900 tall check): the bar rides the foot of the column, as on phones. */
-@media (min-width:700px){.v3 .f-bar{position:sticky;bottom:0;z-index:2;padding-block:14px 18px;background:var(--bg)}}
+@media (min-width:700px){.v3 .f-bar{position:sticky;bottom:0;z-index:2;padding-block:16px;background:var(--bg)}
+html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
