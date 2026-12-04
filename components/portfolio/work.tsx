@@ -8,6 +8,7 @@ import { useDs } from "@/lib/flags/ds";
 import { createPortal } from "react-dom";
 import type { Flip as FlipT } from "gsap/Flip";
 import { loadFlip } from "@/lib/motion/gsap-lazy";
+import { whenIdle } from "@/lib/when-idle";
 import { PageFoot } from "@/components/site/foot";
 import DISC from "@/lib/work/discipline-order.json";
 import { Drift } from "@/components/portfolio/drift";
@@ -57,6 +58,13 @@ const filterUrl = (slug?: string) => {
   if (u.href !== location.href) history.replaceState(history.state, "", u);
 };
 
+/* A cold load builds the first FIRST tiles and the rest once idle: building all ~140 at once held the first frame
+   (/portfolio profile, Julian: "do that", 2026-12-03). The server HTML carries the same first FIRST, so hydration
+   matches; the sitemap still lists every project. Later mounts in the same document build them all at once. */
+const FIRST = 24;
+const LEFT_AT = "portfolio-y";
+let cold = true;
+
 export function WorkIndex({
   work: payload,
   chip = {},
@@ -69,6 +77,34 @@ export function WorkIndex({
   /* The payload's one-letter keys as names, once: everything below reads `WorkItem`. */
   const ds = useDs();
   const work = React.useMemo(() => payload.map(workItem), [payload]);
+  const [whole, setWhole] = React.useState(!cold);
+  const restoreTo = React.useRef(0);
+  React.useLayoutEffect(() => {
+    cold = false;
+    if (whole) return;
+    const nav = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type;
+    if (nav === "reload" || nav === "back_forward") {
+      /* The browser restored scroll before hydration, clamped to the 24-tile page: build it all, then scroll to where
+         the visitor left. shortcut: one saved position per tab, so Back to an older /portfolio entry could reuse a newer
+         one; key it by history entry if that shows up. */
+      const clamped = scrollY > 0 && scrollY >= document.documentElement.scrollHeight - innerHeight - 2;
+      if (clamped) try { restoreTo.current = Number(sessionStorage.getItem(LEFT_AT)) || 0; } catch {}
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- must commit before paint; one extra render, only on those visits
+      return setWhole(true);
+    }
+    return whenIdle(() => setWhole(true));
+  }, [whole]);
+  React.useLayoutEffect(() => {
+    if (!whole) return;
+    if (restoreTo.current > scrollY) scrollTo(0, restoreTo.current);
+    restoreTo.current = 0;
+    delete document.documentElement.dataset.pfHold;
+  }, [whole]);
+  React.useEffect(() => {
+    const save = () => { try { sessionStorage.setItem(LEFT_AT, String(Math.round(scrollY))); } catch {} };
+    addEventListener("pagehide", save);
+    return () => removeEventListener("pagehide", save);
+  }, []);
   const [filter, setFilter] = React.useState("All");
   const [at, setAt] = React.useState<number | null>(null);
   const closeView = React.useCallback(() => setAt(null), []);
@@ -128,11 +164,16 @@ export function WorkIndex({
      (GSAP Flip). */
   const flip = React.useRef<ReturnType<typeof FlipT.getState> | null>(null);
   const Flip = React.useRef<typeof FlipT | null>(null);
-  React.useEffect(() => {
-    void loadFlip().then((F) => {
-      Flip.current = F;
-    });
-  }, []);
+  // Once idle: gsap's chunks landing in <head> mid-commit restyled the whole page twice on load (/portfolio profile).
+  React.useEffect(
+    () =>
+      whenIdle(() => {
+        void loadFlip().then((F) => {
+          Flip.current = F;
+        });
+      }),
+    [],
+  );
   const flipAt = React.useRef(0); // the page's scroll when the covers were read
   const gridWas = React.useRef<{ el: HTMLElement; r: DOMRect } | null>(null); // and the grid they sat in, for the ones that leave
   /* A chip or a view button answers the click first: `next` is what the visitor picked, painted on the control in this
@@ -407,12 +448,23 @@ export function WorkIndex({
   };
   const searchField = (head: boolean) => <SearchField head={head} raw={raw} setRaw={setRaw} setRowOn={setRowOn} close={close} />;
   const views = (
-    <Views canvas={canvas} view={viewOn} back={back} setBack={setBack} go={go} unfold={unfold} fold={fold} rep={rep} warm={warm} warmCanvas={() => warmCanvas(CV_AHEAD)} />
+    <Views
+      canvas={canvas}
+      view={viewOn}
+      back={back}
+      setBack={setBack}
+      go={go}
+      unfold={unfold}
+      fold={fold}
+      rep={rep}
+      warm={warm}
+      warmCanvas={() => warmCanvas(CV_AHEAD)}
+    />
   );
 
   return (
     <div className="v3 contents">
-      <Drift k={`${view}|${filter}|${q}|${list.length}`} />
+      <Drift k={`${view}|${filter}|${q}|${list.length}|${whole}`} />
       <section
         ref={page}
         className={
@@ -486,7 +538,7 @@ export function WorkIndex({
         ) : null}
         {view === "grid" && !shown ? (
           <div className="wgrid">
-            {list.map((p, n) => (
+            {(whole ? list : list.slice(0, FIRST)).map((p, n) => (
               <Tile key={p.slug} p={p} first={n < 12} />
             ))}
           </div>

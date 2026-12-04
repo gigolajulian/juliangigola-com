@@ -205,6 +205,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: SKY_HEAD }} />
         {/* `data-ds`: the design system, on unless `?ds=0` (lib/flags/ds.ts). */}
         <script dangerouslySetInnerHTML={{ __html: DS_HEAD }} />
+        {/* `data-pf-hold`: a reload or Back onto a scrolled /portfolio stays unpainted until the grid has built and
+            the scroll has landed (components/portfolio/work.tsx releases it); 800ms cap so it never sticks. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var n=performance.getEntriesByType("navigation")[0];if(location.pathname==="/portfolio"&&n&&(n.type==="reload"||n.type==="back_forward")&&+sessionStorage.getItem("portfolio-y")>0){var r=document.documentElement;r.dataset.pfHold="";setTimeout(function(){delete r.dataset.pfHold},800)}}catch(e){}})()`,
+          }}
+        />
       </head>
       <body className="min-h-full flex flex-col">
         {/* The JG cover for a first arrival on an inner page (`data-cover-intro`, set in the head), up before the

@@ -116,51 +116,54 @@ export function SmoothScroll() {
     if (matchMedia("(hover: none) and (pointer: coarse)").matches) return;
     let off = false;
     let stop = () => void (off = true);
-    void import("lenis").then(({ default: Lenis }) => {
-      if (off) return;
+    // Once idle: the chunk's <script> landing in <head> during the first frame restyled the whole page (~20ms) (/portfolio profile).
+    void new Promise<void>((r) => ("requestIdleCallback" in window ? requestIdleCallback(() => r(), { timeout: 1000 }) : setTimeout(r, 200)))
+      .then(() => import("lenis"))
+      .then(({ default: Lenis }) => {
+        if (off) return;
 
-      // A lerp follows the wheel as it moves instead of replaying a fixed
-      // 1.2s glide on every event, which read as lag on a trackpad.
-      // 0.13, not 0.2: the v4 home's motion is tied to the scroll, and at 0.2 each wheel notch read as a step.
-      // `?lerp=0.1` tries another value.
-      const q = new URLSearchParams(location.search);
-      const asked = parseFloat(q.get("lerp") ?? "");
-      const wheelAsked = parseFloat(q.get("wheel") ?? "");
-      const notchBoost = wheelAsked >= 1 && wheelAsked <= 4 ? wheelAsked : HOME_NOTCH;
-      const isNotch = notchStream();
-      const lenis = new Lenis({
-        lerp: asked > 0.02 && asked <= 1 ? asked : 0.13,
-        orientation: "vertical",
-        gestureOrientation: "vertical",
-        smoothWheel: true,
-        wheelMultiplier: 1.0,
-        touchMultiplier: 1.5,
-        autoRaf: true,
-        // Lenis reads deltaY back after this returns, so scaling it here is the whole boost
-        virtualScroll: (d) => {
-          if (d.event instanceof WheelEvent && isNotch(d.event, devicePixelRatio) && location.pathname === "/") d.deltaY *= notchBoost;
-          return true;
-        },
+        // A lerp follows the wheel as it moves instead of replaying a fixed
+        // 1.2s glide on every event, which read as lag on a trackpad.
+        // 0.13, not 0.2: the v4 home's motion is tied to the scroll, and at 0.2 each wheel notch read as a step.
+        // `?lerp=0.1` tries another value.
+        const q = new URLSearchParams(location.search);
+        const asked = parseFloat(q.get("lerp") ?? "");
+        const wheelAsked = parseFloat(q.get("wheel") ?? "");
+        const notchBoost = wheelAsked >= 1 && wheelAsked <= 4 ? wheelAsked : HOME_NOTCH;
+        const isNotch = notchStream();
+        const lenis = new Lenis({
+          lerp: asked > 0.02 && asked <= 1 ? asked : 0.13,
+          orientation: "vertical",
+          gestureOrientation: "vertical",
+          smoothWheel: true,
+          wheelMultiplier: 1.0,
+          touchMultiplier: 1.5,
+          autoRaf: true,
+          // Lenis reads deltaY back after this returns, so scaling it here is the whole boost
+          virtualScroll: (d) => {
+            if (d.event instanceof WheelEvent && isNotch(d.event, devicePixelRatio) && location.pathname === "/") d.deltaY *= notchBoost;
+            return true;
+          },
+        });
+        lenisRef.current = live = lenis;
+        lenis.on("scroll", () => scrollFns.forEach((fn) => fn(window.scrollY)));
+
+        // Sync Lenis with window scroll on navigation / dynamic content changes
+        const onResize = () => lenis.resize();
+        window.addEventListener("resize", onResize);
+
+        // <html> is h-full, so Lenis's own observer never sees the page grow
+        // after a client route change. The body does grow, so watch that.
+        const resizeObserver = new ResizeObserver(() => lenis.resize());
+        resizeObserver.observe(document.body);
+
+        stop = () => {
+          window.removeEventListener("resize", onResize);
+          resizeObserver.disconnect();
+          lenis.destroy();
+          lenisRef.current = live = null;
+        };
       });
-      lenisRef.current = live = lenis;
-      lenis.on("scroll", () => scrollFns.forEach((fn) => fn(window.scrollY)));
-
-      // Sync Lenis with window scroll on navigation / dynamic content changes
-      const onResize = () => lenis.resize();
-      window.addEventListener("resize", onResize);
-
-      // <html> is h-full, so Lenis's own observer never sees the page grow
-      // after a client route change. The body does grow, so watch that.
-      const resizeObserver = new ResizeObserver(() => lenis.resize());
-      resizeObserver.observe(document.body);
-
-      stop = () => {
-        window.removeEventListener("resize", onResize);
-        resizeObserver.disconnect();
-        lenis.destroy();
-        lenisRef.current = live = null;
-      };
-    });
     return () => stop();
   }, [native]);
 

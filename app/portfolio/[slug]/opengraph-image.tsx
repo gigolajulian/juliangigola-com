@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { CARD_SIZE, CARD_TYPE, clientMark, renderCard } from "@/lib/og/card";
 import { projectFacts } from "@/lib/og/share";
 import { LINKABLE, getProject } from "@/lib/work/work";
@@ -17,7 +18,8 @@ export function generateStaticParams() {
 }
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
-  const p = getProject((await params).slug)!;
+  const p = getProject((await params).slug);
+  if (!p) notFound();
   const { discipline } = projectFacts(p);
   const key = markFor(p.slug)?.slug;
   const file = key && (await readdir(join(process.cwd(), "assets/clients"))).find((f) => f.replace(/\.\w+$/, "") === key);

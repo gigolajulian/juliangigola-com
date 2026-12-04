@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { frameDt, springSettled, stepSpring } from "@/lib/motion/spring";
+import { whenIdle } from "@/lib/when-idle";
 
 /** p3, the /portfolio grid's scroll motion (app/styles/v4pages.css).
     1. Marks the tiles within half a screen of the viewport (`data-v4d`): only
@@ -23,87 +24,92 @@ const BAND = 110; // px the lag approaches and never reaches
 const band = (x: number) => (x * BAND) / (BAND + Math.abs(x));
 
 export function Drift({ k }: { k: string }) {
-  React.useEffect(() => {
-    if (
-      !CSS.supports("animation-timeline: view()") ||
-      !matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)").matches
-    )
-      return;
-    const grid = document.querySelector<HTMLElement>("#p-work .wgrid");
-    if (!grid) return;
-    const tiles = [...grid.querySelectorAll<HTMLElement>(".wt")];
-    const near = new Set<HTMLElement>();
-    const io = new IntersectionObserver(
-      (es) =>
-        es.forEach((e) => {
-          const t = e.target as HTMLElement;
-          t.toggleAttribute("data-v4d", e.isIntersecting);
-          if (e.isIntersecting) near.add(t);
-          else {
-            near.delete(t);
-            t.style.removeProperty("translate");
-          }
-        }),
-      { rootMargin: "50% 0px" },
-    );
-    tiles.forEach((t) => io.observe(t));
-    // a gallery keeps the loop for `data-v4lag` and the long-frame watch, without the lag
-    const lagOn = !grid.classList.contains("wframes");
+  // Nothing to draw until the page scrolls: set up once idle, out of the first frame (audit).
+  React.useEffect(
+    () =>
+      whenIdle(() => {
+        if (
+          !CSS.supports("animation-timeline: view()") ||
+          !matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)").matches
+        )
+          return;
+        const grid = document.querySelector<HTMLElement>("#p-work .wgrid");
+        if (!grid) return;
+        const tiles = [...grid.querySelectorAll<HTMLElement>(".wt")];
+        const near = new Set<HTMLElement>();
+        const io = new IntersectionObserver(
+          (es) =>
+            es.forEach((e) => {
+              const t = e.target as HTMLElement;
+              t.toggleAttribute("data-v4d", e.isIntersecting);
+              if (e.isIntersecting) near.add(t);
+              else {
+                near.delete(t);
+                t.style.removeProperty("translate");
+              }
+            }),
+          { rootMargin: "50% 0px" },
+        );
+        tiles.forEach((t) => io.observe(t));
+        // a gallery keeps the loop for `data-v4lag` and the long-frame watch, without the lag
+        const lagOn = !grid.classList.contains("wframes");
 
-    const col = new Map(tiles.map((t, i) => [t, i]));
-    let s = { x: 0, v: 0 },
-      y = scrollY,
-      at = 0,
-      raf = 0,
-      cols = 4,
-      long = 0;
-    const clear = () => tiles.forEach((el) => el.style.removeProperty("translate"));
-    const tick = (now: number) => {
-      const dt = frameDt(now, at);
-      // a frame over 30 ms counts against the lag, a good one forgives a little
-      long = at && now - at > 30 ? long + 1 : Math.max(0, long - 0.25);
-      at = now;
-      // too many long frames: the lag eases home, then all of it stays off for the page
-      const off = long > 12;
-      const target = off ? 0 : band(((scrollY - y) / (dt * 1000)) * GAIN);
-      y = scrollY;
-      s = stepSpring(s, target, 1, dt);
-      const rest = target === 0 && springSettled(s, 0);
-      if (rest) {
-        raf = 0;
-        clear();
-        grid.removeAttribute("data-v4lag");
-        if (off) {
-          // the drift goes too: together they cost a throttled CPU half its frames
-          removeEventListener("scroll", move);
+        const col = new Map(tiles.map((t, i) => [t, i]));
+        let s = { x: 0, v: 0 },
+          y = scrollY,
+          at = 0,
+          raf = 0,
+          cols = 4,
+          long = 0;
+        const clear = () => tiles.forEach((el) => el.style.removeProperty("translate"));
+        const tick = (now: number) => {
+          const dt = frameDt(now, at);
+          // a frame over 30 ms counts against the lag, a good one forgives a little
+          long = at && now - at > 30 ? long + 1 : Math.max(0, long - 0.25);
+          at = now;
+          // too many long frames: the lag eases home, then all of it stays off for the page
+          const off = long > 12;
+          const target = off ? 0 : band(((scrollY - y) / (dt * 1000)) * GAIN);
+          y = scrollY;
+          s = stepSpring(s, target, 1, dt);
+          const rest = target === 0 && springSettled(s, 0);
+          if (rest) {
+            raf = 0;
+            clear();
+            grid.removeAttribute("data-v4lag");
+            if (off) {
+              // the drift goes too: together they cost a throttled CPU half its frames
+              removeEventListener("scroll", move);
+              io.disconnect();
+              tiles.forEach((el) => el.removeAttribute("data-v4d"));
+            }
+            return;
+          }
+          for (const el of near) {
+            const k = LAG[col.get(el)! % cols];
+            if (lagOn && k) el.style.translate = `0 ${(s.x * k).toFixed(2)}px`;
+          }
+          raf = requestAnimationFrame(tick);
+        };
+        const move = () => {
+          if (raf) return;
+          at = 0;
+          y = scrollY;
+          s = { x: 0, v: 0 };
+          cols = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+          grid.setAttribute("data-v4lag", ""); // while the page moves: layers for the lagging tiles, no hover zoom
+          raf = requestAnimationFrame(tick);
+        };
+        addEventListener("scroll", move, { passive: true });
+        return () => {
           io.disconnect();
-          tiles.forEach((el) => el.removeAttribute("data-v4d"));
-        }
-        return;
-      }
-      for (const el of near) {
-        const k = LAG[col.get(el)! % cols];
-        if (lagOn && k) el.style.translate = `0 ${(s.x * k).toFixed(2)}px`;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    const move = () => {
-      if (raf) return;
-      at = 0;
-      y = scrollY;
-      s = { x: 0, v: 0 };
-      cols = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
-      grid.setAttribute("data-v4lag", ""); // while the page moves: layers for the lagging tiles, no hover zoom
-      raf = requestAnimationFrame(tick);
-    };
-    addEventListener("scroll", move, { passive: true });
-    return () => {
-      io.disconnect();
-      removeEventListener("scroll", move);
-      cancelAnimationFrame(raf);
-      clear();
-      grid.removeAttribute("data-v4lag");
-    };
-  }, [k]);
+          removeEventListener("scroll", move);
+          cancelAnimationFrame(raf);
+          clear();
+          grid.removeAttribute("data-v4lag");
+        };
+      }),
+    [k],
+  );
   return null;
 }

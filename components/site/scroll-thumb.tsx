@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { frameDt, springSettled, stepSpring, type SpringState } from "@/lib/motion/spring";
+import { whenIdle } from "@/lib/when-idle";
 
 /* The page's own scrollbar:
    a hairline thumb that trails the scroll on the lift's spring, so it
@@ -84,8 +85,11 @@ export function ScrollThumb() {
       wake();
     };
 
-    s = { x: target(), v: 0 };
-    paint();
+    // The thumb is hidden until the page moves: its first measure waits for idle, out of the first frame (audit).
+    const first = whenIdle(() => {
+      s = { x: target(), v: 0 };
+      paint();
+    });
     addEventListener("scroll", go, { passive: true });
     addEventListener("resize", go);
     const ro = new ResizeObserver(go);
@@ -95,6 +99,7 @@ export function ScrollThumb() {
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", up);
     return () => {
+      first();
       delete root.dataset.sb;
       cancelAnimationFrame(raf);
       clearTimeout(idle);

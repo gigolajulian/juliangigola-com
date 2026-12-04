@@ -57,4 +57,14 @@ describe("opengraph images", () => {
     expect(bookSlug.generateStaticParams()).toEqual(Object.keys(SESSIONS).map((slug) => ({ slug })));
     expect(campus.generateStaticParams()).toEqual(CAMPUS_GUIDES.map((c) => ({ campus: c.slug })));
   });
+
+  // A slug that isn't a page (a bot, a stale link) answers 404, not a crash and a site error mail.
+  it.each([
+    ["campus", () => campus.default({ params: Promise.resolve({ campus: "no-such-campus" }) })],
+    ["project", () => project.default({ params: Promise.resolve({ slug: "no-such-project" }) })],
+    ["service", () => service.default({ params: Promise.resolve({ service: "no-such-service" }) })],
+    ["headshots", () => headshots.default({ params: Promise.resolve({ kind: "no-such-kind" }) })],
+  ])("%s card for an unknown slug is a 404", async (_, draw) => {
+    await expect(draw()).rejects.toMatchObject({ digest: expect.stringContaining("404") });
+  });
 });

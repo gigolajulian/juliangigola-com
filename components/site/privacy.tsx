@@ -24,7 +24,7 @@ const EMAIL = "hello@juliangigola.com";
 
 export function PrivacyColumn() {
   return (
-    <LegalColumn id="privacy" title="Privacy Policy" label="Privacy" effective="2026-11-16">
+    <LegalColumn id="privacy" title="Privacy Policy" effective="2026-11-16">
       <Clause title="What is collected, and when">
         <p>
           <strong>If you send an inquiry.</strong> The form collects your name, your email address, the kind of shoot you are asking about,

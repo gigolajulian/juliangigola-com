@@ -1844,10 +1844,11 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 /* The rail's link back (FlowShell `lead`): the whole cell is the target, 24px and up; its ring sits inside the cell, which clips. */
 .v3 .rail a{display:block;color:inherit;margin-top:-10px;padding:10px 0 8px}
 .v3 .pk-row{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
-.v3 .pk-c{display:flex;flex-direction:column;min-width:0}
+.v3 .pk-c{display:flex;flex-direction:column;min-width:0;container-type:inline-size}
 .v3 .pk-ph{position:relative;display:block;aspect-ratio:4/5;border-radius:4px;overflow:hidden}
 .v3 .pk-ph img{object-fit:cover}
-.v3 .pk-c h2{margin:22px 0 0;font:900 clamp(1.5rem,2.4vw,2.125rem)/.95 var(--display);letter-spacing:-.05em;white-space:nowrap}
+/* 15.5cqi: the longest title (6.3em) still fits its card on one line at a large default font (audit); at normal sizes the rem size is the smaller */
+.v3 .pk-c h2{margin:22px 0 0;font:900 min(clamp(1.5rem,2.4vw,2.125rem),15.5cqi)/.95 var(--display);letter-spacing:-.05em;white-space:nowrap}
 .v3 .pk-c h2 span{display:block;margin-top:8px;font-size:.5em;font-weight:800;letter-spacing:-.02em;color:var(--mute)}
 .v3 .pk-in{list-style:none;flex:1;margin:16px 0 20px;padding:14px 0 0;border-top:1px solid var(--line);font-size:13px;line-height:1.5}
 .v3 .pk-in li{position:relative;padding-left:16px}
@@ -1875,7 +1876,7 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .pk-dots{display:flex;gap:8px;list-style:none;margin:-6px 0 0;padding:0}
 .v3 .pk-dots li{width:5px;height:5px;background:var(--line);transition:background-color var(--dur-small) var(--ease-out-strong)}
 .v3 .pk-dots li.on{background:var(--ink)}
-.v3 .pk-c h2{font-size:1.875rem;margin-top:16px}
+.v3 .pk-c h2{font-size:min(1.875rem,15.5cqi);margin-top:16px}
 .v3 .pk-more{grid-template-columns:1fr;margin-top:22px}
 .v3 .pk-more a:nth-last-child(2){border-bottom:0}}
 /* A phone at 200% zoom (DESIGN.md): the cards stack, nothing is held on one line or left off screen. */
