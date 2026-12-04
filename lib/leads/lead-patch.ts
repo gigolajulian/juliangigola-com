@@ -163,7 +163,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   if (other === undefined) return refuse(UNOPENABLE, 500);
   if (mergeId && !other) return refuse("Gone.", 404);
   const paidNo = invoicePaid && typeof invoicePaid.no === "string" ? invoicePaid.no : undefined;
-  // A quote made an invoice is dated today, Pacific, and due in 14 days, as a new one from the sheet is.
+  // A quote made an invoice is dated today, Pacific, and due in 7 days, as one from the sheet is (Julian, 2026-12-04: all 7 days).
   const today = new Date().toLocaleDateString("en-CA", { timeZone: TZ });
   const billDate = bill ? bill.date : quoteToInvoice ? today : undefined;
   const billN = billDate ? await invoicesTaken(inbox, billDate) : 0;
@@ -278,7 +278,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
         events: [...lead.events, { at, kind: "invoice" as const, note: `Quote ${made.no}, ${usd(subtotal(made.lines))}` }].slice(-50),
       };
     }
-    // A quote becomes an invoice: its lines and page, today's date, due in 14 days, the site deposit taken off as the sheet does.
+    // A quote becomes an invoice: its lines and page, today's date, due in 7 days, the site deposit taken off as the sheet does.
     if (fromQ) {
       const made: Invoice = {
         no: billNo!,
@@ -287,7 +287,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
         lines: fromQ.lines,
         paid: fromDeposit,
         ...(fromQ.b
-          ? { b: { ...fromQ.b, due: new Date(Date.parse(`${billDate}T12:00:00Z`) + 14 * DAY_MS).toISOString().slice(0, 10) } }
+          ? { b: { ...fromQ.b, due: new Date(Date.parse(`${billDate}T12:00:00Z`) + 7 * DAY_MS).toISOString().slice(0, 10) } }
           : {}),
       };
       lead = {
