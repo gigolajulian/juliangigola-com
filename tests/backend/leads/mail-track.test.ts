@@ -1,9 +1,11 @@
 import { createHmac } from "node:crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeStore, fakeLock } from "../fakes";
 import { bodyHtml, mime } from "@/lib/leads/mail/build";
 import {
   HIT_CAP,
+  lastHits,
+  latestByLead,
   mailState,
   noteBounce,
   noteDraft,
@@ -16,9 +18,12 @@ import {
   verifyTrack,
   wraps,
   type TrackHit,
+  type TrackRecord,
 } from "@/lib/leads/mail/track";
 import { trackChange, type Msg } from "@/lib/leads/sync/gmail-sync";
 import { BookingLock } from "@/worker/booking-lock";
+import { lookForBounce, worthLooking } from "@/lib/leads/mail/bounce";
+import { forgetToken } from "@/lib/google";
 import { mailTrack } from "@/worker/index";
 
 /* Phase 2 of the Leads email plan: the open pixel, the click redirect, the
@@ -244,5 +249,75 @@ describe("what the desk will show", () => {
     expect(mailState(rec, [{ kind: "click", at: iso(1000), proxy: null, url: "https://juliangigola.com/" }], sentAt + 2000).clicked).toBe(
       iso(1000),
     );
+  });
+});
+
+describe("phase 3: the lead list and the quick bounce look", () => {
+  const rec = (to: string, track: string, drafted: string, sent?: string): TrackRecord => ({
+    track,
+    to,
+    draftId: "d",
+    drafted,
+    hits: 0,
+    ...(sent ? { sent: { at: sent, id: "s" } } : {}),
+  });
+
+  it("picks each lead's latest email, by its send, else its draft", () => {
+    const a1 = rec("a@x.com", "a".repeat(24), "2026-12-01T00:00:00Z", "2026-12-01T01:00:00Z");
+    const a2 = rec("a@x.com", "b".repeat(24), "2026-12-02T00:00:00Z");
+    const b1 = rec("b@x.com", "c".repeat(24), "2026-12-01T00:00:00Z");
+    const m = latestByLead([a1, a2, b1]);
+    expect(m.get("a@x.com")?.track).toBe(a2.track);
+    expect(m.get("b@x.com")?.track).toBe(b1.track);
+  });
+
+  it("keeps the latest open and click past the cap, enough for the dot", async () => {
+    const store = new FakeStore();
+    await noteDraft(store, { track: T, to: "a@x.com", draftId: "d", threadId: "t" });
+    for (let i = 0; i < HIT_CAP; i++) await noteHit(store, T, { kind: "open", at: "2026-12-04T10:00:00.000Z", proxy: null });
+    expect(await noteHit(store, T, { kind: "click", at: "2026-12-04T11:00:00.000Z", proxy: null })).toBe(false);
+    const { record } = await readTrack(store, T);
+    expect(lastHits(record!)).toMatchObject([
+      { kind: "open", at: "2026-12-04T10:00:00.000Z" },
+      { kind: "click", at: "2026-12-04T11:00:00.000Z" },
+    ]);
+  });
+
+  it("learns the Message-Id from a later sighting of the same sent copy", async () => {
+    const store = new FakeStore();
+    await noteDraft(store, { track: T, to: "a@x.com", draftId: "d", threadId: "t" });
+    const base = { track: T, to: ["a@x.com"], at: "2026-12-04T10:00:00Z", id: "s1" };
+    await noteSent(store, base, async () => true);
+    await noteSent(store, { ...base, messageId: "<m@x>" }, async () => true);
+    expect(await noteBounce(store, { refs: ["<m@x>"], at: "2026-12-04T10:01:00Z", reason: "no such user" })).toBe(T);
+  });
+
+  it("looks in Gmail for a bounce naming the sent copy, only in the first 15 minutes", async () => {
+    const now = Date.parse("2026-12-04T10:05:00Z");
+    const r = rec("a@x.com", T, "2026-12-04T09:00:00Z", "2026-12-04T10:00:00Z");
+    expect(worthLooking(r, now)).toBe(true);
+    expect(worthLooking(r, now + 15 * 60_000)).toBe(false);
+    expect(worthLooking({ ...r, bounced: { at: "x", reason: "y" } }, now)).toBe(false);
+
+    forgetToken();
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(url);
+      if (url.includes("oauth2")) return Response.json({ access_token: "t", expires_in: 3600 });
+      if (url.includes("/messages/s?")) return Response.json({ id: "s", payload: { headers: [{ name: "Message-ID", value: "<sent@x>" }] } });
+      if (url.includes("/messages?q=")) return Response.json({ messages: [{ id: "other" }, { id: "b1" }] });
+      if (url.includes("/messages/other?")) return Response.json({ id: "other", payload: { headers: [{ name: "In-Reply-To", value: "<else@x>" }] } });
+      return Response.json({
+        id: "b1",
+        internalDate: String(now),
+        snippet: "Address not found",
+        payload: { headers: [{ name: "In-Reply-To", value: "<SENT@x>" }] },
+      });
+    });
+    const found = await lookForBounce(JSON.stringify({ client_id: "a", client_secret: "b", refresh_token: "c" }), r.sent!);
+    vi.unstubAllGlobals();
+    expect(found.messageId).toBe("<sent@x>");
+    expect(found.bounce).toMatchObject({ refs: ["<SENT@x>"], reason: "Address not found" });
+    expect(decodeURIComponent(asked.find((u) => u.includes("q="))!)).toContain(`after:${Date.parse("2026-12-04T10:00:00Z") / 1000 - 60}`);
   });
 });

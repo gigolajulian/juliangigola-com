@@ -18,7 +18,7 @@ import {
 } from "../lib/booking/engine";
 import { readDraft } from "../lib/leads/mail/drafts";
 import { sendDraft, sendRecord } from "../lib/leads/mail/send";
-import { noteBounce, noteDraft, noteHit, noteSent, readTrack } from "../lib/leads/mail/track";
+import { allTracks, noteBounce, noteDraft, noteHit, noteSent, readTrack } from "../lib/leads/mail/track";
 
 /* ── the booking lock: one Durable Object for hello@'s calendar ─────
  * Every booking passes through `serial`, so a recheck and its insert
@@ -74,6 +74,7 @@ export class BookingLock {
       mailSent: async (m) => ({ track: await noteSent(store, m, async (id) => !(await readDraft(env.GCAL_OAUTH, id))) }),
       mailBounce: async (b) => ({ track: await noteBounce(store, b) }),
       mailRead: (track) => readTrack(store, String(track)),
+      mailAll: async () => ({ records: await allTracks(store) }),
     };
   }
 
