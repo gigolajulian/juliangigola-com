@@ -1014,6 +1014,10 @@ html[data-ds]:root .v3 :is(.row .t, .clients b, .svc li, .ab-steps b, .fig b, .k
 html[data-ds]:root .v3 :is(#p-bts .label, .pj-bts .label, .strip .idx small) {
   letter-spacing: var(--ds-track-label);
 }
+/* The Reading Size Rule (pick B1): no 13px reading text. The steps on /contact were 13px. */
+html[data-ds] .v3 .ab-steps p {
+  font-size: 0.875rem;
+}
 
 /* ── S2, Inquire carries the session ──────────────────────────────────────
    On a service page the second action is Inquire, which opens the contact form already labeled. */
