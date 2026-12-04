@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.500
+
+On phones, the two reference buttons on the booking form sit side by side.
+
 ## v3.0.499
 
 A hand payment logged on the leads desk for today keeps the time it was logged, so it sorts in the right place.
