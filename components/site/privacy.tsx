@@ -136,7 +136,7 @@ export function PrivacyColumn() {
         </p>
         <p>
           <strong>Do Not Track and Global Privacy Control.</strong> If your browser sends either signal, the measurement above is not sent
-          at all, and an inquiry goes without the visit note. There is no other tracking here to switch off. Where the law treats such a
+          at all, and an inquiry goes without the visit note. There is no other tracking on this website to switch off. Where the law treats such a
           signal as an opt-out of sale or sharing, it is honored: there is no sale and no sharing.
         </p>
         <p>You can clear local storage and cookies whenever you like. The Site will carry on working.</p>
