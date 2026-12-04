@@ -22,6 +22,7 @@ import {
   type Video,
 } from "@/lib/work/videos";
 import { noSubscribe, pad } from "@/lib/utils";
+import { Icon } from "@/components/site/icon";
 
 /* JG V3 Motion (Julian): A as an index over one full-screen stage;
    scrolling swaps the film and its title, bottom left. Phones get the same
@@ -276,19 +277,19 @@ function Player({ v, list, onGo, onClose }: { v: Video | null; list: Video[]; on
           {/* Paused (Julian): the outer thirds step to the film before and after. */}
           {paused && prev ? (
             <button type="button" className="pl-step prev" onClick={() => onGo(prev)}>
-              <span className="lbl">← {pad(n - 1 + k)}</span>
+              <span className="lbl"><Icon name="left" /> {pad(n - 1 + k)}</span>
               <b>{prev.title}</b>
             </button>
           ) : null}
           {paused && next ? (
             <button type="button" className="pl-step next" onClick={() => onGo(next)}>
-              <span className="lbl">{pad(n + 1 + k)} →</span>
+              <span className="lbl">{pad(n + 1 + k)} <Icon name="right" /></span>
               <b>{next.title}</b>
             </button>
           ) : null}
           <div className="pl-bar lbl">
             <button type="button" onClick={back}>
-              ← Back
+              <Icon name="left" /> Back
             </button>
             <span>
               {pad(n + k)} / {pad(list.length - 1 + k)}
@@ -534,7 +535,7 @@ function Stack({ films }: { films: Video[] }) {
   return (
     <div className="mo-stack">
       <button type="button" className="mo-back lbl" onClick={() => history.back()}>
-        ← Motion
+        <Icon name="left" /> Motion
       </button>
       <Film key={open.id} v={open} />
       <div className="mo-row mo-now">
