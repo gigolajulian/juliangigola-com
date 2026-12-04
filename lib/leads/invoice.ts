@@ -203,6 +203,30 @@ export function cleanQuote(v: unknown): Omit<Invoice, "no" | "at"> | { error: st
   return q;
 }
 
+/** A quote's number starts with Q (`quoteNo`); an invoice's never does. */
+export const isQuote = (i: Pick<Invoice, "no">) => i.no.startsWith("Q");
+
+/** The words design B puts on the page, for the sheet's preview and the PDF alike. A quote is titled QUOTE, is valid until its
+ *  day, and says what books the date where an invoice has the bank. An invoice's deposit and later payments are one row, so a
+ *  payment never adds a row to a full page; what is left is the big number. `deposit`: what books a quote's date. */
+export function pageWords(inv: Invoice, deposit = 0) {
+  const q = isQuote(inv),
+    taken = inv.paid + paidIn(inv),
+    left = balance(inv);
+  return {
+    title: q ? "QUOTE" : "INVOICE",
+    to: q ? "Prepared for" : "Billed to",
+    taken:
+      q || !taken
+        ? null
+        : { t: paidIn(inv) ? "Paid to date" : "Deposit received", sub: paidIn(inv) ? "" : (inv.b?.depositNote ?? ""), n: -taken },
+    total: q ? "Total" : left <= 0 ? "Paid in full" : "Total due",
+    amount: q ? subtotal(inv.lines) : Math.max(0, left),
+    due: q ? "Valid until " : "Due ",
+    book: q ? [deposit ? `Deposit ${usdTrim(deposit)} holds the date.` : "A deposit holds the date.", "Balance after the shoot."] : null,
+  };
+}
+
 const unit = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
 function cleanDetails(v: unknown, subs: unknown[]): { b: InvoiceDetails; subs: unknown[] } | { error: string } {
   const o = asRecord(v),

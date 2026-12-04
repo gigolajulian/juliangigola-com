@@ -1,4 +1,4 @@
-import { balance, shortDate, subtotal, usdTrim, type Invoice, type InvoiceDetails, type InvoiceFrom } from "./invoice";
+import { balance, isQuote, pageWords, shortDate, subtotal, usdTrim, type Invoice, type InvoiceDetails, type InvoiceFrom } from "./invoice";
 
 /* ── the invoice as a PDF ─────────────────────────────────────────
  * Ported from Julian's JG INVOICE GENERATOR artifact (geometry measured
@@ -13,7 +13,8 @@ import { balance, shortDate, subtotal, usdTrim, type Invoice, type InvoiceDetail
  * come from /leads-app/invoice/ on that first tap.
  * ─────────────────────────────────────────────────────────────── */
 
-export type InvoiceDoc = { from: InvoiceFrom; to: { name: string; email?: string; phone?: string }; inv: Invoice };
+/** `deposit`: on a quote, what books the date. */
+export type InvoiceDoc = { from: InvoiceFrom; to: { name: string; email?: string; phone?: string }; inv: Invoice; deposit?: number };
 
 const PW = 594.95996,
   PH = 841.91998;
@@ -259,8 +260,9 @@ function layoutB(d: InvoiceDoc, F: Record<Face, Font>) {
 }
 
 /** `k` scales the gaps between blocks and the padding in the rows; type sizes never change. */
-function layoutBAt({ from: s, inv }: InvoiceDoc, F: Record<Face, Font>, k: number) {
+function layoutBAt({ from: s, inv, deposit }: InvoiceDoc, F: Record<Face, Font>, k: number) {
   const b = inv.b as InvoiceDetails;
+  const W = pageWords(inv, deposit);
   const T: Text[] = [],
     rects: { x: number; y: number; w: number; h: number; fill: string }[] = [],
     lines: { x1: number; y: number; x2: number; c: string }[] = [];
@@ -302,12 +304,12 @@ function layoutBAt({ from: s, inv }: InvoiceDoc, F: Record<Face, Font>, k: numbe
 
   // The flow, top down.
   let y = 6 * U;
-  t(XR, base(y, 3.6 * U, "wm", 0.9), 3.6 * U, B.FG, "INVOICE", "wm", "end");
+  t(XR, base(y, 3.6 * U, "wm", 0.9), 3.6 * U, B.FG, W.title, "wm", "end");
   y += box(3.6 * U, "wm", 0.9) + 0.5 * U;
   y += lab(XR, y, `#${inv.no}`, B.MUTE, "end");
 
   y += 6 * U * k;
-  y += lab(X0, y, "Billed to") + 1.2 * U;
+  y += lab(X0, y, W.to) + 1.2 * U;
   const TO = 2.3 * U;
   for (const [str, fill] of [
     [b.to.name, B.FG],
@@ -325,10 +327,7 @@ function layoutBAt({ from: s, inv }: InvoiceDoc, F: Record<Face, Font>, k: numbe
   const IT = 2.1 * U,
     SUB = 1.75 * U,
     AMT = 1.95 * U;
-  const rows = [
-    ...inv.lines.map((l) => ({ t: l.desc, sub: l.sub ?? "", n: l.qty * l.rate })),
-    ...(inv.paid ? [{ t: "Deposit received", sub: b.depositNote, n: -inv.paid }] : []),
-  ];
+  const rows = [...inv.lines.map((l) => ({ t: l.desc, sub: l.sub ?? "", n: l.qty * l.rate })), ...(W.taken ? [W.taken] : [])];
   for (const r of rows) {
     const top = y + 2.2 * U * k,
       amt = usdTrim(r.n),
@@ -346,9 +345,9 @@ function layoutBAt({ from: s, inv }: InvoiceDoc, F: Record<Face, Font>, k: numbe
   }
 
   y += 6 * U * k;
-  y += lab(X0, y, "Total due", B.VIO) + 2.4 * U;
+  y += lab(X0, y, W.total, B.VIO) + 2.4 * U;
   const K = 10.5 * U,
-    total = usdTrim(balance(inv));
+    total = usdTrim(W.amount);
   t(X0, base(y, K, "ar", 0.82), fit(total, K, "ar", colW, -0.035), B.FG, total, "ar", "start", -0.035);
   y += box(K, "ar", 0.82) + 3.4 * U;
   const SM = 1.6 * U,
@@ -356,7 +355,7 @@ function layoutBAt({ from: s, inv }: InvoiceDoc, F: Record<Face, Font>, k: numbe
   let x = X0;
   for (const [k, v, c] of [
     ["ISSUED ", shortDate(inv.date), B.FG],
-    ["DUE ", shortDate(b.due, true), B.VIO],
+    [W.due.toUpperCase(), shortDate(b.due, true), B.VIO],
   ] as const) {
     t(x, sb, SM, B.MUTE, k, "sb", "start", 0.06);
     x += adv(k, SM, "sb", 0.06);
@@ -366,14 +365,17 @@ function layoutBAt({ from: s, inv }: InvoiceDoc, F: Record<Face, Font>, k: numbe
   y += box(SM, "sb");
 
   y += 4.5 * U * k;
-  y += lab(X0, y, "Bank transfer") + 1 * U;
+  y += lab(X0, y, W.book ? "To book" : "Bank transfer") + 1 * U;
   const PAY = 1.65 * U;
-  for (const [str, fill] of [
-    [s.bank, B.PAY],
-    [s.routing && `Routing ${s.routing}`, B.PAY],
-    [s.account && `Account ${s.account}`, B.PAY],
-    [s.late, B.MUTE],
-  ] as const) {
+  const payLines: (readonly [string, string])[] = W.book
+    ? W.book.map((str) => [str, B.PAY] as const)
+    : [
+        [s.bank, B.PAY],
+        [s.routing && `Routing ${s.routing}`, B.PAY],
+        [s.account && `Account ${s.account}`, B.PAY],
+        [s.late, B.MUTE],
+      ];
+  for (const [str, fill] of payLines) {
     if (!str) continue;
     t(X0, base(y, PAY, "sb", 1.75), fit(str, PAY, "sb", colW), fill, str, "sb");
     y += box(PAY, "sb", 1.75);
@@ -506,7 +508,7 @@ function face(k: Face): Promise<Loaded> {
 
 const who = (d: InvoiceDoc) => (d.inv.b ? (d.inv.b.to.company || d.inv.b.to.name).toUpperCase() : d.to.name);
 export const fileName = (d: InvoiceDoc) =>
-  `INVOICE ${d.inv.no} - ${who(d)
+  `${isQuote(d.inv) ? "QUOTE" : "INVOICE"} ${d.inv.no} - ${who(d)
     .replace(/[\\/:*?"<>|]/g, "")
     .trim()}.pdf`;
 
