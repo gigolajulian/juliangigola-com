@@ -188,13 +188,23 @@ export function InvoicesDesk({
           data={rows as Row[]}
           idKey="no"
           textOverflow={isPhone ? "wrap" : "truncate"}
+          density={isPhone ? "compact" : undefined} // the mock's phone table: tighter cells and type
           columns={(
             [
-              { key: "no", header: "No.", width: isPhone ? pixel(84) : undefined, renderCell: (r) => <Text type="code">{r.no}</Text> },
+              { key: "no", header: "No.", width: isPhone ? pixel(72) : undefined, renderCell: (r) => <Text type="code" size={isPhone ? "sm" : undefined}>{r.no}</Text> },
               {
                 key: "name",
                 header: "Client",
-                renderCell: (r) => (isPhone && byId(r.lead) ? <Link onClick={() => open(byId(r.lead)!)}>{r.name}</Link> : r.name),
+                renderCell: (r) => {
+                  if (!isPhone) return r.name;
+                  // Two lines at most, broken between words (the table's wrap breaks anywhere), then an ellipsis.
+                  const name = (
+                    <Text maxLines={2} wordBreak="break-word" color="inherit">
+                      {r.name}
+                    </Text>
+                  );
+                  return byId(r.lead) ? <Link onClick={() => open(byId(r.lead)!)}>{name}</Link> : name;
+                },
               },
               { key: "shoot", header: "Shoot", renderCell: (r) => kindOf(byId(r.lead)?.kind) ?? "" },
               { key: "date", header: "Date", renderCell: (r) => dayLabel(`${r.date}T12:00:00`) },
@@ -202,8 +212,14 @@ export function InvoicesDesk({
               {
                 key: "balance",
                 header: "Left",
-                width: isPhone ? pixel(88) : undefined,
-                renderCell: (r) => (isQuote(r) ? "" : <Text type="code">{usd(isSettled(r) ? 0 : Math.max(0, balance(r)))}</Text>),
+                // 100 holds $10,000.00 in small code type; money never wraps.
+                width: isPhone ? pixel(100) : undefined,
+                renderCell: (r) =>
+                  isQuote(r) ? "" : (
+                    <Text type="code" size={isPhone ? "sm" : undefined} textWrap="nowrap">
+                      {usd(isSettled(r) ? 0 : Math.max(0, balance(r)))}
+                    </Text>
+                  ),
               },
               {
                 key: "status",
