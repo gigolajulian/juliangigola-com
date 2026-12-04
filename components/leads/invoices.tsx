@@ -191,7 +191,7 @@ export function InvoicesDesk({
           density={isPhone ? "compact" : undefined} // the mock's phone table: tighter cells and type
           columns={(
             [
-              { key: "no", header: "No.", width: isPhone ? pixel(72) : undefined, renderCell: (r) => <Text type="code" size={isPhone ? "sm" : undefined}>{r.no}</Text> },
+              { key: "no", header: "No.", width: isPhone ? pixel(70) : undefined, renderCell: (r) => <Text type="code" size={isPhone ? "sm" : undefined}>{r.no}</Text> },
               {
                 key: "name",
                 header: "Client",
@@ -199,8 +199,9 @@ export function InvoicesDesk({
                   if (!isPhone) return r.name;
                   // Two lines at most, broken between words (the table's wrap breaks anywhere), then an ellipsis.
                   const name = (
-                    <Text maxLines={2} wordBreak="break-word" color="inherit">
-                      {r.name}
+                    <Text size="sm" maxLines={2} wordBreak="break-word" color="inherit">
+                      {/* Small type fits an 11-letter name whole at 375; a longer word breaks at a syllable where the browser hyphenates. */}
+                      <span className="hyphens-auto">{r.name}</span>
                     </Text>
                   );
                   return byId(r.lead) ? <Link onClick={() => open(byId(r.lead)!)}>{name}</Link> : name;
@@ -212,8 +213,8 @@ export function InvoicesDesk({
               {
                 key: "balance",
                 header: "Left",
-                // 100 holds $10,000.00 in small code type; money never wraps.
-                width: isPhone ? pixel(100) : undefined,
+                // 94 holds $10,000.00 (77 wide) in small code type; money never wraps.
+                width: isPhone ? pixel(94) : undefined,
                 renderCell: (r) =>
                   isQuote(r) ? "" : (
                     <Text type="code" size={isPhone ? "sm" : undefined} textWrap="nowrap">
