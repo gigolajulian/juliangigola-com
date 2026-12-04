@@ -5,16 +5,45 @@
  * ─────────────────────────────────────────────────────────────── */
 import type { InboxKV as KV } from "@/lib/kv";
 import type { Sealer } from "@/lib/seal";
-import { applyLeadEvent, HAND_PAY, handPayments, isPaper, isStage, PAY_METHODS, REMIND_MAX, type Lead, type LeadPatch } from "@/lib/leads/leads";
+import {
+  applyLeadEvent,
+  HAND_PAY,
+  handPayments,
+  isPaper,
+  isStage,
+  PAY_METHODS,
+  REMIND_MAX,
+  type Lead,
+  type LeadPatch,
+} from "@/lib/leads/leads";
 import { buryLead, hasPerson, linkPeople, openLead, personKey, UNOPENABLE, writeLead } from "@/lib/leads/lead-store";
 import { adoptLog } from "@/lib/leads/activity-log";
 import { notionPaper, notionStage } from "@/lib/leads/notion-lead";
 import { cleanPeople, cleanPlan, cleanTasks, merge } from "@/lib/leads/lead-crm";
-import { balance, cleanInvoice, invoiceCountKey, invoiceNo, invoicesTaken, takenBy, usd } from "@/lib/leads/invoice";
+import {
+  balance,
+  cleanInvoice,
+  cleanQuote,
+  depositOfLead,
+  invoiceCountKey,
+  invoiceNo,
+  invoicesTaken,
+  MAX_INVOICE_ROWS,
+  quoteCountKey,
+  quoteNo,
+  quotesTaken,
+  subtotal,
+  takenBy,
+  usd,
+  type Invoice,
+} from "@/lib/leads/invoice";
+import { DAY_MS, TZ } from "@/lib/time-zone";
 import { logged } from "@/lib/utils";
 
 /** A hand payment checked: whole dollars and cents over 0, a day not in the future, a known method, an optional reference. */
-export function cleanPayment(p: NonNullable<LeadPatch["payment"]>): { amount: number; at: string; note: string } | { undo: string } | { error: string } {
+export function cleanPayment(
+  p: NonNullable<LeadPatch["payment"]>,
+): { amount: number; at: string; note: string; invoice?: string } | { undo: string } | { error: string } {
   if (typeof p !== "object" || p === null) return { error: "Bad payment." };
   if (p.undo !== undefined) return typeof p.undo === "string" && p.undo.startsWith(HAND_PAY) ? { undo: p.undo } : { error: "Bad payment." };
   const amount = typeof p.amount === "number" ? Math.round(p.amount * 100) / 100 : NaN;
@@ -24,8 +53,17 @@ export function cleanPayment(p: NonNullable<LeadPatch["payment"]>): { amount: nu
   const at = `${p.date}T12:00:00.000Z`;
   if (Date.parse(at) > Date.now() + 864e5) return { error: "That day has not come yet." };
   if (!(PAY_METHODS as readonly unknown[]).includes(p.method)) return { error: "Pick how it was paid." };
-  const ref = typeof p.ref === "string" ? p.ref.replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, 40) : "";
-  return { amount, at, note: ref ? `${p.method}, ${ref}` : p.method! };
+  const ref =
+    typeof p.ref === "string"
+      ? p.ref
+          .replace(/[\x00-\x1f\x7f]+/g, " ")
+          .trim()
+          .slice(0, 40)
+      : "";
+  // Against one of the lead's invoices: a row on it too, which `patchLead` checks is there.
+  if (p.invoice !== undefined && !(typeof p.invoice === "string" && /^\d{4,6}(-\d{1,2})?$/.test(p.invoice)))
+    return { error: "No such invoice." };
+  return { amount, at, note: ref ? `${p.method}, ${ref}` : p.method!, ...(p.invoice ? { invoice: p.invoice } : {}) };
 }
 
 /** The 409 a stale tab gets; the desk reloads the lead and shows these words. */
@@ -66,23 +104,34 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     people,
     plan,
     tasks,
+    quoteDoc,
+    quoteToInvoice,
   } = given as LeadPatch & { id: string };
   const pay = payment === undefined ? undefined : cleanPayment(payment);
   if (pay && "error" in pay) return refuse(pay.error, 400);
   if ((contract !== undefined && !isPaper(contract)) || (release !== undefined && !isPaper(release))) return refuse("Unknown status.", 400);
   const bill = invoice === undefined ? undefined : cleanInvoice(invoice);
   if (bill && "error" in bill) return refuse(bill.error, 400);
+  const quoted = quoteDoc === undefined ? undefined : cleanQuote(quoteDoc);
+  if (quoted && "error" in quoted) return refuse(quoted.error, 400);
+  if (quoteToInvoice !== undefined && typeof quoteToInvoice !== "string") return refuse("No such quote.", 404);
+  // Both take the month's next invoice number: one per patch.
+  if (bill && quoteToInvoice) return refuse("One invoice at a time.", 400);
   if (remind && (typeof remind.at !== "string" || isNaN(Date.parse(remind.at)))) return refuse("Bad time.", 400);
   if (quote !== undefined && quote !== null && !(typeof quote === "number" && quote >= 0 && quote < 1e7)) return refuse("Bad amount.", 400);
   if (licence && !(typeof licence.end === "string" && /^\d{4}-\d{2}-\d{2}$/.test(licence.end) && !isNaN(Date.parse(licence.end))))
     return refuse("Bad date.", 400);
   if (stage !== undefined && !isStage(stage)) return refuse("Unknown stage.", 400);
   // Only a Stripe dashboard payment link: the lead page opens it as the deposit's "Stripe" button.
-  if (deposit !== undefined && !(typeof deposit === "string" && /^https:\/\/dashboard\.stripe\.com\/(test\/)?payments\/pi_[A-Za-z0-9]{8,64}$/.test(deposit)))
+  if (
+    deposit !== undefined &&
+    !(typeof deposit === "string" && /^https:\/\/dashboard\.stripe\.com\/(test\/)?payments\/pi_[A-Za-z0-9]{8,64}$/.test(deposit))
+  )
     return refuse("Bad deposit link.", 400);
   if (
     deliver &&
-    ((deliver.due !== undefined && !(typeof deliver.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(deliver.due) && !isNaN(Date.parse(deliver.due)))) ||
+    ((deliver.due !== undefined &&
+      !(typeof deliver.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(deliver.due) && !isNaN(Date.parse(deliver.due)))) ||
       (deliver.count !== undefined && !(Number.isInteger(deliver.count) && deliver.count! >= 0 && deliver.count! < 10000)))
   )
     return refuse("Bad delivery.", 400);
@@ -114,9 +163,14 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   if (other === undefined) return refuse(UNOPENABLE, 500);
   if (mergeId && !other) return refuse("Gone.", 404);
   const paidNo = invoicePaid && typeof invoicePaid.no === "string" ? invoicePaid.no : undefined;
-  const billN = bill ? await invoicesTaken(inbox, bill.date) : 0;
+  // A quote made an invoice is dated today, Pacific, and due in 7 days, as one from the sheet is (Julian, 2026-12-04: all 7 days).
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: TZ });
+  const billDate = bill ? bill.date : quoteToInvoice ? today : undefined;
+  const billN = billDate ? await invoicesTaken(inbox, billDate) : 0;
   // His own number when he typed one, else the month's next.
-  const billNo = bill ? (bill.no ?? invoiceNo(bill.date, billN)) : undefined;
+  const billNo = billDate ? ((bill && bill.no) ?? invoiceNo(billDate, billN)) : undefined;
+  const quoteN = quoted ? await quotesTaken(inbox, quoted.date) : 0;
+  const madeQuoteNo = quoted ? quoteNo(quoted.date, quoteN) : undefined;
   const at = new Date().toISOString();
   const payRef = `${HAND_PAY}${crypto.randomUUID().slice(0, 8)}`;
   const cut = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
@@ -147,6 +201,15 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     }
     const nos = [...(lead.invoices ?? []), ...(other?.invoices ?? [])].map((v) => v.no);
     if (billNo && nos.includes(billNo)) return refuse(`Invoice ${billNo} is already on this lead.`, 409);
+    if (madeQuoteNo && [...(lead.quotes ?? []), ...(other?.quotes ?? [])].some((q) => q.no === madeQuoteNo))
+      return refuse(`Quote ${madeQuoteNo} is already on this lead.`, 409);
+    // The quote that becomes an invoice: there, with its page, and not made one already.
+    const fromQ = quoteToInvoice ? lead.quotes?.find((q) => q.no === quoteToInvoice) : undefined;
+    if (quoteToInvoice && !fromQ) return refuse("No such quote.", 404);
+    if (fromQ?.invoicedAs) return refuse(`That quote is invoice ${fromQ.invoicedAs} already.`, 409);
+    const fromDeposit = fromQ && lead.deposit ? depositOfLead(lead) : 0;
+    if (fromQ && fromQ.lines.length + (fromDeposit ? 1 : 0) > MAX_INVOICE_ROWS)
+      return refuse(`${MAX_INVOICE_ROWS} rows fit on an invoice, the deposit counted. Make this one from the invoice sheet.`, 400);
     if (paidNo && !nos.includes(paidNo) && paidNo !== billNo) return refuse("No such invoice.", 404);
     // What the log compares against: events already logged (this lead's, and a merged record's) are not logged again.
     let from: Lead = lead;
@@ -206,6 +269,37 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
         events: [...lead.events, { at, kind: "invoice" as const, note: `${made.no}, ${usd(balance(made))} due` }].slice(-50),
       };
     }
+    // A new quote takes its own series: Q1126, then Q1126-2.
+    if (quoted) {
+      const made = { ...quoted, no: madeQuoteNo!, at };
+      lead = {
+        ...lead,
+        quotes: [...(lead.quotes ?? []), made],
+        events: [...lead.events, { at, kind: "invoice" as const, note: `Quote ${made.no}, ${usd(subtotal(made.lines))}` }].slice(-50),
+      };
+    }
+    // A quote becomes an invoice: its lines and page, today's date, due in 7 days, the site deposit taken off as the sheet does.
+    if (fromQ) {
+      const made: Invoice = {
+        no: billNo!,
+        at,
+        date: billDate!,
+        lines: fromQ.lines,
+        paid: fromDeposit,
+        ...(fromQ.b
+          ? { b: { ...fromQ.b, due: new Date(Date.parse(`${billDate}T12:00:00Z`) + 7 * DAY_MS).toISOString().slice(0, 10) } }
+          : {}),
+      };
+      lead = {
+        ...lead,
+        invoices: [...(lead.invoices ?? []), made],
+        quotes: lead.quotes!.map((q) => (q === fromQ ? { ...q, invoicedAs: made.no } : q)),
+        events: [
+          ...lead.events,
+          { at, kind: "invoice" as const, note: `${made.no} from quote ${fromQ.no}, ${usd(balance(made))} due` },
+        ].slice(-50),
+      };
+    }
     // Settled by hand (cash, Zelle), or opened again.
     if (invoicePaid && typeof invoicePaid.no === "string") {
       const inv = lead.invoices?.find((v) => v.no === invoicePaid.no);
@@ -240,17 +334,41 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
       if (!was) return refuse("No such payment.", 404);
       lead = {
         ...lead,
+        // Its row comes off the invoice it was logged against, if any: that invoice is open again.
+        invoices: lead.invoices?.map((v) =>
+          v.payments?.some((p) => p.ref === pay.undo) ? { ...v, payments: v.payments.filter((p) => p.ref !== pay.undo) } : v,
+        ),
         events: [
           ...lead.events,
           { at, kind: "payment" as const, amount: -(was.amount ?? 0), ref: `undo:${was.ref}`, note: `Undone: ${was.note ?? ""}`.trim() },
         ].slice(-50),
       };
     } else if (pay) {
+      // Against an invoice: one row on it, the same money as the one payment line (paid total counts the line, never the row).
+      const inv = pay.invoice ? lead.invoices?.find((v) => v.no === pay.invoice) : undefined;
+      if (pay.invoice && !inv) return refuse("No such invoice.", 404);
+      if (inv)
+        lead = {
+          ...lead,
+          invoices: lead.invoices!.map((v) =>
+            v === inv ? { ...v, payments: [...(v.payments ?? []), { at: pay.at, amount: pay.amount, how: pay.note, ref: payRef }] } : v,
+          ),
+        };
       lead = {
         ...lead,
-        events: [...lead.events, { at: pay.at, kind: "payment" as const, amount: pay.amount, ref: payRef, note: pay.note }].slice(-50),
+        events: [
+          ...lead.events,
+          {
+            at: pay.at,
+            kind: "payment" as const,
+            amount: pay.amount,
+            ref: payRef,
+            note: inv ? `${pay.note}, invoice ${inv.no}` : pay.note,
+          },
+        ].slice(-50),
       };
     }
+    for (const v of lead.invoices ?? []) if (v.payments && !v.payments.length) delete v.payments;
     for (const k of Object.keys(lead) as (keyof Lead)[]) if (lead[k] === undefined) delete lead[k];
     return { lead, from };
   };
@@ -278,10 +396,11 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const lead = await writeLead(inbox, seal, id, done.lead, done.from);
   // A typed number is his own: it moves the month's count only when it is in the month's own format, so the next made one never repeats it.
   // shortcut: read then write the count is not atomic; one person makes these by hand, a Durable Object if that changes.
-  if (bill) {
-    const count = bill.no ? Math.max(billN, takenBy(bill.no, bill.date)) : billN + 1;
-    if (count !== billN) await inbox.put(invoiceCountKey(bill.date), String(count));
+  if (billDate) {
+    const count = bill?.no ? Math.max(billN, takenBy(bill.no, billDate)) : billN + 1;
+    if (count !== billN) await inbox.put(invoiceCountKey(billDate), String(count));
   }
+  if (quoted) await inbox.put(quoteCountKey(quoted.date), String(quoteN + 1));
   // Their mail finds this lead from now on; a merged record's people now point here too.
   if (people !== undefined || mergeId) await linkPeople(inbox, seal, id, lead.people, mergeId ? undefined : latest.people);
   if (mergeId) {

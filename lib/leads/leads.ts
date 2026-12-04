@@ -1,4 +1,4 @@
-import { balance, isSettled, namesInvoice, type Invoice } from "./invoice";
+import { balance, isSettled, namesInvoice, namesQuote, type Invoice, type Quote } from "./invoice";
 import { DAY_MS } from "@/lib/time-zone";
 
 /* ── leads: one record per person ─────────────────────────────────
@@ -133,7 +133,11 @@ export type LeadPatch = {
   /** A site deposit's Stripe dashboard link, for a lead booked before the engine set it (`recordBooking`, 2026-12-03). */
   deposit?: string;
   /** Money in with no desk invoice (Zelle, Venmo, cash, an outside invoice number), or `undo` with a logged one's ref. */
-  payment?: { amount?: number; date?: string; method?: string; ref?: string; undo?: string };
+  payment?: { amount?: number; date?: string; method?: string; ref?: string; undo?: string; invoice?: string };
+  /** A new quote, checked as an invoice is (`cleanQuote`); numbered Q1226 by the server. */
+  quoteDoc?: unknown;
+  /** A quote's number: it becomes an invoice, numbered as a new one is. */
+  quoteToInvoice?: string;
   /** The whole list of people on the lead, replacing what was there. */
   people?: Person[];
   /** The shoot plan, replacing what was there; null clears it. */
@@ -225,6 +229,8 @@ export type Lead = {
   release?: Paper;
   /** Invoices made from this lead (`lib/leads/invoice.ts`), oldest first. */
   invoices?: Invoice[];
+  /** Quotes made from this lead, oldest first: never in `invoices`, so they are never money owed. */
+  quotes?: Quote[];
   /** Opt-in, for commercial work: what the photos may be used for, and the day that ends (YYYY-MM-DD). */
   licence?: Licence;
   /** The finals he owes: the day they are due (YYYY-MM-DD) and how many edits. Shown on Today; galleries live in Proofs. */
@@ -378,6 +384,9 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
         ...sent.map((v) => ({ at: event.at, kind: "invoice" as const, ref: event.ref, note: `${v.no} sent` })),
       ].slice(-KEEP);
     }
+    // The same for a quote: "Quote Q1226".
+    const quoted = c.mailed ? next.quotes?.filter((v) => !v.sentAt && namesQuote(c.mailed!, v.no)) : undefined;
+    if (quoted?.length) next.quotes = next.quotes!.map((v) => (quoted.includes(v) ? { ...v, sentAt: event.at } : v));
     next.unread = false;
     return tidy(next);
   }
@@ -388,12 +397,15 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
     return tidy(next);
   }
 
-  // A payment that is not a deposit settles the invoice it names, or the one unpaid invoice of exactly that balance.
+  // A payment that is not a deposit goes on the invoice it names, whatever the amount (part of it, or all), or on the one
+  // unpaid invoice of exactly that balance. It is a row on that invoice: paid once the rows bring the balance to nothing.
   if (event.kind === "payment" && c.settles && event.amount && next.invoices?.length) {
     const open = next.invoices.filter((v) => !isSettled(v));
     const same = open.filter((v) => Math.abs(balance(v) - event.amount!) < 0.005);
     const hit = (c.invoiceNo && open.find((v) => v.no === c.invoiceNo)) || (same.length === 1 ? same[0] : undefined);
-    if (hit) next.invoices = next.invoices.map((v) => (v === hit ? { ...v, paidAt: event.at, unpaid: undefined } : v));
+    const row = { at: event.at, amount: event.amount, how: "Stripe", ref: event.ref ?? `stripe:${event.at}` };
+    if (hit)
+      next.invoices = next.invoices.map((v) => (v === hit ? { ...v, payments: [...(v.payments ?? []), row], unpaid: undefined } : v));
   }
   // A cancelled session is no longer booked.
   if (event.kind === "cancel") next.when = undefined;
@@ -554,6 +566,7 @@ export const leadSummary = ({
   lostReason,
   source,
   invoices,
+  quotes,
   people,
   plan,
   tasks,

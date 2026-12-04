@@ -336,7 +336,26 @@ describe("invoices", () => {
       b = await make("b@example.com");
     await bill(a);
     await bill(b, "2026-12-01");
-    const { invoices } = await (await desk("GET", "/invoices")).json();
+    // A quote is listed apart, never among the invoices (Today's overdue list and the owed totals read those).
+    expect((await (await desk("GET", "/invoice-from?no=2026-12-02")).json()).quoteNo).toBe("Q1226");
+    const b2 = {
+      due: "2026-12-16",
+      to: { name: "Maya Ortiz", company: "", email: "a@example.com" },
+      project: "Portraits",
+      caption: "",
+      note: ["", "", ""],
+      depositNote: "",
+      photo: `invoice-photo:${"0".repeat(32)}`,
+      crop: { x: 0.5, y: 0.5, z: 1 },
+      tone: "dark",
+    };
+    const quoted = await desk("PATCH", "", {
+      body: JSON.stringify({ id: leadIdOf(a), quoteDoc: { date: "2026-12-02", lines: [{ desc: "Portraits", qty: 1, rate: 650 }], b: b2 } }),
+    });
+    expect(quoted.status).toBe(200);
+    const listed = await (await desk("GET", "/invoices")).json();
+    expect(listed.quotes.map((q: { no: string; lead: string }) => [q.no, `lead:${q.lead}`])).toEqual([["Q1226", a]]);
+    const { invoices } = listed;
     expect(invoices.map((i: { no: string; lead: string; name: string; paid: number }) => [i.no, `lead:${i.lead}`, i.name, i.paid])).toEqual(
       [
         ["1226", b, "Maya Ortiz", 100],

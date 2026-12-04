@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.498
+
+The leads desk app can set a lead status from a right click, reading text moves to 14px, titles move to weight 900, the 404 page joins the design system, new motion timings wait behind a flag, and the leads desk gets quotes, invoice PDFs and payments.
+
 ## v3.0.497
 
 Gallery guests stay in the gallery activity instead of the leads desk, and a desk edit no longer erases a payment or reply that lands meanwhile.
