@@ -8,6 +8,7 @@ import { merge } from "../../../lib/leads/lead-crm";
 import { paidTotal } from "../../../lib/leads/activity-log";
 import {
   balance,
+  deskTotals,
   invoiceState,
   isSettled,
   namesInvoice,
@@ -16,6 +17,7 @@ import {
   paidOn,
   quoteNo,
   quoteState,
+  stateChip,
   type Invoice,
 } from "../../../lib/leads/invoice";
 import { FakeKV, LEADS_KEY } from "../../backend/fakes";
@@ -216,5 +218,33 @@ describe("merge", () => {
       "2026-12-14T10:00:00Z",
     );
     expect(out.quotes?.map((x) => x.no)).toEqual(["Q1226", "Q1226-2"]);
+  });
+});
+
+describe("the desk's chips and tiles", () => {
+  const day = (iso: string) => iso.slice(5, 10);
+  const base: Invoice = { no: "1226", date: "2026-12-01", at: "2026-12-01T20:00:00Z", lines: [{ desc: "Portraits", qty: 1, rate: 650 }], paid: 150, b: { due: "2026-12-15" } as Invoice["b"] };
+  const row = (amount: number, at: string) => ({ at, amount, how: "Zelle", ref: `hand:${at}` });
+
+  it("says the state with its day, and how late an overdue one is", () => {
+    expect(stateChip(base, "2026-12-04", day)).toEqual({ s: "Draft", label: "Draft" });
+    expect(stateChip({ ...base, sentAt: "2026-12-02T18:00:00Z" }, "2026-12-04", day).label).toBe("Sent 12-02");
+    expect(stateChip(base, "2026-12-18", day)).toEqual({ s: "Overdue", label: "Overdue 3 days" });
+    expect(stateChip(base, "2026-12-16", day).label).toBe("Overdue 1 day");
+    expect(stateChip({ ...base, payments: [row(500, "2026-12-14T19:00:00Z")] }, "2026-12-20", day).label).toBe("Paid 12-14");
+    expect(stateChip({ ...base, no: "Q1226", paid: 0, invoicedAs: "1226" } as Invoice, "2026-12-20", day).s).toBe("Invoiced");
+  });
+
+  it("left to pay and overdue count open invoices; paid this month counts rows and the rest of one marked paid", () => {
+    const open = { ...base, no: "1226-2", payments: [row(200, "2026-12-03T19:00:00Z")] }; // 300 left, due 12-15
+    const late = { ...base, no: "1126", date: "2026-11-01", b: { due: "2026-11-20" } as Invoice["b"] }; // 500 left, overdue
+    const marked = { ...base, no: "1226-3", paidAt: "2026-12-02T19:00:00Z" }; // 500 settled by hand
+    const lastMonth = { ...base, no: "1126-2", payments: [row(500, "2026-11-30T19:00:00Z")] }; // paid in November
+    expect(deskTotals([open, late, marked, lastMonth], "2026-12-04")).toEqual({ left: 800, over: 500, paid: 700 });
+  });
+
+  it("reads the month in Pacific time: 4pm on Nov 30 there is already Dec 1 in UTC", () => {
+    const late = { ...base, payments: [row(500, "2026-12-01T00:30:00Z")] };
+    expect(deskTotals([late], "2026-12-04").paid).toBe(0);
   });
 });

@@ -163,7 +163,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   if (other === undefined) return refuse(UNOPENABLE, 500);
   if (mergeId && !other) return refuse("Gone.", 404);
   const paidNo = invoicePaid && typeof invoicePaid.no === "string" ? invoicePaid.no : undefined;
-  // A quote made an invoice is dated today, Pacific, and due in 14 days, as a new one from the sheet is.
+  // A quote made an invoice is dated today, Pacific, and due in 14 days, as the quote page promises ("valid for 14 days").
   const today = new Date().toLocaleDateString("en-CA", { timeZone: TZ });
   const billDate = bill ? bill.date : quoteToInvoice ? today : undefined;
   const billN = billDate ? await invoicesTaken(inbox, billDate) : 0;

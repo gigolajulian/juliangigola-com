@@ -36,9 +36,9 @@ import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Kbd } from "@astryxdesign/core/Kbd";
 import { References } from "@/components/desk/references";
 import { proofApi, type ProofRow } from "@/lib/proofs/proof-desk";
-import { InvoiceRow, InvoiceSheetB } from "@/components/leads/invoice";
+import { CHIP, InvoiceRow, InvoiceSheetB } from "@/components/leads/invoice";
 import { ContractBlock } from "@/components/leads/contract";
-import { isSettled } from "@/lib/leads/invoice";
+import { balance, isQuote, isSettled, stateChip, type Invoice, type Quote } from "@/lib/leads/invoice";
 import { endDay, type Size } from "@/lib/leads/lead-desk";
 import { errorText } from "@/lib/utils";
 import type { Enquiry } from "@/lib/leads/enquiry";
@@ -61,7 +61,7 @@ import {
 import { fillTemplate, mailable, type Template } from "@/lib/leads/lead-crm";
 import { leadKey, typingIn } from "@/lib/leads/lead-keys";
 import { depositOfLead, usd } from "@/lib/leads/invoice";
-import { ago, dateTimeLabel, dayLabel, deskCall, now, needsRenewal, isSnoozed, sendLeadPatch } from "@/lib/leads/lead-desk";
+import { ago, dateTimeLabel, dayLabel, deskCall, now, needsRenewal, isSnoozed, sendLeadPatch, ymdPT } from "@/lib/leads/lead-desk";
 import { statusOf } from "@/lib/http";
 import { DAY_MS } from "@/lib/time-zone";
 import { adminCall, authed } from "@/lib/admin/admin-call";
@@ -262,7 +262,27 @@ function useLeadDetail({
   return { lead, message, msgKey, proofs, log, missed, patch };
 }
 
-type Editing = "contact" | "quote" | "remind" | "licence" | "snooze" | "merge" | "invoice" | "deliver" | "payment" | null;
+type Editing =
+  | "contact"
+  | "quote"
+  | "remind"
+  | "licence"
+  | "snooze"
+  | "merge"
+  | "invoice"
+  | "quoteDoc"
+  | "deliver"
+  | "payment"
+  | `pay:${string}`
+  | null;
+
+/** What came in on an invoice, one line: "Deposit $150 · Zelle $200 Dec 14 · $300 left". */
+const payLine = (inv: Invoice) =>
+  [
+    ...(inv.paid ? [`Deposit ${usd(inv.paid)}`] : []),
+    ...(inv.payments ?? []).map((p) => `${p.how.split(",")[0]} ${usd(p.amount)} ${dayLabel(p.at)}`),
+    `${usd(Math.max(0, balance(inv)))} left`,
+  ].join(" · ");
 
 /** The lead page's actions that do more than one PATCH: snooze, archive and stage (also on keys:
     R reply, S snooze, E archive, T task, 1 to 9 stage), and cancelling or marking a no-show on the booking the site made.
@@ -865,6 +885,7 @@ export function LeadDesk({
                       onClick={() => setEditing("quote")}
                     />
                     <Button label="Log payment" variant="ghost" size="sm" isDisabled={!lead} onClick={() => setEditing("payment")} />
+                    <Button label="New quote" variant="ghost" size="sm" isDisabled={!lead} onClick={() => setEditing("quoteDoc")} />
                     <Button label="New invoice" variant="secondary" size="sm" isDisabled={!lead} onClick={() => setEditing("invoice")} />
                   </Head>
                   {editing === "payment" ? (
@@ -964,37 +985,75 @@ export function LeadDesk({
                       onCancel={() => setEditing(null)}
                     />
                   ) : null}
-                  {/* The invoice rows and design B are plain components: the sheet is its own page. */}
-                  {lead?.invoices?.length ? (
+                  {/* Invoices and quotes, newest first. The rows and design B are plain components: the sheet is its own page. */}
+                  {lead && (lead.invoices?.length || lead.quotes?.length) ? (
                     <ul>
-                      {[...lead.invoices].reverse().map((inv) => (
-                        <React.Fragment key={inv.no}>
-                          <InvoiceRow inv={inv} l={l} full={lead} />
-                          <li style={{ listStyle: "none" }}>
-                            <HStack gap={2} vAlign="center">
-                              {isSettled(inv) ? (
-                                <Badge label={inv.paidAt ? `Paid ${dayLabel(inv.paidAt)}` : "Paid"} variant="success" />
-                              ) : (
-                                <Badge label="Unpaid" variant="neutral" />
-                              )}
-                              <Button
-                                label={isSettled(inv) ? "Mark unpaid" : "Mark paid"}
-                                variant="ghost"
-                                size="sm"
-                                onClick={() =>
-                                  run(
-                                    patch({ invoicePaid: { no: inv.no, paid: !isSettled(inv) } }),
-                                    isSettled(inv) ? "Unpaid again." : "Marked paid.",
-                                  )
-                                }
-                              />
-                            </HStack>
-                          </li>
-                        </React.Fragment>
-                      ))}
+                      {[...(lead.invoices ?? []), ...(lead.quotes ?? [])]
+                        .sort((a, b) => b.at.localeCompare(a.at))
+                        .map((inv) => {
+                          const chip = stateChip(inv, ymdPT(), dayLabel);
+                          // Paid down by its payment rows: undo a payment to open it again, never "Mark unpaid".
+                          const byRows = isSettled(inv) && !inv.paidAt && !!inv.payments?.length;
+                          return (
+                            <React.Fragment key={inv.no}>
+                              <InvoiceRow inv={inv} l={l} full={lead} />
+                              <li style={{ listStyle: "none" }}>
+                                <VStack gap={2}>
+                                  {!isQuote(inv) && (inv.paid || inv.payments?.length) ? (
+                                    <Text type="code" color="secondary">
+                                      {payLine(inv)}
+                                    </Text>
+                                  ) : null}
+                                  <HStack gap={2} vAlign="center" wrap="wrap">
+                                    <Badge label={chip.label} variant={CHIP[chip.s]} />
+                                    {isQuote(inv) ? (
+                                      (inv as Quote).invoicedAs ? null : (
+                                        <Button
+                                          label="Make invoice"
+                                          variant="ghost"
+                                          size="sm"
+                                          onClick={() => run(patch({ quoteToInvoice: inv.no }), "Invoice made.")}
+                                        />
+                                      )
+                                    ) : (
+                                      <>
+                                        {isSettled(inv) ? null : (
+                                          <Button label="Add payment" variant="ghost" size="sm" onClick={() => setEditing(`pay:${inv.no}`)} />
+                                        )}
+                                        {byRows ? null : (
+                                          <Button
+                                            label={isSettled(inv) ? "Mark unpaid" : "Mark paid"}
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() =>
+                                              run(
+                                                patch({ invoicePaid: { no: inv.no, paid: !isSettled(inv) } }),
+                                                isSettled(inv) ? "Unpaid again." : "Marked paid.",
+                                              )
+                                            }
+                                          />
+                                        )}
+                                      </>
+                                    )}
+                                  </HStack>
+                                  {editing === `pay:${inv.no}` ? (
+                                    <PaymentForm
+                                      amount={balance(inv)}
+                                      onSave={(p) => run(patch({ payment: { ...p, invoice: inv.no } }), "Payment logged.")}
+                                      onCancel={() => setEditing(null)}
+                                    />
+                                  ) : null}
+                                </VStack>
+                              </li>
+                            </React.Fragment>
+                          );
+                        })}
                     </ul>
                   ) : null}
                   {editing === "invoice" && lead ? <InvoiceSheetB l={l} full={lead} patch={patch} done={() => setEditing(null)} /> : null}
+                  {editing === "quoteDoc" && lead ? (
+                    <InvoiceSheetB quote l={l} full={lead} patch={patch} done={() => setEditing(null)} />
+                  ) : null}
                 </VStack>
               </Section>
 
@@ -1303,9 +1362,17 @@ function DeliverForm({
   );
 }
 
-/** Money in with no desk invoice: Zelle, Venmo, cash, an outside invoice number. */
-function PaymentForm({ onSave, onCancel }: { onSave: (p: NonNullable<LeadPatch["payment"]>) => void; onCancel: () => void }) {
-  const [amount, setAmount] = React.useState<number | null>(null);
+/** Money in by hand: Zelle, Venmo, cash, an outside invoice number. From an invoice's row, `amount` starts at what is left on it. */
+function PaymentForm({
+  amount: left,
+  onSave,
+  onCancel,
+}: {
+  amount?: number;
+  onSave: (p: NonNullable<LeadPatch["payment"]>) => void;
+  onCancel: () => void;
+}) {
+  const [amount, setAmount] = React.useState<number | null>(left && left > 0 ? left : null);
   const [date, setDate] = React.useState(() => new Date().toLocaleDateString("en-CA"));
   const [method, setMethod] = React.useState<string>("Zelle");
   const [ref, setRef] = React.useState("");

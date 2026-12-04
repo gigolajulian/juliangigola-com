@@ -27,10 +27,10 @@ const full: Lead = {
   quote: 1800,
 } as unknown as Lead;
 
-function setup({ proofs = true, log = true } = {}) {
+function setup({ proofs = true, log = true, lead = full } = {}) {
   // The proofs list and the PATCH go through fetch; the lead and its log through `deskCall`.
   const fetch = vi.fn(async (_: string, init?: RequestInit) => {
-    if (init?.method === "PATCH") return Response.json({ lead: { ...full, ...JSON.parse(String(init.body)) } });
+    if (init?.method === "PATCH") return Response.json({ lead: { ...lead, ...JSON.parse(String(init.body)) } });
     return proofs ? Response.json({ proofs: [] }) : Response.json({ error: "Down." }, { status: 500 });
   });
   vi.stubGlobal("fetch", fetch);
@@ -40,7 +40,7 @@ function setup({ proofs = true, log = true } = {}) {
       if (!log) throw new Error("Down.");
       return { log: [] };
     }
-    return { lead: full };
+    return { lead };
   });
   const onChange = vi.fn();
   render(<LeadDesk summary={summary} onChange={onChange} onBack={() => {}} reload={() => {}} templates={[]} others={[]} size="wide" />);
@@ -66,6 +66,37 @@ describe("LeadDesk", () => {
     expect(path).toBe("/api/leads");
     // The plain id on the wire, never the KV key.
     expect(JSON.parse(String(init!.body))).toEqual({ id: "a", notes: "No stylist" });
+  });
+
+  it("shows each invoice and quote with its state; a payment lands on its invoice, a quote becomes one", async () => {
+    const lines = [{ desc: "Portraits", qty: 1, rate: 650 }];
+    const lead = {
+      ...full,
+      invoices: [
+        {
+          no: "1226",
+          date: "2026-12-01",
+          at: "2026-12-01T20:00:00Z",
+          lines,
+          paid: 150,
+          payments: [{ at: "2026-12-03T19:00:00Z", amount: 200, how: "Zelle", ref: "hand:1" }],
+          b: { due: "2999-12-15" },
+        },
+      ],
+      quotes: [{ no: "Q1226", date: "2026-12-01", at: "2026-12-02T20:00:00Z", lines, paid: 0 }],
+    } as unknown as Lead;
+    const { fetch } = setup({ lead });
+    const sent = () => fetch.mock.calls.filter(([, i]) => i?.method === "PATCH").map(([, i]) => JSON.parse(String(i!.body)));
+    expect(await screen.findByText("Partly paid")).toBeTruthy();
+    expect(screen.getByText(/^Deposit \$150\.00 · Zelle \$200\.00 .+ · \$300\.00 left$/)).toBeTruthy();
+    // Settled only by rows has no "Mark unpaid"; open, it has "Mark paid".
+    expect(screen.getByRole("button", { name: "Mark paid" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add payment" }));
+    // What is left starts in the amount.
+    fireEvent.click(screen.getByRole("button", { name: "Log" }));
+    await waitFor(() => expect(sent().at(-1)?.payment).toMatchObject({ amount: 300, method: "Zelle", invoice: "1226" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Make invoice" }));
+    await waitFor(() => expect(sent().at(-1)).toEqual({ id: "a", quoteToInvoice: "Q1226" }));
   });
 
   it("names the parts that did not load instead of showing them empty", async () => {
