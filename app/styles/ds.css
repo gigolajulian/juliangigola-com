@@ -1185,3 +1185,8 @@ html:not([data-ds]) .mt-wall .w-d,
 html[data-ds][data-theme="light"] .mt-wall .w-d,
 html[data-ds]:not([data-theme="light"]) .mt-wall .w-l { display: none; }
 .mt-wall i.w-l, .mt-wall i.w-d { font-style: normal; }
+
+/* The Title Weight Rule (pick C1): titles outside the booking flow are 900. Legal's clause headings were 800. */
+html[data-ds] .v3 .lg-clause h3 {
+  font-weight: 900;
+}
