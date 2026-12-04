@@ -86,8 +86,8 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
     void document.fonts?.ready.then(fit);
     return () => ro.disconnect();
   }, [stripEl, pick?.date, pick?.min, days, step]);
-  /* The call's "What's it for?" pick (booking mock, Your details B). */
-  const [what, setWhat] = React.useState(WHAT[0]);
+  /* The call's "What's it for?" pick (booking mock, Your details B): none until one is tapped. */
+  const [what, setWhat] = React.useState<string | null>(null);
   return { swipeX, wheelGate, bad, setBad, stripRef, more, setMore, v3root, what, setWhat };
 }
 
@@ -306,7 +306,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           setBad(no);
           if (Object.keys(no).length) return form.querySelector<HTMLElement>(`#f-${Object.keys(no)[0]}`)?.focus();
           // the call's pick heads the note it sends
-          if (!paid) data.set("notes", [`For: ${what}`, String(data.get("notes") || "").trim()].filter(Boolean).join("\n\n"));
+          if (!paid && what) data.set("notes", [`For: ${what}`, String(data.get("notes") || "").trim()].filter(Boolean).join("\n\n"));
           void book(data, (e.nativeEvent as SubmitEvent).submitter);
         }}
       >

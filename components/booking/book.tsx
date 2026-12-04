@@ -163,6 +163,12 @@ export function BookFlow({
   const more = tabs && TAB_ORDER.includes(slug);
   // the call is not a session: it keeps its own subtitle and no Change
   const line = more && slug !== "consultation";
+  // phones open the call on a day strip and its times as rows (booking mock, call phone A); the server and hydration read month
+  const callView = React.useSyncExternalStore(
+    noSubscribe,
+    () => (slug === "consultation" && matchMedia("(max-width:700px)").matches ? "week" : undefined),
+    () => undefined,
+  );
   /* The other sessions' photographs, once the page is idle, at the very
      copy the photo slot will ask for (its `sizes`, the theme showing, the
      phone frame where there is one). Safari shows a swapped src as an
@@ -234,11 +240,7 @@ export function BookFlow({
       path={S.cal}
       title={`Pick a time for ${S.name}`}
       skin={{ shell, name: S.name, from: S.from }}
-      // phones open the call on a day strip and its times as rows (booking mock, call phone A); the picker draws after mount, so the server's month never shows
-      startView={
-        startView ??
-        (slug === "consultation" && typeof window !== "undefined" && matchMedia("(max-width:700px)").matches ? "week" : undefined)
-      }
+      startView={startView ?? callView}
     />
   );
 }

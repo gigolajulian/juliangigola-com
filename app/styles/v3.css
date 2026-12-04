@@ -1960,5 +1960,7 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .f-head .f-tag{color:var(--ink);font-size:11px;letter-spacing:.14em}
 /* the dialog has no photo foot to carry the sub line, so it stays under the head */
 .v3 .calldlg .flow:has(.f-foot) .f-head>p{display:block}
-.v3 .opt .ic{margin-left:6px;vertical-align:-3px}
+.v3 :is(.opt,.kind) .ic{margin-left:8px;vertical-align:-3px}
+/* phones lose the photo foot that carries the sub line, so the call's sub line stays under the head */
+@media (max-width:700px),(max-width:1023.98px) and (orientation:portrait){.v3 #p-flow.bk .flow:has(.f-foot) .f-head>p{display:block}}
 @media (max-width:700px){.v3 .f-in.call .fig{display:none}.v3 .f-in.call .sky-rows [data-slot]{min-height:44px}}
