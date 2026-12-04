@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.488
+
+Fixes from the v3.0.486 design audit across the legal pages, local times and the portfolio. The portfolio loads its first frame sooner.
+
 ## v3.0.487
 
 The client gallery gate now glides off screen by default.
