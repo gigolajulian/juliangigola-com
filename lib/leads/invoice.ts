@@ -1,7 +1,7 @@
 import { depositFor } from "@/lib/leads/deposit-terms";
 import type { InboxKV as KV } from "@/lib/kv";
 import { asRecord } from "@/lib/json";
-import { DAY_MS } from "@/lib/time-zone";
+import { DAY_MS, TZ } from "@/lib/time-zone";
 
 /* ── invoices from a lead ─────────────────────────────────────────
  * An invoice from the lead, in the
@@ -205,6 +205,36 @@ export function cleanQuote(v: unknown): Omit<Invoice, "no" | "at"> | { error: st
 
 /** A quote's number starts with Q (`quoteNo`); an invoice's never does. */
 export const isQuote = (i: Pick<Invoice, "no">) => i.no.startsWith("Q");
+
+/** The desk's chip for an invoice or a quote: its state with the day, "Sent Dec 12", "Paid Dec 16", "Overdue 3 days".
+ *  `day` writes an ISO time as the desk does; `today` is Pacific YYYY-MM-DD. */
+export function stateChip(i: Invoice | Quote, today: string, day: (iso: string) => string): { s: DocState; label: string } {
+  const s = isQuote(i) ? quoteState(i) : invoiceState(i, today);
+  if (s === "Overdue") {
+    const n = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${dueOf(i)}T12:00:00Z`)) / DAY_MS);
+    return { s, label: `Overdue ${n} day${n === 1 ? "" : "s"}` };
+  }
+  const when = s === "Paid" ? paidOn(i) : s === "Sent" ? i.sentAt : undefined;
+  return { s, label: when ? `${s} ${day(when)}` : s };
+}
+
+const monthPT = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ }).slice(0, 7);
+/** Money > Invoices' three tiles: what open invoices still owe, the overdue part of that, and what came in on invoices
+ *  this month (Pacific): payment rows, and the rest of one marked paid by hand. Booking deposits are not on an invoice's rows. */
+export function deskTotals(invs: Invoice[], today: string) {
+  let left = 0,
+    over = 0,
+    paid = 0;
+  for (const i of invs) {
+    if (!isSettled(i)) {
+      left += balance(i);
+      if (overdue(i, today)) over += balance(i);
+    }
+    for (const p of i.payments ?? []) if (monthPT(p.at) === today.slice(0, 7)) paid += p.amount;
+    if (i.paidAt && monthPT(i.paidAt) === today.slice(0, 7)) paid += Math.max(0, balance(i));
+  }
+  return { left: cents(left), over: cents(over), paid: cents(paid) };
+}
 
 /** The words design B puts on the page, for the sheet's preview and the PDF alike. A quote is titled QUOTE, is valid until its
  *  day, and says what books the date where an invoice has the bank. An invoice's deposit and later payments are one row, so a
