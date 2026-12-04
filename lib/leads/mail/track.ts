@@ -92,7 +92,11 @@ export type TrackRecord = {
   draftId: string;
   threadId?: string;
   drafted: string;
+  subject?: string;
   hits: number;
+  /** The latest open and click, kept past the cap too: enough for the lead list without reading every hit. */
+  lastOpen?: string;
+  lastClick?: string;
   sent?: { at: string; id: string; messageId?: string };
   bounced?: { at: string; reason: string };
 };
@@ -103,7 +107,11 @@ const midKey = (mid: string) => `mail:m:${mid.trim().toLowerCase()}`;
 const threadKey = (id: string) => `mail:th:${id}`;
 
 /** Notes a tracked draft (made or edited). Keeps what an earlier save or the sync already found. */
-export async function noteDraft(store: Store, d: { track: string; to: string; draftId: string; threadId?: string }, now = new Date()) {
+export async function noteDraft(
+  store: Store,
+  d: { track: string; to: string; draftId: string; threadId?: string; subject?: string },
+  now = new Date(),
+) {
   const was = await store.get<TrackRecord>(recKey(d.track));
   await store.put(recKey(d.track), { hits: 0, drafted: now.toISOString(), ...was, ...d });
   if (d.threadId) await store.put(threadKey(d.threadId), d.track);
@@ -112,8 +120,10 @@ export async function noteDraft(store: Store, d: { track: string; to: string; dr
 /** Keeps one open or click for a track we issued; drops it past the cap or when no draft was noted. */
 export async function noteHit(store: Store, track: string, hit: TrackHit) {
   const r = await store.get<TrackRecord>(recKey(track));
-  if (!r || r.hits >= HIT_CAP) return false;
-  await store.put(recKey(track), { ...r, hits: r.hits + 1 });
+  if (!r) return false;
+  const last = hit.kind === "open" ? { lastOpen: hit.at } : { lastClick: hit.at };
+  if (r.hits >= HIT_CAP) return await store.put(recKey(track), { ...r, ...last }), false;
+  await store.put(recKey(track), { ...r, ...last, hits: r.hits + 1 });
   await store.put(`${hitPrefix(track)}${hit.at}:${crypto.randomUUID().slice(0, 8)}`, hit);
   return true;
 }
@@ -133,7 +143,8 @@ export async function noteSent(store: Store, m: SentMail, draftGone: (draftId: s
   if (!track) return null;
   const r = await store.get<TrackRecord>(recKey(track));
   if (!r || (!m.track && (r.sent || !m.to.includes(r.to.toLowerCase()) || !(await draftGone(r.draftId))))) return null;
-  if (r.sent?.id === m.id) return track;
+  // Seen before (the send route, then the sync): only a Message-Id learned since is new.
+  if (r.sent?.id === m.id && (r.sent.messageId || !m.messageId)) return track;
   await store.put(recKey(track), { ...r, sent: { at: m.at, id: m.id, ...(m.messageId ? { messageId: m.messageId } : {}) } });
   if (m.messageId) await store.put(midKey(m.messageId), track);
   return track;
@@ -151,6 +162,30 @@ export async function noteBounce(store: Store, b: { refs: string[]; at: string; 
   return null;
 }
 
+/** Every tracked email's record: each lead's latest is picked by `latestByLead`. */
+export async function allTracks(store: Store) {
+  return [...(await store.list<TrackRecord>({ prefix: "mail:t:" })).values()];
+}
+
+/** When an email last moved: its send, else its draft. */
+const when = (r: TrackRecord) => r.sent?.at ?? r.drafted;
+
+/** Each lead's latest tracked email, by address: what the lead list's dot and the status line read. */
+export function latestByLead(records: TrackRecord[]) {
+  const out = new Map<string, TrackRecord>();
+  for (const r of records) {
+    const was = out.get(r.to);
+    if (!was || when(r) > when(was)) out.set(r.to, r);
+  }
+  return out;
+}
+
+/** The latest open and click as hits, for `mailState` without reading every hit. */
+export const lastHits = (r: TrackRecord): TrackHit[] => [
+  ...(r.lastOpen ? [{ kind: "open" as const, at: r.lastOpen, proxy: null }] : []),
+  ...(r.lastClick ? [{ kind: "click" as const, at: r.lastClick, proxy: null }] : []),
+];
+
 /** One email's record and hits, oldest first. */
 export async function readTrack(store: Store, track: string) {
   const record = (await store.get<TrackRecord>(recKey(track))) ?? null;
@@ -161,7 +196,7 @@ export async function readTrack(store: Store, track: string) {
 export type MailState = {
   state: "drafted" | "sent" | "delivered" | "bounced";
   at: string;
-  /** First open past the grace minute: always "likely", never proof. */
+  /** Latest open past the grace minute: always "likely", never proof. */
   opened?: string;
   clicked?: string;
 };
@@ -171,8 +206,8 @@ export function mailState(record: TrackRecord, hits: TrackHit[], now = Date.now(
   const sent = record.sent ? Date.parse(record.sent.at) : null;
   // Before the send it was his own preview of the draft.
   const after = (h: TrackHit, grace: number) => sent !== null && Date.parse(h.at) >= sent + grace;
-  const opened = hits.find((h) => h.kind === "open" && after(h, OPEN_GRACE_MS))?.at;
-  const clicked = hits.find((h) => h.kind === "click" && after(h, 0))?.at;
+  const opened = hits.findLast((h) => h.kind === "open" && after(h, OPEN_GRACE_MS))?.at;
+  const clicked = hits.findLast((h) => h.kind === "click" && after(h, 0))?.at;
   const base = record.bounced
     ? { state: "bounced" as const, at: record.bounced.at }
     : record.sent

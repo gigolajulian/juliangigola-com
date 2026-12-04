@@ -455,11 +455,12 @@ export type LockOps = {
   /** A draft's send record, read only: the desk refuses to change or discard a draft that is sending or sent. */
   sendState: [string, { record: SendRecord | null }];
   /** Email tracking (`lib/leads/mail/track.ts`), none of it queued: each is a few storage calls with no fetch between. */
-  mailDraft: [{ track: string; to: string; draftId: string; threadId?: string }, { ok: true }];
+  mailDraft: [{ track: string; to: string; draftId: string; threadId?: string; subject?: string }, { ok: true }];
   mailHit: [{ track: string; hit: TrackHit }, { kept: boolean }];
   mailSent: [SentMail, { track: string | null }];
   mailBounce: [{ refs: string[]; at: string; reason: string }, { track: string | null }];
   mailRead: [string, { record: TrackRecord | null; hits: TrackHit[] }];
+  mailAll: [null, { records: TrackRecord[] }];
 };
 
 /** The longest a lock call may take: a booking inserts a Calendar event inside it. */
