@@ -24,7 +24,7 @@ const EMAIL = "hello@juliangigola.com";
 
 export function PrivacyColumn() {
   return (
-    <LegalColumn id="privacy" title="Privacy Policy" effective="2026-11-16">
+    <LegalColumn id="privacy" title="Privacy Policy" effective="2026-12-03">
       <Clause title="What is collected, and when">
         <p>
           <strong>If you send an inquiry.</strong> The form collects your name, your email address, the kind of shoot you are asking about,
@@ -52,7 +52,8 @@ export function PrivacyColumn() {
         </p>
         <p>
           <strong>If you email me directly.</strong> Your address and whatever you put in the message, held in Google Workspace, my email
-          provider.
+          provider. Emails I send may include standard delivery and engagement measurement, such as whether a message was opened or a link
+          was followed. I use this only to manage replies to your inquiry, and it is never shared or sold.
         </p>
         <p>
           <strong>Just by visiting.</strong> As with every website, the servers that deliver the Site see your IP address, your browser
@@ -135,7 +136,7 @@ export function PrivacyColumn() {
         </p>
         <p>
           <strong>Do Not Track and Global Privacy Control.</strong> If your browser sends either signal, the measurement above is not sent
-          at all, and an inquiry goes without the visit note. There is no other tracking here to switch off. Where the law treats such a
+          at all, and an inquiry goes without the visit note. There is no other tracking on this website to switch off. Where the law treats such a
           signal as an opt-out of sale or sharing, it is honored: there is no sale and no sharing.
         </p>
         <p>You can clear local storage and cookies whenever you like. The Site will carry on working.</p>
