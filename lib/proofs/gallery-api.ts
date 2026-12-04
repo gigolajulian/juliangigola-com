@@ -1,7 +1,8 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { later } from "@/lib/later";
 import { sealedStore } from "@/lib/kv";
-import { recordLead } from "@/lib/leads/lead-store";
+import { onLead, recordLead } from "@/lib/leads/lead-store";
+import { canonical } from "@/lib/seal";
 import { checkout, checkPaid, finalize } from "@/lib/proofs/submit";
 import { PAYMENTS_DOWN, PAYMENTS_OFF } from "@/lib/stripe";
 import {
@@ -173,8 +174,11 @@ export async function track(token: string, request: Request, b: Record<string, u
     const a = actionAlert(next, viewerKey(b.email), mailed, dl);
     await later(alertHello(g.env.EMAIL, a.subject, a.lines));
   }
-  // A test address opening the gate (QA) stays in the gallery's own log, not on the desk as a lead.
-  if (kind === "open" && kept && !isTestEmail(b.email))
+  // An open reaches Leads only for the client: the gallery's own address, or an address already on a lead (a person
+  // on the client's lead, a past client). Guests the link was passed to stay in the gallery's Activity, where
+  // Make lead puts one on the desk. A test address (QA) stays in the gallery's own log too.
+  const client = !!g.proof.email && canonical(g.proof.email) === canonical(b.email);
+  if (kind === "open" && kept && !isTestEmail(b.email) && (client || (await onLead(g.env, b.email))))
     await recordLead(g.env, b.email, {
       event: {
         at: new Date().toISOString(),

@@ -2,21 +2,26 @@
 
 /* ── a gallery's Activity on Astryx ───────────────────────────────
  * The classic Activity rebuilt for the
- * Astryx proofs desk: pick a viewer, their facts, the most picked frames,
+ * Astryx proofs desk: pick a visitor, their facts, the most picked frames,
  * the event log, Export CSV, and Forget for his own test visits. Same data (`p.viewers`), no new reads.
+ * Visitors come in two sections: the client (the gallery's address, or whoever sent the selects) and
+ * guests the link was passed to. Guests stay off Leads unless Make lead puts one there.
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
 import { HStack, VStack } from "@astryxdesign/core/Layout";
 import { Button } from "@astryxdesign/core/Button";
 import { Badge } from "@astryxdesign/core/Badge";
-import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { proofApi, type ProofRow } from "@/lib/proofs/proof-desk";
 import { publicId, THUMB_W, type ViewerEvent } from "@/lib/proofs/proof-model";
 import { stampPT } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
+import { canonical } from "@/lib/seal";
+
+/** Guests shown before "Show all": a wedding can bring dozens. */
+const GUESTS_SHOWN = 5;
 
 const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 const secs = (n: number) => (n < 90 ? `${Math.round(n)} s` : `${Math.round(n / 60)} min`);
@@ -25,6 +30,8 @@ export function ActivityDesk({ p, changed }: { p: ProofRow; changed: () => void 
   const people = Object.entries(p.viewers ?? {}).sort((a, b) => b[1].last.localeCompare(a[1].last));
   const [who, setWho] = React.useState(people[0]?.[0] ?? "");
   const [note, setNote] = React.useState<string | null>(null);
+  const [allGuests, setAllGuests] = React.useState(false);
+  const [made, setMade] = React.useState<Set<string>>(() => new Set());
   if (!people.length)
     return (
       <Text type="code" size="sm" color="secondary">
@@ -67,7 +74,8 @@ export function ActivityDesk({ p, changed }: { p: ProofRow; changed: () => void 
 
   // His own test visits: off this gallery's Activity and off Leads. Sent selects stay.
   const forget = async () => {
-    if (!confirm(`Forget ${email}'s visits to "${p.name}"? They leave this Activity and Leads. Sent selects stay.`)) return;
+    if (!confirm(`Forget ${email}'s visits to "${p.name}"? They leave this Activity, and Leads if they were on it. Sent selects stay.`))
+      return;
     try {
       await proofApi({ method: "POST", path: "/action", body: JSON.stringify({ action: "forget", token: p.token, email }) });
       setNote(`${email} forgotten.`);
@@ -75,6 +83,65 @@ export function ActivityDesk({ p, changed }: { p: ProofRow; changed: () => void 
     } catch (e) {
       setNote(errorText(e));
     }
+  };
+
+  // The client: the gallery's own address, or whoever sent the selects. Everyone else is a guest.
+  const isClient = (k: string) =>
+    (!!p.email && canonical(p.email) === canonical(k)) || (!!p.submittedBy && canonical(p.submittedBy) === canonical(k));
+  const clients = people.filter(([k]) => isClient(k));
+  const guests = people.filter(([k]) => !isClient(k));
+  const shownGuests = allGuests ? guests : guests.slice(0, GUESTS_SHOWN);
+
+  const makeLead = async (k: string) => {
+    try {
+      const r = (await proofApi({
+        method: "POST",
+        path: "/action",
+        body: JSON.stringify({ action: "lead", token: p.token, email: k }),
+      })) as {
+        status?: string;
+      };
+      setMade((m) => new Set(m).add(k));
+      setNote(r?.status === "same" ? `${k} is already on Leads.` : `${k} added to Leads.`);
+    } catch (e) {
+      setNote(errorText(e));
+    }
+  };
+
+  /** One visitor in a section: who, opens and downloads; a tap shows their detail below. */
+  const row = ([k, x]: (typeof people)[number], guest: boolean) => {
+    const dl = dlOf(x);
+    const facts = [
+      `${x.visits} ${x.visits === 1 ? "open" : "opens"}`,
+      p.finals?.length
+        ? dl.length
+          ? `downloaded ${[...new Set(dl.map((e) => what(e.id)))].join(", ")}`
+          : "no downloads"
+        : `${x.picks.length} picks`,
+      `last ${stampPT(x.last)}`,
+    ];
+    return (
+      <HStack key={k} gap={2} vAlign="center">
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <Button
+            label={x.name ? `${x.name} · ${k}` : k}
+            variant={k === email ? "secondary" : "ghost"}
+            size="sm"
+            onClick={() => setWho(k)}
+          />
+          <Text type="code" size="sm" color="secondary">
+            {facts.join(" · ")}
+          </Text>
+        </div>
+        {guest ? (
+          made.has(k) ? (
+            <Badge label="On Leads" variant="success" />
+          ) : (
+            <Button label="Make lead" variant="ghost" size="sm" clickAction={() => makeLead(k)} />
+          )
+        ) : null}
+      </HStack>
+    );
   };
 
   const exportCsv = () => {
@@ -92,20 +159,41 @@ export function ActivityDesk({ p, changed }: { p: ProofRow; changed: () => void 
 
   return (
     <VStack gap={4}>
-      <HStack gap={2} vAlign="end">
-        {/* The selector takes the room left, so the buttons beside it keep their full labels. */}
+      <VStack gap={3}>
+        <VStack gap={1}>
+          <Text type="code" size="xsm" color="accent" weight="medium">
+            CLIENT
+          </Text>
+          {clients.length ? (
+            clients.map((x) => row(x, false))
+          ) : (
+            <Text type="code" size="sm" color="secondary">
+              The client has not opened it yet.
+            </Text>
+          )}
+        </VStack>
+        {guests.length ? (
+          <VStack gap={1}>
+            <Text type="code" size="xsm" color="accent" weight="medium">
+              GUESTS · {guests.length}
+            </Text>
+            {shownGuests.map((x) => row(x, true))}
+            {guests.length > GUESTS_SHOWN ? (
+              <Button
+                label={allGuests ? "Show fewer" : `Show all ${guests.length}`}
+                variant="ghost"
+                size="sm"
+                onClick={() => setAllGuests((a) => !a)}
+              />
+            ) : null}
+          </VStack>
+        ) : null}
+      </VStack>
+      <HStack gap={2} vAlign="center">
         <div style={{ flex: 1, minWidth: 0 }}>
-          <Selector
-            label="Viewer"
-            size="sm"
-            width="100%"
-            value={email}
-            onChange={setWho}
-            options={people.map(([k, x]) => ({
-              value: k,
-              label: `${x.name ? `${x.name} · ` : ""}${k} · ${p.submittedBy?.toLowerCase() === k ? "sent" : x.picks.length ? "browsing" : "opened"} · ${x.picks.length} picks`,
-            }))}
-          />
+          <Text type="code" size="xsm" color="accent" weight="medium">
+            {(v.name ? `${v.name} · ${email}` : email).toUpperCase()}
+          </Text>
         </div>
         <Button label="Export CSV" variant="ghost" size="sm" onClick={exportCsv} />
         <Button label="Forget" variant="ghost" size="sm" clickAction={forget} />
@@ -148,19 +236,6 @@ export function ActivityDesk({ p, changed }: { p: ProofRow; changed: () => void 
               </VStack>
             ))}
           </HStack>
-        </VStack>
-      ) : null}
-      {p.finals?.length ? (
-        <VStack gap={1}>
-          <Text type="code" size="xsm" color="accent" weight="medium">
-            DOWNLOADS BY PERSON
-          </Text>
-          {people.map(([k, x]) => (
-            <Text key={k} type="code" size="sm" color="secondary">
-              {x.name ? `${x.name} · ` : ""}
-              {k} · {dlOf(x).length ? [...new Set(dlOf(x).map((e) => what(e.id)))].join(", ") : "nothing yet"}
-            </Text>
-          ))}
         </VStack>
       ) : null}
       {models.length ? (

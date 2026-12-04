@@ -26,7 +26,9 @@ beforeEach(async () => {
     LEADS_KEY,
     PUBLIC_WRITE_LIMIT: { limit: async () => ({ success: true }) },
     DOWNLOAD_LIMIT: {
-      limit: async ({ key }: { key: string }) => ({ success: saves.push(key) && (key.includes(":t:") || saves.filter((k) => !k.includes(":t:")).length <= 5) }),
+      limit: async ({ key }: { key: string }) => ({
+        success: saves.push(key) && (key.includes(":t:") || saves.filter((k) => !k.includes(":t:")).length <= 5),
+      }),
     },
   };
   const p = {
@@ -101,13 +103,31 @@ describe("/api/proof/[token]", () => {
     });
   });
 
-  it("records a gate open as a lead, but not from a reserved test address", async () => {
+  it("records the client's gate open as a lead, but not a guest's or a reserved test address's", async () => {
     const leads = async () => (await kv.list({ prefix: "lead:" })).keys.length;
+    await writeProof(kv as never, await seal(), { ...(await stored()), email: "Maya@gmail.com" });
     expect((await post({ action: "track", kind: "open", email: "qa@example.com" })).status).toBe(200);
     expect((await post({ action: "track", kind: "open", email: "qa@studio.test" })).status).toBe(200);
     expect(await leads()).toBe(0);
     expect((await stored()).viewers).toBeTruthy();
+    // A guest the link was passed to: in the gallery's Activity, not on Leads.
+    expect((await post({ action: "track", kind: "open", email: "aunt.rosa@gmail.com", name: "Rosa" })).status).toBe(200);
+    expect(await leads()).toBe(0);
+    expect(Object.keys((await stored()).viewers ?? {})).toContain("aunt.rosa@gmail.com");
+    // The client, however the address is typed: on Leads.
     expect((await post({ action: "track", kind: "open", email: "maya@gmail.com" })).status).toBe(200);
     expect(await leads()).toBe(1);
+  });
+
+  it("puts a guest who is already on a lead on that lead", async () => {
+    const s = await seal();
+    const lead = (await import("@/lib/leads/lead-store")).recordLead;
+    await lead({ INBOX: kv as never, LEADS_KEY }, "past.client@gmail.com", {
+      event: { at: new Date().toISOString(), kind: "proofs", ref: "OldGallery123456", note: "Old" },
+    });
+    expect((await post({ action: "track", kind: "open", email: "past.client@gmail.com" })).status).toBe(200);
+    const { readLead } = await import("@/lib/leads/lead-store");
+    const l = await readLead(kv as never, s, await s.id("past.client@gmail.com"));
+    expect(l?.events.filter((e) => e.kind === "proofs").map((e) => e.ref)).toEqual(["OldGallery123456", TOKEN]);
   });
 });
