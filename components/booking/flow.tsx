@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useSkyCalendar } from "@/components/booking/sky-motion";
+import { Icon } from "@/components/site/icon";
 import { WEEKDAYS, localDayKey, mondayIndex, monthCells, weekCells, weekdayDateLabel } from "@/components/booking/picker/dates";
 
 /** A run of short items (the session's includes): each item stays whole,
@@ -94,7 +95,7 @@ export function Calendar({
               shift(-1);
             }}
           >
-            &larr;
+            <Icon name="left" />
           </button>
           <button
             type="button"
@@ -105,7 +106,7 @@ export function Calendar({
               shift(1);
             }}
           >
-            &rarr;
+            <Icon name="right" />
           </button>
         </span>
       </div>

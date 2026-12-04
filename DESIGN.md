@@ -300,7 +300,7 @@ Radius: none 0, hair 0.125rem, scroll-thumb 3px, photo 4px, thumb 6px, portrait 
 North Star: "The Darkroom Wall"
 Direction: 60/40, averaged per page (not a floor per screen; the current layouts already meet it, so this guides new work and does not ask for redesigns). Photographs take 60% of a work page (home, /portfolio, projects); text on the near-black ground takes 40%. Booking, contact and legal pages may flip. All color comes from the photos; the one accent (teal, under 1%) marks state only and never fills an area. Check: hide the photos, and the page should read as near-black with type. References still to pick. Detail and the dated decided list in Full.
 Mark: the JG monogram (logo/kit/icon.svg, icon-512.png; app/icon.svg) for the tab, the share image and anything that needs a mark. The eye is retired. Share cards (lib/og/card.tsx, Julian 2026-12-01): "three frames", the cover in the middle third with a portrait either side (a landscape cover alone), the monogram, one title line and one mono line centred on a scrim at the foot; no kicker, no price. Check: every public page has its own card, and the centre square of each keeps the cover, the mark and the title.
-Motion: three curves (out, move, drawer), six durations (press 100ms, hover 150ms, small 250ms, page 400ms, photo 600ms, show 1000ms) in app/styles/tokens.css. Allowed one-offs: the scroll reveal (0.7s fade, 0.9s rise on cubic-bezier(.16,1,.3,1)) and the header frost (0.4s in, 0.3s out). Values in the sidecar.
+Motion: three curves (out, move, drawer), six durations (press 120ms, hover 200ms, small 300ms, page 500ms, photo 700ms, show 1200ms; the One Clock Rule below) in app/styles/tokens.css and app/styles/ds.css. Allowed one-offs: the scroll reveal (0.7s fade, 0.9s rise on cubic-bezier(.16,1,.3,1)) and the header frost (0.4s in, 0.3s out). Values in the sidecar.
 V4: the home (components/home), inner pages (lib/flags/v4pages.ts), booking wait cover (components/splash/jg-cover.ts), header frost on every page with a photo under the bar (app/styles/navfx.css, components/site/nav-ink.ts); detail in Full under Components.
 Rules:
 - The One Accent Rule. Teal marks focus, the current step and the picked option, never a fill, a status or decoration.
@@ -342,5 +342,23 @@ Design system (approved by Julian 2026-11-28; live as the default for everyone, 
 - The Theme Change Rule. A theme change crossfades the page in 300ms with no reload. The exception: touch screens up to 700px wide and every iPhone reload instead, so Safari's bars take the new colour (Julian, 2026-11-28). One second later each home hero card turns over to that theme's photo (450ms each, 60ms apart).
 - The Hard Cut Rule. The home gallery changes frame with a hard cut: no black frame, no blink, no fade through black. It holds still under reduced motion and pauses under the pointer.
 - Frames are square. Every photo, tile and film has a 0 corner. The chip is the only pill; dots are round. The booking card keeps its look.
+Design system, second pass (approved by Julian 2026-12-03, his picks A1 B1 C1 D1 E1 F1 G1 H2 I3; pictures in the design system artifact). New work follows these; the site moves to them one PR at a time. Measured on the live site at 390, 820, 1180, 1440 and 1920, Chromium. Standing rules:
+- The 16px Field Rule. Every `input`, `textarea` and `select` computes to 16px or more on touch screens (`pointer:coarse`). Check: computed `font-size` on each field at 390 and 820.
+- The 44 Tap Rule. Every tap area is 44 tall and 24 wide or more on touch screens, measured as the hit area (`elementFromPoint`), not the box. A larger hit area never takes a neighbour's centre. Exempt: links inside a sentence. Named exception: credit links on project pages own their 24px row, because larger targets took the next row's taps.
+- The Button Sizes Rule (pick A1). A filled or outline button is 44 tall, or 48 as the main action of a step or bar. A third size, "big", lives on the home page only and scales with the screen. Type is Plex Mono 500, 11px, caps, .14em.
+- The Button Look Rule (pick G1). Buttons keep the site's own look, with a visible state for rest, hover, press, focus and disabled. No rounded, filled-grey or glowing buttons.
+- The Reading Size Rule (pick B1). Reading text is 14px, 15px on long reads. No 13px reading text.
+- The Title Weight Rule (pick C1). Titles, tiles and sub-titles are Inter Tight 900. Kept exception: the package price at 800.
+- The One Icon Set Rule (pick D1). Every UI icon is drawn on a 16 grid with a 1.5 stroke and square ends, shown at 16, 20 or 24. Arrows, close and check are drawn icons, not typed characters. Check: no UI icon `viewBox` other than `0 0 16 16` and no `stroke-width` other than 1.5.
+- The Field States Rule (pick E1). Inputs are underlined, long text is boxed. Each field shows four states: rest, focus (teal rule), filled, error (error rule plus a text line). One field for /contact and the booking steps.
+- The Form Groups Rule (pick F1). A form is two labelled groups, and yes / no choices are switches. A form is one column under 1024px.
+- The Spacing Scale Rule. Gaps, margins and padding under 100px come from 4, 8, 12, 16, 24, 32, 48, 64, 96.
+- The Three Breakpoints Rule. New media queries use only 700px (phone), 1024px (tablet) and 1700px (wide). Old widths move when a file is touched.
+- The Stepper Gap Rule. From the stepper to the page title: 20px up to 700px, 30px above.
+- The No Sideways Scroll Rule. `scrollWidth` equals the window width at 390, 820, 1180, 1440 and 1920.
+- The One Clock Rule, check added. No computed `transition-duration` outside 120, 200, 300, 500, 700, 1200ms and no plain `ease` in new work. Kept one-offs stay as listed above.
+- The Contrast Rule, check added. Ink, mute, accent and error on the ground are 4.5:1 or better in both themes (2026-12-03: dark 17.4 / 6.2 / 8.3 / 4.9, light 15.9 / 6.6 / 5.4 / 5.4).
+- Copy (picks H2, I3). The Other tile reads "Something else" with an arrow. The call line reads "Rather talk first?" then "Free 15 min call".
+- Live sizes that differ from the tokens at the top of this file: fields 16px (not 0.875rem), chips 44 tall on touch (not 36), step-bar buttons 48, and no 12px card exists (live radii: 0, 3px kbd, 4px search, pill, dot).
 Map: components/dev/debug-overlay.tsx
 Full: .impeccable/design-full.md (read a section when you need its detail)

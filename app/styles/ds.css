@@ -461,11 +461,11 @@ html[data-ds] .mt .ds-gal-cap a {
   position: relative;
   pointer-events: auto;
 }
-/* a 29px target around the 13px line, the type does not move */
+/* a 45px target around the 13px line, the type does not move */
 html[data-ds] .mt .ds-gal-cap a::after {
   content: "";
   position: absolute;
-  inset: -8px -6px;
+  inset: -16px -6px;
 }
 
 /* Over the gallery the site header sits clear on the photo in both themes: no ground, no blur, no line, light ink.
@@ -908,17 +908,11 @@ html[data-ds] .v3 #p-video :is(.mo-h, .mo-stack > .lbl) {
     justify-content: center;
   }
 }
-/* Book and the project page land their path line and title on the same lines as the rest. */
-html[data-ds] .v3 .pk > .rail {
-  margin-bottom: -28px;
-}
+/* The project page lands its path line and title on the same lines as the rest. */
 html[data-ds] .v3 #p-project .pj-top {
   padding-top: calc(var(--ds-head-top) - 22px);
 }
 @media (max-width: 700px) {
-  html[data-ds] .v3 .pk > .rail {
-    margin-bottom: -18px;
-  }
   html[data-ds] .v3 #p-project .pj-top {
     padding-top: calc(var(--ds-head-top) - 6px);
   }
@@ -1179,18 +1173,10 @@ html[data-ds] .v3 .door > img {
 html[data-ds] .v3 .door::after {
   background: linear-gradient(to top, rgb(var(--scrim) / 0.88) 22%, rgb(var(--scrim) / 0.3) 78%);
 }
-/* Book: the title takes the shared size, and the steps rail sits clear above it like every path line. */
+/* Book: the title takes the shared size; the steps rail keeps the .pk gap above it, the same 30 / 20px as the steps after it. */
 html[data-ds] .v3 .pk .f-head h1 {
   font: 900 clamp(3rem, calc(8 * var(--v3u)), 7rem) / 0.86 var(--display);
   letter-spacing: -0.05em;
-}
-html[data-ds] .v3 .pk > .rail {
-  margin-bottom: -20px;
-}
-@media (max-width: 700px) {
-  html[data-ds] .v3 .pk > .rail {
-    margin-bottom: -11px;
-  }
 }
 
 /* Home wall: both themes' twelve are in the HTML until the theme has been read, and the attribute the head script sets

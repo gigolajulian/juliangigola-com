@@ -10,7 +10,8 @@ import { weekdayDateLabel, localDayKey } from "@/components/booking/picker/dates
 import { duration } from "@/lib/booking/rules";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
 import { clockLabel } from "@/lib/booking/clock";
-import type { Shell } from "@/components/enquiry/flow";
+import { type Shell } from "@/components/enquiry/flow";
+import { Icon } from "@/components/site/icon";
 import {
   AHEAD,
   fromIso,
@@ -40,9 +41,12 @@ export function stepsCopy(paid: boolean, slug: string) {
     v3paid,
     v3steps: v3paid ? ["Time", "You", "Deposit", "Booked"] : ["Time", "You", "Booked"],
     // The same subtitle as the picker, so nothing below it jumps when the times arrive.
-    v3sub: v3paid ? "Studio in San Jose. I travel across the Bay Area." : "15 minutes, phone or video. Bring your dates and references.",
+    v3sub: v3paid ? "Studio in San Jose. I travel across the Bay Area." : "Phone or video call. Bring your dates and references.",
   };
 }
+
+/** What a call can be about; the pick goes into the note, so the booking API is unchanged. */
+const WHAT = ["Portraits", "Headshots", "Digitals", "Graduation", "Weddings", "Something else"];
 
 /* The stepper's own state and boxes. `BookSteps` is called, not mounted, so
    it has no hooks: the picker calls this beside `usePicker` and hands it over. */
@@ -53,8 +57,6 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
   const wheelGate = React.useRef({ at: -Infinity, owned: false });
   /* A field's one sentence (master `check()`). */
   const [bad, setBad] = React.useState<Record<string, string>>({});
-  // Which errored fields were empty when checked: their error shows as the placeholder (v3 `Field`, flow.tsx).
-  const [blank, setBlank] = React.useState<Record<string, boolean>>({});
   const [stripEl, stripRef] = React.useState<HTMLDivElement | null>(null);
   const [more, setMore] = React.useState(false);
   const v3root = React.useRef<HTMLDivElement>(null);
@@ -84,7 +86,9 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
     void document.fonts?.ready.then(fit);
     return () => ro.disconnect();
   }, [stripEl, pick?.date, pick?.min, days, step]);
-  return { swipeX, wheelGate, bad, setBad, blank, setBlank, stripRef, more, setMore, v3root };
+  /* The call's "What's it for?" pick (booking mock, Your details B): none until one is tapped. */
+  const [what, setWhat] = React.useState<string | null>(null);
+  return { swipeX, wheelGate, bad, setBad, stripRef, more, setMore, v3root, what, setWhat };
 }
 
 /* The V3 stepper: Time, You, (Deposit), Booked. The same
@@ -121,7 +125,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     refill,
     date,
   } = c;
-  const { swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, blank, setBlank } = l;
+  const { swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, what, setWhat } = l;
   const { v3steps, v3sub } = stepsCopy(paid, slug);
   const end = pick.min + length;
   const usd = depositFor(slug);
@@ -237,7 +241,13 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     const f = (
       k: string,
       label: string,
-      { type = "text", ac = "off", area = false, req = false }: { type?: string; ac?: string; area?: boolean; req?: boolean } = {},
+      {
+        type = "text",
+        ac = "off",
+        area = false,
+        req = false,
+        ph,
+      }: { type?: string; ac?: string; area?: boolean; req?: boolean; ph?: string } = {},
     ) => {
       const id = `f-${k}`;
       return (
@@ -252,20 +262,13 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 </span>
               ) : null}
             </span>
-            {bad[k] && !blank[k] ? (
-              <span className="fe" aria-hidden="true">
-                {bad[k]}
-              </span>
-            ) : (
-              <span />
-            )}
           </label>
           {area ? (
             <textarea
               id={id}
               name={k}
               rows={3}
-              placeholder={bad[k] && blank[k] ? bad[k] : undefined}
+              placeholder={ph}
               aria-invalid={!!bad[k] || undefined}
               aria-describedby={bad[k] ? `${id}-err` : undefined}
               aria-required={req || undefined}
@@ -276,14 +279,13 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               name={k}
               type={type}
               autoComplete={ac}
-              placeholder={bad[k] && blank[k] ? bad[k] : undefined}
               aria-invalid={!!bad[k] || undefined}
               aria-describedby={bad[k] ? `${id}-err` : undefined}
               aria-required={req || undefined}
             />
           )}
           {bad[k] ? (
-            <p className="sr-only" id={`${id}-err`} role="alert">
+            <p className="fe" id={`${id}-err`} role="alert">
               {bad[k]}
             </p>
           ) : null}
@@ -302,58 +304,90 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           if (!String(data.get("name") || "").trim()) no.name = "Add your name";
           if (!looksLikeEmail(String(data.get("email") || "").trim())) no.email = "That email does not look right";
           setBad(no);
-          setBlank({ name: !String(data.get("name") || "").trim(), email: !String(data.get("email") || "").trim() });
           if (Object.keys(no).length) return form.querySelector<HTMLElement>(`#f-${Object.keys(no)[0]}`)?.focus();
+          // the call's pick heads the note it sends
+          if (!paid && what) data.set("notes", [`For: ${what}`, String(data.get("notes") || "").trim()].filter(Boolean).join("\n\n"));
           void book(data, (e.nativeEvent as SubmitEvent).submitter);
         }}
       >
         {shell({
-          head: "About you",
-          sub: "Your confirmation goes to this email.",
+          head: "Your details",
           body: (
             <>
               {/* The photo's summary hides on phones: the day and time stay in view here (booking critique). */}
-              <p className="f-when lbl mute">
-                {weekdayDateLabel(date)} | {clockLabel(pick.min)} | {skin.name}
+              <p className="f-when">
+                {weekdayDateLabel(date)} · {clockLabel(pick.min)} · {skin.name}
               </p>
-              {f("name", "Name", { ac: "name", req: true })}
-              {f("email", "Email", { type: "email", ac: "email", req: true })}
-              {f("phone", "Phone", { type: "tel", ac: "tel" })}
-              {opts && opts.length > 1 ? (
-                <div className="fld" role="group" aria-label="Where">
-                  <span className="lbl mute">Where</span>
-                  <input type="hidden" name="opt" value={opt || opts[0][0]} />
-                  <div className="wrapopts lbl">
-                    {opts.map(([label]) => (
-                      <button
-                        key={label}
-                        type="button"
-                        className="opt"
-                        aria-pressed={(opt || opts[0][0]) === label}
-                        onClick={() => setOpt(label)}
-                      >
-                        {label}
-                      </button>
-                    ))}
+              {/* Two labelled groups (DESIGN.additions F1). */}
+              <fieldset className="grp">
+                <legend className="lbl">You</legend>
+                {f("name", "Name", { ac: "name", req: true })}
+                {f("email", "Email", { type: "email", ac: "email", req: true })}
+                {f("phone", "Phone", { type: "tel", ac: "tel" })}
+              </fieldset>
+              <fieldset className="grp">
+                <legend className="lbl">{paid ? "The shoot" : "The call"}</legend>
+                {opts && opts.length > 1 ? (
+                  <div className="fld" role="group" aria-label="Where">
+                    <span className="lbl mute">Where</span>
+                    <input type="hidden" name="opt" value={opt || opts[0][0]} />
+                    <div className="wrapopts lbl">
+                      {opts.map(([label]) => (
+                        <button
+                          key={label}
+                          type="button"
+                          className="opt"
+                          aria-pressed={(opt || opts[0][0]) === label}
+                          onClick={() => setOpt(label)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              ) : null}
-              {asking ? f("detail", asking) : null}
-              {needsWhere && !WHERE[slug] ? f("where", "Where") : null}
-              {f("notes", "Anything I should know")}
-              {paid ? <ReferencePicks resync={null} v3 /> : null}
-              {error ? (
-                <p className="err" role="alert">
-                  {error}
-                </p>
-              ) : null}
-              {/* The deposit terms before the commit, in deposit-step's wording. */}
-              {paid ? (
-                <p className="lbl mute">
-                  90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before. The balance is due after
-                  the shoot.
-                </p>
-              ) : null}
+                ) : null}
+                {asking ? f("detail", asking) : null}
+                {needsWhere && !WHERE[slug] ? f("where", "Where") : null}
+                {paid ? null : (
+                  <div className="fld" role="group" aria-label="What's it for?">
+                    <span className="lbl mute">What&rsquo;s it for?</span>
+                    <div className="wrapopts lbl">
+                      {WHAT.map((x) => (
+                        <button
+                          key={x}
+                          type="button"
+                          className="opt"
+                          aria-pressed={what === x}
+                          onClick={(e) => {
+                            setWhat(x);
+                            // the last chip says it in words: the note takes the focus
+                            if (x === WHAT[WHAT.length - 1]) e.currentTarget.form?.querySelector<HTMLElement>("#f-notes")?.focus();
+                          }}
+                        >
+                          {x}
+                          {x === WHAT[WHAT.length - 1] ? <Icon name="right" /> : null}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {paid
+                  ? f("notes", "Anything I should know", { area: true })
+                  : f("notes", "Anything else", { area: true, ph: "e.g. a cover for my single, two looks" })}
+                {paid ? <ReferencePicks resync={null} v3 /> : null}
+                {error ? (
+                  <p className="err" role="alert">
+                    {error}
+                  </p>
+                ) : null}
+                {/* The deposit terms before the commit, in deposit-step's wording. */}
+                {paid ? (
+                  <p className="lbl mute">
+                    90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before. The balance is due
+                    after the shoot.
+                  </p>
+                ) : null}
+              </fieldset>
             </>
           ),
           bar: (
@@ -401,11 +435,11 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       .find((p) => p.type === "timeZoneName")
       ?.value.replace(/ Time$/, "") ?? tz;
   return shell({
-    head: paid ? "Book a session" : skin?.name === "Consultation" ? "Book a consultation" : "Book a call",
+    head: paid || skin?.name === "Consultation" ? "Pick a time" : "Book a call",
     sub: v3sub,
     body: (
       // Rises in once the times arrive, in place of "Loading availability".
-      <div className="f-in">
+      <div className={paid ? "f-in" : "f-in call"}>
         <Calendar
           view={view}
           setView={(v) => {
@@ -527,7 +561,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           </div>
           <div className="arrs">
             <button type="button" className="arr" aria-label="Earlier time" disabled={at0 <= 0} onClick={() => stepTime(-1)}>
-              ←
+              <Icon name="left" />
             </button>
             <button
               type="button"
@@ -536,7 +570,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               disabled={at0 < 0 || at0 >= times.length - 1}
               onClick={() => stepTime(1)}
             >
-              →
+              <Icon name="right" />
             </button>
           </div>
           <span className="lbl mute mline">
@@ -588,19 +622,14 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               })}
             </div>
             <p className="lbl mute swipe" aria-hidden>
-              Swipe for more times →
+              Swipe for more times <Icon name="right" />
             </p>
           </div>
         )}
       </div>
     ),
     bar: (
-      <button
-        type="button"
-        className="btn fill"
-        disabled={chosen !== "time"}
-        onClick={() => setStep("form")}
-      >
+      <button type="button" className="btn fill" disabled={chosen !== "time"} onClick={() => setStep("form")}>
         Continue
       </button>
     ),

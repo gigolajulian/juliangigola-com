@@ -8,6 +8,7 @@ import { CampusSpots } from "@/components/booking/campus-spots";
 import { CAMPUS_GUIDES, campusGuide, campusHref } from "@/lib/graduation/campus-guides";
 import { getProject } from "@/lib/work/work";
 import { SITE } from "@/lib/og/seo";
+import { Icon } from "@/components/site/icon";
 
 /* ── a campus guide ───────────────────────────────────────────────
  * Where I shoot grad photos on one campus, under the graduation
@@ -110,7 +111,7 @@ export default async function CampusPage(props: PageProps<"/graduation-photos/[c
               <ul>
                 <li>
                   <Link href="/graduation-photos">
-                    Graduation photos in San Jose & San Francisco<span aria-hidden>→</span>
+                    Graduation photos in San Jose & San Francisco<span aria-hidden><Icon name="right" /></span>
                   </Link>
                 </li>
               </ul>

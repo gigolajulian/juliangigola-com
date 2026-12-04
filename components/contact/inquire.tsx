@@ -9,7 +9,8 @@ import { dsOn, useDs } from "@/lib/flags/ds";
 import { PageFoot } from "@/components/site/foot";
 import { CallDialog } from "@/components/booking/book";
 import { Duo } from "@/components/site/duo";
-import { Check, Failed, Field, FlowShell, Hidden, NEED_MSG, checkYou, first, SendButton, useEnquiry } from "@/components/enquiry/flow";
+import { Icon } from "@/components/site/icon";
+import { Failed, Field, FlowShell, Hidden, NEED_MSG, checkYou, first, SendButton, useEnquiry } from "@/components/enquiry/flow";
 import { CALL_CARD, DOORS } from "@/lib/photos";
 
 /* JG V3 Inquire (/inquire and /inquire/form). Both forms post
@@ -188,7 +189,7 @@ function Note({ from = "" }: { from?: string }) {
       </div>
       <div className="reach-out" hidden={!sent} role="status" ref={out} tabIndex={-1}>
         <span className="f-ok lbl">
-          <Check />
+          <Icon name="check" />
           Sent
         </span>
         <b>Thanks, {first(v.name)}.</b>
@@ -276,7 +277,7 @@ const STEPS = [
 ] as const;
 
 /* ── /contact/form: the commission stepper (Project, Scope, You, Sent) ── */
-const KINDS = ["Brand campaign", "Editorial", "Cover art", "Artist press kit", "Music video", "Event coverage", "Other"];
+const KINDS = ["Brand campaign", "Editorial", "Cover art", "Artist press kit", "Music video", "Event coverage", "Something else"];
 const WHEN = ["This month", "Next month", "Later this year", "Flexible"];
 const BUDGET = ["Under $2k", "$2k to $5k", "$5k to $10k", "$10k and up", "Not sure yet"];
 /* The inbox's shoot types (lib/leads/enquiry.ts SHOOT_TYPES). */
@@ -341,7 +342,10 @@ export function CommissionForm() {
                 aria-pressed={on}
                 onClick={() => setKinds(on ? kinds.filter((y) => y !== x) : [...kinds, x])}
               >
-                <b>{x}</b>
+                <b>
+                  {x}
+                  {x === "Something else" ? <Icon name="right" /> : null}
+                </b>
                 <span className="lbl">{on ? "Picked" : ""}</span>
               </button>
             );
@@ -349,7 +353,7 @@ export function CommissionForm() {
         </div>
         {/* Every Inquire lands here now (critique); the call and the email stay one tap away. */}
         <p className="lbl mute in-alt">
-          Prefer to talk? <Link href="/book/consultation">15 min call</Link> <span aria-hidden>·</span>{" "}
+          Rather talk first? <Link href="/book/consultation">Free 15 min call</Link> <span aria-hidden>·</span>{" "}
           <a href="mailto:hello@juliangigola.com">hello@juliangigola.com</a>
         </p>
       </>

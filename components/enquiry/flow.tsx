@@ -13,11 +13,7 @@ import { useDs } from "@/lib/flags/ds";
    step rail, the head, the body, the action bar, and the sticky photo with
    a live summary. Each flow owns its state and fills these slots. */
 
-export const Check = () => (
-  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-    <path d="M2 7.5l3.2 3L12 3.5" pathLength={1} fill="none" stroke="currentColor" strokeWidth="1.5" />
-  </svg>
-);
+import { Icon } from "@/components/site/icon";
 
 /** What a flow fills in; the page adds the photo, the name and anything of its own. */
 export type ShellParts = {
@@ -37,6 +33,7 @@ export function FlowShell({
   at,
   ok,
   head,
+  tag,
   sub,
   body,
   bar,
@@ -55,6 +52,8 @@ export function FlowShell({
   /** The last step's word over the head ("Booked", "Sent"). */
   ok?: string;
   head: React.ReactNode;
+  /** A mono label under the head (the call's "Consultation · 15 min"). */
+  tag?: React.ReactNode;
   sub?: React.ReactNode;
   body: React.ReactNode;
   bar?: React.ReactNode;
@@ -91,24 +90,25 @@ export function FlowShell({
                 {/* full prefetch: /book renders on request (it reads ?session=), so the default prefetch carries no page and the step back waited ~1.4s */}
                 <Link href={lead.href} prefetch data-back data-step aria-label={`Step 1, ${lead.name}`}>
                   {pad(1)} <span className="nm">{lead.name}</span>
+                  <Icon name="check" />
                 </Link>
               </li>
             ) : null}
-            {steps.map((n, i) => (
-              <li
-                key={n}
-                className={i + 1 === at ? "cur" : i + 1 < at || last ? "done" : undefined}
-                aria-current={i + 1 === at ? "step" : undefined}
-              >
-                {pad(i + (lead ? 2 : 1))} <span className="nm">{n}</span>
-              </li>
-            ))}
+            {steps.map((n, i) => {
+              const done = i + 1 !== at && (i + 1 < at || last);
+              return (
+                <li key={n} className={i + 1 === at ? "cur" : done ? "done" : undefined} aria-current={i + 1 === at ? "step" : undefined}>
+                  {pad(i + (lead ? 2 : 1))} <span className="nm">{n}</span>
+                  {done ? <Icon name="check" /> : null}
+                </li>
+              );
+            })}
           </ol>
         ) : null}
         <div className="f-head">
           {ok ? (
             <span className="f-ok lbl">
-              <Check />
+              <Icon name="check" />
               {ok}
             </span>
           ) : null}
@@ -120,6 +120,7 @@ export function FlowShell({
               {head}
             </span>,
           )}
+          {tag ? <span className="f-tag lbl">{tag}</span> : null}
           {sub ? <p>{sub}</p> : null}
         </div>
         <div className="f-body">{body}</div>
@@ -174,7 +175,7 @@ export function FlowShell({
   );
 }
 
-/** A labelled field with the master's error box under it. */
+/** A labelled field; an error turns its rule red and adds a line under it. */
 export function Field({
   k,
   label,
@@ -212,21 +213,13 @@ export function Field({
             </span>
           ) : null}
         </span>
-        {/* The error lives in the field, no box. Empty: it is the placeholder; with text: it takes the hint's place. */}
-        {err && value ? (
-          <span className="fe" aria-hidden="true">
-            {err}
-          </span>
-        ) : (
-          <span>{hint}</span>
-        )}
+        <span>{hint}</span>
       </label>
       {area ? (
         <textarea
           id={id}
           name={k}
           rows={3}
-          placeholder={err && !value ? err : undefined}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={!!err || undefined}
@@ -239,7 +232,6 @@ export function Field({
           name={k}
           type={type}
           autoComplete={ac}
-          placeholder={err && !value ? err : undefined}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={!!err || undefined}
@@ -247,8 +239,9 @@ export function Field({
           aria-required={req || undefined}
         />
       )}
+      {/* The error rule and a text line under the field (DESIGN.additions E1). */}
       {err ? (
-        <p className="sr-only" id={`${id}-err`} role="alert">
+        <p className="fe" id={`${id}-err`} role="alert">
           {err}
         </p>
       ) : null}
@@ -316,19 +309,26 @@ export function SendButton({
     );
   return (
     <>
-    <button type="submit" className={`${className} ds-sb`} data-st={st} disabled={pending || st > 0 || !!ts?.phase}>
-      <i aria-hidden />
-      <span className="ds-sb-lb">
-        <span className="ds-sb-ll">
-          {[children, "Sending", <React.Fragment key="s"><Check />Sent</React.Fragment>].map((l, k) => (
-            <span key={k} aria-hidden={st !== k}>
-              {l}
-            </span>
-          ))}
+      <button type="submit" className={`${className} ds-sb`} data-st={st} disabled={pending || st > 0 || !!ts?.phase}>
+        <i aria-hidden />
+        <span className="ds-sb-lb">
+          <span className="ds-sb-ll">
+            {[
+              children,
+              "Sending",
+              <React.Fragment key="s">
+                <Icon name="check" />
+                Sent
+              </React.Fragment>,
+            ].map((l, k) => (
+              <span key={k} aria-hidden={st !== k}>
+                {l}
+              </span>
+            ))}
+          </span>
         </span>
-      </span>
-    </button>
-    {panel}
+      </button>
+      {panel}
     </>
   );
 }

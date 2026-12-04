@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Icon } from "@/components/site/icon";
 import { PkDots } from "@/components/booking/pk-dots";
 import { PageFoot } from "@/components/site/foot";
 import { LENGTH, SESSIONS, TAB_ORDER, priceLabel, type SessionSlug } from "@/lib/booking/catalog";
@@ -12,18 +13,20 @@ import { pad } from "@/lib/utils";
    figure is the catalog's. `data-step` on a link: the page moves right to left
    on that trip (page-transition.tsx, v3.css). */
 
-/** The sessions with a price and a deposit: the ones a card can sell. */
-const CARDS = TAB_ORDER.map((x) => SESSIONS[x])
-  .filter((s) => s.paid && s.from != null)
-  .sort((a, b) => a.from! - b.from!);
-/** A card's own photograph where the calendar's is not the one (Julian's pick). */
-const PHOTO: Partial<Record<SessionSlug, string>> = { portraits: "/work/azure-bloom/08.jpg" };
+/** Every session but the call: priced ones cheapest first, then the quoted ones in tab order (Julian's mock B, 2026-12-03). */
+const CARDS = TAB_ORDER.filter((x) => x !== "consultation")
+  .map((x) => SESSIONS[x])
+  .sort((a, b) => (a.from ?? Infinity) - (b.from ?? Infinity));
+/** A card's own photograph and crop (an object-position) where the calendar's is not the one (Julian's picks, mock B). */
+const PHOTO: Partial<Record<SessionSlug, [string, string]>> = {
+  portraits: ["/work/channel-orange/05.jpg", "50% 12%"],
+  graduation: ["/work/graduation/03.jpg", "50% 25%"],
+  "model-test": ["/work/sonder/05.jpg", "72% 50%"],
+};
 /** The paid flow's steps after this one (`stepsCopy`, components/booking/picker/steps.tsx). */
 const STEPS = ["Session", "Time", "You", "Deposit", "Booked"];
 const MORE: [string, string, string][] = [
-  [SESSIONS["model-test"].name, priceLabel(SESSIONS["model-test"]), "/book/model-test"],
-  [SESSIONS.weddings.name, priceLabel(SESSIONS.weddings), "/book/weddings"],
-  ["Not sure what you need?", "Book a 15 min call", "/book/consultation"],
+  ["Rather talk first?", "Free 15 min call", "/book/consultation"],
   ["Commission or campaign?", "Inquire", "/contact/form"],
 ];
 
@@ -45,15 +48,17 @@ export function Packages() {
           <ul className="pk-row">
             {CARDS.map((s, k) => {
               const href = `/book/${s.slug}`;
+              const [src, at] = PHOTO[s.slug] ?? [s.photo.d, s.photo.at?.d];
               return (
                 <li className="pk-c" key={s.slug}>
                   {/* the button under it is the link a keyboard and a screen reader get */}
                   <Link className="pk-ph" href={href} data-step tabIndex={-1} aria-hidden="true">
                     <Image
-                      src={PHOTO[s.slug] ?? s.photo.d}
+                      src={src}
                       alt=""
                       fill
-                      sizes="(max-width: 1023px) min(84vw, 340px), 25vw"
+                      style={at ? { objectPosition: at } : undefined}
+                      sizes="(max-width: 1023px) min(84vw, 340px), (min-width: 1700px) 16vw, 33vw"
                       loading={k < 2 ? "eager" : "lazy"}
                     />
                   </Link>
@@ -68,11 +73,11 @@ export function Packages() {
                   <dl className="pk-dl lbl">
                     <div>
                       <dt>Length</dt>
-                      <dd>{LENGTH[s.slug]} min</dd>
+                      <dd>{LENGTH[s.slug] >= 480 ? "Full day" : `${LENGTH[s.slug]} min`}</dd>
                     </div>
                     <div>
                       <dt>Deposit</dt>
-                      <dd>${depositFor(s.cal?.split("/")[1] ?? "")}</dd>
+                      <dd>{s.paid ? `$${depositFor(s.cal?.split("/")[1] ?? "")}` : "Quote"}</dd>
                     </div>
                     {s.turnaround ? (
                       <div>
@@ -82,7 +87,7 @@ export function Packages() {
                     ) : null}
                   </dl>
                   <Link className="btn" href={href} data-step>
-                    Book {s.name.toLowerCase()}
+                    {s.paid ? "Book" : "Inquire about"} {s.name.toLowerCase()}
                   </Link>
                 </li>
               );
@@ -94,7 +99,8 @@ export function Packages() {
               <Link key={href} href={href} prefetch={false} data-step={href.startsWith("/book/") ? "" : undefined}>
                 <span>{q}</span>{" "}
                 <b>
-                  {a} <i aria-hidden="true">&rarr;</i>
+                  {a}
+                  <Icon name="right" />
                 </b>
               </Link>
             ))}

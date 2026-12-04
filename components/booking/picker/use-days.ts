@@ -7,6 +7,12 @@ import { monthCells, startOfToday, weekFrom } from "@/components/booking/picker/
 export function usePickerDays(days: Record<string, string[]> | null, startView?: "week" | "month") {
   // The card opens on its month, or on startView.
   const [view, setView] = React.useState<"week" | "month">(startView ?? "month");
+  // a startView that arrives after hydration (the call on a phone, book.tsx) still opens the card on it
+  const [seen, setSeen] = React.useState(startView);
+  if (startView !== seen) {
+    setSeen(startView);
+    if (startView) setView(startView);
+  }
   const [anchor, setAnchor] = React.useState(() => new Date()); // the week or month on show
   const [pick, setPick] = React.useState<PickedTime | null>(null);
   /* What has been picked by hand: nothing (the first open time is only

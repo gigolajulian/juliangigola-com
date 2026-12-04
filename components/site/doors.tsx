@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Duo } from "@/components/site/duo";
 import { DOORS } from "@/lib/photos";
 import { INDEX_ORDER, SESSIONS } from "@/lib/booking/catalog";
+import { Icon } from "@/components/site/icon";
 
 /** The two ways in, commissions and sessions: closes the home page and the booking pages. */
 export function Doors() {
@@ -31,7 +32,7 @@ export function Doors() {
             <li key={slug}>
               <Link href={`/book/${slug}`}>
                 {SESSIONS[slug].name}
-                <span aria-hidden>→</span>
+                <span aria-hidden><Icon name="right" /></span>
               </Link>
             </li>
           ))}

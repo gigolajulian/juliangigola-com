@@ -24,6 +24,10 @@
 [data-mtscroll] .mt .btn{justify-content:center}
 [data-mtscroll] .mt .fig{display:block}
 [data-mtscroll] .mt .mt-big{height:auto;padding:calc(20 * var(--u)) calc(32 * var(--u));font-size:max(11px,calc(13 * var(--u)))}
+/* One button type (Button Sizes Rule, pick A1): the reset above takes .btn's font from <button>s, so put it back.
+   Only the big home button scales its size. */
+[data-mtscroll] .mt button.btn{font-weight:500}
+[data-mtscroll] .mt button.btn:not(.mt-big){font-size:11px}
 [data-mtscroll] .mt .mt-sm{height:auto;min-height:32px;padding:calc(9 * var(--u)) calc(14 * var(--u));font-size:11px}
 [data-mtscroll] .mt .mt-link{font:500 max(11px,calc(11 * var(--u)))/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,var(--ink) 40%,transparent)}
 [data-mtscroll] .mt .ln{display:inline-block;overflow:clip;vertical-align:top}
@@ -100,6 +104,8 @@
 /* "Play" and "Pause" share one cell sized to "Pause", so View more holds still when the label swaps */
 [data-mtscroll] .mt-mopause>span,[data-mtscroll] .mt-mopause::after{grid-area:1/1}
 [data-mtscroll] .mt-mopause::after{content:"Pause";visibility:hidden}
+/* a 44px target around the 24px label, the type does not move (::after is the sizer above) */
+[data-mtscroll] .mt-mopause{position:relative}[data-mtscroll] .mt-mopause::before{content:"";position:absolute;inset:-10px -8px}
 @media (prefers-reduced-motion:reduce){[data-mtscroll] .mt-mopause{display:none}}
 
 /* ── Book online (3.4) and By quote (3.5) ── */
@@ -464,7 +470,7 @@ html:not([data-mt-intro]) .mt-hero .mt-col.side{visibility:var(--vis,visible)}
   [data-mtscroll] .mt-book .mt-photo{aspect-ratio:1/1}
   [data-mtscroll] .mt-book .mt-photo img{object-fit:cover;object-position:50% 18%}
   [data-mtscroll] .mt-bar-call{white-space:nowrap;line-height:1.5!important}
-  [data-mtscroll] .mt-bar .btn{white-space:nowrap;justify-content:center;text-align:center;font-size:12px;padding-inline:10px}
+  [data-mtscroll] .mt-bar .btn{white-space:nowrap;justify-content:center;text-align:center;padding-inline:10px}
 }
 
 /* Motion: one screen. The film fills it, the head sits top left, the list bottom left, View more bottom right, all on the
