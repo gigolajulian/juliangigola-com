@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.497
+
+Gallery guests stay in the gallery activity instead of the leads desk, and a desk edit no longer erases a payment or reply that lands meanwhile.
+
 ## v3.0.496
 
 The site moves onto the new design system: drawn arrows, one button type, 44px tap areas, and the booking cards, steps and consultation rebuilt on it.
