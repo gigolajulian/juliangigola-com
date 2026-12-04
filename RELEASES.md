@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.494
+
+The booking page drops the session count line under its title.
+
 ## v3.0.493
 
 On the booking page, Continue on the Time step waits until a time is picked.
