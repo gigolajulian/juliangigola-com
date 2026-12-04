@@ -191,6 +191,15 @@ describe("BookSteps", () => {
     expect(day("12:00 PM").getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("holds Continue until a time is picked", async () => {
+    stubFetch();
+    render(<Card path="julian/call" title="Pick a time" fallback={null} skin={skin} />);
+    await screen.findByRole("spinbutton", { name: "Time" });
+    expect((day("Continue") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(day("11:00 AM"));
+    expect((day("Continue") as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("checks the details, then books the call", async () => {
     stubFetch();
     render(<Card path="julian/call" title="Pick a time" fallback={null} skin={skin} />);
