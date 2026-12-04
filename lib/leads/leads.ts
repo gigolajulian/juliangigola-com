@@ -566,6 +566,7 @@ export const leadSummary = ({
   lostReason,
   source,
   invoices,
+  quotes,
   people,
   plan,
   tasks,

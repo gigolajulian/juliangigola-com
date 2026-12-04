@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { patchLead } from "../../../lib/leads/lead-patch";
 import { sealer } from "@/lib/seal";
 import { readLead, writeLead } from "../../../lib/leads/lead-store";
-import { applyLeadEvent, type Lead } from "../../../lib/leads/leads";
+import { applyLeadEvent, leadSummary, type Lead } from "../../../lib/leads/leads";
 import { merge } from "../../../lib/leads/lead-crm";
 import { paidTotal } from "../../../lib/leads/activity-log";
 import {
@@ -246,5 +246,16 @@ describe("the desk's chips and tiles", () => {
   it("reads the month in Pacific time: 4pm on Nov 30 there is already Dec 1 in UTC", () => {
     const late = { ...base, payments: [row(500, "2026-12-01T00:30:00Z")] };
     expect(deskTotals([late], "2026-12-04").paid).toBe(0);
+  });
+});
+
+describe("the list row", () => {
+  // KV metadata holds 1024 bytes: a quote in the summary made every quote save a 413 (QA, 2026-12-04). The fake KV has no limit.
+  it("leaves quotes out of the summary, as invoices, so a lead with many still fits the metadata", async () => {
+    const q = { no: "Q1226", date: "2026-12-02", at: "2026-12-02T20:00:00Z", lines: [{ desc: "Portraits ".repeat(4), qty: 1, rate: 650 }], paid: 0, b: B };
+    const l = { email: EMAIL, name: "Maya Ortiz", stage: "Inquiry", firstAt: q.at, lastAt: q.at, stageAt: q.at, events: [], quotes: Array.from({ length: 6 }, (_, i) => ({ ...q, no: `Q1226-${i + 2}` })) } as unknown as Lead;
+    const row = leadSummary(l);
+    expect(row).not.toHaveProperty("quotes");
+    expect(JSON.stringify({ s: await s.seal(row) }).length).toBeLessThanOrEqual(1000);
   });
 });
