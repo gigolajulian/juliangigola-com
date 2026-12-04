@@ -72,6 +72,8 @@ export type LeadEvent = {
     | "cancel"
     | "selects"
     | "invoice-paid"
+    // A Gmail draft made from the desk (`app/api/leads/draft`), ref = the draft id: logged once per draft.
+    | "drafted"
     // Julian marked it on the desk, ref = "no-show:<booking id>".
     | "no-show"
     // The client's first download of their finals: Delivered.
