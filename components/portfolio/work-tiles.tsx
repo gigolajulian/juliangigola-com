@@ -44,14 +44,20 @@ export const named = (p: WorkItem) => {
 };
 
 /** A cover's caption, on the photo: the name, then its discipline. A gallery is named for its discipline, so the label would say it twice. */
-export function Cap({ p, cls }: { p: WorkItem; cls: string }) {
+/** The discipline label, or null for a gallery named for its discipline (it would say it twice). */
+const discOf = (p: WorkItem) => {
   const d = p.disciplines.join(", ");
+  return d.toLowerCase() !== p.name.toLowerCase() ? d : null;
+};
+
+export function Cap({ p, cls, label = true }: { p: WorkItem; cls: string; label?: boolean }) {
+  const d = label ? discOf(p) : null;
   return (
     <span className={cls}>
       {/* --n: a long name sets smaller to stay near two lines; --w: its longest word still fits the cover's width. */}
       <b style={{ "--n": p.name.length, "--w": Math.max(...p.name.split(/\s+/).map((x) => x.length)) } as React.CSSProperties}>{p.name}</b>
       {/* The space keeps "THRESHOLD Editorial" two words for screen readers and label-in-name; between blocks it draws nothing. */}
-      {d.toLowerCase() !== p.name.toLowerCase() ? (
+      {d ? (
         <>
           {" "}
           <span className="lbl">{d}</span>
@@ -83,8 +89,10 @@ export function Tile({ p, swatch, first }: { p: WorkItem; swatch?: string[]; fir
               ))}
             </span>
           ) : null}
-          <Cap p={p} cls="wt-n" />
+          <Cap p={p} cls="wt-n" label={false} />
         </div>
+        {/* The discipline sits off the photo, under it on the right, so it reads on any cover (Julian, 2026-12-05). */}
+        {discOf(p) ? <span className="wt-l">{discOf(p)}</span> : null}
       </Link>
     </figure>
   );
