@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.512
+
+During the home intro, Tab no longer lands on links that are not visible yet.
+
 ## v3.0.511
 
 Buttons fade colour on hover instead of the wipe, portfolio tile labels sit under each tile and always show, and the admin can export the data held on one person as a JSON file for a privacy request.
