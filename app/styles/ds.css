@@ -410,6 +410,7 @@ html[data-ds] .mt .ds-gal {
   overflow: hidden;
   background: var(--card);
   color: rgb(var(--on-photo));
+  touch-action: pan-y pinch-zoom; /* a sideways drag is the gallery's swipe, never a sideways pan */
 }
 html[data-ds] .mt .ds-gal::after {
   content: "";

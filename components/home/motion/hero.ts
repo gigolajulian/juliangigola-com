@@ -83,9 +83,10 @@ function sink(st: State, ctx: { vh: number; vw: number; top: number }) {
   document.documentElement.toggleAttribute("data-mt-nameout", st.out);
 }
 
-/* An unseen margin round the name, the tagline and the buttons, so no photo caption runs through them.
-   A caption within PAD of any of them hides (hero.css fades it) and comes back once clear. Held layout only. */
-const PAD = 12;
+/* No photo caption runs through the name, the tagline or the buttons: a caption whose box overlaps any of them hides
+   (hero.css fades it) and comes back once clear. No margin round them, so a caption only near the name stays (Julian,
+   2026-12-04, "Captions only hide when the name actually touches them"). Held layout only. */
+const PAD = 0;
 
 /* The tagline's colour, a letter at a time: black or white with what is under it, grey over the white page (mtscroll.css holds the
    colours). Each wall photo is read once into a 12 by 16 grid of brightness; a letter looks up the cells under it. No blend mode, so no Safari layer rules. */
