@@ -16,3 +16,6 @@ f8bc293f55604e022a2d9e7dbb7de6ed8a6fea25:tests/backend/proof-token.test.ts:gener
 # A localhost dev script's session token in an old layout (removed since; localhost only, never a service key).
 4da6739b7cfef86630bfaed849d5172c033d91c0:app/layout.tsx:generic-api-key:262
 a265763b8dc3b16e73394765e886c846d24a9652:tests/backend/proofs/unlock-bot-check.test.ts:generic-api-key:14
+# The made-up gallery token in mark-sent's first commit (95230f9d, on the proofs desk branches). CI fetches every branch, so every PR's scan sees it.
+95230f9dd4e27f6a139f4fb0db484ab654591001:tests/lib/proofs/mark-sent.test.ts:generic-api-key:18
+95230f9dd4e27f6a139f4fb0db484ab654591001:tests/lib/proofs/mark-sent.test.ts:generic-api-key:33
