@@ -173,7 +173,7 @@
 }
 :root:root[data-v3motion] .v3 .btn:not(.cn-light),
 :root:root[data-v3motion] .v3 .btn:not(.cn-light):hover {
-  transition-duration: var(--dur-hover), var(--dur-hover), var(--dur-press);
+  transition-duration: var(--dur-hover), var(--dur-hover), var(--dur-press), var(--dur-hover);
   transition-timing-function: var(--ease-out-strong);
 }
 /* Book it and Pay press like every other button. */

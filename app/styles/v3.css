@@ -1251,12 +1251,12 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 @media (prefers-reduced-motion:reduce){.mo-player .pl-bar,.mo-player .pl-info,.mo-player .pl-tint{transition:none}}
 
 /* Motion plan 01: the ink rises from the bottom on hover (180ms in, 120ms out), a press dips to .97; the glass Play keeps its own look. */
-:root[data-v3motion] .v3 .btn:not(.cn-light){background:linear-gradient(var(--btn-ink,var(--ink)),var(--btn-ink,var(--ink))) bottom/100% 0 no-repeat transparent;transition:background-size .12s cubic-bezier(.4,0,.2,1),color .12s,scale .08s}
-:root[data-v3motion] .v3 .btn.fill:not(.cn-light){background-size:100% 100%}
-@media (hover:hover){:root[data-v3motion] .v3 .btn:not(.cn-light):hover{background-size:100% 100%;color:var(--bg);transition-duration:.18s,.18s,.08s}
-:root[data-v3motion] .v3 .reach-call .btn:hover{color:var(--night)}
-:root[data-v3motion] .v3 .btn.fill:not(.cn-light):hover{background-size:100% 0;color:var(--btn-ink,var(--ink))}}
-:root[data-v3motion] .v3 .btn{transition-property:background-size,color,scale}
+:root[data-v3motion] .v3 .btn:not(.cn-light){background:transparent;transition:background-color .12s cubic-bezier(.4,0,.2,1),color .12s,scale .08s,background-size .12s}
+:root[data-v3motion] .v3 .btn.fill:not(.cn-light){background-color:var(--btn-ink,var(--ink))}
+/* Hover is a colour fade, no wipe (Julian, 2026-12-05: "fix"): the outline takes a 12% ink tint, the filled one eases to 80% ink. Words keep their colour. */
+@media (hover:hover){:root[data-v3motion] .v3 .btn:not(.cn-light):hover{background-color:color-mix(in srgb,var(--btn-ink,var(--ink)) 12%,transparent);color:var(--btn-ink,var(--ink));transition-duration:.18s,.18s,.08s,.18s}
+:root[data-v3motion] .v3 .btn.fill:not(.cn-light):hover{background-color:color-mix(in srgb,var(--btn-ink,var(--ink)) 80%,var(--bg));color:var(--bg)}}
+:root[data-v3motion] .v3 .btn{transition-property:background-color,color,scale,background-size}
 :root[data-v3motion] .v3 .btn:active{scale:.97}
 /* Motion plan 03: a new step's heading rises in a mask (0.45s expo.out) and the current rail segment fills left to right (0.3s). */
 @media (prefers-reduced-motion:no-preference){
