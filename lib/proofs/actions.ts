@@ -35,9 +35,15 @@ export async function dropKeys(r2: ProofBindings["r2"], keys: string[]) {
   for (let i = 0; i < keys.length; i += 1000) await r2.delete(keys.slice(i, i + 1000));
 }
 
-/** A mail to the client, copied to the lead's other addresses when they can be read. */
-const mailClient = async (d: ProofBindings, to: string, m: Parameters<typeof sendClient>[2]) =>
-  sendClient(d.env.CLIENT_EMAIL, to, m, await copiesFor(d.kv, d.s, to).catch(() => []));
+/** A mail to the client, copied to the gallery's other addresses and the lead's, when they can be read. */
+const mailClient = async (d: ProofBindings, p: Proof, m: Parameters<typeof sendClient>[2]) => {
+  const to = p.email!;
+  const seen = new Set([to.trim().toLowerCase()]);
+  const cc = [...(p.cc ?? []), ...(await copiesFor(d.kv, d.s, to).catch(() => []))].filter(
+    (e) => !seen.has(e.trim().toLowerCase()) && !!seen.add(e.trim().toLowerCase()),
+  );
+  return sendClient(d.env.CLIENT_EMAIL, to, m, cc);
+};
 
 /** The first four frames for the proof mail, watermarked when it is on; null when one cannot be drawn. */
 async function stripOf(d: ProofBindings, p: Proof, origin: string) {
@@ -65,7 +71,7 @@ export async function sendProofs(d: ProofBindings, p: Proof, subject: unknown, o
   const sent: Proof = { ...p, sentAt, closesAt: closesAt(p.days, now) };
   const mail = proofMail(sent, strip);
   const m = { ...mail, subject: subjectOr(subject, mail.subject) };
-  if (!(await mailClient(d, p.email, m))) return NOT_SENT;
+  if (!(await mailClient(d, p, m))) return NOT_SENT;
   await writeProof(d.kv, d.s, sent);
   await recordLead(d.env, p.email, { event: { at: sentAt, kind: "mail", note: m.subject, mail: { to: "client", kind: "proofs" } } });
   return { proof: sent };
@@ -84,7 +90,7 @@ export async function deliverFinals(d: ProofBindings, p: Proof, subject: unknown
   const sent: Proof = { ...p, ...(link !== p.token ? { link } : {}), deliveredAt, closesAt: closesAt(DELIVERY_DAYS, now) };
   const mail = deliveryMail(sent);
   const m = { ...mail, subject: subjectOr(subject, mail.subject) };
-  if (!(await mailClient(d, p.email, m))) return NOT_SENT;
+  if (!(await mailClient(d, p, m))) return NOT_SENT;
   await writeProof(d.kv, d.s, sent);
   if (link !== was && p.link) await d.kv.delete(aliasKey(p.link));
   await recordLead(d.env, p.email, { event: { at: deliveredAt, kind: "mail", note: m.subject, mail: { to: "client", kind: "finals" } } });
@@ -108,7 +114,7 @@ export async function resendMail(d: ProofBindings, p: Proof, subject: unknown, o
     m = proofMail(p, strip);
   }
   m = { ...m, subject: subjectOr(subject, m.subject) };
-  if (!(await mailClient(d, p.email, m))) return NOT_SENT;
+  if (!(await mailClient(d, p, m))) return NOT_SENT;
   await recordLead(d.env, p.email, {
     event: { at: new Date().toISOString(), kind: "mail", note: m.subject, mail: { to: "client", kind: p.deliveredAt ? "finals" : "proofs" } },
   });
@@ -122,7 +128,7 @@ export async function mailAdded(d: ProofBindings, p: Proof, subject: unknown): P
   if (!p.deliveredAt || !n) return { error: "No new photos since the delivery.", status: 409 };
   const mail = deliveryMail(p, n);
   const m = { ...mail, subject: subjectOr(subject, mail.subject) };
-  if (!(await mailClient(d, p.email, m))) return NOT_SENT;
+  if (!(await mailClient(d, p, m))) return NOT_SENT;
   const next: Proof = { ...p, added: undefined };
   await writeProof(d.kv, d.s, next);
   await recordLead(d.env, p.email, { event: { at: new Date().toISOString(), kind: "mail", note: m.subject, mail: { to: "client", kind: "finals" } } });
@@ -142,7 +148,7 @@ export async function sendReminder(d: ProofBindings, p: Proof): Promise<{ proof:
   const stamped: Proof = { ...p, reminded: { ...p.reminded, [r.stage]: at } };
   await writeProof(d.kv, d.s, stamped);
   const m = reminderMail(p, r.stage);
-  if (!(await mailClient(d, p.email, m))) {
+  if (!(await mailClient(d, p, m))) {
     // Undo the stamp so he can try again. KV allows one write per key per second, so wait that out first.
     await new Promise((ok) => setTimeout(ok, 1100));
     const undone = await writeProof(d.kv, d.s, p).then(
