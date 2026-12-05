@@ -116,6 +116,10 @@ export type Proof = {
   notify?: Notify;
   /** Offline: the proof, the delivery, every frame and download answer "offline" at once. Unset is online. */
   offline?: boolean;
+  /** Archived from the desk: hidden from every list but its own, the client's link shut. Restore clears it until `purgedAt`. */
+  archivedAt?: string;
+  /** The daily job took its files off R2, `ARCHIVE_DAYS` after archiving. The record (frames, finals, picks, opens) stays. */
+  purgedAt?: string;
   /** An optional password on the gate: PBKDF2 of it, never the password. Only `hasPass` leaves the server (`forDesk`). */
   pass?: { salt: string; hash: string };
   /** A line under the gate's heading, the client's name or the shoot date. Unset: none. */
@@ -369,8 +373,14 @@ export function amountOwed(
 }
 
 /** Whether the client can still see the gallery. Unsent galleries are open (Julian previews them). */
-export const isOpen = (p: Pick<Proof, "closesAt" | "offline">, now = Date.now()) =>
-  !p.offline && (!p.closesAt || Date.parse(p.closesAt) > now);
+export const isOpen = (p: Pick<Proof, "closesAt" | "offline" | "archivedAt">, now = Date.now()) =>
+  !p.offline && !p.archivedAt && (!p.closesAt || Date.parse(p.closesAt) > now);
+
+/** Days from Archive to the files coming off R2. The desk shows the same date the daily job uses. */
+export const ARCHIVE_DAYS = 60;
+export const purgeAt = (p: Pick<Proof, "archivedAt">) => (p.archivedAt ? Date.parse(p.archivedAt) + ARCHIVE_DAYS * DAY_MS : NaN);
+/** Every R2 prefix a gallery's files live under: frames and their copies, then finals and delivery cards. */
+export const filePrefixes = (token: string) => [`${token}/`, `delivery/${token}/`];
 
 /** The gallery's cover for link previews: its first frame, the site's rule for every set. Only when watermarked and open, so a preview never carries a clean file. */
 export const coverFrame = (p: Pick<Proof, "frames" | "watermark" | "closesAt" | "card" | "offline" | "pass">): ProofFrame | null =>
@@ -480,7 +490,10 @@ export type PublicDelivery = ReturnType<typeof deliveryView>;
 
 /** Each model's picks first, in pick order, in that model's own slots: the models keep their places. The first pick is starred, so it
  * is the card's cover (the card takes a model's first star); other stars stay for the wall. */
-export function withCovers<F extends { id: string; model?: string | null; top?: boolean }>(finals: F[], covers?: Record<string, string[]>): F[] {
+export function withCovers<F extends { id: string; model?: string | null; top?: boolean }>(
+  finals: F[],
+  covers?: Record<string, string[]>,
+): F[] {
   if (!covers) return finals;
   const out = [...finals];
   for (const [model, ids] of Object.entries(covers)) {
