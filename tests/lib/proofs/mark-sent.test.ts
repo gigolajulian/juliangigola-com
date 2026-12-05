@@ -15,7 +15,7 @@ const { galleryAction } = await import("../../../lib/proofs/desk-api");
 
 const proof = (o: Partial<Proof> = {}): Proof =>
   ({
-    token: "abcdEFGH12345678",
+    token: "aaaaaaaaaaaaaaaa",
     name: "Shoot",
     included: 10,
     price: 15,
@@ -30,7 +30,7 @@ const proof = (o: Partial<Proof> = {}): Proof =>
 const mark = (p: Proof) => {
   store.proof = p;
   store.written = [];
-  return galleryAction({} as never, { action: "marked", token: "abcdEFGH12345678" }, new Request("https://x/api/proof/action"));
+  return galleryAction({} as never, { action: "marked", token: "aaaaaaaaaaaaaaaa" }, new Request("https://x/api/proof/action"));
 };
 
 afterEach(() => vi.useRealTimers());
