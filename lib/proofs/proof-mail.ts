@@ -124,23 +124,27 @@ ${rows(terms)}
 export const deliveryUrl = (id: string) => `${SITE}/delivery/${id}`;
 
 /** The "Your photos are ready" mail at Send finals. No photos inline: the finals are the client's to open. */
-export function deliveryMail(p: Proof) {
+/** `added`: the "new photos" mail for finals added after delivery, same gallery and link. */
+export function deliveryMail(p: Proof, added = 0) {
   const url = deliveryUrl(publicId(p));
   const n = p.finals?.length ?? 0;
   const closes = p.closesAt ? day(p.closesAt) : "";
-  const lead = `Thanks again for the shoot. Your ${n} finished ${n === 1 ? "photo is" : "photos are"} ready, full size. Save them one by one or all at once.${
-    p.finals?.some((f) => f.model) ? " Each model has its own zip on the gallery, much quicker than Download all." : ""
-  }`;
+  const title = added ? "New photos added" : "Your photos are ready";
+  const lead = added
+    ? `I added ${added} ${added === 1 ? "photo" : "photos"} to your gallery, full size. It now holds ${n}.`
+    : `Thanks again for the shoot. Your ${n} finished ${n === 1 ? "photo is" : "photos are"} ready, full size. Save them one by one or all at once.${
+        p.finals?.some((f) => f.model) ? " Each model has its own zip on the gallery, much quicker than Download all." : ""
+      }`;
   const terms: [string, string][] = [
     ["Photos", String(n)],
     ["Format", "JPEG, full size"],
     ...(closes ? [["Open until", closes] as [string, string]] : []),
   ];
   const html = page(
-    "Your photos are ready",
+    title,
     `Your photos at full resolution.${p.closesAt ? ` Save them by ${longDay(p.closesAt)}.` : ""}`,
     `<tr><td class="mono ac" style="${label};padding-bottom:10px">Finals</td></tr>
-<tr><td class="mono fg" style="font-size:22px;line-height:1.3;color:${C.fg};padding-bottom:16px">Your photos are ready.</td></tr>
+<tr><td class="mono fg" style="font-size:22px;line-height:1.3;color:${C.fg};padding-bottom:16px">${title}.</td></tr>
 <tr><td class="mono mu" style="font-size:13px;line-height:1.65;color:${C.mu};padding-bottom:${p.note ? 18 : 30}px">${esc(lead)}</td></tr>
 ${p.note ? `<tr><td class="mono fg rule" style="font-size:13px;line-height:1.65;color:${C.fg};padding:0 0 30px 14px;border-left:1px solid ${C.ac}">${esc(p.note)}</td></tr>` : ""}
 ${rows(terms)}
@@ -148,7 +152,7 @@ ${rows(terms)}
 <tr><td class="mono mu" style="font-size:13px;line-height:1.9;color:${C.mu}">Save a copy somewhere safe. The link closes${closes ? ` on ${closes}` : ""}.</td></tr>`,
   );
   const text = [
-    "Your photos are ready.",
+    `${title}.`,
     "",
     lead,
     ...(p.note ? ["", p.note] : []),
@@ -160,7 +164,7 @@ ${rows(terms)}
     "Questions? Reply to this email.",
     SIG_TEXT,
   ].join("\n");
-  return { subject: "Your photos are ready", html, text, attachments: logos() };
+  return { subject: title, html, text, attachments: logos() };
 }
 
 const shortDay = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric" }).format(new Date(iso));

@@ -41,11 +41,11 @@ import {
 } from "@/lib/proofs/proof-model";
 import { isEmail, logged } from "@/lib/utils";
 import { forDesk, hashPass, listProofs, nextProofId, readProof, writeProof, writeViews } from "@/lib/proofs/proof-store";
-import { deliveryUrl, proofMail, proofUrl, reminderMail, webImages } from "@/lib/proofs/proof-mail";
+import { deliveryMail, deliveryUrl, proofMail, proofUrl, reminderMail, webImages } from "@/lib/proofs/proof-mail";
 import { MAX_FINAL, storeFinal } from "@/lib/proofs/delivery";
 import { deliveryCardKeys } from "@/lib/proofs/delivery-card";
 import { recheckTransfer } from "@/lib/proofs/submit";
-import { deliverFinals, dropKeys, relinkProof, sendProofs, sendReminder, type Refused } from "@/lib/proofs/actions";
+import { deliverFinals, dropKeys, mailAdded, relinkProof, resendMail, sendProofs, sendReminder, type Refused } from "@/lib/proofs/actions";
 import { bodyOf, json } from "@/lib/http";
 
 /** A Lightroom export at ~2000px is well under this. */
@@ -120,12 +120,20 @@ export async function oneGallery(g: Gated, token: unknown) {
   return json({ proof: forDesk(p), url: proofUrl(publicId(p)) });
 }
 
-/** The proof mail as it would go out, with the inline parts pointed at the site so a browser can show it. */
-export async function previewMail(g: Gated, token: unknown) {
+/** A mail as it would go out, with the inline parts pointed at the site so a browser can show it.
+    `kind`: "finals" the Send finals mail, "added" the new-photos mail; anything else the proof mail. */
+export async function previewMail(g: Gated, token: unknown, kind?: unknown) {
   if (!isToken(token)) return json({ error: "Which gallery?" }, 400);
   const p = await openProof(g, token);
   if (p instanceof Response) return p;
   if (!p) return noGallery();
+  if (kind === "finals" || kind === "added") {
+    const d = p.deliveredAt ? p : { ...p, closesAt: closesAt(DELIVERY_DAYS) };
+    // The same count the mail sends: an added final since removed is not news.
+    const added = p.added?.filter((id) => p.finals?.some((f) => f.id === id)).length ?? 0;
+    const m = deliveryMail(d, kind === "added" ? added : 0);
+    return json({ html: webImages(m.html), subject: m.subject, to: p.email ?? null });
+  }
   const sent = p.sentAt ? p : { ...p, closesAt: closesAt(p.days) };
   const m = proofMail(
     sent,
@@ -204,6 +212,21 @@ const ACTIONS: Record<string, (g: Gated, p: Proof, b: Record<string, unknown>, r
     const next: Proof = p.finals?.length
       ? { ...p, deliveredAt: at, closesAt: closesAt(DELIVERY_DAYS, now) }
       : { ...p, sentAt: at, closesAt: closesAt(p.days, now) };
+    await writeProof(g.kv, g.s, next);
+    return json({ proof: forDesk(next) });
+  },
+  /** The stage's mail again to the address on the gallery now. */
+  async resend(g, p, b, request) {
+    return answer(await resendMail(g, p, b.subject, request.url));
+  },
+  /** Mail the finals added since the delivery. */
+  async added(g, p, b) {
+    return answer(await mailAdded(g, p, b.subject));
+  },
+  /** Close now: the clock ends here. Extend opens it again. */
+  async close(g, p) {
+    if (!p.sentAt && !p.deliveredAt) return json({ error: "A draft has no clock: Close draft removes it." }, 409);
+    const next: Proof = { ...p, closesAt: new Date().toISOString() };
     await writeProof(g.kv, g.s, next);
     return json({ proof: forDesk(next) });
   },
@@ -326,7 +349,9 @@ export async function putFrame(g: Gated, request: Request) {
       ...(q.get("top") === "1" ? { top: true } : {}),
     };
     const finals = [...(p.finals ?? []).filter((f) => f.id !== id), final];
-    await writeProof(g.kv, g.s, { ...p, finals });
+    // After delivery a new final waits for "Mail new photos"; a replaced one is not news.
+    const fresh = p.deliveredAt && !p.finals?.some((f) => f.id === id) && !p.added?.includes(id);
+    await writeProof(g.kv, g.s, { ...p, finals, ...(fresh ? { added: [...(p.added ?? []), id] } : {}) });
     return json({ ok: true, finals: finals.length, url: deliveryUrl(publicId(p)) });
   }
   const bytes = await request.arrayBuffer();

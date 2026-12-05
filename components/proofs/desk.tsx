@@ -279,6 +279,11 @@ function NewGallery({ done }: { done: (token?: string) => void }) {
 function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => void; onBack?: () => void; gone: () => void }) {
   const [note, setNote] = React.useState<string | null>(null);
   const [preview, setPreview] = React.useState<string | null>(null);
+  // Which mail the preview shows: the proofs, the finals, the stage's mail again, or the new photos.
+  const [mailKind, setMailKind] = React.useState<"proofs" | "finals" | "resend" | "added">("proofs");
+  const [name, setName] = React.useState(p.name);
+  const [mailNote, setMailNote] = React.useState(p.note ?? "");
+  const [extendDays, setExtendDays] = React.useState("7");
   const [email, setEmail] = React.useState(p.email ?? "");
   const [pass, setPass] = React.useState("");
   // The mail's subject, editable before Send. The server falls back to its default when empty.
@@ -332,9 +337,13 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
       setNote(errorText(e));
     }
   };
-  const showPreview = async () => {
+  const showPreview = async (kind: typeof mailKind = "proofs") => {
+    setNote(null);
     try {
-      const o = await proofApi<{ html: string; subject: string }>({ path: `/preview?token=${p.token}` });
+      // Resend shows the stage's own mail: the finals once delivered, else the proofs.
+      const as = kind === "resend" ? (p.deliveredAt ? "finals" : "proofs") : kind;
+      const o = await proofApi<{ html: string; subject: string }>({ path: `/preview?token=${p.token}&kind=${as}` });
+      setMailKind(kind);
       setPreview(o.html);
       setSubject(o.subject);
     } catch (e) {
@@ -383,6 +392,20 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
     return act(body, "PATCH", "Pick sheet saved.").then(() => setCovers(""));
   };
   const send = () => act({ action: "send", subject }, "POST", "Sent.");
+  const sendShown = () =>
+    mailKind === "proofs"
+      ? send()
+      : mailKind === "finals"
+        ? sendFinals()
+        : mailKind === "added"
+          ? act({ action: "added", subject }, "POST", "New photos mailed.")
+          : confirm(`Send the ${p.deliveredAt ? "finals" : "proofs"} email again to ${p.email}? The clock and the link stay the same.`)
+            ? act({ action: "resend", subject }, "POST", "Sent again.")
+            : undefined;
+  const closeNow = () =>
+    confirm(`Close "${p.name}" now? The client sees it closed at once. Extend opens it again.`)
+      ? act({ action: "close" }, "POST", "Closed.")
+      : undefined;
   // The link was sent by hand: no mail, same link, the clock starts.
   const markSent = () =>
     confirm(
@@ -396,7 +419,7 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
     confirm(
       `Send ${p.finals!.length} finals to ${p.email}? The gallery becomes the delivery, open 60 days, and the proof previews are removed.`,
     )
-      ? act({ action: "deliver", subject: finalsSubject }, "POST", "Finals sent.")
+      ? act({ action: "deliver", subject: mailKind === "finals" && preview ? subject : finalsSubject }, "POST", "Finals sent.")
       : undefined;
   // Close: only a draft nobody has been sent, so a client's gallery can never vanish from here. Frames are web previews, never originals.
   const close = async () => {
@@ -495,6 +518,20 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
             ) : null}
             <MetadataListItem label="In Lightroom">{p.pulledAt ? stampPT(p.pulledAt) : "waiting"}</MetadataListItem>
           </MetadataList>
+          <HStack gap={2} vAlign="end">
+            <TextInput label="Gallery name" value={name} onChange={setName} />
+            {name.trim() && name !== p.name ? <Button label="Save" clickAction={() => act({ name }, "PATCH", "Name saved.")} /> : null}
+          </HStack>
+          <HStack gap={2} vAlign="end">
+            <TextInput
+              label="Note in the email"
+              isOptional
+              value={mailNote}
+              onChange={setMailNote}
+              placeholder="One line under the opening, in every mail"
+            />
+            {mailNote !== (p.note ?? "") ? <Button label="Save" clickAction={() => act({ note: mailNote }, "PATCH", "Note saved.")} /> : null}
+          </HStack>
           <HStack gap={2} vAlign="end">
             <TextInput label="Client email" type="email" value={email} onChange={setEmail} placeholder="client@example.com" />
             {email !== (p.email ?? "") ? <Button label="Save" clickAction={() => act({ email }, "PATCH", "Saved.")} /> : null}
@@ -616,7 +653,7 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
               {p.selects.map((id) => (
                 <ListItem
                   key={id}
-                  startContent={<Thumbnail src={frame(p, id)} alt="" label={file(id)} />}
+                  startContent={p.deliveredAt ? undefined : <Thumbnail src={frame(p, id)} alt="" label={file(id)} />}
                   label={file(id)}
                   description={p.notes[id]}
                 />
@@ -639,6 +676,21 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
         </HStack>
       </Card>
 
+      {p.sentAt || p.deliveredAt ? (
+        <HStack gap={2} vAlign="end" wrap="wrap">
+          {/* Narrow: at 390 a full-width input cut both buttons to "Exte…" (QA, 2026-12-04). */}
+          <div style={{ width: 96 }}>
+            <TextInput label="Extend by, days" value={extendDays} onChange={setExtendDays} />
+          </div>
+          <Button
+            label="Extend"
+            isDisabled={!(Number(extendDays) >= 1 && Number(extendDays) <= 90)}
+            clickAction={() => act({ action: "extend", days: Number(extendDays) }, "POST", `${Math.round(Number(extendDays))} more days.`)}
+          />
+          {p.closesAt && Date.parse(p.closesAt) > (clock ?? 0) ? <Button label="Close now" variant="ghost" clickAction={closeNow} /> : null}
+        </HStack>
+      ) : null}
+
       {preview ? (
         <VStack gap={2}>
           <Text type="supporting">To {p.email}</Text>
@@ -649,22 +701,49 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
             sandbox=""
             style={{ height: 560, width: "100%", border: 0, borderRadius: 8, background: "#fff" }}
           />
+          {mailKind !== "proofs" ? (
+            <HStack gap={2}>
+              <Button
+                label={mailKind === "finals" ? `Send finals to ${p.email}` : mailKind === "added" ? "Mail the new photos" : "Send again"}
+                variant="primary"
+                isDisabled={!p.email}
+                clickAction={sendShown}
+              />
+              <Button label="Cancel" variant="ghost" onClick={() => setPreview(null)} />
+            </HStack>
+          ) : null}
         </VStack>
       ) : null}
 
-      {p.finals?.length && !p.deliveredAt ? (
+      {p.deliveredAt && p.added?.length && !preview ? (
+        <Card variant="muted" padding={3} width="100%">
+          <HStack gap={2} vAlign="center">
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <Text type="supporting">
+                {p.added.length} new {p.added.length === 1 ? "photo" : "photos"} since the delivery. The client has not been told.
+              </Text>
+            </div>
+            <Button label="Preview email" size="sm" isDisabled={!p.email} clickAction={() => showPreview("added")} />
+          </HStack>
+        </Card>
+      ) : null}
+
+      {p.finals?.length && !p.deliveredAt && !preview ? (
         <TextInput label="Finals mail subject" value={finalsSubject} onChange={setFinalsSubject} />
       ) : null}
       <HStack gap={2} wrap="wrap">
         {!p.sentAt && !preview ? (
-          <Button label="Preview email" variant="primary" isDisabled={!p.email || !p.frames.length} clickAction={showPreview} />
+          <Button label="Preview email" variant="primary" isDisabled={!p.email || !p.frames.length} clickAction={() => showPreview()} />
         ) : null}
-        {!p.sentAt && preview ? <Button label={`Send to ${p.email}`} variant="primary" clickAction={send} /> : null}
-        {p.finals?.length && !p.deliveredAt ? (
+        {!p.sentAt && preview && mailKind === "proofs" ? <Button label={`Send to ${p.email}`} variant="primary" clickAction={send} /> : null}
+        {p.finals?.length && !p.deliveredAt && !preview ? (
+          <Button label="Preview finals email" isDisabled={!p.email} clickAction={() => showPreview("finals")} />
+        ) : null}
+        {(p.sentAt || p.deliveredAt) && !preview ? (
+          <Button label="Resend email" isDisabled={!p.email} clickAction={() => showPreview("resend")} />
+        ) : null}
+        {p.finals?.length && !p.deliveredAt && !preview ? (
           <Button label={`Send finals to ${p.email ?? "…"}`} variant="primary" isDisabled={!p.email} clickAction={sendFinals} />
-        ) : null}
-        {(p.sentAt && !p.submittedAt) || p.deliveredAt ? (
-          <Button label="Extend 7 days" clickAction={() => act({ action: "extend", days: 7 }, "POST", "Seven more days.")} />
         ) : null}
         {p.submittedAt ? <Button label="Copy file names" onClick={() => copy(p.selects.map(file).join("\n"), "File names")} /> : null}
         {p.submittedAt ? <Button label="Reopen for changes" clickAction={reopen} /> : null}
