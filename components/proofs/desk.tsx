@@ -477,7 +477,7 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
         <VStack gap={3}>
           <MetadataList>
             <MetadataListItem label="Draft">{p.createdAt ? stampPT(p.createdAt) : "waiting"}</MetadataListItem>
-            <MetadataListItem label="Sent">{p.sentAt ? `${stampPT(p.sentAt)} to ${p.email}` : "Not sent"}</MetadataListItem>
+            <MetadataListItem label="Sent">{p.sentAt ? `${stampPT(p.sentAt)}${p.email ? ` to ${p.email}` : ", by hand"}` : "Not sent"}</MetadataListItem>
             <MetadataListItem label="Opened">
               {p.firstViewAt ? `${stampPT(p.firstViewAt)} · ${p.views} ${p.views === 1 ? "view" : "views"}` : "Not opened"}
             </MetadataListItem>
@@ -672,7 +672,7 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
         {p.selects.length ? (
           <Button label="Sync in Lightroom" href={`lightroom://com.juliangigola.export/sync?token=${encodeURIComponent(p.token)}`} />
         ) : null}
-        {!p.sentAt && !p.deliveredAt && (p.frames.length || p.finals?.length) ? (
+        {!p.deliveredAt && (p.finals?.length || (!p.sentAt && p.frames.length)) ? (
           <Button label="Mark as sent" clickAction={markSent} />
         ) : null}
         <Button label="Open gallery" href={p.url} target="_blank" rel="noreferrer" />

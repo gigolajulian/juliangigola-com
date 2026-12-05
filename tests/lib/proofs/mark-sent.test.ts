@@ -54,6 +54,11 @@ describe("marked", () => {
     expect(store.written[0].deliveredAt).toBeUndefined();
   });
 
+  it("delivers finals shared by hand on a proof gallery already emailed", async () => {
+    await mark(proof({ sentAt: "2026-11-20T00:00:00.000Z", finals: [{ id: "f1" }] as never }));
+    expect(store.written[0].deliveredAt).toBeTruthy();
+  });
+
   it("leaves a delivered gallery alone and refuses an empty one", async () => {
     await mark(proof({ finals: [{ id: "f1" }] as never, deliveredAt: "2026-11-01T00:00:00.000Z" }));
     expect(store.written).toHaveLength(0);
