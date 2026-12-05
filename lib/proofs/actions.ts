@@ -39,10 +39,8 @@ export async function dropKeys(r2: ProofBindings["r2"], keys: string[]) {
 const mailClient = async (d: ProofBindings, to: string, m: Parameters<typeof sendClient>[2]) =>
   sendClient(d.env.CLIENT_EMAIL, to, m, await copiesFor(d.kv, d.s, to).catch(() => []));
 
-/** The proof mail with the first four frames (watermarked when it is on); the clock starts. `origin` is the request url. */
-export async function sendProofs(d: ProofBindings, p: Proof, subject: unknown, origin: string): Promise<{ proof: Proof } | Refused> {
-  if (!p.email) return NO_EMAIL;
-  if (!p.frames.length) return { error: "Publish frames from Lightroom first.", status: 400 };
+/** The first four frames for the proof mail, watermarked when it is on; null when one cannot be drawn. */
+async function stripOf(d: ProofBindings, p: Proof, origin: string) {
   const strip = await Promise.all(
     p.frames.slice(0, 4).map(async (f) => {
       const o = await servedFrame(d.env, p, f.id, origin);
@@ -51,7 +49,17 @@ export async function sendProofs(d: ProofBindings, p: Proof, subject: unknown, o
   )
     .then((all) => all.filter((x) => x !== null))
     .catch(logged("proof strip", p.token));
-  if (!strip) return { error: "The watermark could not be drawn. Try again.", status: 502 };
+  return strip ?? null;
+}
+
+const NO_STRIP: Refused = { error: "The watermark could not be drawn. Try again.", status: 502 };
+
+/** The proof mail with the first four frames (watermarked when it is on); the clock starts. `origin` is the request url. */
+export async function sendProofs(d: ProofBindings, p: Proof, subject: unknown, origin: string): Promise<{ proof: Proof } | Refused> {
+  if (!p.email) return NO_EMAIL;
+  if (!p.frames.length) return { error: "Publish frames from Lightroom first.", status: 400 };
+  const strip = await stripOf(d, p, origin);
+  if (!strip) return NO_STRIP;
   const now = Date.now();
   const sentAt = new Date(now).toISOString();
   const sent: Proof = { ...p, sentAt, closesAt: closesAt(p.days, now) };
@@ -86,6 +94,39 @@ export async function deliverFinals(d: ProofBindings, p: Proof, subject: unknown
     p.frames.flatMap((f) => frameKeys(p.token, f.id)),
   );
   return { proof: sent, url: deliveryUrl(link) };
+}
+
+/** The stage's mail again, to the address on the gallery now (a changed email, a lost mail). Clock, link and stamps stay. */
+export async function resendMail(d: ProofBindings, p: Proof, subject: unknown, origin: string): Promise<{ proof: Proof } | Refused> {
+  if (!p.email) return NO_EMAIL;
+  if (!p.sentAt && !p.deliveredAt) return { error: "Nothing was sent yet: use Send.", status: 409 };
+  let m;
+  if (p.deliveredAt) m = deliveryMail(p);
+  else {
+    const strip = await stripOf(d, p, origin);
+    if (!strip) return NO_STRIP;
+    m = proofMail(p, strip);
+  }
+  m = { ...m, subject: subjectOr(subject, m.subject) };
+  if (!(await mailClient(d, p.email, m))) return NOT_SENT;
+  await recordLead(d.env, p.email, {
+    event: { at: new Date().toISOString(), kind: "mail", note: m.subject, mail: { to: "client", kind: p.deliveredAt ? "finals" : "proofs" } },
+  });
+  return { proof: p };
+}
+
+/** "New photos added": finals Lightroom put on a delivered gallery, mailed once; the list clears. */
+export async function mailAdded(d: ProofBindings, p: Proof, subject: unknown): Promise<{ proof: Proof } | Refused> {
+  if (!p.email) return NO_EMAIL;
+  const n = p.added?.filter((id) => p.finals?.some((f) => f.id === id)).length ?? 0;
+  if (!p.deliveredAt || !n) return { error: "No new photos since the delivery.", status: 409 };
+  const mail = deliveryMail(p, n);
+  const m = { ...mail, subject: subjectOr(subject, mail.subject) };
+  if (!(await mailClient(d, p.email, m))) return NOT_SENT;
+  const next: Proof = { ...p, added: undefined };
+  await writeProof(d.kv, d.s, next);
+  await recordLead(d.env, p.email, { event: { at: new Date().toISOString(), kind: "mail", note: m.subject, mail: { to: "client", kind: "finals" } } });
+  return { proof: next };
 }
 
 /** The one reminder for the gallery's stage (`remindState`), stamped before the mail so a retry never sends a second. */

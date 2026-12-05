@@ -101,6 +101,8 @@ export type Proof = {
   viewers?: Record<string, Viewer>;
   /** The finished photos: the proof gallery becomes the delivery. Uploaded before Send finals; the client sees them after. */
   finals?: Final[];
+  /** Finals Lightroom added after Send finals, by id, until "Mail new photos" tells the client. */
+  added?: string[];
   /** When Send finals went out: the gallery is a delivery from here, at /delivery/<id>, and `closesAt` counts from it. */
   deliveredAt?: string;
   /** The client's first download, one file or the zip: the lead moves to Delivered. Julian's own and test addresses do not count. */

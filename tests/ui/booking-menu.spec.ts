@@ -15,9 +15,14 @@ for (const r of RATIOS) {
     const rows = sec.locator(".mt-br");
     // Portraits, Headshots, Graduation, Studio digitals.
     await expect(rows).toHaveCount(4);
-    // the anchor lands on the block: its top is on screen, under the header at most
-    await expect.poll(() => sec.evaluate((e) => Math.round(e.getBoundingClientRect().top))).toBeLessThan(80);
-    expect(await sec.evaluate((e) => Math.round(e.getBoundingClientRect().top))).toBeGreaterThan(-2);
+    // the anchor lands on the block: its top is on screen, under the header at most.
+    // Both bounds in one poll: the browser's own jump can land far past the block (top -1239 at wide)
+    // before the screens take their heights and the home lands again (home.tsx, 300ms later), and a poll on "under 80" alone passed on that first jump.
+    await expect
+      .poll(() => sec.evaluate((e) => Math.round(e.getBoundingClientRect().top)).then((top) => top > -2 && top < 80), {
+        message: "the block's top lands between -2 and 80",
+      })
+      .toBe(true);
     const portraits = rows.filter({ hasText: /Portraits/i }).first();
     // a finger picks a row first, then books it: Portraits is the row already picked, so one tap books
     await (r.touch ? portraits.tap() : portraits.click());

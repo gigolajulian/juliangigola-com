@@ -1,7 +1,7 @@
 import { lockOp } from "@/lib/booking/engine";
 import { gcal } from "@/lib/google";
 import { statusOf } from "@/lib/http";
-import { sealer } from "@/lib/seal";
+import { sealerFor } from "@/lib/seal";
 import { type Change } from "../leads";
 import { canonLeads, findLead, recordLead, type LeadStore } from "../lead-store";
 
@@ -104,7 +104,7 @@ async function noteTracked(env: SyncEnv, m: Msg) {
 /** Reads what is new in hello@'s mailbox and folds it into leads. Returns how many lead events it handed over (a repeat folds in as a no-op). */
 export async function syncGmail(env: SyncEnv): Promise<number> {
   const kv = env.INBOX;
-  const s = await sealer(env.LEADS_KEY);
+  const s = await sealerFor(env);
   if (!kv || !s) return 0;
   await canonLeads(kv, s);
   const restart = async () => {

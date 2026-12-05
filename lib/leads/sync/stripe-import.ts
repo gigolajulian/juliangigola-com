@@ -12,7 +12,7 @@ import { stripe } from "@/lib/stripe";
 import { isDeposit } from "@/lib/leads/deposit-terms";
 import { readLead, recordLead, type LeadStore } from "../lead-store";
 import { readLog } from "../activity-log";
-import { sealer } from "@/lib/seal";
+import { sealerFor } from "@/lib/seal";
 import type { Change } from "../leads";
 
 type Intent = {
@@ -53,7 +53,7 @@ export type StripeCount = { dry: boolean; payments: number; refunds: number; alr
 
 /** Dry, it only counts what would be added. `payments` and `refunds` are the new ones; `already` were on the log. */
 export async function importStripe(env: LeadStore, key: string, dry: boolean): Promise<StripeCount> {
-  const seal = await sealer(env.LEADS_KEY);
+  const seal = await sealerFor(env);
   if (!env.INBOX || !seal) throw new Error("Leads need LEADS_KEY on the Worker.");
   const intents = (await all<Intent>(key, "/payment_intents?expand[]=data.latest_charge")).filter((pi) => pi.status === "succeeded");
   const refunds = (await all<Refund>(key, "/refunds")).filter((r) => r.status === "succeeded" && r.payment_intent);
@@ -131,7 +131,7 @@ export async function importStripe(env: LeadStore, key: string, dry: boolean): P
     people.add(id);
     count[c.event.kind === "payment" ? "payments" : "refunds"]++;
     // No VAPID_KEY: an import never pings his devices.
-    if (!dry) await recordLead({ INBOX: env.INBOX, LEADS_KEY: env.LEADS_KEY }, email, c);
+    if (!dry) await recordLead({ INBOX: env.INBOX, LEADS_KEY: env.LEADS_KEY, LEADS_KEY_OLD: env.LEADS_KEY_OLD, LEADS_ID_KEY: env.LEADS_ID_KEY }, email, c);
   }
   count.people = people.size;
   return count;
