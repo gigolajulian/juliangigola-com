@@ -89,7 +89,9 @@ html[data-ds] .v3 .ds-cr {
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 7.5px 18px; /* 1lh + 7.5px puts the rows 24px apart, so each link's 24px target owns its row (WCAG 2.5.8, audit) */
+  --cr-gap: 7.5px; /* 1lh + 7.5px puts the rows 24px apart, so each link's 24px target owns its row (WCAG 2.5.8, audit) */
+  --cr-hit: 24px;
+  gap: var(--cr-gap) 18px;
   margin: 22px 0 0;
   font: 400 var(--ds-t-label) / 1.5 var(--mono);
   letter-spacing: 0.1em;
@@ -126,8 +128,19 @@ html[data-ds] .v3 .ds-cr a {
 /* A 24px tall target around the 1lh line, the type where it was: the padding is taken back by the margin. */
 html[data-ds] .v3 .ds-cr dd > a {
   display: inline-block;
-  padding-block: calc((24px - 1lh) / 2);
-  margin-block: calc((1lh - 24px) / 2);
+  padding-block: calc((var(--cr-hit) - 1lh) / 2);
+  margin-block: calc((1lh - var(--cr-hit)) / 2);
+}
+/* Under a thumb, 44px targets with the rows 44px apart, so each still owns its row (Julian, 2026-12-05: "fix"). The type
+   keeps its size and its place in the row; the list grows 20px a row. A mouse keeps the 24px rows. */
+@media (max-width: 40rem), (pointer: coarse) {
+  html[data-ds] .v3 .ds-cr {
+    --cr-gap: calc(44px - 1lh);
+    --cr-hit: 44px;
+  }
+  html[data-ds] .v3 .ds-cr a::after {
+    inset: 0;
+  }
 }
 html[data-ds] .v3 .ds-cr :is(.cr-av, .cr-h) {
   display: none;
@@ -172,14 +185,14 @@ html[data-ds] .v3 .ds-cr-f {
 }
 /* closed, the fold's empty row takes no gap either: the row after it moves up by one */
 html[data-ds] .v3 .ds-cr:not(.op) .ds-cr-f + dl > * {
-  margin-top: -7.5px;
+  margin-top: calc(-1 * var(--cr-gap));
 }
 html[data-ds] .v3 .ds-cr-f > dl {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: subgrid;
   align-items: center;
-  row-gap: 7.5px;
+  row-gap: var(--cr-gap);
   margin: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
