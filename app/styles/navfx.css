@@ -3,7 +3,7 @@
    One ground for the bar on every screen and for the phone menu: the page colour at 47%, a 24px blur with the
    colour under it lifted, a hairline. It is off at the top of a page and while the home hero shows
    (`data-navtop`, set by components/site/nav-ink.ts, which also picks white or black for each word). */
-:root[data-navfx]{--nav-veil:47%;--nav-teal:oklch(.51 .09 195)}
+:root[data-navfx]{--nav-veil:47%}
 /* Light page: the line under the bar is barely there. Dark keeps --line. */
 :root[data-navfx][data-theme="light"]{--nav-line:color-mix(in srgb,var(--line) 30%,transparent)}
 
@@ -26,16 +26,18 @@
 @keyframes navfx-out{to{background-color:transparent;-webkit-backdrop-filter:blur(0) saturate(1);backdrop-filter:blur(0) saturate(1);border-bottom-color:transparent}}
 
 /* Words: white or black from what is under them (--nav-ink is set per word by nav-ink.ts). The current page is the
-   same ink with a teal hairline under it (below). Hover is 2 shades (10%) toward the other ink. */
+   same ink at full, the others dimmed (below). Hover is 2 shades (10%) toward the other ink. */
 :root[data-navfx] .v3 .site-hdr :is(.site-wm,.links a,.tbtn,.menu-btn){color:var(--nav-ink,var(--ink));transition:color .35s ease}
 :root[data-navfx] .v3 .site-hdr .links a{--nav-off:var(--bg)}
 :root[data-navfx] .v3 .site-hdr .links a[data-ink="w"]{--nav-off:#000}
 :root[data-navfx] .v3 .site-hdr .links a[data-ink="b"]{--nav-off:#fff}
 :root[data-navfx] .v3 .site-hdr .links a:hover{color:color-mix(in srgb,var(--nav-ink,var(--ink)) 90%,var(--nav-off))}
-/* The current page keeps the full ink and takes the one accent as a hairline under it: the 20% mix toward the other ink
-   costs it contrast over a photo (under 3:1 under the frost in dark). The accent marks
-   state only (DESIGN.md). */
-:root[data-navfx] .v3 .site-hdr .links a[aria-current="page"]{color:var(--nav-ink,var(--ink));text-decoration:underline 1px var(--nav-teal);text-underline-offset:6px}
+/* The current page: full ink, no line, the other links dimmed to 60% (Julian, 2026-12-05, option A: "a"). 60%, not 55%:
+   55% gave 3.95:1 in the light phone menu, 60% keeps 4.6:1 or more on the page colour at 390, 820 and 1440.
+   Hover and keyboard focus lift a dimmed link to full. Only when a link is current, so a page with none stays full. */
+:root[data-navfx] .v3 :is(.site-hdr .links,.pmenu.drawer)>a{transition:opacity .2s ease,color .35s ease}
+:root[data-navfx] .v3 :is(.site-hdr .links,.pmenu.drawer):has(>a[aria-current="page"])>a:not([aria-current="page"],:hover,:focus-visible){opacity:.6}
+:root[data-navfx] .v3 .site-hdr .links a[aria-current="page"]{color:var(--nav-ink,var(--ink))}
 :root[data-navfx] .v3 .site-hdr.menu-on :is(.site-wm,.links a,.tbtn,.menu-btn){color:var(--ink)}
 /* The v4 home: no wordmark in the bar while the hero's big name shows (`data-navnamegone`, nav-ink.ts). It fades in as the name goes. */
 :root[data-navfx] .v3 .site-hdr .site-wm{transition:color .2s ease,opacity .3s ease}
@@ -50,7 +52,7 @@
   /* Phone menu: the same ground; the dim behind it takes the page colour so a light menu is not on a black dim. */
   :root[data-navfx] .v3 .pmenu.drawer{background:color-mix(in srgb,var(--bg) var(--nav-veil),transparent);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8)}
   :root[data-navfx] .v3 .pdim{background:color-mix(in srgb,var(--bg) 45%,transparent)}
-  :root[data-navfx] .v3 .pmenu.drawer a[aria-current="page"]{color:var(--nav-teal)}
+  :root[data-navfx] .v3 .pmenu.drawer a[aria-current="page"]{color:var(--ink)}
   :root[data-navfx] .v3 .pmenu-foot .lbl{color:var(--ink)}
   /* Menu open: the name rides onto the menu with it and lines up with the links (the drawer's left edge plus its gutter). */
   :root[data-navfx] .v3 .site-hdr .site-wm{transition:color .2s ease,opacity .3s ease,translate .4s cubic-bezier(.16,1,.3,1)}
