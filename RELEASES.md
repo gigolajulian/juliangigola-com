@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.504
+
+No visible change on the site: the design notes gain a table of the design token names.
+
 ## v3.0.503
 
 On a phone, the invoices table on the leads desk keeps number, client, amount left and state, and wraps instead of cutting.
