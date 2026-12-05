@@ -40,38 +40,83 @@ export type Sealer = {
   /** The id, then the one from before Gmail dots were ignored when it differs:
       `gone:` tombstones carry no address, so they keep the old id. */
   ids(email: string): Promise<string[]>;
-  /** "<iv>.<ciphertext>", base64. A fresh IV every time. */
+  /** "<iv>.<ciphertext>", base64. A fresh IV every time, always under the current key. */
   seal(value: unknown): Promise<string>;
+  /** Opens under the current key, then under the previous one while a rotation is under way (LEADS_KEY_OLD). */
   open<T>(sealed: string): Promise<T>;
+  /** For the re-seal walk: the same value sealed again under the current key when only the previous key opens it,
+      null when the current key already does. Throws when neither opens it. */
+  reseal(sealed: string): Promise<string | null>;
 };
 
 /** Just the box: what a store of sealed records needs from a Sealer. */
 export type Seal = Pick<Sealer, "seal" | "open">;
 
+/**
+ * The Worker secrets the box is made from. Rotating LEADS_KEY, in order:
+ *   1. LEADS_ID_KEY unset: set it to the current LEADS_KEY, and keep it for good. KV keys are HMACs of addresses (`lead:<id>`, `log:<id>`,
+ *      `gone:<id>`, ...), and a `gone:` tombstone has no address to work its id out again, so the ids stay put.
+ *   2. LEADS_KEY_OLD = the old LEADS_KEY, LEADS_KEY = 32 new random bytes. Everything opens under either; new writes
+ *      seal under the new one.
+ *   3. POST /api/leads/reseal until it answers done: every row that opens only under the old key is sealed again.
+ *   4. Delete LEADS_KEY_OLD. The old key then opens nothing stored.
+ * What the old key still does after that: tell whether a guessed address is a lead, given a KV key listing.
+ * Gallery cookies are HMACs under LEADS_KEY (proof-store.ts passValue), so viewers type the password again.
+ */
+export type SealKeys = { LEADS_KEY?: string; LEADS_KEY_OLD?: string; LEADS_ID_KEY?: string };
+
 const cache = new Map<string, Promise<Sealer>>();
 
-/** The sealer for a secret, or null when LEADS_KEY is unset or not 32 bytes. */
-export function sealer(secret: string | undefined): Promise<Sealer> | null {
-  if (!secret) return null;
-  let raw: Uint8Array;
+/** 32 bytes from a base64 secret, or null when it is not that. */
+function bytesOf(secret: string): Uint8Array | null {
   try {
-    raw = unb64(secret.trim());
+    const raw = unb64(secret.trim());
+    return raw.length === 32 ? raw : null;
   } catch {
     return null;
   }
-  if (raw.length !== 32) return null;
-  if (!cache.has(secret)) cache.set(secret, make(raw));
-  return cache.get(secret)!;
 }
 
-async function make(raw: Uint8Array): Promise<Sealer> {
-  const derive = async (label: string) =>
-    new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([...enc.encode(label), ...raw])));
-  const aes = await crypto.subtle.importKey("raw", await derive("jg-leads:seal"), "AES-GCM", false, ["encrypt", "decrypt"]);
-  const mac = await crypto.subtle.importKey("raw", await derive("jg-leads:id"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+/** The sealer for a secret, or null when LEADS_KEY is unset or not 32 bytes, or when a given id key is malformed
+    (the wrong ids would file every lead as a new person). A malformed previous key is left out, and said so. */
+export function sealer(secret: string | undefined, more: { previous?: string; idKey?: string } = {}): Promise<Sealer> | null {
+  if (!secret) return null;
+  const raw = bytesOf(secret);
+  if (!raw) return null;
+  const idRaw = more.idKey ? bytesOf(more.idKey) : raw;
+  if (!idRaw) return null;
+  let old = more.previous ? bytesOf(more.previous) : null;
+  if (more.previous && !old) console.error("seal", "LEADS_KEY_OLD malformed, left out");
+  if (old && old.every((b, i) => b === raw[i])) old = null;
+  const name = [secret, more.idKey ?? "", old ? more.previous : ""].join("|");
+  if (!cache.has(name)) cache.set(name, make(raw, idRaw, old));
+  return cache.get(name)!;
+}
+
+/** The sealer for the Worker's own secrets. */
+export const sealerFor = (env: SealKeys) => sealer(env.LEADS_KEY, { previous: env.LEADS_KEY_OLD, idKey: env.LEADS_ID_KEY });
+
+const derive = async (label: string, raw: Uint8Array) =>
+  new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([...enc.encode(label), ...raw])));
+const aesOf = async (raw: Uint8Array) =>
+  crypto.subtle.importKey("raw", await derive("jg-leads:seal", raw), "AES-GCM", false, ["encrypt", "decrypt"]);
+
+async function make(raw: Uint8Array, idRaw: Uint8Array, oldRaw: Uint8Array | null): Promise<Sealer> {
+  const aes = await aesOf(raw);
+  const oldAes = oldRaw ? await aesOf(oldRaw) : null;
+  const mac = await crypto.subtle.importKey("raw", await derive("jg-leads:id", idRaw), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const hmac = async (text: string) => {
     const sig = new Uint8Array(await crypto.subtle.sign("HMAC", mac, enc.encode(text)));
     return [...sig.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  };
+  const decrypt = async (key: CryptoKey, sealed: string) => {
+    const [iv, ct] = sealed.split(".");
+    return dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(iv) }, key, unb64(ct)));
+  };
+  const seal = async (text: string) => {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, enc.encode(text)));
+    return `${b64(iv)}.${b64(ct)}`;
   };
   return {
     id: (email) => hmac(canonical(email)),
@@ -79,14 +124,23 @@ async function make(raw: Uint8Array): Promise<Sealer> {
       const [now, before] = await Promise.all([hmac(canonical(email)), hmac(email.trim().toLowerCase())]);
       return now === before ? [now] : [now, before];
     },
-    async seal(value) {
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, enc.encode(JSON.stringify(value))));
-      return `${b64(iv)}.${b64(ct)}`;
-    },
+    seal: (value) => seal(JSON.stringify(value)),
     async open<T>(sealed: string) {
-      const [iv, ct] = sealed.split(".");
-      return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(iv) }, aes, unb64(ct)))) as T;
+      try {
+        return JSON.parse(await decrypt(aes, sealed)) as T;
+      } catch (e) {
+        if (!oldAes) throw e;
+        return JSON.parse(await decrypt(oldAes, sealed)) as T;
+      }
+    },
+    async reseal(sealed) {
+      try {
+        await decrypt(aes, sealed);
+        return null;
+      } catch (e) {
+        if (!oldAes) throw e;
+        return seal(await decrypt(oldAes, sealed));
+      }
     },
   };
 }

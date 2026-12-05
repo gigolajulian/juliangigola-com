@@ -1,7 +1,7 @@
 /* Reading, writing and pushing leads (KV, LEADS_KEY, web push). Server only: the
  * desk's components import the pure model from `lib/leads/leads.ts`. */
 import { canonical } from "@/lib/seal";
-import { sealer, type Sealer } from "@/lib/seal";
+import { sealerFor, type Sealer, type SealKeys } from "@/lib/seal";
 import { notify, pushFor } from "./lead-push";
 import { appendLog, forgetLog, newEvents } from "./activity-log";
 import {
@@ -26,7 +26,7 @@ import { later } from "@/lib/later";
 import { alertLater } from "@/lib/email/error-alert";
 
 /** Where leads live: the INBOX namespace, sealed with LEADS_KEY. */
-export type LeadStore = { INBOX?: KV; LEADS_KEY?: string; VAPID_KEY?: string };
+export type LeadStore = SealKeys & { INBOX?: KV; VAPID_KEY?: string };
 
 /** One lead, opened. Null when it is not there; throws when it cannot be opened (a rotated LEADS_KEY). */
 export async function readLead(kv: KV, s: Sealer, id: string): Promise<Lead | null> {
@@ -171,7 +171,7 @@ export async function findLead(kv: KV, s: Sealer, email: string): Promise<{ id: 
 
 /** Whether an address is on a lead already, as its own record or as a person on one. False when leads can't be read. */
 export async function onLead(env: LeadStore, email: string): Promise<boolean> {
-  const seal = sealer(env.LEADS_KEY);
+  const seal = sealerFor(env);
   if (!env.INBOX || !seal || !email.includes("@")) return false;
   try {
     return !!(await findLead(env.INBOX, await seal, email)).lead;
@@ -223,7 +223,7 @@ export type Recorded = { status: "written"; lead: Lead } | { status: "same" | "s
 export const LEAD_RETRY_MS = 1100;
 
 export async function recordLead(env: LeadStore, email: string, change: Change | Change[]): Promise<Recorded> {
-  const seal = sealer(env.LEADS_KEY);
+  const seal = sealerFor(env);
   if (!env.INBOX || !email.includes("@")) return { status: "skipped" };
   if (!seal) {
     console.error("lead", "LEADS_KEY unset or malformed, not recorded");
