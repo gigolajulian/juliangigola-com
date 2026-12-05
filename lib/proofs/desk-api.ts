@@ -23,6 +23,7 @@ import {
   closesAt,
   cleanSettings,
   DEFAULTS,
+  DELIVERY_DAYS,
   finalKeys,
   frameKey,
   frameKeys,
@@ -193,6 +194,18 @@ const ACTIONS: Record<string, (g: Gated, p: Proof, b: Record<string, unknown>, r
   },
   async remind(g, p) {
     return answer(await sendReminder(g, p));
+  },
+  /** The link went out by hand: stamp it sent (delivered, when it holds finals) with no mail and the same link, so the clock and reminders run. */
+  async marked(g, p) {
+    if (p.deliveredAt || (p.sentAt && !p.finals?.length)) return json({ proof: forDesk(p) });
+    if (!p.finals?.length && !p.frames.length) return json({ error: "Publish frames or finals from Lightroom first." }, 400);
+    const now = Date.now();
+    const at = new Date(now).toISOString();
+    const next: Proof = p.finals?.length
+      ? { ...p, deliveredAt: at, closesAt: closesAt(DELIVERY_DAYS, now) }
+      : { ...p, sentAt: at, closesAt: closesAt(p.days, now) };
+    await writeProof(g.kv, g.s, next);
+    return json({ proof: forDesk(next) });
   },
   async relink(g, p) {
     return answer(await relinkProof(g, p));

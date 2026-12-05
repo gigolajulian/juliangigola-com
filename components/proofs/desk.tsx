@@ -383,6 +383,15 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
     return act(body, "PATCH", "Pick sheet saved.").then(() => setCovers(""));
   };
   const send = () => act({ action: "send", subject }, "POST", "Sent.");
+  // The link was sent by hand: no mail, same link, the clock starts.
+  const markSent = () =>
+    confirm(
+      p.finals?.length
+        ? `Mark "${p.name}" as delivered? Nothing is mailed and the link stays the same. It closes in 60 days.`
+        : `Mark "${p.name}" as sent? Nothing is mailed and the link stays the same. It closes in ${p.days} days.`,
+    )
+      ? act({ action: "marked" }, "POST", p.finals?.length ? "Marked delivered." : "Marked sent.")
+      : undefined;
   const sendFinals = () =>
     confirm(
       `Send ${p.finals!.length} finals to ${p.email}? The gallery becomes the delivery, open 60 days, and the proof previews are removed.`,
@@ -663,8 +672,11 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
         {p.selects.length ? (
           <Button label="Sync in Lightroom" href={`lightroom://com.juliangigola.export/sync?token=${encodeURIComponent(p.token)}`} />
         ) : null}
+        {!p.sentAt && !p.deliveredAt && (p.frames.length || p.finals?.length) ? (
+          <Button label="Mark as sent" clickAction={markSent} />
+        ) : null}
         <Button label="Open gallery" href={p.url} target="_blank" rel="noreferrer" />
-        {!p.sentAt ? <Button label="Close draft" variant="destructive" clickAction={close} /> : null}
+        {!p.sentAt && !p.deliveredAt ? <Button label="Close draft" variant="destructive" clickAction={close} /> : null}
       </HStack>
       {note ? (
         <Text type="supporting" role="status">
