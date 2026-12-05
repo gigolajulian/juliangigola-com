@@ -330,7 +330,7 @@ Checks:
 - Text holds 4.5:1 over photos in both themes, header words included (large display text 3:1). The header reports each word's worst contrast in data-cr.
 - At 200% zoom on a phone (300px wide) nothing is cut off, hidden or scrolls sideways.
 - With scroll observers off, every block is visible.
-- Kept exception (accepted by Julian 2026-12-05, don't re-flag): the small discipline label on /portfolio grid covers reads under 4.5:1 on the light covers (56 of 136 on 2026-12-05, 1.4:1 at the lowest, 1440), since the titles moved from a gradient ground to a soft shadow. The titles must still pass 3:1 (lowest 3.0, ZOE).
+- Kept exception (accepted by Julian 2026-12-05, don't re-flag): the small discipline label on /portfolio grid covers reads under 4.5:1 on light covers, since the titles moved from a gradient ground to a shadow (pick 4: a strong shadow pushed down-left, label in Plex Mono 500). Measured at 1440 on 2026-12-05: 24 of 136 labels under 4.5:1. The white covers sit around 3.6 to 4.1:1 (AZURE BLOOM 3.8, UKIYOSUNKNOWN 4.1), and the lowest is 1.7:1 (ZOE). The titles must still pass 3:1 (lowest 3.9, ZOE).
 - Both themes and reduced motion pass before a surface is done.
 - Every component that appears has a defined enter from the motion tokens; no pop-in, no flash, no layout jump, on cold load too.
 Design system (approved by Julian 2026-11-28; live as the default for everyone, lib/flags/ds.ts and app/styles/ds.css). Rollback: `?ds=0` puts one tab back on the old look; `NEXT_PUBLIC_DS=0` in `.env.production` plus a deploy puts everyone back. Standing rules:

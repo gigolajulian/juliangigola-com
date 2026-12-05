@@ -295,10 +295,11 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 /* A name fits about two lines of its cover (width x 2.6 / letters) and its longest word fits one
    line (width x 1.4 / letters, a 900 cap is about .7em wide), never above the base size. */
 .v3 :is(.wt .ph,.sc>a){container-type:inline-size}
-/* Grid titles: no ground under the type, a soft wide shadow round the title and its label instead (Julian, 2026-12-05,
-   pick D1: "spread 64 but a bit softer"; it replaced the 11-09 gradient). Titles hold 3:1 on the whitest covers
-   (AZURE BLOOM 3.75, UKIYOSUNKNOWN 3.85); the small label dips under 4.5 there, accepted (DESIGN.md). */
-.v3 .wt-n{gap:6px;padding:76px 14px 12px;background:none;text-shadow:0 0 3px rgb(var(--scrim) / .77),0 0 12px rgb(var(--scrim) / .68),0 0 32px rgb(var(--scrim) / .6),0 0 64px rgb(var(--scrim) / .47)}.v3 .wt-n b{font-size:min(clamp(1.25rem,calc(1.6*var(--v3u)),1.75rem),calc((100cqi - 28px) * 2.6 / var(--n)),calc((100cqi - 28px) * 1.4 / var(--w)))}
+/* Grid titles: no ground under the type, a shadow round the title and its label instead, pushed down and to the left
+   where the label sits, and the label one weight up (Julian, 2026-12-05, pick 4 after "add a spread more towards the
+   bottom and left"; it replaced the 11-09 gradient). Titles hold 3:1 on every cover (lowest 3.9, ZOE); the small label
+   dips under 4.5 on the white ones, accepted (DESIGN.md). */
+.v3 .wt-n{gap:6px;padding:76px 14px 12px;background:none;text-shadow:0 0 3px rgb(var(--scrim) / .8),-3px 6px 12px rgb(var(--scrim) / .76),-12px 18px 32px rgb(var(--scrim) / .7),-24px 36px 64px rgb(var(--scrim) / .6),-8px 10px 20px rgb(var(--scrim) / .5)}.v3 .wt-n .lbl{font-weight:500}.v3 .wt-n b{font-size:min(clamp(1.25rem,calc(1.6*var(--v3u)),1.75rem),calc((100cqi - 28px) * 2.6 / var(--n)),calc((100cqi - 28px) * 1.4 / var(--w)))}
 .v3 .sc-n{gap:10px;padding:64px 24px 22px}.v3 .sc-n b{font-size:min(clamp(2.5rem,calc(4.6*var(--v3u)),5rem),calc((100cqi - 48px) * 2.6 / var(--n)),calc((100cqi - 48px) * 1.4 / var(--w)))}
 /* Covers leaving on a chip or view change (work.tsx): put back where they stood, still, while the layer fades. */
 .v3 .wghost{position:absolute!important;left:0;top:0;width:0!important;height:0!important;display:block!important;margin:0!important;padding:0!important;overflow:visible!important;pointer-events:none}
