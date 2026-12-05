@@ -14,7 +14,7 @@ describe("ProofsDesk", () => {
     render(<ProofsDesk />);
     expect(await screen.findByRole("heading", { name: "Nothing waiting on clients" })).toBeTruthy();
     expect(screen.getByText(/No galleries yet/)).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledWith("/api/proof/list", expect.anything());
+    expect(fetchMock).toHaveBeenCalledWith("/api/proof/list?all=1", expect.anything());
   });
 
   it("asks for a key when not signed in", async () => {
