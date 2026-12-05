@@ -1,0 +1,27 @@
+import { sealedGate } from "@/lib/admin/gate";
+import { bodyOf, json, NO_STORE, SMALL_BODY } from "@/lib/http";
+import { exportFileName, isEmpty, subjectExport } from "@/lib/leads/subject-export";
+
+/* POST `{ email }` everything the site's own records hold about one address, as a JSON download, for a privacy
+   request ("send me a copy of my data", PRIV-3). Read only. Behind the /admin gate. `lib/leads/subject-export.ts`.
+   A POST body, never a query: request URLs land in Workers Logs (observability is on), and the address must not. */
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  const g = await sealedGate(request);
+  if (g.error) return g.error;
+  const raw = (await bodyOf(request, SMALL_BODY))?.email;
+  const email = typeof raw === "string" ? raw.trim() : "";
+  if (!email || email.length > 200) return json({ error: "Which address?" }, 400);
+  const now = new Date();
+  const found = await subjectExport(g.kv, g.s, email, now);
+  if (isEmpty(found) && !found.unreadable.length) return json({ error: "Nothing on record for that address." }, 404);
+  return new Response(JSON.stringify(found, null, 2), {
+    headers: {
+      ...NO_STORE,
+      "content-type": "application/json; charset=utf-8",
+      "content-disposition": `attachment; filename="${exportFileName(now)}"`,
+    },
+  });
+}
