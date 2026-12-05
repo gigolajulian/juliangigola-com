@@ -1172,7 +1172,8 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 .v3 .mo-cap{left:var(--g);bottom:32px;display:flex;flex-direction:column;gap:14px;max-width:min(70vw,1000px);pointer-events:none;animation:mo-in .5s cubic-bezier(.2,.7,.2,1)}
 .v3 .mo-cap .lbl{color:rgb(var(--on-photo) / .9)}
 .v3 .mo-cap h2{margin:0;font:900 clamp(3rem,calc(8*var(--v3u)),7rem)/.86 var(--display);letter-spacing:-.05em;text-wrap:balance}
-.v3 .mo-index{top:24px;right:var(--gr);list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0;text-align:right}
+/* 13px, not the 11px label size (Julian, 2026-12-04: "make it slightly larger so its visible" over bright footage). */
+.v3 .mo-index{top:24px;right:var(--gr);list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0;text-align:right;font-size:13px}
 .v3 .mo-index button{all:unset;cursor:pointer;color:rgb(var(--on-photo) / .8);display:inline-block;line-height:24px;min-height:24px;text-shadow:0 0 2px rgb(var(--scrim) / .6),0 0 10px rgb(var(--scrim) / .55)}
 .v3 .mo-index button span{margin-right:12px}
 .v3 .mo-index button[aria-current]{color:rgb(var(--on-photo))}.v3 .mo-index button[aria-current] span{color:var(--accent)}
