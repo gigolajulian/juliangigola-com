@@ -24,6 +24,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Switch } from "@astryxdesign/core/Switch";
 import { Card } from "@astryxdesign/core/Card";
 import { Thumbnail } from "@astryxdesign/core/Thumbnail";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Slider } from "@astryxdesign/core/Slider";
@@ -35,7 +36,7 @@ import { Timeline } from "@/components/proofs/timeline";
 import { useClock } from "@/components/proofs/use-clock";
 import { authed, loadErrorText, LOCKED, stampPT } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
-import { extraFrames, publicId, remindState, type CardCrop } from "@/lib/proofs/proof-model";
+import { ARCHIVE_DAYS, extraFrames, publicId, purgeAt, remindState, type CardCrop } from "@/lib/proofs/proof-model";
 import { DAY_MS } from "@/lib/time-zone";
 import { qflag } from "@/lib/flags/query";
 
@@ -75,7 +76,36 @@ function DeskImg({ url }: { url: string }) {
     <div style={{ aspectRatio: "3 / 4", borderRadius: 4, background: "var(--color-background-muted, #222)" }} />
   );
 }
-const first = (p: ProofRow) => (p.deliveredAt ? p.finals?.[0] : p.frames[0]);
+/** The gallery's cover: the link-preview frame (first frame unless one is picked), the first final once delivered. None once its files are off R2. */
+const first = (p: ProofRow) =>
+  p.purgedAt ? undefined : p.deliveredAt ? p.finals?.[0] : (p.frames.find((f) => f.id === p.card?.id) ?? p.frames[0]);
+const dayPT = (t: number | string) =>
+  new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" });
+/** An archived row's line: when, and when its photos come (or came) off the server. */
+const archivedLine = (p: ProofRow) =>
+  `Archived ${dayPT(p.archivedAt!)} · ${p.purgedAt ? `photos removed ${dayPT(p.purgedAt)} · record kept` : `photos off the server ${dayPT(purgeAt(p))}`}`;
+const FILTERS = ["all", "open", "drafts", "closed", "pull", "archived"] as const;
+type Filter = (typeof FILTERS)[number];
+const FILTER_LABEL: Record<Filter, string> = {
+  all: "All",
+  open: "Open",
+  drafts: "Drafts",
+  closed: "Closed",
+  pull: "To pull",
+  archived: "Archived",
+};
+const isDraft = (p: ProofRow) => !p.sentAt && !p.deliveredAt;
+const inFilter: Record<Filter, (p: ProofRow) => boolean> = {
+  all: (p) => !p.archivedAt,
+  open: (p) => !p.archivedAt && !isDraft(p) && !pastCloseDate(p),
+  drafts: (p) => !p.archivedAt && isDraft(p),
+  closed: (p) => !p.archivedAt && pastCloseDate(p),
+  pull: (p) => !p.archivedAt && !!p.submittedAt && !p.pulledAt,
+  archived: (p) => !!p.archivedAt,
+};
+/** Name, client name or any client address. */
+const matches = (p: ProofRow, q: string) =>
+  !q || [p.name, p.email, ...(p.cc ?? []), ...Object.values(p.viewers ?? {}).map((v) => v.name)].some((v) => v?.toLowerCase().includes(q));
 /** A gallery row's line: frames, finals, addresses seen and when it was sent. */
 const rowLine = (p: ProofRow) => {
   const n = p.viewers ? Object.keys(p.viewers).length : 0;
@@ -89,19 +119,6 @@ const rowLine = (p: ProofRow) => {
     .join(" · ");
 };
 
-function Tile({ k, v }: { k: string; v: string }) {
-  return (
-    <Card variant="muted" padding={3} width="100%">
-      <VStack gap={1}>
-        <Text type="supporting">{k}</Text>
-        <Text type="large" weight="semibold" hasTabularNumbers>
-          {v}
-        </Text>
-      </VStack>
-    </Card>
-  );
-}
-
 /** `embedded`: drawn inside the leads desk (its Theme and nav), with no shell of its own. */
 /** `initial`: a gallery's token to open on, from a lead's Galleries section. */
 export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; initial?: string } = {}) {
@@ -110,8 +127,10 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
   const [sel, setSel] = React.useState<string | null>(initial ?? null);
   const [making, setMaking] = React.useState(false);
   const [wide, setWide] = React.useState(false);
+  const [filter, setFilter] = React.useState<Filter>("all");
+  const [query, setQuery] = React.useState("");
   const load = React.useCallback(() => {
-    proofApi<{ proofs: ProofRow[] }>({ path: "/list" })
+    proofApi<{ proofs: ProofRow[] }>({ path: "/list?all=1" })
       .then((o) => setList(o.proofs))
       .catch((e: unknown) => setError(loadErrorText(e)));
   }, []);
@@ -136,11 +155,13 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
       />
     );
 
-  const all = list ?? [];
+  const every = list ?? [];
+  const all = every.filter((p) => !p.archivedAt);
   const open = all.filter((p) => !pastCloseDate(p));
   const waiting = open.filter((p) => p.sentAt && !p.submittedAt).length;
-  const toPull = all.filter((p) => p.submittedAt && !p.pulledAt).length;
-  const cur = all.find((p) => p.token === sel) ?? (wide ? all[0] : undefined);
+  const q = query.trim().toLowerCase();
+  const shown = every.filter((p) => inFilter[filter](p) && matches(p, q));
+  const cur = every.find((p) => p.token === sel) ?? (wide ? shown[0] : undefined);
   const startNew = () => {
     setMaking(true);
     setSel(null);
@@ -193,27 +214,41 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
         </Heading>
       </VStack>
       {error ? <Text color="secondary">{error}</Text> : null}
-      <HStack gap={wide ? 3 : 2}>
-        <Tile k="Open" v={String(open.length)} />
-        <Tile k="Closed" v={String(all.length - open.length)} />
-        <Tile k="To pull" v={String(toPull)} />
+      <TextInput label="Search galleries" isLabelHidden value={query} onChange={setQuery} placeholder="Search name, client or email" />
+      {/* The counts are the filters: tap one, tap it again for All. */}
+      <HStack gap={2} wrap="wrap">
+        {FILTERS.map((f) => (
+          <ToggleButton
+            key={f}
+            size="sm"
+            label={`${FILTER_LABEL[f]} ${every.filter(inFilter[f]).length}`}
+            isPressed={filter === f}
+            onPressedChange={(on) => setFilter(on ? f : "all")}
+          />
+        ))}
       </HStack>
       {!wide ? <Button label="New gallery" variant="primary" width="100%" onClick={() => setMaking(true)} /> : null}
       {making ? <NewGallery done={made} /> : null}
       <List hasDividers edge="outset">
-        {all.map((p) => (
+        {shown.map((p) => (
           <ListItem
             key={p.token}
             isSelected={p.token === cur?.token}
             onClick={() => pick(p.token)}
             startContent={<DeskThumb url={first(p) ? frame(p, first(p)!.id) : undefined} label={p.name} />}
             label={p.name}
-            description={rowLine(p)}
-            endContent={<Badge label={proofStatus(p)} variant={p.submittedAt && !p.pulledAt ? "blue" : "gray"} />}
+            description={p.archivedAt ? archivedLine(p) : rowLine(p)}
+            endContent={
+              <Badge
+                label={p.archivedAt ? (p.purgedAt ? "Record" : "Archived") : proofStatus(p)}
+                variant={p.submittedAt && !p.pulledAt && !p.archivedAt ? "blue" : "gray"}
+              />
+            }
           />
         ))}
       </List>
-      {list && !all.length ? (
+      {list && every.length > 0 && !shown.length ? <Text type="supporting">Nothing here.</Text> : null}
+      {list && !every.length ? (
         <Text type="supporting">No galleries yet. Publish a collection from Lightroom under Client proofs.</Text>
       ) : null}
     </VStack>
@@ -421,7 +456,10 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
     }
     const o = c as Record<string, unknown>;
     const one = o && typeof o === "object" && !Array.isArray(o) ? Object.values(o) : [];
-    const inner = (one.length === 1 && one[0] && typeof one[0] === "object" && !Array.isArray(one[0]) ? one[0] : c) as Record<string, unknown>;
+    const inner = (one.length === 1 && one[0] && typeof one[0] === "object" && !Array.isArray(one[0]) ? one[0] : c) as Record<
+      string,
+      unknown
+    >;
     const body = "covers" in inner || "stars" in inner ? { covers: inner.covers ?? null, stars: inner.stars ?? null } : { covers: inner };
     return act(body, "PATCH", "Pick sheet saved.").then(() => setCovers(""));
   };
@@ -456,6 +494,26 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
       ? act({ action: "deliver", subject: mailKind === "finals" && preview ? subject : finalsSubject }, "POST", "Finals sent.")
       : undefined;
   // Close: only a draft nobody has been sent, so a client's gallery can never vanish from here. Frames are web previews, never originals.
+  // Archive: hidden, link shut now, photos off R2 after 60 days. Money owed or a fresh close asks once more.
+  const archive = () => {
+    if (
+      !confirm(
+        `Archive "${p.name}"? It leaves the list and the client link stops working today. Its photos come off the server on ${dayPT(Date.now() + ARCHIVE_DAYS * DAY_MS)}. Opens, picks and payments are kept. Nothing in Lightroom changes.`,
+      )
+    )
+      return;
+    const owed = !!p.submittedAt && extraFrames(p.selects.length, p.included, p.price).n > 0 && !p.paid && !p.handPaid?.length;
+    const fresh = !!p.closesAt && Date.parse(p.closesAt) < Date.now() && Date.now() - Date.parse(p.closesAt) < 14 * DAY_MS;
+    if (
+      (owed || fresh) &&
+      !confirm(
+        owed ? `"${p.name}" still has extra frames unpaid. Archive anyway?` : `"${p.name}" closed less than 14 days ago. Archive anyway?`,
+      )
+    )
+      return;
+    return act({ action: "archive" }, "POST", "Archived.");
+  };
+  const restore = () => act({ action: "restore" }, "POST", "Restored. It is closed: Extend opens it.");
   const close = async () => {
     if (!confirm(`Close the draft "${p.name}"? Its web previews are removed. Nothing in Lightroom changes.`)) return;
     try {
@@ -515,7 +573,19 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
           {p.firstDownloadAt ? ` · first download ${stampPT(p.firstDownloadAt)}` : ""}
         </Text>
       </VStack>
-      {thumbs.length ? (
+      {p.archivedAt ? (
+        <Card variant="muted" padding={3} width="100%">
+          <HStack gap={3} vAlign="center">
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <Text type="supporting">
+                {archivedLine(p)}. The client link is shut{p.purgedAt ? "." : ". Restore brings it back closed."}
+              </Text>
+            </div>
+            {!p.purgedAt ? <Button label="Restore" size="sm" clickAction={restore} /> : null}
+          </HStack>
+        </Card>
+      ) : null}
+      {thumbs.length && !p.purgedAt ? (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 4 }}>
           {thumbs.map((id) => (
             <DeskImg key={id} url={frame(p, id)} />
@@ -533,7 +603,9 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
         <VStack gap={3}>
           <MetadataList>
             <MetadataListItem label="Draft">{p.createdAt ? stampPT(p.createdAt) : "waiting"}</MetadataListItem>
-            <MetadataListItem label="Sent">{p.sentAt ? `${stampPT(p.sentAt)}${p.email ? ` to ${p.email}` : ", by hand"}` : "Not sent"}</MetadataListItem>
+            <MetadataListItem label="Sent">
+              {p.sentAt ? `${stampPT(p.sentAt)}${p.email ? ` to ${p.email}` : ", by hand"}` : "Not sent"}
+            </MetadataListItem>
             <MetadataListItem label="Opened">
               {p.firstViewAt ? `${stampPT(p.firstViewAt)} · ${p.views} ${p.views === 1 ? "view" : "views"}` : "Not opened"}
             </MetadataListItem>
@@ -568,7 +640,9 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
               onChange={setMailNote}
               placeholder="One line under the opening, in every mail"
             />
-            {mailNote !== (p.note ?? "") ? <Button label="Save" clickAction={() => act({ note: mailNote }, "PATCH", "Note saved.")} /> : null}
+            {mailNote !== (p.note ?? "") ? (
+              <Button label="Save" clickAction={() => act({ note: mailNote }, "PATCH", "Note saved.")} />
+            ) : null}
           </HStack>
           <HStack gap={2} vAlign="end">
             <TextInput label="Client email" type="email" value={email} onChange={setEmail} placeholder="client@example.com" />
@@ -583,10 +657,7 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
               placeholder="Copied on every mail, commas between"
             />
             {cc !== (p.cc ?? []).join(", ") ? (
-              <Button
-                label="Save"
-                clickAction={() => act({ cc: cc.split(/[,\s]+/).filter(Boolean) }, "PATCH", "Saved.")}
-              />
+              <Button label="Save" clickAction={() => act({ cc: cc.split(/[,\s]+/).filter(Boolean) }, "PATCH", "Saved.")} />
             ) : null}
           </HStack>
           <HStack gap={2} vAlign="end" wrap="wrap">
@@ -681,7 +752,11 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
               />
               {covers ? <Button label="Save" clickAction={saveCovers} /> : null}
               {(p.covers || p.stars) && !covers ? (
-                <Button label="Clear" variant="ghost" clickAction={() => act({ covers: null, stars: null }, "PATCH", "Pick sheet cleared.")} />
+                <Button
+                  label="Clear"
+                  variant="ghost"
+                  clickAction={() => act({ covers: null, stars: null }, "PATCH", "Pick sheet cleared.")}
+                />
               ) : null}
             </HStack>
           ) : null}
@@ -820,7 +895,9 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
         {!p.sentAt && !preview ? (
           <Button label="Preview email" variant="primary" isDisabled={!p.email || !p.frames.length} clickAction={() => showPreview()} />
         ) : null}
-        {!p.sentAt && preview && mailKind === "proofs" ? <Button label={`Send to ${p.email}`} variant="primary" clickAction={send} /> : null}
+        {!p.sentAt && preview && mailKind === "proofs" ? (
+          <Button label={`Send to ${p.email}`} variant="primary" clickAction={send} />
+        ) : null}
         {p.finals?.length && !p.deliveredAt && !preview ? (
           <Button label="Preview finals email" isDisabled={!p.email} clickAction={() => showPreview("finals")} />
         ) : null}
@@ -841,6 +918,7 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
         ) : null}
         <Button label="Open gallery" href={p.url} target="_blank" rel="noreferrer" />
         {!p.sentAt && !p.deliveredAt ? <Button label="Close draft" variant="destructive" clickAction={close} /> : null}
+        {!p.archivedAt ? <Button label="Archive" variant="ghost" clickAction={archive} /> : null}
       </HStack>
       {note ? (
         <Text type="supporting" role="status">

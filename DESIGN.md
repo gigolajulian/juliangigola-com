@@ -328,6 +328,7 @@ Don't:
 - Don't use the eye mark.
 Checks:
 - Text holds 4.5:1 over photos in both themes, header words included (large display text 3:1). The header reports each word's worst contrast in data-cr.
+- Kept exception (accepted by Julian 2026-12-04, don't re-flag): the home tagline in dark over the wall. Its contrast varies with the photo that lands under it (1.5:1 at its brightest pixels on one load, 7.8:1 on another, 1440). The home name must still pass.
 - At 200% zoom on a phone (300px wide) nothing is cut off, hidden or scrolls sideways.
 - With scroll observers off, every block is visible.
 - Both themes and reduced motion pass before a surface is done.
