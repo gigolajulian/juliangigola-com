@@ -17,6 +17,7 @@ const ROUTES = {
   "/import/inbox": () => import("@/app/api/leads/import/inbox/route"),
   "/import/notion": () => import("@/app/api/leads/import/notion/route"),
   "/import/stripe": () => import("@/app/api/leads/import/stripe/route"),
+  "/reseal": () => import("@/app/api/leads/reseal/route"),
 };
 
 type Method = "GET" | "PUT" | "PATCH" | "POST" | "DELETE";

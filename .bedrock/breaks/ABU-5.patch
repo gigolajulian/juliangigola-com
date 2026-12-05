@@ -1,0 +1,13 @@
+diff --git a/lib/turnstile.ts b/lib/turnstile.ts
+index 3365ce5..590a16d 100644
+--- a/lib/turnstile.ts
++++ b/lib/turnstile.ts
+@@ -59,7 +59,7 @@ export async function verifyTurnstile(token: unknown, ip?: string | null, secret
+ 
+ /** Whether a form stops: a refused token always; no token at all on the live site (`secret` set), since a bot simply leaves it
+  *  out. Off the live site a missing token passes (tests, localhost). Siteverify down still lets it through (`refused`). */
+-export const stops = (v: Verdict, secret?: string) => refused(v) || (v === "none" && !!secret);
++export const stops = (v: Verdict, secret?: string) => refused(v);
+ 
+ /** Only a token Cloudflare refused stops a form. Siteverify unreachable lets it through: a lead or a booking lost to an
+  *  outage costs more than one bot, and the honeypot and rate limits still stand. */
