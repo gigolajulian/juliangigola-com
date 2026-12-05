@@ -300,7 +300,11 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
    stays one line on 360 phones (Julian, 2026-12-05, "12", and pick 4 after "add a spread more towards the
    bottom and left"; it replaced the 11-09 gradient). Titles hold 3:1 on every cover (lowest 3.9, ZOE); the small label
    dips under 4.5 on the white ones, accepted (DESIGN.md). */
-.v3 .wt-n{gap:6px;padding:76px 14px 12px;background:none;text-shadow:0 0 3px rgb(var(--scrim) / .8),-3px 6px 12px rgb(var(--scrim) / .76),-12px 18px 32px rgb(var(--scrim) / .7),-24px 36px 64px rgb(var(--scrim) / .6),-8px 10px 20px rgb(var(--scrim) / .5)}.v3 .wt-n .lbl{font-weight:500;font-size:12px}@media (max-width:379.98px){.v3 .wt-n .lbl{letter-spacing:.12em}}.v3 .wt-n b{font-size:min(clamp(1.25rem,calc(1.6*var(--v3u)),1.75rem),calc((100cqi - 28px) * 2.6 / var(--n)),calc((100cqi - 28px) * 1.4 / var(--w)))}
+/* The title alone on the photo: an even pool pushed down-left, no tight core, so a white cover gets a soft spread and not a hard blob (Julian: "needs to spread more"). */
+.v3 .wt-n{padding:76px 14px 12px;background:none;text-shadow:0 0 5px rgb(var(--scrim) / .85),-2px 3px 10px rgb(var(--scrim) / .85),-4px 8px 20px rgb(var(--scrim) / .8),-10px 16px 40px rgb(var(--scrim) / .7),-18px 30px 70px rgb(var(--scrim) / .6),-30px 48px 110px rgb(var(--scrim) / .5)}
+/* The discipline, off the photo: under it, right aligned, in the page's muted ink. */
+.v3 .wt-l{display:block;margin-top:8px;font:500 11px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;text-align:right;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v3 .wt-n b{font-size:min(clamp(1.25rem,calc(1.6*var(--v3u)),1.75rem),calc((100cqi - 28px) * 2.6 / var(--n)),calc((100cqi - 28px) * 1.4 / var(--w)))}
 .v3 .sc-n{gap:10px;padding:64px 24px 22px}.v3 .sc-n b{font-size:min(clamp(2.5rem,calc(4.6*var(--v3u)),5rem),calc((100cqi - 48px) * 2.6 / var(--n)),calc((100cqi - 48px) * 1.4 / var(--w)))}
 /* Covers leaving on a chip or view change (work.tsx): put back where they stood, still, while the layer fades. */
 .v3 .wghost{position:absolute!important;left:0;top:0;width:0!important;height:0!important;display:block!important;margin:0!important;padding:0!important;overflow:visible!important;pointer-events:none}
