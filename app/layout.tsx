@@ -25,6 +25,7 @@ import { ScrollReveal } from "@/components/site/scroll-reveal";
 import { V4PAGES_HEAD } from "@/lib/flags/v4pages";
 import { SKY_HEAD } from "@/lib/flags/sky-flag";
 import { DS_HEAD } from "@/lib/flags/ds";
+import { LCP_HEAD } from "@/lib/flags/lcp";
 
 /* JG V3 (DESIGN.md): Inter Tight for the display type and the wordmark,
    IBM Plex Mono for everything else, and Archivo Expanded for the booking
@@ -205,6 +206,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: SKY_HEAD }} />
         {/* `data-ds`: the design system, on unless `?ds=0` (lib/flags/ds.ts). */}
         <script dangerouslySetInnerHTML={{ __html: DS_HEAD }} />
+        {/* `data-lcp`: the home intro's wall held at opacity 0.001 so Chrome records LCP, off unless `?lcp` (lib/flags/lcp.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: LCP_HEAD }} />
         {/* `data-pf-hold`: a reload or Back onto a scrolled /portfolio stays unpainted until the grid has built and
             the scroll has landed (components/portfolio/work.tsx releases it); 800ms cap so it never sticks. */}
         <script
