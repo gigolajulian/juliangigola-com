@@ -64,7 +64,7 @@ import { depositOfLead, usd } from "@/lib/leads/invoice";
 import { ago, dateTimeLabel, dayLabel, deskCall, now, needsRenewal, isSnoozed, sendLeadPatch, ymdPT } from "@/lib/leads/lead-desk";
 import { statusOf } from "@/lib/http";
 import { DAY_MS } from "@/lib/time-zone";
-import { adminCall, authed } from "@/lib/admin/admin-call";
+import { adminBlob, adminCall, authed } from "@/lib/admin/admin-call";
 import { glyph } from "@/components/desk/chrome";
 import { compose, eventSentence, frostBar, isIosDevice, kindOf, mailto } from "@/components/leads/shared";
 import { People } from "@/components/leads/people";
@@ -400,6 +400,18 @@ function LeadMoreMenu({
         ...(booked
           ? [ahead ? { label: "Cancel and refund in full", onClick: cancelMine } : { label: "Mark as no-show", onClick: noShow }]
           : []),
+        ...(mailable(l.email)
+          ? [
+              {
+                label: "Export their data",
+                onClick: () =>
+                  exportData(l.email).then(
+                    () => setNote("Exported. Read it before you send it."),
+                    (e: unknown) => setNote(errorText(e)),
+                  ),
+              },
+            ]
+          : []),
         ...(lead?.notion ? [{ label: "Open in Notion", href: `https://www.notion.so/${lead.notion.replace(/-/g, "")}`, ...NEW_TAB }] : []),
         { type: "divider" as const },
         {
@@ -410,6 +422,17 @@ function LeadMoreMenu({
       ]}
     />
   );
+}
+
+/** A privacy request: everything on record for the address as one JSON file (`app/api/leads/export`), for him to read and send. */
+async function exportData(email: string) {
+  const blob = await adminBlob(`/api/leads/export?email=${encodeURIComponent(email)}`, "Export failed");
+  const url = URL.createObjectURL(blob);
+  Object.assign(document.createElement("a"), {
+    href: url,
+    download: `my-data-juliangigola-${new Date().toISOString().slice(0, 10)}.json`,
+  }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
 /** Reply: the next step as the one filled button, Gmail, the templates and the booking link. Only for a lead with a mail address. */

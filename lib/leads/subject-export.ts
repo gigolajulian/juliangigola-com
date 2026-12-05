@@ -1,0 +1,182 @@
+/* ── a person's own data, on request (PRIV-3) ───────────────────────
+ * The privacy policy promises a copy "in a portable form" to anyone who
+ * asks (components/site/privacy.tsx, "Your rights"). This gathers what
+ * the site's own records hold about one address into one JSON file for
+ * Julian to read and send:
+ * - their lead: the record itself, its timeline and its activity log;
+ * - their entry on someone else's lead, when they are a person on one
+ *   (only their own line, never the other client's record);
+ * - every enquiry and booking row in the Inbox sent from the address;
+ * - the contract on their lead, with its signature;
+ * - every gallery sent to them or opened with the address, with what
+ *   they did there (picks, notes, visits), never the link or password.
+ * Pictures they uploaded are named, not attached: the file stays small
+ * enough to mail, and the images are in the Inbox to send alongside.
+ * Copies kept elsewhere (Gmail, the Sheet, Notion, Stripe, Calendar) are
+ * listed under `elsewhere`, for Julian to answer from those services.
+ * Server only. Read only: nothing is written, nothing is mailed.
+ * ─────────────────────────────────────────────────────────────── */
+import { canonical, type Sealer } from "@/lib/seal";
+import { everyKey, type InboxKV as KV } from "@/lib/kv";
+import { readLog } from "./activity-log";
+import { personKey, readLead } from "./lead-store";
+import { parseOr } from "@/lib/json";
+import type { Enquiry } from "./enquiry";
+import type { Lead, LeadEvent, Person } from "./leads";
+import { contractOf, type Contract } from "@/lib/contracts/contract";
+import { listProofs, readProof } from "@/lib/proofs/proof-store";
+import type { Proof, Viewer } from "@/lib/proofs/proof-model";
+
+/** Bumped when the file's shape changes, so an old copy can still be read. */
+export const EXPORT_VERSION = 1;
+
+/** The desk's own bookkeeping on a lead: how it is stored and sorted, nothing about the person. */
+const BOOKKEEPING = ["v", "rev", "unread", "notion", "snoozeUntil"] as const;
+
+/** A gallery as the person saw and used it: never its link, password, Lightroom name or files. */
+export type GalleryCopy = {
+  sentTo?: string;
+  createdAt: string;
+  sentAt?: string;
+  closesAt?: string;
+  submittedAt?: string;
+  submittedBy?: string;
+  deliveredAt?: string;
+  firstDownloadAt?: string;
+  /** Frames picked as selects, by file name where Lightroom gave one. */
+  selects?: string[];
+  /** Their notes on frames, by file name. */
+  notes?: Record<string, string>;
+  message?: string;
+  paid?: { amount: number; at: string };
+  /** Their own visits, under the address asked about. */
+  visits?: Viewer;
+};
+
+export type SubjectExport = {
+  about: string;
+  version: number;
+  email: string;
+  generatedAt: string;
+  lead: Omit<Lead, (typeof BOOKKEEPING)[number]> | null;
+  /** The activity log's lines for their lead, oldest first. */
+  activity: LeadEvent[];
+  /** Their line on another client's lead (an art director on a shoot, say). */
+  onOtherLeads: Person[];
+  enquiries: Omit<Enquiry, "read">[];
+  contract: Contract | null;
+  galleries: GalleryCopy[];
+  /** Where else copies live, outside the site's own records. */
+  elsewhere: string[];
+  /** Records that would not open (a rotated LEADS_KEY): named, so the file never reads as complete when it is not. */
+  unreadable: string[];
+};
+
+const ELSEWHERE = [
+  "Email: the copy of each inquiry and any mail exchanged, in Julian's Google Workspace mailbox.",
+  "Google Sheets: a row per client and booking, copied from these records.",
+  "Google Calendar: an event per booked session or call.",
+  "Notion: a page per inquiry, copied from these records.",
+  "Stripe: payments, refunds and receipts, under Stripe's own records.",
+];
+
+const same = (a: string | undefined, b: string) => !!a && canonical(a) === b;
+
+function galleryCopy(p: Proof, who: string): GalleryCopy | null {
+  const visits = Object.entries(p.viewers ?? {}).find(([k]) => canonical(k) === who)?.[1];
+  const theirs = same(p.email, who) || same(p.submittedBy, who) || !!visits;
+  if (!theirs) return null;
+  const nameOf = (id: string) => p.frames.find((f) => f.id === id)?.file ?? id;
+  // Selects and notes belong to whoever sent them: only when the address sent them or the gallery is theirs.
+  const own = same(p.email, who) || same(p.submittedBy, who);
+  const notes = Object.fromEntries(Object.entries(p.notes ?? {}).map(([id, n]) => [nameOf(id), n]));
+  return {
+    ...(p.email ? { sentTo: p.email } : {}),
+    createdAt: p.createdAt,
+    ...(p.sentAt ? { sentAt: p.sentAt } : {}),
+    ...(p.closesAt ? { closesAt: p.closesAt } : {}),
+    ...(p.submittedAt ? { submittedAt: p.submittedAt } : {}),
+    ...(p.submittedBy ? { submittedBy: p.submittedBy } : {}),
+    ...(p.deliveredAt ? { deliveredAt: p.deliveredAt } : {}),
+    ...(p.firstDownloadAt ? { firstDownloadAt: p.firstDownloadAt } : {}),
+    ...(own && p.selects.length ? { selects: p.selects.map(nameOf) } : {}),
+    ...(own && Object.keys(notes).length ? { notes } : {}),
+    ...(own && p.message ? { message: p.message } : {}),
+    ...(own && p.paid && !p.paid.failed ? { paid: { amount: p.paid.amount, at: p.paid.at } } : {}),
+    ...(visits ? { visits } : {}),
+  };
+}
+
+/** A read that will not open is named in `unreadable` and reads as `fallback`, so one bad record never fails the file. */
+const tryOpen = async <T>(what: string, unreadable: string[], fallback: T, read: () => Promise<T>): Promise<T> => {
+  try {
+    return await read();
+  } catch (e) {
+    console.error("privacy export", what, String(e));
+    unreadable.push(what);
+    return fallback;
+  }
+};
+
+/** Everything the site's own records hold about `email`, as of `now`. Read only. */
+export async function subjectExport(kv: KV, s: Sealer, email: string, now = new Date()): Promise<SubjectExport> {
+  const who = canonical(email);
+  const id = await s.id(email);
+  const unreadable: string[] = [];
+
+  const stored = await tryOpen("lead", unreadable, null, () => readLead(kv, s, id));
+  const lead = stored
+    ? (Object.fromEntries(Object.entries(stored).filter(([k]) => !(BOOKKEEPING as readonly string[]).includes(k))) as SubjectExport["lead"])
+    : null;
+  const activity = stored
+    ? await tryOpen("activity log", unreadable, [], async () => (await readLog(kv, s, id)).map(({ m, ...e }) => (void m, e)))
+    : [];
+  const contract = stored ? await tryOpen("contract", unreadable, null, () => contractOf(kv, s, id)) : null;
+
+  const onOtherLeads: Person[] = [];
+  const other = await kv.get(personKey(id));
+  if (other && other !== id) {
+    const host = await tryOpen("lead they are a person on", unreadable, null, () => readLead(kv, s, other));
+    onOtherLeads.push(...(host?.people ?? []).filter((p) => same(p.email, who)));
+  }
+
+  const enquiries: Omit<Enquiry, "read">[] = [];
+  for await (const k of everyKey<{ email?: string }>(kv, "msg:")) {
+    if (!same(k.metadata?.email, who)) continue;
+    const row = parseOr<Enquiry | null>((await kv.get(k.name)) ?? "", null);
+    if (!row || !same(row.email, who)) continue;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { read, ...rest } = row;
+    enquiries.push(rest);
+  }
+  enquiries.sort((a, b) => a.at.localeCompare(b.at));
+
+  const galleries: GalleryCopy[] = [];
+  for (const { token } of await listProofs(kv)) {
+    const p = await tryOpen("a gallery", unreadable, null, () => readProof(kv, s, token));
+    const copy = p && galleryCopy(p, who);
+    if (copy) galleries.push(copy);
+  }
+  galleries.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+  return {
+    about: `What juliangigola.com's own records hold for ${email.trim()}, as of ${now.toISOString().slice(0, 10)}.`,
+    version: EXPORT_VERSION,
+    email: email.trim(),
+    generatedAt: now.toISOString(),
+    lead,
+    activity,
+    onOtherLeads,
+    enquiries,
+    contract,
+    galleries,
+    elsewhere: ELSEWHERE,
+    unreadable: [...new Set(unreadable)],
+  };
+}
+
+/** The file's name: no address in it, so a downloads folder never lists one. */
+export const exportFileName = (now = new Date()) => `my-data-juliangigola-${now.toISOString().slice(0, 10)}.json`;
+
+/** Whether the export found anything at all. */
+export const isEmpty = (x: SubjectExport) => !x.lead && !x.onOtherLeads.length && !x.enquiries.length && !x.contract && !x.galleries.length;
