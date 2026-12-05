@@ -224,5 +224,10 @@
   "file": "components/site/chrome.tsx",
   "find": "export function SiteHeader() {",
   "replace": "const LEAK: string[][] = [];\nexport function SiteHeader() {\n  LEAK.push(new Array(400_000).fill(String(Math.random())));"
+ },
+ "ABU-5": {
+  "file": "lib/turnstile.ts",
+  "find": "export const stops = (v: Verdict, secret?: string) => refused(v) || (v === \"none\" && !!secret);",
+  "replace": "export const stops = (v: Verdict, secret?: string) => refused(v);"
  }
 }

@@ -135,23 +135,42 @@ export async function refuseWorker(request: Request, secret?: string): Promise<R
   return json({ error: "Not authorized." }, 401);
 }
 
+/** How a request got through the admin gate, or null when it did not. */
+export type AdminVia = "access" | "key" | "token";
+
 /**
  * The admin gate: a Cloudflare Access sign-in (`lib/admin/access.ts`), the admin key, or a GitHub token that can push.
  * A write re-checks the token with GitHub, never the cache. The key and the token go once Access is live.
  */
-export async function isAdmin(request: Request, key?: string, access: AccessEnv = {}) {
-  if (await viaAccess(request, access)) return true;
-  if (await authorised(request, key)) return true;
+async function adminVia(request: Request, key?: string, access: AccessEnv = {}): Promise<AdminVia | null> {
+  if (await viaAccess(request, access)) return "access";
+  if (await authorised(request, key)) return "key";
   const token = bearer(request);
   const write = !["GET", "HEAD"].includes(request.method.toUpperCase());
-  return !!token && (await canPush(token, write));
+  return token && (await canPush(token, write)) ? "token" : null;
 }
+
+export async function isAdmin(request: Request, key?: string, access: AccessEnv = {}) {
+  return (await adminVia(request, key, access)) !== null;
+}
+
+/** What was offered at the gate, never its value: the log line says how someone tried, not what they typed. */
+const offered = (request: Request) => (bearer(request) ? "token" : request.headers.get("x-admin-key") ? "key" : "none");
 
 /**
  * The admin gate as a route answers it: null when let in, else the 401. The two messages differ so a wrong
  * token can be told from a missing one, never which characters were wrong.
+ *
+ * Every refusal and every write that gets through leaves one line in the Worker's logs (Observability): method,
+ * path and how it came in. No key, token, address or body, so the console scrub (PRIV-2) has nothing to catch.
  */
 export async function refuseAdmin(request: Request, key?: string, access?: AccessEnv): Promise<Response | null> {
-  if (await isAdmin(request, key, access)) return null;
+  const via = await adminVia(request, key, access);
+  const what = `${request.method.toUpperCase()} ${new URL(request.url).pathname}`;
+  if (via) {
+    if (!["GET", "HEAD"].includes(request.method.toUpperCase())) console.info("admin write", what, via);
+    return null;
+  }
+  console.warn("admin refused", what, offered(request));
   return json({ error: bearer(request) ? "GitHub did not accept that token for this repository." : "Not authorized." }, 401);
 }
