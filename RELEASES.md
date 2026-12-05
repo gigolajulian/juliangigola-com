@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.502
+
+In a gallery's Activity on a phone, each visitor's name sits on its own line, with the opens and Make lead under it.
+
 ## v3.0.501
 
 New motion timings are on for everyone: menus, cards and page changes use the One Clock durations and easing.
