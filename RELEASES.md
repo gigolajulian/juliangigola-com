@@ -6,6 +6,14 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.507
+
+The homepage paints its first photo sooner: the intro wall starts nearly invisible instead of hidden.
+
+## v3.0.506
+
+The proofs desk loads its own photos even when a gallery is closed or locked, records payments taken by hand with an undo, and has more client emails.
+
 ## v3.0.505
 
 The proofs desk can mark a gallery as sent when the link went out by hand, resend the mail, preview finals, mail new photos, extend by any number of days, close now, and edit the name and note.
