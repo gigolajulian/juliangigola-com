@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.510
+
+On the booking page the Morning, Afternoon and Evening names sit clear of the Continue bar, and credit links get 44px tap rows on touch.
+
 ## v3.0.509
 
 Portfolio grid titles get a soft shadow, the home name has a lighter fade in dark mode, swipe right in the home gallery goes back, and the admin can export CSV.
