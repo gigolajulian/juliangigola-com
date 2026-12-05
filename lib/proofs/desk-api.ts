@@ -3,7 +3,7 @@
  * (the publish service): create, pulled, settings, frames, finals and
  * deletes. The /admin desk calls the sub-routes, one per job:
  *
- *   GET    /api/proof/list               every gallery, opened
+ *   GET    /api/proof/list[?all=1]       every gallery, opened; archived ones only with `all`
  *   GET    /api/proof/gallery?token=X    one gallery in full, selects included
  *   POST   /api/proof/gallery {name, email, day?}  new gallery, returns token + url
  *   PATCH  /api/proof/gallery {token, ...settings}  name, email, note, included, price, days, watermark, password
@@ -18,11 +18,13 @@
 
 import { sealedGate } from "@/lib/admin/gate";
 import { copiesFor, dropProofOpens, recordLead } from "@/lib/leads/lead-store";
+import { HAND_PAY, PAY_METHODS } from "@/lib/leads/leads";
 import {
   cardKey,
   closesAt,
   cleanSettings,
   DEFAULTS,
+  DELIVERY_DAYS,
   finalKeys,
   frameKey,
   frameKeys,
@@ -40,11 +42,11 @@ import {
 } from "@/lib/proofs/proof-model";
 import { isEmail, logged } from "@/lib/utils";
 import { forDesk, hashPass, listProofs, nextProofId, readProof, writeProof, writeViews } from "@/lib/proofs/proof-store";
-import { deliveryUrl, proofMail, proofUrl, reminderMail, webImages } from "@/lib/proofs/proof-mail";
+import { deliveryMail, deliveryUrl, proofMail, proofUrl, reminderMail, webImages } from "@/lib/proofs/proof-mail";
 import { MAX_FINAL, storeFinal } from "@/lib/proofs/delivery";
 import { deliveryCardKeys } from "@/lib/proofs/delivery-card";
 import { recheckTransfer } from "@/lib/proofs/submit";
-import { deliverFinals, dropKeys, relinkProof, sendProofs, sendReminder, type Refused } from "@/lib/proofs/actions";
+import { deliverFinals, dropKeys, mailAdded, relinkProof, resendMail, sendProofs, sendReminder, type Refused } from "@/lib/proofs/actions";
 import { bodyOf, json } from "@/lib/http";
 
 /** A Lightroom export at ~2000px is well under this. */
@@ -91,7 +93,7 @@ async function openProof(g: Gated, token: string): Promise<Proof | null | Respon
 
 /** Every gallery, opened in full: the desk needs each address to match leads, and galleries are few.
     One that will not open is logged and left out, so one bad record never empties the list. */
-export async function listGalleries(g: Gated) {
+export async function listGalleries(g: Gated, withArchived = false) {
   const key = g.env.STRIPE_SECRET_KEY;
   const all = await Promise.all(
     (await listProofs(g.kv)).map(async (x) => {
@@ -104,7 +106,7 @@ export async function listGalleries(g: Gated) {
   );
   return json({
     proofs: all
-      .filter((p): p is Proof => !!p)
+      .filter((p): p is Proof => !!p && (withArchived || !p.archivedAt))
       .map((p) => ({ ...forDesk(p), url: (p.deliveredAt ? deliveryUrl : proofUrl)(publicId(p)) }))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
   });
@@ -119,12 +121,20 @@ export async function oneGallery(g: Gated, token: unknown) {
   return json({ proof: forDesk(p), url: proofUrl(publicId(p)) });
 }
 
-/** The proof mail as it would go out, with the inline parts pointed at the site so a browser can show it. */
-export async function previewMail(g: Gated, token: unknown) {
+/** A mail as it would go out, with the inline parts pointed at the site so a browser can show it.
+    `kind`: "finals" the Send finals mail, "added" the new-photos mail; anything else the proof mail. */
+export async function previewMail(g: Gated, token: unknown, kind?: unknown) {
   if (!isToken(token)) return json({ error: "Which gallery?" }, 400);
   const p = await openProof(g, token);
   if (p instanceof Response) return p;
   if (!p) return noGallery();
+  if (kind === "finals" || kind === "added") {
+    const d = p.deliveredAt ? p : { ...p, closesAt: closesAt(DELIVERY_DAYS) };
+    // The same count the mail sends: an added final since removed is not news.
+    const added = p.added?.filter((id) => p.finals?.some((f) => f.id === id)).length ?? 0;
+    const m = deliveryMail(d, kind === "added" ? added : 0);
+    return json({ html: webImages(m.html), subject: m.subject, to: p.email ?? null });
+  }
   const sent = p.sentAt ? p : { ...p, closesAt: closesAt(p.days) };
   const m = proofMail(
     sent,
@@ -176,6 +186,22 @@ export async function createGallery(g: Gated, b: Record<string, unknown>) {
   return json({ token: p.token, url: proofUrl(p.token) }, 201);
 }
 
+/** What an archived gallery refuses until Restore: anything that would mail the client or open the link again. */
+const SHUT_WHILE_ARCHIVED = new Set([
+  "send",
+  "deliver",
+  "remind",
+  "marked",
+  "resend",
+  "added",
+  "extend",
+  "reopen",
+  "relink",
+  "close",
+  "archive",
+]);
+const archivedRefusal = () => json({ error: "This gallery is archived. Restore it first." }, 409);
+
 /** One job on one gallery, by `action`: each answers the request on its own. */
 const ACTIONS: Record<string, (g: Gated, p: Proof, b: Record<string, unknown>, request: Request) => Promise<Response>> = {
   /** The Lightroom plugin has the sent selects: they are back in Lightroom. Stamped once; a gallery not sent yet stays unstamped. */
@@ -193,6 +219,84 @@ const ACTIONS: Record<string, (g: Gated, p: Proof, b: Record<string, unknown>, r
   },
   async remind(g, p) {
     return answer(await sendReminder(g, p));
+  },
+  /** The link went out by hand: stamp it sent (delivered, when it holds finals) with no mail and the same link, so the clock and reminders run. */
+  async marked(g, p) {
+    if (p.deliveredAt || (p.sentAt && !p.finals?.length)) return json({ proof: forDesk(p) });
+    if (!p.finals?.length && !p.frames.length) return json({ error: "Publish frames or finals from Lightroom first." }, 400);
+    const now = Date.now();
+    const at = new Date(now).toISOString();
+    const next: Proof = p.finals?.length
+      ? { ...p, deliveredAt: at, closesAt: closesAt(DELIVERY_DAYS, now) }
+      : { ...p, sentAt: at, closesAt: closesAt(p.days, now) };
+    await writeProof(g.kv, g.s, next);
+    return json({ proof: forDesk(next) });
+  },
+  /** The stage's mail again to the address on the gallery now. */
+  async resend(g, p, b, request) {
+    return answer(await resendMail(g, p, b.subject, request.url));
+  },
+  /** Mail the finals added since the delivery. */
+  async added(g, p, b) {
+    return answer(await mailAdded(g, p, b.subject));
+  },
+  /** Paid outside Stripe: `{amount, method}` in dollars. Counts toward what the client owes at Send, and lands on their lead as a hand payment. */
+  async handPaid(g, p, b) {
+    const amount = Math.round(Number(b.amount) * 100);
+    if (!(amount > 0 && amount <= 2_000_000)) return json({ error: "Bad amount." }, 400);
+    if (!(PAY_METHODS as readonly unknown[]).includes(b.method) || b.method === "Stripe")
+      return json({ error: "Pick how it was paid." }, 400);
+    const at = new Date().toISOString();
+    const ref = `${HAND_PAY}${crypto.randomUUID().slice(0, 8)}`;
+    const next: Proof = { ...p, handPaid: [...(p.handPaid ?? []), { amount, at, how: b.method as string, ref }] };
+    await writeProof(g.kv, g.s, next);
+    if (p.email)
+      await recordLead(g.env, p.email, { event: { at, kind: "payment", ref, amount: amount / 100, note: `${b.method}, ${p.name}` } });
+    return json({ proof: forDesk(next) });
+  },
+  /** Take one hand payment back, by its ref, here and on the lead. */
+  async handUndo(g, p, b) {
+    const hit = p.handPaid?.find((x) => x.ref === b.ref);
+    if (!hit) return json({ error: "No such payment." }, 404);
+    const rest = p.handPaid!.filter((x) => x !== hit);
+    const next: Proof = { ...p, handPaid: rest.length ? rest : undefined };
+    await writeProof(g.kv, g.s, next);
+    // Same shape as the Leads desk's own undo (lead-patch.ts): a negative payment, so the lead's paid total drops back.
+    if (p.email)
+      await recordLead(g.env, p.email, {
+        event: {
+          at: new Date().toISOString(),
+          kind: "payment",
+          amount: -hit.amount / 100,
+          ref: `undo:${hit.ref}`,
+          note: `Undone: ${hit.how}, ${p.name}`,
+        },
+      });
+    return json({ proof: forDesk(next) });
+  },
+  /** Archive: off every list but its own, the client's link shut now. `ARCHIVE_DAYS` later the daily job takes its files off R2. */
+  async archive(g, p) {
+    const now = new Date().toISOString();
+    // The clock ends too, so a Restore brings it back closed and Extend is what opens it.
+    const shut = p.closesAt && p.closesAt < now ? p.closesAt : now;
+    const next: Proof = { ...p, archivedAt: now, closesAt: shut };
+    await writeProof(g.kv, g.s, next);
+    return json({ proof: forDesk(next) });
+  },
+  /** Back on the lists, still closed. Once the files are gone it stays a record. */
+  async restore(g, p) {
+    if (!p.archivedAt) return json({ proof: forDesk(p) });
+    if (p.purgedAt) return json({ error: "Its photos are already off the server. It stays as a record." }, 409);
+    const next: Proof = { ...p, archivedAt: undefined };
+    await writeProof(g.kv, g.s, next);
+    return json({ proof: forDesk(next) });
+  },
+  /** Close now: the clock ends here. Extend opens it again. */
+  async close(g, p) {
+    if (!p.sentAt && !p.deliveredAt) return json({ error: "A draft has no clock: Close draft removes it." }, 409);
+    const next: Proof = { ...p, closesAt: new Date().toISOString() };
+    await writeProof(g.kv, g.s, next);
+    return json({ proof: forDesk(next) });
   },
   async relink(g, p) {
     return answer(await relinkProof(g, p));
@@ -246,6 +350,7 @@ export async function galleryAction(g: Gated, b: Record<string, unknown>, reques
   if (p instanceof Response) return p;
   if (!p) return noGallery();
   const act = typeof b.action === "string" && Object.hasOwn(ACTIONS, b.action) ? ACTIONS[b.action] : undefined;
+  if (act && p.archivedAt && SHUT_WHILE_ARCHIVED.has(b.action as string)) return archivedRefusal();
   return act ? act(g, p, b, request) : json({ error: "Unknown action." }, 400);
 }
 
@@ -256,6 +361,7 @@ export async function saveSettings(g: Gated, b: Record<string, unknown>) {
   const p = await openProof(g, token);
   if (p instanceof Response) return p;
   if (!p) return noGallery();
+  if (p.archivedAt) return archivedRefusal();
   if (badEmail(b.email)) return json({ error: "That email does not look right." }, 400);
   const set = cleanSettings(b);
   // The gate's password: hashed here, never stored or answered plain. An empty one takes it off.
@@ -295,6 +401,7 @@ export async function putFrame(g: Gated, request: Request) {
     const before = await openProof(g, token);
     if (before instanceof Response) return before;
     if (!before) return noGallery();
+    if (before.archivedAt) return archivedRefusal();
     const { bytes, crc } = await storeFinal(g.env, token, id, request.body, length);
     // Read again after the upload: a long upload must not write back a record from before it.
     const p = await openProof(g, token);
@@ -313,7 +420,9 @@ export async function putFrame(g: Gated, request: Request) {
       ...(q.get("top") === "1" ? { top: true } : {}),
     };
     const finals = [...(p.finals ?? []).filter((f) => f.id !== id), final];
-    await writeProof(g.kv, g.s, { ...p, finals });
+    // After delivery a new final waits for "Mail new photos"; a replaced one is not news.
+    const fresh = p.deliveredAt && !p.finals?.some((f) => f.id === id) && !p.added?.includes(id);
+    await writeProof(g.kv, g.s, { ...p, finals, ...(fresh ? { added: [...(p.added ?? []), id] } : {}) });
     return json({ ok: true, finals: finals.length, url: deliveryUrl(publicId(p)) });
   }
   const bytes = await request.arrayBuffer();
@@ -321,6 +430,7 @@ export async function putFrame(g: Gated, request: Request) {
   const p = await openProof(g, token);
   if (p instanceof Response) return p;
   if (!p) return noGallery();
+  if (p.archivedAt) return archivedRefusal();
   if (p.deliveredAt) return json({ error: "This gallery was delivered. Publish to the Delivery collection instead." }, 409);
   await g.r2.put(frameKey(token, id), bytes, { httpMetadata: { contentType: "image/jpeg" } });
   // A replaced frame is watermarked again, and its card redrawn, on the next fetch.

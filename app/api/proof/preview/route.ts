@@ -4,4 +4,4 @@ import { gated, param, previewMail } from "@/lib/proofs/desk-api";
 
 export const dynamic = "force-dynamic";
 
-export const GET = gated(async (g, request) => previewMail(g, param(request, "token")));
+export const GET = gated(async (g, request) => previewMail(g, param(request, "token"), param(request, "kind")));

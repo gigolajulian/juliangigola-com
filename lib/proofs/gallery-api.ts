@@ -177,7 +177,7 @@ export async function track(token: string, request: Request, b: Record<string, u
   // An open reaches Leads only for the client: the gallery's own address, or an address already on a lead (a person
   // on the client's lead, a past client). Guests the link was passed to stay in the gallery's Activity, where
   // Make lead puts one on the desk. A test address (QA) stays in the gallery's own log too.
-  const client = !!g.proof.email && canonical(g.proof.email) === canonical(b.email);
+  const client = [g.proof.email, ...(g.proof.cc ?? [])].some((e) => !!e && canonical(e) === canonical(b.email as string));
   if (kind === "open" && kept && !isTestEmail(b.email) && (client || (await onLead(g.env, b.email))))
     await recordLead(g.env, b.email, {
       event: {

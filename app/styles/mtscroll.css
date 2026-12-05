@@ -554,7 +554,8 @@ html:not([data-mt-intro]) .mt-hero .mt-col.side{visibility:var(--vis,visible)}
 [data-mtscroll] .mt-inq .fld.bad :is(input,textarea)::placeholder{color:revert;opacity:revert}
 /* Intro: the hero is hidden while the intro waits and plays. These two rules sit here, in the stylesheet the page blocks on, and not in intro.css: that one loads with the V4 code, and on iPhone Safari the finished hero painted before it arrived. */
 /* !important: on phones the scroll rule for the wall (flow.css, `data-mt-motion` without `data-mt-held`) is more specific and showed the hero for a frame before the splash. */
-html[data-mt-intro="1"] .mt-hero .mt-wall{opacity:0!important}
+/* 0.001, not 0: the same pixel, but Chrome skips anything painted at opacity 0, so at 0 the home logged no LCP until the intro ended (~6 s). */
+html[data-mt-intro="1"] .mt-hero .mt-wall{opacity:.001!important}
 html[data-mt-intro] .mt-hero :is(.mt-scrim,h1,.mt-cap,.mt-ctas,figcaption),html[data-mt-intro] .site-hdr{opacity:0}
 
 /* Booking (b2, q1, q2, approved mock #bq): Book online gets a real heading and stays full size; By quote is a band
@@ -699,8 +700,9 @@ html[data-theme="dark"]:root .v3 .mt-hero .mt-name .mt-name-in .mt-cap{color:var
 @media (prefers-color-scheme:dark){html:root:not([data-theme="light"]) .v3 .mt-hero .mt-name .mt-name-in .mt-cap .w.w[data-tone]{color:inherit;text-shadow:none}}
 html[data-theme="dark"]:root .v3 .mt-hero .mt-name .mt-name-in .mt-cap .w.w[data-tone]{color:inherit;text-shadow:none}
 @media (min-width:1024px){
-  @media (prefers-color-scheme:dark){html:root:not([data-theme="light"]) .v3 .mt-hero .mt-scrim.mt-scrim.mt-scrim{height:calc(422 * var(--u));background:linear-gradient(to top,color-mix(in srgb,var(--bg) 72%,transparent) 30%,color-mix(in srgb,var(--bg) 62%,transparent) 50%,color-mix(in srgb,var(--bg) 38%,transparent) 70%,color-mix(in srgb,var(--bg) 12%,transparent) 86%,transparent)}}
-  html[data-theme="dark"]:root .v3 .mt-hero .mt-scrim.mt-scrim.mt-scrim{height:calc(422 * var(--u));background:linear-gradient(to top,color-mix(in srgb,var(--bg) 72%,transparent) 30%,color-mix(in srgb,var(--bg) 62%,transparent) 50%,color-mix(in srgb,var(--bg) 38%,transparent) 70%,color-mix(in srgb,var(--bg) 12%,transparent) 86%,transparent)}
+  @media (prefers-color-scheme:dark){html:root:not([data-theme="light"]) .v3 .mt-hero .mt-scrim.mt-scrim.mt-scrim{height:calc(378 * var(--u));background:linear-gradient(to top,color-mix(in srgb,var(--bg) 90%,transparent),color-mix(in srgb,var(--bg) 70%,transparent) 30%,transparent)}}
+  /* Dark, desktop: picture B, the fade behind the name lightened (Julian, 2026-12-04): 378 tall at 900 (was 422), 90% at the foot, 70% at 30%, then clear. */
+  html[data-theme="dark"]:root .v3 .mt-hero .mt-scrim.mt-scrim.mt-scrim{height:calc(378 * var(--u));background:linear-gradient(to top,color-mix(in srgb,var(--bg) 90%,transparent),color-mix(in srgb,var(--bg) 70%,transparent) 30%,transparent)}
 }
 @media (min-width:600px) and (max-width:1023px){
   @media (prefers-color-scheme:dark){html:root:not([data-theme="light"]) .v3 .mt-hero .mt-scrim.mt-scrim.mt-scrim{height:320px;background:linear-gradient(to top,color-mix(in srgb,var(--bg) 74%,transparent) 30%,color-mix(in srgb,var(--bg) 68%,transparent) 60%,color-mix(in srgb,var(--bg) 60%,transparent) 78%,color-mix(in srgb,var(--bg) 20%,transparent) 92%,transparent)}}

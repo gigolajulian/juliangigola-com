@@ -328,8 +328,10 @@ Don't:
 - Don't use the eye mark.
 Checks:
 - Text holds 4.5:1 over photos in both themes, header words included (large display text 3:1). The header reports each word's worst contrast in data-cr.
+- Kept exception (accepted by Julian 2026-12-04, don't re-flag): the home tagline in dark over the wall. Its contrast varies with the photo that lands under it (1.5:1 at its brightest pixels on one load, 7.8:1 on another, 1440). The home name must still pass.
 - At 200% zoom on a phone (300px wide) nothing is cut off, hidden or scrolls sideways.
 - With scroll observers off, every block is visible.
+- Kept exception (accepted by Julian 2026-12-05, don't re-flag): the small discipline label on /portfolio grid covers reads under 4.5:1 on light covers, since the titles moved from a gradient ground to a shadow (pick 4: a strong shadow pushed down-left, label in Plex Mono 500 at 12px). Measured at 1440 on 2026-12-05: 27 of 136 labels are under 4.5:1. The white covers sit around 3.9 to 4.0:1 (AZURE BLOOM, UKIYOSUNKNOWN), and the worst four, which he saw on the sheets, are 1.7 to 2.1:1 (ZOE, LITHE, GISELLE, MYA: short names over a light grey seamless). The titles must still pass 3:1 (lowest 3.9, ZOE).
 - Both themes and reduced motion pass before a surface is done.
 - Every component that appears has a defined enter from the motion tokens; no pop-in, no flash, no layout jump, on cold load too.
 Design system (approved by Julian 2026-11-28; live as the default for everyone, lib/flags/ds.ts and app/styles/ds.css). Rollback: `?ds=0` puts one tab back on the old look; `NEXT_PUBLIC_DS=0` in `.env.production` plus a deploy puts everyone back. Standing rules:

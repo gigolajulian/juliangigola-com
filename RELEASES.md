@@ -6,6 +6,26 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.509
+
+Portfolio grid titles get a soft shadow, the home name has a lighter fade in dark mode, swipe right in the home gallery goes back, and the admin can export CSV.
+
+## v3.0.508
+
+The nav dims the other links on the current page with no line, the portfolio film list is larger, and the proofs desk gets search, count filters and Archive.
+
+## v3.0.507
+
+The homepage paints its first photo sooner: the intro wall starts nearly invisible instead of hidden.
+
+## v3.0.506
+
+The proofs desk loads its own photos even when a gallery is closed or locked, records payments taken by hand with an undo, and has more client emails.
+
+## v3.0.505
+
+The proofs desk can mark a gallery as sent when the link went out by hand, resend the mail, preview finals, mail new photos, extend by any number of days, close now, and edit the name and note.
+
 ## v3.0.504
 
 No visible change on the site: the design notes gain a table of the design token names.
