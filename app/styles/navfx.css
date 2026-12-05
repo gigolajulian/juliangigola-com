@@ -33,15 +33,15 @@
 :root[data-navfx] .v3 .site-hdr .links a[data-ink="b"]{--nav-off:#fff}
 :root[data-navfx] .v3 .site-hdr .links a:hover{color:color-mix(in srgb,var(--nav-ink,var(--ink)) 90%,var(--nav-off))}
 /* The current page: full ink, no line, the other links dimmed (Julian, 2026-12-05, option A: "a"). The bar's thin mono
-   words dim less ("too hard to read cuz the font is thinner"), white words to 70% and black ones to 75%, which puts both
-   near the same contrast (9.7:1 and 9.5:1 on the page colour) since black on the light page starts lower. The phone
+   words dim less ("too hard to read cuz the font is thinner", then "inbetween these"), white words to 75% and black ones to
+   80%, which puts both near the same contrast (11.1:1 and 11.4:1 on the page colour) since black on the light page starts lower. The phone
    menu's big type dims to 60%: 4.63:1 at its lowest, in light. Hover and keyboard focus lift a dimmed link to full.
    Only when a link is current, so a page with none stays full. */
-:root[data-navfx] .v3 .site-hdr .links>a{--nav-dim:.7}
-@media (prefers-color-scheme:light){:root[data-navfx]:not([data-theme="dark"]) .v3 .site-hdr .links>a{--nav-dim:.75}}
-:root[data-navfx][data-theme="light"] .v3 .site-hdr .links>a{--nav-dim:.75}
-:root[data-navfx] .v3 .site-hdr .links>a[data-ink="w"]{--nav-dim:.7}
-:root[data-navfx] .v3 .site-hdr .links>a[data-ink="b"]{--nav-dim:.75}
+:root[data-navfx] .v3 .site-hdr .links>a{--nav-dim:.75}
+@media (prefers-color-scheme:light){:root[data-navfx]:not([data-theme="dark"]) .v3 .site-hdr .links>a{--nav-dim:.8}}
+:root[data-navfx][data-theme="light"] .v3 .site-hdr .links>a{--nav-dim:.8}
+:root[data-navfx] .v3 .site-hdr .links>a[data-ink="w"]{--nav-dim:.75}
+:root[data-navfx] .v3 .site-hdr .links>a[data-ink="b"]{--nav-dim:.8}
 :root[data-navfx] .v3 :is(.site-hdr .links,.pmenu.drawer)>a{transition:opacity .2s ease,color .35s ease}
 :root[data-navfx] .v3 :is(.site-hdr .links,.pmenu.drawer):has(>a[aria-current="page"])>a:not([aria-current="page"],:hover,:focus-visible){opacity:var(--nav-dim,.6)}
 :root[data-navfx] .v3 .site-hdr .links a[aria-current="page"]{color:var(--nav-ink,var(--ink))}
