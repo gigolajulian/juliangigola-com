@@ -108,6 +108,7 @@ const MoneyGlyph = glyph(
 );
 export const PlusGlyph = glyph(<path d="M12 5v14M5 12h14" />);
 const ChartGlyph = glyph(<path d="M4 20h16M7 16v-5M12 16V7M17 16v-8" />);
+const DownloadGlyph = glyph(<path d="M12 4v11M7 10l5 5 5-5M5 20h14" />);
 const GearGlyph = glyph(
   <>
     <circle cx="12" cy="12" r="3" />
@@ -205,7 +206,7 @@ export function Nav({ needs, view, go, find }: { needs: number; view: View; go: 
               }
             />
           ))}
-          {title === "Setup" ? <SideNavItem label="Export CSV" icon={MoneyGlyph} onClick={() => setExporting(true)} /> : null}
+          {title === "Setup" ? <SideNavItem label="Export CSV" icon={DownloadGlyph} onClick={() => setExporting(true)} /> : null}
           {title === "Setup"
             ? LINKS.map(([label, href, glyph]) => <SideNavItem key={label} label={label} icon={glyph} href={href} />)
             : null}
@@ -248,7 +249,7 @@ export function More({ go, find }: { go: (v: View) => void; find: () => void }) 
                 <ListItem
                   label="Export CSV"
                   description="Leads, payments, galleries and more"
-                  startContent={<Icon icon={MoneyGlyph} color="secondary" />}
+                  startContent={<Icon icon={DownloadGlyph} color="secondary" />}
                   onClick={() => setExporting(true)}
                 />
               </List>

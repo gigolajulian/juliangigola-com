@@ -16,6 +16,7 @@ import type { Proof } from "@/lib/proofs/proof-model";
 import { crc32, zipLayout } from "@/lib/proofs/zip";
 import { logged } from "@/lib/utils";
 import type { Sealer } from "@/lib/seal";
+import { TZ } from "@/lib/time-zone";
 import type { Dataset } from "@/lib/admin/export-sets";
 
 export { DATASETS, isDataset, type Dataset } from "@/lib/admin/export-sets";
@@ -201,7 +202,12 @@ export function zipOf(files: { name: string; text: string }[], when = new Date()
 }
 
 /** The download: one CSV, or a zip of several. */
-export async function exportFiles(src: Src, sets: Dataset[], since?: string, day = new Date().toISOString().slice(0, 10)) {
+export async function exportFiles(
+  src: Src,
+  sets: Dataset[],
+  since?: string,
+  day = new Date().toLocaleDateString("en-CA", { timeZone: TZ }),
+) {
   const s = sources(src);
   const files = await Promise.all(sets.map(async (set) => ({ name: `${set}-${day}.csv`, text: await csvOf(set, s, since) })));
   return files.length === 1
