@@ -677,8 +677,11 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
       </Card>
 
       {p.sentAt || p.deliveredAt ? (
-        <HStack gap={2} vAlign="end">
-          <TextInput label="Extend by, days" value={extendDays} onChange={setExtendDays} />
+        <HStack gap={2} vAlign="end" wrap="wrap">
+          {/* Narrow: at 390 a full-width input cut both buttons to "Exte…" (QA, 2026-12-04). */}
+          <div style={{ width: 96 }}>
+            <TextInput label="Extend by, days" value={extendDays} onChange={setExtendDays} />
+          </div>
           <Button
             label="Extend"
             isDisabled={!(Number(extendDays) >= 1 && Number(extendDays) <= 90)}

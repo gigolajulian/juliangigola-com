@@ -129,7 +129,9 @@ export async function previewMail(g: Gated, token: unknown, kind?: unknown) {
   if (!p) return noGallery();
   if (kind === "finals" || kind === "added") {
     const d = p.deliveredAt ? p : { ...p, closesAt: closesAt(DELIVERY_DAYS) };
-    const m = deliveryMail(d, kind === "added" ? (p.added?.length ?? 0) : 0);
+    // The same count the mail sends: an added final since removed is not news.
+    const added = p.added?.filter((id) => p.finals?.some((f) => f.id === id)).length ?? 0;
+    const m = deliveryMail(d, kind === "added" ? added : 0);
     return json({ html: webImages(m.html), subject: m.subject, to: p.email ?? null });
   }
   const sent = p.sentAt ? p : { ...p, closesAt: closesAt(p.days) };
