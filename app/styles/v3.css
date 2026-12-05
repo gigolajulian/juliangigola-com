@@ -1837,6 +1837,9 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 @media (hover:hover){.v3 .sky-ruler [data-slot]:hover::before{opacity:1;height:8px;top:-2px}.v3 .sky-ruler [data-slot]:hover b{translate:0 -2px}}
 .v3 .sky-ruler .rl{padding-top:8px;border-top:1px solid var(--line);font-size:11px;letter-spacing:.12em;color:var(--mute);line-height:1.35}
 .v3 .sky-ruler .rl+.rl{padding-left:6px;border-left:1px solid var(--line)}
+/* Desktop: the part names sit above the lit track, in the gap under the calendar, taking no height of their own. Under them
+   they were the column's last line, under the pinned Continue bar on load at 1440x900 and 1920x1080 (Julian: "fix"). */
+@media (min-width:700px){.v3 .sky-ruler .rl{grid-row:1;align-self:start;height:14px;margin:-18px 0 4px;padding:0;border:0;line-height:14px}.v3 .sky-ruler .rl+.rl{padding-left:0;border-left:0}.v3 .sky-ruler [data-slot]{grid-row:2}}
 @keyframes sky-seg{from{transform:scaleX(0)}}
 @media (prefers-reduced-motion:reduce){.v3 :is(.sky-rows,.sky-ruler) :is(*,*::before){animation:none;transition:none}}
 /* the readout under the times, AM and PM in the hour's color, then the details */
