@@ -7,7 +7,7 @@
  * The Next routes call the same functions, for `next dev`.
  * ─────────────────────────────────────────────────────────────── */
 
-import { sealer } from "@/lib/seal";
+import { sealerFor, type SealKeys } from "@/lib/seal";
 import { finalKey, PREVIEW_W, THUMB_W, isFrameId, isStrongId, isToken, shotOrder, type Proof } from "@/lib/proofs/proof-model";
 import { readPublic, shutReason } from "@/lib/proofs/proof-store";
 import { crc32, uniqueNames, zipLayout } from "@/lib/proofs/zip";
@@ -19,14 +19,14 @@ declare global {
   }
 }
 
-type Env = Pick<CloudflareEnv, "INBOX" | "PROOFS" | "IMAGES" | "LEADS_KEY" | "DOWNLOAD_LIMIT" | "DOWNLOAD_LIMIT_GALLERY">;
+type Env = SealKeys & Pick<CloudflareEnv, "INBOX" | "PROOFS" | "IMAGES" | "DOWNLOAD_LIMIT" | "DOWNLOAD_LIMIT_GALLERY">;
 
 /**
  * The gallery a delivery link opens, or null. By its public id only, and only a strong one (Send finals moves an old
  * Nov 11 id to a shoot id). Before Send finals Julian can look at it, as with proofs; after, it closes with the gallery.
  */
 export async function deliveryIn(env: Env, id: string, cookie: string | null) {
-  const seal = sealer(env.LEADS_KEY);
+  const seal = sealerFor(env);
   if (!isToken(id) || !isStrongId(id) || !env.INBOX || !env.PROOFS || !seal) return { shut: "closed" as const };
   const s = await seal;
   const p = await readPublic(env.INBOX, s, id);
