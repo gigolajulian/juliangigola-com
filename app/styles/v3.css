@@ -647,7 +647,7 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 :root[data-theme="light"] .v3 .rc-in{padding-top:240px;background:linear-gradient(to top,rgb(var(--scrim) / .88),rgb(var(--scrim) / .8) 40%,rgb(var(--scrim) / .6) 62%,rgb(var(--scrim) / .36) 78%,rgb(var(--scrim) / .15) 90%,rgb(var(--scrim) / .04) 97%,rgb(var(--scrim) / 0))}
 :root[data-theme="light"] .v3 .rc-in .lbl{color:rgb(var(--on-photo) / .9)}
 .v3 .reach-call .btn.fill{background:rgb(var(--on-photo));color:var(--night);border-color:rgb(var(--on-photo))}
-.v3 .reach-call{--btn-ink:rgb(var(--on-photo))}
+.v3 .reach-call{--btn-ink:rgb(var(--on-photo));--btn-on:var(--night)}
 @media (hover:hover){.v3 .reach-call .btn.fill:hover{background:transparent;color:rgb(var(--on-photo))}}
 @media (max-width:800px){.v3 .reach-call{border-top:0;padding-top:0}}
 .v3 .ab-logos{display:flex;flex-direction:column;gap:16px;padding:24px var(--gr) 72px var(--g)}
@@ -1253,9 +1253,9 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 /* Motion plan 01: the ink rises from the bottom on hover (180ms in, 120ms out), a press dips to .97; the glass Play keeps its own look. */
 :root[data-v3motion] .v3 .btn:not(.cn-light){background:transparent;transition:background-color .12s cubic-bezier(.4,0,.2,1),color .12s,scale .08s,background-size .12s}
 :root[data-v3motion] .v3 .btn.fill:not(.cn-light){background-color:var(--btn-ink,var(--ink))}
-/* Hover is a colour fade, no wipe (Julian, 2026-12-05: "fix"): the outline takes a 12% ink tint, the filled one eases to 80% ink. Words keep their colour. */
+/* Hover is a colour fade, no wipe (Julian, 2026-12-05: "fix"): the outline takes a 12% ink tint, the filled one eases 20% toward its words' colour (--btn-on). Words keep their colour. */
 @media (hover:hover){:root[data-v3motion] .v3 .btn:not(.cn-light):hover{background-color:color-mix(in srgb,var(--btn-ink,var(--ink)) 12%,transparent);color:var(--btn-ink,var(--ink));transition-duration:.18s,.18s,.08s,.18s}
-:root[data-v3motion] .v3 .btn.fill:not(.cn-light):hover{background-color:color-mix(in srgb,var(--btn-ink,var(--ink)) 80%,var(--bg));color:var(--bg)}}
+:root[data-v3motion] .v3 .btn.fill:not(.cn-light):hover{background-color:color-mix(in srgb,var(--btn-ink,var(--ink)) 80%,var(--btn-on,var(--bg)));color:var(--btn-on,var(--bg))}}
 :root[data-v3motion] .v3 .btn{transition-property:background-color,color,scale,background-size}
 :root[data-v3motion] .v3 .btn:active{scale:.97}
 /* Motion plan 03: a new step's heading rises in a mask (0.45s expo.out) and the current rail segment fills left to right (0.3s). */
