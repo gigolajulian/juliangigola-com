@@ -35,7 +35,7 @@ import { Timeline } from "@/components/proofs/timeline";
 import { useClock } from "@/components/proofs/use-clock";
 import { authed, loadErrorText, LOCKED, stampPT } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
-import { extraFrames, publicId, remindState, THUMB_W, type CardCrop } from "@/lib/proofs/proof-model";
+import { extraFrames, publicId, remindState, type CardCrop } from "@/lib/proofs/proof-model";
 import { DAY_MS } from "@/lib/time-zone";
 import { qflag } from "@/lib/flags/query";
 
