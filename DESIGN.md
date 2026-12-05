@@ -361,4 +361,5 @@ Design system, second pass (approved by Julian 2026-12-03, his picks A1 B1 C1 D1
 - Copy (picks H2, I3). The Other tile reads "Something else" with an arrow. The call line reads "Rather talk first?" then "Free 15 min call".
 - Live sizes that differ from the tokens at the top of this file: fields 16px (not 0.875rem), chips 44 tall on touch (not 36), step-bar buttons 48, and no 12px card exists (live radii: 0, 3px kbd, 4px search, pill, dot).
 Map: components/dev/debug-overlay.tsx
+Tokens: the `--ds-*` names, values and jobs (time, curves, type, space, corners), the older names they replace and the `?clock` trial are in the Full file under Tokens. Source: app/styles/ds.css.
 Full: .impeccable/design-full.md (read a section when you need its detail)
