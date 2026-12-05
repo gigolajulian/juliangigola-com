@@ -26,8 +26,12 @@ and runs `tests/perf`: swipe landing and frame timing, splash timing, layout
 and first-screen image weight, on every page at eight sizes. It ends with a
 table per measurement. The budgets are in `tests/perf/budgets.json`.
 
-`.github/workflows/ci.yml` runs typecheck, lint, a build and the perf suite on
-every pull request and every push to `main`.
+`.github/workflows/ci.yml` runs on every pull request and every push to
+`main`: the backend and frontend gate suites (`scripts/test/gate.mjs`: Vitest,
+the `scripts/check-*` self-checks, route types, tsc, eslint), the component
+tests, and gitleaks over the history. On a pull request into `next` the
+frontend job also builds and runs the browser UI tests. The perf suite runs
+only by hand: Actions > CI > Run workflow.
 
 ## Browser support
 
