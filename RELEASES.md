@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.501
+
+New motion timings are on for everyone: menus, cards and page changes use the One Clock durations and easing.
+
 ## v3.0.500
 
 On phones, the two reference buttons on the booking form sit side by side.
