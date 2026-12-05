@@ -300,7 +300,11 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
    stays one line on 360 phones (Julian, 2026-12-05, "12", and pick 4 after "add a spread more towards the
    bottom and left"; it replaced the 11-09 gradient). Titles hold 3:1 on every cover (lowest 3.9, ZOE); the small label
    dips under 4.5 on the white ones, accepted (DESIGN.md). */
-.v3 .wt-n{gap:6px;padding:76px 14px 12px;background:none;text-shadow:0 0 3px rgb(var(--scrim) / .8),-3px 6px 12px rgb(var(--scrim) / .76),-12px 18px 32px rgb(var(--scrim) / .7),-24px 36px 64px rgb(var(--scrim) / .6),-8px 10px 20px rgb(var(--scrim) / .5)}.v3 .wt-n .lbl{font-weight:500;font-size:12px}@media (max-width:379.98px){.v3 .wt-n .lbl{letter-spacing:.12em}}.v3 .wt-n b{font-size:min(clamp(1.25rem,calc(1.6*var(--v3u)),1.75rem),calc((100cqi - 28px) * 2.6 / var(--n)),calc((100cqi - 28px) * 1.4 / var(--w)))}
+/* The title alone on the photo: an even pool pushed down-left, no tight core, so a white cover gets a soft spread and not a hard blob (Julian: "needs to spread more"). */
+.v3 .wt-n{padding:76px 14px 12px;background:none;text-shadow:0 0 5px rgb(var(--scrim) / .85),-2px 3px 10px rgb(var(--scrim) / .85),-4px 8px 20px rgb(var(--scrim) / .8),-10px 16px 40px rgb(var(--scrim) / .7),-18px 30px 70px rgb(var(--scrim) / .6),-30px 48px 110px rgb(var(--scrim) / .5)}
+/* The discipline, off the photo: under it, right aligned, in the page's muted ink. */
+.v3 .wt-l{display:block;margin-top:8px;font:500 11px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;text-align:right;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v3 .wt-n b{font-size:min(clamp(1.25rem,calc(1.6*var(--v3u)),1.75rem),calc((100cqi - 28px) * 2.6 / var(--n)),calc((100cqi - 28px) * 1.4 / var(--w)))}
 .v3 .sc-n{gap:10px;padding:64px 24px 22px}.v3 .sc-n b{font-size:min(clamp(2.5rem,calc(4.6*var(--v3u)),5rem),calc((100cqi - 48px) * 2.6 / var(--n)),calc((100cqi - 48px) * 1.4 / var(--w)))}
 /* Covers leaving on a chip or view change (work.tsx): put back where they stood, still, while the layer fades. */
 .v3 .wghost{position:absolute!important;left:0;top:0;width:0!important;height:0!important;display:block!important;margin:0!important;padding:0!important;overflow:visible!important;pointer-events:none}
@@ -647,7 +651,7 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 :root[data-theme="light"] .v3 .rc-in{padding-top:240px;background:linear-gradient(to top,rgb(var(--scrim) / .88),rgb(var(--scrim) / .8) 40%,rgb(var(--scrim) / .6) 62%,rgb(var(--scrim) / .36) 78%,rgb(var(--scrim) / .15) 90%,rgb(var(--scrim) / .04) 97%,rgb(var(--scrim) / 0))}
 :root[data-theme="light"] .v3 .rc-in .lbl{color:rgb(var(--on-photo) / .9)}
 .v3 .reach-call .btn.fill{background:rgb(var(--on-photo));color:var(--night);border-color:rgb(var(--on-photo))}
-.v3 .reach-call{--btn-ink:rgb(var(--on-photo))}
+.v3 .reach-call{--btn-ink:rgb(var(--on-photo));--btn-on:var(--night)}
 @media (hover:hover){.v3 .reach-call .btn.fill:hover{background:transparent;color:rgb(var(--on-photo))}}
 @media (max-width:800px){.v3 .reach-call{border-top:0;padding-top:0}}
 .v3 .ab-logos{display:flex;flex-direction:column;gap:16px;padding:24px var(--gr) 72px var(--g)}
@@ -1251,12 +1255,12 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 @media (prefers-reduced-motion:reduce){.mo-player .pl-bar,.mo-player .pl-info,.mo-player .pl-tint{transition:none}}
 
 /* Motion plan 01: the ink rises from the bottom on hover (180ms in, 120ms out), a press dips to .97; the glass Play keeps its own look. */
-:root[data-v3motion] .v3 .btn:not(.cn-light){background:linear-gradient(var(--btn-ink,var(--ink)),var(--btn-ink,var(--ink))) bottom/100% 0 no-repeat transparent;transition:background-size .12s cubic-bezier(.4,0,.2,1),color .12s,scale .08s}
-:root[data-v3motion] .v3 .btn.fill:not(.cn-light){background-size:100% 100%}
-@media (hover:hover){:root[data-v3motion] .v3 .btn:not(.cn-light):hover{background-size:100% 100%;color:var(--bg);transition-duration:.18s,.18s,.08s}
-:root[data-v3motion] .v3 .reach-call .btn:hover{color:var(--night)}
-:root[data-v3motion] .v3 .btn.fill:not(.cn-light):hover{background-size:100% 0;color:var(--btn-ink,var(--ink))}}
-:root[data-v3motion] .v3 .btn{transition-property:background-size,color,scale}
+:root[data-v3motion] .v3 .btn:not(.cn-light){background:transparent;transition:background-color .12s cubic-bezier(.4,0,.2,1),color .12s,scale .08s,background-size .12s}
+:root[data-v3motion] .v3 .btn.fill:not(.cn-light){background-color:var(--btn-ink,var(--ink))}
+/* Hover is a colour fade, no wipe (Julian, 2026-12-05: "fix"): the outline takes a 12% ink tint, the filled one eases 20% toward its words' colour (--btn-on). Words keep their colour. */
+@media (hover:hover){:root[data-v3motion] .v3 .btn:not(.cn-light):hover{background-color:color-mix(in srgb,var(--btn-ink,var(--ink)) 12%,transparent);color:var(--btn-ink,var(--ink));transition-duration:.18s,.18s,.08s,.18s}
+:root[data-v3motion] .v3 .btn.fill:not(.cn-light):hover{background-color:color-mix(in srgb,var(--btn-ink,var(--ink)) 80%,var(--btn-on,var(--bg)));color:var(--btn-on,var(--bg))}}
+:root[data-v3motion] .v3 .btn{transition-property:background-color,color,scale,background-size}
 :root[data-v3motion] .v3 .btn:active{scale:.97}
 /* Motion plan 03: a new step's heading rises in a mask (0.45s expo.out) and the current rail segment fills left to right (0.3s). */
 @media (prefers-reduced-motion:no-preference){
