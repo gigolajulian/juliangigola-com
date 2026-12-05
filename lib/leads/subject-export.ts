@@ -91,12 +91,13 @@ function galleryCopy(p: Proof, who: string): GalleryCopy | null {
   const own = same(p.email, who) || same(p.submittedBy, who);
   const notes = Object.fromEntries(Object.entries(p.notes ?? {}).map(([id, n]) => [nameOf(id), n]));
   return {
-    ...(p.email ? { sentTo: p.email } : {}),
+    // A visitor's copy never carries the gallery owner's or the submitter's address.
+    ...(own && p.email ? { sentTo: p.email } : {}),
     createdAt: p.createdAt,
     ...(p.sentAt ? { sentAt: p.sentAt } : {}),
     ...(p.closesAt ? { closesAt: p.closesAt } : {}),
     ...(p.submittedAt ? { submittedAt: p.submittedAt } : {}),
-    ...(p.submittedBy ? { submittedBy: p.submittedBy } : {}),
+    ...(own && p.submittedBy ? { submittedBy: p.submittedBy } : {}),
     ...(p.deliveredAt ? { deliveredAt: p.deliveredAt } : {}),
     ...(p.firstDownloadAt ? { firstDownloadAt: p.firstDownloadAt } : {}),
     ...(own && p.selects.length ? { selects: p.selects.map(nameOf) } : {}),

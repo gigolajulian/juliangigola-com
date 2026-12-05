@@ -123,12 +123,7 @@ function Win({ label, win, onClick }: { label: string; win: string; onClick: () 
       onPointerEnter={(e) => e.pointerType === "mouse" && setOver(true)}
       onPointerLeave={() => setOver(false)}
     >
-      <Button
-        label={over ? win : label}
-        variant="primary"
-        icon={<Icon icon={PlaneGlyph} />}
-        onClick={onClick}
-      />
+      <Button label={over ? win : label} variant="primary" icon={<Icon icon={PlaneGlyph} />} onClick={onClick} />
     </span>
   );
 }
@@ -263,18 +258,7 @@ function useLeadDetail({
 }
 
 type Editing =
-  | "contact"
-  | "quote"
-  | "remind"
-  | "licence"
-  | "snooze"
-  | "merge"
-  | "invoice"
-  | "quoteDoc"
-  | "deliver"
-  | "payment"
-  | `pay:${string}`
-  | null;
+  "contact" | "quote" | "remind" | "licence" | "snooze" | "merge" | "invoice" | "quoteDoc" | "deliver" | "payment" | `pay:${string}` | null;
 
 /** What came in on an invoice, one line: "Deposit $150 · Zelle $200 Dec 14 · $300 left". */
 const payLine = (inv: Invoice) =>
@@ -426,7 +410,7 @@ function LeadMoreMenu({
 
 /** A privacy request: everything on record for the address as one JSON file (`app/api/leads/export`), for him to read and send. */
 async function exportData(email: string) {
-  const blob = await adminBlob(`/api/leads/export?email=${encodeURIComponent(email)}`, "Export failed");
+  const blob = await adminBlob("/api/leads/export", "Export failed", authed(), { email });
   const url = URL.createObjectURL(blob);
   Object.assign(document.createElement("a"), {
     href: url,
@@ -913,10 +897,7 @@ export function LeadDesk({
                     <Button label="New invoice" variant="secondary" size="sm" isDisabled={!lead} onClick={() => setEditing("invoice")} />
                   </Head>
                   {editing === "payment" ? (
-                    <PaymentForm
-                      onSave={(p) => run(patch({ payment: p }), "Payment logged.")}
-                      onCancel={() => setEditing(null)}
-                    />
+                    <PaymentForm onSave={(p) => run(patch({ payment: p }), "Payment logged.")} onCancel={() => setEditing(null)} />
                   ) : null}
                   {editing === "quote" ? (
                     <QuoteForm
@@ -1042,7 +1023,12 @@ export function LeadDesk({
                                     ) : (
                                       <>
                                         {isSettled(inv) ? null : (
-                                          <Button label="Add payment" variant="ghost" size="sm" onClick={() => setEditing(`pay:${inv.no}`)} />
+                                          <Button
+                                            label="Add payment"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => setEditing(`pay:${inv.no}`)}
+                                          />
                                         )}
                                         {byRows ? null : (
                                           <Button
@@ -1106,7 +1092,10 @@ export function LeadDesk({
                           <StackItem size="fill">
                             {lead?.deliver ? (
                               <Text>
-                                {[lead.deliver.due ? `Due ${endDay(lead.deliver.due)}` : null, lead.deliver.count ? `${lead.deliver.count} edits` : null]
+                                {[
+                                  lead.deliver.due ? `Due ${endDay(lead.deliver.due)}` : null,
+                                  lead.deliver.count ? `${lead.deliver.count} edits` : null,
+                                ]
                                   .filter(Boolean)
                                   .join(", ")}
                               </Text>
@@ -1404,7 +1393,15 @@ function PaymentForm({
   const save = () => ok && onSave({ amount: amount!, date, method, ref });
   return (
     <HStack gap={2} vAlign="end" wrap="wrap">
-      <NumberInput label="Amount in dollars" size="sm" value={amount} onChange={(v) => setAmount(v ?? null)} min={0} width={150} onEnter={save} />
+      <NumberInput
+        label="Amount in dollars"
+        size="sm"
+        value={amount}
+        onChange={(v) => setAmount(v ?? null)}
+        min={0}
+        width={150}
+        onEnter={save}
+      />
       <DateInput label="Paid on" size="sm" value={(date || undefined) as never} onChange={(v) => setDate(v ?? "")} />
       <Selector label="How" size="sm" value={method} onChange={setMethod} options={[...PAY_METHODS]} />
       <TextInput label="Reference" size="sm" value={ref} onChange={setRef} placeholder="Invoice 11262" width={180} />

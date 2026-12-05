@@ -9,7 +9,7 @@ import { proofKey, type Proof } from "@/lib/proofs/proof-model";
 import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
 import { desk } from "../desk-routes";
 
-/* A privacy request (PRIV-3, the policy's "a copy in a portable form"): GET /api/leads/export?email= gathers one
+/* A privacy request (PRIV-3, the policy's "a copy in a portable form"): POST /api/leads/export { email } gathers one
    address's lead, log, enquiries, contract and galleries into one JSON download, and nobody else's. */
 
 const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
@@ -96,9 +96,9 @@ beforeEach(() => {
 });
 
 const get = (email: string, key?: string | null) =>
-  desk("GET", `/export?email=${encodeURIComponent(email)}`, key === undefined ? {} : { key });
+  desk("POST", "/export", key === undefined ? { body: { email } } : { body: { email }, key });
 
-describe("GET /api/leads/export", () => {
+describe("POST /api/leads/export", () => {
   it("gathers one address's lead, log, enquiries, contract and galleries as a JSON download", async () => {
     await seed();
     const r = await get(MAYA);
@@ -168,7 +168,45 @@ describe("GET /api/leads/export", () => {
   it("answers 404 for an address with nothing on record, 400 for none, 401 without the key", async () => {
     await seed();
     expect((await get("nobody@example.com")).status).toBe(404);
-    expect((await desk("GET", "/export")).status).toBe(400);
+    expect((await desk("POST", "/export")).status).toBe(400);
     expect((await get(MAYA, null)).status).toBe(401);
+  });
+
+  it("takes the address from the body only, so it never sits in a URL or a request log", async () => {
+    await seed();
+    const route = await import("@/app/api/leads/export/route");
+    expect(route).not.toHaveProperty("GET");
+    expect((await desk("POST", `/export?email=${encodeURIComponent(MAYA)}`)).status).toBe(400);
+  });
+
+  it("a visitor's copy carries no one else's address", async () => {
+    await seed();
+    const kim = "kim@example.com";
+    await writeProof(
+      kv as never,
+      s,
+      gallery("tok-kim", {
+        email: "owner@example.com",
+        submittedBy: "owner@example.com",
+        viewers: {
+          [kim]: {
+            name: "Kim",
+            first: at(7),
+            last: at(7),
+            visits: 1,
+            seconds: 5,
+            devices: [],
+            places: [],
+            picks: [],
+            looks: {},
+            events: [],
+          },
+        },
+      }),
+    );
+    const x = await (await get(kim)).json();
+    expect(x.galleries).toHaveLength(1);
+    expect(x.galleries[0].visits).toMatchObject({ name: "Kim" });
+    expect(JSON.stringify(x)).not.toContain("owner@example.com");
   });
 });
