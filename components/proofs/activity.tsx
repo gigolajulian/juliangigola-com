@@ -22,6 +22,8 @@ import { canonical } from "@/lib/seal";
 
 /** Guests shown before "Show all": a wedding can bring dozens. */
 const GUESTS_SHOWN = 5;
+/** A small ghost Button's own inline padding: the facts line starts where the name's text does. */
+const ROW_INSET = 12;
 
 const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 const secs = (n: number) => (n < 90 ? `${Math.round(n)} s` : `${Math.round(n / 60)} min`);
@@ -120,27 +122,32 @@ export function ActivityDesk({ p, changed }: { p: ProofRow; changed: () => void 
         : `${x.picks.length} picks`,
       `last ${stampPT(x.last)}`,
     ];
+    // The name on its own line, so a long address never squeezes it; the facts and Make lead below, lined up with the name's text.
     return (
-      <HStack key={k} gap={2} vAlign="center">
-        <div style={{ flex: 1, minWidth: 0 }}>
+      <VStack key={k} gap={0}>
+        <div>
           <Button
             label={x.name ? `${x.name} · ${k}` : k}
             variant={k === email ? "secondary" : "ghost"}
             size="sm"
             onClick={() => setWho(k)}
           />
-          <Text type="code" size="sm" color="secondary">
-            {facts.join(" · ")}
-          </Text>
         </div>
-        {guest ? (
-          made.has(k) ? (
-            <Badge label="On Leads" variant="success" />
-          ) : (
-            <Button label="Make lead" variant="ghost" size="sm" clickAction={() => makeLead(k)} />
-          )
-        ) : null}
-      </HStack>
+        <HStack gap={2} vAlign="center" style={{ paddingInlineStart: ROW_INSET }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Text type="code" size="sm" color="secondary">
+              {facts.join(" · ")}
+            </Text>
+          </div>
+          {guest ? (
+            made.has(k) ? (
+              <Badge label="On Leads" variant="success" />
+            ) : (
+              <Button label="Make lead" variant="ghost" size="sm" clickAction={() => makeLead(k)} />
+            )
+          ) : null}
+        </HStack>
+      </VStack>
     );
   };
 
