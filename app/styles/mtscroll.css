@@ -700,8 +700,9 @@ html[data-theme="dark"]:root .v3 .mt-hero .mt-name .mt-name-in .mt-cap{color:var
 @media (prefers-color-scheme:dark){html:root:not([data-theme="light"]) .v3 .mt-hero .mt-name .mt-name-in .mt-cap .w.w[data-tone]{color:inherit;text-shadow:none}}
 html[data-theme="dark"]:root .v3 .mt-hero .mt-name .mt-name-in .mt-cap .w.w[data-tone]{color:inherit;text-shadow:none}
 @media (min-width:1024px){
-  @media (prefers-color-scheme:dark){html:root:not([data-theme="light"]) .v3 .mt-hero .mt-scrim.mt-scrim.mt-scrim{height:calc(422 * var(--u));background:linear-gradient(to top,color-mix(in srgb,var(--bg) 72%,transparent) 30%,color-mix(in srgb,var(--bg) 62%,transparent) 50%,color-mix(in srgb,var(--bg) 38%,transparent) 70%,color-mix(in srgb,var(--bg) 12%,transparent) 86%,transparent)}}
-  html[data-theme="dark"]:root .v3 .mt-hero .mt-scrim.mt-scrim.mt-scrim{height:calc(422 * var(--u));background:linear-gradient(to top,color-mix(in srgb,var(--bg) 72%,transparent) 30%,color-mix(in srgb,var(--bg) 62%,transparent) 50%,color-mix(in srgb,var(--bg) 38%,transparent) 70%,color-mix(in srgb,var(--bg) 12%,transparent) 86%,transparent)}
+  @media (prefers-color-scheme:dark){html:root:not([data-theme="light"]) .v3 .mt-hero .mt-scrim.mt-scrim.mt-scrim{height:calc(378 * var(--u));background:linear-gradient(to top,color-mix(in srgb,var(--bg) 90%,transparent),color-mix(in srgb,var(--bg) 70%,transparent) 30%,transparent)}}
+  /* Dark, desktop: picture B, the fade behind the name lightened (Julian, 2026-12-04): 378 tall at 900 (was 422), 90% at the foot, 70% at 30%, then clear. */
+  html[data-theme="dark"]:root .v3 .mt-hero .mt-scrim.mt-scrim.mt-scrim{height:calc(378 * var(--u));background:linear-gradient(to top,color-mix(in srgb,var(--bg) 90%,transparent),color-mix(in srgb,var(--bg) 70%,transparent) 30%,transparent)}
 }
 @media (min-width:600px) and (max-width:1023px){
   @media (prefers-color-scheme:dark){html:root:not([data-theme="light"]) .v3 .mt-hero .mt-scrim.mt-scrim.mt-scrim{height:320px;background:linear-gradient(to top,color-mix(in srgb,var(--bg) 74%,transparent) 30%,color-mix(in srgb,var(--bg) 68%,transparent) 60%,color-mix(in srgb,var(--bg) 60%,transparent) 78%,color-mix(in srgb,var(--bg) 20%,transparent) 92%,transparent)}}
