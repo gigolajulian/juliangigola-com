@@ -216,10 +216,11 @@ export function HomeIntro({ extras = [] }: { extras?: HomeFrame[] }) {
 
     root.dataset.mtIntro = "1"; // wall hidden, scroll locked, until the first frames are ready
     root.dataset.mtOwn = ""; // the intro holds state 1 now, with its own cap: the head script's 6s fallback stands down
-    // While the splash covers the page (states 1 and 2) nothing under it takes focus: Tab landed on header links at opacity 0.
+    // Until the intro ends, however it ends, nothing under it takes focus: Tab landed on header links at opacity 0, and in
+    // state 3 on frames not yet landed and the header, which only shows once the intro is over (mtscroll.css).
     const under = [document.querySelector<HTMLElement>(".site-hdr"), document.getElementById("main")].filter((n): n is HTMLElement => !!n);
     const lock = new MutationObserver(() => {
-      const on = root.dataset.mtIntro === "1" || root.dataset.mtIntro === "2";
+      const on = "mtIntro" in root.dataset;
       under.forEach((n) => (n.inert = on));
       if (!("mtIntro" in root.dataset)) lock.disconnect();
     });
