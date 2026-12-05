@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.508
+
+The nav dims the other links on the current page with no line, the portfolio film list is larger, and the proofs desk gets search, count filters and Archive.
+
 ## v3.0.507
 
 The homepage paints its first photo sooner: the intro wall starts nearly invisible instead of hidden.
