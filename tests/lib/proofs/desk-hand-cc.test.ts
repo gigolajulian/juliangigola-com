@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { amountOwed, cleanSettings, type Proof } from "../../../lib/proofs/proof-model";
+import { paidTotal } from "../../../lib/leads/activity-log";
+import { handPayments, type LeadEvent } from "../../../lib/leads/leads";
 
 /* Paid by hand counts toward what the client owes at Send; more client emails are kept clean. 2026-12-04. */
 
@@ -15,6 +17,7 @@ vi.mock("../../../lib/leads/lead-store", async (actual) => ({
   recordLead: vi.fn(async () => ({ status: "updated" })),
 }));
 const { galleryAction } = await import("../../../lib/proofs/desk-api");
+const { recordLead } = await import("../../../lib/leads/lead-store");
 
 const proof = (o: Partial<Proof> = {}): Proof =>
   ({
@@ -51,6 +54,17 @@ describe("paid by hand", () => {
     expect((await act(proof(), { action: "handPaid", amount: 0, method: "Cash" })).status).toBe(400);
     expect((await act(proof({ handPaid: paid }), { action: "handUndo", ref: paid[0].ref })).status).toBe(200);
     expect(store.written[0].handPaid).toBeUndefined();
+  });
+
+  it("an undo takes the lead's paid total back to 0 and drops it from the list", async () => {
+    const rec = vi.mocked(recordLead);
+    rec.mockClear();
+    await act(proof({ email: "a@x.com" }), { action: "handPaid", amount: 50, method: "Zelle" });
+    const paid = store.written[0].handPaid!;
+    await act(proof({ email: "a@x.com", handPaid: paid }), { action: "handUndo", ref: paid[0].ref });
+    const log = rec.mock.calls.map((c) => (c[2] as { event: LeadEvent }).event);
+    expect(paidTotal(log)).toBe(0);
+    expect(handPayments(log)).toEqual([]);
   });
 });
 

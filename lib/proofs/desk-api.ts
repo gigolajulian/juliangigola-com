@@ -244,7 +244,11 @@ const ACTIONS: Record<string, (g: Gated, p: Proof, b: Record<string, unknown>, r
     const rest = p.handPaid!.filter((x) => x !== hit);
     const next: Proof = { ...p, handPaid: rest.length ? rest : undefined };
     await writeProof(g.kv, g.s, next);
-    if (p.email) await recordLead(g.env, p.email, { event: { at: new Date().toISOString(), kind: "edit", ref: `undo:${hit.ref}`, note: "hand payment undone" } });
+    // Same shape as the Leads desk's own undo (lead-patch.ts): a negative payment, so the lead's paid total drops back.
+    if (p.email)
+      await recordLead(g.env, p.email, {
+        event: { at: new Date().toISOString(), kind: "payment", amount: -hit.amount / 100, ref: `undo:${hit.ref}`, note: `Undone: ${hit.how}, ${p.name}` },
+      });
     return json({ proof: forDesk(next) });
   },
   /** Close now: the clock ends here. Extend opens it again. */
