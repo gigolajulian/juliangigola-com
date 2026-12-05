@@ -2,6 +2,7 @@ import * as React from "react";
 import type { SearchableItem } from "@astryxdesign/core/Typeahead";
 import { Layout, LayoutContent, LayoutHeader, VStack } from "@astryxdesign/core/Layout";
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
+import { ExportDialog } from "@/components/desk/export-dialog";
 import { Icon } from "@astryxdesign/core/Icon";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { Heading, Text } from "@astryxdesign/core/Text";
@@ -107,6 +108,7 @@ const MoneyGlyph = glyph(
 );
 export const PlusGlyph = glyph(<path d="M12 5v14M5 12h14" />);
 const ChartGlyph = glyph(<path d="M4 20h16M7 16v-5M12 16V7M17 16v-8" />);
+const DownloadGlyph = glyph(<path d="M12 4v11M7 10l5 5 5-5M5 20h14" />);
 const GearGlyph = glyph(
   <>
     <circle cx="12" cy="12" r="3" />
@@ -166,8 +168,10 @@ export const GO: Found[] = [["today", "Today"], ...SECTIONS.map(([to, label]): [
 }));
 
 export function Nav({ needs, view, go, find }: { needs: number; view: View; go: (v: View) => void; find: () => void }) {
+  const [exporting, setExporting] = React.useState(false);
   return (
     <SideNav header={<SideNavHeading heading="Desk" subheading="juliangigola.com" />}>
+      {exporting ? <ExportDialog isOpen onOpenChange={setExporting} /> : null}
       <SideNavSection title="Desk" isHeaderHidden>
         <SideNavItem label="New lead" icon={PlusGlyph} isSelected={view === "new"} onClick={() => go("new")} />
         <SideNavItem
@@ -202,6 +206,7 @@ export function Nav({ needs, view, go, find }: { needs: number; view: View; go: 
               }
             />
           ))}
+          {title === "Setup" ? <SideNavItem label="Export CSV" icon={DownloadGlyph} onClick={() => setExporting(true)} /> : null}
           {title === "Setup"
             ? LINKS.map(([label, href, glyph]) => <SideNavItem key={label} label={label} icon={glyph} href={href} />)
             : null}
@@ -213,44 +218,54 @@ export function Nav({ needs, view, go, find }: { needs: number; view: View; go: 
 
 /** The phone's More tab: everything the side nav holds below the four tabs. */
 export function More({ go, find }: { go: (v: View) => void; find: () => void }) {
+  const [exporting, setExporting] = React.useState(false);
   return (
-    <Layout
-      height="fill"
-      header={
-        <LayoutHeader>
-          <Heading level={1} weight="bold">
-            More
-          </Heading>
-        </LayoutHeader>
-      }
-      content={
-        <LayoutContent role="main" label="More" padding={4}>
-          <VStack gap={5}>
-            <List hasDividers>
-              <ListItem
-                label="Jump or do"
-                description="Find a lead or page, add a task, start an invoice"
-                startContent={<Icon icon={FindGlyph} color="secondary" />}
-                onClick={find}
-              />
-              <ListItem label="New lead" startContent={<Icon icon={PlusGlyph} color="secondary" />} onClick={() => go("new")} />
-              {SECTIONS.filter(([to]) => to !== "leads" && to !== "calendar").map(([to, label]) => (
-                <ListItem key={to} label={label} startContent={<Icon icon={GLYPH[to]!} color="secondary" />} onClick={() => go(to)} />
-              ))}
-              <ListItem label="Put aside" startContent={<Icon icon={InboxGlyph} color="secondary" />} onClick={() => go("aside")} />
-            </List>
-            <VStack gap={1}>
-              <Eyebrow>ELSEWHERE</Eyebrow>
+    <>
+      {exporting ? <ExportDialog isOpen onOpenChange={setExporting} /> : null}
+      <Layout
+        height="fill"
+        header={
+          <LayoutHeader>
+            <Heading level={1} weight="bold">
+              More
+            </Heading>
+          </LayoutHeader>
+        }
+        content={
+          <LayoutContent role="main" label="More" padding={4}>
+            <VStack gap={5}>
               <List hasDividers>
-                {LINKS.map(([label, href, glyph]) => (
-                  <ListItem key={label} label={label} startContent={<Icon icon={glyph} color="secondary" />} href={href} />
+                <ListItem
+                  label="Jump or do"
+                  description="Find a lead or page, add a task, start an invoice"
+                  startContent={<Icon icon={FindGlyph} color="secondary" />}
+                  onClick={find}
+                />
+                <ListItem label="New lead" startContent={<Icon icon={PlusGlyph} color="secondary" />} onClick={() => go("new")} />
+                {SECTIONS.filter(([to]) => to !== "leads" && to !== "calendar").map(([to, label]) => (
+                  <ListItem key={to} label={label} startContent={<Icon icon={GLYPH[to]!} color="secondary" />} onClick={() => go(to)} />
                 ))}
+                <ListItem label="Put aside" startContent={<Icon icon={InboxGlyph} color="secondary" />} onClick={() => go("aside")} />
+                <ListItem
+                  label="Export CSV"
+                  description="Leads, payments, galleries and more"
+                  startContent={<Icon icon={DownloadGlyph} color="secondary" />}
+                  onClick={() => setExporting(true)}
+                />
               </List>
+              <VStack gap={1}>
+                <Eyebrow>ELSEWHERE</Eyebrow>
+                <List hasDividers>
+                  {LINKS.map(([label, href, glyph]) => (
+                    <ListItem key={label} label={label} startContent={<Icon icon={glyph} color="secondary" />} href={href} />
+                  ))}
+                </List>
+              </VStack>
             </VStack>
-          </VStack>
-        </LayoutContent>
-      }
-    />
+          </LayoutContent>
+        }
+      />
+    </>
   );
 }
 

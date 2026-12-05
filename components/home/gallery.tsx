@@ -12,14 +12,28 @@ import { Icon } from "@/components/site/icon";
    one mono line. It plays by itself, a new frame every 4 seconds with a hard cut (DESIGN.md: Hard Cut), holds under the
    pointer or keyboard focus and off screen, and stays still for reduced motion. A click or tap steps it.
    On touch there is no hover, so a Pause control holds it; it plays again once the gallery has left the screen.
-   Only this frame and the next are in the page, so it costs two photos to start and one a step. */
+   Only this frame and the next are in the page, so it costs two photos to start and one a step.
+   On touch a swipe left steps on, a swipe right goes back to the frame shown before, as far back as this visit has gone
+   (Julian, 2026-12-04). A mostly vertical drag is left to the page's scroll. */
 const EVERY = 4000;
 
 export function HomeGallery({ frames }: { frames: HomeGalFrame[] }) {
   const [at, setAt] = React.useState(0);
   const root = React.useRef<HTMLElement>(null);
   const n = frames.length;
-  const step = () => setAt((i) => (i + 1) % n);
+  const back = React.useRef(0); // frames stepped past this visit: how far a right swipe can go back
+  const step = () => {
+    back.current++;
+    setAt((i) => (i + 1) % n);
+  };
+  const prev = () => {
+    if (!back.current) return;
+    back.current--;
+    setAt((i) => (i - 1 + n) % n);
+  };
+  const from = React.useRef<{ x: number; y: number } | null>(null);
+  const swiped = React.useRef(false); // the swipe's own click, if the browser sends one, must not step again
+  const swipedAt = React.useRef(0); // the frame a swipe landed on holds a full beat before the next cut
   const [paused, setPaused] = React.useState(false);
   const hold = React.useRef(false);
   React.useEffect(() => void (hold.current = paused), [paused]);
@@ -40,7 +54,10 @@ export function HomeGallery({ frames }: { frames: HomeGalFrame[] }) {
     const id = setInterval(() => {
       // a tap leaves :hover and focus behind on touch, so there only the Pause holds it
       const held = hold.current || (canHover && el.matches(":hover")) || !!el.querySelector(":focus-visible");
-      if (seen && !held && !document.hidden) setAt((i) => (i + 1) % n);
+      if (seen && !held && !document.hidden && Date.now() - swipedAt.current >= EVERY) {
+        back.current++;
+        setAt((i) => (i + 1) % n);
+      }
     }, EVERY);
     return () => (clearInterval(id), io.disconnect());
   }, [n]);
@@ -68,7 +85,32 @@ export function HomeGallery({ frames }: { frames: HomeGalFrame[] }) {
   if (!n) return null;
   const f = frames[at];
   return (
-    <section className="ds-gal" aria-label="Gallery" ref={root}>
+    <section
+      className="ds-gal"
+      aria-label="Gallery"
+      ref={root}
+      onTouchStart={(e) => {
+        swiped.current = false;
+        from.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+      }}
+      onTouchEnd={(e) => {
+        const o = from.current;
+        from.current = null;
+        if (!o) return;
+        const dx = e.changedTouches[0].clientX - o.x;
+        const dy = e.changedTouches[0].clientY - o.y;
+        if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return; // a tap, or mostly vertical: the page scrolls
+        swiped.current = true;
+        swipedAt.current = Date.now();
+        if (dx < 0) step();
+        else prev();
+      }}
+      onClickCapture={(e) => {
+        if (!swiped.current) return;
+        swiped.current = false;
+        e.stopPropagation();
+      }}
+    >
       {[at, (at + 1) % n].map((i, k) => (
         <Image
           key={frames[i].src}
