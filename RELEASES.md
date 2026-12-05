@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.511
+
+Buttons fade colour on hover instead of the wipe, portfolio tile labels sit under each tile and always show, and the admin can export the data held on one person as a JSON file for a privacy request.
+
 ## v3.0.510
 
 On the booking page the Morning, Afternoon and Evening names sit clear of the Continue bar, and credit links get 44px tap rows on touch.
