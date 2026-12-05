@@ -440,6 +440,11 @@
 }
 /* intro waiting state, set by the head script before first paint (the rest lives in components/home/intro/intro.css) */
 html[data-mt-intro="1"] .site-hdr{opacity:0!important}
+/* State 1, before the intro script makes them inert: the header and the hero's held parts (at opacity 0 below) are
+   hidden too, the same pixels, so Tab never lands on them unseen. A frame's link hides but its photo stays visible, so the
+   wall still paints for LCP. */
+html[data-mt-intro="1"] :is(.site-hdr,.mt-hero :is(.mt-cap,.mt-ctas,figcaption,.mt-wall a)){visibility:hidden}
+html[data-mt-intro="1"] .mt-hero .mt-wall a .ph{visibility:visible}
 html[data-mt-intro="1"]{overflow:hidden}
 /* side columns only where a real part of one fits: below about 1.9:1 just a 15px sliver shows at each edge. The intro still uses them. */
 /* `--vis` says which side columns a screen keeps once the intro is over. The intro reads it too (intro/index.tsx), so
