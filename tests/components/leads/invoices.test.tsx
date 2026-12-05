@@ -40,6 +40,22 @@ describe("InvoicesDesk", () => {
     expect(screen.queryByText("1126-2")).toBeNull();
   });
 
+  it("on a phone keeps No., Client, Left and State, the state word whole, and the client opens the lead", async () => {
+    // QA, 2026-12-04: at 390 every cell cut ("Q1…") and State ran off the edge. The approved mock kept these four.
+    const mm = window.matchMedia;
+    const spy = vi.spyOn(window, "matchMedia").mockImplementation((q) => ({ ...mm(q), matches: q === "(max-width: 760px)" }));
+    call.mockImplementation(async () => ({ invoices: [inv("1126", { sentAt: iso, b: { due: "2099-01-01" } as never })], quotes: [] }));
+    const open = vi.fn();
+    const ana = lead("a", { name: "Ana Ruiz" });
+    render(<InvoicesDesk leads={[ana]} open={open} changed={() => {}} />);
+    expect(await screen.findByText("1126")).toBeTruthy();
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["No.", "Client", "Left", "State"]);
+    expect(screen.getByText("Sent")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ana Ruiz" }));
+    expect(open).toHaveBeenCalledWith(ana);
+    spy.mockRestore();
+  });
+
   it("says so when there are none", async () => {
     call.mockImplementation(async () => ({ invoices: [] }));
     render(<InvoicesDesk leads={[]} open={() => {}} changed={() => {}} />);

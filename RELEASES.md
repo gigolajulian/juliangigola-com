@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.503
+
+On a phone, the invoices table on the leads desk keeps number, client, amount left and state, and wraps instead of cutting.
+
 ## v3.0.502
 
 In a gallery's Activity on a phone, each visitor's name sits on its own line, with the opens and Make lead under it.
