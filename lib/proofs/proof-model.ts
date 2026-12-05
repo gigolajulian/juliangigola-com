@@ -56,6 +56,10 @@ export type Proof = {
   /** The collection name in Lightroom: "Nov 1 portraits". Never shown to the client. */
   name: string;
   email?: string;
+  /** More client addresses: every client mail copies them, and their opens count as the client's. */
+  cc?: string[];
+  /** Paid outside Stripe (cash, Zelle...), in cents: counts toward the balance and extras. The lead keeps the same payment. */
+  handPaid?: { amount: number; at: string; how: string; ref: string }[];
   /** The optional line in the email. */
   note?: string;
   included: number;
@@ -349,9 +353,14 @@ export function extraFrames(selected: number, included: number, price: number) {
  */
 export const cardPrice = (cents: number) => (cents > 0 ? Math.ceil((cents + 30) / 0.971 / 100) * 100 : 0);
 
+/** Cents paid by hand on the desk. */
+export const handTotal = (p: Pick<Proof, "handPaid">) => (p.handPaid ?? []).reduce((t, x) => t + x.amount, 0);
+
 /** What is still to pay at Send: the shoot balance first, then extra frames. A reopened gallery keeps what was already paid. */
-export function amountOwed(p: Pick<Proof, "selects" | "included" | "price" | "balance"> & { paid?: Proof["paid"] | { amount: number } }) {
-  let left = p.paid?.amount ?? 0;
+export function amountOwed(
+  p: Pick<Proof, "selects" | "included" | "price" | "balance" | "handPaid"> & { paid?: Proof["paid"] | { amount: number } },
+) {
+  let left = (p.paid?.amount ?? 0) + handTotal(p);
   const bal = Math.max(0, (p.balance ?? 0) * 100 - left);
   left = Math.max(0, left - (p.balance ?? 0) * 100);
   const already = p.price ? Math.floor(left / (p.price * 100)) : 0;
@@ -435,7 +444,7 @@ export function publicView(p: Proof) {
     submitted: !!p.submittedAt,
     submittedAt: p.submittedAt ?? null,
     mailed: !!p.receiptAt,
-    paid: p.paid?.amount ?? 0,
+    paid: (p.paid?.amount ?? 0) + handTotal(p),
     paidPending: !!p.paid?.pending,
   };
 }
@@ -509,6 +518,7 @@ type Settings = Partial<
     Proof,
     | "name"
     | "email"
+    | "cc"
     | "note"
     | "included"
     | "price"
@@ -573,6 +583,10 @@ export function cleanSettings(given: Record<string, unknown>): Settings {
   else if (Array.isArray(given.stars)) out.stars = [...new Set(given.stars.filter(isFrameId))].slice(0, 2000);
   if (out.stars && !out.stars.length) out.stars = undefined;
   if (typeof given.offline === "boolean") out.offline = given.offline || undefined;
+  if (Array.isArray(given.cc)) {
+    const cc = [...new Set(given.cc.filter((e): e is string => typeof e === "string" && isEmail(e)).map((e) => e.trim()))].slice(0, 5);
+    out.cc = cc.length ? cc : undefined;
+  }
   if (typeof given.watermark === "boolean" || given.watermark === "true" || given.watermark === "false")
     out.watermark = given.watermark === true || given.watermark === "true";
   return out;

@@ -18,6 +18,7 @@
 
 import { sealedGate } from "@/lib/admin/gate";
 import { copiesFor, dropProofOpens, recordLead } from "@/lib/leads/lead-store";
+import { HAND_PAY, PAY_METHODS } from "@/lib/leads/leads";
 import {
   cardKey,
   closesAt,
@@ -222,6 +223,33 @@ const ACTIONS: Record<string, (g: Gated, p: Proof, b: Record<string, unknown>, r
   /** Mail the finals added since the delivery. */
   async added(g, p, b) {
     return answer(await mailAdded(g, p, b.subject));
+  },
+  /** Paid outside Stripe: `{amount, method}` in dollars. Counts toward what the client owes at Send, and lands on their lead as a hand payment. */
+  async handPaid(g, p, b) {
+    const amount = Math.round(Number(b.amount) * 100);
+    if (!(amount > 0 && amount <= 2_000_000)) return json({ error: "Bad amount." }, 400);
+    if (!(PAY_METHODS as readonly unknown[]).includes(b.method) || b.method === "Stripe") return json({ error: "Pick how it was paid." }, 400);
+    const at = new Date().toISOString();
+    const ref = `${HAND_PAY}${crypto.randomUUID().slice(0, 8)}`;
+    const next: Proof = { ...p, handPaid: [...(p.handPaid ?? []), { amount, at, how: b.method as string, ref }] };
+    await writeProof(g.kv, g.s, next);
+    if (p.email)
+      await recordLead(g.env, p.email, { event: { at, kind: "payment", ref, amount: amount / 100, note: `${b.method}, ${p.name}` } });
+    return json({ proof: forDesk(next) });
+  },
+  /** Take one hand payment back, by its ref, here and on the lead. */
+  async handUndo(g, p, b) {
+    const hit = p.handPaid?.find((x) => x.ref === b.ref);
+    if (!hit) return json({ error: "No such payment." }, 404);
+    const rest = p.handPaid!.filter((x) => x !== hit);
+    const next: Proof = { ...p, handPaid: rest.length ? rest : undefined };
+    await writeProof(g.kv, g.s, next);
+    // Same shape as the Leads desk's own undo (lead-patch.ts): a negative payment, so the lead's paid total drops back.
+    if (p.email)
+      await recordLead(g.env, p.email, {
+        event: { at: new Date().toISOString(), kind: "payment", amount: -hit.amount / 100, ref: `undo:${hit.ref}`, note: `Undone: ${hit.how}, ${p.name}` },
+      });
+    return json({ proof: forDesk(next) });
   },
   /** Close now: the clock ends here. Extend opens it again. */
   async close(g, p) {
