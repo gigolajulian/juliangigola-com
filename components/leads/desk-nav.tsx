@@ -171,7 +171,7 @@ export function Nav({ needs, view, go, find }: { needs: number; view: View; go: 
   const [exporting, setExporting] = React.useState(false);
   return (
     <SideNav header={<SideNavHeading heading="Desk" subheading="juliangigola.com" />}>
-      <ExportDialog isOpen={exporting} onOpenChange={setExporting} />
+      {exporting ? <ExportDialog isOpen onOpenChange={setExporting} /> : null}
       <SideNavSection title="Desk" isHeaderHidden>
         <SideNavItem label="New lead" icon={PlusGlyph} isSelected={view === "new"} onClick={() => go("new")} />
         <SideNavItem
@@ -221,7 +221,7 @@ export function More({ go, find }: { go: (v: View) => void; find: () => void }) 
   const [exporting, setExporting] = React.useState(false);
   return (
     <>
-      <ExportDialog isOpen={exporting} onOpenChange={setExporting} />
+      {exporting ? <ExportDialog isOpen onOpenChange={setExporting} /> : null}
       <Layout
         height="fill"
         header={

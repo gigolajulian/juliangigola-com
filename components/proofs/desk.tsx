@@ -222,7 +222,7 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
         </div>
         <Button label="Export CSV" onClick={() => setExporting(true)} />
       </HStack>
-      <ExportDialog isOpen={exporting} onOpenChange={setExporting} initial={["galleries", "gallery-activity"]} />
+      {exporting ? <ExportDialog isOpen onOpenChange={setExporting} initial={["galleries", "gallery-activity"]} /> : null}
       {/* The counts are the filters: tap one, tap it again for All. */}
       <HStack gap={2} wrap="wrap">
         {FILTERS.map((f) => (
