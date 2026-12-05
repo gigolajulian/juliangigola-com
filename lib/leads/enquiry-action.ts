@@ -6,6 +6,7 @@ import type { ContactState } from "@/lib/leads/enquiry";
 import { toNotion } from "@/lib/leads/notion-lead";
 import { logMail, recordLead } from "@/lib/leads/lead-store";
 import { later } from "@/lib/later";
+import { alertLater } from "@/lib/email/error-alert";
 import imageLoader from "@/image-loader";
 import LOOKS from "@/lib/leads/looks.json";
 import { sha256Hex } from "@/lib/token";
@@ -240,6 +241,8 @@ async function rateLimit(
   const held = await quotaFromLock(lock, now);
   const today = held ? held.count : Number((await inbox.get(dayKey(now))) ?? 0);
   if (held ? !held.ok : today >= DAILY_CAP) {
+    // hello@ hears of it (once an hour while it stays shut): a flood and a busy day both look like this from outside.
+    await alertLater("contact form shut for today", `The contact form reached its ${DAILY_CAP} a day ceiling and now hands visitors the email link instead.`);
     return {
       refused: {
         status: "unconfigured",

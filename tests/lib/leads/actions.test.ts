@@ -123,6 +123,14 @@ describe("submitEnquiry", () => {
     expect(msgs()).toEqual([]);
   });
 
+  it("mails hello@ when the daily cap shuts the form, once an hour however many are turned away", async () => {
+    await kv.put(dayKey(Date.now()), String(DAILY_CAP));
+    await send();
+    await send({ ...GOOD, email: "other@example.com" });
+    const alerts = email.sent.filter((m) => String(m.subject).includes("contact form shut for today"));
+    expect(alerts).toHaveLength(1);
+  });
+
   it("lets one of two sends at once take the last place of the day, through the booking lock", async () => {
     const storage = new FakeStore();
     await storage.put("quota:contact", { day: new Date().toISOString().slice(0, 10), count: DAILY_CAP - 1 });

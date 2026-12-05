@@ -133,6 +133,26 @@ describe("refuseAdmin and the desks' lock", () => {
     expect([bad.status, (await bad.json()).error]).toEqual([401, "GitHub did not accept that token for this repository."]);
   });
 
+  it("logs every refusal and every write let in, with method, path and how, never the key or token", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const at = (method: string, headers: Record<string, string>) =>
+      new Request("https://juliangigola.com/api/leads/x", { method, headers });
+    await refuseAdmin(at("GET", { "x-admin-key": "k1" }), "k1");
+    expect(info).not.toHaveBeenCalled();
+    await refuseAdmin(at("PATCH", { "x-admin-key": "k1" }), "k1");
+    expect(info).toHaveBeenLastCalledWith("admin write", "PATCH /api/leads/x", "key");
+    await refuseAdmin(at("GET", {}), "k1");
+    expect(warn).toHaveBeenLastCalledWith("admin refused", "GET /api/leads/x", "none");
+    await refuseAdmin(at("POST", { "x-admin-key": "wrong-guess" }), "k1");
+    expect(warn).toHaveBeenLastCalledWith("admin refused", "POST /api/leads/x", "key");
+    const logged = JSON.stringify([...warn.mock.calls, ...info.mock.calls]);
+    expect(logged).not.toContain("k1");
+    expect(logged).not.toContain("wrong-guess");
+    warn.mockRestore();
+    info.mockRestore();
+  });
+
   it("any 401 shows sign-in on a desk, whichever message the route gave", () => {
     expect(isLocked(new AdminError("GitHub did not accept that token for this repository.", 401))).toBe(true);
     expect(loadErrorText(new AdminError("GitHub did not accept that token for this repository.", 401))).toBe(LOCKED);
