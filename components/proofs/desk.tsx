@@ -25,6 +25,7 @@ import { Switch } from "@astryxdesign/core/Switch";
 import { Card } from "@astryxdesign/core/Card";
 import { Thumbnail } from "@astryxdesign/core/Thumbnail";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { ExportDialog } from "@/components/desk/export-dialog";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Slider } from "@astryxdesign/core/Slider";
@@ -129,6 +130,7 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
   const [wide, setWide] = React.useState(false);
   const [filter, setFilter] = React.useState<Filter>("all");
   const [query, setQuery] = React.useState("");
+  const [exporting, setExporting] = React.useState(false);
   const load = React.useCallback(() => {
     proofApi<{ proofs: ProofRow[] }>({ path: "/list?all=1" })
       .then((o) => setList(o.proofs))
@@ -214,7 +216,13 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
         </Heading>
       </VStack>
       {error ? <Text color="secondary">{error}</Text> : null}
-      <TextInput label="Search galleries" isLabelHidden value={query} onChange={setQuery} placeholder="Search name, client or email" />
+      <HStack gap={2} vAlign="center">
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <TextInput label="Search galleries" isLabelHidden value={query} onChange={setQuery} placeholder="Search name, client or email" />
+        </div>
+        <Button label="Export CSV" onClick={() => setExporting(true)} />
+      </HStack>
+      {exporting ? <ExportDialog isOpen onOpenChange={setExporting} initial={["galleries", "gallery-activity"]} /> : null}
       {/* The counts are the filters: tap one, tap it again for All. */}
       <HStack gap={2} wrap="wrap">
         {FILTERS.map((f) => (
