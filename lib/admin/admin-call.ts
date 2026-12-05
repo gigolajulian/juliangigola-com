@@ -43,8 +43,14 @@ export async function adminCall<T = Record<string, unknown>>(path: string, init:
  * gate's own words, so an expired sign-in reads as one; any other failure is
  * `fail` and the status.
  */
-export async function adminBlob(path: string, fail: string, headers: Record<string, string> = authed()): Promise<Blob> {
-  const res = await fetch(path, { headers, cache: "no-store" });
+export async function adminBlob(path: string, fail: string, headers: Record<string, string> = authed(), body?: unknown): Promise<Blob> {
+  // With a body it is a JSON POST, for values that must stay out of the URL (and so out of request logs).
+  const res = await fetch(
+    path,
+    body === undefined
+      ? { headers, cache: "no-store" }
+      : { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store" },
+  );
   if (res.ok) return res.blob();
   let said: unknown;
   if (res.status === 401)
