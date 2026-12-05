@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { sealer } from "@/lib/seal";
+import { sealerFor } from "@/lib/seal";
 
 /** The INBOX KV namespace as every store reads it (leads, proofs, contracts, the activity log): get, put, list, delete. */
 export type InboxKV = Pick<NonNullable<CloudflareEnv["INBOX"]>, "get" | "put" | "list" | "delete">;
@@ -19,6 +19,6 @@ export async function* everyKey<M>(inbox: InboxKV, prefix: string) {
     Each caller answers its own refusal when either is missing. */
 export async function sealedStore() {
   const { env } = await getCloudflareContext({ async: true });
-  const p = sealer(env.LEADS_KEY);
+  const p = sealerFor(env);
   return { env, seal: p ? await p : null, kv: env.INBOX ?? null };
 }

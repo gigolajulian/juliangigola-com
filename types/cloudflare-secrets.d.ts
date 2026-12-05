@@ -29,6 +29,14 @@ interface CloudflareEnv {
   /** Seals leads, proofs and contracts (`lib/seal.ts`). Set with `wrangler secret put LEADS_KEY`. */
   LEADS_KEY?: string;
 
+  /** The previous LEADS_KEY, only while a rotation is under way: rows sealed under it still open until
+   *  POST /api/leads/reseal has sealed them again. Delete it once that answers done (`lib/seal.ts` SealKeys). */
+  LEADS_KEY_OLD?: string;
+
+  /** The key lead ids (HMACs of addresses, in KV key names) are made from. Unset: LEADS_KEY. Set it to the first
+   *  LEADS_KEY before the first rotation and keep it, so `lead:<id>` and `gone:<id>` rows keep their names. */
+  LEADS_ID_KEY?: string;
+
   /** Signs Web Push for /admin's lead alerts (`app/api/leads/push/route.ts`). Set with `wrangler secret put VAPID_KEY`. */
   VAPID_KEY?: string;
 
