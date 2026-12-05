@@ -33,16 +33,48 @@ import { proofApi, cardCrop, pastCloseDate, cropAt, proofStatus, type ProofRow }
 import { ActivityDesk } from "@/components/proofs/activity";
 import { Timeline } from "@/components/proofs/timeline";
 import { useClock } from "@/components/proofs/use-clock";
-import { loadErrorText, LOCKED, stampPT } from "@/lib/admin/admin-call";
+import { authed, loadErrorText, LOCKED, stampPT } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { extraFrames, publicId, remindState, THUMB_W, type CardCrop } from "@/lib/proofs/proof-model";
 import { DAY_MS } from "@/lib/time-zone";
 import { qflag } from "@/lib/flags/query";
 
 const CLASSIC = "/admin";
-// The small copy the client's grid uses: every frame on the desk is a thumbnail. Once delivered the proof copies are gone: the finals' small copies stand in.
-const frame = (p: ProofRow, id: string) =>
-  p.deliveredAt ? `/delivery/${publicId(p)}/f/${id}?w=${THUMB_W}` : `/proof/${publicId(p)}/f/${id}?w=${THUMB_W}`;
+// The desk's own small copy (`/api/proof/img`, behind the admin key): it shows while the client's link is closed,
+// offline or locked. Once delivered the proof copies are gone: the finals' small copies stand in.
+const frame = (p: ProofRow, id: string) => `/api/proof/img?token=${p.token}&id=${encodeURIComponent(id)}${p.deliveredAt ? "&final=1" : ""}`;
+/** An admin-gated image as an object URL: an <img> cannot send the key. */
+function useDeskSrc(url: string | undefined) {
+  const [src, setSrc] = React.useState<string>();
+  React.useEffect(() => {
+    if (!url) return;
+    let live = true,
+      made: string | undefined;
+    fetch(url, { headers: authed(), cache: "force-cache" })
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => {
+        if (b && live) setSrc((made = URL.createObjectURL(b)));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [url]);
+  return src;
+}
+function DeskThumb({ url, label }: { url?: string; label: string }) {
+  return <Thumbnail src={useDeskSrc(url)} alt="" label={label} />;
+}
+function DeskImg({ url }: { url: string }) {
+  const src = useDeskSrc(url);
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element -- private proof frames, fetched with the admin key
+    <img src={src} alt="" style={{ aspectRatio: "3 / 4", width: "100%", objectFit: "cover", borderRadius: 4 }} />
+  ) : (
+    <div style={{ aspectRatio: "3 / 4", borderRadius: 4, background: "var(--color-background-muted, #222)" }} />
+  );
+}
 const first = (p: ProofRow) => (p.deliveredAt ? p.finals?.[0] : p.frames[0]);
 /** A gallery row's line: frames, finals, addresses seen and when it was sent. */
 const rowLine = (p: ProofRow) => {
@@ -174,7 +206,7 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
             key={p.token}
             isSelected={p.token === cur?.token}
             onClick={() => pick(p.token)}
-            startContent={<Thumbnail src={first(p) ? frame(p, first(p)!.id) : undefined} alt="" label={p.name} />}
+            startContent={<DeskThumb url={first(p) ? frame(p, first(p)!.id) : undefined} label={p.name} />}
             label={p.name}
             description={rowLine(p)}
             endContent={<Badge label={proofStatus(p)} variant={p.submittedAt && !p.pulledAt ? "blue" : "gray"} />}
@@ -284,6 +316,8 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
   const [name, setName] = React.useState(p.name);
   const [mailNote, setMailNote] = React.useState(p.note ?? "");
   const [extendDays, setExtendDays] = React.useState("7");
+  const [cc, setCc] = React.useState((p.cc ?? []).join(", "));
+  const [hand, setHand] = React.useState({ amount: "", method: "Zelle" });
   const [email, setEmail] = React.useState(p.email ?? "");
   const [pass, setPass] = React.useState("");
   // The mail's subject, editable before Send. The server falls back to its default when empty.
@@ -484,8 +518,7 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
       {thumbs.length ? (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 4 }}>
           {thumbs.map((id) => (
-            // eslint-disable-next-line @next/next/no-img-element -- private proof frames from the Worker
-            <img key={id} src={frame(p, id)} alt="" style={{ aspectRatio: "3 / 4", width: "100%", objectFit: "cover", borderRadius: 4 }} />
+            <DeskImg key={id} url={frame(p, id)} />
           ))}
         </div>
       ) : null}
@@ -509,11 +542,16 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
                 ? `${stampPT(p.submittedAt)} · ${p.selects.length}${x.n ? `, ${x.n} extra` : ""}`
                 : `${p.selects.length} selected so far`}
             </MetadataListItem>
-            {x.n || p.paid || p.balance ? (
+            {x.n || p.paid || p.balance || p.handPaid?.length ? (
               <MetadataListItem label="Paid">
-                {p.paid
-                  ? `$${(p.paid.amount / 100).toFixed(2)} · Stripe${p.paid.pending ? " · bank, clearing" : ""}${p.paid.failed ? " · bank payment failed, follow up" : ""}`
-                  : "Not paid"}
+                {[
+                  p.paid
+                    ? `$${(p.paid.amount / 100).toFixed(2)} · Stripe${p.paid.pending ? " · bank, clearing" : ""}${p.paid.failed ? " · bank payment failed, follow up" : ""}`
+                    : "",
+                  ...(p.handPaid ?? []).map((h) => `$${(h.amount / 100).toFixed(2)} · ${h.how}, ${stampPT(h.at)}`),
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Not paid"}
               </MetadataListItem>
             ) : null}
             <MetadataListItem label="In Lightroom">{p.pulledAt ? stampPT(p.pulledAt) : "waiting"}</MetadataListItem>
@@ -535,6 +573,53 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
           <HStack gap={2} vAlign="end">
             <TextInput label="Client email" type="email" value={email} onChange={setEmail} placeholder="client@example.com" />
             {email !== (p.email ?? "") ? <Button label="Save" clickAction={() => act({ email }, "PATCH", "Saved.")} /> : null}
+          </HStack>
+          <HStack gap={2} vAlign="end">
+            <TextInput
+              label="More client emails"
+              isOptional
+              value={cc}
+              onChange={setCc}
+              placeholder="Copied on every mail, commas between"
+            />
+            {cc !== (p.cc ?? []).join(", ") ? (
+              <Button
+                label="Save"
+                clickAction={() => act({ cc: cc.split(/[,\s]+/).filter(Boolean) }, "PATCH", "Saved.")}
+              />
+            ) : null}
+          </HStack>
+          <HStack gap={2} vAlign="end" wrap="wrap">
+            <div style={{ width: 120 }}>
+              <TextInput label="Paid by hand, $" value={hand.amount} onChange={(v) => setHand((o) => ({ ...o, amount: v }))} />
+            </div>
+            <Selector
+              label="How"
+              size="sm"
+              value={hand.method}
+              onChange={(v) => setHand((o) => ({ ...o, method: v }))}
+              options={["Zelle", "Venmo", "Cash", "Check", "Other"].map((m) => ({ value: m, label: m }))}
+            />
+            <Button
+              label="Record"
+              isDisabled={!(Number(hand.amount) > 0)}
+              clickAction={() =>
+                act({ action: "handPaid", amount: Number(hand.amount), method: hand.method }, "POST", "Payment recorded.").then(() =>
+                  setHand((o) => ({ ...o, amount: "" })),
+                )
+              }
+            />
+            {p.handPaid?.length ? (
+              <Button
+                label="Undo last"
+                variant="ghost"
+                clickAction={() =>
+                  confirm(`Take back the $${(p.handPaid!.at(-1)!.amount / 100).toFixed(2)} ${p.handPaid!.at(-1)!.how} payment?`)
+                    ? act({ action: "handUndo", ref: p.handPaid!.at(-1)!.ref }, "POST", "Payment taken back.")
+                    : undefined
+                }
+              />
+            ) : null}
           </HStack>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 12 }}>
             {(
@@ -653,7 +738,7 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
               {p.selects.map((id) => (
                 <ListItem
                   key={id}
-                  startContent={p.deliveredAt ? undefined : <Thumbnail src={frame(p, id)} alt="" label={file(id)} />}
+                  startContent={p.deliveredAt ? undefined : <DeskThumb url={frame(p, id)} label={file(id)} />}
                   label={file(id)}
                   description={p.notes[id]}
                 />
