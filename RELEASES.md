@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.509
+
+Portfolio grid titles get a soft shadow, the home name has a lighter fade in dark mode, swipe right in the home gallery goes back, and the admin can export CSV.
+
 ## v3.0.508
 
 The nav dims the other links on the current page with no line, the portfolio film list is larger, and the proofs desk gets search, count filters and Archive.
