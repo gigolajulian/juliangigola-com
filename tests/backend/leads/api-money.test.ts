@@ -16,6 +16,13 @@ beforeEach(() => {
   calls.length = 0;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     calls.push(`${init?.method} ${url}`);
+    if (url.includes("/payouts"))
+      return Response.json({
+        data: [
+          { id: "po_1", amount: 61240, arrival_date: 1796688000, status: "in_transit", currency: "usd" },
+          { id: "po_0", amount: 124110, arrival_date: 1796083200, status: "paid", currency: "usd" },
+        ],
+      });
     if (url.endsWith("/balance"))
       return Response.json({ available: [{ amount: 35000, currency: "usd" }], pending: [{ amount: 10000, currency: "usd" }] });
     return Response.json({
@@ -44,6 +51,16 @@ describe("GET /api/money", () => {
     expect(o).toMatchObject({ available: 35000, pending: 10000, test: true, more: true });
     expect(o.txns[0]).toMatchObject({ id: "txn_1234567890", net: 9680, what: "Maya Ortiz", type: "charge" });
     expect(calls.every((c) => c.startsWith("GET "))).toBe(true);
+  });
+  it("adds the latest payouts and this month's fees on the first page", async () => {
+    const o = await (await GET(req())).json();
+    expect(o.payouts).toEqual([
+      { id: "po_1", amount: 61240, arrives: "2026-12-08T00:00:00.000Z", status: "in_transit" },
+      { id: "po_0", amount: 124110, arrives: "2026-12-01T00:00:00.000Z", status: "paid" },
+    ]);
+    // The mock answers has_more on every page: the fee read stops at 3 pages (3 x one $3.20 fee on a $100 charge).
+    expect(o.fees).toEqual({ month: 960, card: 30000 });
+    expect(calls.filter((c) => c.includes("created[gte]="))).toHaveLength(3);
   });
   it("pages on with a checked cursor and skips the balance", async () => {
     const o = await (await GET(req("?after=txn_1234567890"))).json();
