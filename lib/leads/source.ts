@@ -18,6 +18,12 @@ export function sourceGroup(source: string | undefined): string | undefined {
   return AI_HOST.test(s) || AI_WORD.test(s) ? AI_SOURCE : s;
 }
 
+/** What the contact form's "How did you find me" may send (components on #1956). Anything else is dropped. */
+export const FORM_SOURCES = ["Instagram", "Google", AI_SOURCE, "A friend or referral", "Other"];
+
+/** The visitor's own answer when it is one of `FORM_SOURCES`, else undefined. */
+export const formSource = (v: unknown) => (typeof v === "string" && FORM_SOURCES.includes(v.trim()) ? v.trim() : undefined);
+
 /** An enquiry's source from its visit: the referrer host, or ChatGPT's utm tag when the browser sent no referrer. */
 export function enquirySource(context?: { referrer?: string; utm?: string }): string {
   if (context?.referrer) return context.referrer;

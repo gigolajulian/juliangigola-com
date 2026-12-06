@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_SOURCE, enquirySource, SOURCES, sourceGroup } from "@/lib/leads/source";
+import { AI_SOURCE, enquirySource, formSource, SOURCES, sourceGroup } from "@/lib/leads/source";
 import { leadsCsv, stats } from "@/lib/leads/lead-crm";
 
 describe("lead sources", () => {
@@ -22,6 +22,15 @@ describe("lead sources", () => {
     expect(enquirySource({ utm: "utm_medium=x&utm_source=chatgpt.com" })).toBe(AI_SOURCE);
     expect(enquirySource({ utm: "utm_source=newsletter" })).toBe("Direct");
     expect(enquirySource(undefined)).toBe("Direct");
+  });
+});
+
+describe("the contact form's answer", () => {
+  it("keeps the five answers, drops anything else, so an empty one falls back to the referrer", () => {
+    for (const s of ["Instagram", "Google", AI_SOURCE, "A friend or referral", "Other"]) expect(formSource(s)).toBe(s);
+    expect(formSource(" Google ")).toBe("Google");
+    for (const v of ["", "google", "<script>", "Referral", null, undefined, 3]) expect(formSource(v)).toBeUndefined();
+    expect(formSource("") ?? enquirySource({ referrer: "www.google.com" })).toBe("www.google.com");
   });
 });
 
