@@ -119,7 +119,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   });
 
   // These galleries redirect to their booking pages (`pageRedirects` in next.config.ts), which are listed below.
-  const redirected = new Set(["headshots", "graduation"]);
+  // Weddings stays up but its canonical is /weddings, listed with them.
+  const redirected = new Set(["headshots", "graduation", "weddings"]);
   const projects = PROJECTS.filter((p) => !redirected.has(p.slug)).map((p) => ({
     url: `${SITE}/portfolio/${p.slug}`,
     ...showing([p.cover, ...p.images]),

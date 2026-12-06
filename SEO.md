@@ -3,10 +3,10 @@
 The running list for juliangigola.com, read by the `seo-next` skill. Research
 and reasoning are in `HANDOFF-seo.md`. One line per item.
 
-Robots policy (Julian, 2026-10-02): **Googlebot-Image blocked** (photos stay
-out of Google Images and Gemini training), **Google-Extended allowed** (so
-Gemini can recommend the site). AI search crawlers allowed, training crawlers
-blocked. The terms name Google as the text-only exception.
+Robots policy: **Googlebot-Image allowed** (Julian, 2026-10-23, 191e46e6:
+photos show in Google Images; the terms still bar training on them),
+**Google-Extended allowed** (so Gemini can recommend the site). AI search
+crawlers allowed, training crawlers blocked.
 
 ## Done
 
@@ -31,6 +31,11 @@ blocked. The terms name Google as the text-only exception.
 
 - Search Console check 2026-12-02 (2026-09-25 to 2026-11-30, the property's whole history): 17 clicks, 65 impressions; queries anonymized, so no query-level competing pages can be measured. Zero-click pages in the top 10 got new titles: project pages now "<NAME>, <kind>" with who made it in the description; Cover Art, Events and Automotive use their discipline titles (`DISCIPLINE_SEO`, orphaned since the discipline page was removed); /about is "About Julian Gigola | Photographer, SF Bay Area". Closes the old "portfolio titles are one formula" item.
 
+- Structured data based in San Jose: the business `addressLocality` and the Person `homeLocation` are San Jose; San Francisco stays in `areaServed`. Julian: "i can travel to san francisco upon request, travel fees and extra charges apply" (2026-12-06)
+- /portfolio/weddings out of the sitemap; its canonical /weddings is listed (2026-12-06)
+- /graduation-photos booking photo: the written SJSU alt in place of "Graduation sample frame". The 4 empty alts there are the two door cards' photos (commissions, sessions), decorative beside their own headings and links, so they stay empty (2026-12-06)
+- /graduation-photos/sjsu: Service node, provider the business, areaServed San Jose (2026-12-06)
+
 ## Next (code)
 
 1. Campus guides: SCU and SF State, as data in `lib/graduation/campus-guides.ts` (SJSU is done). Live before January for spring commencement. Copy needs Julian's sign-off. No photos of mine at either yet.
@@ -39,11 +44,7 @@ blocked. The terms name Google as the text-only exception.
 
 From the claude-seo audit, 2026-11-29 (each one measured on the live site the same day):
 
-4. Structured data says San Francisco, the pages say San Jose: `addressLocality` on the business and `homeLocation` on the Person are "San Francisco", while the service text says "My studio is in San Jose" (10 times on /san-jose-photographer). Pick one in `lib/og/seo.ts`. Julian decides which.
 5. The homepage links to no service page: no /headshots, /portraits, /graduation-photos, /weddings or city page, only /portfolio/*, /book and /book/brand-photography. The footer's session links go to /book/*. Point them (or the Sessions screen) at the landing pages.
-6. /portfolio/weddings is in the sitemap but its canonical is /weddings (also listed). Drop it from the sitemap. Every other /portfolio page in the sitemap has its own canonical.
-7. /graduation-photos: 6 images, 4 with empty alt and 2 with "Graduation sample frame". Use the described SJSU frames.
-8. /graduation-photos/sjsu has FAQ and breadcrumb data but no Service node (provider, areaServed San Jose); /headshots has one.
 9. Service `areaServed` on /headshots, /portraits, /weddings lists Los Angeles and New York beside the Bay Area cities. Keep if the travel line is wanted there; otherwise Bay Area only.
 10. /contact/form is indexable and self-canonical but not in the sitemap. (/book/* is done, see Done.)
 11. /portfolio, /portfolio/<slug> and /book carry only the sitewide graph: no BreadcrumbList, no CollectionPage or CreativeWork.
@@ -57,7 +58,7 @@ Checked and clean on 2026-11-29: 157 sitemap URLs all 200, redirects, canonicals
 
 - Google Business Profile on hello@juliangigola.com: created 2026-10-02, **not verified yet**. Address, text code, then usually a video in the Google Maps app.
 - Ask 5 to 10 past clients for Google reviews once it is verified.
-- Prices for headshots, portraits and weddings in /admin (still "On request").
+- Prices: headshots ($400) and portraits ($650) done, as are graduation ($400) and model digitals ($300): each Service Offer carries them as `minPrice` ("starting at") only, never a plain `price`. Julian: "i sell packages and upcharge clients based on what they want and thats a base price" (2026-12-06). Weddings stay quoted on request.
 - Sitemaps done: Google read it 2026-10-05, 119 URLs, success; Bing has it: 119 URLs, crawled 2026-10-03; IndexNow on via Cloudflare Crawler Hints, 2026-10-05).
 - Bing Places (import from Google), Apple Business Connect, Yelp.
 - Directories: Thumbtack, Expertise.com, Peerspace, Wonderful Machine, ProductionHub, WeddingWire.
