@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AI_SOURCE, enquirySource, formSource, SOURCES, sourceGroup } from "@/lib/leads/source";
 import { leadsCsv, stats } from "@/lib/leads/lead-crm";
+import { visitContext } from "@/lib/leads/enquiry";
 
 describe("lead sources", () => {
   it("offers ChatGPT / AI on the desk's picker", () => {
@@ -17,11 +18,17 @@ describe("lead sources", () => {
 
   it("names an enquiry's source from its referrer, or ChatGPT's utm tag when there is none", () => {
     expect(enquirySource({ referrer: "chatgpt.com" })).toBe("chatgpt.com");
-    expect(enquirySource({ referrer: "www.google.com", utm: "utm_source=chatgpt.com" })).toBe("www.google.com");
-    expect(enquirySource({ utm: "utm_source=chatgpt.com" })).toBe(AI_SOURCE);
-    expect(enquirySource({ utm: "utm_medium=x&utm_source=chatgpt.com" })).toBe(AI_SOURCE);
-    expect(enquirySource({ utm: "utm_source=newsletter" })).toBe("Direct");
+    // The utm string as components/analytics/visit-trail.tsx stores it: prefix dropped, space-separated.
+    expect(enquirySource({ referrer: "www.google.com", utm: "source=chatgpt.com" })).toBe("www.google.com");
+    expect(enquirySource({ utm: "source=chatgpt.com" })).toBe(AI_SOURCE);
+    expect(enquirySource({ utm: "medium=referral source=chatgpt.com" })).toBe(AI_SOURCE);
+    expect(enquirySource({ utm: "source=newsletter" })).toBe("Direct");
+    expect(enquirySource({ utm: "campaign=xsource=chatgpt.com" })).toBe("Direct");
     expect(enquirySource(undefined)).toBe("Direct");
+    // End to end from what the browser posts: a ChatGPT link with no referrer.
+    const posted = (utm: string) => visitContext(JSON.stringify({ referrer: "", utm, path: "/" }));
+    expect(enquirySource(posted("source=chatgpt.com"))).toBe(AI_SOURCE);
+    expect(enquirySource(posted(""))).toBe("Direct");
   });
 });
 

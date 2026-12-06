@@ -24,8 +24,9 @@ export const FORM_SOURCES = ["Instagram", "Google", AI_SOURCE, "A friend or refe
 /** The visitor's own answer when it is one of `FORM_SOURCES`, else undefined. */
 export const formSource = (v: unknown) => (typeof v === "string" && FORM_SOURCES.includes(v.trim()) ? v.trim() : undefined);
 
-/** An enquiry's source from its visit: the referrer host, or ChatGPT's utm tag when the browser sent no referrer. */
+/** An enquiry's source from its visit: the referrer host, or ChatGPT's utm tag when the browser sent no referrer.
+    `utm` is as visit-trail stores it: the tags without their `utm_` prefix, space-separated (`source=chatgpt.com medium=x`). */
 export function enquirySource(context?: { referrer?: string; utm?: string }): string {
   if (context?.referrer) return context.referrer;
-  return /(^|&)utm_source=(chatgpt\.com|openai|perplexity)/i.test(context?.utm ?? "") ? AI_SOURCE : "Direct";
+  return /(^|\s)source=(chatgpt\.com|openai|perplexity)/i.test(context?.utm ?? "") ? AI_SOURCE : "Direct";
 }
