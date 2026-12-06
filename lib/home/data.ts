@@ -291,7 +291,7 @@ export const DISCIPLINES = [
 export const ABOUT_SENTENCE = [
   "I shoot and direct",
   "fashion editorials,",
-  "brand campaigns",
+  "brand campaigns,",
   "and music visuals",
   "based in the Bay Area",
   "available worldwide.",
