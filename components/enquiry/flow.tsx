@@ -389,6 +389,8 @@ export const Hidden = ({ type, detail }: { type: string; detail?: string }) => (
 
 /* How a visitor found me (Julian, 2026-12-06): leads kept landing as "Other". Posted as `source`, empty when skipped. */
 export const SOURCES = ["Instagram", "Google", "ChatGPT / AI", "A friend or referral", "Other"];
+/* What a chip shows when it differs from the value sent (lib/leads/source.ts FORM_SOURCES matches the value). */
+const SOURCE_LABEL: Record<string, string> = { "A friend or referral": "Referral" };
 export const Optional = () => <span className="opt-tag"> · optional</span>;
 export function FoundMe() {
   const [v, setV] = React.useState("");
@@ -404,7 +406,7 @@ export function FoundMe() {
           <React.Fragment key={s}>
             {i === 3 ? <span className="brk" aria-hidden="true" /> : null}
             <button type="button" aria-pressed={v === s} onClick={() => setV(v === s ? "" : s)}>
-              {s}
+              {SOURCE_LABEL[s] ?? s}
             </button>
           </React.Fragment>
         ))}
