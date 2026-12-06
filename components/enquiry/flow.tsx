@@ -400,10 +400,13 @@ export function FoundMe() {
       </span>
       <input type="hidden" name="source" value={v} />
       <div className="chips lbl">
-        {SOURCES.map((s) => (
-          <button key={s} type="button" aria-pressed={v === s} onClick={() => setV(v === s ? "" : s)}>
-            {s}
-          </button>
+        {SOURCES.map((s, i) => (
+          <React.Fragment key={s}>
+            {i === 3 ? <span className="brk" aria-hidden="true" /> : null}
+            <button type="button" aria-pressed={v === s} onClick={() => setV(v === s ? "" : s)}>
+              {s}
+            </button>
+          </React.Fragment>
         ))}
       </div>
     </div>
