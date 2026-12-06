@@ -402,6 +402,9 @@ export function serviceGraph(p: ServiceLd) {
           ? {
               offers: {
                 "@type": "Offer",
+                /* The session's "from" price (`SESSION_TYPES`): add-ons cost more, so the spec says it is a minimum. */
+                price: p.price,
+                priceCurrency: "USD",
                 priceSpecification: {
                   "@type": "PriceSpecification",
                   minPrice: p.price,
