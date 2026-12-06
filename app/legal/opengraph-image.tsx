@@ -8,7 +8,7 @@ export default function Image() {
   return renderCard({
     kicker: "Legal",
     title: "Terms and privacy",
-    byline: "The site, the photographs and your data",
+    byline: "The site, the photographs, and your data",
     frames: [],
   });
 }

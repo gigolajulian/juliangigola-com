@@ -7,11 +7,11 @@ import { isSession } from "@/lib/booking/catalog";
 export const metadata: Metadata = {
   title: "Book a session",
   description:
-    "Pick a session and a time: portraits, graduation, headshots, studio digitals, model tests and weddings in the San Francisco Bay Area.",
+    "Pick a session and a time: portraits, graduation, headshots, studio digitals, model tests, and weddings in the San Francisco Bay Area.",
   alternates: { canonical: "/book" },
   ...shareOg(
     "Book a session",
-    "Portraits, graduation, headshots, studio digitals, model tests and weddings in the San Francisco Bay Area. Pick a time on my calendar.",
+    "Portraits, graduation, headshots, studio digitals, model tests, and weddings in the San Francisco Bay Area. Pick a time on my calendar.",
   ),
 };
 

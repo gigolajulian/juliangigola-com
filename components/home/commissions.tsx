@@ -13,7 +13,7 @@ export function HomeCommissions({ frames }: { frames: HomeFrame[] }) {
       <div className="mt-frame mt-cm">
         <div className="mt-cm-head">
           <h2 id="mt-cm-h">Commissions</h2>
-          <p className="lbl mute">Brands, artists and magazines</p>
+          <p className="lbl mute">Brands, artists, and magazines</p>
         </div>
         <div className="mt-cm-grid">
           {frames.map((f) => {
