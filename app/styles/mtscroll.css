@@ -187,6 +187,8 @@
 [data-mtscroll] .mt-st-b{display:grid;grid-template-columns:1fr auto;align-items:end;gap:calc(48 * var(--u))}
 [data-mtscroll] .mt-st-facts{display:grid;grid-template-columns:1fr 1fr;gap:18px 12px;margin:0;padding-top:18px;border-top:1px solid var(--hair)}
 [data-mtscroll] .mt-st-facts dd{margin:6px 0 0}
+/* an odd last fact takes the whole row, so no cell sits empty */
+[data-mtscroll] .mt-st-facts>div:last-child:nth-child(odd){grid-column:1/-1}
 [data-mtscroll] .mt-st-ph{position:relative;display:block;aspect-ratio:4/5;overflow:hidden}
 [data-mtscroll] .mt-st-ph img{object-fit:cover;object-position:37% 50%}
 [data-mtscroll] .mt-st-logos{display:flex;align-items:center;justify-content:space-between;gap:calc(40 * var(--u));margin-top:calc(96 * var(--u));padding-block:calc(44 * var(--u));flex-wrap:wrap;row-gap:calc(12 * var(--u))}

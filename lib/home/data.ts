@@ -287,10 +287,10 @@ export const DISCIPLINES = [
   "Post-production",
   "Creative direction",
 ];
-export const ABOUT_SENTENCE = "I help emerging labels, musicians and technology brands find the image that feels most like them.";
+export const ABOUT_SENTENCE =
+  "I shoot and direct fashion editorials, brand campaigns and music visuals, based in the Bay Area and available for commissions worldwide.";
 export const ABOUT_FACTS: [string, string][] = [
-  ["Shooting", "12 years"],
-  ["Roles", "Photo / Video"],
-  ["Based in", "SF Bay Area"],
-  ["Travel", "Worldwide"],
+  ["Since", "2014"],
+  ["Work", "Photo / Video"],
+  ["Fields", "Fashion, Music, Brands, Lifestyle"],
 ];
