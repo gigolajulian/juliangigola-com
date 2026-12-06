@@ -52,7 +52,7 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
   portraits: {
     slug: "portraits",
     name: "Portraits",
-    blurb: "One hour with direction, lighting and retouched selects. My studio is in San Jose, and I travel across the Bay Area.",
+    blurb: "One hour with direction, lighting, and retouched selects. My studio is in San Jose, and I travel across the Bay Area.",
     from: null,
     includes: ["One hour, studio or location", "Two looks", "Retouched selects", "Crops for web and print"],
     turnaround: "1 week",
@@ -77,7 +77,7 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
     slug: "headshots",
     name: "Headshots",
     blurb:
-      "Clean, current and usable everywhere: LinkedIn, press, casting, a company about page. My studio is in San Jose, and I travel across the Bay Area.",
+      "Clean, current, and usable everywhere: LinkedIn, press, casting, a company about page. My studio is in San Jose, and I travel across the Bay Area.",
     from: 400,
     includes: ["Studio lighting", "Multiple backgrounds", "Retouched selects", "Crops for web and print"],
     turnaround: "3 business days",
@@ -89,7 +89,7 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
     name: "Studio digitals",
     blurb: "Agency-standard digitals: clean light, no retouching, true to how you look. My studio is in San Jose.",
     from: 300,
-    includes: ["Full-length, three-quarter and\u00a0close-up" /* held together: "close-up" alone on a line at 390 (audit) */, "Front and profile views", "Unretouched, to agency standard"],
+    includes: ["Full-length, three-quarter, and\u00a0close-up" /* held together: "close-up" alone on a line at 390 (audit) */, "Front and profile views", "Unretouched, to agency standard"],
     turnaround: "2 business days",
     cal: "juliangigola/digitals",
     photo: { d: w("abril", "03"), l: w("abril", "03"), at: { d: "50% 10%", l: "50% 10%" } },
@@ -128,7 +128,7 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
   "music-photography": {
     slug: "music-photography",
     name: "Music & artists",
-    blurb: "Press photos, cover art and music videos for a release, planned together so the whole release shares one look.",
+    blurb: "Press photos, cover art, and music videos for a release, planned together so the whole release shares one look.",
     from: null,
     includes: ["Phone or video", "Dates and references"],
     cal: "juliangigola/music-call",
@@ -137,7 +137,7 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
   "fashion-photography": {
     slug: "fashion-photography",
     name: "Fashion & Editorial",
-    blurb: "Editorials, lookbooks and campaign images, shot and art-directed as one story.",
+    blurb: "Editorials, lookbooks, and campaign images, shot and art-directed as one story.",
     from: null,
     includes: ["Book a phone or video call", "Dates and references"],
     cal: "juliangigola/editorial",
@@ -156,7 +156,7 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
   editorial: {
     slug: "editorial",
     name: "Editorial call",
-    blurb: "Fifteen minutes about the idea, the team and the dates. I quote after the call.",
+    blurb: "Fifteen minutes about the idea, the team, and the dates. I quote after the call.",
     from: null,
     includes: ["Phone or video", "Dates and references"],
     cal: "juliangigola/editorial",
@@ -165,7 +165,7 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
   events: {
     slug: "events",
     name: "Event coverage",
-    blurb: "Launches, brand events, concerts and parties, shot as they happen.",
+    blurb: "Launches, brand events, concerts, and parties, shot as they happen.",
     from: null,
     includes: [],
     photo: { d: w("events", "01"), l: w("events", "01") },

@@ -29,9 +29,9 @@ export function PrivacyColumn() {
         <p>
           <strong>If you send an inquiry.</strong> The form collects your name, your email address, the kind of shoot you are asking about,
           your answers to its optional short questions such as a date or how many hours, and your message. On submission the Site also
-          records the date and time and the city, region and country Cloudflare derives from your connection. With the inquiry it sends a
+          records the date and time and the city, region, and country Cloudflare derives from your connection. With the inquiry it sends a
           short note of that visit: the page you sent it from, the page you arrived on, the site that linked you here, any campaign tags on
-          that link, the last twelve pages you opened, and whether you were on a phone, a tablet or a desktop. That note is kept in your
+          that link, the last twelve pages you opened, and whether you were on a phone, a tablet, or a desktop. That note is kept in your
           browser for that tab only and leaves it only with an inquiry you send. That is the complete list. Your IP address is not stored
           with your inquiry.
         </p>
@@ -48,7 +48,7 @@ export function PrivacyColumn() {
         </p>
         <p>
           <strong>If you sign a contract online.</strong> The Site keeps the text you signed, the name you typed, your email address, the
-          date and time, your IP address and your browser type, as the record of the signature.
+          date and time, your IP address, and your browser type, as the record of the signature.
         </p>
         <p>
           <strong>If you email me directly.</strong> Your address and whatever you put in the message, held in Google Workspace, my email
@@ -57,7 +57,7 @@ export function PrivacyColumn() {
         </p>
         <p>
           <strong>Just by visiting.</strong> As with every website, the servers that deliver the Site see your IP address, your browser
-          type, the pages you request and the page you came from. Cloudflare processes that to deliver pages and to protect the Site from
+          type, the pages you request, and the page you came from. Cloudflare processes that to deliver pages and to protect the Site from
           abuse. The Site itself keeps one derived value: for five minutes after an inquiry is sent it stores a salted one-way hash of the
           sender&rsquo;s IP address, so the form cannot be fired again from the same connection inside that window. The hash cannot be
           turned back into an address, the salt changes daily so it cannot be matched across days, and it deletes itself after five minutes.
@@ -79,7 +79,7 @@ export function PrivacyColumn() {
             entering a contract, and then the contract itself (GDPR Article 6(1)(b)).
           </li>
           <li>
-            <strong>To keep the Site up, secure and free of abuse</strong>, which is what the five-minute cooldown and the daily ceiling on
+            <strong>To keep the Site up, secure, and free of abuse</strong>, which is what the five-minute cooldown and the daily ceiling on
             inquiries are for. Basis: my legitimate interest in running a working site (Article 6(1)(f)). The intrusion is minimal and the
             data is hashed or aggregate.
           </li>
@@ -92,7 +92,7 @@ export function PrivacyColumn() {
             work. Basis: legal obligation (Article 6(1)(c)) and legitimate interest.
           </li>
           <li>
-            <strong>To establish, exercise or defend legal claims</strong>, including enforcing the{" "}
+            <strong>To establish, exercise, or defend legal claims</strong>, including enforcing the{" "}
             <a href="#terms" className="underline underline-offset-4">
               Terms of Service
             </a>
@@ -105,7 +105,7 @@ export function PrivacyColumn() {
         </p>
       </Clause>
 
-      <Clause title="Cookies, storage and analytics">
+      <Clause title="Cookies, storage, and analytics">
         <p>
           <strong>The Site sets no cookies of its own.</strong> Cloudflare, which delivers it, may set strictly necessary cookies for
           security and traffic management. Those are essential to delivering the Site and need no consent, and they carry nothing about you
@@ -123,7 +123,7 @@ export function PrivacyColumn() {
         </p>
         <p>
           <strong>One first-party measurement of my own.</strong> When you leave a page, the Site sends one short note to its own server:
-          which page it was, how far down you scrolled, roughly what kind of screen it was (phone, tablet or desktop), and where on the
+          which page it was, how far down you scrolled, roughly what kind of screen it was (phone, tablet, or desktop), and where on the
           screen you clicked, with the text of the link or button. It sets no cookie, carries no identifier, does not record your IP
           address, and cannot connect one visit to another. I use it only to see which parts of a page get used, so I can make the Site
           easier to use. It is stored with Cloudflare and read only by me.
@@ -146,23 +146,23 @@ export function PrivacyColumn() {
         <p>Nobody receives it for their own purposes. These providers process it on my behalf, under contracts that hold them to that:</p>
         <ul>
           <li>
-            <strong>Cloudflare, Inc.</strong> (San&nbsp;Francisco, USA): hosts and delivers the Site, stores inquiries, bookings and signed
+            <strong>Cloudflare, Inc.</strong> (San&nbsp;Francisco, USA): hosts and delivers the Site, stores inquiries, bookings, and signed
             contracts, derives the country code, sends the email copy of each inquiry to my mailbox, and sends the confirmation and reminder
             emails for a booking. Cloudflare runs a global network and your request is handled at the location nearest you.
           </li>
           <li>
-            <strong>Google LLC</strong> (Google Workspace): my email, calendar and files. A copy of each inquiry is delivered to my mailbox
+            <strong>Google LLC</strong> (Google Workspace): my email, calendar, and files. A copy of each inquiry is delivered to my mailbox
             there, any email you send me is stored there, each booking is an event on my calendar, and a list of clients and bookings is
             kept in a spreadsheet on my Drive.
           </li>
           <li>
             <strong>Stripe, Inc.</strong> (San&nbsp;Francisco, USA): takes deposits and other payments. It receives your card or bank
-            details directly, along with your name, email address and the details of the booking the payment is for, and sends your receipt.
+            details directly, along with your name, email address, and the details of the booking the payment is for, and sends your receipt.
             Stripe also uses that information to prevent fraud, under its own privacy policy.
           </li>
           <li>
             <strong>Notion Labs, Inc.</strong>: my project board. Each inquiry and booking is copied there with your name, email address,
-            the kind of shoot, your message and the date.
+            the kind of shoot, your message, and the date.
           </li>
           <li>
             <strong>GitHub, Inc.</strong>: hosts the code and the published photographs. It receives no visitor information.
@@ -175,7 +175,7 @@ export function PrivacyColumn() {
         </p>
         <p>
           I may also disclose information where the law requires it, where it is needed to enforce the Terms of Service, or to protect the
-          rights, property or safety of myself, the people in my photographs, or others. A demand from a public authority is answered only
+          rights, property, or safety of myself, the people in my photographs, or others. A demand from a public authority is answered only
           so far as the law obliges me, and I will tell you about it unless I am forbidden to. If the business is ever transferred, your
           information may pass to the successor under this policy.
         </p>
@@ -185,7 +185,7 @@ export function PrivacyColumn() {
         <p>
           I am in the United States and my providers are US companies with global infrastructure, so if you are outside the US your
           information is transferred to and processed in the US and wherever those providers operate. For visitors in the European Economic
-          Area, the United Kingdom or Switzerland, those transfers rely on the providers&rsquo; standard contractual clauses and, where the
+          Area, the United Kingdom, or Switzerland, those transfers rely on the providers&rsquo; standard contractual clauses and, where the
           provider is certified, on the EU-US Data Privacy Framework and its UK and Swiss extensions. Ask me at {EMAIL} for the details.
         </p>
         <p>
@@ -221,7 +221,7 @@ export function PrivacyColumn() {
             <strong>Aggregate traffic figures</strong> hold nothing about an individual to delete.
           </li>
           <li>
-            <strong>Page measurements</strong> (page, scroll depth, screen type and click positions) are kept for three months and then
+            <strong>Page measurements</strong> (page, scroll depth, screen type, and click positions) are kept for three months and then
             deleted automatically. They hold nothing that identifies you.
           </li>
         </ul>
@@ -229,7 +229,7 @@ export function PrivacyColumn() {
 
       <Clause title="Security">
         <p>
-          The Site is served only over HTTPS, with strict transport security and a content security policy. Inquiries, bookings and
+          The Site is served only over HTTPS, with strict transport security and a content security policy. Inquiries, bookings, and
           contracts are held in encrypted storage that only the Site&rsquo;s own code and I can read, behind a credential that is not
           shared. The form has a hidden field that catches automated submissions, a per-sender cooldown, and a daily ceiling.
         </p>
@@ -246,14 +246,14 @@ export function PrivacyColumn() {
           and I will need enough to be sure the request comes from you: ordinarily, that it comes from the address the inquiry came from.
         </p>
         <p>
-          <strong>If you are in the EEA, the UK or Switzerland</strong>, you have the rights of access, rectification, erasure, restriction,
+          <strong>If you are in the EEA, the UK, or Switzerland</strong>, you have the rights of access, rectification, erasure, restriction,
           portability and objection under the GDPR and its UK equivalent, the right to withdraw consent at any time, and the right to
           complain to your supervisory authority. Where I rely on legitimate interest you may object, and I will stop unless there are
           compelling grounds to carry on.
         </p>
         <p>
           <strong>If you are in California</strong>, the California Consumer Privacy Act gives you the right to know what personal
-          information is collected, used and disclosed; to delete it; to correct it; to opt out of its sale or sharing; to limit the use of
+          information is collected, used, and disclosed; to delete it; to correct it; to opt out of its sale or sharing; to limit the use of
           sensitive personal information; and not to be discriminated against for exercising any of them. For the record: I collect only the
           categories set out in <em>What is collected, and when</em>, which are identifiers and the content of your message; I do not sell
           or share personal information and have not done so in the preceding twelve months; I collect no sensitive personal information;

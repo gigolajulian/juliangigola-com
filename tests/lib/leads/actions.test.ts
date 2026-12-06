@@ -172,6 +172,28 @@ describe("submitEnquiry", () => {
     expect(msgs()).toHaveLength(1);
   });
 
+  it("sends the visitor one got-it note from book@, reply-to hello@, with no reply-time promise", async () => {
+    const client = new FakeEmail();
+    ctx.env = { ...ctx.env, CLIENT_EMAIL: client };
+    expect((await send()).status).toBe("sent");
+    expect(client.sent).toHaveLength(1);
+    const m = client.sent[0] as { to: { email: string }; from: { email: string }; replyTo: string; subject: string; text: string };
+    expect(m).toMatchObject({ to: { email: "qa@example.com" }, from: { email: "book@juliangigola.com" }, replyTo: "hello@juliangigola.com", subject: "Got your note, QA" });
+    expect(m.text).toContain("Your note: A portrait session.");
+    expect(m.text).not.toMatch(/24 hours|within a day/);
+    await send({ ...GOOD, company: "Spam LLC" });
+    expect(client.sent).toHaveLength(1);
+  });
+
+  it("still says sent when the got-it note fails", async () => {
+    const client = new FakeEmail();
+    client.broken = true;
+    ctx.env = { ...ctx.env, CLIENT_EMAIL: client };
+    expect((await send()).status).toBe("sent");
+    expect(msgs()).toHaveLength(1);
+    expect(email.sent).toHaveLength(1);
+  });
+
   it("mails again without the images when the mail with them is refused", async () => {
     const send1 = email.send.bind(email);
     email.send = async (msg) => {

@@ -30,7 +30,7 @@
     {
       "slug": "portraits",
       "name": "Portraits",
-      "blurb": "One hour with direction, lighting and retouched selects. My studio is in San Jose, and I travel across the Bay Area.",
+      "blurb": "One hour with direction, lighting, and retouched selects. My studio is in San Jose, and I travel across the Bay Area.",
       "from": 650,
       "includes": [
         "One hour, studio or location",
@@ -57,7 +57,7 @@
     {
       "slug": "headshots",
       "name": "Headshots",
-      "blurb": "Clean, current and usable everywhere: LinkedIn, press, casting, a company about page. My studio is in San Jose, and I travel across the Bay Area.",
+      "blurb": "Clean, current, and usable everywhere: LinkedIn, press, casting, a company about page. My studio is in San Jose, and I travel across the Bay Area.",
       "from": 400,
       "includes": [
         "Studio lighting",
@@ -73,7 +73,7 @@
       "blurb": "Agency-standard digitals: clean light, no retouching, true to how you look. My studio is in San Jose.",
       "from": 300,
       "includes": [
-        "Full-length, three-quarter and close-up",
+        "Full-length, three-quarter, and close-up",
         "Front and profile views",
         "Unretouched, to agency standard"
       ],

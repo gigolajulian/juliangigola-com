@@ -461,7 +461,7 @@ export function WorkCanvas({
       </div>
       {help ? (
         <div className="cv-help">
-          <p>Drag, flick or scroll in any direction. Every frame of every project, and the field never ends.</p>
+          <p>Drag, flick, or scroll in any direction. Every frame of every project, and the field never ends.</p>
           <p>Scale sets the size. Double-click it for 1×.</p>
           <p>Click a photo to open its project.</p>
           <p>A discipline brings its frames to the front.</p>

@@ -25,9 +25,9 @@ const HTML = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Getting to the Studio | Julian Gigola</title>
-<meta name="description" content="Directions, parking and the entrance for the studio at Latitude 37, San Jose.">
+<meta name="description" content="Directions, parking, and the entrance for the studio at Latitude 37, San Jose.">
 <meta property="og:title" content="Getting to the Studio">
-<meta property="og:description" content="Directions, parking and the entrance at Latitude 37, San Jose.">
+<meta property="og:description" content="Directions, parking, and the entrance at Latitude 37, San Jose.">
 <meta name="theme-color" content="#0b0a09">
 <link rel="icon" href="/favicon.ico">
 <style>

@@ -9,9 +9,9 @@ import ORDER from "@/lib/work/portfolio-order.json";
 export const metadata: Metadata = {
   title: "Photography Portfolio, San Francisco Bay Area",
   description:
-    "Fashion editorials, brand campaigns, portraits, musician press photos, cover art and music videos by Julian Gigola, photographer in the San Francisco Bay Area.",
+    "Fashion editorials, brand campaigns, portraits, musician press photos, cover art, and music videos by Julian Gigola, photographer in the San Francisco Bay Area.",
   alternates: { canonical: "/portfolio" },
-  ...shareOg("Portfolio", "Fashion editorials, brand campaigns, portraits, press photos and cover art by Julian Gigola."),
+  ...shareOg("Portfolio", "Fashion editorials, brand campaigns, portraits, press photos, and cover art by Julian Gigola."),
 };
 
 /* Julian's order from the Work Order arrange page, then any project it
