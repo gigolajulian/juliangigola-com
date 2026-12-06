@@ -18,7 +18,6 @@ import {
 } from "@/lib/leads/leads";
 import { buryLead, hasPerson, linkPeople, openLead, personKey, UNOPENABLE, writeLead } from "@/lib/leads/lead-store";
 import { adoptLog } from "@/lib/leads/activity-log";
-import { notionPaper, notionStage } from "@/lib/leads/notion-lead";
 import { cleanPeople, cleanPlan, cleanTasks, merge } from "@/lib/leads/lead-crm";
 import {
   balance,
@@ -82,7 +81,7 @@ const refuse = (error: string, status: number): Refused => ({ error, status });
  * it), opened (`seen`) or marked unread (`seen: false`). Stage and snooze go through `applyLeadEvent`, so they land
  * on the timeline like everything else.
  */
-export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, unknown>, notion?: string): Promise<PatchResult> {
+export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, unknown>): Promise<PatchResult> {
   const {
     id,
     stage,
@@ -160,7 +159,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     if (there === undefined) return refuse(UNOPENABLE, 500);
     if (there && hasPerson(there, p.email)) return refuse(`${p.email} is already on another lead.`, 409);
   }
-  // Every 404 is decided before anything is written: a patch that fails must not move the Notion board or use up an invoice number.
+  // Every 404 is decided before anything is written: a patch that fails must not use up an invoice number.
   const mergeId = typeof mergeFrom === "string" && mergeFrom && mergeFrom !== id ? mergeFrom : undefined;
   const other = mergeId ? await openLead(inbox, seal, mergeId) : null;
   if (other === undefined) return refuse(UNOPENABLE, 500);
@@ -179,10 +178,10 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const cut = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
 
   /**
-   * The patch folded onto `base`, with no await: everything slow (the checks above, Notion) happens before, so it can
-   * run again on a fresh read right before the write. `notionPage`: the Notion page the mirror found or made.
+   * The patch folded onto `base`, with no await: everything slow (the checks above) happens before, so it can
+   * run again on a fresh read right before the write.
    */
-  const fold = (base: Lead, notionPage?: string): { lead: Lead; from: Lead } | Refused => {
+  const fold = (base: Lead): { lead: Lead; from: Lead } | Refused => {
     let lead = base;
     if (list) {
       lead = {
@@ -218,7 +217,6 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     let from: Lead = lead;
     if (stage) lead = applyLeadEvent(lead, lead.email, { event: { at, kind: "stage", note: stage }, stage });
     if (contract || release) lead = { ...lead, ...(contract ? { contract } : {}), ...(release ? { release } : {}) };
-    if (notionPage) lead = { ...lead, notion: notionPage };
     if (snoozeUntil !== undefined)
       lead = applyLeadEvent(lead, lead.email, { event: { at, kind: "snooze", note: snoozeUntil || "woken" }, snoozeUntil });
     if (typeof archive === "boolean")
@@ -376,17 +374,9 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     return { lead, from };
   };
 
-  // Folded once on the copy read above, so a patch that cannot apply is refused before Notion moves.
+  // Folded once on the copy read above, so a patch that cannot apply is refused before anything is written.
   const first = fold(opened);
   if ("error" in first) return first;
-  // Mirrored to the Notion board; a Notion failure never blocks the desk. Done before the fresh read below, since
-  // it is the slow part: a webhook or Gmail write that lands while it runs is in that read, not overwritten.
-  let notionPage: string | undefined;
-  if (stage) notionPage = (await notionStage(notion, opened.email, stage, opened.notion)) || undefined;
-  if (contract || release) {
-    const paper = { ...(contract ? { contract } : {}), ...(release ? { release } : {}) };
-    notionPage = (await notionPaper(notion, opened.email, paper, notionPage ?? opened.notion)) || notionPage;
-  }
   // Read again right before the write and fold onto that: what came in since the first read (a Stripe payment,
   // a Gmail reply, a booking) stays. The gap left is one fold, a few milliseconds.
   // shortcut: KV has no compare-and-set, and a read in another region can lag a write by up to a minute;
@@ -394,7 +384,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const latest = await openLead(inbox, seal, id);
   if (latest === undefined) return refuse(UNOPENABLE, 500);
   if (!latest) return refuse("Gone.", 404);
-  const done = (latest.rev ?? 0) === (opened.rev ?? 0) && !notionPage ? first : fold(latest, notionPage);
+  const done = (latest.rev ?? 0) === (opened.rev ?? 0) ? first : fold(latest);
   if ("error" in done) return done;
   const lead = await writeLead(inbox, seal, id, done.lead, done.from);
   // A typed number is his own: it moves the month's count only when it is in the month's own format, so the next made one never repeats it.

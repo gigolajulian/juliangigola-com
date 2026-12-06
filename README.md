@@ -186,8 +186,8 @@ leave orphans behind.
 `lib/leads/enquiry-action.ts` stores each enquiry in the `INBOX` KV namespace,
 mails it to hello@ through Cloudflare Email Sending
 (`notifications.juliangigola.com`), files it as a lead (`lib/leads/lead-store.ts`,
-sealed with `LEADS_KEY`) and adds a row in Notion when `NOTION_TOKEN` is set.
-The store comes first: a failed mail or Notion call never loses the enquiry.
+sealed with `LEADS_KEY`). Nothing is copied to Notion since 2026-12-06.
+The store comes first: a failed mail never loses the enquiry.
 
 `/admin` reads it with either credential in `lib/admin/vouch.ts`: the admin key
 (the `x-admin-key` header, checked against the `INBOX_KEY` Worker secret) or a

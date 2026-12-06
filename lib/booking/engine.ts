@@ -16,7 +16,6 @@ import { looksLikeEmail } from "@/lib/utils";
 import { takesDeposit, LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import { recordLead, type LeadStore } from "@/lib/leads/lead-store";
 import { priceOfEvent } from "@/lib/booking/catalog";
-import { toNotion } from "@/lib/leads/notion-lead";
 import { openNow, type HoursKV } from "@/lib/booking/slots";
 import type { SendRecord, SendResult } from "@/lib/leads/mail/send";
 import type { SentMail, TrackHit, TrackRecord } from "@/lib/leads/mail/track";
@@ -265,7 +264,7 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
 }
 
 /**
- * The Inbox row and the Notion lead for a booking the site made.
+ * The Inbox row and the lead for a booking the site made.
  * `deposit` is the Stripe link. Never
  * throws: the booking is made, a failed copy must not undo it.
  */
@@ -305,13 +304,6 @@ export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?:
     when: r.start,
     ...(deposit ? { deposit } : {}),
     ...(price != null ? { quote: price } : {}),
-  });
-  await toNotion(env.NOTION_TOKEN, {
-    stored,
-    status: r.call ? "Call booked" : "Confirmed",
-    kind: r.slug,
-    calUid: r.id,
-    shootDate: r.call ? undefined : r.start,
   });
 }
 
@@ -420,7 +412,6 @@ export type LockEnv = {
 export type BookingEnv = LeadStore &
   LockEnv & {
     INBOX?: CloudflareEnv["INBOX"];
-    NOTION_TOKEN?: string;
     EMAIL?: CloudflareEnv["EMAIL"];
     CLIENT_EMAIL?: CloudflareEnv["CLIENT_EMAIL"];
     STRIPE_SECRET_KEY?: string;
