@@ -118,6 +118,7 @@ end
 function provider.startDialog(props)
   props.status = ""
   props.tokenEntry = ""
+  props.siteKeyEntry = ""
   props.disciplineItems = { { title = props.discipline, value = props.discipline } }
   refreshProjects(props)
   props:addObserver("discipline", function() refreshProjects(props) end)
@@ -167,6 +168,20 @@ function provider.sectionsForTopOfDialog(f, props)
             LrPasswords.store(TOKEN_KEY, token)
             props.tokenEntry = ""
             loadSite(props)
+          end,
+        },
+      },
+      f:row {
+        label "Site key",
+        f:password_field { value = bind "siteKeyEntry", width_in_chars = 30 },
+        f:push_button {
+          title = "Save",
+          action = function()
+            local key = trim(props.siteKeyEntry)
+            if key == "" then return end
+            LrPasswords.store("site-key", key)
+            props.siteKeyEntry = ""
+            props.status = "Site key saved. Client Gallery and Client Delivery publish with it."
           end,
         },
       },
