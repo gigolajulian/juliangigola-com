@@ -42,8 +42,10 @@ export type Session = {
   paid: boolean;
   /** `m`: a horizontal frame for the phone banner, where the tall one crops badly.
       `at`: where the phone and portrait-tablet banner sits on each frame (an
-      object-position), where the middle cuts the heads off. */
-  photo: { d: string; l: string; m?: string; desk?: string; at?: { d?: string; l?: string } };
+      object-position), where the middle cuts the heads off.
+      `alt`: what the frame shows, copied from `lib/work/alt-text.ts` (that map is
+      not imported here: this file ships to the browser); "<name> sample frame" when unset. */
+  photo: { d: string; l: string; m?: string; desk?: string; at?: { d?: string; l?: string }; alt?: string };
   /** The enquiry type an on-request booking posts (`lib/leads/enquiry.ts`); "session" when unset. */
   type?: string;
 };
@@ -71,7 +73,12 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
     turnaround: "1 week",
     cal: "juliangigola/graduation",
     // Julian's picks, 2026-11-24: one main frame per session, the same in both themes.
-    photo: { d: w("graduation", "01"), l: w("graduation", "01"), at: { d: "50% 15%", l: "50% 15%" } },
+    photo: {
+      d: w("graduation", "01"),
+      l: w("graduation", "01"),
+      at: { d: "50% 15%", l: "50% 15%" },
+      alt: "Graduate in a blue and gold stole on campus, palm trees and a low sun behind",
+    },
   },
   headshots: {
     slug: "headshots",
