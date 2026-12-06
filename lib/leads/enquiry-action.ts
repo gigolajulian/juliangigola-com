@@ -71,7 +71,7 @@ async function senderHash(headers: Headers, day: string): Promise<string> {
   return (await sha256Hex(`${day}:${ip}`)).slice(0, 32);
 }
 
-const SENT = "Thanks. I’ll reply within 24 hours.";
+const SENT = "Thanks. Your note came in.";
 
 type Values = { type: string; name: string; email: string; detail: string; message: string };
 type Inbox = CloudflareEnv["INBOX"];

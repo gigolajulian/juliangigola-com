@@ -575,7 +575,7 @@ function LeadNextCard({ view, reply }: { view: LeadView; reply: React.ReactNode 
                     ? nudgeStep === "Mark as lost?"
                       ? "Three nudges, no answer. Mark it lost?"
                       : "The quote has had no answer."
-                    : "The site promises a reply within a day."}
+                    : "It has had no reply yet."}
                 </Text>
               </HStack>
             ) : null}
