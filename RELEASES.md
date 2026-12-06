@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.515
+
+A visitor who sends an inquiry gets a short got-it email, and lists across the site use the Oxford comma.
+
 ## v3.0.514
 
 The site no longer promises a reply time, the Notion copy of leads is gone, a nightly encrypted backup runs at 1 AM, and the leads desk gains a Money tab.

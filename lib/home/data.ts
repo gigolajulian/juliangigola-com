@@ -237,7 +237,7 @@ export const QUOTE_OPTS: QuoteOpt[] = [
     key: "music",
     name: "Music",
     holds: ["Cover art", "Artist press kits", "Music videos"],
-    detail: "Artwork, press and video for a release. Concept to final files.",
+    detail: "Artwork, press, and video for a release. Concept to final files.",
     chips: ["Cover art", "Artist press kit", "Music video"],
     call: "/book/music-photography",
     photo: "/work/valgur/02.jpg",

@@ -37,7 +37,7 @@ export const CAMPUS_GUIDES: CampusGuide[] = [
     name: "SJSU",
     title: "Best Spots for SJSU Grad Photos",
     description:
-      "Where I take SJSU graduation photos: Tower Hall, the palm walk, the San Jose State sign and the glass walkways. Light, timing and a route for one session.",
+      "Where I take SJSU graduation photos: Tower Hall, the palm walk, the San Jose State sign, and the glass walkways. Light, timing, and a route for one session.",
     h1: "Best spots for SJSU grad photos",
     kicker: "San Jose State · Campus guide",
     lead: "I shoot grads at SJSU every spring, so I know this campus well. Here are the spots I take people to, and when the light is best at each.",
@@ -54,7 +54,7 @@ export const CAMPUS_GUIDES: CampusGuide[] = [
       },
       {
         name: "The brick steps",
-        note: "Red brick, a black rail and an old lamp post. It’s an easy place to sit and relax, and a good spot for a photo with your family.",
+        note: "Red brick, a black rail, and an old lamp post. It’s an easy place to sit and relax, and a good spot for a photo with your family.",
         frames: [g("02")],
       },
       {
@@ -74,7 +74,7 @@ export const CAMPUS_GUIDES: CampusGuide[] = [
     faqs: [
       {
         q: "Where are the best spots for SJSU grad photos?",
-        a: "My favorites are Tower Hall and Tower Lawn, the palm walk, the brick steps, the San Jose State sign and the glass walkways.",
+        a: "My favorites are Tower Hall and Tower Lawn, the palm walk, the brick steps, the San Jose State sign, and the glass walkways.",
       },
       {
         q: "What time of day is best for photos at SJSU?",
@@ -85,7 +85,7 @@ export const CAMPUS_GUIDES: CampusGuide[] = [
         a:
           grad.from === null
             ? "I quote it when you get in touch, and there’s no travel fee for SJSU."
-            : `It’s $${grad.from.toLocaleString("en-US")} for 90 minutes on campus. That covers two outfit changes, an edited gallery and a print release, and there’s no travel fee for SJSU.`,
+            : `It’s $${grad.from.toLocaleString("en-US")} for 90 minutes on campus. That covers two outfit changes, an edited gallery, and a print release, and there’s no travel fee for SJSU.`,
       },
       {
         q: "When should I book my SJSU grad photos?",

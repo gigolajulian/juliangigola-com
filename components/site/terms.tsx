@@ -71,7 +71,7 @@ export function TermsColumn() {
           <em>What you may do</em>.
         </p>
         <p>
-          Many of the photographs show identifiable people, brands and products. The releases behind them cover the work as I published it
+          Many of the photographs show identifiable people, brands, and products. The releases behind them cover the work as I published it
           here and nothing else. Taking a photograph of a person from this Site and using it elsewhere is likely to infringe that
           person&rsquo;s rights as well as mine, and I will treat it as both.
         </p>
@@ -91,7 +91,7 @@ export function TermsColumn() {
 
       <Clause title="What you may not do">
         <p>
-          Without my prior written permission you may not do any of the following, and may not help, pay, instruct or permit anyone else to:
+          Without my prior written permission you may not do any of the following, and may not help, pay, instruct, or permit anyone else to:
         </p>
         <ul>
           <li>
@@ -197,7 +197,7 @@ export function TermsColumn() {
       <Clause title="Unauthorized use, and what it costs">
         <p>
           If you use the Content without permission, you owe me a fee for that use. It is the greater of three times my standard license fee
-          for the use actually made, and my then-current minimum license fee, calculated per work, per use and per territory, together with
+          for the use actually made, and my then-current minimum license fee, calculated per work, per use, and per territory, together with
           my costs of detection and enforcement. That is a genuine pre-estimate of the damage: unauthorized use destroys the exclusivity a
           license is sold on, devalues the work for the client it was made for, and takes time to find and stop. It is not a penalty, and it
           is not a price list for buying permission after the fact.
@@ -232,7 +232,7 @@ export function TermsColumn() {
         </p>
       </Clause>
 
-      <Clause title="Booking, deposits and cancellation">
+      <Clause title="Booking, deposits, and cancellation">
         <p>
           <strong>Booking.</strong> You can book a session or a call on the Site. A booking is confirmed when the Site shows the
           confirmation and emails it to you. If the time you picked is taken before your booking completes, the booking does not go through
@@ -288,8 +288,8 @@ export function TermsColumn() {
       <Clause title="Third-party services and links">
         <p>
           Films on the Site are embedded from Vimeo and YouTube. Nothing from either loads until you press play; once you do, their
-          services, terms and privacy policies govern that playback and I have no control over them. Payments on the Site are processed by
-          Stripe under its own terms. The Site links to Instagram, Vimeo and LinkedIn, and may link elsewhere. I am not responsible for any
+          services, terms, and privacy policies govern that playback and I have no control over them. Payments on the Site are processed by
+          Stripe under its own terms. The Site links to Instagram, Vimeo, and LinkedIn, and may link elsewhere. I am not responsible for any
           third-party site or service, and a link is not an endorsement.
         </p>
       </Clause>
@@ -332,7 +332,7 @@ export function TermsColumn() {
 
       <Clause title="Indemnity">
         <p>
-          You will indemnify me and hold me harmless from every claim, loss, liability, damage, cost and expense, including reasonable legal
+          You will indemnify me and hold me harmless from every claim, loss, liability, damage, cost, and expense, including reasonable legal
           fees, arising out of your breach of these terms, your use of any Content beyond the license in <em>What you may do</em>, or your
           violation of any law or of anybody&rsquo;s rights. I may take over the defense of any matter covered by this clause, and you will
           cooperate with it. You will not settle anything in a way that admits fault on my part or binds me, without my written consent.

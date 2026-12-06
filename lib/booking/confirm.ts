@@ -112,7 +112,7 @@ export function confirmMail(c: Confirm) {
         : `${first(c.name)}, your ${sessionWord(c.session)} session is tomorrow at ${hour}. Give yourself time to get there.`
       : c.call
         ? `Thanks, ${first(c.name)}. Your ${c.session.toLowerCase()} is booked. ${c.where?.startsWith("http") ? "Join with the Meet link below at that time." : "I’ll call you then."}`
-        : `Thanks, ${first(c.name)}. Your ${sessionWord(c.session)} session is booked. I’ll call you before the day to go over the concept, rate and schedule.`;
+        : `Thanks, ${first(c.name)}. Your ${sessionWord(c.session)} session is booked. I’ll call you before the day to go over the concept, rate, and schedule.`;
   // The length as the booking card says it: "Sat, Nov 8, 10:00 to 11:00 AM PST, 60 minutes".
   const mins = c.end ? Math.round((+new Date(c.end) - +new Date(c.start)) / 60000) : 0;
   const rows: [string, string][] = [

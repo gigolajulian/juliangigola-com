@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { ContactState } from "@/lib/leads/enquiry";
 import { logMail, recordLead } from "@/lib/leads/lead-store";
+import { sendGotIt } from "@/lib/leads/got-it";
 import { later } from "@/lib/later";
 import { alertLater } from "@/lib/email/error-alert";
 import imageLoader from "@/image-loader";
@@ -152,6 +153,9 @@ export async function submitEnquiry(_prev: ContactState, formData: FormData): Pr
     const { stored, picks, uploads, lead } = await storeEnquiry(env, formData, values, now, country, visitContext(read("context"), place));
     await countSend(inbox, hash, now, gate.today);
     await sendNotices(env, stored, picks, uploads, lead);
+    // The visitor's own "got it" note, once per stored inquiry. Never throws: a failed send is logged and the inquiry stands.
+    const gotIt = await sendGotIt(env.CLIENT_EMAIL, stored);
+    if (gotIt) await lead.then(() => logMail(env, stored.email, gotIt, { to: "client", kind: "got-it" }));
 
     return { status: "sent", message: SENT };
   } catch (err) {
