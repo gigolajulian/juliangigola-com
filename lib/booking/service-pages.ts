@@ -131,7 +131,7 @@ const PROCESS: Block = {
 /** Where a session is shot. The two cities he works from, the two he
     drives to, and the two he flies to. */
 const SESSION_WHERE: Place[] = [
-  { name: "San Francisco", note: "Studio or location, anywhere in the city." },
+  { name: "San Francisco", note: "I travel to San Francisco on request. Travel fees apply." },
   { name: "San Jose", note: "Studio or location, and across the South Bay and Silicon Valley." },
   { name: "Oakland", note: "And the East Bay. Say where in the form." },
   { name: "Santa Cruz", note: "And the coast. Say where in the form." },
@@ -311,7 +311,7 @@ export const BOOKING_PAGES: BookingPage[] = [
     where: [
       { name: "San Jose", note: "SJSU, included." },
       { name: "Santa Clara", note: "Santa Clara University, included." },
-      { name: "San Francisco", note: "SF State and USF; a travel fee applies." },
+      { name: "San Francisco", note: "SF State and USF. I travel to San Francisco on request. Travel fees apply." },
       { name: "Berkeley", note: "UC Berkeley; a travel fee applies." },
       { name: "Santa Cruz", note: "UC Santa Cruz; a travel fee applies." },
       { name: "Anywhere else", note: "Any campus or place that means something to you; a travel fee applies." },
@@ -975,7 +975,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     blocks: [],
     where: [
       { name: "San Jose", note: "My studio. I send the exact address once you book." },
-      { name: "San Francisco", note: "A travel fee applies." },
+      { name: "San Francisco", note: "I travel to San Francisco on request. Travel fees apply." },
       { name: "Oakland", note: "A travel fee applies." },
       { name: "Santa Cruz", note: "A travel fee applies." },
     ],

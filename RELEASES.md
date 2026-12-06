@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.518
+
+Old book link-card images load again, and session pages say I travel to San Francisco on request.
+
 ## v3.0.517
 
 Search engines now see San Jose as the home base, the sitemap drops a duplicate weddings link, and the SJSU graduation page gets better alt text and service data.
