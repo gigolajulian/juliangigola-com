@@ -149,7 +149,7 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
 
   if (error === LOCKED)
     return (
-      <LockedGate />
+      <LockedGate desk="Proofs" />
     );
 
   const every = list ?? [];

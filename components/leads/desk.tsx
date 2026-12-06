@@ -345,7 +345,7 @@ export function LeadsDesk() {
 
   if (error === LOCKED)
     return (
-      <LockedGate />
+      <LockedGate desk="Leads" />
     );
 
   const needs = rows.filter(([, g]) => g === "now").length;
