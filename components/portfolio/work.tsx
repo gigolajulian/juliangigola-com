@@ -539,7 +539,9 @@ export function WorkIndex({
         {view === "grid" && !shown ? (
           <div className="wgrid">
             {(whole ? list : list.slice(0, FIRST)).map((p, n) => (
-              <Tile key={p.slug} p={p} first={n < 12} />
+              /* Eight eager: every first-screen row at every width plus at most one more, all within 1.5 screens (12 put a
+                 third row, 1.6 screens down, at 1440). The rest stay lazy; useCoverPreload asks for them ahead of the scroll. */
+              <Tile key={p.slug} p={p} first={n < 8} />
             ))}
           </div>
         ) : null}
