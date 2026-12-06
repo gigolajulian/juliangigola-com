@@ -189,12 +189,9 @@ mails it to hello@ through Cloudflare Email Sending
 sealed with `LEADS_KEY`). Nothing is copied to Notion since 2026-12-06.
 The store comes first: a failed mail never loses the enquiry.
 
-`/admin` reads it with either credential in `lib/admin/vouch.ts`: the admin key
-(the `x-admin-key` header, checked against the `INBOX_KEY` Worker secret) or a
-GitHub token that can push. With neither, every read is refused.
-
-Cloudflare Access in front of `/admin` is still worth having, but it is not
-what protects this.
+`/admin` reads it behind the Cloudflare Access sign-in (`lib/admin/vouch.ts`,
+`lib/admin/access.ts`), the only way in since 2026-12-06. Without it, every
+read is refused.
 
 #### What stops it being spammed
 

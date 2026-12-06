@@ -39,12 +39,16 @@ const props = {
 };
 
 describe("AdminEditor", () => {
-  it("renders the sitemap, the tabs and the sign-in note, with no token box", () => {
+  it("renders the sitemap, the tabs and, once the pass-through refuses, the sign-in note, with no token box", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Not authorized." }, { status: 401 })));
     render(<AdminEditor {...props} />);
+    // Not before the answer: a signed-in visit never flashes it.
+    expect(screen.queryByRole("button", { name: "Sign in again" })).toBeNull();
     expect(screen.getByRole("complementary", { name: "Site map" })).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Editor sections" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Sign in again" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Sign in again" })).toBeTruthy();
     expect(screen.queryByLabelText("GitHub token")).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it("switches tabs", () => {

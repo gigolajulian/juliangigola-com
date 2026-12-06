@@ -40,6 +40,8 @@ export function useContentSession({
   onPublished: (written: Draft) => void;
 }) {
   const [token, setToken] = React.useState("");
+  /** The pass-through said 401: no Access sign-in, so the editor shows the sign-in note. */
+  const [signedOut, setSignedOut] = React.useState(false);
   /** The blob SHA of the file being edited. Absent until connected. */
   const [sha, setSha] = React.useState<string | null>(null);
   const [status, setStatus] = React.useState<Status>({ kind: "idle" });
@@ -78,25 +80,14 @@ export function useContentSession({
    */
   const dirty = manifestMoved || !sameJson(draft, baseline.content);
 
-  // Reconnect on mount if a token is already stored, so the usual visit is a
-  // page that is simply ready.
-  //
-  // The effect body only reads the external system and hands off; every state
-  // update happens inside `load`, after the request comes back. Setting state
-  // here directly would be a cascading render on every mount, and the token
-  // field would flash a value that may already be expired.
-  React.useEffect(() => {
-    void load(SERVER_TOKEN);
-    // Once, on mount: `load` closes over nothing that changes what a stored
-    // token should do, and in the deps it would refetch on every keystroke.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   async function load(t: string) {
     // The Access try is silent: the paste box stays usable while it asks.
     const r = await loadRepo(t, baseline.manifest);
     // Not signed in through Access: the sign-in note, with no error over it. Anything else (no GITHUB_TOKEN) says so.
-    if ("error" in r) return setStatus(r.status === 401 ? { kind: "idle" } : { kind: "error", message: r.error });
+    if ("error" in r) {
+      setSignedOut(r.status === 401);
+      return setStatus(r.status === 401 ? { kind: "idle" } : { kind: "error", message: r.error });
+    }
     setSha(r.sha);
     if (!dirty) {
       onRepo(r.content, r.repo);
@@ -110,6 +101,19 @@ export function useContentSession({
     setToken(t);
     setStatus({ kind: "idle" });
   }
+
+  // Connect on mount through the Access sign-in, so the usual visit is a
+  // page that is simply ready.
+  //
+  // The effect body only reads the external system and hands off; every state
+  // update happens inside `load`, after the request comes back. Setting state
+  // here directly would be a cascading render on every mount.
+  React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- every update is after the await in load
+    void load(SERVER_TOKEN);
+    // Once, on mount: in the deps it would refetch on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Commits the draft through `publishDraft`, then takes what was written as the baseline. */
   async function publish() {
@@ -142,5 +146,5 @@ export function useContentSession({
     });
   }
 
-  return { token, sha, status, baseline, dirty, load, publish };
+  return { token, sha, status, baseline, dirty, signedOut, publish };
 }

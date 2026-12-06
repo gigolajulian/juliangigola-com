@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SCOPED, githubToken, reply } from "../fakes";
+import { SCOPED, reply } from "../fakes";
 
 /* The smaller routes: /api/traffic (behind the GitHub gate, the Cloudflare
    token never leaves the Worker) and /picks.json (the inquiry form's picker). */

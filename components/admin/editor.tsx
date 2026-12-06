@@ -161,7 +161,7 @@ export function AdminEditor({
 
   useFoundField(wanted);
 
-  const { token, sha, status, baseline, dirty, publish } = useContentSession({
+  const { token, sha, status, baseline, dirty, signedOut, publish } = useContentSession({
     // Sorted, as the manifest is, so a set's iteration order is not mistaken for an edit.
     published: () => ({
       content: initial,
@@ -300,7 +300,7 @@ export function AdminEditor({
             loads on mount, so the usual visit never sees this. */}
             {/* Not on the lead desk: it publishes nothing, and above it the box
             pushed the desk off the screen. */}
-            {!sha && !leadsWide ? <Connect status={status} /> : null}
+            {!sha && !leadsWide && (signedOut || status.kind === "error") ? <Connect status={status} /> : null}
 
             {/* Three views over one draft, rather than three pages. Everything the
             tabs switch between edits the same object, and the preview beside

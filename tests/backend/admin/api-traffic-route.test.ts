@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/traffic/route";
-import { SCOPED, githubToken, reply } from "../fakes";
+import { SCOPED, reply } from "../fakes";
 
 /* /api/traffic: behind a GitHub token that can push, off without
    CF_ANALYTICS_TOKEN, and the Traffic tab from Cloudflare's numbers with

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
-import { SCOPED, githubToken, reply } from "../fakes";
+import { SCOPED, reply } from "../fakes";
 import { parseBeacon } from "@/lib/analytics/beacon";
 
 /* /api/seo (behind the GitHub gate, like /api/traffic) and the public
