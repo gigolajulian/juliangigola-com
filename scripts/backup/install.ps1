@@ -1,0 +1,13 @@
+# Turns the nightly backup on: copies scripts\backup to %LOCALAPPDATA%\jg-backup (a path no worktree sweep removes)
+# and registers the Task Scheduler entry "JG site backup", daily at 5:00 AM, run as you, hidden.
+# Run again after the scripts change. Turn it off: Unregister-ScheduledTask -TaskName "JG site backup" -Confirm:$false
+$ErrorActionPreference = "Stop"
+$dest = Join-Path $env:LOCALAPPDATA "jg-backup"
+New-Item -ItemType Directory -Force $dest | Out-Null
+Copy-Item (Join-Path $PSScriptRoot "*.mjs") $dest -Force
+$node = (Get-Command node).Source
+$action = New-ScheduledTaskAction -Execute $node -Argument "`"$dest\nightly.mjs`"" -WorkingDirectory $dest
+$trigger = New-ScheduledTaskTrigger -Daily -At 5:00AM
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 20)
+Register-ScheduledTask -TaskName "JG site backup" -Action $action -Trigger $trigger -Settings $settings -Description "juliangigola.com records into D:\Dropbox\JG BACKUPS, encrypted (scripts/backup)" -Force | Out-Null
+"Installed: JG site backup, daily at 5:00 AM, from $dest"
