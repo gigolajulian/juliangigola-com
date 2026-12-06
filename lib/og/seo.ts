@@ -82,7 +82,7 @@ export const DISCIPLINE_SEO: Record<string, PageSeo> = {
   editorial: {
     title: "Fashion & Editorial Photographer, SF Bay Area",
     description: (n) =>
-      `Fashion and editorial photography across the SF Bay Area: ${n} editorials and lookbooks with models, stylists, and credits. Published in WIRED.`,
+      `Fashion and editorial photography across the SF Bay Area: ${n} editorials and lookbooks with models, stylists, and credits. Published in Wired.`,
   },
   campaigns: {
     title: "Brand Campaign Portfolio, SF Bay Area",
