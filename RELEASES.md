@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.519
+
+Cleanup: leftover photos, images and scripts that nothing on the site used are removed.
+
 ## v3.0.518
 
 Old book link-card images load again, and session pages say I travel to San Francisco on request.
