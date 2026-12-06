@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.513
+
+The portfolio grid loads 8 covers up front instead of 12, so the first screen comes in faster.
+
 ## v3.0.512
 
 During the home intro, Tab no longer lands on links that are not visible yet.
