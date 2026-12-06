@@ -141,25 +141,6 @@ describe("QA's service token", () => {
   });
 });
 
-describe("the local dev pass", () => {
-  const dev = { ...env, DEV_ADMIN: "1" };
-  const at = (url: string, method = "GET", e: Record<string, string> = dev) => viaAccess(new Request(url, { method }), e);
-  it("reads the desks under next dev on localhost, with DEV_ADMIN=1", async () => {
-    vi.stubEnv("NODE_ENV", "development");
-    expect(await at("http://localhost:3000/api/inbox")).toBe(true);
-    expect(await at("http://127.0.0.1:3000/api/leads")).toBe(true);
-    expect(await at("http://localhost:3000/api/leads/draft", "POST")).toBe(false);
-    expect(await at("http://localhost:3000/api/inbox", "GET", env)).toBe(false);
-    expect(await at("https://juliangigola.com/api/inbox")).toBe(false);
-    vi.unstubAllEnvs();
-  });
-  it("is shut in any build that is not next dev", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    expect(await at("http://localhost:3000/api/inbox")).toBe(false);
-    vi.unstubAllEnvs();
-  });
-});
-
 describe("Claude's drafts-only token", () => {
   const live = { ...env, ACCESS_DRAFT_ID: "claude-drafts.access" };
   const drafts = () => sign({ email: undefined, common_name: "claude-drafts.access" });

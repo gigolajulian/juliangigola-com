@@ -142,8 +142,8 @@ Cancel it any time by deleting the token: every session loses drafting at once, 
    New sessions see them. A session drafts with `node scripts/draft.mjs draft.json` (`{ to, subject, text, replyTo?, id? }`),
    which reads the pair from the environment and prints only the site's answer. Never print either value.
 
-Local checks (QA): `next dev` with `DEV_ADMIN=1` in `.dev.vars` reads the desks on localhost without a sign-in. Reads
-only, and a deployed build ignores it.
+Local checks (QA): there is no sign-in bypass. Point `ACCESS_TEAM` and `ACCESS_AUD` in `.dev.vars` at a local test
+team (its own JWKS) and send tokens signed with that key as `cf-access-jwt-assertion`, the way the unit tests do.
 
 ## Notes
 

@@ -12,16 +12,14 @@
  * expired, and the email is hello@. ACCESS_TEAM or ACCESS_AUD unset: nothing
  * passes this way. QA's automated browser signs in with an Access service
  * token instead (`common_name` = ACCESS_SERVICE_ID), on workers.dev only and
- * for reads only, so that token never opens the live site or writes anything.
- * Locally, `next dev` with DEV_ADMIN=1 in .dev.vars reads the desks without
- * any sign-in, on localhost only. Claude sessions draft lead emails with a second service
+ * for reads only, so that token never opens the live site or writes anything. Claude sessions draft lead emails with a second service
  * token (`common_name` = ACCESS_DRAFT_ID) that opens one thing: POST
  * /api/leads/draft. It can't send, refund, read leads or contracts, or list
  * drafts. Steps: `docs/admin-access.md`, "Claude's drafts pass".
  * ─────────────────────────────────────────────────────────────── */
 import { outbound } from "@/lib/net";
 
-export type AccessEnv = { ACCESS_TEAM?: string; ACCESS_AUD?: string; ACCESS_SERVICE_ID?: string; ACCESS_DRAFT_ID?: string; DEV_ADMIN?: string };
+export type AccessEnv = { ACCESS_TEAM?: string; ACCESS_AUD?: string; ACCESS_SERVICE_ID?: string; ACCESS_DRAFT_ID?: string };
 
 /** What `verifyAccess` returns for QA's service token, in place of an email. */
 export const SERVICE = "service";
@@ -112,9 +110,6 @@ export async function viaAccess(request: Request, env: AccessEnv): Promise<boole
   const url = new URL(request.url);
   const method = request.method.toUpperCase();
   const read = ["GET", "HEAD"].includes(method);
-  // `next dev` on this machine only, reads only, and only with DEV_ADMIN=1 in .dev.vars: QA's local desk checks.
-  // A production build inlines NODE_ENV as "production", so this never opens a deployed Worker.
-  if (process.env.NODE_ENV === "development" && env.DEV_ADMIN === "1" && /^(localhost|127\.0\.0\.1)$/.test(url.hostname) && read) return true;
   const who = await verifyAccess(accessToken(request), env);
   if (!who) return false;
   // QA's token reads previews, never writes: a preview with GITHUB_TOKEN would otherwise let it publish to main.

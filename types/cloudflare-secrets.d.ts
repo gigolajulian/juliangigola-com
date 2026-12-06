@@ -112,8 +112,6 @@ interface CloudflareEnv {
   ACCESS_SERVICE_ID?: string;
   /** The Client ID of Claude's drafts-only Access service token: POST /api/leads/draft and nothing else. */
   ACCESS_DRAFT_ID?: string;
-  /** `.dev.vars` only: "1" lets `next dev` on localhost read the desks without a sign-in. A deployed build ignores it. */
-  DEV_ADMIN?: string;
 
   /**
    * The GitHub token /admin publishes with, server-side (`app/api/admin/github`): fine-grained, this repo only,
