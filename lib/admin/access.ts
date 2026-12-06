@@ -13,13 +13,22 @@
  * passes this way. QA's automated browser signs in with an Access service
  * token instead (`common_name` = ACCESS_SERVICE_ID), on workers.dev only and
  * for reads only, so that token never opens the live site or writes anything.
+ * Locally, `next dev` with DEV_ADMIN=1 in .dev.vars reads the desks without
+ * any sign-in, on localhost only. Claude sessions draft lead emails with a second service
+ * token (`common_name` = ACCESS_DRAFT_ID) that opens one thing: POST
+ * /api/leads/draft. It can't send, refund, read leads or contracts, or list
+ * drafts. Steps: `docs/admin-access.md`, "Claude's drafts pass".
  * ─────────────────────────────────────────────────────────────── */
 import { outbound } from "@/lib/net";
 
-export type AccessEnv = { ACCESS_TEAM?: string; ACCESS_AUD?: string; ACCESS_SERVICE_ID?: string };
+export type AccessEnv = { ACCESS_TEAM?: string; ACCESS_AUD?: string; ACCESS_SERVICE_ID?: string; ACCESS_DRAFT_ID?: string; DEV_ADMIN?: string };
 
 /** What `verifyAccess` returns for QA's service token, in place of an email. */
 export const SERVICE = "service";
+/** What `verifyAccess` returns for Claude's drafts-only service token. */
+export const DRAFTER = "drafter";
+/** The one request the drafts token may make. */
+export const DRAFT_PATH = "/api/leads/draft";
 
 /** The one address Access lets into /admin. */
 export const ADMIN_EMAIL = "hello@juliangigola.com";
@@ -88,6 +97,7 @@ export async function verifyAccess(token: string | undefined, env: AccessEnv, no
     if (typeof claims.exp !== "number" || claims.exp * 1000 <= now) return null;
     if (typeof claims.nbf === "number" && claims.nbf * 1000 > now + 60_000) return null;
     if (env.ACCESS_SERVICE_ID && claims.common_name === env.ACCESS_SERVICE_ID && !claims.email) return SERVICE;
+    if (env.ACCESS_DRAFT_ID && claims.common_name === env.ACCESS_DRAFT_ID && !claims.email) return DRAFTER;
     return typeof claims.email === "string" && claims.email.toLowerCase() === ADMIN_EMAIL ? claims.email : null;
   } catch {
     return null;
@@ -99,11 +109,18 @@ export async function verifyAccess(token: string | undefined, env: AccessEnv, no
  * this site's own page (`Origin`): a cookie rides along on a cross-site form post, a header does not.
  */
 export async function viaAccess(request: Request, env: AccessEnv): Promise<boolean> {
+  const url = new URL(request.url);
+  const method = request.method.toUpperCase();
+  const read = ["GET", "HEAD"].includes(method);
+  // `next dev` on this machine only, reads only, and only with DEV_ADMIN=1 in .dev.vars: QA's local desk checks.
+  // A production build inlines NODE_ENV as "production", so this never opens a deployed Worker.
+  if (process.env.NODE_ENV === "development" && env.DEV_ADMIN === "1" && /^(localhost|127\.0\.0\.1)$/.test(url.hostname) && read) return true;
   const who = await verifyAccess(accessToken(request), env);
   if (!who) return false;
   // QA's token reads previews, never writes: a preview with GITHUB_TOKEN would otherwise let it publish to main.
-  if (who === SERVICE)
-    return new URL(request.url).hostname.endsWith(".workers.dev") && ["GET", "HEAD"].includes(request.method.toUpperCase());
+  if (who === SERVICE) return url.hostname.endsWith(".workers.dev") && read;
+  // Claude's token saves Gmail drafts and nothing else. Header only: it is never a browser's cookie.
+  if (who === DRAFTER) return method === "POST" && url.pathname === DRAFT_PATH && !!request.headers.get("cf-access-jwt-assertion");
   return ownWrite(request);
 }
 
