@@ -57,7 +57,8 @@ const unbound = () => json({ error: UNBOUND }, 503);
 
 /** The desk's sealed gate with this route's message, then PROOFS. */
 async function proofGate(request: Request) {
-  const g = await sealedGate(request, UNBOUND, unbound);
+  // The Lightroom key opens /api/proof itself (publishing proofs and finals), never the desk's sub-routes.
+  const g = await sealedGate(request, UNBOUND, unbound, new URL(request.url).pathname === "/api/proof");
   if (g.error) return { error: g.error };
   if (!g.env.PROOFS) return { error: unbound() };
   return { ...g, r2: g.env.PROOFS };

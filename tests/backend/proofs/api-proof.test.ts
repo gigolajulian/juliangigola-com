@@ -61,6 +61,31 @@ describe("/api/proof", () => {
     expect(kv.puts).toEqual([]);
   });
 
+  it("takes the Lightroom plugin's own key on /api/proof itself, and nowhere else", async () => {
+    const LR = "lightroom-key-for-tests-0123456789";
+    ctx.env = { INBOX: kv, LEADS_KEY, PROOFS: r2, LIGHTROOM_KEY: LR };
+    const lr = (method: string, o: { body?: BodyInit; query?: string; path?: string; bearer?: string } = {}) =>
+      new Request(`https://juliangigola.com/api/proof${o.path ?? ""}${o.query ?? ""}`, {
+        method,
+        body: o.body,
+        headers: { authorization: `Bearer ${o.bearer ?? LR}` },
+      });
+    const made = await call(POST, lr("POST", { body: json({ action: "create", name: "Test" }) }));
+    expect(made.status).toBe(201);
+    const { token } = await made.json();
+    expect((await call(GET, lr("GET", { query: `?token=${token}` }))).status).toBe(200);
+    expect((await call(GET, lr("GET", { query: "?list" }))).status).toBe(200);
+    expect((await call(PATCH, lr("PATCH", { body: json({ token, email: "a@b.co" }) }))).status).not.toBe(401);
+    expect((await call(DELETE, lr("DELETE", { query: `?token=${token}&ids=a1` }))).status).not.toBe(401);
+    expect((await call(GET, lr("GET", { query: "?list", bearer: "wrong" }))).status).toBe(401);
+    // The desk's sub-routes stay behind the admin sign-in.
+    expect((await call(List.GET, lr("GET", { path: "/list" }))).status).toBe(401);
+    expect((await call(Action.POST, lr("POST", { path: "/action", body: json({ action: "send", token }) }))).status).toBe(401);
+    // No key set: nothing opens this way.
+    ctx.env = { INBOX: kv, LEADS_KEY, PROOFS: r2 };
+    expect((await call(GET, lr("GET", { query: "?list" }))).status).toBe(401);
+  });
+
   it("refuses a missing token, an unknown action, and a frame that is not a JPEG", async () => {
     expect((await call(GET, req("GET"))).status).toBe(400);
     expect((await call(POST, req("POST", { body: json({ action: "send", token: "../x" }) }))).status).toBe(400);

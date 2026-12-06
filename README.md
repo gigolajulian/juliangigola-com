@@ -111,7 +111,7 @@ time, so a larger source costs a visitor nothing.
 
 **The archive is in this repo.** `public/work/` is tracked in git and served from this
 origin, like `public/hero/` and `public/covers/`. `lib/work/work-data.ts` is the manifest that
-lists it. `scripts/sync-r2.mjs` is from an earlier R2 setup and is not used.
+lists it.
 
 ### Adding a cover image
 

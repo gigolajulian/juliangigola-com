@@ -99,6 +99,11 @@ interface CloudflareEnv {
    */
   WORKER_KEY?: string;
   /**
+   * The Lightroom plugin's own key: the bearer it publishes client galleries with, on /api/proof only
+   * (`lib/proofs/desk-api.ts`). Rotate with `wrangler versions secret put LIGHTROOM_KEY` and paste the new one in the plugin.
+   */
+  LIGHTROOM_KEY?: string;
+  /**
    * Cloudflare Access for /admin (`lib/admin/access.ts`). Not secret, but set the same way so a deploy keeps them:
    *
    *   wrangler versions secret put ACCESS_TEAM   (the team name, e.g. `jg` for jg.cloudflareaccess.com)

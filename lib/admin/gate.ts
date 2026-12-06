@@ -1,6 +1,6 @@
 /* What the /admin desk's routes share: the gate and the answer without LEADS_KEY.
    The routes are /api/inbox (the enquiries), the lead resources under /api/leads, /api/contract and /api/proof. */
-import { refuseAdmin } from "@/lib/admin/vouch";
+import { fromWorker, refuseAdmin } from "@/lib/admin/vouch";
 import { sealedStore } from "@/lib/kv";
 import { json } from "@/lib/http";
 
@@ -15,18 +15,23 @@ export const noSeal = () => json({ error: "Leads need LEADS_KEY on the Worker." 
  * an enquiry or a lead carries
  * somebody's name, their email and what they want. `noInbox` is the 503 message when INBOX is unbound.
  */
-export async function gate(request: Request, noInbox = "This build has no inbox attached. Deploy with the INBOX namespace bound.") {
+export async function gate(
+  request: Request,
+  noInbox = "This build has no inbox attached. Deploy with the INBOX namespace bound.",
+  lightroom = false,
+) {
   const { env, seal, kv } = await sealedStore();
-  // Who is asking first: what this build is missing is for /admin only.
-  const denied = await refuseAdmin(request, env);
+  // Who is asking first: what this build is missing is for /admin only. `lightroom`: the route also takes the
+  // Lightroom plugin's own key (LIGHTROOM_KEY) as its bearer, so the plugin never needs an admin sign-in.
+  const denied = lightroom && (await fromWorker(request, env.LIGHTROOM_KEY)) ? null : await refuseAdmin(request, env);
   if (denied) return { error: denied };
   if (!kv) return { error: json({ error: noInbox }, 503) };
   return { env, kv, s: seal, vapid: env.VAPID_KEY };
 }
 
 /** `gate`, then `refused()` without LEADS_KEY: for the routes that open leads (and contracts, with their own messages). */
-export async function sealedGate(request: Request, noInbox?: string, refused = noSeal) {
-  const g = await gate(request, noInbox);
+export async function sealedGate(request: Request, noInbox?: string, refused = noSeal, lightroom = false) {
+  const g = await gate(request, noInbox, lightroom);
   if (g.error) return g;
   if (!g.s) return { error: refused() };
   return { ...g, s: g.s };
