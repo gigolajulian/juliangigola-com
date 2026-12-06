@@ -42,8 +42,6 @@ describe("serviceGraph", () => {
     const [service, faq, crumbs] = serviceGraph(p)["@graph"] as Record<string, unknown>[];
     expect(service.areaServed).toEqual([{ "@type": "City", name: "San Jose" }]);
     expect(service.offers).toMatchObject({
-      price: 400,
-      priceCurrency: "USD",
       priceSpecification: { minPrice: 400, priceCurrency: "USD" },
       url: "https://juliangigola.com/book/portraits#book",
     });

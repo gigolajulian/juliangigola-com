@@ -58,7 +58,7 @@ Checked and clean on 2026-11-29: 157 sitemap URLs all 200, redirects, canonicals
 
 - Google Business Profile on hello@juliangigola.com: created 2026-10-02, **not verified yet**. Address, text code, then usually a video in the Google Maps app.
 - Ask 5 to 10 past clients for Google reviews once it is verified.
-- Prices: headshots ($400) and portraits ($650) done, in the booking data and in each Service Offer's price and minPrice, as are graduation ($400) and model digitals ($300) (2026-12-06). Weddings stay quoted on request.
+- Prices: headshots ($400) and portraits ($650) done, as are graduation ($400) and model digitals ($300): each Service Offer carries them as `minPrice` ("starting at") only, never a plain `price`. Julian: "i sell packages and upcharge clients based on what they want and thats a base price" (2026-12-06). Weddings stay quoted on request.
 - Sitemaps done: Google read it 2026-10-05, 119 URLs, success; Bing has it: 119 URLs, crawled 2026-10-03; IndexNow on via Cloudflare Crawler Hints, 2026-10-05).
 - Bing Places (import from Google), Apple Business Connect, Yelp.
 - Directories: Thumbtack, Expertise.com, Peerspace, Wonderful Machine, ProductionHub, WeddingWire.
