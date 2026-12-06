@@ -21,7 +21,9 @@ import { copiesFor, dropProofOpens, recordLead } from "@/lib/leads/lead-store";
 import { HAND_PAY, PAY_METHODS } from "@/lib/leads/leads";
 import {
   cardKey,
+  clientOrder,
   closesAt,
+  cleanOrder,
   cleanSettings,
   DEFAULTS,
   DELIVERY_DAYS,
@@ -32,6 +34,7 @@ import {
   isFrameId,
   isModel,
   isToken,
+  orderLock,
   proofKey,
   publicId,
   remindState,
@@ -139,7 +142,7 @@ export async function previewMail(g: Gated, token: unknown, kind?: unknown) {
   const sent = p.sentAt ? p : { ...p, closesAt: closesAt(p.days) };
   const m = proofMail(
     sent,
-    p.frames.slice(0, 4).map((f) => ({ id: f.id, bytes: new Uint8Array() })),
+    clientOrder(p.frames, p.order).slice(0, 4).map((f) => ({ id: f.id, bytes: new Uint8Array() })),
   );
   const { subject } = m;
   const html = webImages(m.html).replace(/cid:f-([0-9A-Za-z_-]+)/g, (_, id) => `/proof/${publicId(p)}/f/${id}`);
@@ -365,11 +368,18 @@ export async function saveSettings(g: Gated, b: Record<string, unknown>) {
   if (p.archivedAt) return archivedRefusal();
   if (badEmail(b.email)) return json({ error: "That email does not look right." }, 400);
   const set = cleanSettings(b);
+  // The client's order: the desk sends every frame id, or null for shot order.
+  const order = "order" in b ? cleanOrder(b.order, p.frames) : undefined;
+  if ("order" in b) {
+    if (order === undefined) return json({ error: "Bad order." }, 400);
+    const lock = orderLock(p);
+    if (lock) return json({ error: lock }, 409);
+  }
   // The gate's password: hashed here, never stored or answered plain. An empty one takes it off.
   if (typeof b.password === "string" && b.password && (b.password.length < 4 || b.password.length > 200))
     return json({ error: "A password is 4 to 200 characters." }, 400);
   const pass = typeof b.password === "string" ? { pass: b.password ? await hashPass(b.password) : undefined } : {};
-  const next: Proof = { ...p, ...set, ...pass };
+  const next: Proof = { ...p, ...set, ...pass, ...("order" in b ? { order: order ?? undefined } : {}) };
   // A new preview pick redraws the card of the frame it leaves and the one it lands on.
   if ("card" in set)
     await g.r2.delete(
@@ -477,7 +487,16 @@ export async function dropFiles(g: Gated, { token, ids, final }: { token: string
     const gone = new Set(ids);
     const notes = { ...p.notes };
     for (const id of ids) delete notes[id];
-    const next = { ...p, frames: p.frames.filter((f) => !gone.has(f.id)), selects: p.selects.filter((s) => !gone.has(s)), notes };
+    const order = p.order?.filter((id) => !gone.has(id));
+    const next = {
+      ...p,
+      frames: p.frames.filter((f) => !gone.has(f.id)),
+      selects: p.selects.filter((s) => !gone.has(s)),
+      notes,
+      order: order?.length ? order : undefined,
+      // A removed cover goes back to the first frame.
+      card: p.card && gone.has(p.card.id) ? undefined : p.card,
+    };
     await writeProof(g.kv, g.s, next);
     // The picks so far live in the visitors' key until sent: trim them there too.
     if (!p.submittedAt) await writeViews(g.kv, g.s, next);
