@@ -6,6 +6,7 @@
  * Pure functions: `app/api/leads` reads and writes, these decide.
  * ─────────────────────────────────────────────────────────────── */
 
+import { sourceGroup } from "@/lib/leads/source";
 import { DAY_MS, TZ, WEEK_MS } from "@/lib/time-zone";
 import { canonical } from "@/lib/seal";
 import { isStage, STAGES, WON, type Lead, type LeadEvent, type Person, type ShootPlan, type Stage, type Task } from "./leads";
@@ -438,7 +439,7 @@ export function stats(all: (Lead & { id?: string })[], now: number, master: Mast
   const won = (l: Lead) => WON.includes(l.stage);
   const src = new Map<string, { leads: number; booked: number; paid: number }>();
   leads.forEach((l, i) => {
-    const k = l.source || "Not recorded";
+    const k = sourceGroup(l.source) || "Not recorded";
     const s = src.get(k) ?? { leads: 0, booked: 0, paid: 0 };
     s.leads++;
     if (won(l)) s.booked++;
@@ -624,7 +625,7 @@ export function leadsCsv(leads: Lead[], paid: Record<string, number> = {}): stri
       l.company,
       l.stage,
       l.kind,
-      l.source,
+      sourceGroup(l.source),
       l.quote,
       paid[l.email] ?? 0,
       (l.invoices ?? []).filter((v) => !isSettled(v)).reduce((n, v) => n + balance(v), 0),
