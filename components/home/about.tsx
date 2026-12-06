@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Fragment } from "react";
 import { LogoBand } from "@/components/about/logo-band";
 import { Marks } from "@/components/site/duo";
 import { ABOUT_FACTS, ABOUT_SENTENCE } from "@/lib/home/data";
@@ -12,7 +13,14 @@ export function HomeAbout() {
       <div className="mt-frame mt-st">
         <div className="mt-st-in">
           <div className="mt-st-l">
-            <h2 className="mt-st-t">{ABOUT_SENTENCE}</h2>
+            <h2 className="mt-st-t">
+              {ABOUT_SENTENCE.map((l, i) => (
+                <Fragment key={l}>
+                  {i ? " " : null}
+                  <span className="mt-st-ln">{l}</span>
+                </Fragment>
+              ))}
+            </h2>
             <div className="mt-st-b">
               <dl className="mt-st-facts">
                 {ABOUT_FACTS.map(([k, v]) => (
