@@ -95,7 +95,6 @@ const RELEASES = [
     artist: "London Grammar",
     sides: [{ file: "Wasted_Years_-_Parsia_Remix.png" }],
   },
-  { title: "Area 51", artist: "KXP", sides: [{ file: "AREA_51_KXP.png" }] },
   { title: "Beamin", artist: "Karson", sides: [{ file: "BEAMIN_-_KARSON.png" }] },
   { title: "Hadaf", artist: "Imanemun × Pooyan Ardalan", sides: [{ file: "hadaf_barf_final.png" }] },
   {

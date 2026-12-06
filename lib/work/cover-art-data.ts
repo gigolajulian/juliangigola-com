@@ -329,22 +329,6 @@ export const COVER_RELEASES: CoverRelease[] = [
     ],
   },
   {
-    slug: "area-51",
-    title: "Area 51",
-    artist: "KXP",
-    frames: [
-      {
-        src: "/covers/area-51.jpg",
-        thumb: "/covers/area-51-800.jpg",
-        width: 780,
-        height: 780,
-        color: "#806150",
-        alt: "Cover art for “Area 51” by KXP",
-        side: null,
-      },
-    ],
-  },
-  {
     slug: "beamin",
     title: "Beamin",
     artist: "Karson",
