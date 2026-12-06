@@ -6,6 +6,14 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.514
+
+The site no longer promises a reply time, the Notion copy of leads is gone, a nightly encrypted backup runs at 1 AM, and the leads desk gains a Money tab.
+
+## v3.0.514
+
+The site no longer promises a reply time, the Notion copy of leads is gone, and a nightly encrypted backup script is added.
+
 ## v3.0.513
 
 The portfolio grid loads 8 covers up front instead of 12, so the first screen comes in faster.

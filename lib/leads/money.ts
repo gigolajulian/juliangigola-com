@@ -16,5 +16,17 @@ export type Txn = {
   what: string;
 };
 
-/** A page of transactions; the first page (no `after`) also carries the balance in cents. */
-export type MoneyAnswer = { available?: number; pending?: number; test?: boolean; more: boolean; txns: Txn[] };
+/** One Stripe payout to his bank, in cents. `arrives`: the arrival date, ISO. */
+export type Payout = { id: string; amount: number; arrives: string; status: string };
+
+/** A page of transactions; the first page (no `after`) also carries the balance, the latest payouts and this month's fees, in cents.
+ *  `fees.card`: what card payments brought in this month, so the fee reads as a share of it. */
+export type MoneyAnswer = {
+  available?: number;
+  pending?: number;
+  test?: boolean;
+  payouts?: Payout[];
+  fees?: { month: number; card: number };
+  more: boolean;
+  txns: Txn[];
+};

@@ -178,7 +178,7 @@ describe("patchLead: fields", () => {
     expect((await stored()).notes).toBe("new tab");
   });
 
-  it("calls no Notion without a token", async () => {
+  it("makes no outside call for a stage or contract change", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     await patch({ stage: "Confirmed", contract: "Sent" });

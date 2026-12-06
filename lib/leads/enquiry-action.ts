@@ -3,7 +3,6 @@
 import { headers } from "next/headers";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { ContactState } from "@/lib/leads/enquiry";
-import { toNotion } from "@/lib/leads/notion-lead";
 import { logMail, recordLead } from "@/lib/leads/lead-store";
 import { later } from "@/lib/later";
 import { alertLater } from "@/lib/email/error-alert";
@@ -71,7 +70,7 @@ async function senderHash(headers: Headers, day: string): Promise<string> {
   return (await sha256Hex(`${day}:${ip}`)).slice(0, 32);
 }
 
-const SENT = "Thanks. I’ll reply within 24 hours.";
+const SENT = "Thanks. Your note came in.";
 
 type Values = { type: string; name: string; email: string; detail: string; message: string };
 type Inbox = CloudflareEnv["INBOX"];
@@ -242,7 +241,10 @@ async function rateLimit(
   const today = held ? held.count : Number((await inbox.get(dayKey(now))) ?? 0);
   if (held ? !held.ok : today >= DAILY_CAP) {
     // hello@ hears of it (once an hour while it stays shut): a flood and a busy day both look like this from outside.
-    await alertLater("contact form shut for today", `The contact form reached its ${DAILY_CAP} a day ceiling and now hands visitors the email link instead.`);
+    await alertLater(
+      "contact form shut for today",
+      `The contact form reached its ${DAILY_CAP} a day ceiling and now hands visitors the email link instead.`,
+    );
     return {
       refused: {
         status: "unconfigured",
@@ -256,7 +258,7 @@ async function rateLimit(
   return { today };
 }
 
-/** Writes the enquiry (the record), queues Notion and the lead, then stores the visitor's images beside it. */
+/** Writes the enquiry (the record), queues the lead, then stores the visitor's images beside it. */
 async function storeEnquiry(
   env: CloudflareEnv,
   formData: FormData,
@@ -287,8 +289,6 @@ async function storeEnquiry(
   await inbox.put(key, JSON.stringify(stored), {
     metadata: summary(stored),
   });
-  // After the response, so a slow Notion never holds up the visitor or the email.
-  await later(toNotion(env.NOTION_TOKEN, { stored, status: "Inquiry", kind: stored.type }));
   // Held, so the mail logged below folds in after it, not over it.
   const lead = recordLead(env, stored.email, {
     event: { at: stored.at, kind: "inquiry", ref: key, note: stored.type },

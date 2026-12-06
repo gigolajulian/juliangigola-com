@@ -9,7 +9,7 @@
 import { DAY_MS, TZ, WEEK_MS } from "@/lib/time-zone";
 import { canonical } from "@/lib/seal";
 import { isStage, STAGES, WON, type Lead, type LeadEvent, type Person, type ShootPlan, type Stage, type Task } from "./leads";
-import { balance, isSettled, PAID_BEFORE } from "./invoice";
+import { balance, dueOf, isSettled, PAID_BEFORE } from "./invoice";
 import { csvCell, paidTotal, type MasterEntry } from "./activity-log";
 import { byCodeUnit } from "@/lib/utils";
 import { asRecord, isRecord } from "@/lib/json";
@@ -489,7 +489,35 @@ export function stats(all: (Lead & { id?: string })[], now: number, master: Mast
 }
 
 export type LedgerRow = { at: string; name: string; kind: "payment" | "invoice-paid" | "refund"; amount: number; note?: string };
-export type Ledger = { rows: LedgerRow[]; paidAll: number; paidMonth: number; outstanding: number };
+/** One won lead with money still owed: the quote less what the log has paid. `state`: the open invoice and its due date, else the deposit. */
+export type OwedRow = {
+  id: string;
+  name: string;
+  kind?: string;
+  when?: string;
+  quote: number;
+  paid: number;
+  owed: number;
+  state: { label: string; tone: "late" | "deposit" | "neutral" };
+};
+export type Ledger = {
+  rows: LedgerRow[];
+  paidAll: number;
+  paidMonth: number;
+  outstanding: number;
+  /** The same sum as `outstanding`, per lead, most owed first. */
+  owed: OwedRow[];
+  paidLastMonth: number;
+  /** The last 6 months, oldest first, this month last; net of refunds. */
+  byMonth: { month: string; paid: number }[];
+  /** This calendar year by the lead's session type, most first; a lead with no type is "Other". */
+  byKind: { kind: string; paid: number }[];
+};
+/** A form type or booking slug as a label: "studio-digitals" is "Studio digitals". */
+export const kindLabel = (k?: string) => {
+  const s = (k ?? "").replace(/[-_]+/g, " ").trim();
+  return s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : "Other";
+};
 const MONEY_KINDS = new Set(["payment", "invoice-paid", "refund"]);
 
 /** Every payment on the desk from the activity log (Stripe, invoices marked paid, money logged by hand, refunds), newest first,
@@ -502,13 +530,45 @@ export function ledger(all: (Lead & { id?: string })[], now: number, master: Mas
   const thisMonth = month(now);
   const byLead = new Map<string, LeadEvent[]>();
   for (const m of money) byLead.set(m.lead, [...(byLead.get(m.lead) ?? []), m.event]);
-  const outstanding = all
-    .filter((l) => !l.trashedAt && WON.includes(l.stage) && l.quote !== undefined)
-    .reduce((n, l) => {
-      const paid = paidTotal((l.id && byLead.get(l.id)) || []);
-      if (paid <= 0 && l.firstAt < PAID_BEFORE) return n;
-      return n + Math.max(0, l.quote! - paid);
-    }, 0);
+  const today = new Date(now).toLocaleDateString("en-CA", { timeZone: TZ });
+  const owed: OwedRow[] = [];
+  for (const l of all) {
+    if (l.trashedAt || !WON.includes(l.stage) || l.quote === undefined) continue;
+    const paid = paidTotal((l.id && byLead.get(l.id)) || []);
+    if (paid <= 0 && l.firstAt < PAID_BEFORE) continue;
+    const left = Math.max(0, l.quote - paid);
+    if (left <= 0) continue;
+    const open = (l.invoices ?? []).filter((i) => !isSettled(i) && balance(i) > 0).sort((a, b) => byCodeUnit(dueOf(a), dueOf(b)))[0];
+    const due = open && dueOf(open);
+    const late = due ? Math.round((Date.parse(today) - Date.parse(due)) / DAY_MS) : 0;
+    const state: OwedRow["state"] = open
+      ? late > 0
+        ? { label: `Invoice ${open.no} · ${late} day${late === 1 ? "" : "s"} late`, tone: "late" }
+        : {
+            label: `Invoice ${open.no} · due ${new Date(`${due}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`,
+            tone: "neutral",
+          }
+      : paid > 0
+        ? { label: "Deposit in · due at shoot", tone: "deposit" }
+        : { label: "Due at shoot", tone: "neutral" };
+    owed.push({ id: l.id ?? l.email, name: l.name, kind: kindLabel(l.kind), when: l.when, quote: l.quote, paid, owed: left, state });
+  }
+  owed.sort((a, b) => b.owed - a.owed);
+  const outstanding = owed.reduce((n, r) => n + r.owed, 0);
+  const [y, mo] = thisMonth.split("-").map(Number);
+  const lastMonth = new Date(Date.UTC(y, mo - 2, 1)).toISOString().slice(0, 7);
+  const byMonth = Array.from({ length: 6 }, (_, i) => ({ month: new Date(Date.UTC(y, mo - 6 + i, 1)).toISOString().slice(0, 7), paid: 0 }));
+  const kindOf = new Map(all.map((l) => [l.id, kindLabel(l.kind)]));
+  const kinds = new Map<string, number>();
+  for (const m of money) {
+    const at = month(m.event.at);
+    const row = byMonth.find((r) => r.month === at);
+    if (row) row.paid += paidTotal([m.event]);
+    if (at.slice(0, 4) === String(y)) {
+      const k = kindOf.get(m.lead) ?? "Other";
+      kinds.set(k, (kinds.get(k) ?? 0) + paidTotal([m.event]));
+    }
+  }
   return {
     rows: money
       .map((m) => ({
@@ -523,6 +583,13 @@ export function ledger(all: (Lead & { id?: string })[], now: number, master: Mas
     paidAll: paidTotal(money.map((m) => m.event)),
     paidMonth: paidTotal(money.filter((m) => month(m.event.at) === thisMonth).map((m) => m.event)),
     outstanding,
+    owed,
+    paidLastMonth: paidTotal(money.filter((m) => month(m.event.at) === lastMonth).map((m) => m.event)),
+    byMonth,
+    byKind: [...kinds]
+      .map(([kind, paid]) => ({ kind, paid }))
+      .filter((r) => r.paid > 0)
+      .sort((a, b) => b.paid - a.paid),
   };
 }
 

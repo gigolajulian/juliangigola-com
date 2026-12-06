@@ -319,4 +319,40 @@ describe("ledger", () => {
     // ana: 1700 less 1300. bo is not won, cy is old with no record, gone is in the trash.
     expect(l.outstanding).toBe(400);
   });
+
+  it("splits what is owed per lead with its state, and sums by month and by session type (Money tab, 2026-12-06)", () => {
+    const leads = [
+      lead("ana", { quote: 1700, kind: "studio-digitals", when: "2026-12-12T18:00:00Z" }),
+      lead("bo", {
+        quote: 1200,
+        kind: "Commercial",
+        invoices: [{ no: "1126", date: "2026-11-01", lines: [{ desc: "Shoot", qty: 1, rate: 800 }], paid: 0, at: "2026-11-20T10:00:00Z", unpaid: true }],
+      }),
+      lead("cy", { quote: 300 }),
+    ];
+    const master = [
+      entry("ana", "2026-11-16T12:00:00.000Z", "payment", 400),
+      entry("ana", "2026-12-01T12:00:00.000Z", "refund", 100),
+      entry("bo", "2026-07-10T12:00:00.000Z", "payment", 400),
+      entry("bo", "2025-12-20T12:00:00.000Z", "payment", 50),
+    ];
+    const l = ledger(leads, NOW, master);
+    expect(l.owed.map((r) => [r.name, r.owed, r.state.tone])).toEqual([
+      ["ana", 1400, "deposit"],
+      ["bo", 750, "late"],
+      ["cy", 300, "neutral"],
+    ]);
+    expect(l.owed[0].kind).toBe("Studio digitals");
+    // Invoice 1126 is due Nov 15 (14 days after its date); Dec 2 is 17 days on.
+    expect(l.owed[1].state.label).toBe("Invoice 1126 · 17 days late");
+    expect(l.outstanding).toBe(2450);
+    expect(l.paidLastMonth).toBe(400);
+    expect(l.byMonth.map((r) => r.month)).toEqual(["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]);
+    expect(l.byMonth.map((r) => r.paid)).toEqual([400, 0, 0, 0, 400, -100]);
+    // 2025's payment stays out of the year; a refund comes off its lead's type.
+    expect(l.byKind).toEqual([
+      { kind: "Commercial", paid: 400 },
+      { kind: "Studio digitals", paid: 300 },
+    ]);
+  });
 });

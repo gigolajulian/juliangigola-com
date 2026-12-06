@@ -153,7 +153,6 @@ export async function PATCH(request: Request) {
       send === "mail"
         ? { at, kind: "mail", note: "Your contract", mail: { to: "client", kind: "contract" } }
         : { at, kind: "mail", note: "Contract link copied", mail: { to: "client", kind: "contract-link" } },
-      g.env.NOTION_TOKEN,
     );
   }
   if (mailed === false)

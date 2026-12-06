@@ -76,11 +76,8 @@ interface CloudflareEnv {
   STRIPE_WEBHOOK_SECRET?: string;
 
   /**
-   * Notion internal integration token (`lib/leads/notion-lead.ts`): copies each
-   * enquiry and booking onto the Business Hub Bookings board. Unset, nothing
-   * is copied. Set with:
-   *
-   *   wrangler versions secret put NOTION_TOKEN
+   * Notion internal integration token. Nothing reads it since the Bookings
+   * board copy was dropped (2026-12-06); kept typed until the secret is deleted.
    */
   NOTION_TOKEN?: string;
 
