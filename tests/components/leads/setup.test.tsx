@@ -1,25 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { SignIn } from "@/components/desk/sign-in";
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { LockedGate } from "@/components/desk/sign-in";
 import { swScope } from "@/components/leads/setup";
 
-describe("SignIn", () => {
-  it("hands up the trimmed key, never an empty one", () => {
-    const onKey = vi.fn();
-    render(<SignIn onKey={onKey} wrong={false} />);
-    const box = screen.getByLabelText("Admin key or GitHub token");
-    fireEvent.change(box, { target: { value: "   " } });
-    fireEvent.click(screen.getByRole("button", { name: "Open leads" }));
-    expect(onKey).not.toHaveBeenCalled();
-    fireEvent.change(box, { target: { value: "  ghp_test  " } });
-    fireEvent.click(screen.getByRole("button", { name: "Open leads" }));
-    expect(onKey).toHaveBeenCalledWith("ghp_test");
-    expect(screen.queryByText(/not accepted/)).toBeNull();
-  });
-
-  it("says when the key was refused, and scopes the worker to the desk", () => {
-    render(<SignIn onKey={() => {}} wrong />);
-    expect(screen.getByText("That was not accepted. Paste it again.")).toBeTruthy();
+describe("LockedGate", () => {
+  it("asks for the Access sign-in again, never a pasted key, and scopes the worker to the desk", () => {
+    render(<LockedGate />);
+    expect(screen.getByRole("button", { name: "Sign in again" })).toBeTruthy();
+    expect(screen.queryByLabelText(/Admin key or GitHub token/)).toBeNull();
     expect(swScope()).toBe("/admin/leads");
   });
 });

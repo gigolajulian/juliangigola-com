@@ -9,7 +9,6 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { Button } from "@astryxdesign/core/Button";
 import { HStack, VStack } from "@astryxdesign/core/Layout";
 import { Text } from "@astryxdesign/core/Text";
-import { authed } from "@/lib/admin/admin-call";
 import { DATASETS, type Dataset } from "@/lib/admin/export-sets";
 import { DAY_MS } from "@/lib/time-zone";
 
@@ -45,7 +44,7 @@ export function ExportDialog({
   const download = async () => {
     setNote(null);
     const since = sinceOf(range);
-    const r = await fetch(`/api/export?sets=${sets.join(",")}${since ? `&since=${since}` : ""}`, { headers: authed() });
+    const r = await fetch(`/api/export?sets=${sets.join(",")}${since ? `&since=${since}` : ""}`);
     if (!r.ok) return setNote(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? "The export failed. Try again.");
     const name = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? "export.csv";
     const url = URL.createObjectURL(await r.blob());

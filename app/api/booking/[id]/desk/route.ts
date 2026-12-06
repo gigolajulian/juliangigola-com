@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { env } = await getCloudflareContext({ async: true });
   // Who is asking first, before the body is read.
-  const denied = await refuseAdmin(request, env.INBOX_KEY, env);
+  const denied = await refuseAdmin(request, env);
   if (denied) return denied;
   const { id } = await params;
   const action = (await bodyOf(request))?.action;

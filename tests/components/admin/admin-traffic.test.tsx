@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { AdminTraffic } from "@/components/admin/admin-traffic";
-import { TOKEN_STORE } from "@/lib/admin/admin-github";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -21,7 +20,6 @@ describe("AdminTraffic", () => {
   });
 
   it("shows the visit counts from /api/traffic", async () => {
-    window.localStorage.setItem(TOKEN_STORE, "tok");
     const fetchMock = vi.fn(
       async () =>
         new Response(JSON.stringify({ visits: 42, sources: [{ key: "google", n: 10 }], devices: [{ key: "mobile", n: 21 }] }), {

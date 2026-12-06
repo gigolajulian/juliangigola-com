@@ -10,10 +10,10 @@ const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
 
 const get = (token?: string) =>
-  GET(new Request("https://juliangigola.com/api/traffic", { headers: token ? { authorization: `Bearer ${token}` } : {} }));
+  GET(new Request("https://juliangigola.com/api/traffic", { headers: token ? { "cf-access-jwt-assertion": token } : {} }));
 
 beforeEach(() => {
-  ctx.env = { CF_ANALYTICS_TOKEN: "cf-analytics-secret-value" };
+  ctx.env = { TEST_ACCESS: "signed-in", CF_ANALYTICS_TOKEN: "cf-analytics-secret-value" };
   vi.stubGlobal("fetch", async (url: string) => {
     if (url.startsWith("https://api.github.com/")) return reply({ permissions: { push: true } }, 200, SCOPED);
     if (url.endsWith("/graphql"))
@@ -38,19 +38,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("GET /api/traffic", () => {
-  it("refuses no token and one that cannot push", async () => {
+  it("refuses no sign-in and a wrong one", async () => {
     expect((await get()).status).toBe(401);
-    vi.stubGlobal("fetch", async () => reply({ permissions: { push: false } }));
-    expect((await get(githubToken())).status).toBe(401);
+    expect((await get("wrong")).status).toBe(401);
   });
 
   it("is off without CF_ANALYTICS_TOKEN", async () => {
-    ctx.env = {};
-    expect((await get(githubToken())).status).toBe(503);
+    ctx.env = { TEST_ACCESS: "signed-in" };
+    expect((await get("signed-in")).status).toBe(503);
   });
 
   it("answers visits and bots, never the token", async () => {
-    const res = await get(githubToken());
+    const res = await get("signed-in");
     expect(res.status).toBe(200);
     const text = await res.text();
     expect(text).not.toContain("cf-analytics-secret-value");

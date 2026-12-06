@@ -6,7 +6,7 @@ import { readLead, writeLead } from "@/lib/leads/lead-store";
 import { fillContract, readContract, signedCopy, type Contract } from "@/lib/contracts/contract";
 import { sha256Hex } from "@/lib/token";
 import type { Lead } from "@/lib/leads/leads";
-import { FakeEmail, FakeKV, LEADS_KEY, INBOX_KEY as KEY, refusesTargets } from "../fakes";
+import { FakeEmail, FakeKV, LEADS_KEY, TEST_ACCESS as KEY, refusesTargets } from "../fakes";
 
 /* /api/contract (the desk) and /api/contract/[id] (the client): a contract
    made from a lead's template, sent, signed once with a hash of the exact
@@ -38,7 +38,7 @@ beforeEach(async () => {
   hello = new FakeEmail();
   ctx.env = {
     INBOX: kv,
-    INBOX_KEY: KEY,
+    TEST_ACCESS: KEY,
     LEADS_KEY,
     CLIENT_EMAIL: client,
     EMAIL: hello,
@@ -50,7 +50,7 @@ beforeEach(async () => {
 const admin = (method: string, body?: unknown, query = "") =>
   new Request(`https://juliangigola.com/api/contract${query}`, {
     method,
-    headers: { "x-admin-key": KEY },
+    headers: { "cf-access-jwt-assertion": KEY },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
 const made = async () => (await (await POST(admin("POST", { lead: LEAD }))).json()) as { contract: Contract; url: string };
@@ -91,12 +91,12 @@ describe("/api/contract", () => {
   });
 
   it("asks who it is before saying what the build lacks, with its own messages", async () => {
-    ctx.env = { INBOX_KEY: KEY };
+    ctx.env = { TEST_ACCESS: KEY };
     expect((await GET(new Request("https://juliangigola.com/api/contract?templates"))).status).toBe(401);
     const noInbox = await GET(admin("GET", undefined, "?templates"));
     expect(noInbox.status).toBe(503);
     expect(await noInbox.json()).toEqual({ error: "This build has no inbox attached." });
-    ctx.env = { INBOX: kv, INBOX_KEY: KEY };
+    ctx.env = { INBOX: kv, TEST_ACCESS: KEY };
     const noKey = await GET(admin("GET", undefined, "?templates"));
     expect(noKey.status).toBe(503);
     expect(await noKey.json()).toEqual({ error: "Contracts need LEADS_KEY on the Worker." });

@@ -12,8 +12,8 @@
  *   GET    /api/proof/remind?token=X     the reminder as it would go out, with who gets it
  *   POST   /api/proof/action {action, token, ...}  send, deliver, remind, relink, forget, reopen, extend, pulled
  *
- * Both take the Inbox's credentials: the admin key header or a GitHub token
- * that can push to the repo. The client's side is `/api/proof/[token]`.
+ * Both take the /admin gate: the Cloudflare Access sign-in. The client's side
+ * is `/api/proof/[token]`.
  * ─────────────────────────────────────────────────────────────── */
 
 import { sealedGate } from "@/lib/admin/gate";

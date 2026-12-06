@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { INBOX_KEY as KEY } from "../fakes";
+import { TEST_ACCESS as KEY } from "../fakes";
 
 /* /api/money: his Stripe balance and transactions, read-only, behind the inbox gate. */
 
@@ -8,11 +8,11 @@ vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudfl
 const { GET } = await import("@/app/api/money/route");
 
 const req = (query = "", key: string | null = KEY) =>
-  new Request(`https://juliangigola.com/api/money${query}`, { headers: key ? { "x-admin-key": key } : {} });
+  new Request(`https://juliangigola.com/api/money${query}`, { headers: key ? { "cf-access-jwt-assertion": key } : {} });
 const calls: string[] = [];
 
 beforeEach(() => {
-  ctx.env = { INBOX: {}, INBOX_KEY: KEY, STRIPE_SECRET_KEY: "sk_test_abc" };
+  ctx.env = { INBOX: {}, TEST_ACCESS: KEY, STRIPE_SECRET_KEY: "sk_test_abc" };
   calls.length = 0;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     calls.push(`${init?.method} ${url}`);
@@ -84,12 +84,12 @@ describe("GET /api/money", () => {
 describe("/api/money: the gate and the cursor", () => {
   const KEY = "inbox-key-for-tests";
   const get = (query = "", key: string | null = KEY) =>
-    GET(new Request(`https://juliangigola.com/api/money${query}`, { headers: key ? { "x-admin-key": key } : {} }));
+    GET(new Request(`https://juliangigola.com/api/money${query}`, { headers: key ? { "cf-access-jwt-assertion": key } : {} }));
 
   let calls: string[];
   beforeEach(() => {
     calls = [];
-    ctx.env = { INBOX: {}, INBOX_KEY: KEY, STRIPE_SECRET_KEY: "sk_test_abc" };
+    ctx.env = { INBOX: {}, TEST_ACCESS: KEY, STRIPE_SECRET_KEY: "sk_test_abc" };
     vi.stubGlobal("fetch", async (url: string) => {
       calls.push(url);
       if (url.endsWith("/balance")) return Response.json({ available: [{ amount: 500, currency: "usd" }], pending: [] });

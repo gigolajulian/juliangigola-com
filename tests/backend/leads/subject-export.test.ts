@@ -6,7 +6,7 @@ import { enquiryKey, summary, type Enquiry } from "@/lib/leads/enquiry";
 import { writeContract, type Contract } from "@/lib/contracts/contract";
 import { writeProof } from "@/lib/proofs/proof-store";
 import { proofKey, type Proof } from "@/lib/proofs/proof-model";
-import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
+import { FakeKV, LEADS_KEY, TEST_ACCESS as KEY } from "../fakes";
 import { desk } from "../desk-routes";
 
 /* A privacy request (PRIV-3, the policy's "a copy in a portable form"): POST /api/leads/export { email } gathers one
@@ -92,7 +92,7 @@ async function seed() {
 
 beforeEach(() => {
   kv = new FakeKV();
-  ctx.env = { INBOX: kv, INBOX_KEY: KEY, LEADS_KEY };
+  ctx.env = { INBOX: kv, TEST_ACCESS: KEY, LEADS_KEY };
 });
 
 const get = (email: string, key?: string | null) =>

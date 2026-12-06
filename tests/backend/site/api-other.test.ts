@@ -12,7 +12,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("GET /api/traffic", async () => {
   const { GET } = await import("@/app/api/traffic/route");
   const get = (token?: string) =>
-    GET(new Request("https://juliangigola.com/api/traffic", { headers: token ? { authorization: `Bearer ${token}` } : {} }));
+    GET(new Request("https://juliangigola.com/api/traffic", { headers: token ? { "cf-access-jwt-assertion": token } : {} }));
 
   it("refuses without a token, or with one that cannot push", async () => {
     expect((await get()).status).toBe(401);
@@ -20,14 +20,14 @@ describe("GET /api/traffic", async () => {
       "fetch",
       vi.fn(async () => reply({ permissions: { push: false } })),
     );
-    expect((await get(githubToken())).status).toBe(401);
+    expect((await get("signed-in")).status).toBe(401);
   });
 
   it("answers 503 when the Worker has no CF_ANALYTICS_TOKEN, and asks Cloudflare nothing", async () => {
     const fetch = vi.fn<(u: string) => Promise<Response>>(async () => reply({ permissions: { push: true } }, 200, SCOPED));
     vi.stubGlobal("fetch", fetch);
-    ctx.env = {};
-    const res = await get(githubToken());
+    ctx.env = { TEST_ACCESS: "signed-in" };
+    const res = await get("signed-in");
     expect(res.status).toBe(503);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(fetch.mock.calls.every(([u]) => String(u).startsWith("https://api.github.com/"))).toBe(true);
@@ -35,7 +35,7 @@ describe("GET /api/traffic", async () => {
 
   it("never puts the Cloudflare token in what it answers", async () => {
     const secret = "cf-analytics-secret-value";
-    ctx.env = { CF_ANALYTICS_TOKEN: secret };
+    ctx.env = { TEST_ACCESS: "signed-in", CF_ANALYTICS_TOKEN: secret };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (u: string) =>
@@ -44,7 +44,7 @@ describe("GET /api/traffic", async () => {
           : reply("not json at all", 400),
       ),
     );
-    const res = await get(githubToken());
+    const res = await get("signed-in");
     expect(await res.text()).not.toContain(secret);
   });
 });

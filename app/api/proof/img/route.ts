@@ -24,8 +24,8 @@ export const GET = gated(async (g, request) => {
     headers: {
       "content-type": "image/jpeg",
       "cache-control": "private, max-age=3600",
-      // The browser keeps the copy per key: a request without the key never gets it from cache.
-      vary: "x-admin-key, authorization",
+      // The browser keeps the copy per sign-in: a request without one never gets it from cache.
+      vary: "cookie, cf-access-jwt-assertion",
       "x-robots-tag": "noindex",
     },
   });

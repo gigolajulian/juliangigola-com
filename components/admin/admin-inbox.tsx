@@ -4,17 +4,13 @@ import * as React from "react";
 import { contextLines, replyLink, type Enquiry, type Summary } from "@/lib/leads/enquiry";
 import { References } from "@/components/desk/references";
 import { cn, errorText } from "@/lib/utils";
-import { credentials, KEY_STORE, saveAdminKey, TOKEN_STORE } from "@/lib/admin/admin-github";
 import { adminCall, isLocked } from "@/lib/admin/admin-call";
-import { localGet, localRemove, localSet } from "@/lib/storage";
 
 /* ── the inbox ────────────────────────────────────────────────────
  * Enquiries from the contact form, which now has somewhere to put them.
  *
- * Reads `/api/inbox`, which is the one part of this page authorised by a key
- * of its own rather than by the GitHub token: the data is on this site, so
- * GitHub cannot have an opinion about who may read it. The key is pasted once
- * and kept in this browser, exactly like the token.
+ * Reads `/api/inbox`, behind the same Cloudflare Access sign-in as the rest of
+ * /admin. Nothing is pasted or kept in this browser.
  *
  * Read, reply, delete. Replying opens his own mail with the message quoted,
  * because an answer should come from his address with his signature on it —
@@ -32,10 +28,8 @@ type Row = Summary & { key: string };
  * the answer did not come: no badge is the right failure, not a wrong one.
  */
 export async function unreadCount(): Promise<number | null> {
-  // Nothing kept here may still be signed in: Cloudflare Access sends its cookie.
-  const headers = credentials(localGet(KEY_STORE) ?? "");
   try {
-    const { rows } = await adminCall<{ rows: Row[] }>("/api/inbox", { headers });
+    const { rows } = await adminCall<{ rows: Row[] }>("/api/inbox");
     return rows.filter((r) => !r.read).length;
   } catch {
     return null;
@@ -57,70 +51,38 @@ export function AdminInbox({
   /** Told whenever the count changes here, so the tab's badge keeps up. */
   onUnread?: (n: number) => void;
 } = {}) {
-  const [key, setKey] = React.useState("");
   const [rows, setRows] = React.useState<Row[] | null>(null);
   const [open, setOpen] = React.useState<string | null>(null);
   const [body, setBody] = React.useState<Record<string, Enquiry>>({});
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
 
-  /** Every call to the route, with the key attached: `path` is the query ("?key=..."). */
+  /** Every call to the route: `path` is the query ("?key=..."). The Access cookie signs it in. */
   const call = React.useCallback(
-    <T = Record<string, unknown>,>({ path = "", ...init }: RequestInit & { path?: string } = {}, withKey?: string) =>
-      adminCall<T>(`/api/inbox${path}`, {
-        ...init,
-        headers: credentials(withKey ?? key),
-      }),
-    [key],
+    <T = Record<string, unknown>,>({ path = "", ...init }: RequestInit & { path?: string } = {}) => adminCall<T>(`/api/inbox${path}`, init),
+    [],
   );
 
-  const list = React.useCallback(
-    async (withKey?: string) => {
-      setBusy(true);
-      setError(null);
-      try {
-        const out = await call<{ rows: Row[] }>({}, withKey);
-        setRows(out.rows);
-        if (withKey) {
-          setKey(withKey);
-          localSet(KEY_STORE, withKey);
-        }
-      } catch (e) {
-        setError(errorText(e));
-        // A rejected key is not worth keeping — otherwise every visit retries
-        // it and the tab looks broken rather than locked.
-        if (isLocked(e)) {
-          localRemove(KEY_STORE);
-          setRows(null);
-        }
-      } finally {
-        setBusy(false);
-      }
-    },
-    [call],
-  );
+  const list = React.useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const out = await call<{ rows: Row[] }>();
+      setRows(out.rows);
+    } catch (e) {
+      // Signed out: the sign-in note, not an error over it.
+      if (isLocked(e)) setRows(null);
+      else setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }, [call]);
 
-  /* Opens itself if the key is already in this browser.
-   *
-   * Reading one value out of `localStorage` on mount and then fetching with
-   * it is what an effect is for — the alternative, seeding state from
-   * `localStorage` during render, is a hydration mismatch, because the server
-   * has no browser to read. The same exemption `editor/editor.tsx` takes for
-   * the GitHub token, for the same reason. */
-  // Opens on its own: with a pasted key if there is one, otherwise with the
-  // GitHub token — which is the usual case, and means the tab just works.
+  // Opens on its own: the Access sign-in is already there on any visit that reached /admin.
   React.useEffect(() => {
-    const saved = localGet(KEY_STORE);
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (saved) void list(saved);
-    else if (localGet(TOKEN_STORE)) void list();
-    // Nothing kept: a Cloudflare Access sign-in may still open it, quietly, so the unlock form stays usable.
-    else
-      void call<{ rows: Row[] }>().then(
-        (o) => setRows(o.rows),
-        () => {},
-      );
-  }, [list, call]);
+    void list();
+  }, [list]);
 
   async function reveal(row: Row) {
     if (open === row.key) {
@@ -198,14 +160,7 @@ export function AdminInbox({
       {error ? <p className="label border border-border bg-card px-4 py-3 text-foreground">{error}</p> : null}
 
       {rows === null ? (
-        <Unlock
-          onUnlock={(k) => {
-            // A pasted GitHub token signs in as the token, the same as on the desks.
-            saveAdminKey(k);
-            void list(localGet(KEY_STORE) ?? undefined);
-          }}
-          busy={busy}
-        />
+        <Unlock busy={busy} />
       ) : rows.length === 0 ? (
         <p className="max-w-prose text-sm text-muted-foreground">
           Nothing yet. The contact form writes here the moment somebody sends something. They do not need a mail app, and you do not need to
@@ -331,7 +286,7 @@ export function AdminInbox({
                         <p className="max-w-prose whitespace-pre-wrap text-sm leading-relaxed">{full.message}</p>
 
                         {full.files?.length || full.picks?.length ? (
-                          <References msgKey={row.key} enquiry={full} auth={credentials(key)} />
+                          <References msgKey={row.key} enquiry={full} />
                         ) : null}
 
                         <div className="flex flex-wrap items-center gap-3">
@@ -371,44 +326,21 @@ export function AdminInbox({
   );
 }
 
-/**
- * The key, asked for once.
- *
- * Not a gate on the tab — the explanation is visible without it, so arriving
- * here without the key tells you what this is and what to do, rather than
- * looking broken.
- */
-function Unlock({ onUnlock, busy }: { onUnlock: (key: string) => void; busy: boolean }) {
-  const [value, setValue] = React.useState("");
-
+/** Shown when /api/inbox refused: the Access sign-in is missing or ran out. A reload asks for it again. */
+function Unlock({ busy }: { busy: boolean }) {
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (value.trim()) onUnlock(value.trim());
-      }}
-      className="flex max-w-prose flex-col gap-3 border border-border bg-card p-5"
-    >
+    <div className="flex max-w-prose flex-col gap-3 border border-border bg-card p-5">
       <p className="text-sm text-muted-foreground">
-        Inquiries are kept on this site rather than emailed. The inbox opens with the GitHub token you signed in with, so normally there is
-        nothing to do here. If you would rather it use a key of its own, set one with{" "}
-        <code className="text-foreground">wrangler secret put INBOX_KEY</code> and paste it below; it stays in this browser.
+        Inquiries are kept on this site rather than emailed. They open with the /admin sign-in. Reload to sign in again.
       </p>
-      <input
-        type="password"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        placeholder="INBOX_KEY"
-        autoComplete="off"
-        className="border border-border bg-background px-4 py-2.5 font-mono text-sm"
-      />
       <button
-        type="submit"
-        disabled={busy || !value.trim()}
+        type="button"
+        disabled={busy}
+        onClick={() => location.reload()}
         className="label self-start border border-foreground bg-foreground px-5 py-2.5 text-background press hoverable:hover:opacity-90 disabled:cursor-not-allowed disabled:border-border disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-50"
       >
-        {busy ? "Opening…" : "Open the inbox"}
+        {busy ? "Opening…" : "Sign in again"}
       </button>
-    </form>
+    </div>
   );
 }

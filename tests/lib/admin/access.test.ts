@@ -100,11 +100,12 @@ describe("viaAccess", () => {
     expect(await viaAccess(write(), env)).toBe(false);
   });
 
-  it("opens the admin gate beside the old key", async () => {
+  it("is the only way through the admin gate: the old admin key and a GitHub token are refused", async () => {
     const t = await sign({});
-    expect(await isAdmin(new Request(url, { headers: { "cf-access-jwt-assertion": t } }), "key", env)).toBe(true);
-    expect(await isAdmin(new Request(url, { headers: { "x-admin-key": "key" } }), "key", env)).toBe(true);
-    expect(await isAdmin(new Request(url), "key", env)).toBe(false);
+    expect(await isAdmin(new Request(url, { headers: { "cf-access-jwt-assertion": t } }), env)).toBe(true);
+    expect(await isAdmin(new Request(url, { headers: { "x-admin-key": "key" } }), env)).toBe(false);
+    expect(await isAdmin(new Request(url, { headers: { authorization: `Bearer ghp_${"t".repeat(36)}` } }), env)).toBe(false);
+    expect(await isAdmin(new Request(url), env)).toBe(false);
   });
 });
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeStore, fakeLock, INBOX_KEY as KEY, GOOGLE_OAUTH as OAUTH } from "../fakes";
+import { FakeStore, fakeLock, TEST_ACCESS as KEY, GOOGLE_OAUTH as OAUTH } from "../fakes";
 import { forgetToken } from "@/lib/google";
 import { BookingLock } from "@/worker/booking-lock";
 
@@ -16,7 +16,7 @@ const { liveHours } = await import("@/lib/booking/engine");
 const req = (method: string, body?: unknown, key = KEY) =>
   new Request("https://juliangigola.com/api/booking/hours", {
     method,
-    headers: { "x-admin-key": key },
+    headers: { "cf-access-jwt-assertion": key },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
@@ -25,7 +25,7 @@ beforeEach(() => {
   vi.setSystemTime(Date.parse("2026-11-11T18:00:00Z"));
   ctx.env = { DOWNLOAD_LIMIT: { limit: async () => ({ success: true }) },
     GCAL_OAUTH: OAUTH,
-    INBOX_KEY: KEY,
+    TEST_ACCESS: KEY,
     BOOKING_LOCK: fakeLock(new BookingLock({ storage: new FakeStore() }, { GCAL_OAUTH: OAUTH })),
   };
   vi.stubGlobal("fetch", async (url: string) =>

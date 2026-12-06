@@ -13,7 +13,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("GET /api/seo", async () => {
   const { GET } = await import("@/app/api/seo/route");
   const get = (q = "", token?: string) =>
-    GET(new Request(`https://juliangigola.com/api/seo${q}`, { headers: token ? { authorization: `Bearer ${token}` } : {} }));
+    GET(new Request(`https://juliangigola.com/api/seo${q}`, { headers: token ? { "cf-access-jwt-assertion": token } : {} }));
 
   it("refuses without a token that can push", async () => {
     expect((await get()).status).toBe(401);
@@ -21,7 +21,7 @@ describe("GET /api/seo", async () => {
       "fetch",
       vi.fn(async () => reply({ permissions: { push: false } })),
     );
-    expect((await get("", githubToken())).status).toBe(401);
+    expect((await get("", "wrong")).status).toBe(401);
   });
 
   it("answers 503 without CF_ANALYTICS_TOKEN, and refuses a map path that is not a page", async () => {
@@ -29,10 +29,10 @@ describe("GET /api/seo", async () => {
       "fetch",
       vi.fn(async () => reply({ permissions: { push: true } }, 200, SCOPED)),
     );
-    ctx.env = {};
-    expect((await get("", githubToken())).status).toBe(503);
-    ctx.env = { CF_ANALYTICS_TOKEN: "k" };
-    expect((await get("?map=/x' OR 1=1", githubToken())).status).toBe(400);
+    ctx.env = { TEST_ACCESS: "signed-in" };
+    expect((await get("", "signed-in")).status).toBe(503);
+    ctx.env = { TEST_ACCESS: "signed-in", CF_ANALYTICS_TOKEN: "k" };
+    expect((await get("?map=/x' OR 1=1", "signed-in")).status).toBe(400);
   });
 });
 
@@ -51,7 +51,7 @@ describe("the beacon", async () => {
 
   it("writes one view and one point per press, and the view once per page view", async () => {
     const writeDataPoint = vi.fn();
-    ctx.env = { BEACON: { writeDataPoint } };
+    ctx.env = { TEST_ACCESS: "signed-in", BEACON: { writeDataPoint } };
     const post = (b: unknown) => POST(new Request("https://juliangigola.com/api/beacon", { method: "POST", body: JSON.stringify(b) }));
     expect((await post(ok)).status).toBe(204);
     expect(writeDataPoint.mock.calls.map(([d]) => d.blobs[1])).toEqual(["view", "click"]);
@@ -67,11 +67,11 @@ describe("the beacon", async () => {
 describe("/api/seo: the gate, the token and the map path", async () => {
   const { GET } = await import("@/app/api/seo/route");
   const get = (q = "", token?: string) =>
-    GET(new Request(`https://juliangigola.com/api/seo${q}`, { headers: token ? { authorization: `Bearer ${token}` } : {} }));
+    GET(new Request(`https://juliangigola.com/api/seo${q}`, { headers: token ? { "cf-access-jwt-assertion": token } : {} }));
   const today = new Date().toISOString().slice(0, 10);
 
   beforeEach(() => {
-    ctx.env = { CF_ANALYTICS_TOKEN: "cf-analytics-secret-value" };
+    ctx.env = { TEST_ACCESS: "signed-in", CF_ANALYTICS_TOKEN: "cf-analytics-secret-value" };
     vi.stubGlobal("fetch", async (url: string) => {
       if (url.startsWith("https://api.github.com/")) return reply({ permissions: { push: true } }, 200, SCOPED);
       if (url.endsWith("/graphql"))
@@ -95,20 +95,19 @@ describe("/api/seo: the gate, the token and the map path", async () => {
   afterEach(() => vi.unstubAllGlobals());
 
   describe("GET /api/seo", () => {
-    it("refuses no token and one that cannot push", async () => {
+    it("refuses no sign-in and a wrong one", async () => {
       expect((await get()).status).toBe(401);
-      vi.stubGlobal("fetch", async () => reply({ permissions: { push: false } }));
-      expect((await get("", githubToken())).status).toBe(401);
+      expect((await get("", "wrong")).status).toBe(401);
     });
 
     it("is off without CF_ANALYTICS_TOKEN, and refuses a map path that is not a page", async () => {
-      expect((await get("?map=/x' OR 1=1", githubToken())).status).toBe(400);
-      ctx.env = {};
-      expect((await get("", githubToken())).status).toBe(503);
+      expect((await get("?map=/x' OR 1=1", "signed-in")).status).toBe(400);
+      ctx.env = { TEST_ACCESS: "signed-in" };
+      expect((await get("", "signed-in")).status).toBe(503);
     });
 
     it("answers pages, sources and beacon views, never the token", async () => {
-      const res = await get("?days=7", githubToken());
+      const res = await get("?days=7", "signed-in");
       expect(res.status).toBe(200);
       const text = await res.text();
       expect(text).not.toContain("cf-analytics-secret-value");

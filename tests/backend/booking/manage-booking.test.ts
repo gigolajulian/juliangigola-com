@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeEmail, FakeKV, FakeStore, fakeLock, LEADS_KEY, leadOf, INBOX_KEY as KEY, GOOGLE_OAUTH as OAUTH } from "../fakes";
+import { FakeEmail, FakeKV, FakeStore, fakeLock, LEADS_KEY, leadOf, TEST_ACCESS as KEY, GOOGLE_OAUTH as OAUTH } from "../fakes";
 import { forgetToken } from "@/lib/google";
 import { bookingToken, manageLinks, tokenOpens } from "@/lib/booking/manage-link";
 import { BookingLock } from "@/worker/booking-lock";
@@ -51,7 +51,7 @@ beforeEach(() => {
     GCAL_OAUTH: OAUTH,
     BOOKING_SECRET: SECRET,
     BOOKING_LOCK: fakeLock(new BookingLock({ storage: store }, { GCAL_OAUTH: OAUTH })),
-    INBOX_KEY: KEY,
+    TEST_ACCESS: KEY,
     INBOX: new FakeKV(),
     LEADS_KEY,
     CLIENT_EMAIL: client,
@@ -101,7 +101,7 @@ const post = (id: string, body: unknown, key?: string) =>
     new Request(`https://juliangigola.com/api/booking/${id}`, {
       method: "POST",
       body: JSON.stringify(body),
-      headers: key ? { "x-admin-key": key } : {},
+      headers: key ? { "cf-access-jwt-assertion": key } : {},
     }),
     { params: Promise.resolve({ id }) },
   );

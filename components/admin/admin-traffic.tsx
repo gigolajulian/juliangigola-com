@@ -5,7 +5,7 @@ import { AdminError, adminCall } from "@/lib/admin/admin-call";
 
 /* ── traffic ──────────────────────────────────────────────────────
  * Who came to the site this week and from where, read from Cloudflare by
- * `/api/traffic` with the GitHub token the editor already holds. Pulled when
+ * `/api/traffic` behind the /admin sign-in. Pulled when
  * the tab opens and on Refresh, nothing in between.
  *
  * Google's own numbers (searches, impressions, position) live in Search

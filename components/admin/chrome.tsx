@@ -205,7 +205,7 @@ export function EditorBar({
             disabled={!sha || !dirty || status.kind === "working"}
             title={
               !sha
-                ? "Connect the GitHub token at the foot of this column first"
+                ? "Sign in to /admin first: reload the page"
                 : !dirty
                   ? "Nothing to publish: the draft matches the live site"
                   : undefined

@@ -99,13 +99,20 @@ export async function verifyAccess(token: string | undefined, env: AccessEnv, no
  * this site's own page (`Origin`): a cookie rides along on a cross-site form post, a header does not.
  */
 export async function viaAccess(request: Request, env: AccessEnv): Promise<boolean> {
-  const header = request.headers.get("cf-access-jwt-assertion");
   const who = await verifyAccess(accessToken(request), env);
   if (!who) return false;
   // QA's token reads previews, never writes: a preview with GITHUB_TOKEN would otherwise let it publish to main.
   if (who === SERVICE)
     return new URL(request.url).hostname.endsWith(".workers.dev") && ["GET", "HEAD"].includes(request.method.toUpperCase());
-  if (header || ["GET", "HEAD"].includes(request.method.toUpperCase())) return true;
+  return ownWrite(request);
+}
+
+/**
+ * Whether a request signed in by Access may write: a read, a request carrying Access's header, or a cookie-only
+ * write from this site's own page (`Origin`). A cookie rides along on a cross-site form post, a header does not.
+ */
+export function ownWrite(request: Request): boolean {
+  if (request.headers.get("cf-access-jwt-assertion") || ["GET", "HEAD"].includes(request.method.toUpperCase())) return true;
   const origin = request.headers.get("origin");
   return !!origin && (origin === new URL(request.url).origin || origin === `https://${request.headers.get("host")}`);
 }

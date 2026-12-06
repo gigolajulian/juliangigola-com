@@ -20,7 +20,6 @@ import { CreditDesk } from "@/components/admin/admin-credits";
 import { byCodeUnit, cn } from "@/lib/utils";
 import { remapSlugs } from "@/components/admin/editor/remap-slugs";
 import { Connect, PublishStatus } from "@/components/admin/editor/connect";
-import { SERVER_TOKEN } from "@/lib/admin/github-repo";
 import type { AdminEditorProps } from "@/components/admin/editor/props";
 import { useDeployWatch } from "@/components/admin/editor/use-deploy-watch";
 
@@ -48,20 +47,9 @@ import { moveBefore } from "@/lib/admin/move-before";
  * Edits `content/site.json` and commits it to the repo. The deploy does the
  * rest, so a save takes a couple of minutes to appear on the live site.
  *
- * Writing is authorised by a GitHub token you make yourself and paste in
- * once. Nothing here checks it — GitHub does, which is the only opinion worth
- * trusting about what a token may do to a repository.
- *
- * Reaching the page is meant to be a separate question, answered by a
- * Cloudflare Access policy rather than by anything here: no password to
- * store, no session to forge, nothing to get wrong.
- *
- * As of 2026-09-12 that policy covers the `workers.dev` hostname and not the
- * custom domain, so `juliangigola.com/admin` serves this page to anyone
- * who asks. See the warning in the README's Hosting section for the fix and
- * for what is actually exposed — which is this UI and published content, not
- * a write path: every commit is authorised by a token that lives in one
- * browser and is never served with the page.
+ * Reaching the page and publishing from it are both the Cloudflare Access
+ * sign-in: commits go through the Worker (`app/api/admin/github`), which
+ * holds the GitHub token, so the browser never holds one.
  *
  * The session itself (token, SHA, status, baseline) is `useContentSession`.
  * ─────────────────────────────────────────────────────────────── */
@@ -173,7 +161,7 @@ export function AdminEditor({
 
   useFoundField(wanted);
 
-  const { token, setToken, sha, status, baseline, dirty, load, publish, forget } = useContentSession({
+  const { token, sha, status, baseline, dirty, publish } = useContentSession({
     // Sorted, as the manifest is, so a set's iteration order is not mistaken for an edit.
     published: () => ({
       content: initial,
@@ -308,11 +296,11 @@ export function AdminEditor({
           <div className={cn("min-w-0 xl:min-h-0 xl:overflow-y-auto", !leadsWide && "xl:pb-10", full && full !== "work" && "xl:hidden")}>
             {whole("work")}
             {/* Not a gate: the form works from what the last build published,
-            so the token is asked for only at the commit. A stored token
-            reconnects on mount, so the usual visit never sees this. */}
+            so the sign-in matters only at the commit. Signed in, the repo
+            loads on mount, so the usual visit never sees this. */}
             {/* Not on the lead desk: it publishes nothing, and above it the box
             pushed the desk off the screen. */}
-            {!sha && !leadsWide ? <Connect token={token} setToken={setToken} onConnect={() => load(token.trim())} status={status} /> : null}
+            {!sha && !leadsWide ? <Connect status={status} /> : null}
 
             {/* Three views over one draft, rather than three pages. Everything the
             tabs switch between edits the same object, and the preview beside
@@ -492,22 +480,10 @@ export function AdminEditor({
             {leadsWide ? null : (
               <div className="sticky bottom-0 mt-12 flex flex-wrap items-center gap-4 border-t border-border bg-background py-6">
                 {sha ? (
-                  <>
-                    <PublishStatus status={status} />
-                    {token === SERVER_TOKEN ? null : (
-                      <button
-                        type="button"
-                        onClick={forget}
-                        className="label ml-auto border border-border px-4 py-2 press hoverable:hover:bg-card active:scale-[0.98]"
-                      >
-                        Forget token
-                      </button>
-                    )}
-                  </>
+                  <PublishStatus status={status} />
                 ) : (
                   <p className="label max-w-prose text-muted-foreground">
-                    Arrange anything you like. Publishing needs the GitHub token at the top of this column, and nothing is committed until
-                    then.
+                    Arrange anything you like. Publishing needs the /admin sign-in, and nothing is committed until then.
                   </p>
                 )}
               </div>

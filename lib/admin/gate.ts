@@ -11,14 +11,14 @@ export const noSeal = () => json({ error: "Leads need LEADS_KEY on the Worker." 
  * The admin gate, then the binding: `kv`, the opened sealer `s` (null without LEADS_KEY, refused per
  * route with `noSeal`, since push and templates need none) and VAPID.
  *
- * Opens with the /admin credentials in `lib/admin/vouch.ts`: the admin key (`x-admin-key`, the `INBOX_KEY` secret), compared in constant time,
- * or a GitHub token that can push. With neither set, it refuses everything: an enquiry or a lead carries
+ * Opens with a Cloudflare Access sign-in (`refuseAdmin` in `lib/admin/vouch.ts`). Without one, it refuses everything:
+ * an enquiry or a lead carries
  * somebody's name, their email and what they want. `noInbox` is the 503 message when INBOX is unbound.
  */
 export async function gate(request: Request, noInbox = "This build has no inbox attached. Deploy with the INBOX namespace bound.") {
   const { env, seal, kv } = await sealedStore();
   // Who is asking first: what this build is missing is for /admin only.
-  const denied = await refuseAdmin(request, env.INBOX_KEY, env);
+  const denied = await refuseAdmin(request, env);
   if (denied) return { error: denied };
   if (!kv) return { error: json({ error: noInbox }, 503) };
   return { env, kv, s: seal, vapid: env.VAPID_KEY };

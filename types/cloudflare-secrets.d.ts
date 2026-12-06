@@ -6,23 +6,15 @@
  * see it. Declared here by hand, merged into the same interface.
  *
  * Optional, every one of them: the type has to admit that a secret may not be
- * set, because that is exactly the case the code has to handle. `INBOX_KEY`
- * unset means /admin's Inbox refuses to open rather than serving somebody's
- * enquiries to whoever asks.
+ * set, because that is exactly the case the code has to handle.
  *
  * Run `wrangler types` without a local `.dev.vars`: it reads that file and
  * writes its secrets into `cloudflare-env.d.ts` as required strings.
  */
 interface CloudflareEnv {
   /**
-   * The admin key: opens /admin and the desks (`refuseAdmin` in `lib/admin/vouch.ts`). Set with:
-   *
-   *   wrangler secret put INBOX_KEY
-   *
-   * Any long random string. Pasted into /admin once, kept in that browser's
-   * `localStorage` beside the GitHub token, and sent as `x-admin-key`.
-   * The secret keeps its old name: a Worker secret cannot be read back, so a
-   * rename to ADMIN_KEY needs Julian to paste the value again.
+   * The old admin key. Nothing reads it since /admin went Access-only (`refuseAdmin` in `lib/admin/vouch.ts`):
+   * delete it from the Worker, then drop this line.
    */
   INBOX_KEY?: string;
 
@@ -112,7 +104,7 @@ interface CloudflareEnv {
    *   wrangler versions secret put ACCESS_TEAM   (the team name, e.g. `jg` for jg.cloudflareaccess.com)
    *   wrangler versions secret put ACCESS_AUD    (the Access app's AUD tag; several comma-separated)
    *
-   * Unset, the Access sign-in is off and /admin takes the admin key or a pasted GitHub token.
+   * Unset, nothing gets into /admin: Access is its only sign-in.
    */
   ACCESS_TEAM?: string;
   ACCESS_AUD?: string;
