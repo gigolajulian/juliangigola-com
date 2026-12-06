@@ -191,7 +191,8 @@
 @supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){[data-mtscroll] .mt-st-ln{animation:mt-ln-lit linear both;animation-timeline:view();animation-range:cover 22% cover 52%}}}
 /* desktop: the heading sits lower in a short window, so finish by the time it is centred */
 @supports (animation-timeline:view()){@media (min-width:1024px) and (min-height:600px) and (prefers-reduced-motion:no-preference){[data-mtscroll] .mt-st-ln{animation-range:cover 5% cover 28%}}}
-@keyframes mt-ln-lit{from{opacity:.08}to{opacity:1}}
+/* colour, not opacity: WebKit could leave an opacity layer stale after a fast scroll reversal (QA, #1934) */
+@keyframes mt-ln-lit{from{color:color-mix(in srgb,currentColor 8%,transparent)}to{color:currentColor}}
 [data-mtscroll] .mt-st-facts{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:18px 32px;margin:0;padding-top:18px;border-top:1px solid var(--hair)}
 [data-mtscroll] .mt-st-facts dd{margin:6px 0 0}
 [data-mtscroll] .mt-st-ph{position:relative;display:block;aspect-ratio:4/5;overflow:hidden}
