@@ -273,7 +273,7 @@ export function siteGraph() {
           name: "San Francisco Bay Area",
           address: {
             "@type": "PostalAddress",
-            addressLocality: "San Francisco",
+            addressLocality: "San Jose",
             addressRegion: "CA",
             addressCountry: "US",
           },
@@ -304,7 +304,7 @@ export function siteGraph() {
         sameAs: PROFILES,
         address: {
           "@type": "PostalAddress",
-          addressLocality: "San Francisco",
+          addressLocality: "San Jose",
           addressRegion: "CA",
           addressCountry: "US",
         },

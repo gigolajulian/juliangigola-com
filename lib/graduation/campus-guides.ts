@@ -16,6 +16,8 @@ export type CampusGuide = {
   slug: string;
   /** The campus in a word, for the crumb and the booking page's link. */
   name: string;
+  /** The city the campus is in: the Service node's areaServed. */
+  city: string;
   title: string;
   description: string;
   h1: string;
@@ -35,6 +37,7 @@ export const CAMPUS_GUIDES: CampusGuide[] = [
   {
     slug: "sjsu",
     name: "SJSU",
+    city: "San Jose",
     title: "Best Spots for SJSU Grad Photos",
     description:
       "Where I take SJSU graduation photos: Tower Hall, the palm walk, the San Jose State sign, and the glass walkways. Light, timing, and a route for one session.",
