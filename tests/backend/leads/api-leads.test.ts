@@ -198,22 +198,14 @@ describe("leads", () => {
     expect(kv.data.size).toBe(before);
   });
 
-  it("mirrors a stage to the person's Notion row, then reuses that row", async () => {
+  it("copies nothing to Notion, even with NOTION_TOKEN still set (dropped 2026-12-06)", async () => {
     const calls: string[] = [];
-    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-      calls.push(`${init.method} ${url.split("/v1")[1]} ${init.body}`);
-      return url.endsWith("/query") ? Response.json({ results: [{ id: "row-1" }] }) : Response.json({ id: "row-1" });
-    });
+    vi.stubGlobal("fetch", async (url: string) => (calls.push(url), Response.json({})));
     ctx.env = { ...ctx.env, NOTION_TOKEN: "test" };
     await lead("a@example.com", "2026-11-01T10:00:00Z");
     const key = `lead:${await idOf("a@example.com")}`;
-    await desk("PATCH", "", { body: JSON.stringify({ id: leadIdOf(key), stage: "Quoted" }) });
-    await desk("PATCH", "", { body: JSON.stringify({ id: leadIdOf(key), stage: "Shot" }) });
-    expect(calls).toEqual([
-      expect.stringMatching(/^POST \/databases\/.+\/query .*a@example\.com/),
-      'PATCH /pages/row-1 {"properties":{"Status":{"select":{"name":"Quoted"}}}}',
-      'PATCH /pages/row-1 {"properties":{"Status":{"select":{"name":"Editing"}}}}',
-    ]);
+    expect((await desk("PATCH", "", { body: JSON.stringify({ id: leadIdOf(key), stage: "Quoted", contract: "Sent" }) })).status).toBe(200);
+    expect(calls.filter((u) => u.includes("notion"))).toEqual([]);
   });
 
   it("subscribes a device, pings it when a lead arrives, and forgets it when the push service says it is gone", async () => {
@@ -368,10 +360,9 @@ describe("invoices", () => {
     expect((await desk("GET", "/invoices", { key: null })).status).toBe(401);
   });
 
-  it("a patch that 404s writes nothing first: no Notion mirror, no invoice number used", async () => {
+  it("a patch that 404s writes nothing first: no outside call, no invoice number used", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", async (url: string) => (calls.push(url), Response.json({ results: [], id: "row-1" })));
-    ctx.env = { ...ctx.env, NOTION_TOKEN: "test" };
     const a = await make("a@example.com");
     const gone = await desk("PATCH", "", { body: JSON.stringify({ id: leadIdOf(a), stage: "Quoted", mergeFrom: "nobody" }) });
     expect(gone.status).toBe(404);

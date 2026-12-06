@@ -12,7 +12,7 @@ import { SMALL_BODY, bodyOf, json, limited, limitedFor, taken, upstreamError } f
 
 /* ── a free call, booked by the site's own engine ─────────────────
  * The picker posts a call here. The lock rechecks the time and inserts
- * the event (`lib/booking/engine.ts`), then the Inbox, Notion, the
+ * the event (`lib/booking/engine.ts`), then the Inbox, the
  * client's "You’re in." mail and hello@'s alert follow the answer. Paid
  * sessions never come here: they book from Stripe's webhook.
  * ─────────────────────────────────────────────────────────────── */

@@ -43,7 +43,7 @@ export async function PATCH(request: Request) {
   if (!given) return json({ error: "Not JSON." }, 400);
   if (typeof given.id !== "string" || !given.id) return json({ error: "Unknown." }, 400);
   const seal = g.s;
-  const r = await patchLead(g.kv, seal, given, g.notion);
+  const r = await patchLead(g.kv, seal, given);
   return "error" in r ? json({ error: r.error }, r.status) : json({ lead: r.lead });
 }
 
