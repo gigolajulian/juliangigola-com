@@ -68,7 +68,7 @@ export function SearchField({
         type="search"
         ref={head ? (el) => el?.focus({ preventScroll: true }) : undefined}
         placeholder="Search"
-        aria-label="Search the work by name, discipline or credit"
+        aria-label="Search the work by name, discipline, or credit"
         autoComplete="off"
         enterKeyHint="search"
         value={raw}

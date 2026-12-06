@@ -24,7 +24,7 @@ import { Icon } from "@/components/site/icon";
 
 export const metadata: Metadata = {
   title: "Frame not found",
-  description: "That page is not on the site. The work, the sessions and the about page are.",
+  description: "That page is not on the site. The work, the sessions, and the about page are.",
   /* A 404 inherits the root canonical, which is the homepage: without this
      a search engine could index a missing page as the front door. */
   robots: { index: false, follow: true },
@@ -79,7 +79,7 @@ export default function NotFound() {
             <div>
               <h1 className="nf-h">This frame never made the edit.</h1>
               <p className="nf-p">
-                The page you were looking for has been moved, renamed or cut from the selects.{" "}
+                The page you were looking for has been moved, renamed, or cut from the selects.{" "}
                 <span className="hoverable:hidden">Head back to the work.</span>
                 <span className="hidden hoverable:inline">
                   Drag your cursor across the numerals to pull them into focus, or head back to the work.

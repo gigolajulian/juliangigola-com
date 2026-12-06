@@ -82,7 +82,7 @@ export const DISCIPLINE_SEO: Record<string, PageSeo> = {
   editorial: {
     title: "Fashion & Editorial Photographer, SF Bay Area",
     description: (n) =>
-      `Fashion and editorial photography across the SF Bay Area: ${n} editorials and lookbooks with models, stylists and credits. Published in WIRED.`,
+      `Fashion and editorial photography across the SF Bay Area: ${n} editorials and lookbooks with models, stylists, and credits. Published in WIRED.`,
   },
   campaigns: {
     title: "Brand Campaign Portfolio, SF Bay Area",
@@ -93,14 +93,14 @@ export const DISCIPLINE_SEO: Record<string, PageSeo> = {
     title: "Portrait Portfolio, San Francisco Bay Area",
     description: (n) =>
       sentence(
-        `Editorial portraits in the studio or on location in San Francisco, Oakland, San Jose and Santa Cruz. ${n} portrait series by Julian Gigola.`,
+        `Editorial portraits in the studio or on location in San Francisco, Oakland, San Jose, and Santa Cruz. ${n} portrait series by Julian Gigola.`,
         from("portraits") ? `Sessions ${from("portraits")!.toLowerCase()}.` : null,
       ),
   },
   "artist-presskit": {
     title: "Artist Press Kit Portfolio, SF Bay Area",
     description: (n) =>
-      `Press photos for musicians and bands in San Francisco, Oakland and San Jose: EPK portraits, release imagery and cover art. ${n} artist press kits by Julian Gigola.`,
+      `Press photos for musicians and bands in San Francisco, Oakland, and San Jose: EPK portraits, release imagery, and cover art. ${n} artist press kits by Julian Gigola.`,
   },
   coverart: {
     title: "Album & Single Cover Art, SF Bay Area",
@@ -111,14 +111,14 @@ export const DISCIPLINE_SEO: Record<string, PageSeo> = {
     title: "Model Digitals Portfolio, SF Bay Area",
     description: () =>
       sentence(
-        "Agency-standard model digitals (polaroids) in the San Francisco Bay Area: full length, three-quarter and close, front and profile, unretouched.",
+        "Agency-standard model digitals (polaroids) in the San Francisco Bay Area: full length, three-quarter, and close, front and profile, unretouched.",
         from("studio-digitals") ? `${from("studio-digitals")}.` : null,
       ),
   },
   "mixed-media": {
     title: "Mixed Media Photography & Design, Bay Area",
     description: (n) =>
-      `Photography combined with design, collage and digital art, by Julian Gigola in the San Francisco Bay Area. ${n} mixed-media projects.`,
+      `Photography combined with design, collage, and digital art, by Julian Gigola in the San Francisco Bay Area. ${n} mixed-media projects.`,
   },
   chroma: {
     title: "Chroma: Color-Lit Portrait Photography",
@@ -128,11 +128,11 @@ export const DISCIPLINE_SEO: Record<string, PageSeo> = {
   events: {
     title: "Event Photographer, San Francisco Bay Area",
     description: (n) =>
-      `Event coverage in San Francisco, Oakland, San Jose and Santa Cruz: launches, brand events, concerts and parties. ${n} frames by Julian Gigola.`,
+      `Event coverage in San Francisco, Oakland, San Jose, and Santa Cruz: launches, brand events, concerts, and parties. ${n} frames by Julian Gigola.`,
   },
   automotive: {
     title: "Automotive Photographer, SF Bay Area",
-    description: (n) => `Automotive and car photography in San Francisco, San Jose and the Bay Area. ${n} frames by Julian Gigola.`,
+    description: (n) => `Automotive and car photography in San Francisco, San Jose, and the Bay Area. ${n} frames by Julian Gigola.`,
   },
 };
 
@@ -180,7 +180,7 @@ export const SESSION_SEO: Record<string, { title: string; description: string }>
   headshots: {
     title: "Headshot Portfolio, San Francisco Bay Area",
     description: sentence(
-      "Professional headshots in San Francisco, Oakland, San Jose and Santa Cruz: LinkedIn, corporate, actor and press, with studio lighting and retouched selects.",
+      "Professional headshots in San Francisco, Oakland, San Jose, and Santa Cruz: LinkedIn, corporate, actor, and press, with studio lighting and retouched selects.",
       from("headshots") ? `${from("headshots")}.` : null,
     ),
   },
@@ -197,7 +197,7 @@ export const SESSION_SEO: Record<string, { title: string; description: string }>
   weddings: {
     title: "Wedding Portfolio, SF Bay Area",
     description: sentence(
-      "Editorial wedding photography in San Francisco, Oakland, San Jose and Santa Cruz: full-day coverage that reads like a magazine. Limited dates.",
+      "Editorial wedding photography in San Francisco, Oakland, San Jose, and Santa Cruz: full-day coverage that reads like a magazine. Limited dates.",
       from("weddings") ? `${from("weddings")}.` : null,
     ),
   },
@@ -262,7 +262,7 @@ export function siteGraph() {
         name: "Julian Gigola",
         jobTitle: ["Photographer", "Creative Director"],
         description:
-          "Photographer and creative director based in the San Francisco Bay Area with 12+ years of experience in fashion editorials, brand campaigns, cover art and music videos. Published in WIRED.",
+          "Photographer and creative director based in the San Francisco Bay Area with 12+ years of experience in fashion editorials, brand campaigns, cover art, and music videos. Published in WIRED.",
         url: SITE,
         image: `${SITE}/about/julian.jpg`,
         email: EMAIL,
@@ -295,7 +295,7 @@ export function siteGraph() {
         "@id": business,
         name: "Julian Gigola",
         description:
-          "Photography and creative direction across the San Francisco Bay Area (San Francisco, Oakland, San Jose, Santa Cruz): fashion editorials, brand campaigns, musician press photos, cover art and music videos, plus headshot, portrait, graduation, model digital and wedding sessions.",
+          "Photography and creative direction across the San Francisco Bay Area (San Francisco, Oakland, San Jose, Santa Cruz): fashion editorials, brand campaigns, musician press photos, cover art, and music videos, plus headshot, portrait, graduation, model digital, and wedding sessions.",
         url: SITE,
         email: EMAIL,
         image: `${SITE}/og.jpg`,

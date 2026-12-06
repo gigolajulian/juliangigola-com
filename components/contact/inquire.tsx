@@ -241,7 +241,7 @@ export function Contact() {
             <Duo dark={DOORS.commissions.d} light={DOORS.commissions.l} alt="" sizes="(max-width: 800px) 100vw, 50vw" />
             <span className="lbl mute">For art directors and artists</span>
             <h3>Commissions</h3>
-            <p>Campaigns, editorial, cover art and press kits. Three short steps.</p>
+            <p>Campaigns, editorial, cover art, and press kits. Three short steps.</p>
             <div>
               <span className="btn fill">Start an inquiry</span>
             </div>
@@ -250,7 +250,7 @@ export function Contact() {
             <Duo dark={DOORS.book.d} light={DOORS.book.l} alt="" sizes="(max-width: 800px) 100vw, 50vw" />
             <span className="lbl mute">For private clients</span>
             <h3>Book a session</h3>
-            <p>Portraits, graduation, headshots, studio digitals and weddings.</p>
+            <p>Portraits, graduation, headshots, studio digitals, and weddings.</p>
             <div>
               <span className="btn fill">Pick a session</span>
             </div>
@@ -270,8 +270,8 @@ export function Contact() {
 }
 
 const STEPS = [
-  ["Brief", "References, usage, deliverables and dates. A deck is welcome but not required."],
-  ["Treatment", "A lighting and location approach, a shot list and a quote covering crew and licensing."],
+  ["Brief", "References, usage, deliverables, and dates. A deck is welcome but not required."],
+  ["Treatment", "A lighting and location approach, a shot list, and a quote covering crew and licensing."],
   ["Shoot", "Studio or location, Bay Area or traveling. Art direction on request."],
   ["Delivery", "Selects for approval, then final retouched files in the crops and color spaces you need."],
 ] as const;
@@ -327,7 +327,7 @@ export function CommissionForm() {
     cta = "Continue";
   if (at === 1) {
     head = "Have something in mind?";
-    sub = "Campaigns, editorial, cover art and press kits. I’ll reply with an approach and a quote.";
+    sub = "Campaigns, editorial, cover art, and press kits. I’ll reply with an approach and a quote.";
     body = (
       <>
         <span className="lbl mute">Pick all that fit</span>
