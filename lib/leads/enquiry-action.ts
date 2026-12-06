@@ -1,5 +1,6 @@
 "use server";
 
+import { enquirySource } from "@/lib/leads/source";
 import { headers } from "next/headers";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { ContactState } from "@/lib/leads/enquiry";
@@ -300,7 +301,7 @@ async function storeEnquiry(
     kind: stored.type,
     snippet: stored.message,
     refs: uploads.length,
-    source: context?.referrer || "Direct",
+    source: enquirySource(context),
   });
   await later(lead);
   /* Their images beside it, for /admin's Inbox (`ref:<key>:<n>`, read
