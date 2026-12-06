@@ -11,7 +11,7 @@ import { LogoBand } from "@/components/about/logo-band";
 /* Locked copy (DESIGN.md, Bio). No soft hyphens: words stay whole, and the place names carry
    no-break spaces so they never split. */
 const BIO =
-  "I’m a photographer and creative director based in the Bay Area. Since 2014 I’ve shot and directed fashion editorials, music campaigns and brand work, for clients including Wired. I’m Assyrian and came to the US from Iran, and living between cultures and seeing different parts of the world shaped how I look at people and how I photograph them. On most shoots I lead the creative direction, including casting and styling, and do my own edit. I also photograph portraits, headshots, graduations and weddings, and I’m available for commissions worldwide.";
+  "I’m a photographer and creative director based in the Bay Area. Since 2014 I’ve shot and directed fashion editorials, music campaigns and brand work, for clients including Wired. I’m Assyrian and came to the US from Iran, and living between cultures and seeing different parts of the world shaped how I look at people and how I photograph them. On most shoots I lead the creative direction, including casting and styling, and handle the retouching and color grading myself. I’m available for commissions worldwide.";
 
 export function About() {
   return (
