@@ -9,7 +9,7 @@ export const noSeal = () => json({ error: "Leads need LEADS_KEY on the Worker." 
 
 /**
  * The admin gate, then the binding: `kv`, the opened sealer `s` (null without LEADS_KEY, refused per
- * route with `noSeal`, since push and templates need none), Notion and VAPID.
+ * route with `noSeal`, since push and templates need none) and VAPID.
  *
  * Opens with the /admin credentials in `lib/admin/vouch.ts`: the admin key (`x-admin-key`, the `INBOX_KEY` secret), compared in constant time,
  * or a GitHub token that can push. With neither set, it refuses everything: an enquiry or a lead carries
@@ -21,7 +21,7 @@ export async function gate(request: Request, noInbox = "This build has no inbox 
   const denied = await refuseAdmin(request, env.INBOX_KEY, env);
   if (denied) return { error: denied };
   if (!kv) return { error: json({ error: noInbox }, 503) };
-  return { env, kv, s: seal, notion: env.NOTION_TOKEN, vapid: env.VAPID_KEY };
+  return { env, kv, s: seal, vapid: env.VAPID_KEY };
 }
 
 /** `gate`, then `refused()` without LEADS_KEY: for the routes that open leads (and contracts, with their own messages). */
