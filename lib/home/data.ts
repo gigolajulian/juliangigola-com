@@ -287,10 +287,18 @@ export const DISCIPLINES = [
   "Post-production",
   "Creative direction",
 ];
-export const ABOUT_SENTENCE = "I help emerging labels, musicians and technology brands find the image that feels most like them.";
+/* Julian's own line breaks (2026-12-06): one line each, never rewrapped. */
+export const ABOUT_SENTENCE = [
+  "I shoot and direct",
+  "fashion editorials,",
+  "brand campaigns,",
+  "and music visuals",
+  "based in the Bay Area",
+  "available worldwide.",
+];
 export const ABOUT_FACTS: [string, string][] = [
-  ["Shooting", "12 years"],
-  ["Roles", "Photo / Video"],
+  ["Since", "2014"],
+  ["Work", "Photo / Video"],
   ["Based in", "SF Bay Area"],
   ["Travel", "Worldwide"],
 ];

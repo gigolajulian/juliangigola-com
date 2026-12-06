@@ -183,9 +183,17 @@
 [data-mtscroll] .mt-st{padding:calc(140 * var(--u)) calc(36 * var(--u)) 0}
 [data-mtscroll] .mt-st-in{display:grid;grid-template-columns:7fr 5fr;gap:calc(80 * var(--u))}
 [data-mtscroll] .mt-st-l{display:flex;flex-direction:column;justify-content:space-between;gap:calc(48 * var(--u))}
-[data-mtscroll] .mt-st-t{margin:0;max-width:17em;font:900 calc(64 * var(--u))/1.05 var(--display);letter-spacing:-.045em;text-wrap:balance}
+[data-mtscroll] .mt-st-t{margin:0;max-width:17em;font:900 calc(64 * var(--u))/1.12 var(--display);letter-spacing:-.045em;text-wrap:balance}
 [data-mtscroll] .mt-st-b{display:grid;grid-template-columns:1fr auto;align-items:end;gap:calc(48 * var(--u))}
-[data-mtscroll] .mt-st-facts{display:grid;grid-template-columns:1fr 1fr;gap:18px 12px;margin:0;padding-top:18px;border-top:1px solid var(--hair)}
+/* Julian's own line breaks: one line each at the normal headline size */
+[data-mtscroll] .mt-st-ln{display:block;white-space:nowrap}
+/* each line brightens as it rises toward the middle; browsers without scroll timelines show it lit */
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){[data-mtscroll] .mt-st-ln{animation:mt-ln-lit linear both;animation-timeline:view();animation-range:cover 22% cover 52%}}}
+/* desktop: the heading sits lower in a short window, so finish by the time it is centred */
+@supports (animation-timeline:view()){@media (min-width:1024px) and (min-height:600px) and (prefers-reduced-motion:no-preference){[data-mtscroll] .mt-st-ln{animation-range:cover 5% cover 28%}}}
+/* colour, not opacity: WebKit could leave an opacity layer stale after a fast scroll reversal (QA, #1934) */
+@keyframes mt-ln-lit{from{color:color-mix(in srgb,currentColor 8%,transparent)}to{color:currentColor}}
+[data-mtscroll] .mt-st-facts{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:18px 32px;margin:0;padding-top:18px;border-top:1px solid var(--hair)}
 [data-mtscroll] .mt-st-facts dd{margin:6px 0 0}
 [data-mtscroll] .mt-st-ph{position:relative;display:block;aspect-ratio:4/5;overflow:hidden}
 [data-mtscroll] .mt-st-ph img{object-fit:cover;object-position:37% 50%}
@@ -349,8 +357,8 @@
   /* Statement: one column, the portrait under the facts, the marks as a sideways row to the screen edges. */
   [data-mtscroll] .mt-st{padding:72px 16px 0}
   [data-mtscroll] .mt-st-in,[data-mtscroll] .mt-st-l,[data-mtscroll] .mt-st-b{display:block}
-  [data-mtscroll] .mt-st-t{font-size:clamp(26px,7.7vw,44px);line-height:1}
-  [data-mtscroll] .mt-st-facts{margin-top:32px}
+  [data-mtscroll] .mt-st-t{font-size:clamp(26px,7.7vw,44px);line-height:1.1}
+  [data-mtscroll] .mt-st-facts{margin-top:32px;grid-template-columns:1fr 1fr}
   [data-mtscroll] .mt-st-more{display:inline-flex;margin-top:28px}
   [data-mtscroll] .mt-st-ph{margin-top:28px;max-width:520px}
   /* Tablets: the sentence and facts left, the portrait right, as on desktop */
