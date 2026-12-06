@@ -386,3 +386,26 @@ export const Hidden = ({ type, detail }: { type: string; detail?: string }) => (
     {detail ? <input type="hidden" name="detail" value={detail} /> : null}
   </>
 );
+
+/* How a visitor found me (Julian, 2026-12-06): leads kept landing as "Other". Posted as `source`, empty when skipped. */
+export const SOURCES = ["Instagram", "Google", "ChatGPT / AI", "A friend or referral", "Other"];
+export const Optional = () => <span className="opt-tag"> · optional</span>;
+export function FoundMe() {
+  const [v, setV] = React.useState("");
+  return (
+    <div className="fld found" role="group" aria-labelledby="found-me">
+      <span id="found-me" className="lbl mute">
+        How did you find me?
+        <Optional />
+      </span>
+      <input type="hidden" name="source" value={v} />
+      <div className="chips lbl">
+        {SOURCES.map((s) => (
+          <button key={s} type="button" aria-pressed={v === s} onClick={() => setV(v === s ? "" : s)}>
+            {s}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

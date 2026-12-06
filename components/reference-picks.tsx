@@ -4,6 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { MAX_REFS } from "@/lib/leads/enquiry";
+import { Optional } from "@/components/enquiry/flow";
 
 /* ── references on the inquiry ──
    Images the visitor uploads, and frames of Julian's they pick from a
@@ -180,6 +181,7 @@ export function ReferencePicks({ resync, v3 }: { resync: unknown; v3?: boolean }
         <input type="hidden" name="picks" value={picks.join("\n")} />
         <span className="lbl mute">
           References <span>· up to {MAX_REFS}</span>
+          <Optional />
         </span>
         <div className="acts">
           <span ref={upw} className="upw">
