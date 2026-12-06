@@ -262,7 +262,7 @@ export function siteGraph() {
         name: "Julian Gigola",
         jobTitle: ["Photographer", "Creative Director"],
         description:
-          "Photographer and creative director based in the San Francisco Bay Area with 12+ years of experience in fashion editorials, brand campaigns, cover art, and music videos. Published in WIRED.",
+          "Photographer and creative director based in the San Francisco Bay Area with 12+ years of experience in fashion editorials, brand campaigns, cover art, and music videos. Published in Wired.",
         url: SITE,
         image: `${SITE}/about/julian.jpg`,
         email: EMAIL,
