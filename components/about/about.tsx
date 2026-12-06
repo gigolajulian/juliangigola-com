@@ -11,7 +11,7 @@ import { LogoBand } from "@/components/about/logo-band";
 /* Locked copy (DESIGN.md, Bio). No soft hyphens: words stay whole, and the place names carry
    no-break spaces so they never split. */
 const BIO =
-  "I photograph people, mostly for fashion, music and brands. For twelve years I have shot and directed editorials and campaigns, and helped labels and musicians shape how they’re seen. The look is dark: one hard light and real shadow. I also photograph what people want to keep: headshots, portraits, graduations and weddings in San Francisco, San Jose and across the Bay Area. Growing up Assyrian American, between cultures, taught me to watch from slightly outside the frame.";
+  "I’m a photographer and creative director based in the Bay Area. Since 2014 I’ve shot and directed fashion editorials, music campaigns and brand work, for clients including Wired. I’m Assyrian and came to the US from Iran, and living between cultures and seeing different parts of the world shaped how I look at people and how I photograph them. On most shoots I lead the creative direction, including casting and styling, and do my own edit. I also photograph portraits, headshots, graduations and weddings, and I’m available for commissions worldwide.";
 
 export function About() {
   return (
