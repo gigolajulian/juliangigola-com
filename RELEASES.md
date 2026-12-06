@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.517
+
+Search engines now see San Jose as the home base, the sitemap drops a duplicate weddings link, and the SJSU graduation page gets better alt text and service data.
+
 ## v3.0.516
 
 A new bio on the About page and a new About block on the home page.

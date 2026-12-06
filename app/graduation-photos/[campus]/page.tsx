@@ -54,6 +54,17 @@ export default async function CampusPage(props: PageProps<"/graduation-photos/[c
         data={{
           "@context": "https://schema.org",
           "@graph": [
+            /* As on the booking pages (`serviceGraph` in lib/og/seo.ts). */
+            {
+              "@type": "Service",
+              "@id": `${url}#service`,
+              name: c.title,
+              serviceType: "Graduation photography",
+              description: c.description,
+              url,
+              provider: { "@id": `${SITE}/#business` },
+              areaServed: { "@type": "City", name: c.city },
+            },
             {
               "@type": "FAQPage",
               "@id": `${url}#questions`,
