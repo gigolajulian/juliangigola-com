@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.516
+
+A new bio on the About page and a new About block on the home page.
+
 ## v3.0.515
 
 A visitor who sends an inquiry gets a short got-it email, and lists across the site use the Oxford comma.
