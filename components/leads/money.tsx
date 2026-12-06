@@ -14,7 +14,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
-import { Table } from "@astryxdesign/core/Table";
+import { Table, proportional } from "@astryxdesign/core/Table";
 import { centsLabel, dayLabel, deskCall } from "@/lib/leads/lead-desk";
 import { usd } from "@/lib/leads/invoice";
 import type { Ledger, LedgerRow, OwedRow } from "@/lib/leads/lead-crm";
@@ -99,9 +99,8 @@ function Overview({ l, payouts, fees }: { l: Ledger; payouts?: Payout[]; fees?: 
           <Table<OwedRow & Record<string, unknown>>
             data={l.owed as (OwedRow & Record<string, unknown>)[]}
             idKey="id"
-            textOverflow="truncate"
             columns={[
-              { key: "name", header: "Client", renderCell: (r) => r.name },
+              { key: "name", header: "Client", width: proportional(1.4, { minWidth: 120 }), renderCell: (r) => r.name },
               { key: "kind", header: "Session", renderCell: (r) => r.kind },
               { key: "when", header: "Shoot", renderCell: (r) => (r.when ? dayLabel(r.when) : "") },
               { key: "quote", header: "Quote", align: "end", renderCell: (r) => <Text type="code">{whole(r.quote)}</Text> },
@@ -119,6 +118,7 @@ function Overview({ l, payouts, fees }: { l: Ledger; payouts?: Payout[]; fees?: 
               {
                 key: "state",
                 header: "State",
+                width: proportional(2.2, { minWidth: 210 }),
                 renderCell: (r) => (
                   <Badge
                     label={r.state.label}
