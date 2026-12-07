@@ -96,7 +96,7 @@ describe("POST remind", () => {
     new Request(`https://juliangigola.com/api/proof${query}`, {
       method,
       body: body ? JSON.stringify(body) : undefined,
-      headers: { "x-admin-key": "k" },
+      headers: { "cf-access-jwt-assertion": "k" },
     });
   const seal = async () => (await sealer(LEADS_KEY))!;
   beforeEach(async () => {
@@ -105,7 +105,7 @@ describe("POST remind", () => {
     fail = false;
     ctx.env = {
       INBOX: kv,
-      INBOX_KEY: "k",
+      TEST_ACCESS: "k",
       LEADS_KEY,
       PROOFS: { delete: async () => {}, get: async () => null },
       CLIENT_EMAIL: {

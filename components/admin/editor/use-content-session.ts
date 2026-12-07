@@ -2,9 +2,7 @@ import * as React from "react";
 import type { SiteContent } from "@/lib/content";
 import { loadRepo, publishDraft, type Draft, type Status } from "@/lib/admin/publish";
 import { sameJson } from "@/lib/admin/admin-payload";
-import { TOKEN_STORE } from "@/lib/admin/admin-github";
 import { SERVER_TOKEN } from "@/lib/admin/github-repo";
-import { localGet, localRemove, localSet } from "@/lib/storage";
 import type { Baseline } from "@/components/admin/editor/draft";
 import type { PendingUpload } from "@/components/admin/use-sequence";
 
@@ -13,12 +11,9 @@ import type { PendingUpload } from "@/components/admin/use-sequence";
  * measured against. Reading the repo and publishing to it both go through
  * here; the editor keeps the draft and is handed what to adopt.
  *
- * The token is kept between visits in `localStorage` (`TOKEN_STORE`), on
- * this device only: it never reaches this site's server and is never sent
- * anywhere but api.github.com. Signed in through Cloudflare Access, there is
- * no token here at all: `SERVER_TOKEN` routes the calls through the Worker. Anyone with this browser profile can use it,
- * which is the trade for not having to paste it every time. "Forget token"
- * clears it. */
+ * Signed in through Cloudflare Access only: there is no token in the
+ * browser, `SERVER_TOKEN` routes every call through the Worker
+ * (`app/api/admin/github`), which holds GITHUB_TOKEN. */
 export function useContentSession({
   published,
   draft,
@@ -45,6 +40,8 @@ export function useContentSession({
   onPublished: (written: Draft) => void;
 }) {
   const [token, setToken] = React.useState("");
+  /** The pass-through said 401: no Access sign-in, so the editor shows the sign-in note. */
+  const [signedOut, setSignedOut] = React.useState(false);
   /** The blob SHA of the file being edited. Absent until connected. */
   const [sha, setSha] = React.useState<string | null>(null);
   const [status, setStatus] = React.useState<Status>({ kind: "idle" });
@@ -83,27 +80,14 @@ export function useContentSession({
    */
   const dirty = manifestMoved || !sameJson(draft, baseline.content);
 
-  // Reconnect on mount if a token is already stored, so the usual visit is a
-  // page that is simply ready.
-  //
-  // The effect body only reads the external system and hands off; every state
-  // update happens inside `load`, after the request comes back. Setting state
-  // here directly would be a cascading render on every mount, and the token
-  // field would flash a value that may already be expired.
-  React.useEffect(() => {
-    // No pasted token: try the Cloudflare Access sign-in, which publishes with the Worker's token.
-    void load(localGet(TOKEN_STORE) ?? SERVER_TOKEN);
-    // Once, on mount: `load` closes over nothing that changes what a stored
-    // token should do, and in the deps it would refetch on every keystroke.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   async function load(t: string) {
     // The Access try is silent: the paste box stays usable while it asks.
-    if (t !== SERVER_TOKEN) setStatus({ kind: "working", message: "Reading the current content…" });
     const r = await loadRepo(t, baseline.manifest);
-    // Not signed in through Access (or it is not set up yet): the paste box, with no error over it. Anything else (no GITHUB_TOKEN) says so.
-    if ("error" in r) return setStatus(t === SERVER_TOKEN && r.status === 401 ? { kind: "idle" } : { kind: "error", message: r.error });
+    // Not signed in through Access: the sign-in note, with no error over it. Anything else (no GITHUB_TOKEN) says so.
+    if ("error" in r) {
+      setSignedOut(r.status === 401);
+      return setStatus(r.status === 401 ? { kind: "idle" } : { kind: "error", message: r.error });
+    }
     setSha(r.sha);
     if (!dirty) {
       onRepo(r.content, r.repo);
@@ -115,9 +99,21 @@ export function useContentSession({
       setBaseline((b) => ({ ...b, content: r.content }));
     }
     setToken(t);
-    if (t !== SERVER_TOKEN) localSet(TOKEN_STORE, t);
     setStatus({ kind: "idle" });
   }
+
+  // Connect on mount through the Access sign-in, so the usual visit is a
+  // page that is simply ready.
+  //
+  // The effect body only reads the external system and hands off; every state
+  // update happens inside `load`, after the request comes back. Setting state
+  // here directly would be a cascading render on every mount.
+  React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- every update is after the await in load
+    void load(SERVER_TOKEN);
+    // Once, on mount: in the deps it would refetch on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Commits the draft through `publishDraft`, then takes what was written as the baseline. */
   async function publish() {
@@ -150,13 +146,5 @@ export function useContentSession({
     });
   }
 
-  /** Drops the stored token and the connection with it. */
-  const forget = () => {
-    localRemove(TOKEN_STORE);
-    setToken("");
-    setSha(null);
-    setStatus({ kind: "idle" });
-  };
-
-  return { token, setToken, sha, status, baseline, dirty, load, publish, forget };
+  return { token, sha, status, baseline, dirty, signedOut, publish };
 }

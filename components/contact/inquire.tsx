@@ -10,7 +10,7 @@ import { PageFoot } from "@/components/site/foot";
 import { CallDialog } from "@/components/booking/book";
 import { Duo } from "@/components/site/duo";
 import { Icon } from "@/components/site/icon";
-import { Failed, Field, FlowShell, Hidden, NEED_MSG, checkYou, first, SendButton, useEnquiry } from "@/components/enquiry/flow";
+import { Failed, Field, FlowShell, FoundMe, Hidden, NEED_MSG, checkYou, first, SendButton, useEnquiry } from "@/components/enquiry/flow";
 import { CALL_CARD, DOORS } from "@/lib/photos";
 
 /* JG V3 Inquire (/inquire and /inquire/form). Both forms post
@@ -180,6 +180,7 @@ function Note({ from = "" }: { from?: string }) {
           />,
         )}
         <ReferencePicks resync={state} v3 />
+        <FoundMe />
         <Failed state={state} />
         <div className="reach-send">
           <SendButton st={st} pending={pending} ts={ts}>
@@ -394,6 +395,7 @@ export function CommissionForm() {
         <Field label="Company or artist" ac="organization" {...f("org")} />
         <ReferencePicks resync={state} v3 />
         <Field label="What you have in mind" area req {...f("msg")} />
+        <FoundMe />
         <Failed state={state} />
       </>
     );

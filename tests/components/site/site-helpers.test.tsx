@@ -211,7 +211,7 @@ describe("cover-sound", () => {
     render(<CoverSound />);
     act(() => playSound(sc[0]));
     const frame = document.querySelector<HTMLIFrameElement>('iframe[title="SoundCloud player"]')!;
-    expect(frame.src).toContain(`https://w.soundcloud.com/player/?url=${encodeURIComponent((sc[1] as { soundcloud: string }).soundcloud)}`);
+    expect(frame.src).toContain(`https://w.soundcloud.com/player/?url=${encodeURIComponent((sc[1] as unknown as { soundcloud: string }).soundcloud)}`);
     expect(screen.getByRole("link", { name: "Listen on SoundCloud" })).toBeTruthy();
     frame.remove();
   });

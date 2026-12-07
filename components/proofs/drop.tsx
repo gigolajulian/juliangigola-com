@@ -42,10 +42,14 @@ type Bridge = {
 const bridge = (): Bridge | undefined =>
   typeof window === "undefined" ? undefined : (window as { leadsShell?: { proofs?: Bridge } }).leadsShell?.proofs;
 
+// The preload sets the bridge before any page script runs and never changes it: nothing to subscribe to.
+const noSubscribe = () => () => {};
+const noBridge = () => undefined;
+
 /** The bridge and its live state; both undefined outside the LEADS app. `landed` runs when a folder reaches the site. */
 export function useProofDrop(landed?: () => void) {
-  // Read once on the client: the preload sets it before any page script runs.
-  const [b] = React.useState<Bridge | undefined>(bridge);
+  // Undefined on the server and in the hydrating render, then the preload's bridge: no hydration mismatch.
+  const b = React.useSyncExternalStore(noSubscribe, bridge, noBridge);
   const [state, setState] = React.useState<DropState>();
   const was = React.useRef<Record<string, DropPhase>>({});
   const land = React.useRef(landed);

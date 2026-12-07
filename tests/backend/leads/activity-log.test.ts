@@ -4,7 +4,7 @@ import { sealer } from "@/lib/seal";
 import { applyLeadEvent, type Lead } from "@/lib/leads/leads";
 import { paidOn } from "@/lib/leads/invoice";
 import { newEvents, paidTotal, readLog, readMaster } from "@/lib/leads/activity-log";
-import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
+import { FakeKV, LEADS_KEY, TEST_ACCESS as KEY } from "../fakes";
 import { desk } from "../desk-routes";
 import { byCodeUnit } from "@/lib/utils";
 
@@ -17,7 +17,7 @@ vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudfl
 let kv: FakeKV;
 beforeEach(() => {
   kv = new FakeKV();
-  ctx.env = { INBOX: kv, INBOX_KEY: KEY, LEADS_KEY };
+  ctx.env = { INBOX: kv, TEST_ACCESS: KEY, LEADS_KEY };
 });
 const s = async () => (await sealer(LEADS_KEY))!;
 const env = () => ({ INBOX: kv as never, LEADS_KEY });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 vi.mock("@/lib/leads/enquiry-action", () => ({ submitEnquiry: vi.fn() }));
 vi.stubGlobal(
@@ -46,7 +46,7 @@ describe("Contact from a service page (ds, S2)", () => {
       expect(type()).toBe("session");
       expect(document.querySelector<HTMLInputElement>("input[name=detail]")!.value).toBe("Portraits");
       expect(document.querySelector(".ds-eye")!.textContent).toBe("Contact · from Portraits");
-      fireEvent.click(screen.getByRole("button", { name: "Other" }));
+      fireEvent.click(within(screen.getByRole("group", { name: "What it is about" })).getByRole("button", { name: "Other" }));
       expect(type()).toBe("other");
       expect(document.querySelector("input[name=detail]")).toBeNull();
     } finally {

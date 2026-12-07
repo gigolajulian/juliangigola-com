@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeKV, FakeStore, fakeLock, GOOGLE_OAUTH, INBOX_KEY, LEADS_KEY } from "../fakes";
+import { FakeKV, FakeStore, fakeLock, GOOGLE_OAUTH, TEST_ACCESS, LEADS_KEY } from "../fakes";
 import { forgetToken } from "@/lib/google";
 import { readLead } from "@/lib/leads/lead-store";
 import { sealer } from "@/lib/seal";
@@ -14,10 +14,11 @@ import { BookingLock } from "@/worker/booking-lock";
 
 const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
-// Julian's own Access sign-in stands in as the header "human"; the real check is tested in tests/lib/admin/access.test.ts.
+// Julian's own Access sign-in stands in as the token "human", by header or cookie; the real check is tested in tests/lib/admin/access.test.ts.
 vi.mock("@/lib/admin/access", async (real) => {
   const m = await real<typeof import("@/lib/admin/access")>();
-  return { ...m, verifyAccess: async (token?: string) => (token === "human" ? m.ADMIN_EMAIL : token === "qa" ? m.SERVICE : null) };
+  const verifyAccess = async (token?: string) => (token === "human" ? m.ADMIN_EMAIL : token === "qa" ? m.SERVICE : null);
+  return { ...m, verifyAccess, viaAccess: async (r: Request) => (await verifyAccess(m.accessToken(r))) === m.ADMIN_EMAIL && m.ownWrite(r) };
 });
 const { POST, GET, DELETE } = await import("@/app/api/leads/draft/route");
 const { GET: TRACK } = await import("@/app/api/leads/track/route");
@@ -63,7 +64,7 @@ beforeEach(() => {
   store = new FakeStore();
   kv = new FakeKV();
   ctx.env = {
-    INBOX_KEY,
+    TEST_ACCESS,
     INBOX: kv,
     LEADS_KEY,
     GCAL_OAUTH: GOOGLE_OAUTH,
@@ -118,7 +119,7 @@ beforeEach(() => {
   });
 });
 
-const admin = { "x-admin-key": INBOX_KEY };
+const admin = { "cf-access-jwt-assertion": "human" };
 const call = (handler: (r: Request) => Promise<Response>, method: string, q = "", body?: unknown) =>
   handler(new Request(`https://juliangigola.com/api/leads/draft${q}`, { method, headers: admin, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }));
 const MAIL = { to: "client@example.com", subject: "Your session", text: "Hi Ana,\n\nThe gallery: https://juliangigola.com/portfolio?x=1\n\nThanks," };
@@ -347,9 +348,11 @@ describe("phase 3: Send", () => {
     SEND(new Request("https://juliangigola.com/api/leads/send", { method: "POST", headers, body: JSON.stringify(body) }));
   const human = { "cf-access-jwt-assertion": "human" };
 
-  it("refuses the admin key every Claude session holds, and QA's service token: nothing sent", async () => {
+  it("refuses QA's service token, no sign-in, and his cookie on a post from another site: nothing sent", async () => {
     const d = await newDraft();
-    expect((await send(admin, { id: d.id, messageId: d.messageId })).status).toBe(403);
+    const cookie = { cookie: "CF_Authorization=human" };
+    expect((await send({ ...cookie, origin: "https://evil.example" }, { id: d.id, messageId: d.messageId })).status).toBe(403);
+    expect((await send(cookie, { id: d.id, messageId: d.messageId })).status).toBe(403);
     expect((await send({ "cf-access-jwt-assertion": "qa" }, { id: d.id, messageId: d.messageId })).status).toBe(403);
     expect((await send({}, { id: d.id, messageId: d.messageId })).status).toBe(403);
     expect(sends).toBe(0);

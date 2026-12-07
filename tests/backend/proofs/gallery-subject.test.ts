@@ -18,14 +18,14 @@ const req = (method: string, body?: unknown, query = "") =>
   new Request(`https://juliangigola.com/api/proof${query}`, {
     method,
     body: body ? JSON.stringify(body) : undefined,
-    headers: { "x-admin-key": "k" },
+    headers: { "cf-access-jwt-assertion": "k" },
   });
 beforeEach(async () => {
   kv = new FakeKV();
   sent = [];
   ctx.env = {
     INBOX: kv,
-    INBOX_KEY: "k",
+    TEST_ACCESS: "k",
     LEADS_KEY,
     PROOFS: { delete: async () => {}, get: async () => null },
     CLIENT_EMAIL: { send: async (m: { subject: string }) => void sent.push(m) },

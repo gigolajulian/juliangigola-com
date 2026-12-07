@@ -386,3 +386,29 @@ export const Hidden = ({ type, detail }: { type: string; detail?: string }) => (
     {detail ? <input type="hidden" name="detail" value={detail} /> : null}
   </>
 );
+
+/* How a visitor found me (Julian, 2026-12-06): leads kept landing as "Other". Posted as `source`, empty when skipped. */
+export const SOURCES = ["Instagram", "Google", "ChatGPT / AI", "A friend or referral", "Other"];
+/* What a chip shows when it differs from the value sent (lib/leads/source.ts FORM_SOURCES matches the value). */
+const SOURCE_LABEL: Record<string, string> = { "A friend or referral": "Referral" };
+export function FoundMe() {
+  const [v, setV] = React.useState("");
+  return (
+    <div className="fld found" role="group" aria-labelledby="found-me">
+      <span id="found-me" className="lbl mute">
+        How did you find me?
+      </span>
+      <input type="hidden" name="source" value={v} />
+      <div className="chips lbl">
+        {SOURCES.map((s, i) => (
+          <React.Fragment key={s}>
+            {i === 3 ? <span className="brk" aria-hidden="true" /> : null}
+            <button type="button" aria-pressed={v === s} onClick={() => setV(v === s ? "" : s)}>
+              {SOURCE_LABEL[s] ?? s}
+            </button>
+          </React.Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}
