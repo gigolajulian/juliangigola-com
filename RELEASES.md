@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.528
+
+Lightroom plugin revision 19: reserved slugs, pinned export reads, proof Custom Order, and its tests in CI.
+
 ## v3.0.527
 
 Proof galleries keep the Custom Order from Lightroom.
