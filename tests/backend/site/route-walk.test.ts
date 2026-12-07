@@ -1,7 +1,7 @@
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeKV, INBOX_KEY, LEADS_KEY } from "../fakes";
+import { FakeKV, TEST_ACCESS, LEADS_KEY } from "../fakes";
 
 /* Deny by default (BASELINE.md AUTHZ-3): every route under app/api answers 401 to a request with no key, unless it is
    listed below as public on purpose or opened by a link's own token. The list is read from disk, so a new route is
@@ -26,7 +26,7 @@ const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
 beforeEach(() => {
   // Every secret set, so a gate answers 401 for the missing key rather than 503 for a missing setup.
-  ctx.env = { INBOX: new FakeKV(), INBOX_KEY, LEADS_KEY, WORKER_KEY: "worker-key-for-tests", PROOF_KEY: "p", BOOKING_SECRET: "b" };
+  ctx.env = { INBOX: new FakeKV(), TEST_ACCESS, LEADS_KEY, WORKER_KEY: "worker-key-for-tests", PROOF_KEY: "p", BOOKING_SECRET: "b" };
   // Nothing past the gate may reach the network on a request without a key.
   vi.stubGlobal("fetch", () => Promise.reject(new Error("fetch before the gate")));
 });

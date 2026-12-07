@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
+import { FakeKV, LEADS_KEY, TEST_ACCESS as KEY } from "../fakes";
 import { sealer } from "@/lib/seal";
 import { deliveryDownload } from "@/lib/proofs/delivery-serve";
 import type { Proof } from "@/lib/proofs/proof-model";
@@ -41,7 +41,7 @@ beforeEach(async () => {
   const kv = new FakeKV();
   env = {
     INBOX: kv,
-    INBOX_KEY: KEY,
+    TEST_ACCESS: KEY,
     LEADS_KEY,
     // In-memory R2: `range` slices the body, `size` stays the whole object's, as R2 does.
     PROOFS: {

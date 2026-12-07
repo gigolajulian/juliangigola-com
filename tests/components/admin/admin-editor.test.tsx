@@ -39,11 +39,16 @@ const props = {
 };
 
 describe("AdminEditor", () => {
-  it("renders the sitemap, the tabs and the token box", () => {
+  it("renders the sitemap, the tabs and, once the pass-through refuses, the sign-in note, with no token box", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Not authorized." }, { status: 401 })));
     render(<AdminEditor {...props} />);
+    // Not before the answer: a signed-in visit never flashes it.
+    expect(screen.queryByRole("button", { name: "Sign in again" })).toBeNull();
     expect(screen.getByRole("complementary", { name: "Site map" })).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Editor sections" })).toBeTruthy();
-    expect(screen.getByLabelText("GitHub token")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Sign in again" })).toBeTruthy();
+    expect(screen.queryByLabelText("GitHub token")).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it("switches tabs", () => {
@@ -53,10 +58,12 @@ describe("AdminEditor", () => {
     expect(tab.getAttribute("aria-current")).toBe("true");
   });
 
-  it("reports a rejected token", async () => {
+  it("reads the repo through the site's pass-through, and says so when the Worker has no GitHub token", async () => {
+    const fetch = vi.fn(async () => Response.json({ message: "This build has no GITHUB_TOKEN." }, { status: 503 }));
+    vi.stubGlobal("fetch", fetch);
     render(<AdminEditor {...props} />);
-    fireEvent.change(screen.getByLabelText("GitHub token"), { target: { value: "github_pat_test" } });
-    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
-    expect(await screen.findByText(/GitHub rejected that token/)).toBeTruthy();
+    expect(await screen.findByText(/no GITHUB_TOKEN/)).toBeTruthy();
+    expect(fetch.mock.calls.some((c) => String((c as unknown[])[0]).includes("/api/admin/github/contents/"))).toBe(true);
+    vi.unstubAllGlobals();
   });
 });

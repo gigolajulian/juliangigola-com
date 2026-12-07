@@ -49,7 +49,7 @@ describe("rotating LEADS_KEY", () => {
     const names = [...kv.data.keys()].sort();
     const id = await (await sealer(OLD))!.id("maya@example.com");
 
-    ctx.env = { INBOX: kv, INBOX_KEY: "inbox-key-for-tests", LEADS_KEY: NEW, LEADS_KEY_OLD: OLD, LEADS_ID_KEY: OLD };
+    ctx.env = { INBOX: kv, TEST_ACCESS: "inbox-key-for-tests", LEADS_KEY: NEW, LEADS_KEY_OLD: OLD, LEADS_ID_KEY: OLD };
     const dry = await walk(true);
     expect(dry.at(-1).rotating).toBe(true);
     expect(dry.reduce((n, p) => n + p.resealed, 0)).toBeGreaterThan(0);
@@ -76,7 +76,7 @@ describe("rotating LEADS_KEY", () => {
     const old = (await sealer(OLD))!;
     for (let i = 0; i < RESEAL_PAGE + 5; i++) await kv.put(`proof:${String(i).padStart(3, "0")}`, await old.seal({ i }));
     await kv.put("contract:lost", await (await sealer(btoa("s".repeat(32))))!.seal({}));
-    ctx.env = { INBOX: kv, INBOX_KEY: "inbox-key-for-tests", LEADS_KEY: NEW, LEADS_KEY_OLD: OLD };
+    ctx.env = { INBOX: kv, TEST_ACCESS: "inbox-key-for-tests", LEADS_KEY: NEW, LEADS_KEY_OLD: OLD };
     const pages = await walk();
     expect(pages).toHaveLength(2);
     expect(pages.reduce((n, p) => n + p.resealed, 0)).toBe(RESEAL_PAGE + 5);
@@ -119,7 +119,7 @@ describe("rotating LEADS_KEY", () => {
   });
 
   it("sits behind the admin gate", async () => {
-    ctx.env = { INBOX: kv, INBOX_KEY: "inbox-key-for-tests", LEADS_KEY: NEW };
+    ctx.env = { INBOX: kv, TEST_ACCESS: "inbox-key-for-tests", LEADS_KEY: NEW };
     expect((await desk("POST", "/reseal", { key: null })).status).toBe(401);
   });
 });

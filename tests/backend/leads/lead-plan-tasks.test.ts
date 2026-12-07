@@ -3,7 +3,7 @@ import { sealer } from "@/lib/seal";
 import { readLead, writeLead } from "@/lib/leads/lead-store";
 import { dueTasks, applyLeadEvent, leadSummary, leadStoreKey, type Lead } from "@/lib/leads/leads";
 import { callSheet, cleanPlan, cleanTasks, merge } from "@/lib/leads/lead-crm";
-import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
+import { FakeKV, LEADS_KEY, TEST_ACCESS as KEY } from "../fakes";
 import { desk } from "../desk-routes";
 
 /* The shoot plan and tasks from CRMO (Julian 2026-11-20): kept in the full record, never the list summary;
@@ -20,7 +20,7 @@ const RIO = { name: "Rio", email: "rio@example.com", role: "Stylist" };
 let kv: FakeKV;
 beforeEach(() => {
   kv = new FakeKV();
-  ctx.env = { INBOX: kv, INBOX_KEY: KEY, LEADS_KEY };
+  ctx.env = { INBOX: kv, TEST_ACCESS: KEY, LEADS_KEY };
 });
 
 async function seed(extra: Partial<Lead> = {}) {

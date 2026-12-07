@@ -14,38 +14,13 @@
 
 import { isRecord } from "@/lib/json";
 import { HttpError } from "@/lib/http";
-import { localGet, localRemove, localSet } from "@/lib/storage";
-import { isGithubToken, REPO, repoAuth, repoBase } from "@/lib/admin/github-repo";
+import { localRemove } from "@/lib/storage";
+import { REPO, repoBase } from "@/lib/admin/github-repo";
 import { outbound } from "@/lib/net";
 
-/**
- * Where the editor keeps the GitHub token in the browser. Named here, not
- * in the editor, because the inbox reads it too — the token proves the
- * caller can push to this repository, which is the one thing that should
- * open the inbox. See `isAdmin` in `lib/admin/vouch.ts`.
- */
-export const TOKEN_STORE = "jg-admin-token";
-
-/** Where the admin key is kept between visits, beside the GitHub token. The old name stays, so keys already pasted still work. */
-export const KEY_STORE = "jg-inbox-key";
-
-/** Keeps a key pasted into a desk's sign-in: a GitHub token replaces the token and drops any admin key, anything else is the admin key. */
-export function saveAdminKey(k: string) {
-  if (isGithubToken(k)) {
-    localSet(TOKEN_STORE, k);
-    localRemove(KEY_STORE);
-  } else localSet(KEY_STORE, k);
-}
-
-/**
- * What to send: the admin key if one was pasted, else the GitHub token the
- * editor signed in with. The API takes either: see `isAdmin` in `lib/admin/vouch.ts`.
- */
-export const credentials = (key: string): Record<string, string> => {
-  if (key) return { "x-admin-key": key };
-  const token = localGet(TOKEN_STORE);
-  return token ? { authorization: `Bearer ${token}` } : {};
-};
+/** Where /admin used to keep a pasted GitHub token and admin key. Cloudflare Access replaced both, so old copies are cleared. */
+export const OLD_KEY_STORES = ["jg-admin-token", "jg-inbox-key"];
+export const forgetPastedKeys = () => OLD_KEY_STORES.forEach((k) => localRemove(k));
 
 export type CommitFile = {
   /** Repo-relative, e.g. `public/work/new-thing/01.jpg`. */
@@ -66,8 +41,8 @@ export type CommitFile = {
 
 /** Lists file paths under a directory at the branch head. Empty if absent. */
 export async function listDirectory(token: string, path: string): Promise<string[]> {
-  const res = await outbound(`${repoBase(token)}/contents/${path}?ref=${REPO.branch}`, {
-    headers: headers(token),
+  const res = await outbound(`${repoBase()}/contents/${path}?ref=${REPO.branch}`, {
+    headers: headers(),
     cache: "no-store",
   });
   if (res.status === 404) return [];
@@ -82,8 +57,7 @@ export async function failureMessage(res: Response): Promise<string> {
   return isRecord(e) && typeof e.message === "string" ? e.message : "unknown error";
 }
 
-const headers = (token: string) => ({
-  ...repoAuth(token),
+const headers = () => ({
   Accept: "application/vnd.github+json",
   "X-GitHub-Api-Version": "2022-11-28",
 });
@@ -96,9 +70,9 @@ const headers = (token: string) => ({
  * again from the new head.
  */
 async function gh<T>(token: string, path: string, init?: { method?: string; body?: unknown }): Promise<T> {
-  const res = await outbound(`${repoBase(token)}${path}`, {
+  const res = await outbound(`${repoBase()}${path}`, {
     method: init?.method ?? "GET",
-    headers: { ...headers(token), "Content-Type": "application/json" },
+    headers: { ...headers(), "Content-Type": "application/json" },
     body: init?.body ? JSON.stringify(init.body) : undefined,
     cache: "no-store",
   });
@@ -194,8 +168,8 @@ export async function commitFiles({
 
 /** Reads a text file at the branch head. `null` when it does not exist yet. */
 export async function readFile(token: string, path: string): Promise<string | null> {
-  const res = await outbound(`${repoBase(token)}/contents/${path}?ref=${REPO.branch}`, {
-    headers: headers(token),
+  const res = await outbound(`${repoBase()}/contents/${path}?ref=${REPO.branch}`, {
+    headers: headers(),
     cache: "no-store",
   });
   if (res.status === 404) return null;

@@ -166,7 +166,7 @@ export function TodayDesk({
       .then(setMoney)
       .catch(() => setMoney("Not connected"));
   }, []);
-  // Traffic answers to the admin key or the GitHub token, like the other admin routes.
+  // Traffic is behind the /admin sign-in, like the other admin routes.
   const [traffic, setTraffic] = React.useState<Spark | string | null>(null);
   React.useEffect(() => {
     adminCall<Spark>("/api/traffic")

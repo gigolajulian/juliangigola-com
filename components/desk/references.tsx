@@ -10,11 +10,10 @@ import type { Enquiry } from "@/lib/leads/enquiry";
    own frames they picked, which are public. Each opens full size in a
    new tab. Only what actually loads is shown: a broken tile, or a
    heading over none, says nothing. */
-export function References({ msgKey, enquiry, auth }: { msgKey: string; enquiry: Enquiry; auth: Record<string, string> }) {
+export function References({ msgKey, enquiry }: { msgKey: string; enquiry: Enquiry }) {
   const [urls, setUrls] = React.useState<(string | null)[]>([]);
   const [broken, setBroken] = React.useState<string[]>([]);
   const count = enquiry.files?.length ?? 0;
-  const header = JSON.stringify(auth);
 
   React.useEffect(() => {
     let live = true;
@@ -25,7 +24,6 @@ export function References({ msgKey, enquiry, auth }: { msgKey: string; enquiry:
         const blob = await adminBlob(
           `/api/inbox?key=${encodeURIComponent(`ref:${msgKey}:${n}`)}`,
           "Reference failed",
-          JSON.parse(header),
         ).catch((e: unknown) => {
           if (e instanceof TypeError) throw e;
           return null;
@@ -44,7 +42,7 @@ export function References({ msgKey, enquiry, auth }: { msgKey: string; enquiry:
       live = false;
       made.forEach((u) => URL.revokeObjectURL(u));
     };
-  }, [msgKey, count, header]);
+  }, [msgKey, count]);
 
   const tile = "block size-28 overflow-hidden rounded-[6px] border border-border hoverable:hover:border-foreground/40";
   const uploads = (enquiry.files ?? [])

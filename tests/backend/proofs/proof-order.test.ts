@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
+import { FakeKV, LEADS_KEY, TEST_ACCESS as KEY } from "../fakes";
 import { sealer } from "@/lib/seal";
 import type { Proof } from "@/lib/proofs/proof-model";
 import { readProof, writeProof } from "@/lib/proofs/proof-store";
@@ -15,7 +15,7 @@ const read = async () => (await readProof(kv as never, (await sealer(LEADS_KEY))
 const put = async (more: Partial<Proof>) => writeProof(kv as never, (await sealer(LEADS_KEY))!, { ...(await read()), ...more });
 beforeEach(async () => {
   kv = new FakeKV();
-  ctx.env = { INBOX: kv, INBOX_KEY: KEY, LEADS_KEY, PROOFS: { delete: vi.fn(async () => {}) } };
+  ctx.env = { INBOX: kv, TEST_ACCESS: KEY, LEADS_KEY, PROOFS: { delete: vi.fn(async () => {}) } };
   const p = {
     token: TOKEN,
     name: "Test",
@@ -30,7 +30,7 @@ const patch = async (body: Record<string, unknown>) =>
   (await PATCH(
     new Request("https://juliangigola.com/api/proof/gallery", {
       method: "PATCH",
-      headers: { "x-admin-key": KEY, "content-type": "application/json" },
+      headers: { "cf-access-jwt-assertion": KEY, "content-type": "application/json" },
       body: JSON.stringify({ token: TOKEN, ...body }),
     }),
   ))!;
@@ -56,7 +56,7 @@ describe("the desk's order", () => {
   it("removing frames drops them from the order and resets a removed cover", async () => {
     await patch({ order: ["c", "b", "a"] });
     const r = await DELETE(
-      new Request(`https://juliangigola.com/api/proof?token=${TOKEN}&ids=b`, { method: "DELETE", headers: { "x-admin-key": KEY } }),
+      new Request(`https://juliangigola.com/api/proof?token=${TOKEN}&ids=b`, { method: "DELETE", headers: { "cf-access-jwt-assertion": KEY } }),
     );
     expect(r!.status).toBe(200);
     const p = await read();

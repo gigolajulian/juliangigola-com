@@ -6,7 +6,7 @@ import { POST as DESK } from "@/app/api/booking/[id]/desk/route";
 import { bookingToken } from "@/lib/booking/manage-link";
 import { forgetToken } from "@/lib/google";
 import { BookingLock } from "@/worker/booking-lock";
-import { FakeEmail, FakeKV, FakeStore, fakeLock, LEADS_KEY, INBOX_KEY as KEY, GOOGLE_OAUTH as OAUTH } from "../fakes";
+import { FakeEmail, FakeKV, FakeStore, fakeLock, LEADS_KEY, TEST_ACCESS as KEY, GOOGLE_OAUTH as OAUTH } from "../fakes";
 import { refusesTargets } from "../fakes";
 
 /* /api/booking/[id]: the mail's signed token opens one booking; a cancel
@@ -57,7 +57,7 @@ beforeEach(async () => {
     LEADS_KEY,
     CLIENT_EMAIL: client,
     EMAIL: mail,
-    INBOX_KEY: KEY,
+    TEST_ACCESS: KEY,
     PUBLIC_WRITE_LIMIT: { limit: async () => ({ success: allowed }) },
   };
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
@@ -81,7 +81,7 @@ const desk = (body: unknown, key?: string) =>
     new Request(`https://juliangigola.com/api/booking/${ID}/desk`, {
       method: "POST",
       body: typeof body === "string" ? body : JSON.stringify(body),
-      headers: key ? { "x-admin-key": key } : {},
+      headers: key ? { "cf-access-jwt-assertion": key } : {},
     }),
     { params: Promise.resolve({ id: ID }) },
   );
@@ -139,7 +139,7 @@ describe("POST /api/booking/[id]", () => {
           new Request(`https://juliangigola.com/api/booking/${ID}`, {
             method: "POST",
             body: JSON.stringify({ action: "cancel-mine" }),
-            headers: { "x-admin-key": KEY },
+            headers: { "cf-access-jwt-assertion": KEY },
           }),
           { params: Promise.resolve({ id: ID }) },
         )

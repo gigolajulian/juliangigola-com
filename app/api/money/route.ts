@@ -59,7 +59,7 @@ type StripePayout = { id: string; amount: number; arrival_date: number; status: 
 
 export async function GET(request: Request) {
   const { env } = await getCloudflareContext({ async: true });
-  const denied = await refuseAdmin(request, env.INBOX_KEY, env);
+  const denied = await refuseAdmin(request, env);
   if (denied) return denied;
   const key = env.STRIPE_SECRET_KEY;
   if (!key) return json({ error: STRIPE_UNSET }, 503);

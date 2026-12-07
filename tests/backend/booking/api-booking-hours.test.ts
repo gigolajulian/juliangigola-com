@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, PUT } from "@/app/api/booking/hours/route";
 import { BookingLock } from "@/worker/booking-lock";
-import { FakeStore, fakeLock, githubToken, reply, INBOX_KEY as KEY, GOOGLE_OAUTH as OAUTH } from "../fakes";
+import { FakeStore, fakeLock, githubToken, reply, TEST_ACCESS as KEY, GOOGLE_OAUTH as OAUTH } from "../fakes";
 
 /* /api/booking/hours: the inbox key or a GitHub token that can push opens
    it; a malformed week is refused; a good one is read back. */
@@ -9,7 +9,7 @@ import { FakeStore, fakeLock, githubToken, reply, INBOX_KEY as KEY, GOOGLE_OAUTH
 const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
 
-const req = (method: string, body?: unknown, headers: Record<string, string> = { "x-admin-key": KEY }) =>
+const req = (method: string, body?: unknown, headers: Record<string, string> = { "cf-access-jwt-assertion": KEY }) =>
   new Request("https://juliangigola.com/api/booking/hours", {
     method,
     headers,
@@ -19,14 +19,14 @@ const req = (method: string, body?: unknown, headers: Record<string, string> = {
 let storage: FakeStore;
 beforeEach(() => {
   storage = new FakeStore();
-  ctx.env = { GCAL_OAUTH: OAUTH, INBOX_KEY: KEY, BOOKING_LOCK: fakeLock(new BookingLock({ storage }, { GCAL_OAUTH: OAUTH })) };
+  ctx.env = { GCAL_OAUTH: OAUTH, TEST_ACCESS: KEY, BOOKING_LOCK: fakeLock(new BookingLock({ storage }, { GCAL_OAUTH: OAUTH })) };
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("/api/booking/hours", () => {
   it("refuses no credential, a wrong key, and a token that cannot push", async () => {
     expect((await GET(req("GET", undefined, {}))).status).toBe(401);
-    expect((await GET(req("GET", undefined, { "x-admin-key": "wrong" }))).status).toBe(401);
+    expect((await GET(req("GET", undefined, { "cf-access-jwt-assertion": "wrong" }))).status).toBe(401);
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => reply({ permissions: { push: false } })),

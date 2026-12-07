@@ -124,7 +124,7 @@ export const fakeLock = (lock: { fetch(r: Request): Promise<Response> }) => ({
 });
 
 /** The inbox key the backend tests sign in with. */
-export const INBOX_KEY = "inbox-key-for-tests";
+export const TEST_ACCESS = "inbox-key-for-tests";
 /** A Google OAuth secret in the shape `GCAL_OAUTH` holds. */
 export const GOOGLE_OAUTH = JSON.stringify({ client_id: "a", client_secret: "b", refresh_token: "c" });
 

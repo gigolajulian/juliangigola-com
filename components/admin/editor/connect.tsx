@@ -1,75 +1,24 @@
 import * as React from "react";
 import { Orb } from "@/components/effects/orb";
 import type { Status } from "@/lib/admin/publish";
-import { inputClass } from "@/components/admin/editor/fields";
 import { REPO } from "@/lib/admin/github-repo";
 import { cn } from "@/lib/utils";
 
-/* The token box and the status line under the editor (`editor.tsx`). */
+/* The sign-in note and the status line under the editor (`editor.tsx`). */
 
-export function Connect({
-  token,
-  setToken,
-  onConnect,
-  status,
-}: {
-  token: string;
-  setToken: (v: string) => void;
-  onConnect: () => void;
-  status: Status;
-}) {
+/** Shown when the repo could not be read: publishing needs the Cloudflare Access sign-in, which a reload asks for. */
+export function Connect({ status }: { status: Status }) {
   return (
-    <div className="mt-12 max-w-prose">
-      <ol className="flex flex-col gap-4 text-sm leading-relaxed text-muted-foreground">
-        <li>
-          <span className="text-foreground">1.</span> Open{" "}
-          <a
-            href="https://github.com/settings/personal-access-tokens/new"
-            target="_blank"
-            rel="noreferrer"
-            className="text-foreground underline underline-offset-4"
-          >
-            GitHub&rsquo;s fine-grained token page
-          </a>
-          .
-        </li>
-        <li>
-          <span className="text-foreground">2.</span> Repository access: <em>Only select repositories</em> &rarr;{" "}
-          <code>juliangigola-com</code>. Permissions: <em>Contents</em> &rarr; <em>Read and write</em>. Nothing else. That is the only thing
-          this page does.
-        </li>
-        <li>
-          <span className="text-foreground">3.</span> Give it an expiry you are happy with, then paste it below. It is kept in this browser
-          only, and sent only to GitHub.
-        </li>
-      </ol>
-
-      <form
-        className="mt-8 flex flex-col gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onConnect();
-        }}
+    <div className="mt-12 flex max-w-prose flex-col gap-4">
+      <p className="text-sm leading-relaxed text-muted-foreground">Publishing needs the /admin sign-in. Reload this page to sign in again.</p>
+      <button
+        type="button"
+        onClick={() => location.reload()}
+        className="label self-start border border-foreground bg-foreground px-6 py-4 text-background press hoverable:hover:opacity-90 active:scale-[0.98]"
       >
-        <input
-          type="password"
-          value={token}
-          onChange={(e) => setToken(e.target.value)}
-          placeholder="github_pat_…"
-          autoComplete="off"
-          spellCheck={false}
-          aria-label="GitHub token"
-          className={cn(inputClass, "font-mono")}
-        />
-        <button
-          type="submit"
-          disabled={!token.trim() || status.kind === "working"}
-          className="label self-start border border-foreground bg-foreground px-6 py-4 text-background press hoverable:hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
-        >
-          {status.kind === "working" ? "Connecting…" : "Connect"}
-        </button>
-        <PublishStatus status={status} />
-      </form>
+        Sign in again
+      </button>
+      <PublishStatus status={status} />
     </div>
   );
 }

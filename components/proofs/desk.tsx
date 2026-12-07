@@ -45,7 +45,7 @@ import { DAY_MS } from "@/lib/time-zone";
 import { qflag } from "@/lib/flags/query";
 
 const CLASSIC = "/admin";
-// The desk's own small copy (`/api/proof/img`, behind the admin key): it shows while the client's link is closed,
+// The desk's own small copy (`/api/proof/img`, behind the /admin sign-in): it shows while the client's link is closed,
 // offline or locked. Once delivered the proof copies are gone: the finals' small copies stand in.
 const frame = (p: ProofRow, id: string) => `/api/proof/img?token=${p.token}&id=${encodeURIComponent(id)}${p.deliveredAt ? "&final=1" : ""}`;
 function DeskThumb({ url, label }: { url?: string; label: string }) {
@@ -54,7 +54,7 @@ function DeskThumb({ url, label }: { url?: string; label: string }) {
 function DeskImg({ url }: { url: string }) {
   const src = useDeskSrc(url);
   return src ? (
-    // eslint-disable-next-line @next/next/no-img-element -- private proof frames, fetched with the admin key
+    // eslint-disable-next-line @next/next/no-img-element -- private proof frames, fetched behind the /admin sign-in
     <img src={src} alt="" style={{ aspectRatio: "3 / 4", width: "100%", objectFit: "cover", borderRadius: 4 }} />
   ) : (
     <div style={{ aspectRatio: "3 / 4", borderRadius: 4, background: "var(--color-background-muted, #222)" }} />
@@ -135,12 +135,7 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
 
   if (error === LOCKED)
     return (
-      <LockedGate
-        retry={() => {
-          setError(null);
-          load();
-        }}
-      />
+      <LockedGate desk="Proofs" />
     );
 
   const every = list ?? [];

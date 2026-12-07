@@ -7,8 +7,7 @@ import { bodyOf, json, upstreamError } from "@/lib/http";
 /* ── Julian's open hours, from the lead desk (Hours) ──────────────
  * GET the week and the dates that differ; PUT the whole thing back. Kept
  * in the booking lock, which every booking rechecks against. Opens with
- * the /admin gate: the admin key or a GitHub token
- * that can push to the repository.
+ * the /admin gate: the Cloudflare Access sign-in.
  * ─────────────────────────────────────────────────────────────── */
 
 export const dynamic = "force-dynamic";
@@ -24,14 +23,14 @@ async function held(ask: () => Promise<{ hours: Hours }>) {
 
 export async function GET(request: Request) {
   const { env } = await getCloudflareContext({ async: true });
-  const denied = await refuseAdmin(request, env.INBOX_KEY, env);
+  const denied = await refuseAdmin(request, env);
   if (denied) return denied;
   return held(() => lockOp(env, "hours", null));
 }
 
 export async function PUT(request: Request) {
   const { env } = await getCloudflareContext({ async: true });
-  const denied = await refuseAdmin(request, env.INBOX_KEY, env);
+  const denied = await refuseAdmin(request, env);
   if (denied) return denied;
   const hours = cleanHours(await bodyOf(request), todayPT());
   if (!hours) return json({ error: "Those hours do not read right." }, 400);
