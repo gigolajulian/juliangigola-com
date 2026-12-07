@@ -2254,27 +2254,6 @@ export const PROJECTS: Project[] = [
         color: "#D95940",
         alt: "​IN THE HOODIE ON YOUR SLEEVE - ERICALISA",
       },
-      {
-        src: "/work/coverart/23.jpg",
-        width: 999,
-        height: 999,
-        color: "#142228",
-        alt: "​Wasted Years Remix - Parsia",
-      },
-      {
-        src: "/work/coverart/24.jpg",
-        width: 1600,
-        height: 1600,
-        color: "#0C260C",
-        alt: "​NEW HOME - RECHI",
-      },
-      {
-        src: "/work/coverart/25.jpg",
-        width: 1600,
-        height: 1600,
-        color: "#060606",
-        alt: "HADAF - IMANEMUN X POOYAN ARDALAN",
-      },
     ],
   },
   {

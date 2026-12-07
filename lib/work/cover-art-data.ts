@@ -265,22 +265,6 @@ export const COVER_RELEASES: CoverRelease[] = [
     ],
   },
   {
-    slug: "new-home",
-    title: "New Home",
-    artist: "Rechi",
-    frames: [
-      {
-        src: "/covers/new-home.jpg",
-        thumb: "/covers/new-home-800.jpg",
-        width: 2000,
-        height: 2000,
-        color: "#4B5457",
-        alt: "Cover art for “New Home” by Rechi",
-        side: null,
-      },
-    ],
-  },
-  {
     slug: "your-way",
     title: "Your Way",
     artist: "The Szns ft. Swavie",
@@ -313,22 +297,6 @@ export const COVER_RELEASES: CoverRelease[] = [
     ],
   },
   {
-    slug: "wasted-years-parsia-remix",
-    title: "Wasted Years (Parsia Remix)",
-    artist: "London Grammar",
-    frames: [
-      {
-        src: "/covers/wasted-years-parsia-remix.jpg",
-        thumb: "/covers/wasted-years-parsia-remix-800.jpg",
-        width: 1000,
-        height: 1000,
-        color: "#192428",
-        alt: "Cover art for “Wasted Years (Parsia Remix)” by London Grammar",
-        side: null,
-      },
-    ],
-  },
-  {
     slug: "beamin",
     title: "Beamin",
     artist: "Karson",
@@ -340,22 +308,6 @@ export const COVER_RELEASES: CoverRelease[] = [
         height: 1000,
         color: "#858778",
         alt: "Cover art for “Beamin” by Karson",
-        side: null,
-      },
-    ],
-  },
-  {
-    slug: "hadaf",
-    title: "Hadaf",
-    artist: "Imanemun × Pooyan Ardalan",
-    frames: [
-      {
-        src: "/covers/hadaf.jpg",
-        thumb: "/covers/hadaf-800.jpg",
-        width: 2400,
-        height: 2400,
-        color: "#080A0A",
-        alt: "Cover art for “Hadaf” by Imanemun × Pooyan Ardalan",
         side: null,
       },
     ],
