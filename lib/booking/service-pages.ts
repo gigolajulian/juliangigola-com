@@ -992,7 +992,7 @@ export const GUIDE_PAGES: GuidePage[] = [
       "Photographer in San Jose with a studio in the city: portraits, headshots, editorial and brand work, and travel to San Francisco, Oakland, and Santa Cruz.",
     h1: "Photographer in San Jose",
     kicker: "",
-    lead: "I’m Julian Gigola, a photographer with a studio in San Jose. Most of my sessions start there: portraits, headshots, graduation photos, and model digitals. I also shoot weddings, fashion editorials, brand campaigns, and music work. I cover the South Bay and Silicon Valley, including SJSU and Santa Clara University. When a shoot needs a location farther out, I travel to San Francisco, Oakland, and Santa Cruz for a travel fee.",
+    lead: "I’m Julian Gigola, and my studio is in San Jose, so most of my sessions start here: portraits, headshots, graduation photos, and model digitals. I also shoot weddings, fashion editorials, brand campaigns, and music work across the South Bay, including SJSU and Santa Clara University. When a shoot needs a location farther out, I travel to San Francisco, Oakland, and Santa Cruz.",
     rate: formatPrice(lowest),
     price: lowest,
     service: "Photography in San Jose",
