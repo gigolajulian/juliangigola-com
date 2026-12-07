@@ -301,7 +301,8 @@ const ACTIONS: Record<string, (g: Gated, p: Proof, b: Record<string, unknown>, r
   /** Close now: the clock ends here. Extend opens it again. */
   async close(g, p) {
     if (!p.sentAt && !p.deliveredAt) return json({ error: "A draft has no clock: Close draft removes it." }, 409);
-    const next: Proof = { ...p, closesAt: new Date().toISOString() };
+    const now = new Date().toISOString();
+    const next: Proof = { ...p, closesAt: now, closedByHand: now };
     await writeProof(g.kv, g.s, next);
     return json({ proof: forDesk(next) });
   },
@@ -344,7 +345,7 @@ const ACTIONS: Record<string, (g: Gated, p: Proof, b: Record<string, unknown>, r
   async extend(g, p, b) {
     const days = Math.min(90, Math.max(1, Math.round(Number(b.days) || 7)));
     const from = Math.max(Date.now(), p.closesAt ? Date.parse(p.closesAt) : Date.now());
-    const next: Proof = { ...p, closesAt: closesAt(days, from) };
+    const next: Proof = { ...p, closesAt: closesAt(days, from), closedByHand: undefined };
     await writeProof(g.kv, g.s, next);
     return json({ proof: forDesk(next) });
   },

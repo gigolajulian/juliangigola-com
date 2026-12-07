@@ -82,6 +82,8 @@ export type Proof = {
   sentAt?: string;
   /** Close time, ISO. Unset until sent. */
   closesAt?: string;
+  /** When Julian closed it by hand on the desk: unsent finals shut too, until Extend (Julian, 2026-12-07). */
+  closedByHand?: string;
   frames: ProofFrame[];
   /** Selected frame ids, in the order they were picked. */
   selects: string[];
