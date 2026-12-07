@@ -23,6 +23,10 @@
 import { SESSION_TYPES, formatPrice } from "@/lib/booking/catalog";
 import { pageForSession } from "@/lib/booking/service-pages";
 
+/** The session prices as one range ("$300–$650"), from the catalog, for the business's priceRange. */
+const PRICED = SESSION_TYPES.flatMap((s) => (s.from === null ? [] : [s.from]));
+const PRICE_RANGE = `$${Math.min(...PRICED)}–$${Math.max(...PRICED)}`;
+
 export const SITE = "https://juliangigola.com";
 export const EMAIL = "hello@juliangigola.com";
 
@@ -262,7 +266,7 @@ export function siteGraph() {
         name: "Julian Gigola",
         jobTitle: ["Photographer", "Creative Director"],
         description:
-          "Photographer and creative director based in the San Francisco Bay Area with 12+ years of experience in fashion editorials, brand campaigns, cover art, and music videos. Published in Wired.",
+          "I’m Julian Gigola, a photographer and creative director with a studio in San Jose. I have 12+ years of experience in fashion editorials, brand campaigns, cover art, and music videos, and my work has been published in Wired.",
         url: SITE,
         image: `${SITE}/about/julian.jpg`,
         email: EMAIL,
@@ -298,6 +302,7 @@ export function siteGraph() {
           "Photography and creative direction across the San Francisco Bay Area (San Francisco, Oakland, San Jose, Santa Cruz): fashion editorials, brand campaigns, musician press photos, cover art, and music videos, plus headshot, portrait, graduation, model digital, and wedding sessions.",
         url: SITE,
         email: EMAIL,
+        priceRange: PRICE_RANGE,
         image: `${SITE}/og.jpg`,
         logo: `${SITE}/icon.svg`,
         founder: { "@id": person },

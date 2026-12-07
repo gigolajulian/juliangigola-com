@@ -111,7 +111,7 @@ export const metadata: Metadata = {
     template: "%s | Julian Gigola",
   },
   description:
-    "Photographer and creative director based in the San Francisco Bay Area. Fashion editorials, brand campaigns, cover art, and music videos. Available worldwide.",
+    "I’m Julian Gigola, a photographer and creative director with a studio in San Jose, in the San Francisco Bay Area. I shoot fashion editorials, brand campaigns, cover art, and music videos, and I travel worldwide.",
   openGraph: {
     type: "website",
     siteName: "Julian Gigola",

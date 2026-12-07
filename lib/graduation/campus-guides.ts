@@ -88,7 +88,7 @@ export const CAMPUS_GUIDES: CampusGuide[] = [
         a:
           grad.from === null
             ? "I quote it when you get in touch, and there’s no travel fee for SJSU."
-            : `It’s $${grad.from.toLocaleString("en-US")} for 90 minutes on campus. That covers two outfit changes, an edited gallery, and a print release, and there’s no travel fee for SJSU.`,
+            : `Graduation photos at SJSU with me start at $${grad.from.toLocaleString("en-US")} for 90 minutes on campus. That covers two outfit changes, an edited gallery, and a print release. There’s no travel fee for SJSU.`,
       },
       {
         q: "When should I book my SJSU grad photos?",
