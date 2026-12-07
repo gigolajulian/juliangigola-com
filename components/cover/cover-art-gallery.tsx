@@ -29,7 +29,7 @@ export function coverLabel(title: string, artist: string, frames: CoverRelease["
 
 export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
   const list = React.useRef<HTMLUListElement>(null);
-  /* The song on the cover (`snd`, components/cover/cover-sound.tsx): the pointer held on one for 4.3 seconds plays
+  /* The song on the cover (`snd`, components/cover/cover-sound.tsx): the pointer held on one for 1 second plays
      it, so crossing or browsing the grid fires nothing, and the viewer's Preview button does (Julian). */
   const snd = useV4pages("snd");
   const playing = useSound();
@@ -55,7 +55,7 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
             // Browsers block sound before a first click or key: do not even ask for the file until then.
             if (ac.signal.aborted || navigator.userActivation?.hasBeenActive === false) return;
             playSound(slug);
-          }, 4300);
+          }, 1000);
         },
         { signal: ac.signal },
       );
