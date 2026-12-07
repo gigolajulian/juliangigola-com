@@ -293,8 +293,9 @@ function useLookTracking({
 /** `notice`: Stripe could not answer on the way back from Checkout; it opens on the review step with the message. */
 export function ProofGallery({ token, initial, notice }: { token: string; initial: PublicProof; notice?: string }) {
   const { included, price, balance } = initial;
-  const frames = React.useMemo(() => shotOrder(initial.frames), [initial.frames]);
-  const starts = React.useMemo(() => lookStarts(frames), [frames]);
+  // The server sends frames in the client's order (`clientOrder`); a page cached from before it re-sorts the same way.
+  const frames = React.useMemo(() => (initial.ordered ? initial.frames : shotOrder(initial.frames)), [initial.frames, initial.ordered]);
+  const starts = React.useMemo(() => (initial.ordered ? [] : lookStarts(frames)), [frames, initial.ordered]);
   const [email, setEmail] = React.useState<string | null>(null);
   const [ready, setReady] = React.useState(initial.submitted);
   const [view, setView] = React.useState<"all" | "selects">("all");

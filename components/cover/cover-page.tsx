@@ -36,8 +36,8 @@ export function CoverPage({ releases, onwards }: { releases: CoverRelease[]; onw
                 Inquire
               </Link>
               {onwards ? (
-                <Link className="btn" href={onwards.href}>
-                  {onwards.name}
+                <Link className="btn" href={onwards.href} aria-label={`Up next: ${onwards.name}`}>
+                  Up next
                 </Link>
               ) : null}
             </div>

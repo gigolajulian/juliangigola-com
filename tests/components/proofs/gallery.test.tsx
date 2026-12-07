@@ -10,6 +10,7 @@ const proof = (over: Partial<PublicProof> = {}): PublicProof => ({
   ],
   selects: [],
   subhead: null,
+  ordered: false,
   labels: false,
   included: 10,
   price: 25,
