@@ -24,10 +24,22 @@ function M.fields(cs, isNew)
   return out
 end
 
+--- A collection's type, "proof" or "delivery" (Julian 2026-12-07: one Client service, pick the type).
+--  Everything in the old Client Delivery service is a delivery. Otherwise cs.kind decides; a collection
+--  with none is a proof gallery (every gallery made before the type existed), unless it sits in a set:
+--  only deliveries come in sets, one collection per model.
+function M.kind(cs, oldDeliveryService, inSet)
+  if oldDeliveryService then return "delivery" end
+  local k = cs and cs.kind
+  if k == "proof" or k == "delivery" then return k end
+  return inSet and "delivery" or "proof"
+end
+
 --- Fill the settings dialog. The watermark box starts ticked only on a new gallery.
-function M.fill(cs, isNew)
+function M.fill(cs, isNew, inSet)
   for k, v in pairs(M.DEFAULTS) do if cs[k] == nil then cs[k] = v end end
   if cs.watermark == nil and isNew then cs.watermark = true end
+  cs.kind = M.kind(cs, false, inSet)
 end
 
 return M

@@ -1,19 +1,25 @@
 --[[
-  Publish Services > Client Delivery.
+  Deliveries: the finished photos.
 
-  The finished photos. Each published collection is the delivery side of a
-  client gallery: its remote id is the proof gallery's token, so the finals
-  land in the same gallery the client picked from, and the link preview
-  keeps its cover (finals use the same frame ids as proofs). Publish uploads
-  full-size JPEGs at quality 100, sRGB, no watermark, copyright embedded,
-  location and faces stripped. Nothing is mailed from here: "Send finals"
-  in /admin mails the client /delivery/<id>, open 60 days.
+  Since 2026-12-07 a delivery is a collection of type "Delivery" in the one
+  Client publish service (ProofsServiceProvider.lua), which hands its
+  delivery collections to the functions here. This file is also still the
+  old Publish Services > Client Delivery service, kept so deliveries published
+  before the merge keep working and nothing re-uploads.
 
-  Library > Plug-in Extras > Make delivery from selects builds a Delivery
-  collection from a proof gallery's selects. A Delivery collection made by
-  hand, with no proof gallery, makes a new gallery on its first publish.
+  Each delivery is the delivery side of a client gallery: its remote id is
+  the proof gallery's token, so the finals land in the same gallery the
+  client picked from, and the link preview keeps its cover (finals use the
+  same frame ids as proofs). Publish uploads full-size JPEGs at quality 100,
+  sRGB, no watermark, copyright embedded, location and faces stripped.
+  Nothing is mailed from here: "Send finals" in /admin mails the client
+  /delivery/<id>, open 60 days.
 
-  Removing photos or the collection here only takes finals off the site.
+  Library > Plug-in Extras > Make delivery from selects builds a delivery
+  from a proof gallery's selects. A delivery made by hand, with no proof
+  gallery, makes a new gallery on its first publish.
+
+  Removing photos or a delivery here only takes finals off the site.
   The gallery itself is the proof gallery too and is never deleted from here.
 ]]
 
@@ -23,6 +29,8 @@ local LrDialogs = import "LrDialogs"
 local LrFileUtils = import "LrFileUtils"
 local LrApplication = import "LrApplication"
 local LrTasks = import "LrTasks"
+local LrExportSession = import "LrExportSession"
+local LrPathUtils = import "LrPathUtils"
 
 local Image = require "Image"
 local Site = require "Site"
@@ -51,24 +59,8 @@ function provider.metadataThatTriggersRepublish()
   return { default = false }
 end
 
--- Marks this service's publish settings, so Sync with proof (Site.isProofs) can tell it from Client Gallery.
+-- Marks this service's publish settings, so Site.isDelivery can tell the old Client Delivery service from the Client one.
 provider.exportPresetFields = { { key = "jg_delivery", default = true } }
-
---- Finals: full size, JPEG quality 100, sRGB, no watermark, copyright only, no location or faces.
-function provider.updateExportSettings(s)
-  s.jg_delivery = true
-  s.LR_format = "JPEG"
-  s.LR_jpeg_quality = 1
-  s.LR_jpeg_useLimitSize = false
-  s.LR_size_resolution = 300  -- Julian 2026-11-29: finals at least 300 ppi
-  s.LR_size_resolutionUnits = "inch"
-  s.LR_export_colorSpace = "sRGB"
-  s.LR_size_doConstrain = false
-  s.LR_useWatermark = false
-  s.LR_embeddedMetadataOption = "copyrightOnly"
-  s.LR_removeLocationMetadata = true
-  s.LR_removeFaceMetadata = true
-end
 
 -- ── collection settings ───────────────────────────────────────────
 
@@ -82,14 +74,14 @@ function provider.getCollectionBehaviorInfo()
   }
 end
 
-function provider.viewForCollectionSettings(f, publishSettings, info)
-  local cs = info.collectionSettings
+--- The delivery fields. Also the Delivery half of the Client service's dialog, where `visible` shows it by type.
+function provider.deliveryBox(f, cs, linked, visible)
   if cs.email == nil then cs.email = "" end
-  local linked = info.publishedCollection and info.publishedCollection:getRemoteId()
   return f:group_box {
-    title = "Client delivery",
+    title = "Delivery",
     fill_horizontal = 1,
     bind_to_object = cs,
+    visible = visible,
     f:row { f:static_text { title = "Client email" }, f:edit_field { value = bind "email", width_in_chars = 32 } },
     f:row {
       f:static_text {
@@ -99,6 +91,10 @@ function provider.viewForCollectionSettings(f, publishSettings, info)
       },
     },
   }
+end
+
+function provider.viewForCollectionSettings(f, publishSettings, info)
+  return provider.deliveryBox(f, info.collectionSettings, info.publishedCollection and info.publishedCollection:getRemoteId())
 end
 
 --- A changed email goes to the site straight away once the gallery exists.
@@ -118,7 +114,61 @@ local function modelOf(collection)
   return parent and collection:getName() or nil
 end
 
-function provider.processRenderedPhotos(functionContext, exportContext)
+--- Upload one rendered final and record it on the publish rendition. Returns the delivery link, if the site gave one.
+local function uploadFinal(collection, remote, rendition, ok, path)
+  if not ok then
+    rendition:uploadFailed(path)
+    return
+  end
+  local photo = rendition.photo
+  local id = tostring(photo.localIdentifier)
+  local file = (photo:getFormattedMetadata("fileName") or (id .. ".jpg")):gsub("%.[^.]+$", "") .. ".jpg"
+  local w, h = Image.measure(path)
+  -- Capture time for shot order on the site: Lightroom counts from 2001, the site from 1970.
+  local shot = photo:getRawMetadata("dateTimeOriginal")
+  local q = ("?token=%s&id=%s&file=%s&w=%d&h=%d&t=%d&final=1"):format(enc(remote), enc(id), enc(file), w or 0, h or 0, shot and math.floor(shot + 978307200) or 0)
+  local model = modelOf(collection)
+  if model then q = q .. "&model=" .. enc(model) end
+  -- Five stars: on the delivery's gate wall.
+  if photo:getRawMetadata("rating") == 5 then q = q .. "&top=1" end
+  -- A full-size final is tens of MB: ten minutes before giving up on a slow connection.
+  -- LrTasks.pcall: plain pcall cannot wrap LrHttp, which yields.
+  local sent, b, hd = LrTasks.pcall(LrHttp.post, Site.API .. q, Image.readBytes(path), Site.headers("image/jpeg"), "PUT", 600)
+  LrFileUtils.delete(path)
+  if not sent then
+    rendition:uploadFailed(tostring(b))
+    return
+  end
+  local pass, res = LrTasks.pcall(Site.check, b, hd, "upload " .. file)
+  if not pass then
+    rendition:uploadFailed(res)
+    return
+  end
+  rendition:recordPublishedPhotoId(id)
+  if res.url then rendition:recordPublishedPhotoUrl(res.url) end
+  return res.url
+end
+
+--- The finals' export settings: full size, JPEG quality 100, sRGB, no watermark, copyright only, no location or faces.
+function provider.updateExportSettings(s)
+  s.jg_delivery = true
+  s.LR_format = "JPEG"
+  s.LR_jpeg_quality = 1
+  s.LR_jpeg_useLimitSize = false
+  s.LR_size_resolution = 300  -- Julian 2026-11-29: finals at least 300 ppi
+  s.LR_size_resolutionUnits = "inch"
+  s.LR_export_colorSpace = "sRGB"
+  s.LR_size_doConstrain = false
+  s.LR_useWatermark = false
+  s.LR_embeddedMetadataOption = "copyrightOnly"
+  s.LR_removeLocationMetadata = true
+  s.LR_removeFaceMetadata = true
+end
+
+--- Publish a delivery collection. ownRender: the Client service, whose own render is the proof size and
+--  watermark, so its renders are skipped and the finals are rendered here with the settings above.
+--  The old Client Delivery service renders finals itself (ownRender false).
+function provider.publishFinals(exportContext, ownRender)
   local session = exportContext.exportSession
   local collection = exportContext.publishedCollection
   local cs = collection:getCollectionInfoSummary().collectionSettings or {}
@@ -142,38 +192,53 @@ function provider.processRenderedPhotos(functionContext, exportContext)
   end
 
   local url
-  for i, rendition in exportContext:renditions { stopIfCanceled = true } do
-    progress:setPortionComplete((i - 1) / count)
-    local ok, path = rendition:waitForRender()
-    if ok then
-      local photo = rendition.photo
-      local id = tostring(photo.localIdentifier)
-      local file = (photo:getFormattedMetadata("fileName") or (id .. ".jpg")):gsub("%.[^.]+$", "") .. ".jpg"
-      local w, h = Image.measure(path)
-      -- Capture time for shot order on the site: Lightroom counts from 2001, the site from 1970.
-      local shot = photo:getRawMetadata("dateTimeOriginal")
-      local q = ("?token=%s&id=%s&file=%s&w=%d&h=%d&t=%d&final=1"):format(enc(remote), enc(id), enc(file), w or 0, h or 0, shot and math.floor(shot + 978307200) or 0)
-      local model = modelOf(collection)
-      if model then q = q .. "&model=" .. enc(model) end
-      -- Five stars: on the delivery's gate wall.
-      if photo:getRawMetadata("rating") == 5 then q = q .. "&top=1" end
-      -- A full-size final is tens of MB: ten minutes before giving up on a slow connection.
-      local b, hd = LrHttp.post(Site.API .. q, Image.readBytes(path), Site.headers("image/jpeg"), "PUT", 600)
-      LrFileUtils.delete(path)
-      local pass, res = pcall(Site.check, b, hd, "upload " .. file)
-      if pass then
-        url = res.url or url
-        rendition:recordPublishedPhotoId(id)
-        if res.url then rendition:recordPublishedPhotoUrl(res.url) end
-      else
-        rendition:uploadFailed(res)
-      end
-    else
-      rendition:uploadFailed(path)
+  if not ownRender then
+    for i, rendition in exportContext:renditions { stopIfCanceled = true } do
+      progress:setPortionComplete((i - 1) / count)
+      local ok, path = rendition:waitForRender()
+      url = uploadFinal(collection, remote, rendition, ok, path) or url
     end
+  else
+    -- Skip the service's proof-size renders (before its render task gets a turn), then render each final in its
+    -- own session, one at a time, so only one full-size file is on disk at once. A skip that comes too late
+    -- only costs a wasted proof render: that file is deleted unused.
+    local outer = {}
+    for _, rendition in exportContext:renditions { stopIfCanceled = true } do
+      LrTasks.pcall(rendition.skipRender, rendition)
+      outer[#outer + 1] = rendition
+    end
+    local s = {}
+    provider.updateExportSettings(s)
+    local dir = LrFileUtils.chooseUniqueFileName(LrPathUtils.child(LrPathUtils.getStandardFilePath("temp"), "jg-finals"))
+    LrFileUtils.createAllDirectories(dir)
+    s.LR_export_destinationType = "specificFolder"
+    s.LR_export_destinationPathPrefix = dir
+    s.LR_export_useSubfolder = false
+    s.LR_export_postProcessing = "doNothing"
+    s.LR_collisionHandling = "rename"
+    s.LR_renamingTokensOn = false
+    s.LR_extensionCase = "lowercase"
+    s.LR_reimportExportedPhoto = false
+    s.LR_outputSharpeningOn = false
+    for i, target in ipairs(outer) do
+      if progress:isCanceled() then break end
+      progress:setPortionComplete((i - 1) / #outer)
+      local ok, path = false, "Not rendered. Publish again."
+      local final = LrExportSession { photosToExport = { target.photo }, exportSettings = s }
+      final:doExportOnCurrentTask()
+      for _, r in final:renditions() do ok, path = r:waitForRender() end
+      url = uploadFinal(collection, remote, target, ok, path) or url
+      local wasted, extra = target:waitForRender()
+      if wasted and extra and LrFileUtils.exists(extra) then LrFileUtils.delete(extra) end
+    end
+    LrFileUtils.delete(dir)
   end
   if url then session:recordRemoteCollectionUrl(url) end
   progress:done()
+end
+
+function provider.processRenderedPhotos(functionContext, exportContext)
+  provider.publishFinals(exportContext, false)
 end
 
 --- Finals off the site, one request per 200. The proofs and the gallery stay.
@@ -210,17 +275,27 @@ end
 
 -- ── Make delivery from selects ────────────────────────────────────
 
-local function deliveryService(catalog)
+--- The Client service, where new deliveries go, and every service that can already hold one:
+--  the Client service and the old Client Delivery services.
+local function services(catalog)
+  local main, all = nil, {}
   for _, service in ipairs(catalog:getPublishServices()) do
-    if Site.ofPlugin(service) and Site.isDelivery(service) then return service end
+    if Site.ofPlugin(service) then
+      if Site.isProofs(service) then main = main or service end
+      all[#all + 1] = service
+    end
   end
+  return main, all
 end
 
---- The proof galleries picked in the Library: the selected sources that are Client Gallery collections.
+local NO_SERVICE = "Add the juliangigola.com Client service first: in the Publish Services panel, click + then Go to Publishing Manager, and add juliangigola.com Client Galleries."
+
+--- The proof galleries picked in the Library: the selected sources that are proof galleries of the Client service.
 local function proofSources(catalog)
   local out = {}
   for _, src in ipairs(catalog:getActiveSources()) do
-    if type(src) == "table" and src.type and src:type() == "LrPublishedCollection" and Site.isProofs(src:getService()) and src:getRemoteId() then
+    if type(src) == "table" and src.type and src:type() == "LrPublishedCollection" and Site.isProofs(src:getService())
+      and src:getRemoteId() and Site.kindOf(src) == "proof" then
       out[#out + 1] = src
     end
   end
@@ -229,21 +304,23 @@ end
 
 function provider.makeFromSelects()
   local catalog = LrApplication.activeCatalog()
-  local service = deliveryService(catalog)
+  local service, all = services(catalog)
   if not service then
-    LrDialogs.message("Make delivery from selects", "Add a Client Delivery service first: in the Publish Services panel, click + then Go to Publishing Manager, and add a juliangigola.com Client Delivery.")
+    LrDialogs.message("Make delivery from selects", NO_SERVICE)
     return
   end
   local sources = proofSources(catalog)
   if #sources == 0 then
-    LrDialogs.message("Make delivery from selects", "Select a proof gallery under Client Gallery in the Publish Services panel first.")
+    LrDialogs.message("Make delivery from selects", "Select a proof gallery in the Publish Services panel first.")
     return
   end
-  -- What the Delivery service holds already: a gallery made into a delivery before is reused, never re-pointed.
+  -- Deliveries made before, in the Client service or an old Client Delivery one: reused, never re-pointed.
   local byRemote, names = {}, {}
-  for _, c in ipairs(service:getChildCollections()) do
-    if c:getRemoteId() then byRemote[c:getRemoteId()] = c end
-    names[c:getName():lower()] = true
+  for _, svc in ipairs(all) do
+    for _, c in ipairs(svc:getChildCollections()) do
+      if c:getRemoteId() and Site.kindOf(c) == "delivery" then byRemote[c:getRemoteId()] = byRemote[c:getRemoteId()] or c end
+      if svc == service then names[c:getName():lower()] = true end
+    end
   end
   -- Read every gallery before the catalog write: no HTTP inside withWriteAccessDo.
   local plans, lines = {}, {}
@@ -254,8 +331,9 @@ function provider.makeFromSelects()
     for _, pp in ipairs(pc:getPublishedPhotos()) do items[#items + 1] = { remoteId = pp:getRemoteId(), photo = pp:getPhoto() } end
     local photos = Shoot.picked(items, p.selects)
     local selects = #(p.selects or {})
-    -- A different gallery under the same name (a repeat client) gets the gallery id on the end.
-    local name = pc:getName()
+    -- The proof gallery sits in the same service, so the delivery is "<gallery> delivery";
+    -- a different gallery under the same name (a repeat client) gets the gallery id on the end.
+    local name = pc:getName() .. " delivery"
     if not byRemote[remote] and names[name:lower()] then name = name .. " " .. remote end
     plans[#plans + 1] = { name = name, remote = remote, url = pc:getRemoteUrl(), photos = photos, email = p.email, existing = byRemote[remote] }
     lines[#lines + 1] = ("%s: %d of %d selects%s"):format(pc:getName(), #photos, selects,
@@ -264,15 +342,16 @@ function provider.makeFromSelects()
   catalog:withWriteAccessDo("Make delivery from selects", function()
     for _, plan in ipairs(plans) do
       local c = plan.existing or service:createPublishedCollection(plan.name, nil, false)
-      if not c then error(("Could not make a delivery named %s: a collection set already has that name."):format(plan.name), 0) end
+      if not c then error(("Could not make a delivery named %s: a collection or set already has that name."):format(plan.name), 0) end
       c:setRemoteId(plan.remote)
       if plan.url then c:setRemoteUrl(plan.url) end
-      if plan.email then c:setCollectionSettings { email = plan.email } end
+      -- A new one is typed Delivery; an existing one keeps its settings unless the site has an email.
+      if not plan.existing or plan.email then c:setCollectionSettings { kind = "delivery", email = plan.email } end
       if #plan.photos > 0 then c:addPhotos(plan.photos) end
     end
   end, { timeout = 30 })
   LrDialogs.message("Delivery ready to publish", table.concat(lines, "\n") ..
-    "\n\nEdit the finals, then click Publish on the delivery under Client Delivery. Send them from /admin when they are all up.")
+    "\n\nEdit the finals, then click Publish on the delivery in the Publish Services panel. Send them from /admin when they are all up.")
 end
 
 -- ── Deliver collection set ────────────────────────────────────────
@@ -289,14 +368,14 @@ local function pickedSet(catalog)
   end
 end
 
---- Mirrors a normal collection set into Client Delivery: one published set (one gallery), one published collection
+--- Mirrors a normal collection set into the Client service as a delivery: one published set (one gallery), one published collection
 --- per child collection (one model, named as the collection), holding its Green photos. Run again after more
 --- labelling: photos that lost Green leave the delivery, new ones join. His working set is never touched.
 function provider.deliverSet()
   local catalog = LrApplication.activeCatalog()
-  local service = deliveryService(catalog)
+  local service, all = services(catalog)
   if not service then
-    LrDialogs.message("Deliver collection set", "Add a Client Delivery service first: in the Publish Services panel, click + then Go to Publishing Manager, and add a juliangigola.com Client Delivery.")
+    LrDialogs.message("Deliver collection set", NO_SERVICE)
     return
   end
   local set = pickedSet(catalog)
@@ -305,9 +384,12 @@ function provider.deliverSet()
     return
   end
   local name = set:getName()
+  -- A set delivered before stays where it is, in the Client service or an old Client Delivery one.
   local existing
-  for _, ps in ipairs(service:getChildCollectionSets()) do
-    if ps:getName() == name then existing = ps end
+  for _, svc in ipairs(all) do
+    for _, ps in ipairs(svc:getChildCollectionSets()) do
+      if ps:getName() == name and not existing then existing, service = ps, svc end
+    end
   end
   -- Read everything before the catalog write: no HTTP inside withWriteAccessDo.
   local plans, lines, all = {}, {}, {}
@@ -326,6 +408,15 @@ function provider.deliverSet()
     LrDialogs.message("Deliver collection set", ("No photo in %s has the Green label yet."):format(name))
     return
   end
+  -- Checked before the site makes a gallery: a proof gallery here under the set's name would block the set.
+  if not existing then
+    for _, c in ipairs(service:getChildCollections()) do
+      if c:getName() == name then
+        LrDialogs.message("Deliver collection set", ("A gallery named %s is already in the Publish Services panel. Rename the collection set, then run this again."):format(name))
+        return
+      end
+    end
+  end
   local remote = existing and existing:getRemoteId()
   if not remote then
     -- A new gallery for the shoot, named by the set and dated by its earliest capture.
@@ -339,6 +430,8 @@ function provider.deliverSet()
     for i, plan in ipairs(plans) do
       made[i] = service:createPublishedCollection(plan.name, ps, true)
       made[i]:setRemoteId(remote)
+      -- In a set it is a delivery anyway (GallerySettings.kind); written so the dialog says so too.
+      if Site.isProofs(service) then made[i]:setCollectionSettings { kind = "delivery" } end
     end
   end, { timeout = 30 })
   catalog:withWriteAccessDo("Deliver collection set", function()
@@ -355,7 +448,7 @@ function provider.deliverSet()
     end
   end, { timeout = 30 })
   LrDialogs.message("Delivery ready to publish", table.concat(lines, "\n") ..
-    ("\n\n%s is under Client Delivery, one collection per model. Click Publish on it. 5 stars puts a frame on the gate wall and makes it the model's top pick."):format(name))
+    ("\n\n%s is in the Publish Services panel, one collection per model. Click Publish on it. 5 stars puts a frame on the gate wall and makes it the model's top pick."):format(name))
 end
 
 function provider.runDeliverSet()
