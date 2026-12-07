@@ -17,9 +17,9 @@ describe("ProofsDesk", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/proof/list?all=1", expect.anything());
   });
 
-  it("asks for a key when not signed in", async () => {
+  it("asks for the sign-in again when not signed in", async () => {
     vi.stubGlobal("fetch", reply({ error: "Not authorized." }, 401));
     render(<ProofsDesk />);
-    expect(await screen.findByLabelText("Admin key or GitHub token")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Sign in again" })).toBeTruthy();
   });
 });

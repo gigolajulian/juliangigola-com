@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
+import { FakeKV, LEADS_KEY, TEST_ACCESS as KEY } from "../fakes";
 import { sealer } from "@/lib/seal";
 import { deliveryView, finalKey, PREVIEW_W, THUMB_W, type Proof } from "@/lib/proofs/proof-model";
 import { readProof, writeProof } from "@/lib/proofs/proof-store";
@@ -37,7 +37,7 @@ describe("republishing a final from Lightroom", () => {
         throw new Error("Images down");
       },
     };
-    ctx.env = { INBOX: kv, INBOX_KEY: KEY, LEADS_KEY, PROOFS: r2, IMAGES };
+    ctx.env = { INBOX: kv, TEST_ACCESS: KEY, LEADS_KEY, PROOFS: r2, IMAGES };
     const s = (await sealer(LEADS_KEY))!;
     await writeProof(kv as never, s, { token: TOKEN, name: "Test", frames: [], selects: [], notes: {}, finals: [] } as unknown as Proof);
     for (const k of [finalKey(TOKEN, "a", PREVIEW_W), finalKey(TOKEN, "a", THUMB_W)]) store.set(k, 1);
@@ -47,7 +47,7 @@ describe("republishing a final from Lightroom", () => {
         new Request(`https://juliangigola.com/api/proof?token=${TOKEN}&id=a&file=a.jpg&w=2&h=3&final=1`, {
           method: "PUT",
           body,
-          headers: { "x-admin-key": KEY, "content-type": "image/jpeg", "content-length": String(body.length) },
+          headers: { "cf-access-jwt-assertion": KEY, "content-type": "image/jpeg", "content-length": String(body.length) },
           duplex: "half",
         } as RequestInit),
       );

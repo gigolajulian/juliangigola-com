@@ -35,6 +35,7 @@ beforeEach(() => {
   fetch = vi.fn(async () => contents("sha1"));
   vi.stubGlobal("fetch", fetch);
   vi.stubGlobal("localStorage", { removeItem });
+  vi.stubGlobal("location", { origin: "https://juliangigola.com" });
   gh.readFile.mockReset().mockResolvedValue(null);
   gh.commitFiles.mockReset().mockResolvedValue(undefined);
   removeItem.mockReset();
@@ -47,13 +48,15 @@ describe("loadRepo", () => {
     const out = await loadRepo("tok", empty());
     expect(out).toMatchObject({ sha: "sha1", content: site });
     expect("repo" in out && out.repo.hidden).toEqual(["old"]);
-    expect((fetch.mock.calls[0][1] as RequestInit & { headers: Record<string, string> }).headers.Authorization).toBe("Bearer tok");
+    // Through the site's pass-through, with no token from the browser: the Access cookie signs it in.
+    expect(String(fetch.mock.calls[0][0])).toBe("https://juliangigola.com/api/admin/github/contents/content/site.json?ref=main");
+    expect((fetch.mock.calls[0][1] as RequestInit & { headers: Record<string, string> }).headers.Authorization).toBeUndefined();
   });
 
-  it("forgets a token GitHub rejects, and names a token that cannot see the repo", async () => {
-    fetch.mockResolvedValueOnce(reply({ message: "Bad credentials" }, 401));
-    expect(await loadRepo("tok", empty())).toEqual({ status: 401, error: expect.stringContaining("rejected that token") });
-    expect(removeItem).toHaveBeenCalledWith("jg-admin-token");
+  it("says signed out on a 401, keeps nothing, and names a token that cannot see the repo", async () => {
+    fetch.mockResolvedValueOnce(reply({ message: "Not authorized." }, 401));
+    expect(await loadRepo("tok", empty())).toEqual({ status: 401, error: expect.stringContaining("sign in again") });
+    expect(removeItem).not.toHaveBeenCalled();
     fetch.mockResolvedValueOnce(reply({}, 404));
     expect(await loadRepo("tok", empty())).toEqual({ status: 404, error: expect.stringContaining("Contents: read and write") });
     fetch.mockResolvedValueOnce(reply({ message: "slow down" }, 403));

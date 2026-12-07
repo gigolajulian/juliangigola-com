@@ -281,6 +281,10 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .chips button{flex:none;height:36px;padding:0 14px;background:none;border:1px solid var(--line);border-radius:999px;color:var(--mute);font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
 .v3 .chips button[aria-pressed="true"]{border-color:var(--ink);color:var(--ink)}
 .v3 .chips button span{margin-left:6px;color:var(--mute)}
+.v3 .found{margin-bottom:20px}
+.v3 .found .chips{flex-wrap:wrap;padding:0;margin-top:4px;overflow:visible;-webkit-mask-image:none;mask-image:none}
+/* 3 + 2 at every width (Julian): the break is its own full-width flex item */
+.v3 .found .brk{flex-basis:100%;height:0;margin-top:-6px}
 .v3 .wgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 12px;padding:28px var(--gr) 48px var(--g)}
 .v3 .wt{margin:0}
 .v3 .wt .ph{aspect-ratio:3/4;overflow:hidden;background:var(--card);border-radius:4px}
@@ -1990,3 +1994,128 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 /* phones lose the photo foot that carries the sub line, so the call's sub line stays under the head */
 @media (max-width:700px),(max-width:1023.98px) and (orientation:portrait){.v3 #p-flow.bk .flow:has(.f-foot) .f-head>p{display:block}}
 @media (max-width:700px){.v3 .f-in.call .fig{display:none}.v3 .f-in.call .sky-rows [data-slot]{min-height:44px}}
+
+/* ---- /san-jose-photographer, its own layout (components/booking/san-jose.tsx, Julian's approved mock 2026-12-06) ---- */
+.v3 #p-sj{--sj-gap:24px}
+.v3 #p-sj h2,.v3 #p-sj h3{margin:0}
+.v3 .sj-hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:48px;align-items:end;min-height:calc(100svh - 64px);padding:24px var(--gr) 48px var(--g)}
+.v3 .sj-path{margin:0 0 28px}
+.v3 .sj-h1{margin:0;font:900 clamp(3rem,6.6vw,7.6rem)/.88 var(--display);letter-spacing:-.05em}
+.v3 .sj-h1 span{display:block}
+/* the lead is set like About's bio (.ab-bio) */
+.v3 .sj-lead{margin:32px 0 0;max-width:52ch;font-size:clamp(1rem,calc(1.25*var(--v3u)),18px);line-height:1.55;color:color-mix(in srgb,var(--ink) 88%,transparent);text-align:justify;hyphens:auto;-webkit-hyphens:auto;text-wrap:pretty}
+.v3 .sj-copy .ctas{display:flex;gap:10px;margin-top:28px;flex-wrap:wrap}
+.v3 .sj-photo{margin:0}
+.v3 .sj-photo .frame{position:relative;aspect-ratio:3/4;border-radius:4px;overflow:hidden;background:var(--card)}
+.v3 .sj-photo figcaption{margin-top:10px}
+.v3 #p-sj .sj-logos{margin-bottom:0}
+.v3 .sj-sec{padding:120px var(--gr) 0 var(--g)}
+.v3 .sj-head{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:40px}
+.v3 .sj-head h2,.v3 .sj-band h2{font:900 clamp(2.5rem,5.4vw,5.5rem)/.9 var(--display);letter-spacing:-.05em}
+.v3 .sj-head p{margin:0;max-width:40ch;color:var(--mute)}
+.v3 #p-sj h3{font:900 clamp(1.5rem,2.2vw,2.25rem)/.95 var(--display);letter-spacing:-.05em}
+/* What I shoot: the turning tiles, the home cover's crossfade */
+.v3 .sj-shoots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sj-gap)}
+.v3 .sj-shoot{display:block;color:inherit;text-decoration:none}
+.v3 .sj-shoot .ph{position:relative;aspect-ratio:4/5;border-radius:4px;overflow:hidden;background:var(--card)}
+/* only the incoming frame fades, on top; the outgoing one holds full under it, so the tile never dims mid-turn (Mac, #1968) */
+.v3 .sj-shoot .ph img{opacity:0;z-index:0;transition:scale .7s var(--oc-ease,ease)}
+.v3 .sj-shoot .ph img.was{opacity:1;z-index:1}
+.v3 .sj-shoot .ph img.on{opacity:1;z-index:2;transition:opacity 1.2s var(--oc-ease,ease),scale .7s var(--oc-ease,ease)}
+.v3 .sj-shoot:hover .ph img{scale:1.035}
+.v3 .sj-shoot .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:10px}
+.v3 .sj-shoot .arrow{display:inline-flex;transition:translate .3s var(--oc-ease,ease)}
+.v3 .sj-shoot:is(:hover,:focus-visible) .arrow{translate:4px 0}
+/* the city from above, text on the photo's dark foot */
+.v3 .sj-band{position:relative;margin-top:120px;height:min(88vh,860px);overflow:hidden;color:rgb(var(--on-photo));background:var(--night)}
+.v3 .sj-band::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgb(var(--scrim) / .82) 0%,rgb(var(--scrim) / .38) 34%,rgb(var(--scrim) / 0) 60%)}
+.v3 .sj-band-copy{position:absolute;left:0;right:0;bottom:0;z-index:1;padding:0 var(--gr) 48px var(--g)}
+.v3 .sj-band h2{font-size:clamp(3rem,9vw,10rem)}
+.v3 .sj-band p{margin:18px 0 0;max-width:46ch;color:rgb(var(--on-photo) / .86)}
+/* four sessions to book */
+.v3 .sj-book{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sj-gap)}
+.v3 .sj-book article{display:flex;flex-direction:column;background:var(--card);border-radius:4px;overflow:hidden}
+.v3 .sj-book .ph{position:relative;aspect-ratio:4/5;flex:none}
+.v3 .sj-book .body{display:flex;flex-direction:column;gap:12px;padding:20px 18px 18px;flex:1}
+.v3 .sj-book .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.v3 .sj-book .usd{font:900 clamp(1.75rem,2.4vw,2.5rem)/1 var(--display);letter-spacing:-.05em;font-variant-numeric:tabular-nums;text-align:right}
+.v3 .sj-book .usd small{display:block;margin-top:4px;font:400 10px/1.3 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.v3 .sj-book p{margin:0;flex:1;color:color-mix(in srgb,var(--ink) 84%,transparent)}
+.v3 .sj-book .go{display:flex;justify-content:space-between;align-items:center;height:44px;padding:0 14px;border:1px solid var(--ink);color:inherit;text-decoration:none;font:500 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;transition:background var(--oc-150,.15s),color var(--oc-150,.15s)}
+.v3 .sj-book .go:hover{background:var(--ink);color:var(--bg)}
+.v3 .sj-book .go span{display:inline-flex;transition:translate .3s var(--oc-ease,ease)}
+.v3 .sj-book .go:hover span{translate:4px 0}
+/* the range: a sideways strip */
+.v3 #p-sj .sj-sec:has(.sj-strip){padding-inline:0}
+.v3 #p-sj .sj-sec:has(.sj-strip) .sj-head,.v3 .sj-strip-foot{padding-inline:var(--g) var(--gr)}
+.v3 .sj-strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:var(--g);padding-inline:var(--g) var(--gr);scrollbar-width:none}
+.v3 .sj-strip::-webkit-scrollbar{display:none}
+.v3 .sj-strip a{flex:none;scroll-snap-align:start;color:inherit;text-decoration:none}
+.v3 .sj-strip .ph{position:relative;height:min(62vh,640px);aspect-ratio:4/5;border-radius:4px;overflow:hidden;background:var(--card);margin-bottom:10px}
+.v3 .sj-strip a:nth-child(3n+2) .ph{height:min(48vh,500px)}
+.v3 .sj-strip-foot{display:flex;justify-content:space-between;margin-top:20px}
+.v3 .sj-strip-foot a{color:var(--ink);border-bottom:1px solid currentColor;padding-bottom:2px;text-decoration:none}
+/* how booking works, where, questions */
+.v3 .sj-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sj-gap);border-top:1px solid var(--line)}
+.v3 .sj-steps li{padding-top:22px}
+.v3 .sj-steps .n{display:block;font:900 clamp(4rem,8vw,8rem)/.8 var(--display);letter-spacing:-.06em;color:color-mix(in srgb,var(--ink) 22%,transparent);font-variant-numeric:tabular-nums}
+.v3 .sj-steps h3{margin:18px 0 12px}
+.v3 .sj-steps p,.v3 .sj-aside{margin:0;max-width:36ch;color:color-mix(in srgb,var(--ink) 84%,transparent)}
+.v3 .sj-aside{margin-top:36px;max-width:70ch;color:var(--mute)}
+.v3 :is(.sj-steps,.sj-aside,.sj-rows) a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.v3 .sj-wq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sj-gap);margin-top:96px;padding-bottom:140px}
+.v3 #p-sj .sj-wq h3.lbl{font:400 11px/1.2 var(--mono);letter-spacing:.14em;margin-bottom:6px}
+.v3 .sj-rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.v3 .sj-rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:baseline;padding:20px 0;border-bottom:1px solid var(--line)}
+.v3 .sj-rows b{font:900 clamp(1.75rem,2.6vw,2.75rem)/.95 var(--display);letter-spacing:-.05em}
+.v3 .sj-rows li span{text-align:right;max-width:30ch}
+.v3 .sj-rows details{border-bottom:1px solid var(--line)}
+.v3 .sj-rows summary{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:20px 0;cursor:pointer;list-style:none}
+.v3 .sj-rows summary::-webkit-details-marker{display:none}
+.v3 .sj-rows summary b{font-size:clamp(1.25rem,1.8vw,1.75rem);line-height:1.05;letter-spacing:-.03em}
+.v3 .sj-rows .plus{font:400 22px/1 var(--mono);color:var(--mute);transition:rotate .3s var(--oc-ease,ease)}
+.v3 .sj-rows details[open] .plus{rotate:45deg}
+.v3 .sj-rows details p{margin:0 0 20px;max-width:56ch;color:color-mix(in srgb,var(--ink) 84%,transparent)}
+@media (max-width:860px){
+  .v3 .sj-hero{grid-template-columns:1fr;gap:0;min-height:0;padding-top:20px;padding-bottom:0}
+  .v3 .sj-copy{display:contents}
+  .v3 .sj-path{order:0;margin-bottom:14px}
+  .v3 .sj-h1{order:1;font-size:clamp(3.2rem,15.5vw,5rem)}
+  .v3 .sj-photo{order:2;margin-top:22px}
+  .v3 .sj-lead{order:3;margin-top:24px}
+  .v3 .sj-copy .ctas{order:4}
+  .v3 .sj-copy .ctas .btn{flex:1;justify-content:center}
+  .v3 .sj-sec{padding-top:88px}
+  .v3 .sj-head{flex-direction:column;align-items:flex-start;margin-bottom:28px;gap:14px}
+  .v3 .sj-shoots{grid-template-columns:1fr 1fr;gap:28px 10px}
+  .v3 .sj-shoot h3{font-size:1.25rem}
+  .v3 .sj-band{height:150vw;margin-top:88px}
+  .v3 .sj-band img{object-position:60% 50%}
+  .v3 .sj-band-copy{padding-bottom:32px}
+  .v3 .sj-band h2{font-size:clamp(3rem,15vw,4.5rem)}
+  .v3 .sj-book{grid-template-columns:1fr 1fr;gap:10px}
+  .v3 .sj-book .body{padding:14px 12px 12px;gap:10px}
+  .v3 .sj-book .top{flex-direction:column;gap:6px}
+  .v3 .sj-book h3{font-size:1.25rem}
+  .v3 .sj-book .usd{font-size:1.5rem;text-align:left}
+  .v3 .sj-book p{font-size:12px}
+  .v3 .sj-book .go{height:44px;padding:0 10px;font-size:10px}
+  .v3 .sj-strip .ph,.v3 .sj-strip a:nth-child(3n+2) .ph{height:auto;width:72vw}
+  .v3 .sj-strip a:nth-child(3n+2) .ph{width:58vw}
+  .v3 .sj-steps{grid-template-columns:1fr;gap:0}
+  .v3 .sj-steps li{display:grid;grid-template-columns:auto 1fr;gap:0 18px;align-items:start;padding-block:22px;border-bottom:1px solid var(--line)}
+  .v3 .sj-steps .n{font-size:3.5rem}
+  .v3 .sj-steps h3{margin:4px 0 8px;font-size:1.5rem}
+  .v3 .sj-wq{grid-template-columns:1fr;margin-top:64px;gap:56px;padding-bottom:88px}
+  .v3 .sj-rows li{grid-template-columns:1fr}
+  .v3 .sj-rows li span{text-align:left}
+}
+@media (max-width:600px){.v3 .sj-lead{word-spacing:normal;max-width:none}}
+@media (prefers-reduced-motion:reduce){.v3 .sj-shoot .ph img,.v3 .sj-shoot .ph img.on,.v3 .sj-shoot .arrow,.v3 .sj-book .go span{transition:none}.v3 .sj-shoot:hover .ph img{scale:none}}
+/* San Jose's doors: Julian's frames at full strength, light falling off at the foot only, words low and on-photo in both themes */
+.v3 #p-sj .door{--ink:rgb(var(--on-photo));--bg:rgb(var(--scrim));--mute:rgb(var(--on-photo) / .72);--line:rgb(var(--on-photo) / .22);color:var(--ink);justify-content:flex-end;padding-top:40px;background:var(--night)}
+.v3 #p-sj .door>img{opacity:1}
+.v3 #p-sj .door:first-child>img{object-position:50% 22%}
+.v3 #p-sj .door+.door>img{object-position:50% 30%}
+.v3 #p-sj .door::after{background:linear-gradient(to top,rgb(var(--scrim) / .92) 0%,rgb(var(--scrim) / .62) 34%,rgb(var(--scrim) / 0) 62%)}
+@media (max-width:800px){.v3 #p-sj .door{min-height:520px}}

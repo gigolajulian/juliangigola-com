@@ -80,13 +80,12 @@ describe("LeadsDesk", () => {
     expect(await screen.findByText("Gallery activity did not load.")).toBeTruthy();
   });
 
-  it("asks for the key when the desk is not authorized", async () => {
+  it("asks for the sign-in again when the desk is not authorized", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: "Not authorized." }), { status: 401 }))),
     );
     render(<LeadsDesk />);
-    // By its label: a password field has no textbox role (this passed before on the search box the first test left behind).
-    expect(await screen.findByLabelText(/Admin key or GitHub token/)).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Sign in again" })).toBeTruthy();
   });
 });

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { summary, enquiry, enquiryKey } from "@/lib/leads/enquiry";
-import { FakeKV, LEADS_KEY, SCOPED, githubToken, reply, INBOX_KEY as KEY } from "../fakes";
+import { FakeKV, LEADS_KEY, SCOPED, githubToken, reply, TEST_ACCESS as KEY } from "../fakes";
 import { byCodeUnit } from "@/lib/utils";
 
 /* /admin's inbox (`app/api/inbox/route.ts`, the enquiries; the leads are in
-   api-leads.test.ts): somebody's name, email and message, so the gate is the point. Either the INBOX_KEY or a GitHub
-   token that can push opens it; nothing is ever cacheable. */
+   api-leads.test.ts): somebody's name, email and message, so the gate is the point. Only the Access sign-in
+   (TEST_ACCESS stands in for it) opens it; nothing is ever cacheable. */
 
 const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
@@ -20,7 +20,7 @@ const req = (
   new Request(URL_ + query, {
     method,
     body,
-    headers: { ...(key ? { "x-admin-key": key } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: { ...(key ? { "cf-access-jwt-assertion": key } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
   });
 
 let kv: FakeKV;
@@ -33,18 +33,18 @@ const seed = async (at: number, id: string, extra: Partial<Parameters<typeof enq
 
 beforeEach(() => {
   kv = new FakeKV();
-  ctx.env = { INBOX: kv, INBOX_KEY: KEY, LEADS_KEY };
+  ctx.env = { INBOX: kv, TEST_ACCESS: KEY, LEADS_KEY };
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the gate", () => {
   it("answers 503 when the build has no INBOX binding", async () => {
-    ctx.env = { INBOX_KEY: KEY };
+    ctx.env = { TEST_ACCESS: KEY };
     expect((await GET(req("GET"))).status).toBe(503);
   });
 
   it("asks who is asking before it says what the build is missing", async () => {
-    ctx.env = { INBOX_KEY: KEY };
+    ctx.env = { TEST_ACCESS: KEY };
     expect((await GET(req("GET", { key: "wrong" }))).status).toBe(401);
   });
 
@@ -64,39 +64,11 @@ describe("the gate", () => {
     expect(refused.headers.get("cache-control")).toContain("no-store");
   });
 
-  it("opens with a GitHub token that can push, and asks GitHub once per token", async () => {
+  it("refuses a GitHub token that can push and the old admin key header, and asks GitHub nothing", async () => {
     const fetch = vi.fn(async () => reply({ permissions: { push: true } }, 200, SCOPED));
     vi.stubGlobal("fetch", fetch);
-    const token = githubToken();
-    expect((await GET(req("GET", { key: null, token }))).status).toBe(200);
-    expect((await GET(req("GET", { key: null, token }))).status).toBe(200);
-    expect(fetch).toHaveBeenCalledTimes(1);
-  });
-
-  it("refuses a token that cannot push, one GitHub rejects, and GitHub being down", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => reply({ permissions: { push: false } })),
-    );
     expect((await GET(req("GET", { key: null, token: githubToken() }))).status).toBe(401);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => reply({ message: "Bad credentials" }, 401)),
-    );
-    expect((await GET(req("GET", { key: null, token: githubToken() }))).status).toBe(401);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        throw new Error("network");
-      }),
-    );
-    expect((await GET(req("GET", { key: null, token: githubToken() }))).status).toBe(401);
-  });
-
-  it("refuses a made-up bearer string without asking GitHub", async () => {
-    const fetch = vi.fn();
-    vi.stubGlobal("fetch", fetch);
-    expect((await GET(req("GET", { key: null, token: "letmein" }))).status).toBe(401);
+    expect((await GET(new Request(URL_, { headers: { "x-admin-key": KEY } }))).status).toBe(401);
     expect(fetch).not.toHaveBeenCalled();
   });
 });
@@ -203,13 +175,13 @@ describe("DELETE", () => {
 describe("/api/inbox: the gate on every verb and bad bodies", () => {
   const KEY = "inbox-key-for-tests";
   const req = (method: string, body?: string, key: string | null = KEY, query = "") =>
-    new Request(`https://juliangigola.com/api/inbox${query}`, { method, body, headers: key ? { "x-admin-key": key } : {} });
+    new Request(`https://juliangigola.com/api/inbox${query}`, { method, body, headers: key ? { "cf-access-jwt-assertion": key } : {} });
 
   let kv: FakeKV;
   let k: string;
   beforeEach(async () => {
     kv = new FakeKV();
-    ctx.env = { INBOX: kv, INBOX_KEY: KEY, LEADS_KEY };
+    ctx.env = { INBOX: kv, TEST_ACCESS: KEY, LEADS_KEY };
     const e = enquiry({ type: "portrait", name: "QA Test", email: "qa@example.com", detail: "", message: "Hello" }, 1_000, "aaaaaaaa");
     k = enquiryKey(1_000, "aaaaaaaa");
     await kv.put(k, JSON.stringify(e), { metadata: summary(e) });
@@ -218,7 +190,7 @@ describe("/api/inbox: the gate on every verb and bad bodies", () => {
 
   describe("/api/inbox", () => {
     it("is off without the INBOX binding", async () => {
-      ctx.env = { INBOX_KEY: KEY };
+      ctx.env = { TEST_ACCESS: KEY };
       expect((await GET(req("GET"))).status).toBe(503);
     });
 

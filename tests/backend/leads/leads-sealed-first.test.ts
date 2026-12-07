@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeKV, INBOX_KEY as KEY } from "../fakes";
+import { FakeKV, TEST_ACCESS as KEY } from "../fakes";
 import { desk } from "../desk-routes";
 
 /* With LEADS_KEY unset, PATCH and POST say 503 before they read the body, so a bad body cannot hide the missing key. */
@@ -8,7 +8,7 @@ const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
 
 beforeEach(() => {
-  ctx.env = { INBOX: new FakeKV(), INBOX_KEY: KEY };
+  ctx.env = { INBOX: new FakeKV(), TEST_ACCESS: KEY };
 });
 
 describe("leads without LEADS_KEY", () => {

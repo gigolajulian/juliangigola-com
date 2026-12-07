@@ -378,7 +378,7 @@ export function FootLine() {
 /* Screens built from the master carry their own footer line (`FootLine`);
    the pages restyled by tokens only get it here, after `main`. */
 const OWN_FOOT =
-  /^\/($|portfolio(\/video)?$|bts$|about$|contact(\/form)?$|book(\/|$)|portraits$|headshots$|graduation-photos(\/|$)|model-digitals$|weddings$|music-photography$|fashion-photography$|brand-photography$|admin(\/|$)|proof\/)/;
+  /^\/($|portfolio(\/video)?$|bts$|about$|contact(\/form)?$|book(\/|$)|portraits$|headshots(\/(teams|models))?$|graduation-photos(\/|$)|model-digitals$|weddings$|music-photography(\/cover-art)?$|event-photography$|san-(jose|francisco)-photographer$|fashion-photography$|brand-photography$|admin(\/|$)|proof\/)/;
 
 /* The line stays on the private pages and the forms (booking, contract, delivery, proof, contact). */
 const LINE_ONLY = /^\/(booking|contract|delivery|proof|contact|book|admin)(\/|$)/;

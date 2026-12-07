@@ -8,7 +8,7 @@ import { outbound } from "@/lib/net";
  * The editor reads `content/site.json` and commits drafts through the
  * GitHub API. Signed in through Cloudflare Access, it calls here instead of
  * api.github.com, and this forwards the one call with `GITHUB_TOKEN`, so the
- * browser never holds a token. Access only: the admin key never could publish.
+ * browser never holds a token. Access only.
  *
  * Only the calls the editor makes, on this repo: read a file or folder,
  * the branch head, a commit, and write blobs, a tree, a commit and the ref.

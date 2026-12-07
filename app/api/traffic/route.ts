@@ -11,7 +11,7 @@ import { outbound } from "@/lib/net";
  * real visits (Web Analytics, which only counts pages that ran in a
  * browser) and, for the last day, how many page requests were bots.
  *
- * Behind the same gate as the rest of /admin (`isAdmin`): the admin key or a GitHub token that can push.
+ * Behind the same gate as the rest of /admin (`isAdmin`): a Cloudflare Access sign-in.
  * The Cloudflare token stays on the Worker (`CF_ANALYTICS_TOKEN`) and only
  * ever reads analytics.
  * ─────────────────────────────────────────────────────────────── */
@@ -27,7 +27,7 @@ type Viewer = {
 
 export async function GET(request: Request) {
   const { env } = await getCloudflareContext({ async: true });
-  const denied = await refuseAdmin(request, env.INBOX_KEY, env);
+  const denied = await refuseAdmin(request, env);
   if (denied) return denied;
   // Held in a const: the check above does not narrow `env` inside `gql`,
   // which failed the production type check.

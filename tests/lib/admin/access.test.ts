@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ADMIN_EMAIL, forgetAccessKeys, SERVICE, verifyAccess, viaAccess } from "@/lib/admin/access";
+import { ADMIN_EMAIL, DRAFTER, forgetAccessKeys, SERVICE, verifyAccess, viaAccess } from "@/lib/admin/access";
 import { isAdmin } from "@/lib/admin/vouch";
 import { allowed } from "@/lib/admin/github-repo";
 
@@ -100,11 +100,12 @@ describe("viaAccess", () => {
     expect(await viaAccess(write(), env)).toBe(false);
   });
 
-  it("opens the admin gate beside the old key", async () => {
+  it("is the only way through the admin gate: the old admin key and a GitHub token are refused", async () => {
     const t = await sign({});
-    expect(await isAdmin(new Request(url, { headers: { "cf-access-jwt-assertion": t } }), "key", env)).toBe(true);
-    expect(await isAdmin(new Request(url, { headers: { "x-admin-key": "key" } }), "key", env)).toBe(true);
-    expect(await isAdmin(new Request(url), "key", env)).toBe(false);
+    expect(await isAdmin(new Request(url, { headers: { "cf-access-jwt-assertion": t } }), env)).toBe(true);
+    expect(await isAdmin(new Request(url, { headers: { "x-admin-key": "key" } }), env)).toBe(false);
+    expect(await isAdmin(new Request(url, { headers: { authorization: `Bearer ghp_${"t".repeat(36)}` } }), env)).toBe(false);
+    expect(await isAdmin(new Request(url), env)).toBe(false);
   });
 });
 
@@ -137,6 +138,48 @@ describe("QA's service token", () => {
     expect(await call("GET")).toBe(true);
     expect(await call("POST")).toBe(false);
     expect(await call("PATCH")).toBe(false);
+  });
+});
+
+describe("Claude's drafts-only token", () => {
+  const live = { ...env, ACCESS_DRAFT_ID: "claude-drafts.access" };
+  const drafts = () => sign({ email: undefined, common_name: "claude-drafts.access" });
+  const call = async (path: string, method = "GET", cookie = false) => {
+    const t = await drafts();
+    const headers: Record<string, string> = cookie ? { cookie: `CF_Authorization=${t}`, origin: "https://juliangigola.com" } : { "cf-access-jwt-assertion": t };
+    return viaAccess(new Request(`https://juliangigola.com${path}`, { method, headers }), live);
+  };
+
+  it("is recognized only with its own client ID, and is not QA's", async () => {
+    expect(await verifyAccess(await drafts(), live)).toBe(DRAFTER);
+    expect(await verifyAccess(await drafts(), env)).toBeNull();
+    expect(await verifyAccess(await drafts(), { ...env, ACCESS_SERVICE_ID: "claude-drafts.access" })).toBe(SERVICE);
+  });
+
+  it("saves a Gmail draft on the live site", async () => {
+    expect(await call("/api/leads/draft", "POST")).toBe(true);
+  });
+
+  it("opens nothing else: lists, discards, sends, refunds, contracts, exports, money, inbox", async () => {
+    expect(await call("/api/leads/draft")).toBe(false);
+    expect(await call("/api/leads/draft?id=r1", "DELETE")).toBe(false);
+    expect(await call("/api/leads/draft", "POST", true)).toBe(false);
+    expect(await call("/api/leads/send", "POST")).toBe(false);
+    expect(await call("/api/booking/b1", "POST")).toBe(false);
+    expect(await call("/api/booking/b1/desk", "POST")).toBe(false);
+    expect(await call("/api/contract")).toBe(false);
+    expect(await call("/api/contract", "PUT")).toBe(false);
+    expect(await call("/api/export")).toBe(false);
+    expect(await call("/api/leads/export", "POST")).toBe(false);
+    expect(await call("/api/money")).toBe(false);
+    expect(await call("/api/inbox")).toBe(false);
+    expect(await call("/api/inbox", "PATCH")).toBe(false);
+    expect(await call("/api/leads")).toBe(false);
+    expect(await call("/api/admin/github/git/blobs", "POST")).toBe(false);
+  });
+
+  it("is never the hello@ sign-in the send route asks for", async () => {
+    expect(await verifyAccess(await drafts(), live)).not.toBe(ADMIN_EMAIL);
   });
 });
 

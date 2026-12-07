@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
+import { FakeKV, LEADS_KEY, TEST_ACCESS as KEY } from "../fakes";
 import { sealer } from "@/lib/seal";
 import { deliveryDownload } from "@/lib/proofs/delivery-serve";
 import type { Proof } from "@/lib/proofs/proof-model";
@@ -28,7 +28,7 @@ beforeEach(async () => {
   kv = new FakeKV();
   env = {
     INBOX: kv,
-    INBOX_KEY: KEY,
+    TEST_ACCESS: KEY,
     LEADS_KEY,
     PROOFS: {
       get: async (k: string) => {
@@ -89,7 +89,7 @@ describe("publishing a final with its model", () => {
       new Request(`https://juliangigola.com/api/proof?token=${ID}&file=x.jpg&w=2&h=3&final=1&${q}`, {
         method: "PUT",
         body: "xy",
-        headers: { "x-admin-key": KEY, "content-type": "image/jpeg", "content-length": "2" },
+        headers: { "cf-access-jwt-assertion": KEY, "content-type": "image/jpeg", "content-length": "2" },
         duplex: "half",
       } as RequestInit),
     );

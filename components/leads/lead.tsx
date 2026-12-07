@@ -64,7 +64,7 @@ import { depositOfLead, usd } from "@/lib/leads/invoice";
 import { ago, dateTimeLabel, dayLabel, deskCall, now, needsRenewal, isSnoozed, sendLeadPatch, ymdPT } from "@/lib/leads/lead-desk";
 import { statusOf } from "@/lib/http";
 import { DAY_MS } from "@/lib/time-zone";
-import { adminBlob, adminCall, authed } from "@/lib/admin/admin-call";
+import { adminBlob, adminCall } from "@/lib/admin/admin-call";
 import { glyph } from "@/components/desk/chrome";
 import { compose, eventSentence, frostBar, isIosDevice, kindOf, mailto } from "@/components/leads/shared";
 import { People } from "@/components/leads/people";
@@ -410,7 +410,7 @@ function LeadMoreMenu({
 
 /** A privacy request: everything on record for the address as one JSON file (`app/api/leads/export`), for him to read and send. */
 async function exportData(email: string) {
-  const blob = await adminBlob("/api/leads/export", "Export failed", authed(), { email });
+  const blob = await adminBlob("/api/leads/export", "Export failed", { email });
   const url = URL.createObjectURL(blob);
   Object.assign(document.createElement("a"), {
     href: url,
@@ -875,7 +875,7 @@ export function LeadDesk({
                     <Text type="body">{message.message}</Text>
                     {/* Their uploads come through /api/inbox with the same key as everything here; never a public URL. */}
                     {msgKey && (message.files?.length || message.picks?.length) ? (
-                      <References msgKey={msgKey} enquiry={message} auth={authed()} />
+                      <References msgKey={msgKey} enquiry={message} />
                     ) : null}
                   </VStack>
                 </Section>

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
+import { FakeKV, LEADS_KEY, TEST_ACCESS as KEY } from "../fakes";
 import { desk } from "../desk-routes";
 import { sealer } from "@/lib/seal";
 import { recordLead } from "@/lib/leads/lead-store";
@@ -16,7 +16,7 @@ vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudfl
 let kv: FakeKV;
 beforeEach(() => {
   kv = new FakeKV();
-  ctx.env = { INBOX: kv, INBOX_KEY: KEY, LEADS_KEY };
+  ctx.env = { INBOX: kv, TEST_ACCESS: KEY, LEADS_KEY };
 });
 const idOf = async (email: string) => (await sealer(LEADS_KEY)!).id(email);
 
