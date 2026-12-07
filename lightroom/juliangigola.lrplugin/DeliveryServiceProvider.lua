@@ -199,12 +199,13 @@ function provider.publishFinals(exportContext, ownRender)
       url = uploadFinal(collection, remote, rendition, ok, path) or url
     end
   else
-    -- Skip the service's proof-size renders before they start, then render the finals in one session.
-    local byPhoto, photos = {}, {}
+    -- Skip the service's proof-size renders (before its render task gets a turn), then render each final in its
+    -- own session, one at a time, so only one full-size file is on disk at once. A skip that comes too late
+    -- only costs a wasted proof render: that file is deleted unused.
+    local outer = {}
     for _, rendition in exportContext:renditions { stopIfCanceled = true } do
-      rendition:skipRender()
-      byPhoto[rendition.photo.localIdentifier] = rendition
-      photos[#photos + 1] = rendition.photo
+      LrTasks.pcall(rendition.skipRender, rendition)
+      outer[#outer + 1] = rendition
     end
     local s = {}
     provider.updateExportSettings(s)
@@ -213,29 +214,22 @@ function provider.publishFinals(exportContext, ownRender)
     s.LR_export_destinationType = "specificFolder"
     s.LR_export_destinationPathPrefix = dir
     s.LR_export_useSubfolder = false
+    s.LR_export_postProcessing = "doNothing"
     s.LR_collisionHandling = "rename"
     s.LR_renamingTokensOn = false
     s.LR_extensionCase = "lowercase"
     s.LR_reimportExportedPhoto = false
     s.LR_outputSharpeningOn = false
-    local done = {}
-    if #photos > 0 then
-      local finals = LrExportSession { photosToExport = photos, exportSettings = s }
-      for i, r in finals:renditions() do
-        if progress:isCanceled() then break end
-        progress:setPortionComplete((i - 1) / count)
-        local target = byPhoto[r.photo.localIdentifier]
-        local ok, path = r:waitForRender()
-        if target then
-          done[r.photo.localIdentifier] = true
-          url = uploadFinal(collection, remote, target, ok, path) or url
-        elseif ok then
-          LrFileUtils.delete(path)
-        end
-      end
-    end
-    for id, rendition in pairs(byPhoto) do
-      if not done[id] then rendition:uploadFailed("Not rendered. Publish again.") end
+    for i, target in ipairs(outer) do
+      if progress:isCanceled() then break end
+      progress:setPortionComplete((i - 1) / #outer)
+      local ok, path = false, "Not rendered. Publish again."
+      local final = LrExportSession { photosToExport = { target.photo }, exportSettings = s }
+      final:doExportOnCurrentTask()
+      for _, r in final:renditions() do ok, path = r:waitForRender() end
+      url = uploadFinal(collection, remote, target, ok, path) or url
+      local wasted, extra = target:waitForRender()
+      if wasted and extra and LrFileUtils.exists(extra) then LrFileUtils.delete(extra) end
     end
     LrFileUtils.delete(dir)
   end
@@ -413,6 +407,15 @@ function provider.deliverSet()
   if #plans == 0 then
     LrDialogs.message("Deliver collection set", ("No photo in %s has the Green label yet."):format(name))
     return
+  end
+  -- Checked before the site makes a gallery: a proof gallery here under the set's name would block the set.
+  if not existing then
+    for _, c in ipairs(service:getChildCollections()) do
+      if c:getName() == name then
+        LrDialogs.message("Deliver collection set", ("A gallery named %s is already in the Publish Services panel. Rename the collection set, then run this again."):format(name))
+        return
+      end
+    end
   end
   local remote = existing and existing:getRemoteId()
   if not remote then
