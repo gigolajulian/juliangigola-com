@@ -133,7 +133,9 @@ export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => vo
   const [draft, setDraft] = React.useState<string[] | null>(null);
   // A draft keeps the frames that still exist, and frames that arrived since go at the end.
   const shown = React.useMemo(() => (draft ? ids(clientOrder(p.frames, draft)) : saved), [draft, saved, p.frames]);
-  const dirty = !!draft && shown.join() !== saved.join();
+  // The order just saved, until the reloaded gallery catches up: no second Save meanwhile.
+  const [sent, setSent] = React.useState<string | null>(null);
+  const dirty = !!draft && shown.join() !== saved.join() && shown.join() !== sent;
   const [sel, setSel] = React.useState<Set<string>>(new Set());
   const [to, setTo] = React.useState("1");
   const [confirming, setConfirming] = React.useState(false);
@@ -198,10 +200,13 @@ export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => vo
   const save = async () => {
     // The same as shot order saves as none, so frames added later still land by capture time.
     const order = shown.join() === ids(shotOrder(p.frames)).join() ? null : shown;
+    // The draft stays until the reloaded list matches it, so the grid never flicks back to the old order.
+    const key = shown.join();
     if (await call(() => proofApi({ method: "PATCH", path: "/gallery", body: JSON.stringify({ token: p.token, order }) }), "Order saved. The gallery and every mail use it."))
-      setDraft(null);
+      setSent(key);
   };
   const toShot = async () => {
+    setDraft(null);
     await call(() => proofApi({ method: "PATCH", path: "/gallery", body: JSON.stringify({ token: p.token, order: null }) }), "Back to shot order.");
   };
   const makeCover = async () => {
@@ -282,7 +287,15 @@ export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => vo
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <Text>Order changed, not saved</Text>
                   </div>
-                  <Button label="Discard" size="sm" variant="ghost" onClick={() => setDraft(null)} />
+                  <Button
+                    label="Discard"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setDraft(null);
+                      setSent(null);
+                    }}
+                  />
                   <Button label="Save order" size="sm" variant="primary" isDisabled={saving || !!lock} clickAction={save} />
                 </HStack>
               ) : null}
