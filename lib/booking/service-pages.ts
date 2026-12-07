@@ -24,6 +24,7 @@ import { ALL_PROJECTS, LINKABLE, getProject, projectsIn } from "../work/work";
 import { COVER_RELEASES } from "../work/cover-art-data";
 import { PROJECTS as ARCHIVE } from "../work/work-data";
 import type { BookingSlug } from "./slugs";
+import { DEPOSIT } from "@/lib/leads/deposit-terms";
 import type { Frame } from "@/lib/work/work-types";
 
 /** `link`: words of the answer that are a link on the page (`label` is found in `a`); the answer itself stays plain text. */
@@ -157,13 +158,21 @@ const sessionFacts = (s: SessionType) => ({
   session: s.slug,
 });
 
-/** A priced answer, or the on-request one. */
+/** A priced answer, or the on-request one. {price} reads "From $650", {usd} the bare "$650". */
 const costAnswer = (s: SessionType, priced: string) =>
   s.from === null
     ? `Quoted on request, depending on what you need. Send the details through the booking form. ${reply}`.trim()
-    : priced.replace("{price}", formatPrice(s.from));
+    : priced.replace("{price}", formatPrice(s.from)).replace("{usd}", usd(s.from));
 
 const SESSIONS_LINK = { href: "/#sessions", label: "Sessions" };
+
+const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
+/** How booking works, on every session page and the two city pages. The deposits come from DEPOSIT. */
+const BOOK_FAQ: Faq = {
+  q: "How do I book?",
+  a: `Pick a session and a time on my Book a session page. Portraits, headshots, graduation, and studio digitals book there directly. You choose a time from my calendar and pay a deposit by card through Stripe to hold the date: ${usd(DEPOSIT.portraits)} for portraits, ${usd(DEPOSIT.headshots)} for headshots or graduation, and ${usd(DEPOSIT.digitals)} for digitals. The balance is due after the shoot. The deposit is 90% refundable up to 48 hours before the shoot and 70% up to 24 hours. For weddings, music, fashion, and brand work, book a 15-minute call or send the details through the Inquire form, and I send a quote.`,
+  link: { href: "/book", label: "Book a session" },
+};
 const PORTFOLIO = { href: "/portfolio", label: "Portfolio" };
 
 /* ── the photographs ────────────────────────────────────────────── */
@@ -222,9 +231,9 @@ export const BOOKING_PAGES: BookingPage[] = [
   {
     slug: "headshots",
     name: "Headshots",
-    title: "Headshot Photographer, San Francisco & San Jose",
+    title: "Headshot Photographer, San Jose & San Francisco",
     description: `Professional headshots in San Francisco and San Jose: LinkedIn, corporate, actor, and press. Studio lighting, retouched selects, ready in ${heads.turnaround}.`,
-    h1: "Headshots in San Francisco & San Jose",
+    h1: "Headshots in San Jose & San Francisco",
     kicker: "LinkedIn · Corporate · Actors · Press",
     lead: `Clean, current, and usable everywhere: LinkedIn, press, casting, a company about page. Studio lighting, more than one background, and retouched selects back in ${heads.turnaround}.`,
     ...sessionFacts(heads),
@@ -255,7 +264,10 @@ export const BOOKING_PAGES: BookingPage[] = [
     faqs: [
       {
         q: "How much do headshots cost in San Francisco or San Jose?",
-        a: costAnswer(heads, "{price}, with retouched selects and crops for web and print."),
+        a: costAnswer(
+          heads,
+          `A headshot session with me starts at {usd}. It includes studio lighting, more than one background, retouched selects, and crops for web and print, ready in ${heads.turnaround}. I shoot headshots in my studio in San Jose. Shoots in San Francisco have a travel fee.`,
+        ),
       },
       {
         q: "What should I wear for a headshot?",
@@ -273,6 +285,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "Can you photograph a whole team?",
         a: `Yes. Say how many people and roughly when in the booking form, and I quote for the day. ${reply}`.trim(),
       },
+      BOOK_FAQ,
     ],
     tiles: framesOf("headshots"),
     gallery: { href: "/portfolio/headshots", label: "The headshots gallery" },
@@ -321,7 +334,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "How much are graduation photos?",
         a: costAnswer(
           grad,
-          "{price} for 90 minutes on campus at SJSU or Santa Clara University, with two outfit changes, an edited gallery, and a print release. At SF State, USF, UC Berkeley, and farther out, a travel fee applies.",
+          `A graduation session with me starts at {usd}. It includes 90 minutes on campus at SJSU or Santa Clara University, two outfit changes, an edited gallery, and a print release, ready in ${grad.turnaround}. At SF State, USF, UC Berkeley, and campuses farther out, a travel fee applies.`,
         ),
       },
       {
@@ -340,6 +353,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "Do you photograph other campuses?",
         a: "Yes, anywhere in the Bay Area: SF State, USF, UC Berkeley, Stanford, UC Santa Cruz. SJSU and Santa Clara University are included; a travel fee applies farther out.",
       },
+      BOOK_FAQ,
     ],
     tiles: framesOf("graduation"),
     gallery: { href: "/graduation-photos#work", label: "The graduation gallery" },
@@ -348,9 +362,9 @@ export const BOOKING_PAGES: BookingPage[] = [
   {
     slug: "model-digitals",
     name: "Digitals",
-    title: "Model Digitals & Polaroids, SF & San Jose",
-    description: `Agency-standard model digitals (polaroids) in San Francisco and San Jose: full length, three-quarter, and close, front and profile, unretouched. ${formatPrice(digitals.from)}.`,
-    h1: "Model digitals in San Francisco & San Jose",
+    title: "Model Digitals & Polaroids, San Jose & SF",
+    description: `Agency-standard model digitals (polaroids) in San Jose, San Francisco, and the Bay Area: full length, three-quarter, and close, front and profile, unretouched. ${formatPrice(digitals.from)}.`,
+    h1: "Model digitals in San Jose & San Francisco",
     kicker: "Digitals · Polaroids · Agency submissions",
     lead: "Agency-standard digitals: clean light, no retouching, true to how you look. Everything an agency asks for, in one short session.",
     ...sessionFacts(digitals),
@@ -379,7 +393,10 @@ export const BOOKING_PAGES: BookingPage[] = [
       },
       {
         q: "How much do model digitals cost?",
-        a: costAnswer(digitals, `{price}, ready in ${digitals.turnaround}.`),
+        a: costAnswer(
+          digitals,
+          `A model digitals session with me starts at {usd}. It includes full-length, three-quarter, and close-up frames, front and profile, unretouched to agency standard, ready in ${digitals.turnaround}. I shoot digitals in my studio in San Jose.`,
+        ),
       },
       {
         q: "Are digitals retouched?",
@@ -393,6 +410,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "Do you shoot portfolio tests too?",
         a: "Yes. A styled test is a different shoot from digitals. Book it with the $100 deposit. I send the quote after we talk.",
       },
+      BOOK_FAQ,
     ],
     tiles: coversOf("studio-digitals"),
     gallery: { href: "/portfolio?d=studio-digitals", label: "The digitals gallery" },
@@ -414,9 +432,9 @@ export const BOOKING_PAGES: BookingPage[] = [
   {
     slug: "portraits",
     name: "Portraits",
-    title: "Portrait Photographer, San Francisco & San Jose",
+    title: "Portrait Photographer, San Jose & San Francisco",
     description: `Portrait sessions in San Francisco and San Jose: one person and an hour, in the studio or somewhere that says something about you. Ready in ${portraits.turnaround}.`,
-    h1: "Portraits in San Francisco & San Jose",
+    h1: "Portraits in San Jose & San Francisco",
     kicker: "Studio · Location · Editorial",
     lead: "One hour in the studio or on location, with direction, lighting, and retouched selects.",
     ...sessionFacts(portraits),
@@ -433,7 +451,10 @@ export const BOOKING_PAGES: BookingPage[] = [
     faqs: [
       {
         q: "How much is a portrait session?",
-        a: costAnswer(portraits, "{price} for an hour, two looks, and retouched selects."),
+        a: costAnswer(
+          portraits,
+          `A portrait session with me starts at {usd}. It includes one hour in my San Jose studio or on location, two looks, retouched selects, and crops for web and print, ready in ${portraits.turnaround}. Outside San Jose, a travel fee applies.`,
+        ),
       },
       {
         q: "What’s the difference between a portrait and a headshot?",
@@ -447,6 +468,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "What do I get, and when?",
         a: `Retouched selects, cropped for web and print, ready in ${portraits.turnaround}.`,
       },
+      BOOK_FAQ,
     ],
     tiles: coversOf("portraits"),
     // Julian's six: faces in frame, from his other sets.
@@ -465,10 +487,10 @@ export const BOOKING_PAGES: BookingPage[] = [
   {
     slug: "weddings",
     name: "Weddings",
-    title: "Editorial Wedding Photographer, SF & San Jose",
+    title: "Editorial Wedding Photographer, San Jose & SF",
     description:
       "Editorial wedding photography in San Francisco, San Jose, and across the Bay Area: full-day coverage that reads like a magazine. Limited dates.",
-    h1: "Editorial weddings in San Francisco & San Jose",
+    h1: "Editorial weddings in San Jose & San Francisco",
     kicker: "Full day · Editorial · Limited dates",
     lead: weddings.blurb,
     ...sessionFacts(weddings),
@@ -496,7 +518,8 @@ export const BOOKING_PAGES: BookingPage[] = [
     faqs: [
       {
         q: "How much does a wedding photographer cost in San Francisco or San Jose?",
-        a: costAnswer(weddings, "{price} for full-day coverage, an edited gallery, and a print release."),
+        // Weddings have no price, so the answer is its own (costAnswer would read "Quoted on request").
+        a: `I quote each wedding on its own. Full-day coverage includes an edited gallery and a print release, ready in ${weddings.turnaround}, and a second shooter is available. Book a 15-minute call on this page and I send the quote after it.`,
       },
       {
         q: "How far ahead should we book?",
@@ -514,6 +537,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "Do you travel for weddings?",
         a: "Anywhere in the Bay Area, and to Los Angeles, New York, and beyond. Travel is quoted with the booking.",
       },
+      BOOK_FAQ,
     ],
     tiles: framesOf("weddings"),
     gallery: { href: "/portfolio/weddings", label: "The weddings gallery" },
@@ -696,10 +720,10 @@ export const BOOKING_PAGES: BookingPage[] = [
   {
     slug: "event-photography",
     name: "Events",
-    title: "Event Photographer, San Francisco & San Jose",
+    title: "Event Photographer, San Jose & San Francisco",
     description:
       "Event photography in San Francisco and San Jose. I shoot concerts, club nights, DJ sets, launches, and brand events in the light the room already has, and deliver an edited gallery. Quoted on request.",
-    h1: "Event photography in San Francisco & San Jose",
+    h1: "Event photography in San Jose & San Francisco",
     h1One: true,
     kicker: "Concerts · Club nights · Launches",
     lead: "I photograph concerts, club nights, DJ sets, and brand launches, mostly in dark rooms. I move between the stage and the crowd, so the gallery shows the artist and the whole night around them.",
@@ -780,10 +804,10 @@ export const GUIDE_PAGES: GuidePage[] = [
     slug: "headshots/teams",
     name: "Team headshots",
     parent: HEADSHOTS,
-    title: "Team Headshots for Companies, SF & San Jose",
+    title: "Team Headshots for Companies, San Jose & SF",
     description:
       "Team headshots in San Francisco and San Jose, at your office or in my studio. One light and one background for the whole team, and new hires matched later. Quoted on request.",
-    h1: "Team headshots in San Francisco & San Jose",
+    h1: "Team headshots in San Jose & San Francisco",
     kicker: "",
     lead: "I photograph whole teams, either at your office or in my studio in San Jose. Everyone sits in front of the same light and the same background, so the team page on your site looks like one company. When someone new joins later, I set up the same way and their headshot matches the rest.",
     rate: "On request",
@@ -825,10 +849,10 @@ export const GUIDE_PAGES: GuidePage[] = [
     slug: "headshots/models",
     name: "Model headshots",
     parent: HEADSHOTS,
-    title: "Model Headshots, San Francisco & San Jose",
+    title: "Model Headshots, San Jose & San Francisco",
     description:
       "Model headshots in San Francisco and San Jose: a clean look and a moodier one in one session, lightly retouched, with selects ready for your agency the same week.",
-    h1: "Model headshots in San Francisco & San Jose",
+    h1: "Model headshots in San Jose & San Francisco",
     kicker: "",
     lead: "A model headshot shows an agency or a client what you look like right now. I keep the light simple and the retouching light, so your skin and your face stay yours. I shoot a clean look and a moodier one in the same session, and you can send the selects to your agency the same week. Actors who need casting headshots book the same session.",
     ...sessionFacts(heads),
@@ -945,6 +969,7 @@ export const GUIDE_PAGES: GuidePage[] = [
         q: "Do you charge extra to shoot in San Francisco?",
         a: "Yes. My studio is in San Jose, so shoots in San Francisco and around the Bay Area have a travel fee. I add it to the quote.",
       },
+      BOOK_FAQ,
     ],
     // Julian's city tags.
     tiles: framesAt([
@@ -967,12 +992,29 @@ export const GUIDE_PAGES: GuidePage[] = [
       "Photographer in San Jose with a studio in the city: portraits, headshots, editorial and brand work, and travel to San Francisco, Oakland, and Santa Cruz.",
     h1: "Photographer in San Jose",
     kicker: "",
-    lead: "My studio is in San Jose, so most of my sessions start here: portraits, headshots, editorial and brand work. When a shoot needs a location, I travel for it, to San Francisco, Oakland, and Santa Cruz. Every session I book is linked below.",
+    lead: "I’m Julian Gigola, and my studio is in San Jose, so most of my sessions start here: portraits, headshots, graduation photos, and model digitals. I also shoot weddings, fashion editorials, brand campaigns, and music work across the South Bay, including SJSU and Santa Clara University. When a shoot needs a location farther out, I travel to San Francisco, Oakland, and Santa Cruz.",
     rate: formatPrice(lowest),
     price: lowest,
     service: "Photography in San Jose",
     back: { href: "/", label: "Home" },
-    blocks: [],
+    blocks: [
+      {
+        heading: "Sessions and prices",
+        items: [
+          `Portraits: ${formatPrice(portraits.from).toLowerCase()} for one hour and two looks`,
+          `Headshots: ${formatPrice(heads.from).toLowerCase()}, ready in ${heads.turnaround}`,
+          `Graduation: ${formatPrice(grad.from).toLowerCase()} for 90 minutes, SJSU and Santa Clara University included`,
+          `Model digitals: ${formatPrice(digitals.from).toLowerCase()}, ready in ${digitals.turnaround}`,
+          "Weddings: quoted per wedding",
+          "Editorial, brand, music, and event work: quoted per project",
+        ],
+      },
+      {
+        heading: "How to book",
+        body: "Pick a session and a time on my Book a session page, then pay the deposit by card to hold the date. The balance is due after the shoot. I send the studio address once you book. For weddings and commissions, book a 15-minute call or send the details through the Inquire form.",
+        link: { href: "/book", label: "Book a session" },
+      },
+    ],
     where: [
       { name: "San Jose", note: "My studio. I send the exact address once you book." },
       { name: "San Francisco", note: "I travel to San Francisco on request. Travel fees apply." },
@@ -985,6 +1027,7 @@ export const GUIDE_PAGES: GuidePage[] = [
         q: "Can we shoot somewhere other than the studio?",
         a: "Yes. Tell me the place in the form, or ask and I’ll suggest one that fits the look you want. Outside San Jose, a travel fee applies.",
       },
+      BOOK_FAQ,
     ],
     // Julian's city tags; the SJSU frames stay on the graduation page.
     tiles: framesAt(work("places", ["01", "05", "08", "09", "11"])),
