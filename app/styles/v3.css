@@ -2106,3 +2106,10 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 }
 @media (max-width:600px){.v3 .sj-lead{word-spacing:normal;max-width:none}}
 @media (prefers-reduced-motion:reduce){.v3 .sj-shoot .ph img,.v3 .sj-shoot .arrow,.v3 .sj-book .go span{transition:none}.v3 .sj-shoot:hover .ph img{scale:none}}
+/* San Jose's doors: Julian's frames at full strength, light falling off at the foot only, words low and on-photo in both themes */
+.v3 #p-sj .door{--ink:rgb(var(--on-photo));--bg:rgb(var(--scrim));--mute:rgb(var(--on-photo) / .72);--line:rgb(var(--on-photo) / .22);color:var(--ink);justify-content:flex-end;padding-top:40px;background:var(--night)}
+.v3 #p-sj .door>img{opacity:1}
+.v3 #p-sj .door:first-child>img{object-position:50% 22%}
+.v3 #p-sj .door+.door>img{object-position:50% 30%}
+.v3 #p-sj .door::after{background:linear-gradient(to top,rgb(var(--scrim) / .92) 0%,rgb(var(--scrim) / .62) 34%,rgb(var(--scrim) / 0) 62%)}
+@media (max-width:800px){.v3 #p-sj .door{min-height:520px}}
