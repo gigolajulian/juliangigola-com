@@ -27,7 +27,8 @@ const BAR_DONE_MS = 620; // the line runs full (350ms), turns black (200ms), the
 const ROWS = 6; // a wall column's length (DriftWall takes at most six)
 const DECODE_CAP_MS = 1500; // the longest the hand-over waits on the gallery's first screen being drawn
 const CARD_OUT_MS = 450; // `reveal`: the card gone before the gallery comes up
-const RISE_MS = 900;
+const STAGGER_MS = 40; // the first screen's tiles fade in reading order, this far apart
+const STAGGER_SPAN_MS = 600; // and the whole screen's stagger no longer than this
 const GLIDE_OFF_MS = 1100; // a column's eased run off screen on Open
 
 type Frame = { src: string; w: number; h: number };
@@ -225,26 +226,35 @@ export function ProofWall({
     await Promise.race([Promise.all(imgs.map((i) => i.decode().catch(() => {}))), wait(DECODE_CAP_MS)]);
     await wait(Math.max(0, (still ? 0 : CARD_OUT_MS) - (performance.now() - t0)));
     const root = layer.current;
+    // Julian, 2026-12-07: "match the delivery gallery" and "load up more harmoniously". No rise: the first screen's tiles
+    // fade in where they stand, in reading order, each once its photo is drawn (`.proof-cell[data-ok]`, proof.css).
+    const cells = still ? [] : imgs.map((i) => i.closest<HTMLElement>(".proof-cell")).filter((c) => !!c);
+    const step = Math.min(STAGGER_MS, STAGGER_SPAN_MS / Math.max(1, cells.length));
+    cells.forEach((c, k) => {
+      // Cleared at once (no fade out), so each tile starts its fade in from nothing.
+      c.style.transition = "none";
+      delete c.dataset.ok;
+      void getComputedStyle(c).opacity;
+      c.style.transition = "";
+      c.style.setProperty("--in", `${Math.round(k * step)}ms`);
+    });
     flushSync(() => onAccept(name.trim().replace(/\s+/g, " "), email.trim()));
-    const cells = [...(grid.current?.querySelectorAll<HTMLElement>(".proof-cell") ?? [])];
-    const first = cells[0]?.getBoundingClientRect();
-    const pitch = wall ? wall.w + wall.gap : 1;
-    const anims: Animation[] = [];
-    for (const cell of still ? [] : cells) {
-      const r = cell.getBoundingClientRect();
-      if (r.top > innerHeight) break;
-      const col = Math.round((r.left - (first?.left ?? 0)) / pitch);
-      const row = Math.round((r.top - (first?.top ?? 0)) / Math.max(1, first?.height ?? 1));
-      anims.push(
-        cell.animate(
-          [
-            { opacity: 0, transform: "translateY(10px) scale(.985)" },
-            { opacity: 1, transform: "none" },
-          ],
-          { duration: RISE_MS, easing: "cubic-bezier(.22,1,.36,1)", delay: col * 80 + row * 50, fill: "backwards" },
+    // Two frames: the grid is drawn shown and clear before the tiles fade.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        imgs.forEach(
+          (i) =>
+            void i
+              .decode()
+              .catch(() => {})
+              .then(() => {
+                const c = i.closest<HTMLElement>(".proof-cell");
+                if (c) c.dataset.ok = "";
+              }),
         ),
-      );
-    }
+      ),
+    );
+    const anims: Animation[] = [];
     if (still)
       anims.push(
         ...[grid.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: "ease", fill: "backwards" })].filter(
@@ -253,7 +263,7 @@ export function ProofWall({
       );
     const out = root?.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: still ? 600 : 1000,
-      delay: still ? 0 : 250,
+      delay: 0, // the wall dims under the tiles as they fade in, not after
       easing: "cubic-bezier(.4,0,.2,1)",
       fill: "forwards",
     });
@@ -388,7 +398,11 @@ export function ProofWall({
         <button type="submit" className="proof-btn" data-off={!name.trim() || !isEmail(email) || undefined}>
           {words?.cta ?? "Open proofs"}
         </button>
-        {words?.foot ? <p className="proof-lab">{words.foot}</p> : <p className="proof-mu">{words?.note ?? "Keep track of your favorites."}</p>}
+        {words?.foot ? (
+          <p className="proof-lab">{words.foot}</p>
+        ) : (
+          <p className="proof-mu">{words?.note ?? "Keep track of your favorites."}</p>
+        )}
       </form>
     </>
   );
