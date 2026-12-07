@@ -296,6 +296,8 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 .proof[data-wall] :is(.proof-intro,.proof-sort,.proof-tabs,.proof-meta){transition:opacity .42s cubic-bezier(.23,1,.32,1)}
 .proof[data-wall="gate"] :is(.proof-intro,.proof-sort,.proof-tabs,.proof-meta){opacity:0}
 .proof[data-wall="settle"] :is(.proof-intro,.proof-sort,.proof-tabs,.proof-meta){transition-delay:.35s}
+/* ?pwopen=drift: the heading comes up with the grid, one fade (wall.tsx DRIFT_IN_MS) */
+.proof[data-wall="settle"]:has(.pw-layer[data-drift]) :is(.proof-intro,.proof-sort,.proof-tabs,.proof-meta){transition:opacity .7s cubic-bezier(.4,0,.2,1)}
 .proof[data-wall="on"] .proof-cell :is(.proof-no,.proof-mark){animation:pw-in .3s ease-out backwards}
 @keyframes pw-in{from{opacity:0}}
 /* the navbar in the 404's glass (v3.css .site-hdr) */

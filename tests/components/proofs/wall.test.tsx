@@ -74,6 +74,28 @@ describe("ProofWall", () => {
     expect(onAccept).toHaveBeenCalledWith("Maya Ross", "a@b.co");
   });
 
+  it("?pwopen=drift keeps the wall drifting and brings the gallery up in one fade", async () => {
+    history.replaceState(null, "", "/?pwopen=drift");
+    const fades: Keyframe[][] = [];
+    Element.prototype.animate = function (k) {
+      fades.push(k as Keyframe[]);
+      return { finished: Promise.resolve() } as unknown as Animation;
+    };
+    const onDone = vi.fn();
+    const { container } = render(<Gate onAccept={() => {}} onDone={onDone} />);
+    type("Your name", "Maya");
+    type("Your email", "a@b.co");
+    submit();
+    expect(container.querySelector(".pw-layer")!.hasAttribute("data-drift")).toBe(true);
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    // The gallery's one fade up and the wall's fade out; no per-cell rise.
+    expect(fades.map((k) => k.map((f) => f.opacity))).toEqual([
+      [0, 1],
+      [1, 0],
+    ]);
+    history.replaceState(null, "", "/");
+  });
+
   it("the delivery passes its own words", () => {
     render(
       <Gate
