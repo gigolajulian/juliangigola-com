@@ -2234,13 +2234,6 @@ export const PROJECTS: Project[] = [
         alt: "Beamin - Karson",
       },
       {
-        src: "/work/coverart/19.jpg",
-        width: 1600,
-        height: 1600,
-        color: "#B5B7C0",
-        alt: "Hi-Fi - Parsia",
-      },
-      {
         src: "/work/coverart/20.jpg",
         width: 1600,
         height: 1600,

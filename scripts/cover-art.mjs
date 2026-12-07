@@ -88,7 +88,6 @@ const RELEASES = [
   },
   { title: "The River", artist: "TMEUPTEDDY", sides: [{ file: "RIVER - TMEUPTEDDY.jpg" }] },
   { title: "Your Way", artist: "The Szns ft. Swavie", sides: [{ file: "YOUR WAY - THE SZNS (@filmedbyjulian).jpg" }] },
-  { title: "Hi-Fi", artist: "Parsia", sides: [{ file: "Hi-Fi.png" }] },
   { title: "Beamin", artist: "Karson", sides: [{ file: "BEAMIN_-_KARSON.png" }] },
   {
     title: "In the Hoodie on Your Sleeve",

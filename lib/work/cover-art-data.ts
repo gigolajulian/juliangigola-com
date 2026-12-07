@@ -281,22 +281,6 @@ export const COVER_RELEASES: CoverRelease[] = [
     ],
   },
   {
-    slug: "hi-fi",
-    title: "Hi-Fi",
-    artist: "Parsia",
-    frames: [
-      {
-        src: "/covers/hi-fi.jpg",
-        thumb: "/covers/hi-fi-800.jpg",
-        width: 2340,
-        height: 2340,
-        color: "#9F978E",
-        alt: "Cover art for “Hi-Fi” by Parsia",
-        side: null,
-      },
-    ],
-  },
-  {
     slug: "beamin",
     title: "Beamin",
     artist: "Karson",
