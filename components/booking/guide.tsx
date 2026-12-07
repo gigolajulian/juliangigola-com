@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { shareOg } from "@/lib/og/share";
 import { serviceGraph } from "@/lib/og/seo";
 import { LdJson } from "@/components/site/ld-json";
 import { ServiceBook } from "@/components/booking/service";
-import { guidePage } from "@/lib/booking/service-pages";
+import { guidePage, type GuidePage } from "@/lib/booking/service-pages";
 
 /* A page under a booking page (/headshots/teams, /music-photography/cover-art) or a city page
    (/san-jose-photographer): the booking page's layout and structured data, its words in
@@ -21,7 +22,8 @@ export function guideMetadata(slug: string): Metadata {
   };
 }
 
-export function GuideView({ slug }: { slug: string }) {
+/** `body`: a page with its own layout (San Jose) in place of the booking page's. */
+export function GuideView({ slug, body }: { slug: string; body?: (p: GuidePage) => ReactNode }) {
   const p = guidePage(slug);
   if (!p) notFound();
   return (
@@ -38,7 +40,7 @@ export function GuideView({ slug }: { slug: string }) {
           parent: p.parent,
         })}
       />
-      <ServiceBook page={p} frames={p.tiles.map((t) => t.frame)} />
+      {body ? body(p) : <ServiceBook page={p} frames={p.tiles.map((t) => t.frame)} />}
     </>
   );
 }

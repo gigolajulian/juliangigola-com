@@ -202,7 +202,7 @@ const coversOf = (category: string, n = Infinity, prefer: string[] = []): Tile[]
 };
 
 /** Chosen frames by address, in the order given, each opening its project. */
-const framesAt = (srcs: string[]): Tile[] =>
+export const framesAt = (srcs: string[]): Tile[] =>
   srcs.map((src) => {
     /* A folder can keep its old name after the project's slug changed (giselle-studio-digitals is
        /portfolio/giselle), and a picked frame can be one the set no longer shows (giselle 08, Julian's pick). */
@@ -987,12 +987,12 @@ export const GUIDE_PAGES: GuidePage[] = [
     slug: "san-jose-photographer",
     name: "San Jose",
     area: ["San Jose"],
-    title: "Photographer in San Jose | Portraits, Headshots, Events",
+    title: "San Jose Photographer | Portraits, Headshots and Editorial",
     description:
       "Photographer in San Jose with a studio in the city: portraits, headshots, editorial and brand work, and travel to San Francisco, Oakland, and Santa Cruz.",
-    h1: "Photographer in San Jose",
+    h1: "San Jose Photographer",
     kicker: "",
-    lead: "I’m Julian Gigola, and my studio is in San Jose, so most of my sessions start here: portraits, headshots, graduation photos, and model digitals. I also shoot weddings, fashion editorials, brand campaigns, and music work across the South Bay, including SJSU and Santa Clara University. When a shoot needs a location farther out, I travel to San Francisco, Oakland, and Santa Cruz.",
+    lead: "I’m Julian Gigola. My studio is in San Jose, and most of my sessions happen there: portraits, headshots, graduation photos, and model digitals. I also shoot weddings, fashion editorials, brand campaigns, and music. I cover the South Bay, including SJSU and Santa Clara University, and travel to San Francisco, Oakland, and Santa Cruz for shoots farther out.",
     rate: formatPrice(lowest),
     price: lowest,
     service: "Photography in San Jose",
