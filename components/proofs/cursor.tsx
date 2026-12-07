@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { matches } from "@/lib/device";
+import { noSubscribe } from "@/lib/utils";
 
 /* ── the proof cursor ─────────────────────────────────────────────
  * Over a proof or delivery grid the pointer is a
@@ -9,17 +11,18 @@ import { matches } from "@/lib/device";
  * clockwise; on the pick ring it becomes a +, and × once picked. Off the
  * grid the real cursor is back, in the same pose. Mouse only: the class
  * that hides the system cursor is set here, so touch and no-JS keep it.
+ * It is set only while the drawn arrow is on, and the arrow lives on <body>:
+ * inside `.proof` the wall's `.proof[data-wall]>div` rule made it relative,
+ * under the grid, and the pointer vanished over the photos (2026-12-07).
  * Styles: `.proof-cur` in proof.css.
  * ─────────────────────────────────────────────────────────────── */
 export function ProofCursor() {
-  const ref = React.useRef<HTMLDivElement>(null);
-  const [mac, setMac] = React.useState(false);
+  const host = React.useSyncExternalStore(noSubscribe, () => document.body, () => null);
+  const mac = React.useSyncExternalStore(noSubscribe, () => /Mac/.test(navigator.platform), () => false);
+  const [el, setEl] = React.useState<HTMLDivElement | null>(null);
   React.useEffect(() => {
-    const el = ref.current;
     if (!el || !matches("fine")) return;
-    setMac(/Mac/.test(navigator.platform));
     const root = document.documentElement;
-    root.classList.add("proof-cur-on");
     let x = 0;
     let y = 0;
     let frame = 0;
@@ -29,6 +32,7 @@ export function ProofCursor() {
       const grid = t?.closest(".proof-grid");
       const mark = t?.closest(".proof-mark");
       el.toggleAttribute("data-on", !!grid);
+      root.classList.toggle("proof-cur-on", !!grid);
       el.toggleAttribute("data-cell", !!t?.closest(".proof-cell"));
       el.toggleAttribute("data-ring", !!mark);
       el.toggleAttribute("data-picked", mark?.getAttribute("aria-pressed") === "true");
@@ -59,15 +63,17 @@ export function ProofCursor() {
       removeEventListener("click", picked);
       root.removeEventListener("pointerleave", out);
     };
-  }, []);
-  return (
-    <div ref={ref} className="proof-cur" data-mac={mac || undefined} aria-hidden="true">
+  }, [el]);
+  if (!host) return null;
+  return createPortal(
+    <div ref={setEl} className="proof-cur" data-mac={mac || undefined} aria-hidden="true">
       <svg className="proof-cur-a" viewBox="0 0 13 20">
         <path d="M.5 .5V16.5L4.5 12.8 7.3 19 9.8 17.9 7.1 11.8H12.5Z" />
       </svg>
       <svg className="proof-cur-p" viewBox="0 0 16 16">
         <path d="M8 1V15M1 8H15" />
       </svg>
-    </div>
+    </div>,
+    host,
   );
 }
