@@ -15,7 +15,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { Text } from "@astryxdesign/core/Text";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { proofApi, type ProofRow } from "@/lib/proofs/proof-desk";
-import { publicId, THUMB_W, type ViewerEvent } from "@/lib/proofs/proof-model";
+import { clientOrder, publicId, THUMB_W, type ViewerEvent } from "@/lib/proofs/proof-model";
 import { stampPT } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { canonical } from "@/lib/seal";
@@ -41,7 +41,9 @@ export function ActivityDesk({ p, changed }: { p: ProofRow; changed: () => void 
       </Text>
     );
   const file = (id?: string) => (id ? (p.frames.find((f) => f.id === id)?.file ?? id) : "");
-  const num = (id?: string) => (id ? `#${p.frames.findIndex((f) => f.id === id) + 1}` : "");
+  // The proof number the client sees.
+  const order = clientOrder(p.frames, p.order);
+  const num = (id?: string) => (id ? `#${order.findIndex((f) => f.id === id) + 1}` : "");
   const models = [...new Set((p.finals ?? []).map((f) => f.model).filter((m): m is string => !!m))].sort((a, b) =>
     a.localeCompare(b, undefined, { numeric: true }),
   );

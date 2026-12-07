@@ -6,6 +6,7 @@
  * the desk with the same name, email, Instagram or phone shows before he adds a second.
  * ─────────────────────────────────────────────────────────────── */
 
+import { SOURCES } from "@/lib/leads/source";
 import * as React from "react";
 import { Layout, LayoutContent, LayoutHeader, HStack, VStack } from "@astryxdesign/core/Layout";
 import { Grid } from "@astryxdesign/core/Grid";
@@ -20,7 +21,6 @@ import { STAGES, type Lead, type LeadSummary, type Stage } from "@/lib/leads/lea
 import { deskCall, type Size } from "@/lib/leads/lead-desk";
 import { errorText } from "@/lib/utils";
 
-const SOURCES = ["Instagram DM", "Referral", "Text", "Phone call", "Email", "In person", "Other"];
 const norm = (s: string) => s.trim().toLowerCase().replace(/^@/, "");
 const digits = (s: string) => s.replace(/\D/g, "");
 

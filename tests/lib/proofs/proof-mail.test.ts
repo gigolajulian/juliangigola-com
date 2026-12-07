@@ -45,6 +45,12 @@ describe("receiptMail", () => {
     expect(m.text).not.toContain(".jpg");
   });
 
+  it("numbers the selects by Julian's order when he set one, as the gallery showed them", () => {
+    // c is first in his order, so it is proof 001 in the receipt.
+    expect(receiptMail(proof({ selects: ["c", "a"], order: ["c", "a", "b"] })).text).toContain("001\n002");
+    expect(receiptMail(proof({ selects: ["a"], order: ["b", "c", "a"] })).text).toContain("003");
+  });
+
   it("leaves Paid out when nothing was owed", () => {
     expect(receiptMail(proof({ selects: ["a"] })).text).not.toContain("Paid");
   });

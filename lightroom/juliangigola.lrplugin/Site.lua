@@ -16,13 +16,17 @@ local M = {}
 
 M.SITE = "https://juliangigola.com"
 M.API = M.SITE .. "/api/proof"
--- The same GitHub token the website export saves; the site checks it can push to the repo.
+-- The site key (LIGHTROOM_KEY on the site), saved in File > Export > juliangigola.com. It opens /api/proof only.
+-- Until one is saved, the GitHub token the website export saves is sent instead, as before.
+M.SITE_KEY = "site-key"
 local TOKEN_KEY = "github-token"
 
 local function token()
+  local k = LrPasswords.retrieve(M.SITE_KEY)
+  if k and k ~= "" then return k end
   local t = LrPasswords.retrieve(TOKEN_KEY)
   if not t or t == "" then
-    error("No GitHub token yet. Open File > Export > juliangigola.com once, paste it and press Save.", 0)
+    error("No site key yet. Open File > Export > juliangigola.com once, paste it in Site key and press Save.", 0)
   end
   return t
 end
@@ -38,7 +42,7 @@ end
 function M.check(body, hdrs, what)
   local status = hdrs and tonumber(hdrs.status)
   if not status then error("Could not reach juliangigola.com (" .. what .. "). Check the connection and publish again.", 0) end
-  if status == 401 then error("The site did not accept the GitHub token. Paste a new one in File > Export > juliangigola.com.", 0) end
+  if status == 401 then error("The site did not accept the site key. Paste it again in File > Export > juliangigola.com, Site key.", 0) end
   if status >= 300 then
     local msg = body and body:match('"error"%s*:%s*"([^"]*)"') or what
     error(("juliangigola.com said %d: %s"):format(status, msg), 0)

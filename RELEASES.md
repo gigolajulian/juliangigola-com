@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.520
+
+San Jose first in Where I shoot, ChatGPT as a lead source, a Lightroom site key, two covers off cover art, an Up next button, and full frame control on the proofs desk.
+
 ## v3.0.519
 
 Cleanup: leftover photos, images and scripts that nothing on the site used are removed.
