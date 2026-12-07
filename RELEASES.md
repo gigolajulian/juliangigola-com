@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.522
+
+Admin sign-in works again from my other Access addresses.
+
 ## v3.0.521
 
 Admin opens only through Cloudflare Access, the contact form asks how you found me, a new San Jose page, four new covers, a Leads app fix, AI search copy, and one footer per page.
