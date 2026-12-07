@@ -29,6 +29,8 @@ export type ProofFrame = {
   h: number;
   /** Capture time, Unix seconds, from Lightroom. Older galleries have none: they keep upload order and no looks. */
   t?: number;
+  /** Place in the Lightroom collection's Custom Order, from 1, sent after each publish. Unset: capture time decides. */
+  pos?: number;
 };
 
 /** One finished photo for the delivery: the full-size JPEG Lightroom's Delivery service published. */
@@ -426,9 +428,28 @@ export function closingSoon(closes: string | null | undefined, now = Date.now())
   return left > 0 && left <= REMIND_DAYS * DAY_MS ? Math.ceil(left / DAY_MS) : null;
 }
 
-/** Frames by capture time when every frame has one, else as uploaded (a frame published later went to the end). */
-export function shotOrder<F extends { t?: number }>(frames: F[]): F[] {
-  return frames.every((f) => f.t) ? [...frames].sort((a, b) => a.t! - b.t!) : frames;
+/** Frames in the Lightroom collection's Custom Order (`pos`) when it was sent; frames without a place follow by capture time
+    when every frame has one, else as uploaded (a frame published later went to the end). */
+export function shotOrder<F extends { t?: number; pos?: number }>(frames: F[]): F[] {
+  const byTime = frames.every((f) => f.t) ? [...frames].sort((a, b) => a.t! - b.t!) : frames;
+  if (!frames.some((f) => f.pos)) return byTime;
+  return [...byTime.filter((f) => f.pos).sort((a, b) => a.pos! - b.pos!), ...byTime.filter((f) => !f.pos)];
+}
+
+/** The Lightroom order is not capture order: look breaks (which follow capture time) would cut it up, so the gallery drops them. */
+export function placedOutOfTime(frames: { id: string; t?: number; pos?: number }[]): boolean {
+  if (!frames.some((f) => f.pos)) return false;
+  const placed = shotOrder(frames).map((f) => f.id).join();
+  return placed !== shotOrder(frames.map(({ pos: _, ...f }) => f)).map((f) => f.id).join();
+}
+
+/** Frames placed in the order Lightroom sent (`ids`, its published photo ids in Custom Order): each listed frame gets its place,
+    the rest lose theirs. Undefined when `ids` is not a list of strings. */
+export function placeFrames(frames: ProofFrame[], ids: unknown): ProofFrame[] | undefined {
+  if (!Array.isArray(ids) || !ids.every((x) => typeof x === "string")) return undefined;
+  const place = new Map<string, number>();
+  for (const id of ids as string[]) if (!place.has(id)) place.set(id, place.size + 1);
+  return frames.map(({ pos: _, ...f }) => (place.has(f.id) ? { ...f, pos: place.get(f.id) } : f));
 }
 
 /** The order the client sees and every mail numbers by: Julian's `order` when set, else shot order. Ids in `order` that are not
@@ -478,8 +499,8 @@ export function publicView(p: Proof) {
     frames: clientOrder(p.frames, p.order).map(({ id, w, h, t, file }) => ({ id, w, h, ...(t ? { t } : {}), ...(p.labels ? { file } : {}) })),
     subhead: p.subhead ?? null,
     labels: !!p.labels,
-    /** Julian set the order: no look breaks, they follow capture time. */
-    ordered: !!p.order?.length,
+    /** Julian set the order, on the desk or in Lightroom: no look breaks, they follow capture time. */
+    ordered: !!p.order?.length || placedOutOfTime(p.frames),
     // Picks belong to whoever typed their email; only the sent ones are shared.
     selects: p.submittedAt ? p.selects : [],
     included: p.included,

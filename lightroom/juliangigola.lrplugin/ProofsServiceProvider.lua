@@ -59,6 +59,8 @@ provider.titleForGoToPublishedPhoto = "disable"
 provider.disableRenamePublishedCollection = false
 provider.canAddCommentsToService = function() return false end
 provider.titleForPhotoRating = "Selected"
+-- Custom Order: drag the frames in a proof gallery and the client sees that order (imposeSortOrderOnPublishedCollection).
+provider.supportsCustomSortOrder = true
 -- Proofs carry pixels and a file name only: labels, flags and other metadata (the client's picks
 -- included) never mark a frame for re-publish. Develop edits still do.
 function provider.metadataThatTriggersRepublish()
@@ -248,6 +250,28 @@ function provider.deletePublishedCollection(publishSettings, info)
   local kind = kindOf(pc)
   if kind == "delivery" then return Delivery.deletePublishedCollection(publishSettings, info) end
   if kind == "proof" then send("DELETE", "?token=" .. enc(info.remoteId)) end
+end
+
+--- After each publish of a gallery in Custom Order (Julian 2026-12-07, galleries grouped by pose): its frames' order goes
+--  to the site in one write. Capture time orders frames it does not list. Deliveries keep shot order: skipped.
+--  Never in the way of a publish: a refusal (selects already in, the order is locked) or a failed call is only logged.
+function provider.imposeSortOrderOnPublishedCollection(publishSettings, info, remoteIdSequence)
+  local remote = info.remoteId
+  if not remote or type(remoteIdSequence) ~= "table" then return end
+  local pc
+  local function walk(node)
+    for _, c in ipairs(node:getChildCollections()) do
+      if c:getRemoteId() == remote and c:getName() == info.publishedCollectionInfo.name then pc = pc or c end
+    end
+    for _, set in ipairs(node:getChildCollectionSets()) do walk(set) end
+  end
+  walk(info.publishService)
+  if not (pc and kindOf(pc) == "proof") then return end
+  local ids = {}
+  for i, id in ipairs(remoteIdSequence) do ids[i] = tostring(id) end
+  -- LrTasks.pcall: plain pcall cannot wrap LrHttp, which yields.
+  local ok, err = LrTasks.pcall(send, "PATCH", nil, { token = remote, positions = require("Json").array(ids) })
+  if not ok then print("juliangigola.com: order not saved: " .. tostring(err)) end
 end
 
 function provider.goToPublishedCollection(publishSettings, info)
