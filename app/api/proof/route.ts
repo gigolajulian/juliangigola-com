@@ -24,7 +24,7 @@ import {
  *   GET    ?preview=X | ?remind=X      a mail as it would go out
  *   POST   {action:"create", ...}      new gallery, returns token + url
  *   POST   {action, token, ...}        send, deliver, remind, relink, forget, reopen, extend, pulled
- *   PATCH  {token, ...settings}        name, email, note, included, price, days, watermark
+ *   PATCH  {token, ...settings}        name, email, note, included, price, days, watermark, positions (Lightroom Custom Order)
  *   PUT    ?token&id&file&w&h  <jpeg>  add or replace one frame
  *   PUT    ?token&id&...&final=1[&model=<label>&top=1] <jpeg> add or replace one final (Lightroom's Delivery service)
  *   DELETE ?token&id | &ids            drop frames
