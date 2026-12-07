@@ -281,8 +281,6 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .chips button{flex:none;height:36px;padding:0 14px;background:none;border:1px solid var(--line);border-radius:999px;color:var(--mute);font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
 .v3 .chips button[aria-pressed="true"]{border-color:var(--ink);color:var(--ink)}
 .v3 .chips button span{margin-left:6px;color:var(--mute)}
-/* contact forms: the optional fields say so quietly, after the label */
-.v3 .opt-tag{opacity:.75;text-transform:lowercase}
 .v3 .found{margin-bottom:20px}
 .v3 .found .chips{flex-wrap:wrap;padding:0;margin-top:4px;overflow:visible;-webkit-mask-image:none;mask-image:none}
 /* 3 + 2 at every width (Julian): the break is its own full-width flex item */
