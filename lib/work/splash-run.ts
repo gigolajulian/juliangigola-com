@@ -8,10 +8,9 @@ import { HERO } from "@/lib/photos";
    either theme, so it never shows twice. Read on the server (`layout.tsx`)
    so the project list stays out of the page's scripts. */
 const COUNT = 8;
-const HIDDEN = ["realestate"]; // off the portfolio grid, as on `/portfolio`
 const ENDS = new Set([HERO[0].d.src, HERO[0].l.src]);
 
 export const SPLASH_RUN: string[] = ORDER.flatMap((slug) => PROJECTS.find((p) => p.slug === slug) ?? [])
-  .filter((p) => !HIDDEN.includes(p.slug) && !ENDS.has(p.cover.src))
+  .filter((p) => !ENDS.has(p.cover.src))
   .slice(0, COUNT)
   .map((p) => p.cover.src);
