@@ -49,7 +49,7 @@ import { forDesk, hashPass, listProofs, nextProofId, readProof, writeProof, writ
 import { deliveryMail, deliveryUrl, proofMail, proofUrl, reminderMail, webImages } from "@/lib/proofs/proof-mail";
 import { MAX_FINAL, storeFinal } from "@/lib/proofs/delivery";
 import { deliveryCardKeys } from "@/lib/proofs/delivery-card";
-import { settleTransfer } from "@/lib/proofs/submit";
+import { checkPaid, finalize, settleTransfer } from "@/lib/proofs/submit";
 import { deliverFinals, dropKeys, mailAdded, relinkProof, resendMail, sendProofs, sendReminder, type Refused } from "@/lib/proofs/actions";
 import { bodyOf, json } from "@/lib/http";
 
@@ -102,8 +102,13 @@ export async function listGalleries(g: Gated, withArchived = false) {
   const all = await Promise.all(
     (await listProofs(g.kv)).map(async (x) => {
       const p = await readProof(g.kv, g.s, x.token).catch(logged("proof list", x.token));
+      if (!p) return p;
+      // A Checkout the client paid but never came back from locks here (one Stripe call per open checkout), as the gallery page does.
+      const key = g.env.STRIPE_SECRET_KEY;
+      const ok = key && p.checkout && !p.submittedAt ? await checkPaid(key, p, p.checkout) : null;
+      if (ok && ok !== "down") return finalize(g.env, g.kv, g.s, p, ok);
       // Bank payments still settling are checked each time the desk opens.
-      return p && settleTransfer(g.env, g.kv, g.s, p);
+      return settleTransfer(g.env, g.kv, g.s, p);
     }),
   );
   return json({

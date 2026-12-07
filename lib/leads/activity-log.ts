@@ -99,7 +99,8 @@ export async function readMaster(kv: KV, s: Sealer): Promise<MasterEntry[]> {
 /** One CSV cell: quoted when it must be, and a leading = + - @ defused so a spreadsheet never runs it. */
 export const csvCell = (v: unknown) => {
   let s = v === undefined || v === null ? "" : String(v);
-  if (/^[=+\-@]/.test(s)) s = `'${s}`;
+  // Strings only: a negative amount stays a number in the Sheet.
+  if (typeof v === "string" && /^[=+\-@]/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
