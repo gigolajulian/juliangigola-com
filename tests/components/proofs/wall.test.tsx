@@ -15,11 +15,12 @@ function Gate(props: {
   onAccept: (n: string, e: string) => void;
   onDone: () => void;
   words?: { lab: string; title: string; cta: string; note: string };
+  cells?: boolean;
 }) {
   const grid = React.useRef<HTMLDivElement>(null);
   return (
     <>
-      <div ref={grid} />
+      <div ref={grid}>{props.cells ? [0, 1].map((i) => <div key={i} className="proof-cell" />) : null}</div>
       <ProofWall frames={frames} grid={grid} isEmail={isEmail} {...props} />
     </>
   );
@@ -74,25 +75,25 @@ describe("ProofWall", () => {
     expect(onAccept).toHaveBeenCalledWith("Maya Ross", "a@b.co");
   });
 
-  it("?pwopen=drift keeps the wall drifting and brings the gallery up in one fade", async () => {
-    history.replaceState(null, "", "/?pwopen=drift");
-    const fades: Keyframe[][] = [];
-    Element.prototype.animate = function (k) {
-      fades.push(k as Keyframe[]);
-      return { finished: Promise.resolve() } as unknown as Animation;
+  it("?pwopen=dlv brings the first screen up whole, as the delivery does", async () => {
+    const run = async (q: string) => {
+      history.replaceState(null, "", q);
+      const rises: Element[] = [];
+      Element.prototype.animate = function (this: Element) {
+        if (this.classList.contains("proof-cell")) rises.push(this);
+        return { finished: Promise.resolve() } as unknown as Animation;
+      };
+      const onDone = vi.fn();
+      const view = render(<Gate onAccept={() => {}} onDone={onDone} cells />);
+      type("Your name", "Maya");
+      type("Your email", "a@b.co");
+      submit();
+      await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1), { timeout: 3000 });
+      view.unmount();
+      return rises.length;
     };
-    const onDone = vi.fn();
-    const { container } = render(<Gate onAccept={() => {}} onDone={onDone} />);
-    type("Your name", "Maya");
-    type("Your email", "a@b.co");
-    submit();
-    expect(container.querySelector(".pw-layer")!.hasAttribute("data-drift")).toBe(true);
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1), { timeout: 3000 });
-    // The gallery's one fade up and the wall's fade out; no per-cell rise.
-    expect(fades.map((k) => k.map((f) => f.opacity))).toEqual([
-      [0, 1],
-      [1, 0],
-    ]);
+    expect(await run("/")).toBe(2);
+    expect(await run("/?pwopen=dlv")).toBe(0);
     history.replaceState(null, "", "/");
   });
 

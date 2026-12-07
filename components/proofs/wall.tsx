@@ -30,13 +30,8 @@ const DECODE_CAP_MS = 1500; // the longest the hand-over waits on the gallery's 
 const CARD_OUT_MS = 450; // `reveal`: the card gone before the gallery comes up
 const RISE_MS = 900;
 const GLIDE_OFF_MS = 1100; // a column's eased run off screen on Open
-const DRIFT_DECODE_CAP_MS = 6000; // `?pwopen=drift`: the first screen waits this long to be fully drawn before it shows
-const DRIFT_IN_MS = 700; // `?pwopen=drift`: the gallery's one fade in
-const DRIFT_OUT_MS = 1200; // `?pwopen=drift`: the still drifting wall's fade out
 
 type Frame = { src: string; w: number; h: number };
-/** How Open proofs hands over: the columns glide off (the default), the wall drifts out under one fade (`?pwopen=drift`, Julian's ask 2026-12-07, on trial), or reduced motion's still cross fade. */
-type Hand = "glide" | "drift" | "still";
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -96,7 +91,6 @@ export function ProofWall({
   const [ready, setReady] = React.useState(false);
   const [leaving, setLeaving] = React.useState(false);
   const [glidingOff, setGlidingOff] = React.useState(false);
-  const [drifting, setDrifting] = React.useState(false);
   const shown = React.useCallback(() => {
     window.setTimeout(() => setReady(true), reducedMotion() ? 0 : READY_AFTER_MS);
   }, []);
@@ -194,12 +188,8 @@ export function ProofWall({
 
   function open() {
     if (leaving) return;
-    if (reducedMotion()) reveal("still");
-    else if (qflag("pwopen", "drift")) {
-      // The wall keeps its drift (no hold) and fades out once the gallery's first screen is drawn.
-      setDrifting(true);
-      void reveal("drift");
-    } else glideOff();
+    if (reducedMotion()) reveal(true);
+    else glideOff();
   }
 
   /** Open: the wall's columns stop and glide off screen, every other one up or down, from the middle out,
@@ -218,15 +208,14 @@ export function ProofWall({
       }),
     );
     setGlidingOff(true);
-    void reveal("glide");
+    void reveal(false);
   }
 
   /** The card goes and the gallery's first screen comes up in place once every photo in it is drawn; under `glideOff`
    *  the columns leave meanwhile. Reduced motion (Julian's
    *  call): the wall stays, held still by
    *  DriftWall, and the gallery fades in over it while it fades out. */
-  async function reveal(hand: Hand) {
-    const still = hand === "still";
+  async function reveal(still: boolean) {
     setLeaving(true);
     const t0 = performance.now();
     const imgs = [...(grid.current?.querySelectorAll<HTMLImageElement>(".proof-cell img") ?? [])].filter(
@@ -234,10 +223,7 @@ export function ProofWall({
     );
     for (const i of imgs) i.loading = "eager";
     const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
-    await Promise.race([
-      Promise.all(imgs.map((i) => i.decode().catch(() => {}))),
-      wait(hand === "drift" ? DRIFT_DECODE_CAP_MS : DECODE_CAP_MS),
-    ]);
+    await Promise.race([Promise.all(imgs.map((i) => i.decode().catch(() => {}))), wait(DECODE_CAP_MS)]);
     await wait(Math.max(0, (still ? 0 : CARD_OUT_MS) - (performance.now() - t0)));
     const root = layer.current;
     flushSync(() => onAccept(name.trim().replace(/\s+/g, " "), email.trim()));
@@ -245,7 +231,9 @@ export function ProofWall({
     const first = cells[0]?.getBoundingClientRect();
     const pitch = wall ? wall.w + wall.gap : 1;
     const anims: Animation[] = [];
-    for (const cell of hand === "glide" ? cells : []) {
+    // `?pwopen=dlv` (on trial, Julian 2026-12-07: "match the delivery gallery"): the first screen comes up whole, no per-cell
+    // rise, as the delivery's models view does (it hands this wall an empty stand-in grid, so nothing rises there).
+    for (const cell of still || qflag("pwopen", "dlv") ? [] : cells) {
       const r = cell.getBoundingClientRect();
       if (r.top > innerHeight) break;
       const col = Math.round((r.left - (first?.left ?? 0)) / pitch);
@@ -260,19 +248,15 @@ export function ProofWall({
         ),
       );
     }
-    if (hand !== "glide")
+    if (still)
       anims.push(
-        ...[
-          grid.current?.animate([{ opacity: 0 }, { opacity: 1 }], {
-            duration: still ? 600 : DRIFT_IN_MS,
-            easing: still ? "ease" : "cubic-bezier(.4,0,.2,1)",
-            fill: "backwards",
-          }),
-        ].filter((a) => !!a),
+        ...[grid.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: "ease", fill: "backwards" })].filter(
+          (a) => !!a,
+        ),
       );
     const out = root?.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: still ? 600 : hand === "drift" ? DRIFT_OUT_MS : 1000,
-      delay: hand === "glide" ? 250 : 0,
+      duration: still ? 600 : 1000,
+      delay: still ? 0 : 250,
       easing: "cubic-bezier(.4,0,.2,1)",
       fill: "forwards",
     });
@@ -301,7 +285,6 @@ export function ProofWall({
         data-ready={ready || undefined}
         data-leave={leaving || undefined}
         data-off={glidingOff || undefined}
-        data-drift={drifting || undefined}
       >
         {wall && loaded ? (
           <DriftWall
@@ -326,7 +309,7 @@ export function ProofWall({
             dim={0.6}
             overlayColor="var(--background)"
             density={0.5}
-            hold={leaving && !drifting}
+            hold={leaving}
             onShown={shown}
           />
         ) : null}
