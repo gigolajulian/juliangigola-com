@@ -178,8 +178,9 @@ describe("submitEnquiry", () => {
     expect((await send()).status).toBe("sent");
     expect(client.sent).toHaveLength(1);
     const m = client.sent[0] as { to: { email: string }; from: { email: string }; replyTo: string; subject: string; text: string };
-    expect(m).toMatchObject({ to: { email: "qa@example.com" }, from: { email: "book@juliangigola.com" }, replyTo: "hello@juliangigola.com", subject: "Got your note, QA" });
-    expect(m.text).toContain("Your note: A portrait session.");
+    expect(m).toMatchObject({ to: { email: "qa@example.com" }, from: { email: "book@juliangigola.com" }, replyTo: "hello@juliangigola.com", subject: "Got your note" });
+    // Fixed text: nothing typed goes back out (audit 8).
+    expect(m.text).not.toContain("A portrait session.");
     expect(m.text).not.toMatch(/24 hours|within a day/);
     await send({ ...GOOD, company: "Spam LLC" });
     expect(client.sent).toHaveLength(1);

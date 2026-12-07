@@ -17,21 +17,21 @@ import {
   type Proof,
 } from "@/lib/proofs/proof-model";
 import { isEmail } from "@/lib/utils";
-import { checkPass, guardOf, passCookie, passValue, shutReason, readPublic, writeProof, writeViews } from "@/lib/proofs/proof-store";
+import { checkPass, guardOf, passCookie, passValue, shutReason, readProof, readPublic, writeProof, writeViews } from "@/lib/proofs/proof-store";
 import { bodyOf, json, limited, limitedFor, upstreamError } from "@/lib/http";
 import { refused, secretFor, verifyTurnstile } from "@/lib/turnstile";
 import { sha256Hex } from "@/lib/token";
 import { alertHello } from "@/lib/email/hello-mail";
 import { actionAlert, worthMail } from "@/lib/proofs/proof-mail";
 
-/* ── proofs, the client's side (the routes under `app/api/proof/[token]`) ────────────────────────────────────
+/* â”€â”€ proofs, the client's side (the routes under `app/api/proof/[token]`) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
  * The token in the path is the only key; the email typed at the gate (any
  * address) names who is picking, and every call logs under it. PATCH saves
  * that address's picks as they go; POST {action:"track"} logs an open, the
  * review screen, time on the page and per-frame looks; POST sends the
  * picks, through Checkout when there are extras; POST {confirm} checks a
  * Checkout session on the way back.
- * ─────────────────────────────────────────────────────────────── */
+ * â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 /** A gallery that is there but will not open (a rotated LEADS_KEY): JSON, like every other answer. */
 const unopenable = () => json({ error: "This gallery cannot be opened right now." }, 500);
@@ -151,7 +151,9 @@ export async function track(token: string, request: Request, b: Record<string, u
   const open = kind === "open" ? { device: device(request.headers.get("user-agent") ?? ""), place: await where() } : {};
   // The name from the gate, sent with the open only.
   const name = kind === "open" && typeof b.name === "string" && b.name.trim() ? b.name.trim().replace(/\s+/g, " ").slice(0, 80) : undefined;
-  let next = withVisit(g.proof, b.email, { kind, id: dl, looks, seconds: Number(b.seconds) || 0, ...open, name });
+  const picks = Array.isArray(b.selects) && !g.proof.submittedAt ? cleanSelects(b.selects, g.proof.frames) : undefined;
+  let next = withVisit(g.proof, b.email, { kind, id: dl, looks, seconds: Number(b.seconds) || 0, ...open, name, ...(picks ? { picks } : {}) });
+  if (picks) next = { ...next, selects: picks };
   // The client's first download of the finals moves their lead to Delivered. Against the gallery's address, so the right lead moves.
   const first = dl && g.proof.deliveredAt && !g.proof.firstDownloadAt && !isTestEmail(b.email);
   if (first) next = { ...next, firstDownloadAt: new Date().toISOString() };
@@ -226,7 +228,10 @@ export async function send(token: string, request: Request, b: Record<string, un
   if (!key) return json({ error: PAYMENTS_OFF }, 503);
   try {
     const c = await checkout(key, p, b.method === "card" ? "card" : "bank");
-    await writeProof(g.kv, g.seal, { ...p, checkout: c.id });
+    // Read again: an Offline or Relink made while Stripe answered must stay.
+    const fresh = await readProof(g.kv, g.seal, p.token);
+    if (!fresh) return json({ error: "This gallery closed." }, 404);
+    await writeProof(g.kv, g.seal, { ...fresh, selects, submittedBy: p.submittedBy, checkout: c.id });
     return json({ checkout: c.url });
   } catch (e) {
     return upstreamError("proof checkout", e, PAYMENTS_DOWN);

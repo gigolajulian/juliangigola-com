@@ -102,10 +102,11 @@ export async function writeViews(kv: KV, s: Seal, p: Proof): Promise<void> {
   const v = Object.fromEntries(VIEW_FIELDS.map((k) => [k, p[k]]).filter(([, x]) => x !== undefined));
   await kv.put(viewsKey(p.token), await s.seal(v));
 }
-/** The gallery with its visitors' fields on top. Once sent, the selects are the gallery's own (finalize wrote them). */
+/** The gallery with its visitors' fields on top. Once sent, or while a Checkout is open, the selects are the gallery's own
+ * (finalize or send wrote them): the payment is checked against the picks it was made for, not a later autosave. */
 export function withViews(p: Proof, v: Partial<Views>): Proof {
   const { selects, ...rest } = v;
-  return { ...p, ...rest, ...(p.submittedAt || !selects ? {} : { selects }) };
+  return { ...p, ...rest, ...(p.submittedAt || p.checkout || !selects ? {} : { selects }) };
 }
 
 /** A gallery by its storage token or a renamed gallery's date id. */

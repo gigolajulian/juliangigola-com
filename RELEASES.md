@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.529
+
+Proof payments and client access fixes, and the contact form reply is fixed text.
+
 ## v3.0.528
 
 Proof photos fade in as they arrive, the pointer shows over proof and delivery photos again, Lightroom plugin revision 19, and small cleanups.
