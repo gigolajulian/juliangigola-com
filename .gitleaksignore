@@ -19,3 +19,5 @@ a265763b8dc3b16e73394765e886c846d24a9652:tests/backend/proofs/unlock-bot-check.t
 95230f9dd4e27f6a139f4fb0db484ab654591001:tests/lib/proofs/mark-sent.test.ts:generic-api-key:18
 95230f9dd4e27f6a139f4fb0db484ab654591001:tests/lib/proofs/mark-sent.test.ts:generic-api-key:33
 8ea34052488df6cbba3d6a93410c3f895a489b63:tests/backend/proofs/proof-order.test.ts:generic-api-key:12
+6e85563f643f243fa63b3a3f9c5679874988d3f6:tests/backend/proofs/proof-races.test.ts:generic-api-key:15
+f4f2f1c7f8b5373059836fc961badd4b9e0345cc:tests/backend/proofs/delivery-close.test.ts:generic-api-key:12
