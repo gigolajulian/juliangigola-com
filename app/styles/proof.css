@@ -32,6 +32,8 @@ html:has(.proof) #main{transform:none}
 
 .proof-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px;align-items:start;padding:0 4px 140px}
 .proof-cell{position:relative;cursor:pointer;outline:2px solid transparent;outline-offset:-2px;transition:outline-color .15s;-webkit-tap-highlight-color:transparent}
+/* Each tile fades in once its photo is drawn (gallery.tsx sets data-ok; wall.tsx staggers the first screen with --in). Opacity only. */
+@media (prefers-reduced-motion:no-preference){.proof-grid[data-fade] .proof-cell{transition:opacity .6s cubic-bezier(.4,0,.2,1) var(--in,0s),outline-color .15s}.proof-grid[data-fade] .proof-cell:not([data-ok]){opacity:0}}
 .proof-cell img{display:block;width:100%;height:auto;transition:opacity .25s,transform .35s cubic-bezier(.2,.7,.2,1);user-select:none;-webkit-user-select:none}
 .proof-cell:active img{transform:scale(.985)}
 .proof-cell[data-on]{outline-color:var(--accent)}

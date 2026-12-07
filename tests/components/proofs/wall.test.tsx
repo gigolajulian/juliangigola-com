@@ -20,7 +20,15 @@ function Gate(props: {
   const grid = React.useRef<HTMLDivElement>(null);
   return (
     <>
-      <div ref={grid}>{props.cells ? [0, 1].map((i) => <div key={i} className="proof-cell" />) : null}</div>
+      <div ref={grid}>
+        {props.cells
+          ? [0, 1].map((i) => (
+              <div key={i} className="proof-cell">
+                <img alt="" />
+              </div>
+            ))
+          : null}
+      </div>
       <ProofWall frames={frames} grid={grid} isEmail={isEmail} {...props} />
     </>
   );
@@ -75,26 +83,24 @@ describe("ProofWall", () => {
     expect(onAccept).toHaveBeenCalledWith("Maya Ross", "a@b.co");
   });
 
-  it("?pwopen=dlv brings the first screen up whole, as the delivery does", async () => {
-    const run = async (q: string) => {
-      history.replaceState(null, "", q);
-      const rises: Element[] = [];
-      Element.prototype.animate = function (this: Element) {
-        if (this.classList.contains("proof-cell")) rises.push(this);
-        return { finished: Promise.resolve() } as unknown as Animation;
-      };
-      const onDone = vi.fn();
-      const view = render(<Gate onAccept={() => {}} onDone={onDone} cells />);
-      type("Your name", "Maya");
-      type("Your email", "a@b.co");
-      submit();
-      await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1), { timeout: 3000 });
-      view.unmount();
-      return rises.length;
+  it("Open fades the first screen's tiles in reading order once drawn, with no rise", async () => {
+    const rises: Element[] = [];
+    Element.prototype.animate = function (this: Element) {
+      if (this.classList.contains("proof-cell")) rises.push(this);
+      return { finished: Promise.resolve() } as unknown as Animation;
     };
-    expect(await run("/")).toBe(2);
-    expect(await run("/?pwopen=dlv")).toBe(0);
-    history.replaceState(null, "", "/");
+    HTMLImageElement.prototype.decode = () => Promise.resolve();
+    const onDone = vi.fn();
+    const { container } = render(<Gate onAccept={() => {}} onDone={onDone} cells />);
+    const tiles = [...container.querySelectorAll<HTMLElement>(".proof-cell")];
+    tiles.forEach((t) => (t.dataset.ok = ""));
+    type("Your name", "Maya");
+    type("Your email", "a@b.co");
+    submit();
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    expect(rises).toHaveLength(0);
+    expect(tiles.map((t) => t.style.getPropertyValue("--in"))).toEqual(["0ms", "40ms"]);
+    await waitFor(() => expect(tiles.every((t) => t.dataset.ok === "")).toBe(true));
   });
 
   it("the delivery passes its own words", () => {
