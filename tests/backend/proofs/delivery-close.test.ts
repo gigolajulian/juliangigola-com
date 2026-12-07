@@ -9,7 +9,7 @@ import { deliveryIn } from "@/lib/proofs/delivery-serve";
 /* Julian, 2026-12-07: "Yes, shut them". A manual Close on the desk shuts unsent finals at /delivery/<id>; the proofs
    clock running out alone does not (his own look before Send finals), and Extend opens them again. */
 
-const TOKEN = "AbCdEfGh12345678";
+const GALLERY = "AbCdEfGh12345678";
 
 describe("Close on the desk and unsent finals", () => {
   it("shuts /delivery/<id> on Close and serves it again after Extend", async () => {
@@ -17,7 +17,7 @@ describe("Close on the desk and unsent finals", () => {
     const s = (await sealer(LEADS_KEY))!;
     const env = { INBOX: kv, PROOFS: {}, LEADS_KEY } as never;
     const p = {
-      token: TOKEN,
+      token: GALLERY,
       name: "Test",
       included: 1,
       price: 15,
@@ -33,12 +33,12 @@ describe("Close on the desk and unsent finals", () => {
     } as Proof;
     await writeProof(kv as never, s, p);
     const g = { env, kv, s } as never;
-    const act = (action: string, more = {}) => galleryAction(g, { token: TOKEN, action, ...more }, new Request("https://x"));
+    const act = (action: string, more = {}) => galleryAction(g, { token: GALLERY, action, ...more }, new Request("https://x"));
 
-    expect(await deliveryIn(env, TOKEN, null)).not.toHaveProperty("shut");
+    expect(await deliveryIn(env, GALLERY, null)).not.toHaveProperty("shut");
     expect((await act("close")).status).toBe(200);
-    expect(await deliveryIn(env, TOKEN, null)).toMatchObject({ shut: "closed" });
+    expect(await deliveryIn(env, GALLERY, null)).toMatchObject({ shut: "closed" });
     expect((await act("extend", { days: 7 })).status).toBe(200);
-    expect(await deliveryIn(env, TOKEN, null)).not.toHaveProperty("shut");
+    expect(await deliveryIn(env, GALLERY, null)).not.toHaveProperty("shut");
   });
 });

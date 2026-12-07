@@ -12,14 +12,14 @@ vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudfl
 const { send, selectsPatch, track } = await import("@/lib/proofs/gallery-api");
 const { listGalleries } = await import("@/lib/proofs/desk-api");
 
-const TOKEN = "AbCdEfGh12345678";
+const GALLERY = "AbCdEfGh12345678";
 let kv: FakeKV;
 const seal = async () => (await sealer(LEADS_KEY))!;
-const stored = async () => (await readProof(kv as never, await seal(), TOKEN))!;
+const stored = async () => (await readProof(kv as never, await seal(), GALLERY))!;
 const req = (body: unknown) => new Request("https://juliangigola.com/api/proof/x", { method: "POST", body: JSON.stringify(body) });
 const base = (over: Partial<Proof> = {}) =>
   ({
-    token: TOKEN,
+    token: GALLERY,
     name: "Test",
     included: 1,
     price: 15,
@@ -49,7 +49,7 @@ describe("listGalleries", () => {
     await writeProof(kv as never, await seal(), base({ selects: ["a", "b"], checkout: "cs_test_x", submittedBy: "c@example.com" }));
     vi.stubGlobal("fetch", async (url: string) =>
       url.includes("/checkout/sessions/cs_test_x?expand")
-        ? reply({ status: "complete", payment_status: "paid", amount_total: 1500, metadata: { proof: TOKEN } })
+        ? reply({ status: "complete", payment_status: "paid", amount_total: 1500, metadata: { proof: GALLERY } })
         : reply({}),
     );
     await listGalleries({ env: ctx.env, kv, s: await seal() } as never);
@@ -65,7 +65,7 @@ describe("send with extras", () => {
       await writeProof(kv as never, await seal(), { ...(await stored()), link: "NewLink12345678x" });
       return url.endsWith("/coupons") ? reply({ id: "co_1" }) : reply({ id: "cs_test_y", url: "https://checkout.stripe.com/y" });
     });
-    const res = await send(TOKEN, req({}), { email: "c@example.com", selects: ["a", "b"] });
+    const res = await send(GALLERY, req({}), { email: "c@example.com", selects: ["a", "b"] });
     expect(res.status).toBe(200);
     expect(await stored()).toMatchObject({ link: "NewLink12345678x", checkout: "cs_test_y", selects: ["a", "b"], submittedBy: "c@example.com" });
   });
@@ -74,13 +74,13 @@ describe("send with extras", () => {
 describe("track", () => {
   it("takes the picks the client holds now, so a flush never puts older picks back", async () => {
     await writeProof(kv as never, await seal(), base({ sentAt: new Date().toISOString() }));
-    await selectsPatch(TOKEN, new Request("https://juliangigola.com/api/proof/x", { method: "PATCH", body: JSON.stringify({ email: "c@example.com", selects: ["c"] }) }));
-    await track(TOKEN, req({}), { email: "c@example.com", seconds: 30, selects: ["a", "c"] });
+    await selectsPatch(GALLERY, new Request("https://juliangigola.com/api/proof/x", { method: "PATCH", body: JSON.stringify({ email: "c@example.com", selects: ["c"] }) }));
+    await track(GALLERY, req({}), { email: "c@example.com", seconds: 30, selects: ["a", "c"] });
     const p = await stored();
     expect(p.selects).toEqual(["a", "c"]);
     expect(p.viewers?.["c@example.com"]?.picks).toEqual(["a", "c"]);
     // A flush with no picks leaves them alone.
-    await track(TOKEN, req({}), { email: "c@example.com", seconds: 30 });
+    await track(GALLERY, req({}), { email: "c@example.com", seconds: 30 });
     expect((await stored()).selects).toEqual(["a", "c"]);
   });
 });
