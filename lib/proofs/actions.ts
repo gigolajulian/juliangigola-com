@@ -5,6 +5,7 @@
 import { copiesFor, recordLead } from "@/lib/leads/lead-store";
 import {
   aliasKey,
+  clientOrder,
   closesAt,
   DELIVERY_DAYS,
   frameKeys,
@@ -48,7 +49,7 @@ const mailClient = async (d: ProofBindings, p: Proof, m: Parameters<typeof sendC
 /** The first four frames for the proof mail, watermarked when it is on; null when one cannot be drawn. */
 async function stripOf(d: ProofBindings, p: Proof, origin: string) {
   const strip = await Promise.all(
-    p.frames.slice(0, 4).map(async (f) => {
+    clientOrder(p.frames, p.order).slice(0, 4).map(async (f) => {
       const o = await servedFrame(d.env, p, f.id, origin);
       return o ? { id: f.id, bytes: new Uint8Array(await new Response(o.body).arrayBuffer()) } : null;
     }),

@@ -8,7 +8,7 @@
 import { TZ } from "@/lib/time-zone";
 import { NAME_INK, NAME_W } from "@/lib/email/email-logo";
 import { SIG_DARK, SIG_HTML, SIG_TEXT } from "@/lib/email/email-signature";
-import { extraFrames, isTestEmail, publicId, shotOrder, type Proof, type ViewerEvent } from "@/lib/proofs/proof-model";
+import { clientOrder, extraFrames, isTestEmail, publicId, type Proof, type ViewerEvent } from "@/lib/proofs/proof-model";
 import { byCodeUnit } from "@/lib/utils";
 
 const FROM = { name: "Julian Gigola", email: "book@juliangigola.com" };
@@ -194,7 +194,7 @@ export function reminderMail(p: Proof, stage: "proofs" | "finals") {
 
 // The client's copy names frames by proof number, as the gallery does; Lightroom names stay Julian's.
 const numberList = (p: Proof) => {
-  const order = shotOrder(p.frames).map((f) => f.id);
+  const order = clientOrder(p.frames, p.order).map((f) => f.id);
   return p.selects.map((id) => String(order.indexOf(id) + 1).padStart(3, "0")).sort(byCodeUnit);
 };
 

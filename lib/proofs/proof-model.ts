@@ -73,6 +73,8 @@ export type Proof = {
   watermark?: boolean;
   /** Julian's pick for the link preview: a frame and the crop of it, in source pixels (height follows the card). Unset: the first frame, auto-cropped. */
   card?: CardCrop;
+  /** Julian's order from the desk, frame ids. Unset: shot order. Read through `clientOrder`, which drops unknown ids and puts frames not in it after. */
+  order?: string[];
   createdAt: string;
   /** Set when the proof mail goes out; the clock starts here. */
   sentAt?: string;
@@ -382,7 +384,7 @@ export const purgeAt = (p: Pick<Proof, "archivedAt">) => (p.archivedAt ? Date.pa
 /** Every R2 prefix a gallery's files live under: frames and their copies, then finals and delivery cards. */
 export const filePrefixes = (token: string) => [`${token}/`, `delivery/${token}/`];
 
-/** The gallery's cover for link previews: its first frame, the site's rule for every set. Only when watermarked and open, so a preview never carries a clean file. */
+/** The gallery's cover for link previews: its first frame (in upload order, so an unpicked card never moves), the site's rule for every set. Only when watermarked and open, so a preview never carries a clean file. */
 export const coverFrame = (p: Pick<Proof, "frames" | "watermark" | "closesAt" | "card" | "offline" | "pass">): ProofFrame | null =>
   // A password gallery shows nothing to a link preview, which never has the cookie.
   (p.watermark && !p.pass && isOpen(p) && (p.frames.find((f) => f.id === p.card?.id) ?? p.frames[0])) || null;
@@ -429,6 +431,36 @@ export function shotOrder<F extends { t?: number }>(frames: F[]): F[] {
   return frames.every((f) => f.t) ? [...frames].sort((a, b) => a.t! - b.t!) : frames;
 }
 
+/** The order the client sees and every mail numbers by: Julian's `order` when set, else shot order. Ids in `order` that are not
+    frames are skipped; frames missing from it (published after he saved it) follow in shot order, so no frame is ever lost. */
+export function clientOrder<F extends { id: string; t?: number }>(frames: F[], order?: string[]): F[] {
+  const shot = shotOrder(frames);
+  if (!order?.length) return shot;
+  const byId = new Map(frames.map((f) => [f.id, f]));
+  const head = [...new Set(order)].flatMap((id) => byId.get(id) ?? []);
+  const taken = new Set(head.map((f) => f.id));
+  return [...head, ...shot.filter((f) => !taken.has(f.id))];
+}
+
+/** Why the order cannot change now, or null. Selects in: the receipt's proof numbers must stay true until Reopen. */
+export const orderLock = (p: Pick<Proof, "submittedAt" | "deliveredAt" | "archivedAt">) =>
+  p.archivedAt
+    ? "This gallery is archived. Restore it first."
+    : p.deliveredAt
+      ? "This gallery was delivered."
+      : p.submittedAt
+        ? "Selects are in. Reopen to change the order."
+        : null;
+
+/** A new order from the desk: null clears it (shot order); an array keeps only real frame ids, once each. Undefined when it is neither. */
+export function cleanOrder(given: unknown, frames: ProofFrame[]): string[] | null | undefined {
+  if (given === null) return null;
+  if (!Array.isArray(given)) return undefined;
+  const ids = new Set(frames.map((f) => f.id));
+  const out = [...new Set(given.filter((x): x is string => typeof x === "string" && ids.has(x)))];
+  return out.length ? out : null;
+}
+
 /** Where each look starts, by index into frames in shot order: a gap of `gap` seconds starts a new one. Empty with no times or one look. */
 export function lookStarts(frames: { t?: number }[], gap = 600): number[] {
   if (!frames.length || !frames.every((f) => f.t)) return [];
@@ -442,9 +474,12 @@ export function publicView(p: Proof) {
   return {
     // No file name: Lightroom names are Julian's, the client sees proof numbers.
     // With labels on (his choice per gallery), the name goes too.
-    frames: p.frames.map(({ id, w, h, t, file }) => ({ id, w, h, ...(t ? { t } : {}), ...(p.labels ? { file } : {}) })),
+    // In the order the client sees, so the gallery and the receipt number frames the same way.
+    frames: clientOrder(p.frames, p.order).map(({ id, w, h, t, file }) => ({ id, w, h, ...(t ? { t } : {}), ...(p.labels ? { file } : {}) })),
     subhead: p.subhead ?? null,
     labels: !!p.labels,
+    /** Julian set the order: no look breaks, they follow capture time. */
+    ordered: !!p.order?.length,
     // Picks belong to whoever typed their email; only the sent ones are shared.
     selects: p.submittedAt ? p.selects : [],
     included: p.included,
