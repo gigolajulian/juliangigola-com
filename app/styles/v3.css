@@ -2014,8 +2014,10 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .sj-shoots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sj-gap)}
 .v3 .sj-shoot{display:block;color:inherit;text-decoration:none}
 .v3 .sj-shoot .ph{position:relative;aspect-ratio:4/5;border-radius:4px;overflow:hidden;background:var(--card)}
-.v3 .sj-shoot .ph img{opacity:0;transition:opacity 1.2s var(--oc-ease,ease),scale .7s var(--oc-ease,ease)}
-.v3 .sj-shoot .ph img.on{opacity:1}
+/* only the incoming frame fades, on top; the outgoing one holds full under it, so the tile never dims mid-turn (Mac, #1968) */
+.v3 .sj-shoot .ph img{opacity:0;z-index:0;transition:scale .7s var(--oc-ease,ease)}
+.v3 .sj-shoot .ph img.was{opacity:1;z-index:1}
+.v3 .sj-shoot .ph img.on{opacity:1;z-index:2;transition:opacity 1.2s var(--oc-ease,ease),scale .7s var(--oc-ease,ease)}
 .v3 .sj-shoot:hover .ph img{scale:1.035}
 .v3 .sj-shoot .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:10px}
 .v3 .sj-shoot .arrow{display:inline-flex;transition:translate .3s var(--oc-ease,ease)}
@@ -2105,7 +2107,7 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
   .v3 .sj-rows li span{text-align:left}
 }
 @media (max-width:600px){.v3 .sj-lead{word-spacing:normal;max-width:none}}
-@media (prefers-reduced-motion:reduce){.v3 .sj-shoot .ph img,.v3 .sj-shoot .arrow,.v3 .sj-book .go span{transition:none}.v3 .sj-shoot:hover .ph img{scale:none}}
+@media (prefers-reduced-motion:reduce){.v3 .sj-shoot .ph img,.v3 .sj-shoot .ph img.on,.v3 .sj-shoot .arrow,.v3 .sj-book .go span{transition:none}.v3 .sj-shoot:hover .ph img{scale:none}}
 /* San Jose's doors: Julian's frames at full strength, light falling off at the foot only, words low and on-photo in both themes */
 .v3 #p-sj .door{--ink:rgb(var(--on-photo));--bg:rgb(var(--scrim));--mute:rgb(var(--on-photo) / .72);--line:rgb(var(--on-photo) / .22);color:var(--ink);justify-content:flex-end;padding-top:40px;background:var(--night)}
 .v3 #p-sj .door>img{opacity:1}

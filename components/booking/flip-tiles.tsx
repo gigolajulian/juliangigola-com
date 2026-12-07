@@ -16,8 +16,8 @@ const EVERY = 2000;
 const STAGGER = 330;
 
 export function FlipTiles({ tiles }: { tiles: FlipTile[] }) {
-  // [frame on, frames mounted]: once mounted a frame stays, so the turn from the last back to the first still fades.
-  const [at, setAt] = React.useState(() => tiles.map(() => [0, 2]));
+  // [frame on, frames mounted, frame before]: once mounted a frame stays, so the turn from the last back to the first still fades.
+  const [at, setAt] = React.useState(() => tiles.map(() => [0, 2, -1]));
   const held = React.useRef(new Set<number>());
   const seen = React.useRef(new Set<number>());
   const refs = React.useRef<(HTMLAnchorElement | null)[]>([]);
@@ -37,7 +37,7 @@ export function FlipTiles({ tiles }: { tiles: FlipTile[] }) {
             timers.push(
               setInterval(() => {
                 if (held.current.has(k) || !seen.current.has(k) || document.hidden) return;
-                setAt((a) => a.map((v, j) => (j === k ? [(v[0] + 1) % t.frames.length, Math.max(v[1], v[0] + 3)] : v)));
+                setAt((a) => a.map((v, j) => (j === k ? [(v[0] + 1) % t.frames.length, Math.max(v[1], v[0] + 3), v[0]] : v)));
               }, EVERY),
             ),
           k * STAGGER,
@@ -66,7 +66,7 @@ export function FlipTiles({ tiles }: { tiles: FlipTile[] }) {
             {t.frames.slice(0, at[k][1]).map((f, j) => (
               <Image
                 key={f.src}
-                className={j === at[k][0] ? "on" : undefined}
+                className={j === at[k][0] ? "on" : j === at[k][2] ? "was" : undefined}
                 src={f.src}
                 alt={j === 0 ? f.alt || `${t.name} by Julian Gigola` : ""}
                 fill
