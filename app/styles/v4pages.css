@@ -183,6 +183,11 @@ html:root .cv4c{display:none}
   html:root .cv4c span{overflow:hidden;text-overflow:ellipsis}
   html:root .cv4c .mute{color:var(--mute,var(--muted-foreground))}
   html:root .cv4 .mt-sleeve:hover .cv4c,html:root .cv4 .mt-sleeve:focus-visible .cv4c{opacity:1}
+  /* Dark: the title full ink at rest, the artist dim as before (Julian 2026-12-07). */
+  html[data-theme="dark"]:root .cv4c{opacity:1}
+  html[data-theme="dark"]:root .cv4c>span:first-child{color:var(--ink)}
+  html[data-theme="dark"]:root .cv4c .mute{opacity:.35;transition:opacity .3s ease-out}
+  html[data-theme="dark"]:root .cv4 .mt-sleeve:is(:hover,:focus-visible) .cv4c .mute{opacity:1}
 }
 /* Touch never hovers, so the name sits at full there (at rest it would be 1.7 to 2.9:1). */
 @media (hover:none){html:root .cv4c{opacity:1}}

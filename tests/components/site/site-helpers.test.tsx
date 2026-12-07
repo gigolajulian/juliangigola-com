@@ -179,6 +179,19 @@ describe("cover-sound", () => {
     expect(now.result.current).toBe("");
   });
 
+  it("counts a click or key in this page, and forgets it when the page comes back from the cache", async () => {
+    const { pageTouched } = await fresh();
+    expect(pageTouched()).toBe(false);
+    fireEvent.pointerDown(document.body);
+    expect(pageTouched()).toBe(true);
+    const back = new Event("pageshow");
+    Object.defineProperty(back, "persisted", { value: true });
+    window.dispatchEvent(back);
+    expect(pageTouched()).toBe(false);
+    fireEvent.keyDown(document.body, { key: "a" });
+    expect(pageTouched()).toBe(true);
+  });
+
   it("shows no credit when the browser blocks the clip", async () => {
     const { CoverSound, playSound, useSound } = await fresh();
     vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValue(new Error("NotAllowedError"));

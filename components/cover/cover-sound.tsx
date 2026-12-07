@@ -115,6 +115,19 @@ export function stopSound(slug?: string, hard = false) {
   } else fade(0, OUT, pause);
 }
 
+/* A click or key in this page, seen by us: Safari's own userActivation can read true on a fresh tab and after a
+   back-forward cache restore, and then plays a hover's clip muted with its time running (Mac on #1971). A restored
+   page counts as untouched again. */
+let touched = false;
+if (typeof window !== "undefined") {
+  const on = () => void (touched = true);
+  addEventListener("pointerdown", on, true);
+  addEventListener("keydown", on, true);
+  addEventListener("pageshow", (e) => e.persisted && (touched = false));
+}
+/** Whether this page has had a click or key since it was loaded or restored: before that a hover plays nothing. */
+export const pageTouched = () => touched;
+
 export function playSound(slug: string) {
   const c = clips[slug],
     src = c?.preview ?? c?.clip,

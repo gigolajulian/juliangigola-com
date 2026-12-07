@@ -273,6 +273,7 @@ export function Lightbox({
   place,
   caption,
   action,
+  bare,
 }: {
   frames: Frame[];
   /** What the sequence is, for the dialog's accessible title. */
@@ -285,6 +286,8 @@ export function Lightbox({
   caption?: React.ReactNode;
   /** A link of the page's own before the arrows (Cover art: Inquire). */
   action?: React.ReactNode;
+  /** The pictures plain: no glass, no shadow under them (Cover art). */
+  bare?: boolean;
 } & Omit<ReturnType<typeof useLightbox>, "show">) {
   const current = frames[index];
   const [at, of] = place ?? [index + 1, frames.length];
@@ -322,6 +325,7 @@ export function Lightbox({
               next={frames[index + 1]}
               onStep={step}
               index={index}
+              bare={bare}
             />
           ) : null}
 

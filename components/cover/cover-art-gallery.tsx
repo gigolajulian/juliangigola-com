@@ -8,7 +8,7 @@ import { Lightbox, useLightbox } from "@/components/cover/lightbox";
 import { COVER_PRESS } from "@/lib/home/data";
 import { sleeveTilt } from "./sleeve-tilt";
 import "@/components/home/motion/rows.css";
-import { CoverSound, playSound, stopSound, useSound } from "@/components/cover/cover-sound";
+import { CoverSound, pageTouched, playSound, stopSound, useSound } from "@/components/cover/cover-sound";
 import type { CoverRelease } from "@/lib/work/cover-art-types";
 import { useV4pages } from "@/lib/flags/v4pages";
 
@@ -56,7 +56,7 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
           if (e.pointerType === "touch" || !ok() || rest.current || performance.now() - shut.current < 1200) return;
           wait = window.setTimeout(() => {
             // Browsers block sound before a first click or key: do not even ask for the file until then.
-            if (ac.signal.aborted || navigator.userActivation?.hasBeenActive === false) return;
+            if (ac.signal.aborted || !pageTouched()) return;
             playSound(slug);
           }, 1000);
         },
@@ -192,6 +192,7 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
       <Lightbox
         frames={frames}
         name="Cover Art"
+        bare
         {...lightbox}
         caption={
           at ? (
