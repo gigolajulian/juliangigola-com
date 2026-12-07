@@ -10,6 +10,7 @@ import {
   isDisciplineGallery,
 } from "@/lib/work/work";
 import { DISCIPLINE_TILES } from "@/lib/work/disciplines";
+import { MOVED } from "@/lib/work/project-href";
 import type { Frame } from "@/lib/work/work-types";
 import { COVER_RELEASES } from "@/lib/work/cover-art-data";
 import DATES from "@/lib/sitemap-dates.json";
@@ -118,9 +119,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     };
   });
 
-  // These galleries redirect to their booking pages (`pageRedirects` in next.config.ts), which are listed below.
+  // These galleries redirect to their booking pages (`MOVED`, which next.config.ts redirects), listed below.
   // Weddings stays up but its canonical is /weddings, listed with them.
-  const redirected = new Set(["headshots", "graduation", "weddings"]);
+  const redirected = new Set([...Object.keys(MOVED), "weddings"]);
   const projects = PROJECTS.filter((p) => !redirected.has(p.slug)).map((p) => ({
     url: `${SITE}/portfolio/${p.slug}`,
     ...showing([p.cover, ...p.images]),
