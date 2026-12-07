@@ -77,11 +77,59 @@ local function get(map, key)
   if type(map) == "table" and not Json.isArray(map) then return map[key] end
 end
 
---- The harvested projects, out of lib/work/work-data.ts. The array is written
---  as JSON inside the TypeScript, so it decodes as JSON.
+--- A JS array or object literal as JSON: bare keys quoted, trailing commas and // comments dropped,
+--  string literals copied untouched (copy text holds ", word:"). Since the Prettier pass of 2026-11-24
+--  lib/work/work-data.ts is written this way, and plain Json.decode threw on it.
+function M.jsToJson(text)
+  local out, i, n = {}, 1, #text
+  local last = ""  -- the last significant character written outside a string
+  while i <= n do
+    local c = text:sub(i, i)
+    if c == '"' then
+      local j = i + 1
+      while j <= n do
+        local d = text:sub(j, j)
+        if d == "\\" then j = j + 2 elseif d == '"' then break else j = j + 1 end
+      end
+      out[#out + 1] = text:sub(i, j)
+      last, i = '"', j + 1
+    elseif c == "/" and text:sub(i + 1, i + 1) == "/" then
+      i = (text:find("\n", i, true) or n) + 1
+    elseif c == "," then
+      local k = text:find("%S", i + 1)
+      local nx = k and text:sub(k, k)
+      -- Skip a // comment between the comma and what follows.
+      while nx == "/" and text:sub(k + 1, k + 1) == "/" do
+        k = text:find("%S", (text:find("\n", k, true) or n) + 1)
+        nx = k and text:sub(k, k)
+      end
+      if nx ~= "]" and nx ~= "}" then out[#out + 1] = "," ; last = "," end
+      i = i + 1
+    elseif c:match("[%a_$]") and (last == "{" or last == ",") then
+      local word, after = text:match("^([%w_$]+)%s*()", i)
+      if text:sub(after, after) == ":" then
+        out[#out + 1] = '"' .. word .. '"'
+      else
+        out[#out + 1] = word
+      end
+      last, i = '"', i + #word
+    else
+      out[#out + 1] = c
+      if c:match("%S") then last = c end
+      i = i + 1
+    end
+  end
+  return table.concat(out)
+end
+
+local function literal(workData, pattern)
+  local body = workData:match(pattern)
+  return body and Json.decode(M.jsToJson(body)) or {}
+end
+
+--- The harvested projects, out of lib/work/work-data.ts.
 local function harvested(workData)
-  local body = workData:match("export const PROJECTS: Project%[%] = (%b[])")
-  return body and Json.decode(body) or {}
+  return literal(workData, "export const PROJECTS: Project%[%] = (%b[])")
 end
 
 --- The site as /admin sees it: every live project, with the discipline,
@@ -89,8 +137,7 @@ end
 --  Returns { disciplines = { {slug, name} ... }, projects = { {slug, name, discipline, hidden, gallery} ... } }
 function M.site(doc, workData)
   local disciplines, known = {}, {}
-  local block = workData:match("export const CATEGORIES: Category%[%] = (%b[])")
-  for _, list in ipairs({ block and Json.decode(block) or {}, doc.disciplines or {} }) do
+  for _, list in ipairs({ literal(workData, "export const CATEGORIES: Category%[%] = (%b[])"), doc.disciplines or {} }) do
     for _, c in ipairs(list) do
       if not known[c.slug] then
         known[c.slug] = true
