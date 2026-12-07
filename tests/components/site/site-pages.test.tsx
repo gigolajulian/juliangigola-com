@@ -141,13 +141,9 @@ describe("/portfolio", () => {
     expect(slugs.slice(0, known.length)).toEqual(known);
   });
 
-  it("names a chip for each discipline and folds a sleeve's back into its front", () => {
+  it("names a chip for each discipline; cover art is its own page, not frames here", () => {
     const { chip, frames } = props();
-    expect(
-      Object.values(frames)
-        .flat()
-        .some((f) => f.back),
-    ).toBe(true);
+    expect(frames.coverart).toBeUndefined();
     for (const c of CATEGORIES) expect(chip[c.slug]).toBe(categoryLabel(c));
     for (const list of Object.values(frames)) for (const f of list) expect(f.src).not.toMatch(/-b\.\w+$/);
     for (const list of Object.values(frames))

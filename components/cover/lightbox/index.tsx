@@ -159,8 +159,9 @@ export function useLightbox(frames: Frame[]) {
     });
   }, []);
 
-  /** `entry: false` takes no history entry, so Back leaves the page with the viewer: a cover opened on arrival from the home (QA on #1313: it took two Backs). */
-  const show = (i: number, el?: HTMLElement | null, entry = true) => {
+  /** `entry: false` takes no history entry, so Back leaves the page with the viewer: a cover opened on arrival from the home (QA on #1313: it took two Backs).
+      `"reuse"`: the viewer's own entry is already the current one (Back from the page its Inquire opened): Back closes it, as on a fresh open. */
+  const show = (i: number, el?: HTMLElement | null, entry: boolean | "reuse" = true) => {
     if (open || trip.current) return;
     opener.current = document.activeElement as HTMLElement | null;
     const src = frames[i]?.src;
@@ -192,7 +193,7 @@ export function useLightbox(frames: Frame[]) {
         setSettled(true);
       });
       // The back button closes it the way the close button does.
-      if (entry) unpush.current = pushHistory(() => closeRef.current());
+      if (entry) unpush.current = pushHistory(() => closeRef.current(), entry === "reuse");
       /* No entry: Back leaves the page. The lock goes the moment it starts, before the next page renders and
          its scroll is put back: Safari clamps that restore under the locked root. */
       else {
@@ -270,6 +271,9 @@ export function Lightbox({
   settled,
   note,
   place,
+  caption,
+  action,
+  bare,
 }: {
   frames: Frame[];
   /** What the sequence is, for the dialog's accessible title. */
@@ -278,6 +282,12 @@ export function Lightbox({
   note?: React.ReactNode;
   /** Where the counter says the visitor is, when a step is not one item (Cover art: a sleeve's back is the same release). */
   place?: [at: number, of: number];
+  /** What is on screen, at the left of the floor (Cover art: the title and the artist). */
+  caption?: React.ReactNode;
+  /** A link of the page's own before the arrows (Cover art: Inquire). */
+  action?: React.ReactNode;
+  /** The pictures plain: no glass, no shadow under them (Cover art). */
+  bare?: boolean;
 } & Omit<ReturnType<typeof useLightbox>, "show">) {
   const current = frames[index];
   const [at, of] = place ?? [index + 1, frames.length];
@@ -315,6 +325,7 @@ export function Lightbox({
               next={frames[index + 1]}
               onStep={step}
               index={index}
+              bare={bare}
             />
           ) : null}
 
@@ -331,8 +342,13 @@ export function Lightbox({
             /* Its own space above the picture as well as below it, so the
                row reads as the viewer's floor rather than as something
                resting on the photograph. */
-            className="flex shrink-0 items-center justify-between gap-6 px-6 pb-6 pt-4 sm:px-10 sm:pb-8 sm:pt-6"
+            className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 pb-6 pt-4 sm:px-10 sm:pb-8 sm:pt-6"
           >
+            {caption ? (
+              <div data-zoom-chrome className="min-w-0" style={{ opacity: 0 }}>
+                {caption}
+              </div>
+            ) : null}
             {/* Read out as it changes: the counter is the one thing that
                 says where in the sequence a keyboard visitor is. */}
             <p data-zoom-chrome aria-live="polite" className="label text-muted-foreground" style={{ opacity: 0 }}>
@@ -340,6 +356,7 @@ export function Lightbox({
             </p>
 
             <div data-zoom-chrome className="flex items-center gap-2" style={{ opacity: 0 }}>
+              {action}
               <LightboxButton onClick={() => step(-1)} label="Previous frame">
                 &larr;
               </LightboxButton>
