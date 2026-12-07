@@ -49,7 +49,7 @@ import { forDesk, hashPass, listProofs, nextProofId, readProof, writeProof, writ
 import { deliveryMail, deliveryUrl, proofMail, proofUrl, reminderMail, webImages } from "@/lib/proofs/proof-mail";
 import { MAX_FINAL, storeFinal } from "@/lib/proofs/delivery";
 import { deliveryCardKeys } from "@/lib/proofs/delivery-card";
-import { recheckTransfer } from "@/lib/proofs/submit";
+import { checkPaid, finalize, settleTransfer } from "@/lib/proofs/submit";
 import { deliverFinals, dropKeys, mailAdded, relinkProof, resendMail, sendProofs, sendReminder, type Refused } from "@/lib/proofs/actions";
 import { bodyOf, json } from "@/lib/http";
 
@@ -99,14 +99,16 @@ async function openProof(g: Gated, token: string): Promise<Proof | null | Respon
 /** Every gallery, opened in full: the desk needs each address to match leads, and galleries are few.
     One that will not open is logged and left out, so one bad record never empties the list. */
 export async function listGalleries(g: Gated, withArchived = false) {
-  const key = g.env.STRIPE_SECRET_KEY;
   const all = await Promise.all(
     (await listProofs(g.kv)).map(async (x) => {
       const p = await readProof(g.kv, g.s, x.token).catch(logged("proof list", x.token));
+      if (!p) return p;
+      // A Checkout the client paid but never came back from locks here (one Stripe call per open checkout), as the gallery page does.
+      const key = g.env.STRIPE_SECRET_KEY;
+      const ok = key && p.checkout && !p.submittedAt ? await checkPaid(key, p, p.checkout) : null;
+      if (ok && ok !== "down") return finalize(g.env, g.kv, g.s, p, ok);
       // Bank payments still settling are checked each time the desk opens.
-      const moved = p?.paid?.pending && key ? await recheckTransfer(key, p).catch(() => null) : null;
-      if (moved) await writeProof(g.kv, g.s, moved);
-      return moved ?? p;
+      return settleTransfer(g.env, g.kv, g.s, p);
     }),
   );
   return json({
@@ -299,7 +301,8 @@ const ACTIONS: Record<string, (g: Gated, p: Proof, b: Record<string, unknown>, r
   /** Close now: the clock ends here. Extend opens it again. */
   async close(g, p) {
     if (!p.sentAt && !p.deliveredAt) return json({ error: "A draft has no clock: Close draft removes it." }, 409);
-    const next: Proof = { ...p, closesAt: new Date().toISOString() };
+    const now = new Date().toISOString();
+    const next: Proof = { ...p, closesAt: now, closedByHand: now };
     await writeProof(g.kv, g.s, next);
     return json({ proof: forDesk(next) });
   },
@@ -342,7 +345,7 @@ const ACTIONS: Record<string, (g: Gated, p: Proof, b: Record<string, unknown>, r
   async extend(g, p, b) {
     const days = Math.min(90, Math.max(1, Math.round(Number(b.days) || 7)));
     const from = Math.max(Date.now(), p.closesAt ? Date.parse(p.closesAt) : Date.now());
-    const next: Proof = { ...p, closesAt: closesAt(days, from) };
+    const next: Proof = { ...p, closesAt: closesAt(days, from), closedByHand: undefined };
     await writeProof(g.kv, g.s, next);
     return json({ proof: forDesk(next) });
   },

@@ -23,5 +23,6 @@ export async function POST(request: Request) {
     kind: b.kind.slice(0, 40),
     booking: typeof b.booking === "string" ? b.booking.slice(0, 40) : undefined,
   });
-  return json({ logged: !!lead });
+  if (lead.status === "failed") return json({ logged: false }, 500);
+  return json({ logged: lead.status === "written" || lead.status === "same" });
 }

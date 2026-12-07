@@ -215,7 +215,10 @@ function useLookTracking({
   step,
   open,
   frames,
+  picks,
 }: {
+  /** The picks this visitor holds now, null until they are loaded or changed: each flush carries them (audit 14). */
+  picks: React.RefObject<string[] | null>;
   token: string;
   email: string | null;
   ready: boolean;
@@ -246,7 +249,7 @@ function useLookTracking({
       }
       const seconds = document.visibilityState === "visible" || beacon ? (now - shown.current) / 1000 : 0;
       shown.current = now;
-      const body = { email, looks: looks.current, seconds };
+      const body = { email, looks: looks.current, seconds, ...(picks.current ? { selects: picks.current } : {}) };
       looks.current = {};
       if (!seconds && !Object.keys(body.looks).length) return;
       if (beacon) navigator.sendBeacon?.(`/api/proof/${token}/track`, JSON.stringify(body));
@@ -379,7 +382,13 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
     setReady(true);
   }
 
-  useLookTracking({ token, email, ready, post, view, step, open, frames });
+  // The picks as they stand, for the tracking flush: never the first render's, which may be another visitor's.
+  const picks = React.useRef<string[] | null>(null);
+  const firstSelects = React.useRef(selects);
+  React.useEffect(() => {
+    if (selects !== firstSelects.current) picks.current = selects;
+  }, [selects]);
+  useLookTracking({ token, email, ready, post, view, step, open, frames, picks });
 
   const review = () => {
     setStep("review");
