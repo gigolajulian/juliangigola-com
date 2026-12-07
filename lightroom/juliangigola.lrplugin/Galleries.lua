@@ -4,7 +4,7 @@
   Reads the site's gallery list once and brings this catalog's gallery
   collections in line: a proof gallery renamed in /admin is renamed here,
   and every collection gets its current link (a delivery moves to
-  /delivery/<id>). It creates and deletes nothing: deleting a Client Gallery
+  /delivery/<id>). It creates and deletes nothing: deleting a proof gallery
   collection deletes the gallery on the site, so a gallery that exists on
   only one side is listed, never added or removed.
 ]]
@@ -22,18 +22,19 @@ local M = {}
 function M.sync()
   local catalog = LrApplication.activeCatalog()
   local cols, locals = {}, {}
-  local function walk(node, proofs)
+  local function walk(node)
     for _, pc in ipairs(node:getChildCollections()) do
       local remote = pc:getRemoteId()
       if remote then
         cols[#cols + 1] = pc
-        locals[#locals + 1] = { remoteId = remote, name = pc:getName(), url = pc:getRemoteUrl(), proofs = proofs }
+        -- Only a proof gallery takes the site's name; a delivery keeps its own.
+        locals[#locals + 1] = { remoteId = remote, name = pc:getName(), url = pc:getRemoteUrl(), proofs = Site.kindOf(pc) == "proof" }
       end
     end
-    for _, set in ipairs(node:getChildCollectionSets()) do walk(set, proofs) end
+    for _, set in ipairs(node:getChildCollectionSets()) do walk(set) end
   end
   for _, service in ipairs(catalog:getPublishServices()) do
-    if Site.ofPlugin(service) then walk(service, not Site.isDelivery(service)) end
+    if Site.ofPlugin(service) then walk(service) end
   end
 
   local b, h = LrHttp.get(Site.API .. "?list", Site.headers(), 60)

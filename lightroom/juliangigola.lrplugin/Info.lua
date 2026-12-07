@@ -3,14 +3,15 @@ return {
   LrSdkMinimumVersion = 6.0,
   LrToolkitIdentifier = "com.juliangigola.export",
   LrPluginName = "juliangigola.com",
-  -- Website: File > Export into a portfolio project. Client proofs: a
-  -- publish service, one collection per private gallery. Client finals:
-  -- a second publish service into the same gallery.
-  -- Append only: Lightroom numbers services by order, and the proofs must stay ".2".
+  -- Website: File > Export into a portfolio project. Client Galleries: one
+  -- publish service, each collection a Proof gallery or a Delivery (its Type).
+  -- The old Client Delivery service stays only for deliveries published before
+  -- the merge (2026-12-07); new ones go in Client Galleries.
+  -- Append only: Lightroom numbers services by order, and Client Galleries must stay ".2", the old delivery ".3".
   LrExportServiceProvider = {
     { title = "juliangigola.com", file = "ExportServiceProvider.lua" },
-    { title = "Client Gallery", file = "ProofsServiceProvider.lua" },
-    { title = "Client Delivery", file = "DeliveryServiceProvider.lua" },
+    { title = "Client Galleries", file = "ProofsServiceProvider.lua" },
+    { title = "Client Delivery (old, use Client Galleries)", file = "DeliveryServiceProvider.lua" },
   },
   -- Library and File > Plug-in Extras, and a button in Plug-in Manager: pull client picks without publishing.
   LrLibraryMenuItems = {
@@ -34,5 +35,5 @@ return {
   -- Updates itself from the repo at each start (Update.lua).
   LrInitPlugin = "Init.lua",
   -- Bump revision with every plugin change: Update.lua only installs a higher version.
-  VERSION = { major = 1, minor = 2, revision = 16, build = 0 },
+  VERSION = { major = 1, minor = 2, revision = 17, build = 0 },
 }

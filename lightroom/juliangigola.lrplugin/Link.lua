@@ -18,12 +18,12 @@ local LrTasks = import "LrTasks"
 local Shoot = require "Shoot"
 local Site = require "Site"
 
--- The Client Gallery collection with this gallery token, at any depth, or nil.
+-- The proof gallery with this gallery token, at any depth, or nil. A delivery shares the token: skipped.
 local function galleryHere(token)
   local found
   local function walk(node)
     for _, pc in ipairs(node:getChildCollections()) do
-      if pc:getRemoteId() == token then found = found or pc end
+      if pc:getRemoteId() == token and Site.kindOf(pc) == "proof" then found = found or pc end
     end
     for _, set in ipairs(node:getChildCollectionSets()) do walk(set) end
   end

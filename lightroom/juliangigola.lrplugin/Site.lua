@@ -1,6 +1,6 @@
 --[[
-  juliangigola.com's gallery API (/api/proof), shared by the Client Gallery
-  (proofs) and Client Delivery (finals) publish services. Every call here
+  juliangigola.com's gallery API (/api/proof), shared by the Client publish
+  service (proof galleries and deliveries) and the old Client Delivery one. Every call here
   goes through LrHttp, so callers wrap it in LrTasks.pcall, never pcall.
 ]]
 
@@ -11,6 +11,7 @@ local LrTasks = import "LrTasks"
 
 local Json = require "Json"
 local Shoot = require "Shoot"
+local GallerySettings = require "GallerySettings"
 
 local M = {}
 
@@ -95,9 +96,19 @@ function M.isDelivery(service)
   return ok and yes == true
 end
 
---- A Client Gallery (proofs) service of this plugin.
+--- The Client service of this plugin (".2"): proof galleries and deliveries, by each collection's type.
 function M.isProofs(service)
   return M.ofPlugin(service) and not M.isDelivery(service)
+end
+
+--- "proof" or "delivery" for one of this plugin's published collections (GallerySettings.kind), or nil if
+--  Lightroom will not say. Callers treat nil as "not a proof gallery": never synced, never deleted from the site.
+function M.kindOf(pc)
+  local ok, k = LrTasks.pcall(function()
+    local cs = pc:getCollectionInfoSummary().collectionSettings
+    return GallerySettings.kind(cs, M.isDelivery(pc:getService()), pc:getParent() ~= nil)
+  end)
+  return ok and k or nil
 end
 
 return M
