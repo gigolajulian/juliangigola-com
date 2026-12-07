@@ -181,12 +181,16 @@ export async function recheckTransfer(key: string, p: Proof): Promise<Proof | nu
 export async function settleTransfer(env: Env, kv: KV, s: Seal, p: Proof): Promise<Proof> {
   const moved = env.STRIPE_SECRET_KEY && p.paid?.pending ? await recheckTransfer(env.STRIPE_SECRET_KEY, p).catch(() => null) : null;
   if (!moved?.paid) return p;
-  await writeProof(kv, s, moved);
   const to = moved.submittedBy ?? moved.email;
-  if (to && !moved.paid.failed)
-    await recordLead(env, to, {
-      event: { at: new Date().toISOString(), kind: "payment", ref: moved.paid.session, note: `Proofs, ${moved.name}`, amount: moved.paid.amount / 100 },
-      settles: true,
-    });
+  // The lead first: if it fails the gallery stays pending, so the next check tries both again.
+  const r =
+    to && !moved.paid.failed
+      ? await recordLead(env, to, {
+          event: { at: new Date().toISOString(), kind: "payment", ref: moved.paid.session, note: `Proofs, ${moved.name}`, amount: moved.paid.amount / 100 },
+          settles: true,
+        })
+      : null;
+  if (r?.status === "failed") return p;
+  await writeProof(kv, s, moved);
   return moved;
 }

@@ -55,6 +55,15 @@ describe("settleTransfer", () => {
     const log = await readLog(kv as never, s, await s.id("mom@example.com"));
     expect(log.map((e) => [e.kind, e.ref, e.amount])).toEqual([["payment", "cs_test_A", 125]]);
   });
+  it("keeps the payment settling when the lead write fails, so the next check tries again", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ payment_status: "paid" }));
+    const kv = new FakeKV();
+    const s = (await sealer(LEADS_KEY))!;
+    const p = proof({ paid: { session: "cs_test_A", amount: 12500, at: "", pending: true } });
+    // No LEADS_KEY in env: recordLead cannot seal and answers "failed".
+    expect(await settleTransfer({ INBOX: kv, STRIPE_SECRET_KEY: "k" } as never, kv as never, s, p)).toBe(p);
+    expect(await readProof(kv as never, s, "tok1")).toBeNull();
+  });
   it("leaves a payment still on its way alone", async () => {
     vi.stubGlobal("fetch", async () => Response.json({ payment_status: "unpaid", amount_total: 12500, payment_intent: { status: "processing" } }));
     const kv = new FakeKV();

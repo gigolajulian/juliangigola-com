@@ -1,5 +1,6 @@
 import { recordLead } from "@/lib/leads/lead-store";
 import { stripe } from "@/lib/stripe";
+import { statusOf } from "@/lib/http";
 
 export type PaymentIntent = {
   id: string;
@@ -23,7 +24,11 @@ export async function logPayment(env: CloudflareEnv, secretKey: string, pi: Paym
       (pi.latest_charge
         ? await stripe(secretKey, `/charges/${pi.latest_charge}`).then(
             (c) => (c as { billing_details?: { email?: string | null } }).billing_details?.email ?? null,
-            () => undefined,
+            // Stripe down or no answer: retry. A refused lookup (4xx) never changes, so it is logged without an address.
+            (e: unknown) => {
+              const s = statusOf(e);
+              return s && s < 500 ? null : undefined;
+            },
           )
         : null);
   if (email === undefined) return false;
