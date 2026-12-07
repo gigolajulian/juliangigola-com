@@ -239,7 +239,7 @@ export function SanJose({ page }: { page: GuidePage }) {
         </section>
 
         {/* Julian's door frames for this page (mock v3), reframed in v3.css. */}
-        <Doors photos={{ commissions: "/work/liminal/01.jpg", book: "/work/novocaine/01.jpg" }} />
+        <Doors photos={{ commissions: "/work/liminal/01.jpg", book: "/work/novocaine/01.jpg" }} oneButton />
         <PageFoot />
       </section>
     </div>
