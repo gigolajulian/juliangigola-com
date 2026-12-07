@@ -114,6 +114,7 @@ export function Stage({
   next,
   onStep,
   index,
+  bare,
 }: {
   frame: Frame;
   alt: string;
@@ -128,6 +129,8 @@ export function Stage({
   onStep: (delta: number) => void;
   /** Where the frame is in the sequence: which way a step went. */
   index: number;
+  /** No glass on the neighbours and no shadow under the pictures (Cover art, Julian 2026-12-07). */
+  bare?: boolean;
 }) {
   const area = React.useRef<HTMLDivElement>(null);
   /** The index the last step swung from. Not on the first frame: the trip brings that one. */
@@ -188,7 +191,8 @@ export function Stage({
           data-zoom-box
           className={cn(
             // Over the neighbours tucked behind it.
-            "relative z-20 shrink-0 bg-cover bg-center shadow-[0_30px_80px_-20px_rgb(0_0_0/0.45)]",
+            "relative z-20 shrink-0 bg-cover bg-center",
+            !bare && "shadow-[0_30px_80px_-20px_rgb(0_0_0/0.45)]",
             /* Clipped at its own edge while it is the size it was fitted
                to, and not once a wheel has been over it: a zoom is
                allowed the whole viewer, which on an upright photograph
@@ -286,7 +290,7 @@ export function Stage({
                       (`.lightbox-glass`). */}
                   <span
                     className="lightbox-peek relative block h-full w-full overflow-hidden bg-cover bg-center"
-                    style={{ backgroundImage: sideUnder(f.src) }}
+                    style={{ backgroundImage: sideUnder(f.src), ...(bare ? { boxShadow: "none" } : null) }}
                   >
                     <Image
                       key={f.src}
@@ -300,7 +304,7 @@ export function Stage({
                       draggable={false}
                       className="absolute inset-0 block h-full w-full object-cover"
                     />
-                    <span aria-hidden className="lightbox-glass" />
+                    {bare ? null : <span aria-hidden className="lightbox-glass" />}
                   </span>
                 </TiltedCard>
               </button>

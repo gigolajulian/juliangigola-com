@@ -608,6 +608,8 @@ export const categoryHref = (categorySlug: string): string => {
   // Video's page is the work rather than a listing of it, like `/portfolio/coverart`
   // — and unlike every other discipline, what fills it is not in the archive.
   if (categorySlug === "video") return "/portfolio/video";
+  // Cover art is one page with its own viewer, not a chip on the index (next.config.ts 308s the old `?d=coverart`).
+  if (categorySlug === "coverart") return "/portfolio/coverart";
 
   if (!isListing(categorySlug)) return "/portfolio";
   /* The discipline pages are retired. A discipline is

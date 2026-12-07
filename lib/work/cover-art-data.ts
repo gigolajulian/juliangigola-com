@@ -7,309 +7,309 @@ import type { CoverRelease } from "./cover-art-types";
 
 export const COVER_RELEASES: CoverRelease[] = [
   {
-    slug: "est-modvs-in-rebvs",
-    title: "Est Modvs In Rebvs",
-    artist: "Nameera",
-    frames: [
+    "slug": "jahannam",
+    "title": "Jahannam",
+    "artist": "Nameera",
+    "frames": [
       {
-        src: "/covers/est-modvs-in-rebvs-a.jpg",
-        thumb: "/covers/est-modvs-in-rebvs-a-800.jpg",
-        width: 2400,
-        height: 2400,
-        color: "#6B7479",
-        alt: "Cover art for “Est Modvs In Rebvs” by Nameera, front",
-        side: "Front",
+        "src": "/covers/jahannam-a.jpg",
+        "thumb": "/covers/jahannam-a-800.jpg",
+        "width": 2000,
+        "height": 2000,
+        "color": "#140E09",
+        "alt": "Cover art for “Jahannam” by Nameera, side a",
+        "side": "Side A"
       },
       {
-        src: "/covers/est-modvs-in-rebvs-b.jpg",
-        thumb: "/covers/est-modvs-in-rebvs-b-800.jpg",
-        width: 2400,
-        height: 2400,
-        color: "#848787",
-        alt: "Cover art for “Est Modvs In Rebvs” by Nameera, back",
-        side: "Back",
-      },
-    ],
+        "src": "/covers/jahannam-b.jpg",
+        "thumb": "/covers/jahannam-b-800.jpg",
+        "width": 2000,
+        "height": 2000,
+        "color": "#442D1C",
+        "alt": "Cover art for “Jahannam” by Nameera, side b",
+        "side": "Side B"
+      }
+    ]
   },
   {
-    slug: "jahannam",
-    title: "Jahannam",
-    artist: "Nameera",
-    frames: [
+    "slug": "the-description",
+    "title": "The Description",
+    "artist": "Sammy Shiblaq",
+    "frames": [
       {
-        src: "/covers/jahannam-a.jpg",
-        thumb: "/covers/jahannam-a-800.jpg",
-        width: 2000,
-        height: 2000,
-        color: "#140E09",
-        alt: "Cover art for “Jahannam” by Nameera, side a",
-        side: "Side A",
-      },
-      {
-        src: "/covers/jahannam-b.jpg",
-        thumb: "/covers/jahannam-b-800.jpg",
-        width: 2000,
-        height: 2000,
-        color: "#442D1C",
-        alt: "Cover art for “Jahannam” by Nameera, side b",
-        side: "Side B",
-      },
-    ],
+        "src": "/covers/the-description.jpg",
+        "thumb": "/covers/the-description-800.jpg",
+        "width": 2000,
+        "height": 2000,
+        "color": "#1C1C1C",
+        "alt": "Cover art for “The Description” by Sammy Shiblaq",
+        "side": null
+      }
+    ]
   },
   {
-    slug: "problem-child",
-    title: "Problem Child",
-    artist: "BANX",
-    frames: [
+    "slug": "your-way",
+    "title": "Your Way",
+    "artist": "The Szns ft. Swavie",
+    "frames": [
       {
-        src: "/covers/problem-child.jpg",
-        thumb: "/covers/problem-child-800.jpg",
-        width: 2400,
-        height: 2400,
-        color: "#1B282E",
-        alt: "Cover art for “Problem Child” by BANX",
-        side: null,
-      },
-    ],
+        "src": "/covers/your-way.jpg",
+        "thumb": "/covers/your-way-800.jpg",
+        "width": 2000,
+        "height": 2000,
+        "color": "#1B1716",
+        "alt": "Cover art for “Your Way” by The Szns ft. Swavie",
+        "side": null
+      }
+    ]
   },
   {
-    slug: "top-tier",
-    title: "Top Tier",
-    artist: "BANX",
-    frames: [
+    "slug": "problem-child",
+    "title": "Problem Child",
+    "artist": "BANX",
+    "frames": [
       {
-        src: "/covers/top-tier.jpg",
-        thumb: "/covers/top-tier-800.jpg",
-        width: 2400,
-        height: 2400,
-        color: "#2D393D",
-        alt: "Cover art for “Top Tier” by BANX",
-        side: null,
-      },
-    ],
+        "src": "/covers/problem-child.jpg",
+        "thumb": "/covers/problem-child-800.jpg",
+        "width": 2400,
+        "height": 2400,
+        "color": "#1B282E",
+        "alt": "Cover art for “Problem Child” by BANX",
+        "side": null
+      }
+    ]
   },
   {
-    slug: "pop-out",
-    title: "Pop Out",
-    artist: "BANX",
-    frames: [
+    "slug": "the-river",
+    "title": "The River",
+    "artist": "TMEUPTEDDY",
+    "frames": [
       {
-        src: "/covers/pop-out.jpg",
-        thumb: "/covers/pop-out-800.jpg",
-        width: 2400,
-        height: 2400,
-        color: "#322E29",
-        alt: "Cover art for “Pop Out” by BANX",
-        side: null,
-      },
-    ],
+        "src": "/covers/the-river.jpg",
+        "thumb": "/covers/the-river-800.jpg",
+        "width": 2400,
+        "height": 2400,
+        "color": "#303E24",
+        "alt": "Cover art for “The River” by TMEUPTEDDY",
+        "side": null
+      }
+    ]
   },
   {
-    slug: "do-what-i-want",
-    title: "Do What I Want",
-    artist: "BANX",
-    frames: [
+    "slug": "est-modvs-in-rebvs",
+    "title": "Est Modvs In Rebvs",
+    "artist": "Nameera",
+    "frames": [
       {
-        src: "/covers/do-what-i-want.jpg",
-        thumb: "/covers/do-what-i-want-800.jpg",
-        width: 2000,
-        height: 2000,
-        color: "#2A2419",
-        alt: "Cover art for “Do What I Want” by BANX",
-        side: null,
+        "src": "/covers/est-modvs-in-rebvs-a.jpg",
+        "thumb": "/covers/est-modvs-in-rebvs-a-800.jpg",
+        "width": 2400,
+        "height": 2400,
+        "color": "#6B7479",
+        "alt": "Cover art for “Est Modvs In Rebvs” by Nameera, front",
+        "side": "Front"
       },
-    ],
+      {
+        "src": "/covers/est-modvs-in-rebvs-b.jpg",
+        "thumb": "/covers/est-modvs-in-rebvs-b-800.jpg",
+        "width": 2400,
+        "height": 2400,
+        "color": "#848787",
+        "alt": "Cover art for “Est Modvs In Rebvs” by Nameera, back",
+        "side": "Back"
+      }
+    ]
   },
   {
-    slug: "savage",
-    title: "Savage",
-    artist: "BANX",
-    frames: [
+    "slug": "in-the-hoodie-on-your-sleeve",
+    "title": "In the Hoodie on Your Sleeve",
+    "artist": "Ericalisa",
+    "frames": [
       {
-        src: "/covers/savage.jpg",
-        thumb: "/covers/savage-800.jpg",
-        width: 2000,
-        height: 2000,
-        color: "#748489",
-        alt: "Cover art for “Savage” by BANX",
-        side: null,
-      },
-    ],
+        "src": "/covers/in-the-hoodie-on-your-sleeve.jpg",
+        "thumb": "/covers/in-the-hoodie-on-your-sleeve-800.jpg",
+        "width": 1600,
+        "height": 1600,
+        "color": "#8A3F36",
+        "alt": "Cover art for “In the Hoodie on Your Sleeve” by Ericalisa",
+        "side": null
+      }
+    ]
   },
   {
-    slug: "rockstar",
-    title: "Rockstar",
-    artist: "BANX",
-    frames: [
+    "slug": "whole-summer",
+    "title": "Whole Summer",
+    "artist": "BANX",
+    "frames": [
       {
-        src: "/covers/rockstar.jpg",
-        thumb: "/covers/rockstar-800.jpg",
-        width: 1600,
-        height: 1600,
-        color: "#777A7C",
-        alt: "Cover art for “Rockstar” by BANX",
-        side: null,
-      },
-    ],
+        "src": "/covers/whole-summer.jpg",
+        "thumb": "/covers/whole-summer-800.jpg",
+        "width": 2000,
+        "height": 2000,
+        "color": "#717674",
+        "alt": "Cover art for “Whole Summer” by BANX",
+        "side": null
+      }
+    ]
   },
   {
-    slug: "took-time",
-    title: "Took Time",
-    artist: "BANX",
-    frames: [
+    "slug": "10-shots",
+    "title": "10 Shots",
+    "artist": "Sammy Shiblaq",
+    "frames": [
       {
-        src: "/covers/took-time.jpg",
-        thumb: "/covers/took-time-800.jpg",
-        width: 1800,
-        height: 1800,
-        color: "#474B4C",
-        alt: "Cover art for “Took Time” by BANX",
-        side: null,
-      },
-    ],
+        "src": "/covers/10-shots.jpg",
+        "thumb": "/covers/10-shots-800.jpg",
+        "width": 2400,
+        "height": 2400,
+        "color": "#313032",
+        "alt": "Cover art for “10 Shots” by Sammy Shiblaq",
+        "side": null
+      }
+    ]
   },
   {
-    slug: "whole-summer",
-    title: "Whole Summer",
-    artist: "BANX",
-    frames: [
+    "slug": "took-time",
+    "title": "Took Time",
+    "artist": "BANX",
+    "frames": [
       {
-        src: "/covers/whole-summer.jpg",
-        thumb: "/covers/whole-summer-800.jpg",
-        width: 2000,
-        height: 2000,
-        color: "#717674",
-        alt: "Cover art for “Whole Summer” by BANX",
-        side: null,
-      },
-    ],
+        "src": "/covers/took-time.jpg",
+        "thumb": "/covers/took-time-800.jpg",
+        "width": 1800,
+        "height": 1800,
+        "color": "#474B4C",
+        "alt": "Cover art for “Took Time” by BANX",
+        "side": null
+      }
+    ]
   },
   {
-    slug: "10-shots",
-    title: "10 Shots",
-    artist: "Sammy Shiblaq",
-    frames: [
+    "slug": "beamin",
+    "title": "Beamin",
+    "artist": "Karson",
+    "frames": [
       {
-        src: "/covers/10-shots.jpg",
-        thumb: "/covers/10-shots-800.jpg",
-        width: 2400,
-        height: 2400,
-        color: "#313032",
-        alt: "Cover art for “10 Shots” by Sammy Shiblaq",
-        side: null,
-      },
-    ],
+        "src": "/covers/beamin.jpg",
+        "thumb": "/covers/beamin-800.jpg",
+        "width": 1000,
+        "height": 1000,
+        "color": "#858778",
+        "alt": "Cover art for “Beamin” by Karson",
+        "side": null
+      }
+    ]
   },
   {
-    slug: "the-description",
-    title: "The Description",
-    artist: "Sammy Shiblaq",
-    frames: [
+    "slug": "top-tier",
+    "title": "Top Tier",
+    "artist": "BANX",
+    "frames": [
       {
-        src: "/covers/the-description.jpg",
-        thumb: "/covers/the-description-800.jpg",
-        width: 2000,
-        height: 2000,
-        color: "#1C1C1C",
-        alt: "Cover art for “The Description” by Sammy Shiblaq",
-        side: null,
-      },
-    ],
+        "src": "/covers/top-tier.jpg",
+        "thumb": "/covers/top-tier-800.jpg",
+        "width": 2400,
+        "height": 2400,
+        "color": "#2D393D",
+        "alt": "Cover art for “Top Tier” by BANX",
+        "side": null
+      }
+    ]
   },
   {
-    slug: "faith-and-hustle",
-    title: "Faith & Hustle",
-    artist: "Sammy Shiblaq",
-    frames: [
+    "slug": "do-what-i-want",
+    "title": "Do What I Want",
+    "artist": "BANX",
+    "frames": [
       {
-        src: "/covers/faith-and-hustle.jpg",
-        thumb: "/covers/faith-and-hustle-800.jpg",
-        width: 2400,
-        height: 2400,
-        color: "#75928A",
-        alt: "Cover art for “Faith & Hustle” by Sammy Shiblaq",
-        side: null,
-      },
-    ],
+        "src": "/covers/do-what-i-want.jpg",
+        "thumb": "/covers/do-what-i-want-800.jpg",
+        "width": 2000,
+        "height": 2000,
+        "color": "#2A2419",
+        "alt": "Cover art for “Do What I Want” by BANX",
+        "side": null
+      }
+    ]
   },
   {
-    slug: "tomorrow-aint-promised",
-    title: "Tomorrow Ain't Promised",
-    artist: "Sammy Shiblaq",
-    frames: [
+    "slug": "savage",
+    "title": "Savage",
+    "artist": "BANX",
+    "frames": [
       {
-        src: "/covers/tomorrow-aint-promised.jpg",
-        thumb: "/covers/tomorrow-aint-promised-800.jpg",
-        width: 1600,
-        height: 1600,
-        color: "#132137",
-        alt: "Cover art for “Tomorrow Ain't Promised” by Sammy Shiblaq",
-        side: null,
-      },
-    ],
+        "src": "/covers/savage.jpg",
+        "thumb": "/covers/savage-800.jpg",
+        "width": 2000,
+        "height": 2000,
+        "color": "#748489",
+        "alt": "Cover art for “Savage” by BANX",
+        "side": null
+      }
+    ]
   },
   {
-    slug: "the-river",
-    title: "The River",
-    artist: "TMEUPTEDDY",
-    frames: [
+    "slug": "pop-out",
+    "title": "Pop Out",
+    "artist": "BANX",
+    "frames": [
       {
-        src: "/covers/the-river.jpg",
-        thumb: "/covers/the-river-800.jpg",
-        width: 2400,
-        height: 2400,
-        color: "#303E24",
-        alt: "Cover art for “The River” by TMEUPTEDDY",
-        side: null,
-      },
-    ],
+        "src": "/covers/pop-out.jpg",
+        "thumb": "/covers/pop-out-800.jpg",
+        "width": 2400,
+        "height": 2400,
+        "color": "#322E29",
+        "alt": "Cover art for “Pop Out” by BANX",
+        "side": null
+      }
+    ]
   },
   {
-    slug: "your-way",
-    title: "Your Way",
-    artist: "The Szns ft. Swavie",
-    frames: [
+    "slug": "faith-and-hustle",
+    "title": "Faith & Hustle",
+    "artist": "Sammy Shiblaq",
+    "frames": [
       {
-        src: "/covers/your-way.jpg",
-        thumb: "/covers/your-way-800.jpg",
-        width: 2000,
-        height: 2000,
-        color: "#1B1716",
-        alt: "Cover art for “Your Way” by The Szns ft. Swavie",
-        side: null,
-      },
-    ],
+        "src": "/covers/faith-and-hustle.jpg",
+        "thumb": "/covers/faith-and-hustle-800.jpg",
+        "width": 2400,
+        "height": 2400,
+        "color": "#75928A",
+        "alt": "Cover art for “Faith & Hustle” by Sammy Shiblaq",
+        "side": null
+      }
+    ]
   },
   {
-    slug: "beamin",
-    title: "Beamin",
-    artist: "Karson",
-    frames: [
+    "slug": "rockstar",
+    "title": "Rockstar",
+    "artist": "BANX",
+    "frames": [
       {
-        src: "/covers/beamin.jpg",
-        thumb: "/covers/beamin-800.jpg",
-        width: 1000,
-        height: 1000,
-        color: "#858778",
-        alt: "Cover art for “Beamin” by Karson",
-        side: null,
-      },
-    ],
+        "src": "/covers/rockstar.jpg",
+        "thumb": "/covers/rockstar-800.jpg",
+        "width": 1600,
+        "height": 1600,
+        "color": "#777A7C",
+        "alt": "Cover art for “Rockstar” by BANX",
+        "side": null
+      }
+    ]
   },
   {
-    slug: "in-the-hoodie-on-your-sleeve",
-    title: "In the Hoodie on Your Sleeve",
-    artist: "Ericalisa",
-    frames: [
+    "slug": "tomorrow-aint-promised",
+    "title": "Tomorrow Ain't Promised",
+    "artist": "Sammy Shiblaq",
+    "frames": [
       {
-        src: "/covers/in-the-hoodie-on-your-sleeve.jpg",
-        thumb: "/covers/in-the-hoodie-on-your-sleeve-800.jpg",
-        width: 1600,
-        height: 1600,
-        color: "#8A3F36",
-        alt: "Cover art for “In the Hoodie on Your Sleeve” by Ericalisa",
-        side: null,
-      },
-    ],
-  },
+        "src": "/covers/tomorrow-aint-promised.jpg",
+        "thumb": "/covers/tomorrow-aint-promised-800.jpg",
+        "width": 1600,
+        "height": 1600,
+        "color": "#132137",
+        "alt": "Cover art for “Tomorrow Ain't Promised” by Sammy Shiblaq",
+        "side": null
+      }
+    ]
+  }
 ];

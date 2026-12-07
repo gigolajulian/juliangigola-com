@@ -44,9 +44,7 @@ const THUMB = 800;
 /**
  * The releases, in the order they read on the page.
  *
- * Two-sided releases lead, which is editorial rather than structural: they
- * are the two vinyl packages, and the only pieces here that are a whole
- * sleeve rather than a single square. Reordering this list is safe — a
+ * Julian's order, top left first (his drag page, 2026-12-07). Reordering this list is safe — a
  * release is one cell whether it has one side or two, and the second side
  * is in the viewer (see `components/cover/cover-art-gallery.tsx`).
  *
@@ -54,6 +52,18 @@ const THUMB = 800;
  * relative to the repo root.
  */
 const RELEASES = [
+  {
+    title: "Jahannam",
+    artist: "Nameera",
+    sides: [
+      { file: "JAHANNAM - NAMEERA SIDE A.jpg", side: "Side A" },
+      { file: "JAHANNAM - NAMEERA SIDE B.jpg", side: "Side B" },
+    ],
+  },
+  { title: "The Description", artist: "Sammy Shiblaq", sides: [{ file: "THE DESCRIPTION - SAMMY SHIBLAq.png" }] },
+  { title: "Your Way", artist: "The Szns ft. Swavie", sides: [{ file: "YOUR WAY - THE SZNS (@filmedbyjulian).jpg" }] },
+  { title: "Problem Child", artist: "BANX", sides: [{ file: "PROBLEM_CHILD_-_BANX_wex0nt.png" }] },
+  { title: "The River", artist: "TMEUPTEDDY", sides: [{ file: "RIVER - TMEUPTEDDY.jpg" }] },
   {
     title: "Est Modvs In Rebvs",
     artist: "Nameera",
@@ -63,33 +73,6 @@ const RELEASES = [
     ],
   },
   {
-    title: "Jahannam",
-    artist: "Nameera",
-    sides: [
-      { file: "JAHANNAM - NAMEERA SIDE A.jpg", side: "Side A" },
-      { file: "JAHANNAM - NAMEERA SIDE B.jpg", side: "Side B" },
-    ],
-  },
-  { title: "Problem Child", artist: "BANX", sides: [{ file: "PROBLEM_CHILD_-_BANX_wex0nt.png" }] },
-  { title: "Top Tier", artist: "BANX", sides: [{ file: "TOP TIER - BANX.PNG" }] },
-  { title: "Pop Out", artist: "BANX", sides: [{ file: "POP OUT - BANX [COVER].jpg" }] },
-  { title: "Do What I Want", artist: "BANX", sides: [{ file: "ORIGINAL.png" }] },
-  { title: "Savage", artist: "BANX", sides: [{ file: "SAVAGE - BANX.png" }] },
-  { title: "Rockstar", artist: "BANX", sides: [{ file: "BANX - Rockstar.png" }] },
-  { title: "Took Time", artist: "BANX", sides: [{ file: "TOOK TIME - BANX.jpg" }] },
-  { title: "Whole Summer", artist: "BANX", sides: [{ file: "Whole Summer - Banx copy 2.jpg" }] },
-  { title: "10 Shots", artist: "Sammy Shiblaq", sides: [{ file: "10 SHOTS - SAMMY SHIBLAQ_MAIN.jpg" }] },
-  { title: "The Description", artist: "Sammy Shiblaq", sides: [{ file: "THE DESCRIPTION - SAMMY SHIBLAq.png" }] },
-  { title: "Faith & Hustle", artist: "Sammy Shiblaq", sides: [{ file: "FAITH_HUSTLE_4.jpg" }] },
-  {
-    title: "Tomorrow Ain't Promised",
-    artist: "Sammy Shiblaq",
-    sides: [{ file: "TOMORROW AINT PROMISED - SAMMY SHIBLAQ.png" }],
-  },
-  { title: "The River", artist: "TMEUPTEDDY", sides: [{ file: "RIVER - TMEUPTEDDY.jpg" }] },
-  { title: "Your Way", artist: "The Szns ft. Swavie", sides: [{ file: "YOUR WAY - THE SZNS (@filmedbyjulian).jpg" }] },
-  { title: "Beamin", artist: "Karson", sides: [{ file: "BEAMIN_-_KARSON.png" }] },
-  {
     title: "In the Hoodie on Your Sleeve",
     artist: "Ericalisa",
     // The one release with no master in the folder. Kept from the harvested
@@ -98,6 +81,21 @@ const RELEASES = [
     // rather than in `PICS/` because `PICS/` is not in the repo, and this is
     // the one input that has to survive a fresh clone.
     sides: [{ file: "scripts/sources/in-the-hoodie-on-your-sleeve.jpg" }],
+  },
+  { title: "Whole Summer", artist: "BANX", sides: [{ file: "Whole Summer - Banx copy 2.jpg" }] },
+  { title: "10 Shots", artist: "Sammy Shiblaq", sides: [{ file: "10 SHOTS - SAMMY SHIBLAQ_MAIN.jpg" }] },
+  { title: "Took Time", artist: "BANX", sides: [{ file: "TOOK TIME - BANX.jpg" }] },
+  { title: "Beamin", artist: "Karson", sides: [{ file: "BEAMIN_-_KARSON.png" }] },
+  { title: "Top Tier", artist: "BANX", sides: [{ file: "TOP TIER - BANX.PNG" }] },
+  { title: "Do What I Want", artist: "BANX", sides: [{ file: "ORIGINAL.png" }] },
+  { title: "Savage", artist: "BANX", sides: [{ file: "SAVAGE - BANX.png" }] },
+  { title: "Pop Out", artist: "BANX", sides: [{ file: "POP OUT - BANX [COVER].jpg" }] },
+  { title: "Faith & Hustle", artist: "Sammy Shiblaq", sides: [{ file: "FAITH_HUSTLE_4.jpg" }] },
+  { title: "Rockstar", artist: "BANX", sides: [{ file: "BANX - Rockstar.png" }] },
+  {
+    title: "Tomorrow Ain't Promised",
+    artist: "Sammy Shiblaq",
+    sides: [{ file: "TOMORROW AINT PROMISED - SAMMY SHIBLAQ.png" }],
   },
 ];
 

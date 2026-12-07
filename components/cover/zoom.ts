@@ -527,9 +527,10 @@ export function lockScroll() {
 /** An entry in the history for the open viewer, so the back button (and a
     phone's back gesture) closes it the same way the close button does
     instead of leaving the page. Returns a function to call when the
-    viewer closes by any other route, which takes the entry back off. */
-export function pushHistory(onBack: () => void) {
-  const key = `zoom:${Date.now()}`;
+    viewer closes by any other route, which takes the entry back off.
+    `reuse`: the entry is already there (Back from a page the viewer led to, `?cover=` on it): take it over, push nothing. */
+export function pushHistory(onBack: () => void, reuse = false) {
+  const key: string = reuse ? ((window.history.state as { zoom?: string } | null)?.zoom ?? "") : `zoom:${Date.now()}`;
   /* The browser would put the page back where it was scrolled on the way
      back to the entry underneath, in the middle of a close that may have
      scrolled the thumbnail into view; scrolling is the viewer's business
@@ -537,7 +538,7 @@ export function pushHistory(onBack: () => void) {
      so a pop to it is a plain restore. */
   const restoration = window.history.scrollRestoration;
   window.history.scrollRestoration = "manual";
-  window.history.pushState({ ...(window.history.state ?? {}), zoom: key }, "");
+  if (!reuse) window.history.pushState({ ...(window.history.state ?? {}), zoom: key }, "");
   let live = true;
   const onPop = () => {
     if (!live) return;
