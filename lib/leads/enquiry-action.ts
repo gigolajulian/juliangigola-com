@@ -4,7 +4,7 @@ import { enquirySource, formSource } from "@/lib/leads/source";
 import { headers } from "next/headers";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { ContactState } from "@/lib/leads/enquiry";
-import { logMail, recordLead } from "@/lib/leads/lead-store";
+import { recordLead } from "@/lib/leads/lead-store";
 import { sendGotIt } from "@/lib/leads/got-it";
 import { later } from "@/lib/later";
 import { alertLater } from "@/lib/email/error-alert";
@@ -153,10 +153,16 @@ export async function submitEnquiry(_prev: ContactState, formData: FormData): Pr
     const place = [cf?.city, cf?.region, country].filter((v) => typeof v === "string" && v).join(", ");
     const { stored, picks, uploads, lead } = await storeEnquiry(env, formData, values, now, country, visitContext(read("context"), place));
     await countSend(inbox, hash, now, gate.today);
-    await sendNotices(env, stored, picks, uploads, lead);
+    const copied = await sendNotices(env, stored, picks, uploads);
     // The visitor's own "got it" note, once per stored inquiry. Never throws: a failed send is logged and the inquiry stands.
     const gotIt = await sendGotIt(env.CLIENT_EMAIL, stored);
-    if (gotIt) await lead.then(() => logMail(env, stored.email, gotIt, { to: "client", kind: "got-it" }));
+    // Both mails in one lead write, after the answer: two writes to one key each waited out KV's second (LEAD_RETRY_MS).
+    const at = new Date().toISOString();
+    const mails = [
+      ...(copied ? [{ event: { at, kind: "mail" as const, note: copied, mail: { to: "hello@" as const, kind: "inquiry" } } }] : []),
+      ...(gotIt ? [{ event: { at, kind: "mail" as const, note: gotIt, mail: { to: "client" as const, kind: "got-it" } } }] : []),
+    ];
+    if (mails.length) await later(lead.then(() => recordLead(env, stored.email, mails)));
 
     return { status: "sent", message: SENT };
   } catch (err) {
@@ -352,8 +358,7 @@ async function sendNotices(
   stored: Stored,
   picks: string[],
   uploads: Awaited<ReturnType<typeof takeUploads>>,
-  lead: Promise<unknown>,
-) {
+): Promise<string | null> {
   try {
     const inline = await pickAttachments(picks, env.ASSETS);
     const files = [
@@ -393,9 +398,11 @@ async function sendNotices(
       const note = `${files.length} image(s) were too large to attach. They are in the Inbox, or ask the client to email them.`;
       await mail({ ...plain, text: `${plain.text}\n\n${note}`, html: `${plain.html}<p>${note}</p>` }, []);
     }
-    if (env.EMAIL) await lead.then(() => logMail(env, stored.email, subject, { to: "hello@", kind: "inquiry" }));
+    // The subject, for the lead log; null when nothing went out.
+    return env.EMAIL ? subject : null;
   } catch (err) {
     console.error("contact: stored the enquiry but could not mail a copy", err);
+    return null;
   }
 }
 

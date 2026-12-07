@@ -366,6 +366,11 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   }
   // A mail the site sent is a line on the timeline, not news.
   if (event.kind === "mail" || event.kind === "no-show" || c.past) return tidy(next);
+  // His own draft is a line too: nothing arrived. A draft to someone new starts their lead read.
+  if (event.kind === "drafted") {
+    if (!lead) next.unread = false;
+    return tidy(next);
+  }
   // Opening proofs is a line too. The name they typed fills a lead that only had the address.
   if (event.kind === "proofs") {
     if (c.name && next.name.toLowerCase() === next.email) next.name = c.name;

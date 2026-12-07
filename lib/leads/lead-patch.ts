@@ -214,7 +214,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
       return refuse(`${MAX_INVOICE_ROWS} rows fit on an invoice, the deposit counted. Make this one from the invoice sheet.`, 400);
     if (paidNo && !nos.includes(paidNo) && paidNo !== billNo) return refuse("No such invoice.", 404);
     // What the log compares against: events already logged (this lead's, and a merged record's) are not logged again.
-    let from: Lead = lead;
+    let from: Lead = base;
     if (stage) lead = applyLeadEvent(lead, lead.email, { event: { at, kind: "stage", note: stage }, stage });
     if (contract || release) lead = { ...lead, ...(contract ? { contract } : {}), ...(release ? { release } : {}) };
     if (snoozeUntil !== undefined)
