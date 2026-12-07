@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { authed } from "@/lib/admin/admin-call";
 
-/* An admin-gated image as an object URL: an <img> cannot send the key. At most SLOTS fetches at once, so a 300-frame
+/* An admin-gated image as an object URL, so a refused one shows nothing rather than a broken image. At most SLOTS fetches at once, so a 300-frame
    grid does not open 300 Worker requests in one go. `lazy`: wait until the element is near the screen. */
 const SLOTS = 6;
 let running = 0;
@@ -28,7 +27,7 @@ export function useDeskSrc(url: string | undefined, near = true) {
       try {
         if (!live) return;
         timer = setTimeout(() => stop.abort(), 20_000);
-        const r = await fetch(url, { headers: authed(), cache: "force-cache", signal: stop.signal });
+        const r = await fetch(url, { cache: "force-cache", signal: stop.signal });
         const b = r.ok ? await r.blob() : null;
         if (b && live) setSrc((made = URL.createObjectURL(b)));
       } catch {

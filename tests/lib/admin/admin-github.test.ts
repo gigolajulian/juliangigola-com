@@ -1,31 +1,32 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reply } from "../../backend/fakes";
-import { TOKEN_STORE, credentials, listDirectory, readFile } from "@/lib/admin/admin-github";
+import { forgetPastedKeys, listDirectory, OLD_KEY_STORES, readFile } from "@/lib/admin/admin-github";
 
-/* The GitHub calls /admin makes (`lib/admin/admin-github.ts`), against a stubbed fetch. */
+/* The GitHub calls /admin makes (`lib/admin/admin-github.ts`) through the site's pass-through, against a stubbed fetch. */
 
+beforeEach(() => vi.stubGlobal("location", { origin: "https://juliangigola.com" }));
 afterEach(() => vi.unstubAllGlobals());
 
-describe("credentials", () => {
-  it("prefers a pasted admin key, else the stored GitHub token, else nothing", () => {
-    const stored = new Map<string, string>();
-    vi.stubGlobal("localStorage", { getItem: (k: string) => stored.get(k) ?? null });
-    expect(credentials("k1")).toEqual({ "x-admin-key": "k1" });
-    expect(credentials("")).toEqual({});
-    stored.set(TOKEN_STORE, "ghp_x");
-    expect(credentials("")).toEqual({ authorization: "Bearer ghp_x" });
+describe("forgetPastedKeys", () => {
+  it("clears the admin key and GitHub token an older /admin kept, and nothing else", () => {
+    const stored = new Map<string, string>([...OLD_KEY_STORES.map((k) => [k, "secret"] as [string, string]), ["jg-other", "kept"]]);
+    vi.stubGlobal("localStorage", { removeItem: (k: string) => stored.delete(k) });
+    forgetPastedKeys();
+    expect([...stored.keys()]).toEqual(["jg-other"]);
   });
 });
 
 describe("listDirectory", () => {
   it("lists only files, and nothing for a missing folder", async () => {
-    vi.stubGlobal("fetch", async () =>
+    const fetch = vi.fn(async () =>
       reply([
         { type: "file", path: "public/a.jpg" },
         { type: "dir", path: "public/x" },
       ]),
     );
+    vi.stubGlobal("fetch", fetch);
     expect(await listDirectory("t", "public")).toEqual(["public/a.jpg"]);
+    expect(String((fetch.mock.calls[0] as unknown[])[0])).toBe("https://juliangigola.com/api/admin/github/contents/public?ref=main");
     vi.stubGlobal("fetch", async () => reply({ message: "Not Found" }, 404));
     expect(await listDirectory("t", "nope")).toEqual([]);
   });

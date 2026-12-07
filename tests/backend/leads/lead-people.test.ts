@@ -4,7 +4,7 @@ import { copiesFor, findLead, personKey, readLead, recordLead, writeLead } from 
 import { applyLeadEvent, leadSummary, leadStoreKey, type Lead, type Person } from "@/lib/leads/leads";
 import { cleanPeople, merge, PEOPLE_MAX } from "@/lib/leads/lead-crm";
 import { readProof, writeProof } from "@/lib/proofs/proof-store";
-import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
+import { FakeKV, LEADS_KEY, TEST_ACCESS as KEY } from "../fakes";
 import { desk } from "../desk-routes";
 
 /* Several people under one client (Julian 2026-11-15): the art director,
@@ -23,7 +23,7 @@ const AD = { name: "Ana Diaz", email: "ana@agency.com", role: "Art director" };
 let kv: FakeKV;
 beforeEach(() => {
   kv = new FakeKV();
-  ctx.env = { INBOX: kv, INBOX_KEY: KEY, LEADS_KEY };
+  ctx.env = { INBOX: kv, TEST_ACCESS: KEY, LEADS_KEY };
 });
 
 /** The brand's lead, with people on it and their aliases written. */
@@ -171,7 +171,7 @@ describe("gallery mail", () => {
     ctx.env = { ...ctx.env, PROOFS: r2, CLIENT_EMAIL: { send: async (m: { to: string; cc?: string[] }) => void sent.push(m) } };
     const post = (body: object) =>
       proof.POST(
-        new Request("https://juliangigola.com/api/proof", { method: "POST", body: JSON.stringify(body), headers: { "x-admin-key": KEY } }),
+        new Request("https://juliangigola.com/api/proof", { method: "POST", body: JSON.stringify(body), headers: { "cf-access-jwt-assertion": KEY } }),
       );
     const { token } = await (await post({ action: "create", name: "Brand Co" }))!.json();
     const p = (await readProof(kv as never, s, token))!;

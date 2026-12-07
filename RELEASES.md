@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.521
+
+Admin opens only through Cloudflare Access, the contact form asks how you found me, a new San Jose page, four new covers, a Leads app fix, AI search copy, and one footer per page.
+
 ## v3.0.520
 
 San Jose first in Where I shoot, ChatGPT as a lead source, a Lightroom site key, two covers off cover art, an Up next button, and full frame control on the proofs desk.

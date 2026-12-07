@@ -39,7 +39,7 @@ beforeEach(() => {
   ctx.env = {
     INBOX: kv,
     LEADS_KEY,
-    INBOX_KEY: "k",
+    TEST_ACCESS: "k",
     PROOFS: { get: async () => ({ body: new Response("abc").body, size: 3 }) },
     PUBLIC_WRITE_LIMIT: { limit: async () => ({ success: ++tries <= 5 }) },
     DOWNLOAD_LIMIT: { limit: async () => ({ success: true }) },
@@ -112,7 +112,7 @@ describe("the gate's password", () => {
         new Request("https://juliangigola.com/api/proof", {
           method: "PATCH",
           body: JSON.stringify({ token: ID, ...(b as object) }),
-          headers: { "x-admin-key": "k" },
+          headers: { "cf-access-jwt-assertion": "k" },
         }),
       ))!;
     expect((await patch({ password: "ab" })).status).toBe(400);
@@ -123,7 +123,7 @@ describe("the gate's password", () => {
     const stored = (await readProof(kv as never, await seal(), ID))!;
     expect(await checkPass(stored.pass!, "blue moon")).toBe(true);
     const list = await (await adminGET(
-      new Request("https://juliangigola.com/api/proof?list", { headers: { "x-admin-key": "k" } }),
+      new Request("https://juliangigola.com/api/proof?list", { headers: { "cf-access-jwt-assertion": "k" } }),
     ))!.json();
     expect(JSON.stringify(list)).not.toContain(stored.pass!.hash);
     await patch({ password: "" });

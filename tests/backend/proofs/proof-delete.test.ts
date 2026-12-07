@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
+import { FakeKV, LEADS_KEY, TEST_ACCESS as KEY } from "../fakes";
 import { sealer } from "@/lib/seal";
 import type { Proof } from "@/lib/proofs/proof-model";
 import { readProof, writeProof } from "@/lib/proofs/proof-store";
@@ -14,7 +14,7 @@ let r2: { delete: ReturnType<typeof vi.fn> };
 beforeEach(async () => {
   kv = new FakeKV();
   r2 = { delete: vi.fn(async () => {}) };
-  ctx.env = { INBOX: kv, INBOX_KEY: KEY, LEADS_KEY, PROOFS: r2 };
+  ctx.env = { INBOX: kv, TEST_ACCESS: KEY, LEADS_KEY, PROOFS: r2 };
   const p = {
     token: TOKEN,
     name: "Test",
@@ -25,7 +25,7 @@ beforeEach(async () => {
   await writeProof(kv as never, (await sealer(LEADS_KEY))!, p as unknown as Proof);
 });
 const del = async (query: string) =>
-  (await DELETE(new Request(`https://juliangigola.com/api/proof${query}`, { method: "DELETE", headers: { "x-admin-key": KEY } })))!;
+  (await DELETE(new Request(`https://juliangigola.com/api/proof${query}`, { method: "DELETE", headers: { "cf-access-jwt-assertion": KEY } })))!;
 
 describe("DELETE /api/proof", () => {
   it("drops several frames in one write, and one frame the old way", async () => {

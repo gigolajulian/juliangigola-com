@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AdminSeo } from "@/components/admin/admin-seo";
-import { TOKEN_STORE } from "@/lib/admin/admin-github";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -21,7 +20,6 @@ describe("AdminSeo", () => {
   });
 
   it("pulls the range and switches it", async () => {
-    window.localStorage.setItem(TOKEN_STORE, "tok");
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ visits: 7, google: { error: "not linked" } }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     render(<AdminSeo />);

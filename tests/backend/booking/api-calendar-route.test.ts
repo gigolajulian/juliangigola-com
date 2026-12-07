@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/calendar/route";
 import { forgetToken } from "@/lib/google";
-import { FakeKV, INBOX_KEY as KEY, GOOGLE_OAUTH as OAUTH } from "../fakes";
+import { FakeKV, TEST_ACCESS as KEY, GOOGLE_OAUTH as OAUTH } from "../fakes";
 
 /* /api/calendar: the Leads app's calendar. Off without INBOX or GCAL_OAUTH,
    behind the inbox key, refuses a bad range or block, lists and blocks. */
@@ -12,7 +12,7 @@ vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudfl
 const req = (method: string, { body, query = "", key = KEY }: { body?: unknown; query?: string; key?: string } = {}) =>
   new Request(`https://juliangigola.com/api/calendar${query}`, {
     method,
-    headers: { "x-admin-key": key },
+    headers: { "cf-access-jwt-assertion": key },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
@@ -20,7 +20,7 @@ let posted: unknown[];
 beforeEach(() => {
   forgetToken();
   posted = [];
-  ctx.env = { INBOX: new FakeKV(), INBOX_KEY: KEY, GCAL_OAUTH: OAUTH };
+  ctx.env = { INBOX: new FakeKV(), TEST_ACCESS: KEY, GCAL_OAUTH: OAUTH };
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (url.includes("oauth2")) return Response.json({ access_token: "t", expires_in: 3600 });
     if (url.includes("/freeBusy")) return Response.json({ calendars: { primary: { busy: [] } } });
@@ -36,9 +36,9 @@ beforeEach(() => {
 
 describe("/api/calendar", () => {
   it("is off without INBOX or GCAL_OAUTH", async () => {
-    ctx.env = { INBOX_KEY: KEY, GCAL_OAUTH: OAUTH };
+    ctx.env = { TEST_ACCESS: KEY, GCAL_OAUTH: OAUTH };
     expect((await GET(req("GET", { query: "?from=2026-12-01&to=2026-12-07" }))).status).toBe(503);
-    ctx.env = { INBOX: new FakeKV(), INBOX_KEY: KEY };
+    ctx.env = { INBOX: new FakeKV(), TEST_ACCESS: KEY };
     expect((await GET(req("GET", { query: "?from=2026-12-01&to=2026-12-07" }))).status).toBe(503);
   });
 

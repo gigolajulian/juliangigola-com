@@ -24,15 +24,15 @@ itself still takes the admin key or a pasted token behind that login.
 1. Zero Trust, **Access controls**, **Applications**, **Add an application**, **Self-hosted**.
    (Older menus call it **Access**, **Applications**.)
 2. Name: `juliangigola admin`. Session duration: `1 week` (or what you like).
-3. **Add public hostname** four times:
+3. **Add public hostname** five times:
    - domain `juliangigola.com`, path `admin`
    - domain `juliangigola.com`, path `api/admin`
+   - domain `juliangigola.com`, path `api/leads/draft` (so Access checks Claude's drafts pass at the edge, section 7)
    - domain `admin.juliangigola.com`, no path (the whole host)
    - domain `leads.juliangigola.com`, no path (the whole host, the Leads phone app)
 
    A path covers everything under it (`admin` covers `/admin/leads`). Nothing else on juliangigola.com goes in:
-   clients, the booking Worker, the Lightroom plugin and scripts with the admin key call the other `/api` routes, and the
-   site reads the sign-in cookie there itself.
+   clients and the booking Worker call the other `/api` routes, and the site reads the sign-in cookie there itself.
 4. Login methods: tick **One-time PIN** (and **Google** if you added it).
 5. **Policies**, **Add a policy**: name `Julian only`, action **Allow**, Include, **Emails**, `hello@juliangigola.com`. Save.
 6. **Cookie settings**: SameSite **Lax**, HTTP Only **on**, **Cookie Path Attribute off** (the site reads the
@@ -108,9 +108,47 @@ Paste the `QA previews` Client ID. Put the Client ID and Secret in QA's environm
 `CF_ACCESS_CLIENT_SECRET`. QA sends them as the `CF-Access-Client-Id` and `CF-Access-Client-Secret` headers. The
 site accepts that token on workers.dev only, never on juliangigola.com.
 
+## 7. Claude's drafts pass
+
+Claude sessions save lead emails as Gmail drafts on hello@ with their own Access service token. The site accepts it
+for `POST /api/leads/draft` and nothing else: it cannot send, refund, cancel, read leads, contracts or money, export,
+list or discard drafts, or touch the inbox (`lib/admin/access.ts`, tests in `tests/lib/admin/access.test.ts`).
+Cancel it any time by deleting the token: every session loses drafting at once, nothing else changes.
+
+1. Zero Trust, **Access controls**, **Service credentials**, **Service Tokens** (older menus: **Access**, **Service
+   Auth**), **Create Service Token**. Name `Claude drafts`, duration `1 year` (or Non-expiring). Copy the
+   **Client ID** and **Client Secret** now: the secret is shown once.
+2. **Applications**, `juliangigola admin`, **Edit**, **Overview**: add the public hostname `juliangigola.com`, path
+   `api/leads/draft` (step 3 above). Save.
+3. Same app, **Policies**, **Add a policy**: name `Claude drafts`, action **Service Auth**, Include, **Service
+   Token**, `Claude drafts`. Save. Keep `Julian only` as it is.
+4. The Worker learns which token is Claude's (prompts for the value, prints nothing), in the JG WEBSITE NEW folder:
+
+   ```powershell
+   npx wrangler versions secret put ACCESS_DRAFT_ID
+   ```
+
+   Paste the Client ID. Then a deploy (the next release carries it).
+5. Give Claude sessions the pair as Windows user variables (prompts, nothing echoed or saved in history):
+
+   ```powershell
+   [Environment]::SetEnvironmentVariable("JG_DRAFT_CLIENT_ID", (Read-Host "Client ID"), "User")
+   ```
+
+   ```powershell
+   [Environment]::SetEnvironmentVariable("JG_DRAFT_CLIENT_SECRET", [Net.NetworkCredential]::new("", (Read-Host "Client Secret" -AsSecureString)).Password, "User")
+   ```
+
+   New sessions see them. A session drafts with `node scripts/draft.mjs draft.json` (`{ to, subject, text, replyTo?, id? }`),
+   which reads the pair from the environment and prints only the site's answer. Never print either value.
+
+Local checks (QA): there is no sign-in bypass. Point `ACCESS_TEAM` and `ACCESS_AUD` in `.dev.vars` at a local test
+team (its own JWKS) and send tokens signed with that key as `cf-access-jwt-assertion`, the way the unit tests do.
+
 ## Notes
 
 - Leads Desktop and the phone app load the live site: they get the same Access login. The email code works in
   both. Google sign-in can be refused inside an embedded window, so use the code there.
-- The Lightroom plugin and `scripts/import-notion.mjs` call the site with a token or the admin key, not a browser.
-  The follow-up PR keeps a path for them.
+- The admin key and pasted GitHub tokens no longer open anything. `scripts/import-notion.mjs` (a one-time import)
+  no longer works. Claude sessions draft through section 7. The Lightroom plugin's Client Gallery calls `/api/proof`
+  with the GitHub token, so it is refused too until it gets its own pass.

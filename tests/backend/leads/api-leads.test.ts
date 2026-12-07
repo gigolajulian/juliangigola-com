@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { summary, enquiry, enquiryKey } from "@/lib/leads/enquiry";
 import { recordLead } from "@/lib/leads/lead-store";
 import { leadIdOf } from "@/lib/leads/leads";
-import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
+import { FakeKV, LEADS_KEY, TEST_ACCESS as KEY } from "../fakes";
 import { sealer } from "@/lib/seal";
 import { desk } from "../desk-routes";
 
@@ -22,7 +22,7 @@ const seed = async (at: number, id: string, extra: Partial<Parameters<typeof enq
 
 beforeEach(() => {
   kv = new FakeKV();
-  ctx.env = { INBOX: kv, INBOX_KEY: KEY, LEADS_KEY };
+  ctx.env = { INBOX: kv, TEST_ACCESS: KEY, LEADS_KEY };
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -266,7 +266,7 @@ describe("leads", () => {
     // The wire carries the plain id; a KV key or no id at all is refused.
     expect((await desk("PATCH", "", { body: JSON.stringify({ key, seen: true }) })).status).toBe(400);
     expect((await desk("PATCH", "", { body: JSON.stringify({ id: "", seen: true }) })).status).toBe(400);
-    ctx.env = { INBOX: kv, INBOX_KEY: KEY };
+    ctx.env = { INBOX: kv, TEST_ACCESS: KEY };
     expect((await desk("GET")).status).toBe(503);
     expect(await (await desk("GET", "/tasks")).json()).toEqual({ error: "Leads need LEADS_KEY on the Worker." });
   });

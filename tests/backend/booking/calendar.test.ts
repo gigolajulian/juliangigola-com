@@ -17,7 +17,7 @@ const KEY = "k";
 const req = (method: string, body?: unknown, query = "") =>
   new Request(`https://juliangigola.com/api/calendar${query}`, {
     method,
-    headers: { "x-admin-key": KEY },
+    headers: { "cf-access-jwt-assertion": KEY },
     body: body ? JSON.stringify(body) : undefined,
   });
 
@@ -32,7 +32,7 @@ beforeEach(() => {
   forgetToken();
   forgetFeeds();
   kv = new FakeKV();
-  ctx.env = { INBOX: kv, INBOX_KEY: KEY, GCAL_OAUTH: SECRET };
+  ctx.env = { INBOX: kv, TEST_ACCESS: KEY, GCAL_OAUTH: SECRET };
   calls = [];
   event = { id: "e1", start: { date: "2026-11-20" }, end: { date: "2026-11-21" }, extendedProperties: { private: { jgBlock: "1" } } };
   ics = "";

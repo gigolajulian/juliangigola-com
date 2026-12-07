@@ -9,7 +9,7 @@ import * as Gallery from "@/app/api/proof/gallery/route";
 import * as Preview from "@/app/api/proof/preview/route";
 import * as Remind from "@/app/api/proof/remind/route";
 import * as Action from "@/app/api/proof/action/route";
-import { FakeKV, LEADS_KEY, INBOX_KEY as KEY } from "../fakes";
+import { FakeKV, LEADS_KEY, TEST_ACCESS as KEY } from "../fakes";
 
 /* /api/proof: Julian's side of proof galleries. Off without its bindings,
    behind the inbox key, refuses bad input, and creates, uploads to and
@@ -25,7 +25,7 @@ const req = (
   new Request(`https://juliangigola.com/api/proof${path}${query}`, {
     method,
     body,
-    headers: { "x-admin-key": key, ...(type ? { "content-type": type } : {}) },
+    headers: { "cf-access-jwt-assertion": key, ...(type ? { "content-type": type } : {}) },
   });
 const json = (o: unknown) => JSON.stringify(o);
 // The handlers are typed as maybe answering nothing; they always answer.
@@ -36,14 +36,14 @@ let r2: { put: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>; delete: 
 beforeEach(() => {
   kv = new FakeKV();
   r2 = { put: vi.fn(async () => {}), get: vi.fn(async () => null), delete: vi.fn(async () => {}) };
-  ctx.env = { INBOX: kv, INBOX_KEY: KEY, LEADS_KEY, PROOFS: r2 };
+  ctx.env = { INBOX: kv, TEST_ACCESS: KEY, LEADS_KEY, PROOFS: r2 };
 });
 
 describe("/api/proof", () => {
   it("is off without PROOFS or LEADS_KEY", async () => {
-    ctx.env = { INBOX: kv, INBOX_KEY: KEY, LEADS_KEY };
+    ctx.env = { INBOX: kv, TEST_ACCESS: KEY, LEADS_KEY };
     expect((await call(GET, req("GET", { query: "?list" }))).status).toBe(503);
-    ctx.env = { INBOX: kv, INBOX_KEY: KEY, PROOFS: r2 };
+    ctx.env = { INBOX: kv, TEST_ACCESS: KEY, PROOFS: r2 };
     const off = await call(GET, req("GET", { query: "?list" }));
     expect(off.status).toBe(503);
     expect(await off.json()).toEqual({ error: "Proofs need INBOX, PROOFS and LEADS_KEY on this build." });

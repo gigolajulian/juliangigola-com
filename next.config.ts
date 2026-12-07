@@ -211,7 +211,6 @@ const __impeccableLiveDev = process.env.NODE_ENV === "development" ? " http://lo
  * The specific allowances, each for one real reason:
  *   blob:            /admin previews a chosen photograph from an object URL
  *                    before it has been uploaded anywhere.
- *   api.github.com   /admin commits through the GitHub API from the browser.
  *   youtube/vimeo    /portfolio/video embeds films from both. Four allowances,
  *                    each narrow: the two player origins in `frame-src`, the
  *                    two thumbnail CDNs in `img-src`, and the two oEmbed
@@ -272,7 +271,7 @@ const csp = [
   // `vimeo.com` and `youtube.com` are oEmbed lookups made by /admin when a
   // link is pasted: the title, and the poster Vimeo does not publish at a
   // guessable URL. No page on the site fetches either.
-  `connect-src 'self' https://api.stripe.com https://api.github.com https://vimeo.com https://www.youtube.com${__impeccableLiveDev}`,
+  `connect-src 'self' https://api.stripe.com https://vimeo.com https://www.youtube.com${__impeccableLiveDev}`,
   // The song previews on Cover art (`components/cover/cover-sound.tsx`, behind `?v4pages=c1,snd`) stream from
   // Apple's preview host. Without this line `default-src` covers media and blocks them. `blob:` is /admin's
   // preview of a clip before it is uploaded.

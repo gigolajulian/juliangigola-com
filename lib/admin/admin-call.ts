@@ -1,15 +1,10 @@
 /**
  * The admin fetch the lead desk, the proofs desk and /admin share.
- * Browser only: the key comes from localStorage.
+ * Browser only: the Cloudflare Access cookie signs every call in.
  */
-import { credentials, KEY_STORE } from "@/lib/admin/admin-github";
 import { HttpError } from "@/lib/http";
-import { localGet } from "@/lib/storage";
 import { TZ } from "@/lib/time-zone";
 import { errorText } from "@/lib/utils";
-
-/** The admin key if one was pasted, else the /admin GitHub token. */
-export const authed = () => credentials(localGet(KEY_STORE) ?? "");
 
 /** A failed admin request, with the status the route answered; an `HttpError`, so `statusOf` reads it too. */
 export class AdminError extends HttpError {}
@@ -23,7 +18,7 @@ export class AdminError extends HttpError {}
 export async function adminCall<T = Record<string, unknown>>(path: string, init: RequestInit = {}, fail?: string): Promise<T> {
   const res = await fetch(path, {
     ...init,
-    headers: { ...authed(), "content-type": "application/json", ...init.headers },
+    headers: { "content-type": "application/json", ...init.headers },
     cache: "no-store",
   });
   const text = await res.text().catch(() => "");
@@ -43,13 +38,13 @@ export async function adminCall<T = Record<string, unknown>>(path: string, init:
  * gate's own words, so an expired sign-in reads as one; any other failure is
  * `fail` and the status.
  */
-export async function adminBlob(path: string, fail: string, headers: Record<string, string> = authed(), body?: unknown): Promise<Blob> {
+export async function adminBlob(path: string, fail: string, body?: unknown): Promise<Blob> {
   // With a body it is a JSON POST, for values that must stay out of the URL (and so out of request logs).
   const res = await fetch(
     path,
     body === undefined
-      ? { headers, cache: "no-store" }
-      : { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store" },
+      ? { cache: "no-store" }
+      : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store" },
   );
   if (res.ok) return res.blob();
   let said: unknown;
@@ -62,7 +57,7 @@ export async function adminBlob(path: string, fail: string, headers: Record<stri
 }
 
 export const OFFLINE = "Offline. The desk loads again when you are back online.";
-/** Any 401 from the admin gate (`refuseAdmin`): a missing key or a token GitHub refused. The desks show sign-in for it. */
+/** Any 401 from the admin gate (`refuseAdmin`): no Access sign-in. The desks show sign-in for it. */
 export const isLocked = (e: unknown) => e instanceof AdminError && e.status === 401;
 export const LOCKED = "Not authorized.";
 /** What a failed load says: offline, or the route's own words. */

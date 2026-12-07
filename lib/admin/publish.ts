@@ -7,10 +7,9 @@
 import { CONTENT_PATH, type SiteContent } from "@/lib/content";
 import { ADDED_PATH, isTextRef, type FrameRef } from "@/lib/work/added";
 import { adoptable, projectsFile, sameJson, type Manifest, type ProjectsFile } from "@/lib/admin/admin-payload";
-import { commitFiles, failureMessage, readFile, type CommitFile, TOKEN_STORE } from "@/lib/admin/admin-github";
-import { REPO, repoAuth, repoBase, SERVER_TOKEN } from "@/lib/admin/github-repo";
+import { commitFiles, failureMessage, readFile, type CommitFile } from "@/lib/admin/admin-github";
+import { REPO, repoBase } from "@/lib/admin/github-repo";
 import type { Bts, Copy, Credit } from "@/lib/work/work-types";
-import { localRemove } from "@/lib/storage";
 import { outbound } from "@/lib/net";
 
 /**
@@ -55,13 +54,12 @@ const fromBase64 = (b64: string): string => {
   return new TextDecoder().decode(bytes);
 };
 
-const headers = (t: string) => ({
-  ...repoAuth(t),
+const headers = () => ({
   Accept: "application/vnd.github+json",
   "X-GitHub-Api-Version": "2022-11-28",
 });
 
-const contentUrl = (t: string) => `${repoBase(t)}/contents/${CONTENT_PATH}?ref=${REPO.branch}`;
+const contentUrl = () => `${repoBase()}/contents/${CONTENT_PATH}?ref=${REPO.branch}`;
 
 /**
  * Reads the content file as it is in the repo right now, and proves the token
@@ -73,17 +71,14 @@ export async function loadRepo(
   baseline: Draft,
 ): Promise<{ error: string; status?: number } | { sha: string; content: SiteContent; repo: Draft }> {
   try {
-    const res = await outbound(contentUrl(t), { headers: headers(t), cache: "no-store" });
+    const res = await outbound(contentUrl(), { headers: headers(), cache: "no-store" });
     if (!res.ok) {
       const message = await failureMessage(res);
-      // A rejected token is not worth keeping, otherwise every visit
-      // retries it and the page looks broken rather than logged out.
-      if (res.status === 401 && t !== SERVER_TOKEN) localRemove(TOKEN_STORE);
       return {
         status: res.status,
         error:
           res.status === 401
-            ? "GitHub rejected that token. It has probably expired. Make a new one and paste it in."
+            ? "Not signed in. Reload /admin to sign in again."
             : res.status === 404
               ? "Token is valid but cannot see this repo's contents. It needs Contents: read and write on juliangigola-com."
               : `GitHub said ${res.status}: ${message}`,
@@ -163,7 +158,7 @@ export async function publishDraft({
 }): Promise<{ error: string } | { sha: string | null; written: Draft }> {
   onStatus({ kind: "working", message: "Checking for newer content…" });
   try {
-    const check = await outbound(contentUrl(token), { headers: headers(token), cache: "no-store" });
+    const check = await outbound(contentUrl(), { headers: headers(), cache: "no-store" });
     if (!check.ok) {
       return { error: `GitHub said ${check.status}: ${await failureMessage(check)}` };
     }
@@ -262,7 +257,7 @@ export async function publishDraft({
 
     // Re-read so a second publish in the same session compares against what
     // is now in the repo rather than against the SHA we just replaced.
-    const after = await outbound(contentUrl(token), { headers: headers(token), cache: "no-store" });
+    const after = await outbound(contentUrl(), { headers: headers(), cache: "no-store" });
     return { sha: (await after.json())?.sha ?? null, written };
   } catch (e) {
     return {

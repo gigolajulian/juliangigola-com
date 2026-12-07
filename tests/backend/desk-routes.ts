@@ -1,4 +1,4 @@
-import { INBOX_KEY } from "./fakes";
+import { TEST_ACCESS } from "./fakes";
 
 /* The lead desk's routes under /api/leads, by path, for tests that walk the desk. Imported when first called,
    so each test file's `vi.mock("@opennextjs/cloudflare")` is in place first. */
@@ -28,7 +28,7 @@ type Handler = (r: Request) => Promise<Response>;
 export async function desk(
   method: Method,
   path = "",
-  { body, key = INBOX_KEY, token }: { body?: unknown; key?: string | null; token?: string } = {},
+  { body, key = TEST_ACCESS, token }: { body?: unknown; key?: string | null; token?: string } = {},
 ) {
   const at = path.split("?")[0] as keyof typeof ROUTES;
   const route = ROUTES[at];
@@ -36,7 +36,7 @@ export async function desk(
   const handler = ((await route()) as Partial<Record<Method, Handler>>)[method];
   if (!handler) throw new Error(`No ${method} on /api/leads${at}`);
   const headers: Record<string, string> = {
-    ...(key ? { "x-admin-key": key } : {}),
+    ...(key ? { "cf-access-jwt-assertion": key } : {}),
     ...(token ? { authorization: `Bearer ${token}` } : {}),
   };
   return handler(

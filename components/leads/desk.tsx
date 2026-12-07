@@ -36,8 +36,7 @@ import { loadErrorText, LOCKED } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { useSiteThemeRead } from "@/lib/site-theme";
 import type { Template } from "@/lib/leads/lead-crm";
-import { KEY_STORE, TOKEN_STORE } from "@/lib/admin/admin-github";
-import { localGet, localRemove, localSet } from "@/lib/storage";
+import { localGet, localSet } from "@/lib/storage";
 import { isStage, leadIdOf, leadStoreKey, leadSummary, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
 import { TodayDesk } from "@/components/leads/today";
 import { EdgeBack, isStandalone, STILL_CSS, swipeBackOn, useLeadHistory } from "@/components/leads/swipe-back";
@@ -346,12 +345,7 @@ export function LeadsDesk() {
 
   if (error === LOCKED)
     return (
-      <LockedGate
-        retry={() => {
-          setError(null);
-          load();
-        }}
-      />
+      <LockedGate desk="Leads" />
     );
 
   const needs = rows.filter(([, g]) => g === "now").length;
@@ -584,12 +578,8 @@ export function LeadsDesk() {
     setOpen(id);
   };
   const openLead = (l: LeadSummary) => setOpen(l.id ?? null);
-  const signOut = () => {
-    localRemove(KEY_STORE);
-    localRemove(TOKEN_STORE);
-    setLeads(null);
-    setError(LOCKED);
-  };
+  // Cloudflare Access's own sign-out: it drops the CF_Authorization cookie.
+  const signOut = () => location.assign(new URL("/cdn-cgi/access/logout", location.origin).href);
   const pages: Partial<Record<View, React.ReactNode>> = {
     invoices: <InvoicesDesk leads={live} open={openLead} changed={changed} />,
     licences: <LicencesDesk leads={live} open={openLead} />,
