@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMM_KEYS, COVER_KEYS, COVER_PRESS, FILM_DRESS, FILM_PICKS, HERO_KEYS } from "@/lib/home/data";
+import { COMM_HOME, COMM_KEYS, COVER_KEYS, COVER_PRESS, FILM_DRESS, FILM_PICKS, GALLERY_KEYS, HERO_KEYS, HERO_KEYS_DARK } from "@/lib/home/data";
 import { getProject } from "@/lib/work/work";
 import { existsSync } from "node:fs";
 import { HOME_DATA } from "@/lib/home/server";
@@ -7,8 +7,8 @@ import { HOME_DATA } from "@/lib/home/server";
 /* The v4 home picks its photos, covers and films by hand-kept keys. A renamed project or film
    fails quietly (a fallback ratio, a film with no poster), so the keys are checked against the content here. */
 describe("v4 home picks", () => {
-  it("every hero and Commissions key is a frame of its project", () => {
-    const lost = [...HERO_KEYS, ...COMM_KEYS].filter((k) => {
+  it("every hero, gallery and Commissions key is a frame of its project", () => {
+    const lost = [...HERO_KEYS, ...HERO_KEYS_DARK, ...GALLERY_KEYS.map(([k]) => k), ...COMM_KEYS, ...COMM_HOME].filter((k) => {
       const [slug, n] = k.split("/");
       return !getProject(slug)?.images.some((x) => x.src === `/work/${slug}/${n}.jpg`);
     });
