@@ -88,7 +88,10 @@ export function WorkIndex({
          the visitor left. shortcut: one saved position per tab, so Back to an older /portfolio entry could reuse a newer
          one; key it by history entry if that shows up. */
       const clamped = scrollY > 0 && scrollY >= document.documentElement.scrollHeight - innerHeight - 2;
-      if (clamped) try { restoreTo.current = Number(sessionStorage.getItem(LEFT_AT)) || 0; } catch {}
+      if (clamped)
+        try {
+          restoreTo.current = Number(sessionStorage.getItem(LEFT_AT)) || 0;
+        } catch {}
       // eslint-disable-next-line react-hooks/set-state-in-effect -- must commit before paint; one extra render, only on those visits
       return setWhole(true);
     }
@@ -101,7 +104,11 @@ export function WorkIndex({
     delete document.documentElement.dataset.pfHold;
   }, [whole]);
   React.useEffect(() => {
-    const save = () => { try { sessionStorage.setItem(LEFT_AT, String(Math.round(scrollY))); } catch {} };
+    const save = () => {
+      try {
+        sessionStorage.setItem(LEFT_AT, String(Math.round(scrollY)));
+      } catch {}
+    };
     addEventListener("pagehide", save);
     return () => removeEventListener("pagehide", save);
   }, []);
@@ -499,22 +506,29 @@ export function WorkIndex({
             </button>
           </div>
           <div className="chips lbl" ref={chips} role="group" aria-label="Filter by discipline" onScroll={syncChips}>
-            {["All", ...order].map((d) => (
-              <button
-                key={d}
-                type="button"
-                aria-pressed={d === filterOn}
-                onClick={() => {
-                  if (d === filterOn) return;
-                  flipped({ filter: d }, () => setFilter(d));
-                  filterUrl(Object.keys(chip).find((k) => chip[k] === d));
-                }}
-              >
-                {d}
-                {/* The count only on the chip that is on (Julian). */}
-                {d === filterOn && (d === "All" || counts[d] > 1) ? <span>{d === "All" ? work.length : counts[d]}</span> : null}
-              </button>
-            ))}
+            {["All", ...order].map((d) =>
+              // Cover art is its own page with a viewer (next.config.ts sends the old `?d=coverart` there).
+              chip.coverart === d ? (
+                <Link key={d} href="/portfolio/coverart">
+                  {d}
+                </Link>
+              ) : (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={d === filterOn}
+                  onClick={() => {
+                    if (d === filterOn) return;
+                    flipped({ filter: d }, () => setFilter(d));
+                    filterUrl(Object.keys(chip).find((k) => chip[k] === d));
+                  }}
+                >
+                  {d}
+                  {/* The count only on the chip that is on (Julian). */}
+                  {d === filterOn && (d === "All" || counts[d] > 1) ? <span>{d === "All" ? work.length : counts[d]}</span> : null}
+                </button>
+              ),
+            )}
           </div>
           <div className="chips-bar" ref={chipsBar}>
             <i />

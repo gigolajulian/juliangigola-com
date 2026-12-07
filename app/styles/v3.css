@@ -278,9 +278,10 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .chips{display:flex;flex-wrap:nowrap;gap:6px;padding:28px var(--gr) 0 var(--g);overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 48px),transparent)}
 .v3 .chips.at-end{-webkit-mask-image:none;mask-image:none}
 .v3 .chips::-webkit-scrollbar{display:none}
-.v3 .chips button{flex:none;height:36px;padding:0 14px;background:none;border:1px solid var(--line);border-radius:999px;color:var(--mute);font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
-.v3 .chips button[aria-pressed="true"]{border-color:var(--ink);color:var(--ink)}
-.v3 .chips button span{margin-left:6px;color:var(--mute)}
+.v3 .chips :is(button,a){flex:none;height:36px;padding:0 14px;background:none;border:1px solid var(--line);border-radius:999px;color:var(--mute);font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
+.v3 .chips :is(button,a)[aria-pressed="true"]{border-color:var(--ink);color:var(--ink)}
+.v3 .chips :is(button,a) span{margin-left:6px;color:var(--mute)}
+.v3 .chips a{display:inline-flex;align-items:center;text-decoration:none}
 .v3 .wgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 12px;padding:28px var(--gr) 48px var(--g)}
 .v3 .wt{margin:0}
 .v3 .wt .ph{aspect-ratio:3/4;overflow:hidden;background:var(--card);border-radius:4px}
@@ -782,7 +783,7 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
   nav[aria-label="Categories"] a.label{display:flex;align-items:center;min-height:44px}
   .v3 .menu-btn{min-width:44px}
   .v3 .seg button{height:44px}
-  .v3 :is(.wsearch,.chips button,.wviews button){min-height:44px}
+  .v3 :is(.wsearch,.chips :is(button,a),.wviews button){min-height:44px}
   .v3 .wviews button{min-width:44px}
   .v3 :is(.foot-line,.direct) a{display:inline-flex;align-items:center;min-height:44px}
   .v3 .ticks button{width:44px;height:44px;margin:-12px -8px}
@@ -1531,10 +1532,10 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 @media (max-width:700px){.fv-ph>img{padding:56px 0 24px}.fv .fv-step{display:none}}
 /* 44px targets for a mouse too (touch has its own above): an invisible
    pseudo-element grows each hit area, so nothing is drawn or moved. */
-.v3 :is(.a-cover .nav,.site-hdr .links,.foot-line) a,.v3 .chips button,.v3 .wviews button,.v3 .wsearch{position:relative}
+.v3 :is(.a-cover .nav,.site-hdr .links,.foot-line) a,.v3 .chips :is(button,a),.v3 .wviews button,.v3 .wsearch{position:relative}
 .v3 :is(.a-cover .nav,.site-hdr .links,.foot-line) a::after{content:"";position:absolute;inset:min(0px,calc(50% - 22px)) 0}
 .v3 .tbtn::after{content:"";position:absolute;inset:min(0px,calc(50% - 22px))}
-.v3 :is(.chips button,.wsearch)::after,.v3 .wviews button::before{content:"";position:absolute;inset:min(0px,calc(50% - 22px)) 0}
+.v3 :is(.chips :is(button,a),.wsearch)::after,.v3 .wviews button::before{content:"";position:absolute;inset:min(0px,calc(50% - 22px)) 0}
 .v3 .chips{padding-bottom:4px;margin-bottom:-4px}
 /* More 44px hit areas, drawn by nothing (the same way as above). Each grows
    only into empty space: the frame dots stand side by side, so they grow

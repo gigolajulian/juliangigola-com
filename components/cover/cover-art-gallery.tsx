@@ -3,6 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
+import Link from "next/link";
 import { Lightbox, useLightbox } from "@/components/cover/lightbox";
 import { COVER_PRESS } from "@/lib/home/data";
 import { sleeveTilt } from "./sleeve-tilt";
@@ -87,7 +88,10 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
     stopSound();
   };
   const shown = frames[lightbox.index]?.src;
-  const viewing = lightbox.open ? (releases.find((r) => r.frames.some((f) => f.src === shown))?.slug ?? "") : "";
+  const at = releases.find((r) => r.frames.some((f) => f.src === shown));
+  const viewing = lightbox.open ? (at?.slug ?? "") : "";
+  /** The release the viewer closed on: Close lands on its cell, marked. */
+  const [hit, setHit] = React.useState("");
   React.useEffect(() => {
     if (snd && viewing && viewing !== held.current) quiet();
   }, [snd, viewing]);
@@ -97,10 +101,12 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
   const positions = React.useMemo(() => new Map(frames.map((f, i) => [f.src, i])), [frames]);
 
   // `?cover=<slug>`: a cover clicked on the home (components/home/rows.tsx) arrives open in the viewer, on side A, with no history entry of its own: one Back goes home.
+  // Back from the form the viewer's Inquire opened lands on the viewer's own entry (`zoom`): it opens again there, and Back closes it.
   React.useEffect(() => {
     const slug = new URLSearchParams(location.search).get("cover");
     const release = slug ? releases.find((r) => r.slug === slug) : undefined;
-    if (release) lightbox.show(positions.get(release.frames[0].src) ?? 0, null, false);
+    if (release)
+      lightbox.show(positions.get(release.frames[0].src) ?? 0, null, (history.state as { zoom?: string } | null)?.zoom ? "reuse" : false);
     // once, on arrival: a later change of releases is not a new arrival
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -113,7 +119,7 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
           if (!front) return null;
 
           return (
-            <li key={release.slug}>
+            <li key={release.slug} data-hit={release.slug === hit ? "" : undefined}>
               <button
                 type="button"
                 onClick={(e) => {
@@ -140,8 +146,8 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
                     src={front.src}
                     alt={front.alt}
                     fill
-                    sizes="34vw"
-                    priority={i < 3}
+                    sizes="(max-width: 700px) 50vw, 25vw"
+                    priority={i < 4}
                     style={{ background: front.color }}
                   />
                 </span>
@@ -161,9 +167,47 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
         name="Cover Art"
         {...lightbox}
         onOpenChange={(o) => {
-          if (!o) quiet();
+          if (!o) {
+            quiet();
+            setHit(at?.slug ?? "");
+            // a reload after Close shows the grid, not the viewer again
+            const u = new URL(location.href);
+            if (u.searchParams.has("cover")) {
+              u.searchParams.delete("cover");
+              history.replaceState(history.state, "", u);
+            }
+          }
           lightbox.onOpenChange(o);
         }}
+        caption={
+          at ? (
+            <p className="cv4v">
+              <b>{at.title}</b>
+              <span className="label text-muted-foreground">
+                {at.artist}
+                {at.frames.length > 1 ? ` · ${frames[lightbox.index]?.side ?? ""}` : ""}
+              </span>
+            </p>
+          ) : null
+        }
+        action={
+          at ? (
+            <Link
+              className="cv4i label glass mr-2 px-4 py-2.5 text-foreground press active:scale-[0.97]"
+              data-ring="Inquire"
+              data-stick=""
+              href={`/contact/form?${new URLSearchParams({ type: "coverart", ref: at.title })}`}
+              // Back from the form opens the viewer again on this cover (the arrival effect above).
+              onClick={() => {
+                const u = new URL(location.href);
+                u.searchParams.set("cover", at.slug);
+                history.replaceState(history.state, "", u);
+              }}
+            >
+              Inquire
+            </Link>
+          ) : null
+        }
         // counted by release, as the page's own count is: a sleeve's back is the same record
         place={[
           Math.max(

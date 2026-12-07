@@ -40,6 +40,7 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
   const includes = page.blocks.find((b) => b.heading === "What’s included")?.items ?? [];
   /* Six frames, two a column (Julian); the gallery holds the rest. A frame set beside the title is not repeated. */
   const seq = page.hero ? frames.filter((f) => f.src !== page.hero) : frames;
+  const square = seq.length > 0 && seq.every((f) => Math.abs(f.width / f.height - 1) < 0.02);
   const n = ("n" in page && page.n) || 6;
   const cols = [0, 1, 2].map((c) => seq.slice(0, n).filter((_, i) => i % 3 === c));
   const others = BOOKING_PAGES.filter((p) => p !== page);
@@ -115,7 +116,8 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
             <div className="col" key={k}>
               {c.map((f) => (
                 <figure key={f.src}>
-                  <div className="ph">
+                  {/* A page of covers keeps them square: the column ratios cropped them to 3:4. */}
+                  <div className="ph" style={square ? { aspectRatio: "1" } : undefined}>
                     <Image
                       src={f.src}
                       alt={f.alt || `${page.name} by Julian Gigola`}

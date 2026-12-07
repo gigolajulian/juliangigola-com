@@ -150,15 +150,29 @@ html[data-v4pages~="view"] .v3 #p-project :is(.pj-big,.pj-r):focus-visible{outli
 /* ── The page title, the home's sleeves in a grid with the /portfolio gap, the project
    pages' ask. The sleeve, its record and the lift are the home's own rules (mtscroll.css, mt/motion/rows.css,
    which list `.cv4` beside their own scope); only what differs on a grid is here. `--u` is the home's design
-   unit: a cell is a third of the window where the home's sleeve is 320 units. ── */
+   unit: a cell is a quarter of the window (half on a phone) where the home's sleeve is 320 units. ── */
 html:root .cv4p{padding-top:64px}
 html:root .cv4h{padding:56px var(--gr) 0 var(--g)}
 html:root .cv4h>div{display:flex;flex-direction:column;align-items:flex-start;gap:20px}
-html:root .cv4{--u:calc(100vw / 960);list-style:none;margin:48px 0 0;padding:0 var(--gr) 0 var(--g);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;overflow-x:clip}
+html:root .cv4h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:24px}
+@media (max-width:700px){html:root .cv4h>.btn{width:100%}}
+/* Close lands here: the cover the viewer was on, marked. */
+html:root .cv4 li[data-hit] .mt-sleeve{outline:2px solid var(--accent);outline-offset:4px}
+/* The band to the guide (music-photography/cover-art). */
+html:root .cv4g{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:20px 24px;margin:72px var(--gr) 0 var(--g);padding:28px 0;border-block:1px solid var(--line);color:inherit;text-decoration:none}
+html:root .cv4g>span:first-child{display:grid;gap:8px}
+html:root .cv4g b{font:900 clamp(1.5rem,2.6vw,2.5rem)/1 var(--display);letter-spacing:-.04em}
+@media (max-width:700px){html:root .cv4g .btn{width:100%}}
+@media (hover:hover){html:root .cv4g:hover .btn{background:var(--ink);color:var(--bg)}}
+html:root .cv4g:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+/* The viewer's floor: the cover's title and artist. */
+.cv4v{display:grid;gap:4px;margin:0}
+.cv4v b{font:900 clamp(1.25rem,2.2vw,2rem)/1 var(--display);letter-spacing:-.04em}
+html:root .cv4{--u:calc(100vw / 1280);list-style:none;margin:48px 0 0;padding:0 var(--gr) 0 var(--g);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;overflow-x:clip}
 html:root .cv4 .mt-sleeve{position:relative;display:block;width:100%;height:auto;aspect-ratio:1;--o:var(--hin)}
 /* Space between the covers, on the /portfolio grid's gutters and gap, corners square. */
 html:root .cv4 .mt-sleeve .face,html:root .cv4 .mt-sleeve .face img{border-radius:0}
-@media (max-width:700px){html:root .cv4{gap:10px}}
+@media (max-width:700px){html:root .cv4{--u:calc(100vw / 640);grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 /* The name: the home's cover caption (.mt-cvcap), under the sleeve. Dim at rest, full for the cover under the pointer or the focus. */
 html:root .cv4c{display:none}
 @media (min-width:701px){

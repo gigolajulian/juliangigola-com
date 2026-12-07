@@ -7,46 +7,92 @@ import { COVER_RELEASES } from "@/lib/work/cover-art-data";
 import type { CoverRelease } from "@/lib/work/cover-art-types";
 import { media } from "@/lib/device";
 import { projectHref } from "@/lib/work/project-href";
-import { COVER_KEYS, COVER_PRESS, FILM_DRESS, type HomeFilm } from "@/lib/home/data";
+import { COVER_KEYS, FILM_DRESS, type HomeFilm } from "@/lib/home/data";
 import { pad } from "@/lib/utils";
 
 /** A home cover opens on the Cover art page, in that page's viewer (`?cover=`, components/cover/cover-art-gallery.tsx). */
 export const coverHref = (slug: string) => `${projectHref("coverart")}?cover=${encodeURIComponent(slug)}`;
 
 const COVERS = COVER_KEYS.map((k) => COVER_RELEASES.find((r) => r.slug === k)).filter((r): r is CoverRelease => !!r);
-/** The home shows the first four of the picks, in his order; the rest are one click away. */
-const SHOWN = 4;
+/** The crate turns to the next pick this often (Julian's pick, mock B, 2026-12-06). */
+const EVERY = 4000;
 
-/* Four sleeves with a picture disc behind each. On scroll each sleeve slides in from the right, small with its record out,
-   then grows to full size as the record goes back in (motion/flow.css, from the engine's --in). No driver. */
+/* Cover art (Julian, 2026-12-06, mock B "the crate"): one big square and his eight picks as a list, like the Motion row.
+   The square turns to the next pick every 4s with the San Jose tiles' crossfade (#1969): the new cover fades in on top,
+   the old one holds at full under it, so nothing dims mid-turn. A title under the pointer or the focus shows its cover and
+   holds the turn; off screen, a hidden tab, Pause and reduced motion hold it too. A cover mounts only when it is next. */
 export function HomeCovers() {
+  // [cover on, covers mounted, cover before]
+  const [at, setAt] = React.useState([0, 2, -1]);
+  // WCAG 2.2.2: it turns by itself, so it gets a way to stop.
+  const [paused, setPaused] = React.useState(false);
+  const held = React.useRef(false);
+  const ref = React.useRef<HTMLElement>(null);
+  const show = (i: number) => setAt(([on, n]) => (i === on ? [on, n, -1] : [i, Math.max(n, i + 2), on]));
+  React.useEffect(() => {
+    if (paused || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let seen = false;
+    const io = new IntersectionObserver(([e]) => void (seen = e.isIntersecting), { threshold: 0.25 });
+    io.observe(ref.current!);
+    const t = setInterval(() => {
+      if (!held.current && seen && !document.hidden) setAt(([on, n]) => [(on + 1) % COVERS.length, Math.max(n, on + 3), on]);
+    }, EVERY);
+    return () => (io.disconnect(), clearInterval(t));
+  }, [paused]);
+  const [on, mounted, was] = at;
+  const cur = COVERS[on];
   return (
-    <section className="mt-covers" data-mt="covers" aria-labelledby="mt-cv-h">
-      <div className="mt-frame mt-cv">
-        <div className="mt-cv-head">
-          <h2 id="mt-cv-h">Cover art</h2>
-          <p className="lbl mute">Design</p>
-        </div>
-        <div className="mt-cv-grid">
-          {COVERS.slice(0, SHOWN).map((c, i) => (
-            <Link key={c.slug} href={coverHref(c.slug)} className="mt-cv-sleeve" style={{ "--press": COVER_PRESS[c.slug] } as React.CSSProperties}>
-              <span className="mt-cv-disc" aria-hidden />
-              <span className="mt-cv-face">
-                <Image src={c.frames[0].src} alt={`${c.title} by ${c.artist}`} fill sizes="(min-width:1024px) 18vw, 37vw" />
-              </span>
-              {/* ds: number, title and artist under each cover (hidden without the flag, ds.css) */}
-              <span className="ds-cv-cap lbl" aria-hidden>
-                <b>
-                  {pad(i + 1)} {c.title}
-                </b>
-                <span>{c.artist}</span>
-              </span>
-            </Link>
+    <section className="mt-covers" data-mt="covers" aria-labelledby="mt-cv-h" ref={ref}>
+      <div className="mt-frame mt-crate">
+        <Link className="mt-cr-stage" href={coverHref(cur.slug)} aria-label={`Open ${cur.title} by ${cur.artist}`}>
+          {COVERS.slice(0, mounted).map((c, i) => (
+            <Image
+              key={c.slug}
+              className={i === on ? "on" : i === was ? "was" : undefined}
+              src={c.frames[0].src}
+              alt=""
+              fill
+              sizes="(max-width: 860px) 100vw, 50vw"
+              style={{ background: c.frames[0].color }}
+            />
           ))}
-        </div>
-        <Link className="btn mt-cv-all" href="/portfolio?d=coverart">
-          See all covers
+          <span className="mt-cr-n lbl" aria-hidden>
+            {pad(on + 1)} / {pad(COVERS.length)}
+          </span>
         </Link>
+        <div className="mt-cr-side">
+          <h2 id="mt-cv-h">Cover art</h2>
+          <p className="mt-cr-sub mute">Singles and albums I designed and art-directed, front to back.</p>
+          <ol
+            className="mt-cr-list"
+            aria-label="Covers"
+            onPointerEnter={() => (held.current = true)}
+            onPointerLeave={() => (held.current = false)}
+            onFocus={() => (held.current = true)}
+            onBlur={() => (held.current = false)}
+          >
+            {COVERS.map((c, i) => (
+              <li key={c.slug} data-on={i === on ? "" : undefined}>
+                <Link href={coverHref(c.slug)} onPointerEnter={(e) => e.pointerType !== "touch" && show(i)} onFocus={() => show(i)}>
+                  <span className="n lbl">{pad(i + 1)}</span>
+                  <span className="t">{c.title}</span>
+                  <span className="k lbl">{c.artist}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-cr-acts">
+            <Link className="btn fill" href="/portfolio/coverart">
+              See all {COVER_RELEASES.length} covers
+            </Link>
+            <Link className="btn" href={`/contact/form?${new URLSearchParams({ type: "coverart", ref: "Cover art" })}`}>
+              Inquire
+            </Link>
+            <button type="button" className="lbl mt-mopause" onClick={() => setPaused((p) => !p)}>
+              <span>{paused ? "Play" : "Pause"}</span>
+            </button>
+          </div>
+        </div>
       </div>
     </section>
   );

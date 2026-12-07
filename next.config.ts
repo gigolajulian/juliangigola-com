@@ -71,6 +71,13 @@ const disciplineRedirects = [
     permanent: true,
   })),
   { source: "/portfolio/discipline/:slug([a-z0-9-]+)", destination: "/portfolio?d=:slug", permanent: true },
+  // Cover art is one page, not a filter of the index (Julian, 2026-12-06).
+  {
+    source: "/portfolio",
+    has: [{ type: "query" as const, key: "d", value: "coverart" }],
+    destination: "/portfolio/coverart",
+    permanent: true,
+  },
 ];
 
 /**
