@@ -44,7 +44,8 @@ export function HomeCovers() {
   return (
     <section className="mt-covers" data-mt="covers" aria-labelledby="mt-cv-h" ref={ref}>
       <div className="mt-frame mt-crate">
-        <Link className="mt-cr-stage" href={coverHref(cur.slug)} aria-label={`Open ${cur.title} by ${cur.artist}`}>
+        {/* A pointer's shortcut to the cover on screen; the list below is the way in for a keyboard or a screen reader. */}
+        <Link className="mt-cr-stage" href={coverHref(cur.slug)} tabIndex={-1} aria-hidden>
           {COVERS.slice(0, mounted).map((c, i) => (
             <Image
               key={c.slug}
@@ -67,9 +68,10 @@ export function HomeCovers() {
             className="mt-cr-list"
             aria-label="Covers"
             onPointerEnter={() => (held.current = true)}
-            onPointerLeave={() => (held.current = false)}
+            // a title with the keyboard focus keeps the hold when the pointer leaves
+            onPointerLeave={(e) => (held.current = e.currentTarget.contains(document.activeElement))}
             onFocus={() => (held.current = true)}
-            onBlur={() => (held.current = false)}
+            onBlur={(e) => (held.current = e.currentTarget.contains(e.relatedTarget as Node | null))}
           >
             {COVERS.map((c, i) => (
               <li key={c.slug} data-on={i === on ? "" : undefined}>
