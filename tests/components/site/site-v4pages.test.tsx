@@ -70,7 +70,7 @@ describe("CoverPage (c1)", () => {
   it("counts the releases and asks for cover art, with the onward link", () => {
     render(<CoverPage releases={releases} onwards={{ href: "/portfolio/video", name: "Video" }} />);
     expect(screen.getByRole("heading", { name: "Cover art" })).toBeTruthy();
-    expect(screen.getByText("2 releases")).toBeTruthy();
+    expect(screen.getByText(/^2 releases/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Inquire" }).getAttribute("href")).toBe("/contact/form?type=coverart&ref=Cover+art");
     expect(screen.getByRole("link", { name: "Up next: Video" }).getAttribute("href")).toBe("/portfolio/video");
   });

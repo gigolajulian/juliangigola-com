@@ -110,7 +110,7 @@ export const SESSION_SAMPLES: Partial<Record<string, string[]>> = {
 };
 /** The four the home's Commissions row shows, left to right. */
 export const COMM_HOME = ["cyber1a/01", "ukiyosunknown/03", "goodcult/01", "jubo/03"];
-/* Julian's eight, in his order from Home Picks. The rest are on /portfolio?d=coverart. */
+/* Julian's eight, in his order from Home Picks. The rest are on /portfolio/coverart. */
 export const COVER_KEYS = [
   "the-river",
   "in-the-hoodie-on-your-sleeve",

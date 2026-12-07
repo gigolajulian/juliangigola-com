@@ -159,14 +159,46 @@ describe("cover-sound", () => {
 
   it("plays a release's preview and credits Apple beside it", async () => {
     const { CoverSound, playSound, stopSound, useSound } = await fresh();
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
     const now = renderHook(() => useSound());
     render(<CoverSound />);
     expect(screen.queryByRole("link")).toBeNull();
     act(() => playSound(PREVIEW[0]));
     expect(now.result.current).toBe(PREVIEW[0]);
+    // no credit until the clip's time moves: Safari can resolve play() and stay silent before a first click
+    await act(async () => {});
+    expect(screen.queryByRole("link")).toBeNull();
+    const el = play.mock.contexts[0] as HTMLMediaElement;
+    act(() => {
+      Object.defineProperty(el, "currentTime", { configurable: true, get: () => 0.3 });
+      el.dispatchEvent(new Event("timeupdate"));
+    });
     expect(screen.getByRole("link", { name: "Listen on Apple Music" }).getAttribute("href")).toBe((PREVIEW[1] as { link: string }).link);
     expect(screen.getByText("Preview provided courtesy of iTunes")).toBeTruthy();
     act(() => stopSound(undefined, true));
+    expect(now.result.current).toBe("");
+  });
+
+  it("counts a click or key in this page, and forgets it when the page comes back from the cache", async () => {
+    const { pageTouched } = await fresh();
+    expect(pageTouched()).toBe(false);
+    fireEvent.pointerDown(document.body);
+    expect(pageTouched()).toBe(true);
+    const back = new Event("pageshow");
+    Object.defineProperty(back, "persisted", { value: true });
+    window.dispatchEvent(back);
+    expect(pageTouched()).toBe(false);
+    fireEvent.keyDown(document.body, { key: "a" });
+    expect(pageTouched()).toBe(true);
+  });
+
+  it("shows no credit when the browser blocks the clip", async () => {
+    const { CoverSound, playSound, useSound } = await fresh();
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValue(new Error("NotAllowedError"));
+    const now = renderHook(() => useSound());
+    render(<CoverSound />);
+    await act(async () => playSound(PREVIEW[0]));
+    expect(screen.queryByRole("link")).toBeNull();
     expect(now.result.current).toBe("");
   });
 
@@ -211,7 +243,9 @@ describe("cover-sound", () => {
     render(<CoverSound />);
     act(() => playSound(sc[0]));
     const frame = document.querySelector<HTMLIFrameElement>('iframe[title="SoundCloud player"]')!;
-    expect(frame.src).toContain(`https://w.soundcloud.com/player/?url=${encodeURIComponent((sc[1] as unknown as { soundcloud: string }).soundcloud)}`);
+    expect(frame.src).toContain(
+      `https://w.soundcloud.com/player/?url=${encodeURIComponent((sc[1] as unknown as { soundcloud: string }).soundcloud)}`,
+    );
     expect(screen.getByRole("link", { name: "Listen on SoundCloud" })).toBeTruthy();
     frame.remove();
   });

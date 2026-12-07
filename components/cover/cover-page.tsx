@@ -8,6 +8,8 @@ import type { CoverRelease } from "@/lib/work/cover-art-types";
 
 /* Cover art in the site's system (inner pages plan, c1): the page title with the count under it,
    the home's sleeves as the grid, the project pages' ask. */
+const ASK = `/contact/form?${new URLSearchParams({ type: "coverart", ref: "Cover art" })}`;
+
 export function CoverPage({ releases, onwards }: { releases: CoverRelease[]; onwards?: { href: string; name: string } }) {
   return (
     <div className="v3 contents">
@@ -16,23 +18,32 @@ export function CoverPage({ releases, onwards }: { releases: CoverRelease[]; onw
           <div>
             <BackLink className="lbl mute pj-back" />
             <h1 className="pg-t">Cover art</h1>
-            <p className="lbl mute">{releases.length} releases</p>
+            <p className="lbl mute">{releases.length} releases · design and art direction</p>
           </div>
+          <Link className="btn fill" href={ASK}>
+            Inquire about a cover
+          </Link>
         </header>
         <CoverArtGallery releases={releases} />
+        {/* The guide keeps its own page, price and questions; this band is the way there (Julian's flow, 2026-12-06). */}
+        <Link className="cv4g" href="/music-photography/cover-art">
+          <span>
+            <span className="lbl mute">Need a cover for your release?</span>
+            <b>How I work and what it costs</b>
+          </span>
+          <span className="btn" aria-hidden>
+            Price and process
+          </span>
+        </Link>
         <div className="cv4a">
           {/* The same ask as a project page (components/portfolio/project.tsx), tagged so the form opens on Cover art. */}
           <div className="pj-ask">
             <div>
               <h2>Want something like this?</h2>
               <p className="mute">Tell me what you have in mind and I’ll reply with an approach and a quote.</p>
-              <p className="mute">
-                Need a cover for your next release? The <Link href="/music-photography/cover-art">cover art page</Link> has how I work and what it
-                costs.
-              </p>
             </div>
             <div className="cv4b">
-              <Link className="btn fill" href={`/contact/form?${new URLSearchParams({ type: "coverart", ref: "Cover art" })}`}>
+              <Link className="btn fill" href={ASK}>
                 Inquire
               </Link>
               {onwards ? (

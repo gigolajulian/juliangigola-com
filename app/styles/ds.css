@@ -410,10 +410,7 @@ html[data-ds]:root .v3 .pj-next:has(.ds-nx-top) > b {
 
 /* ── Home ─────────────────────────────────────────────────────────────────
    The order, the dark wall and the list without Weddings are in the components (components/home).
-   Here: the gallery, and Cover art at record scale. */
-.ds-cv-cap {
-  display: none;
-}
+   Here: the gallery. */
 
 /* The gallery: one frame edge to edge, one mono line, ticks for where it is. Hard cut, no fade. */
 html[data-ds] .mt .ds-gal {
@@ -532,56 +529,13 @@ html[data-ds] .mt .ds-gal-pause {
   }
 }
 
-/* Cover art at record scale: 520px sleeves in one row that runs off the right edge and scrolls sideways. */
-html[data-ds] .mt .mt-cv-grid {
-  display: flex;
-  gap: 24px;
-  margin-right: calc(-36 * var(--u));
-  padding: 0 calc(36 * var(--u)) 56px 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-}
-html[data-ds] .mt .mt-cv-sleeve {
-  flex: none;
-  width: clamp(300px, 36.2vw, 520px);
-  scroll-snap-align: start;
-}
-html[data-ds] .mt .mt-cv-face {
-  border-radius: 0;
-}
 /* Plain squares: the picture disc stays behind its sleeve (Julian, 2026-11-28). */
-html[data-ds] .mt .mt-cv-disc {
-  display: none;
-}
-html[data-ds] .mt .ds-cv-cap {
-  position: absolute;
-  top: calc(100% + 12px);
-  left: 0;
-  display: grid;
-  gap: 2px;
-  white-space: nowrap;
-}
-html[data-ds] .mt .ds-cv-cap span {
-  color: var(--mute);
-}
 @media (max-width: 599px) {
   html[data-ds] .mt .ds-gal {
     --gg: 16px;
   }
   html[data-ds] .mt .ds-gal img {
     object-position: var(--x) 50%;
-  }
-  html[data-ds] .mt .mt-cv-grid {
-    gap: 12px;
-    margin-right: -16px;
-    padding-right: 16px;
-  }
-  html[data-ds] .mt .mt-cv-all {
-    width: 100%;
-    justify-content: center;
-    margin-top: 12px;
   }
 }
 
@@ -604,13 +558,13 @@ html[data-ds] .v3 .cv-cell {
     transform: scale(0.975);
     transition-duration: var(--ds-press);
   }
-  html[data-ds] .v3 .chips button {
+  html[data-ds] .v3 .chips :is(button,a) {
     transition:
       color var(--ds-hover) var(--ds-out),
       border-color var(--ds-hover) var(--ds-out),
       transform var(--ds-small) var(--ds-out);
   }
-  html[data-ds] .v3 .chips button:active {
+  html[data-ds] .v3 .chips :is(button,a):active {
     transform: scale(0.96);
     transition-duration: var(--ds-press);
   }
