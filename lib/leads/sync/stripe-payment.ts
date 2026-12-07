@@ -14,20 +14,22 @@ export type PaymentIntent = {
 /** Every other payment on the account (invoices, payment links) is never refunded here, only logged on the client's lead
  * and matched to an invoice. Proof checkouts log themselves (`lib/proofs/submit.ts`), with the client's address.
  * The address: `receipt_email`, else the charge's billing details (Checkout and Payment Links keep it there).
- * A payer who is not a lead yet becomes one: they are a client now. */
-export async function logPayment(env: CloudflareEnv, secretKey: string, pi: PaymentIntent): Promise<void> {
+ * A payer who is not a lead yet becomes one: they are a client now. False when it should be tried again: the charge
+ * lookup or the lead write failed (the webhook answers 500 and Stripe retries; the ref keeps a retry to one line). */
+export async function logPayment(env: CloudflareEnv, secretKey: string, pi: PaymentIntent): Promise<boolean> {
   const email = pi.metadata?.proof
     ? null
     : pi.receipt_email ||
       (pi.latest_charge
         ? await stripe(secretKey, `/charges/${pi.latest_charge}`).then(
             (c) => (c as { billing_details?: { email?: string | null } }).billing_details?.email ?? null,
-            () => null,
+            () => undefined,
           )
         : null);
-  if (!email) return;
+  if (email === undefined) return false;
+  if (!email) return true;
   const said = `${pi.description ?? ""} ${pi.metadata?.invoice ?? ""}`;
-  await recordLead(env, email, {
+  const r = await recordLead(env, email, {
     event: {
       at: new Date().toISOString(),
       kind: "payment",
@@ -38,4 +40,5 @@ export async function logPayment(env: CloudflareEnv, secretKey: string, pi: Paym
     settles: true,
     invoiceNo: said.match(/\b\d{4}(?:-\d+)?\b/)?.[0],
   });
+  return r.status !== "failed";
 }

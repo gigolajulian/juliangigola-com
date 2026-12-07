@@ -31,9 +31,9 @@ export async function deliveryIn(env: Env, id: string, cookie: string | null) {
   const s = await seal;
   const p = await readPublic(env.INBOX, s, id);
   if (!p?.finals?.length) return { shut: "closed" as const };
-  // Offline and the password hold before Send finals too; only the clock waits for it.
+  // Offline, the password and Archive hold before Send finals too; only the clock waits for it.
   const why = await shutReason(p, cookie, env.LEADS_KEY);
-  if (why === "offline" || why === "locked" || (why === "closed" && p.deliveredAt)) return { shut: why, p };
+  if (why === "offline" || why === "locked" || (why === "closed" && (p.deliveredAt || p.archivedAt))) return { shut: why, p };
   return { s, p };
 }
 /** `deliveryIn` for the routes that only serve: null whatever the reason. */

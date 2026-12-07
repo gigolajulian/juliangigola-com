@@ -58,8 +58,8 @@ export async function POST(request: Request) {
   const pi = event.data?.object;
   if (!pi?.id || !isIntentId(pi.id)) return text("No intent.", 400);
   if (!isDeposit(pi)) {
-    await logPayment(env, env.STRIPE_SECRET_KEY, { ...pi, id: pi.id });
-    return text("ok", 200);
+    // Not on the lead yet: a 500 makes Stripe deliver it again.
+    return (await logPayment(env, env.STRIPE_SECRET_KEY, { ...pi, id: pi.id })) ? text("ok", 200) : text("Not logged.", 500);
   }
   // The whole env: a hand-picked copy once dropped LEADS_KEY, so no deposit reached the lead's log.
   const status = await bookDeposit(
@@ -93,7 +93,7 @@ async function refunded(env: CloudflareEnv, c: Charge | undefined, prev?: { amou
   const email = c?.receipt_email || c?.billing_details?.email;
   if (!c?.payment_intent || !email || !c.amount_refunded) return text("ok", 200);
   const full = c.amount_refunded >= (c.amount ?? Infinity);
-  await recordLead(env, email, {
+  const r = await recordLead(env, email, {
     event: {
       at: new Date().toISOString(),
       kind: "refund",
@@ -102,5 +102,5 @@ async function refunded(env: CloudflareEnv, c: Charge | undefined, prev?: { amou
       amount: (c.amount_refunded - (prev?.amount_refunded ?? 0)) / 100,
     },
   });
-  return text("ok", 200);
+  return r.status === "failed" ? text("Not logged.", 500) : text("ok", 200);
 }

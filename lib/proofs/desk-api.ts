@@ -49,7 +49,7 @@ import { forDesk, hashPass, listProofs, nextProofId, readProof, writeProof, writ
 import { deliveryMail, deliveryUrl, proofMail, proofUrl, reminderMail, webImages } from "@/lib/proofs/proof-mail";
 import { MAX_FINAL, storeFinal } from "@/lib/proofs/delivery";
 import { deliveryCardKeys } from "@/lib/proofs/delivery-card";
-import { recheckTransfer } from "@/lib/proofs/submit";
+import { settleTransfer } from "@/lib/proofs/submit";
 import { deliverFinals, dropKeys, mailAdded, relinkProof, resendMail, sendProofs, sendReminder, type Refused } from "@/lib/proofs/actions";
 import { bodyOf, json } from "@/lib/http";
 
@@ -99,14 +99,11 @@ async function openProof(g: Gated, token: string): Promise<Proof | null | Respon
 /** Every gallery, opened in full: the desk needs each address to match leads, and galleries are few.
     One that will not open is logged and left out, so one bad record never empties the list. */
 export async function listGalleries(g: Gated, withArchived = false) {
-  const key = g.env.STRIPE_SECRET_KEY;
   const all = await Promise.all(
     (await listProofs(g.kv)).map(async (x) => {
       const p = await readProof(g.kv, g.s, x.token).catch(logged("proof list", x.token));
       // Bank payments still settling are checked each time the desk opens.
-      const moved = p?.paid?.pending && key ? await recheckTransfer(key, p).catch(() => null) : null;
-      if (moved) await writeProof(g.kv, g.s, moved);
-      return moved ?? p;
+      return p && settleTransfer(g.env, g.kv, g.s, p);
     }),
   );
   return json({

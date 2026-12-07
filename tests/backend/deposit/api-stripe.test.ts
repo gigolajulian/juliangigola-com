@@ -91,6 +91,18 @@ describe("POST /api/stripe", () => {
     expect(fetched).toEqual(["https://api.stripe.com/v1/charges/ch_1"]);
   });
 
+  it("answers 500 so Stripe retries when a payment or refund could not reach the lead", async () => {
+    // The charge lookup fails: no address yet, so not done.
+    vi.stubGlobal("fetch", async () => Response.json({}, { status: 500 }));
+    ctx.env = { ...ctx.env, LEADS_KEY };
+    expect((await deliver(event({ id: "pi_TEST1234567895", amount: 5000, latest_charge: "ch_9", metadata: {} }))).status).toBe(500);
+    // The lead write fails (no LEADS_KEY to seal it).
+    ctx.env = { ...ctx.env, LEADS_KEY: undefined };
+    expect((await deliver(event({ id: "pi_TEST1234567896", amount: 5000, receipt_email: "a@example.com", metadata: {} }))).status).toBe(500);
+    const charge = { id: "ch_3", payment_intent: "pi_TEST1234567897", amount: 100, amount_refunded: 100, receipt_email: "r@example.com" };
+    expect((await deliver(event(charge, "charge.refunded"))).status).toBe(500);
+  });
+
   it("logs a refund made in the dashboard once, however often Stripe delivers it", async () => {
     const kv = new FakeKV();
     ctx.env = { ...ctx.env, INBOX: kv, LEADS_KEY };
