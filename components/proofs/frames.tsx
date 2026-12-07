@@ -66,9 +66,9 @@ const Tile = React.memo(function Tile({
       type="button"
       aria-pressed={locked ? undefined : selected}
       aria-label={`Frame ${n}${cover ? ", cover" : ""}`}
-      disabled={locked}
+      aria-disabled={locked || undefined}
       draggable={draggable}
-      onClick={() => onTap(id)}
+      onClick={() => !locked && onTap(id)}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = "move";
         onDrag(id);
@@ -130,12 +130,18 @@ const Tile = React.memo(function Tile({
 
 export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => void; busy: boolean }) {
   const saved = React.useMemo(() => ids(clientOrder(p.frames, p.order)), [p.frames, p.order]);
-  const [draft, setDraft] = React.useState<string[] | null>(null);
+  const [edit, setEdit] = React.useState<string[] | null>(null);
+  // The order just saved: once the reloaded gallery shows it, the server's order is the truth again
+  // (frames that arrive later then land where the server puts them).
+  const [sent, setSent] = React.useState<string | null>(null);
+  const draft = edit && saved.join() !== sent ? edit : null;
   // A draft keeps the frames that still exist, and frames that arrived since go at the end.
   const shown = React.useMemo(() => (draft ? ids(clientOrder(p.frames, draft)) : saved), [draft, saved, p.frames]);
-  // The order just saved, until the reloaded gallery catches up: no second Save meanwhile.
-  const [sent, setSent] = React.useState<string | null>(null);
   const dirty = !!draft && shown.join() !== saved.join() && shown.join() !== sent;
+  const setDraft = (d: string[] | null) => {
+    setSent(null);
+    setEdit(d);
+  };
   const [sel, setSel] = React.useState<Set<string>>(new Set());
   const [to, setTo] = React.useState("1");
   const [confirming, setConfirming] = React.useState(false);
@@ -178,7 +184,8 @@ export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => vo
     const moving = selRef.current.has(from) ? [...selRef.current] : [from];
     if (moving.includes(target)) return;
     const rest = shownRef.current.filter((id) => !moving.includes(id));
-    setDraft(moveIds(shownRef.current, moving, rest.indexOf(target)));
+    setSent(null);
+    setEdit(moveIds(shownRef.current, moving, rest.indexOf(target)));
     setSel(new Set());
   }, []);
 
@@ -230,7 +237,7 @@ export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => vo
       if (!ok) return;
       setSel(new Set());
       setConfirming(false);
-      setDraft((d) => d && d.filter((id) => !gone.includes(id)));
+      setEdit((d) => d && d.filter((id) => !gone.includes(id)));
     });
   };
 
@@ -291,10 +298,7 @@ export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => vo
                     label="Discard"
                     size="sm"
                     variant="ghost"
-                    onClick={() => {
-                      setDraft(null);
-                      setSent(null);
-                    }}
+                    onClick={() => setDraft(null)}
                   />
                   <Button label="Save order" size="sm" variant="primary" isDisabled={saving || !!lock} clickAction={save} />
                 </HStack>
@@ -315,7 +319,7 @@ export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => vo
                   <HStack gap={2} vAlign="center" wrap="wrap">
                     <Text>{n} selected, to #</Text>
                     <div style={{ width: 64 }}>
-                      <TextInput label="Move to number" isLabelHidden size="sm" value={to} onChange={setTo} />
+                      <TextInput label="Move to number" isLabelHidden size="sm" inputMode="numeric" value={to} onChange={setTo} />
                     </div>
                     <Button
                       label="Move"
@@ -328,6 +332,7 @@ export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => vo
                     <Button label="Cover" size="sm" isDisabled={n !== 1 || saving} clickAction={makeCover} />
                     <Button label="Remove" size="sm" variant="destructive" isDisabled={dirty} onClick={() => setConfirming(true)} />
                     <Button label="Clear" size="sm" variant="ghost" onClick={() => setSel(new Set())} />
+                    {dirty ? <Text type="supporting">Save or discard the order to remove frames.</Text> : null}
                   </HStack>
                 )
               ) : null}

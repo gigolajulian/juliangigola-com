@@ -21,20 +21,26 @@ export function useDeskSrc(url: string | undefined, near = true) {
     if (!url || !near) return;
     let live = true,
       made: string | undefined;
+    // A stuck request gives its slot back after 20 s, so it cannot stall the rest of the grid.
+    const stop = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     void take().then(async () => {
       try {
         if (!live) return;
-        const r = await fetch(url, { headers: authed(), cache: "force-cache" });
+        timer = setTimeout(() => stop.abort(), 20_000);
+        const r = await fetch(url, { headers: authed(), cache: "force-cache", signal: stop.signal });
         const b = r.ok ? await r.blob() : null;
         if (b && live) setSrc((made = URL.createObjectURL(b)));
       } catch {
         // A thumb that fails stays a grey tile.
       } finally {
+        clearTimeout(timer);
         give();
       }
     });
     return () => {
       live = false;
+      stop.abort();
       if (made) URL.revokeObjectURL(made);
     };
   }, [url, near]);
