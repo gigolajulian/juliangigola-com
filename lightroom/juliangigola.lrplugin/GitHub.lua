@@ -39,7 +39,7 @@ local function check(body, hdrs, what)
     local msg = body and body:match('"message"%s*:%s*"([^"]*)"') or what
     if status == 403 then msg = msg .. ". The token needs Contents: read and write on this repo" end
     if status == 422 and what:find("refs") then
-      msg = "the site changed while this was uploading (probably an /admin edit). Publish again"
+      error("The site changed while exporting. Export again.", 0)
     end
     error(("GitHub said %d: %s."):format(status, msg), 0)
   end
@@ -62,9 +62,14 @@ function G.list(token, path)
   return call(token, "GET", "/contents/" .. path .. "?ref=" .. BRANCH)
 end
 
---- A file at the branch head, as raw bytes. nil when it does not exist.
-function G.read(token, path)
-  local b, h = LrHttp.get(API .. "/contents/" .. path .. "?ref=" .. BRANCH,
+--- The sha of the branch head now.
+function G.head(token)
+  return call(token, "GET", "/git/ref/heads/" .. BRANCH).object.sha
+end
+
+--- A file at the branch head, or at commit `ref`, as raw bytes. nil when it does not exist.
+function G.read(token, path, ref)
+  local b, h = LrHttp.get(API .. "/contents/" .. path .. "?ref=" .. (ref or BRANCH),
     headers(token, "application/vnd.github.raw+json"), 120)
   if h and tonumber(h.status) == 404 then return nil end
   check(b, h, path)
@@ -73,8 +78,9 @@ end
 
 --- Writes and removes files in one commit.
 --  files: { { path = "public/work/x/a.jpg", bytes = "..." } | { path = ..., text = "..." } | { path = ..., remove = true } }
-function G.commit(token, message, files, onProgress)
-  local parent = call(token, "GET", "/git/ref/heads/" .. BRANCH).object.sha
+--  parent: the head sha the files were read at; defaults to the head now.
+function G.commit(token, message, files, onProgress, parent)
+  parent = parent or G.head(token)
   local baseTree = call(token, "GET", "/git/commits/" .. parent).tree.sha
 
   local tree = Json.array()
