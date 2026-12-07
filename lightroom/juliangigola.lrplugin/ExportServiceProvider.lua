@@ -212,9 +212,9 @@ function provider.processRenderedPhotos(functionContext, exportContext)
 
   -- Resolve the target against the repo as it is now, before spending time
   -- rendering, so a taken name or a vanished project fails straight away.
-  local function resolve()
-    local doc = Json.decode(GitHub.read(token, "content/projects.json"))
-    local workData = GitHub.read(token, "lib/work/work-data.ts")
+  local function resolve(ref)
+    local doc = Json.decode(GitHub.read(token, "content/projects.json", ref))
+    local workData = GitHub.read(token, "lib/work/work-data.ts", ref)
     local site = Manifest.site(doc, workData)
     if isNew then
       local slug, err = Manifest.checkNew(site, workData, name, props.discipline)
@@ -259,9 +259,12 @@ function provider.processRenderedPhotos(functionContext, exportContext)
   end
 
   -- Read the list again: /admin may have changed it while this rendered,
-  -- and writing back the copy from before would undo that.
+  -- and writing back the copy from before would undo that. Both files and
+  -- the commit's parent come from one head sha, so an /admin publish after
+  -- this read fails the export instead of being overwritten.
+  local head = GitHub.head(token)
   local doc
-  doc, slug, target = resolve()
+  doc, slug, target = resolve(head)
   local message
   if isNew then
     Manifest.addProject(doc, {
@@ -281,7 +284,7 @@ function provider.processRenderedPhotos(functionContext, exportContext)
 
   GitHub.commit(token, message, files, function(done, total)
     progress:setPortionComplete(0.4 + 0.6 * done / total)
-  end)
+  end, head)
   progress:done()
 
   local answer = LrDialogs.confirm(

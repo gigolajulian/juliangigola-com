@@ -30,6 +30,9 @@ local LrFileUtils = import "LrFileUtils"
 local LrApplication = import "LrApplication"
 local LrDate = import "LrDate"
 local LrTasks = import "LrTasks"
+-- Documents/LrClassicLogs/juliangigola.log: print() goes nowhere in Lightroom.
+local log = (import "LrLogger")("juliangigola")
+log:enable("logfile")
 
 local Image = require "Image"
 local Site = require "Site"
@@ -255,23 +258,33 @@ end
 --- After each publish of a gallery in Custom Order (Julian 2026-12-07, galleries grouped by pose): its frames' order goes
 --  to the site in one write. Capture time orders frames it does not list. Deliveries keep shot order: skipped.
 --  Never in the way of a publish: a refusal (selects already in, the order is locked) or a failed call is only logged.
+--  Lightroom calls it only after a publish that uploaded something, never for a drag alone.
 function provider.imposeSortOrderOnPublishedCollection(publishSettings, info, remoteIdSequence)
-  local remote = info.remoteId
-  if not remote or type(remoteIdSequence) ~= "table" then return end
-  local pc
+  -- The SDK's own sample reads remoteCollectionId here; remoteId (all this read before) was nil, so no order was ever sent.
+  local remote = info.remoteCollectionId or info.remoteId or (info.publishedCollectionInfo or {}).remoteId
+  if not remote or type(remoteIdSequence) ~= "table" then
+    log:info("order not sent: no gallery token or no sequence from Lightroom")
+    return
+  end
+  local pc = info.publishedCollection
   local function walk(node)
     for _, c in ipairs(node:getChildCollections()) do
-      if c:getRemoteId() == remote and c:getName() == info.publishedCollectionInfo.name then pc = pc or c end
+      -- A gallery and its delivery share one token: the name tells them apart.
+      if c:getRemoteId() == remote and c:getName() == (info.publishedCollectionInfo or {}).name then pc = pc or c end
     end
     for _, set in ipairs(node:getChildCollectionSets()) do walk(set) end
   end
-  walk(info.publishService)
-  if not (pc and kindOf(pc) == "proof") then return end
+  if not pc and info.publishService then walk(info.publishService) end
+  if not (pc and kindOf(pc) == "proof") then
+    log:info("order not sent: " .. remote .. " is not a proof gallery here")
+    return
+  end
   local ids = {}
   for i, id in ipairs(remoteIdSequence) do ids[i] = tostring(id) end
   -- LrTasks.pcall: plain pcall cannot wrap LrHttp, which yields.
   local ok, err = LrTasks.pcall(send, "PATCH", nil, { token = remote, positions = require("Json").array(ids) })
-  if not ok then print("juliangigola.com: order not saved: " .. tostring(err)) end
+  if ok then log:info(("order sent: %d frames to %s"):format(#ids, remote))
+  else log:error("order not saved: " .. tostring(err)) end
 end
 
 function provider.goToPublishedCollection(publishSettings, info)

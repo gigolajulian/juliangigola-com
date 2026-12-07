@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.528
+
+Proof photos fade in as they arrive, the pointer shows over proof and delivery photos again, Lightroom plugin revision 19, and small cleanups.
+
 ## v3.0.527
 
 Proof galleries keep the Custom Order from Lightroom.

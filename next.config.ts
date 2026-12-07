@@ -8,6 +8,7 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 // would have got, because it looks like the site meant to take them there.
 import { LINKABLE, CATEGORIES, LISTINGS, categoryHref } from "./lib/work/work";
 import { BOOKING_SLUGS } from "./lib/booking/slugs";
+import { MOVED } from "./lib/work/project-href";
 
 /** The site's one version (version.json; package.json's stays out of commits), checked against RELEASES.md and the tags
     by scripts/check-version.mjs. */
@@ -113,9 +114,8 @@ const workRedirects = [
 /** Pages that moved or were retired. */
 const pageRedirects = [
   // A session gallery small enough to be all there is a screen of the page
-  // that books it (Julian's call). Permanent, so Google drops the old addresses.
-  { source: "/portfolio/headshots", destination: "/headshots#work", permanent: true },
-  { source: "/portfolio/graduation", destination: "/graduation-photos#work", permanent: true },
+  // that books it (Julian's call), listed in `MOVED`. Permanent, so Google drops the old addresses.
+  ...Object.entries(MOVED).map(([slug, destination]) => ({ source: `/portfolio/${slug}`, destination, permanent: true })),
   // /studio (to /about) and /links (to /contact) are Cloudflare redirect rules
   // ("studio to about", "links to contact", 308, juliangigola.com only), not code.
   // Sessions is where a rate question gets answered.

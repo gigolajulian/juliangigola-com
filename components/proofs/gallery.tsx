@@ -321,6 +321,16 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
   const [hello, setHello] = React.useState<string | null>(null);
   const [opened, setOpened] = React.useState(false);
   const gridEl = React.useRef<HTMLDivElement>(null);
+  // Tiles fade in as their photos arrive, once hydrated (before that the browser draws them as they come).
+  const fade = React.useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  );
+  // A photo drawn before hydration shows at once. Stable, so a re-render never runs it again (wall.tsx clears data-ok to stagger).
+  const drawn = React.useCallback((el: HTMLImageElement | null) => {
+    if (el?.complete && el.parentElement) el.parentElement.dataset.ok = "";
+  }, []);
   // The wall stays up from the gate until it has landed, whatever the track call is doing meanwhile.
   const walling = wall && !opened && (!ready || hello !== null);
   // An overlay takes focus on open and gives it back on close; the page under it is inert.
@@ -576,6 +586,7 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
             <div
               className="proof-grid"
               ref={gridEl}
+              data-fade={fade || undefined}
               style={tune?.cols ? { gridTemplateColumns: `repeat(${tune.cols},minmax(0,1fr))` } : undefined}
             >
               {seq.map((i, k) => {
@@ -609,7 +620,15 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
                         width={f.w || undefined}
                         height={f.h || undefined}
                         draggable={false}
+                        ref={drawn}
+                        onError={(e) => e.currentTarget.parentElement?.setAttribute("data-ok", "")}
                         onLoad={(e) => {
+                          // Decoded, then the tile fades in (proof.css `.proof-cell[data-ok]`).
+                          const el = e.currentTarget;
+                          void el
+                            .decode()
+                            .catch(() => {})
+                            .then(() => el.parentElement?.setAttribute("data-ok", ""));
                           const c = lightCorners(e.currentTarget);
                           if (c) setTone((t) => ({ ...t, [f.id]: c }));
                         }}
