@@ -169,7 +169,7 @@ function M.site(doc, workData)
   for _, p in ipairs(doc.projects or {}) do add(p, p.categorySlug) end
   for _, p in ipairs(harvested(workData)) do add(p, p.categories[1] and p.categories[1].slug) end
 
-  return { disciplines = disciplines, projects = projects, known = known }
+  return { disciplines = disciplines, projects = projects, known = known, renamed = doc.slugs }
 end
 
 function M.findProject(site, slug)
@@ -178,12 +178,27 @@ function M.findProject(site, slug)
   end
 end
 
+--- Addresses at the site root a project slug must never take: next.config.ts
+--  redirects /<slug> to /portfolio/<slug>, which would hide the page. Every
+--  folder in app/ and every booking page (lib/booking/slugs.ts); Manifest.test.lua
+--  fails when one is missing.
+M.RESERVED = {
+  "about", "admin", "api", "book", "booking", "bts", "contact", "contract", "delivery", "fonts",
+  "graduation-photos", "headshots", "legal", "music-photography", "portfolio", "proof",
+  "san-francisco-photographer", "san-jose-photographer", "styles", "visit",
+  "model-digitals", "portraits", "weddings", "fashion-photography", "brand-photography", "event-photography",
+  "work", "video", "sessions",
+}
+local reserved = {}
+for _, s in ipairs(M.RESERVED) do reserved[s] = true end
+
 --- Refuses a new project name that would collide with anything addressed
---  at /portfolio/<slug>: a project, a discipline, or a harvested slug.
+--  at /portfolio/<slug> or /<slug>: a project, a discipline, a harvested slug,
+--  a page, or an old slug /admin renamed away from (its files are still there).
 function M.checkNew(site, workData, name, discipline)
   local slug = M.slug(name or "")
   if slug == "" then return nil, "Give the new project a name." end
-  if M.findProject(site, slug) or site.known[slug]
+  if M.findProject(site, slug) or site.known[slug] or reserved[slug] or get(site.renamed, slug)
     or workData:find('"slug": "' .. slug .. '"', 1, true) then
     return nil, ('"%s" is already taken on the site. Pick another name, or choose that project from the list.'):format(slug)
   end
