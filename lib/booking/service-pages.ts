@@ -131,8 +131,8 @@ const PROCESS: Block = {
 /** Where a session is shot. The two cities he works from, the two he
     drives to, and the two he flies to. */
 const SESSION_WHERE: Place[] = [
-  { name: "San Francisco", note: "I travel to San Francisco on request. Travel fees apply." },
   { name: "San Jose", note: "Studio or location, and across the South Bay and Silicon Valley." },
+  { name: "San Francisco", note: "I travel to San Francisco on request. Travel fees apply." },
   { name: "Oakland", note: "And the East Bay. Say where in the form." },
   { name: "Santa Cruz", note: "And the coast. Say where in the form." },
   { name: "Los Angeles", note: "On request; travel is quoted with the booking." },
@@ -141,8 +141,8 @@ const SESSION_WHERE: Place[] = [
 
 /** Where a commission is shot: anywhere the work is. */
 const COMMISSION_WHERE: Place[] = [
-  { name: "San Francisco", note: "Studio or location." },
   { name: "San Jose", note: "Studio or location, across Silicon Valley." },
+  { name: "San Francisco", note: "Studio or location." },
   { name: "Oakland", note: "And the East Bay." },
   { name: "Santa Cruz", note: "And the coast." },
   { name: "Los Angeles", note: "Travel is quoted with the shoot." },
@@ -312,8 +312,8 @@ export const BOOKING_PAGES: BookingPage[] = [
       { name: "San Jose", note: "SJSU, included." },
       { name: "Santa Clara", note: "Santa Clara University, included." },
       { name: "San Francisco", note: "SF State and USF. I travel to San Francisco on request. Travel fees apply." },
-      { name: "Berkeley", note: "UC Berkeley; a travel fee applies." },
-      { name: "Santa Cruz", note: "UC Santa Cruz; a travel fee applies." },
+      { name: "Berkeley", note: "UC Berkeley. Travel fees apply." },
+      { name: "Santa Cruz", note: "UC Santa Cruz. Travel fees apply." },
       { name: "Anywhere else", note: "Any campus or place that means something to you; a travel fee applies." },
     ],
     faqs: [
@@ -727,8 +727,8 @@ export const BOOKING_PAGES: BookingPage[] = [
       },
     ],
     where: [
-      { name: "San Francisco", note: "Clubs, venues, and private events." },
       { name: "San Jose", note: "And across the South Bay and Silicon Valley." },
+      { name: "San Francisco", note: "Clubs, venues, and private events." },
       { name: "Oakland", note: "And the East Bay." },
       { name: "Santa Cruz", note: "And the coast." },
       { name: "Los Angeles", note: "Travel is quoted with the event." },

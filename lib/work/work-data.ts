@@ -2248,13 +2248,6 @@ export const PROJECTS: Project[] = [
         alt: "Faith and Hustle​ - Sammy Shiblaq",
       },
       {
-        src: "/work/coverart/21.jpg",
-        width: 779,
-        height: 779,
-        color: "#1A1624",
-        alt: "Area 51 - KXP",
-      },
-      {
         src: "/work/coverart/22.jpg",
         width: 1600,
         height: 1600,

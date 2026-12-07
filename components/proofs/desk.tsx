@@ -35,9 +35,12 @@ import { proofApi, cardCrop, pastCloseDate, cropAt, proofStatus, type ProofRow }
 import { ActivityDesk } from "@/components/proofs/activity";
 import { Timeline } from "@/components/proofs/timeline";
 import { useClock } from "@/components/proofs/use-clock";
-import { authed, loadErrorText, LOCKED, stampPT } from "@/lib/admin/admin-call";
+import { loadErrorText, LOCKED, stampPT } from "@/lib/admin/admin-call";
+import { useDeskSrc } from "@/components/proofs/desk-src";
+import { FramesTab } from "@/components/proofs/frames";
+import { DropCard, dropBusy, useProofDrop } from "@/components/proofs/drop";
 import { errorText } from "@/lib/utils";
-import { ARCHIVE_DAYS, extraFrames, publicId, purgeAt, remindState, type CardCrop } from "@/lib/proofs/proof-model";
+import { ARCHIVE_DAYS, clientOrder, extraFrames, publicId, purgeAt, remindState, type CardCrop } from "@/lib/proofs/proof-model";
 import { DAY_MS } from "@/lib/time-zone";
 import { qflag } from "@/lib/flags/query";
 
@@ -45,26 +48,6 @@ const CLASSIC = "/admin";
 // The desk's own small copy (`/api/proof/img`, behind the admin key): it shows while the client's link is closed,
 // offline or locked. Once delivered the proof copies are gone: the finals' small copies stand in.
 const frame = (p: ProofRow, id: string) => `/api/proof/img?token=${p.token}&id=${encodeURIComponent(id)}${p.deliveredAt ? "&final=1" : ""}`;
-/** An admin-gated image as an object URL: an <img> cannot send the key. */
-function useDeskSrc(url: string | undefined) {
-  const [src, setSrc] = React.useState<string>();
-  React.useEffect(() => {
-    if (!url) return;
-    let live = true,
-      made: string | undefined;
-    fetch(url, { headers: authed(), cache: "force-cache" })
-      .then((r) => (r.ok ? r.blob() : null))
-      .then((b) => {
-        if (b && live) setSrc((made = URL.createObjectURL(b)));
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-      if (made) URL.revokeObjectURL(made);
-    };
-  }, [url]);
-  return src;
-}
 function DeskThumb({ url, label }: { url?: string; label: string }) {
   return <Thumbnail src={useDeskSrc(url)} alt="" label={label} />;
 }
@@ -137,6 +120,9 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
       .catch((e: unknown) => setError(loadErrorText(e)));
   }, []);
   React.useEffect(load, [load]);
+  // Inside the LEADS app only: the Publish folder's galleries. The list reloads when one changes phase.
+  const drop = useProofDrop(load);
+  const [naming, setNaming] = React.useState(false);
   // Same as the leads desk: follow html[data-theme], light only when it says light, read before Theme mounts.
   const mode = useSiteThemeRead();
   React.useEffect(() => {
@@ -165,6 +151,8 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
   const shown = every.filter((p) => inFilter[filter](p) && matches(p, q));
   const cur = every.find((p) => p.token === sel) ?? (wide ? shown[0] : undefined);
   const startNew = () => {
+    // In the app a new gallery is a folder: one path, so one shoot never becomes two galleries.
+    if (drop.bridge) return setNaming(true);
     setMaking(true);
     setSel(null);
   };
@@ -235,7 +223,8 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
           />
         ))}
       </HStack>
-      {!wide ? <Button label="New gallery" variant="primary" width="100%" onClick={() => setMaking(true)} /> : null}
+      {drop.bridge ? <DropCard bridge={drop.bridge} state={drop.state} open={pick} naming={naming} setNaming={setNaming} /> : null}
+      {!wide && !drop.bridge ? <Button label="New gallery" variant="primary" width="100%" onClick={startNew} /> : null}
       {making ? <NewGallery done={made} /> : null}
       <List hasDividers edge="outset">
         {shown.map((p) => (
@@ -263,7 +252,7 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
   );
 
   const detail = cur ? (
-    <Gallery key={cur.token} p={cur} changed={load} onBack={wide ? undefined : () => setSel(null)} gone={closed} />
+    <Gallery key={cur.token} p={cur} busy={dropBusy(drop.state, cur.token)} changed={load} onBack={wide ? undefined : () => setSel(null)} gone={closed} />
   ) : null;
 
   const body = wide ? (
@@ -351,7 +340,19 @@ function NewGallery({ done }: { done: (token?: string) => void }) {
   );
 }
 
-function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => void; onBack?: () => void; gone: () => void }) {
+function Gallery({
+  p,
+  busy,
+  changed,
+  onBack,
+  gone,
+}: {
+  p: ProofRow;
+  busy: boolean;
+  changed: () => void;
+  onBack?: () => void;
+  gone: () => void;
+}) {
   const [note, setNote] = React.useState<string | null>(null);
   const [preview, setPreview] = React.useState<string | null>(null);
   // Which mail the preview shows: the proofs, the finals, the stage's mail again, or the new photos.
@@ -368,7 +369,7 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
   const [finalsSubject, setFinalsSubject] = React.useState("Your photos are ready");
   const [sub, setSub] = React.useState(p.subhead ?? "");
   const [covers, setCovers] = React.useState("");
-  const [tab, setTab] = React.useState<"gallery" | "activity" | "selects">("gallery");
+  const [tab, setTab] = React.useState<"frames" | "gallery" | "activity" | "selects">(p.deliveredAt || p.purgedAt ? "gallery" : "frames");
   const [set, setSet] = React.useState({
     balance: String(p.balance ?? 0),
     included: String(p.included),
@@ -382,7 +383,7 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
     set.days !== String(p.days);
   const people = Object.keys(p.viewers ?? {}).length;
   const x = extraFrames(p.selects.length, p.included, p.price);
-  const thumbs = (p.deliveredAt ? (p.finals ?? []).map((f) => f.id) : p.submittedAt ? p.selects : p.frames.map((f) => f.id)).slice(0, 6);
+  const thumbs = (p.deliveredAt ? (p.finals ?? []).map((f) => f.id) : p.submittedAt ? p.selects : clientOrder(p.frames, p.order).map((f) => f.id)).slice(0, 6);
   const file = (id: string) => p.frames.find((f) => f.id === id)?.file ?? id;
   // The one reminder: read after mount, the window is a clock.
   const clock = useClock();
@@ -602,6 +603,7 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
       ) : null}
 
       <TabList value={tab} onChange={(v) => setTab(v as typeof tab)} hasDivider layout="hug">
+        {!p.deliveredAt && !p.purgedAt ? <Tab value="frames" label={`Frames · ${p.frames.length}`} /> : null}
         <Tab value="gallery" label="Gallery" />
         <Tab value="activity" label={`Activity · ${people}`} />
         <Tab value="selects" label={`Selects · ${p.selects.length}`} />
@@ -805,6 +807,8 @@ function Gallery({ p, changed, onBack, gone }: { p: ProofRow; changed: () => voi
         </VStack>
       ) : null}
 
+      {tab === "frames" ? <FramesTab p={p} changed={changed} busy={busy} /> : null}
+
       {tab === "activity" ? <ActivityDesk p={p} changed={changed} /> : null}
 
       {tab === "selects" ? (
@@ -988,7 +992,7 @@ function LinkPreview({ p, save }: { p: ProofRow; save: (card: CardCrop | null) =
           onChange={pickFrame}
           options={(sized.includes(f) ? sized : [f, ...sized]).map((x) => ({
             value: x.id,
-            label: `#${p.frames.indexOf(x) + 1} · ${x.file}`,
+            label: `#${clientOrder(p.frames, p.order).indexOf(x) + 1} · ${x.file}`,
           }))}
         />
         {p.card ? <Button label="Auto" size="sm" variant="ghost" clickAction={auto} /> : null}
