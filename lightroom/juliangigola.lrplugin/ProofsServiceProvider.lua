@@ -1,10 +1,17 @@
 --[[
-  Publish Services > Client Gallery.
+  Publish Services > Client Galleries: proof galleries and deliveries in one
+  service (Julian 2026-12-07). Each collection's Edit Settings has a Type:
 
-  Each published collection is one private client gallery at
-  juliangigola.com/proof/<token>. Publish uploads ~2000px watermarked JPEGs,
-  one at a time. Nothing is mailed from here: the gallery waits in
-  /admin Leads until Julian hits Send.
+  Proof gallery: one private client gallery at juliangigola.com/proof/<token>.
+  Publish uploads ~2000px watermarked JPEGs, one at a time. Nothing is mailed
+  from here: the gallery waits in /admin Leads until Julian hits Send.
+
+  Delivery: the finished photos, handed to DeliveryServiceProvider.lua, which
+  renders them full size itself (this service's own render is the proof size).
+
+  A collection with no type is a proof gallery, so every gallery published
+  before the merge carries on as it was. The old Client Delivery service
+  (DeliveryServiceProvider.lua, ".3") stays for deliveries published before.
 
   Library > Plug-in Extras > Sync with proof (or Publish again) mirrors the
   client's selects, sent or not: the Pick flag and a Purple label on each
@@ -26,6 +33,7 @@ local LrTasks = import "LrTasks"
 
 local Image = require "Image"
 local Site = require "Site"
+local Delivery = require "DeliveryServiceProvider"
 
 local bind = LrView.bind
 local share = LrView.share
@@ -80,25 +88,54 @@ end
 -- ── collection settings ───────────────────────────────────────────
 
 local GallerySettings = require "GallerySettings"
+local LrBinding = import "LrBinding"
 
 function provider.getCollectionBehaviorInfo()
   return {
     defaultCollectionName = "Client gallery",
     defaultCollectionCanBeDeleted = true,
     canAddCollection = true,
-    maxCollectionSetDepth = 0,
+    -- One level: a set is a delivery split into models ("Deliver collection set").
+    maxCollectionSetDepth = 1,
   }
+end
+
+--- "proof" or "delivery" for a collection of this service (GallerySettings.kind).
+local function kindOf(pc)
+  return pc and Site.kindOf(pc)
 end
 
 function provider.viewForCollectionSettings(f, publishSettings, info)
   local cs = info.collectionSettings
-  GallerySettings.fill(cs, not (info.publishedCollection and info.publishedCollection:getRemoteId()))
-  local label = function(t) return f:static_text { title = t, width = share "plabel", alignment = "right" } end
   local pc = info.publishedCollection
-  return f:group_box {
-    title = "Client gallery",
+  local remote = pc and pc:getRemoteId()
+  GallerySettings.fill(cs, not remote, info.parents and #info.parents > 0 or (pc and pc:getParent() ~= nil))
+  local label = function(t) return f:static_text { title = t, width = share "plabel", alignment = "right" } end
+  return f:column {
     fill_horizontal = 1,
     bind_to_object = cs,
+    f:row {
+      label "Type",
+      -- Fixed once on the site: a proof gallery and a delivery publish and delete differently.
+      f:popup_menu { value = bind "kind", enabled = not remote,
+        items = { { title = "Proof gallery", value = "proof" }, { title = "Delivery", value = "delivery" } } },
+      f:static_text { title = remote and "Set when it was first published." or "", fill_horizontal = 1 },
+    },
+    f:column {
+      place = "overlapping",
+      fill_horizontal = 1,
+      provider.proofBox(f, cs, pc, label),
+      Delivery.deliveryBox(f, cs, remote, LrBinding.keyEquals("kind", "delivery", cs)),
+    },
+  }
+end
+
+function provider.proofBox(f, cs, pc, label)
+  return f:group_box {
+    title = "Proof gallery",
+    fill_horizontal = 1,
+    bind_to_object = cs,
+    visible = LrBinding.keyEquals("kind", "proof", cs),
     f:row {
       f:spacer { fill_horizontal = 1 },
       -- Dimmed until the gallery is on the site (first publish).
@@ -118,6 +155,9 @@ end
 
 --- Saved settings go to the site straight away once the gallery exists.
 function provider.updateCollectionSettings(publishSettings, info)
+  -- The dialog always writes the type (GallerySettings.fill).
+  local kind = info.collectionSettings and info.collectionSettings.kind or kindOf(info.publishedCollection)
+  if kind == "delivery" then return Delivery.updateCollectionSettings(publishSettings, info) end
   local remote = info.publishedCollection and info.publishedCollection:getRemoteId()
   if not remote then return end
   local s = GallerySettings.fields(info.collectionSettings, false)
@@ -128,8 +168,11 @@ end
 -- ── publish ───────────────────────────────────────────────────────
 
 function provider.processRenderedPhotos(functionContext, exportContext)
-  local session = exportContext.exportSession
   local collection = exportContext.publishedCollection
+  local kind = kindOf(collection)
+  if kind == "delivery" then return Delivery.publishFinals(exportContext, true) end
+  if kind ~= "proof" then error("Lightroom did not say whether this is a proof gallery or a delivery. Publish again.", 0) end
+  local session = exportContext.exportSession
   local info = collection:getCollectionInfoSummary()
   local count = session:countRenditions()
   local progress = exportContext:configureProgress {
@@ -183,6 +226,9 @@ end
 
 function provider.deletePhotosFromPublishedCollection(publishSettings, arrayOfPhotoIds, deletedCallback, localCollectionId)
   local collection = LrApplication.activeCatalog():getPublishedCollectionByLocalIdentifier(localCollectionId)
+  if kindOf(collection) == "delivery" then
+    return Delivery.deletePhotosFromPublishedCollection(publishSettings, arrayOfPhotoIds, deletedCallback, localCollectionId)
+  end
   local remote = collection and collection:getRemoteId()
   -- One request for all of them: the gallery is one record, written once.
   if remote and #arrayOfPhotoIds > 0 then
@@ -193,9 +239,15 @@ function provider.deletePhotosFromPublishedCollection(publishSettings, arrayOfPh
   for _, id in ipairs(arrayOfPhotoIds) do deletedCallback(id) end
 end
 
---- Deleting the gallery in Lightroom takes it off the site (web previews only).
+--- Deleting a proof gallery in Lightroom takes it off the site (web previews only). Deleting a delivery
+--  takes only its finals off: the gallery is the proof gallery too. A set, or a collection whose type
+--  Lightroom will not give, deletes nothing on the site.
 function provider.deletePublishedCollection(publishSettings, info)
-  if info.remoteId then send("DELETE", "?token=" .. enc(info.remoteId)) end
+  local pc = info.publishedCollection
+  if not (info.remoteId and pc and pc:type() == "LrPublishedCollection") then return end
+  local kind = kindOf(pc)
+  if kind == "delivery" then return Delivery.deletePublishedCollection(publishSettings, info) end
+  if kind == "proof" then send("DELETE", "?token=" .. enc(info.remoteId)) end
 end
 
 function provider.goToPublishedCollection(publishSettings, info)
@@ -220,8 +272,10 @@ local function gallery(remote)
   return p
 end
 
--- This plugin's Client Gallery services. Client Delivery collections share the proof token, so Sync with proof skips them.
-local ours = Site.isProofs
+-- This plugin's proof galleries. Deliveries share the proof token, so Sync with proof skips them.
+local function ours(pc)
+  return Site.isProofs(pc:getService()) and kindOf(pc) == "proof"
+end
 
 -- LrPublishedPhoto has no way back to its collection, so find the
 -- gallery of this service that holds the first photo.
@@ -230,7 +284,7 @@ local function remoteOf(arrayOfPhotoInfo)
   local first = arrayOfPhotoInfo[1]
   if not (first and first.photo) then return end
   for _, pc in ipairs(first.photo:getContainedPublishedCollections()) do
-    if ours(pc:getService()) and pc:getRemoteId() then
+    if pc:getRemoteId() and ours(pc) then
       return pc:getRemoteId(), pc:getName()
     end
   end
@@ -340,14 +394,16 @@ function provider.checkForPicks(only)
   -- Every gallery of this plugin's services, at any depth.
   local all = {}
   local function walk(node)
-    for _, pc in ipairs(node:getChildCollections()) do all[#all + 1] = pc end
+    for _, pc in ipairs(node:getChildCollections()) do
+      if ours(pc) then all[#all + 1] = pc end
+    end
     for _, set in ipairs(node:getChildCollectionSets()) do walk(set) end
   end
   if only then
     all[1] = only
   else
     for _, service in ipairs(catalog:getPublishServices()) do
-      if ours(service) then walk(service) end
+      if Site.isProofs(service) then walk(service) end
     end
   end
   do
