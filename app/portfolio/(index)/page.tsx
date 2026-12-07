@@ -20,10 +20,7 @@ const rank = (slug: string) => {
   const i = ORDER.indexOf(slug);
   return i < 0 ? ORDER.length : i;
 };
-/* Off the V3 portfolio grid; the project page stays up. */
-const HIDDEN = ["realestate"];
-const WORK_PROJECTS = PROJECTS.filter((p) => !HIDDEN.includes(p.slug));
-const WORK: WorkPayload[] = WORK_PROJECTS.map((p, i) => [p, i] as const)
+const WORK: WorkPayload[] = PROJECTS.map((p, i) => [p, i] as const)
   .sort((a, b) => rank(a[0].slug) - rank(b[0].slug) || a[1] - b[1])
   .map(([p]) => ({
     s: p.slug,
@@ -52,7 +49,7 @@ const FRAME_CHIPS = ["automotive", "graduation", "events", "headshots", "places"
 const FRAMES = Object.fromEntries(
   CATEGORIES.filter((c) => FRAME_CHIPS.includes(c.slug)).map((c) => [
     categoryLabel(c),
-    WORK_PROJECTS.filter((p) => p.categories.some((k) => k.slug === c.slug))
+    PROJECTS.filter((p) => p.categories.some((k) => k.slug === c.slug))
       .flatMap((p) =>
         p.images.map((f) => ({
           s: p.slug,

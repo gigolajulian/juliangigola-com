@@ -26,4 +26,30 @@ assert(#site.disciplines > 5, "disciplines: " .. #site.disciplines)
 assert(#site.projects > 50, "projects: " .. #site.projects)
 assert(M.findProject(site, "lost-relic"), "lost-relic missing")
 
+-- A new project may not take a page's address: projectRedirects in next.config.ts would send /about to /portfolio/about.
+local disc = site.disciplines[1].slug
+for _, name in ipairs({ "About", "Contact", "Book", "Legal", "BTS", "Headshots", "Portfolio", "Admin" }) do
+  assert(not M.checkNew(site, work, name, disc), name .. " should be refused")
+end
+assert(M.checkNew(site, work, "Night Garage Test", disc) == "night-garage-test")
+-- Nor an address /admin renamed away from: its old files are still under public/work/<old>/.
+local renamed = M.site({ slugs = { ["old-name"] = "new-name" } }, work)
+assert(not M.checkNew(renamed, work, "Old Name", disc), "a renamed project's old slug should be refused")
+
+-- RESERVED covers every folder in app/ and every booking page, so a new route cannot slip past it.
+local reserved = {}
+for _, s in ipairs(M.RESERVED) do reserved[s] = true end
+local routes, folders = assert(io.popen("git ls-tree -d --name-only HEAD:app")), 0
+for dir in routes:lines() do
+  folders = folders + 1
+  -- A slug never holds a dot, so canvas.json and picks.json are safe.
+  if not dir:find("^[%[(_]") and not dir:find(".", 1, true) then assert(reserved[dir], "app/" .. dir .. " is missing from Manifest.RESERVED") end
+end
+routes:close()
+assert(folders > 10, "git ls-tree listed " .. folders .. " folders in app/")
+local slugs = assert(io.open("lib/booking/slugs.ts", "rb")):read("*a")
+for s in slugs:match("BOOKING_SLUGS = (%b[])"):gmatch('"([^"]+)"') do
+  assert(reserved[s], s .. " (lib/booking/slugs.ts) is missing from Manifest.RESERVED")
+end
+
 print(("Manifest: all cases pass, %d disciplines, %d projects"):format(#site.disciplines, #site.projects))
