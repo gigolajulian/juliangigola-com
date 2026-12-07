@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.523
+
+A picks contact sheet for each client gallery, ready to print.
+
 ## v3.0.522
 
 Admin sign-in works again from my other Access addresses.
