@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.525
+
+A security update to one build tool.
+
 ## v3.0.524
 
 Cover art turns on the home page as one crate, with its own page and an Inquire button in the viewer.
