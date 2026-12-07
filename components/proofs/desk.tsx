@@ -920,6 +920,7 @@ function Gallery({
           <Button label={`Send finals to ${p.email ?? "…"}`} variant="primary" isDisabled={!p.email} clickAction={sendFinals} />
         ) : null}
         {p.submittedAt ? <Button label="Copy file names" onClick={() => copy(p.selects.map(file).join("\n"), "File names")} /> : null}
+        {p.submittedAt ? <Button label="Picks sheet" href={`/admin/proofs/picks?token=${encodeURIComponent(p.token)}`} target="_blank" /> : null}
         {p.submittedAt ? <Button label="Reopen for changes" clickAction={reopen} /> : null}
         {/* Opens Lightroom (plugin 1.2.9, `Link.lua`) and runs Sync with proof on this gallery only. */}
         {p.selects.length ? (

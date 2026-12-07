@@ -4,7 +4,7 @@
  * Browser only, like `lib/leads/lead-desk.ts`.
  */
 import { adminCall } from "@/lib/admin/admin-call";
-import { isTestEmail, stage, type CardCrop, type Proof, type ProofFrame } from "@/lib/proofs/proof-model";
+import { clientOrder, isTestEmail, shotOrder, stage, type CardCrop, type Proof, type ProofFrame } from "@/lib/proofs/proof-model";
 import { CARD } from "@/lib/proofs/watermark";
 
 /** A gallery as `/api/proof/list` answers it, with its client link. No password hash ever reaches the desk: only whether there is one. */
@@ -78,4 +78,17 @@ export function feed(rows: Pick<Proof, "token" | "name" | "viewers" | "finals">[
     }
   }
   return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, n);
+}
+
+/**
+ * The picks contact sheet (`/admin/proofs/picks`): the selected frames in shot order, each with the number the client
+ * saw (the gallery's order, as the receipt numbers them) and its Lightroom file name. Selects whose frame is gone are left out.
+ */
+export function picksSheet(p: Pick<Proof, "frames" | "order" | "selects">) {
+  const seen = new Map(clientOrder(p.frames, p.order).map((f, i) => [f.id, i + 1]));
+  const picked = new Set(p.selects);
+  const rows = shotOrder(p.frames)
+    .filter((f) => picked.has(f.id))
+    .map((f) => ({ id: f.id, n: seen.get(f.id)!, file: f.file, w: f.w, h: f.h }));
+  return { rows, total: p.frames.length };
 }
