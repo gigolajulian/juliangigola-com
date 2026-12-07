@@ -1,12 +1,12 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { accessToken, ADMIN_EMAIL, ownWrite, verifyAccess } from "@/lib/admin/access";
+import { accessToken, isAdminEmail, ownWrite, verifyAccess } from "@/lib/admin/access";
 import { lockOp } from "@/lib/booking/engine";
 import { bodyOf, json } from "@/lib/http";
 import { readDraft } from "@/lib/leads/mail/drafts";
 
 /* ── POST /api/leads/send: Julian's Send, one email per draft ─────
  * `{ id, messageId }`: the Gmail draft and the message the desk showed him.
- * Only a Cloudflare Access sign-in as hello@ may send, and a cookie-only
+ * Only Julian's Cloudflare Access sign-in (hello@ or ADMIN_EMAILS) may send, and a cookie-only
  * request only from this site's own page (`ownWrite`), so a cross-site form
  * cannot ride his cookie. QA's service token is refused here too, so "Claude
  * sessions make drafts, only his tap sends" holds in the server, not by habit. The send itself runs inside the booking lock
@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   const { env } = await getCloudflareContext({ async: true });
-  if ((await verifyAccess(accessToken(request), env)) !== ADMIN_EMAIL || !ownWrite(request))
+  if (!isAdminEmail(await verifyAccess(accessToken(request), env), env) || !ownWrite(request))
     return json({ error: "Only Julian's own sign-in can send. Open the desk at juliangigola.com/admin." }, 403);
   const b = await bodyOf(request);
   const id = typeof b?.id === "string" && b.id.length <= 64 ? b.id : "";

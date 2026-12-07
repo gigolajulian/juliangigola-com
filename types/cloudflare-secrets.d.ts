@@ -117,6 +117,11 @@ interface CloudflareEnv {
   ACCESS_SERVICE_ID?: string;
   /** The Client ID of Claude's drafts-only Access service token: POST /api/leads/draft and nothing else. */
   ACCESS_DRAFT_ID?: string;
+  /**
+   * Julian's other sign-in addresses, comma-separated: Access may sign him in under one of these instead of hello@
+   * (`lib/admin/access.ts`). A secret so the public repo never names them: `wrangler versions secret put ADMIN_EMAILS`.
+   */
+  ADMIN_EMAILS?: string;
 
   /**
    * The GitHub token /admin publishes with, server-side (`app/api/admin/github`): fine-grained, this repo only,

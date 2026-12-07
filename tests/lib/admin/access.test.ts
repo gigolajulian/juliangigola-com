@@ -50,6 +50,17 @@ describe("verifyAccess", () => {
     expect(await verifyAccess(await sign({ aud: "aud-preview" }), env)).toBe(ADMIN_EMAIL);
   });
 
+  it("lets in an address from ADMIN_EMAILS, any case, and no one else", async () => {
+    const more = { ...env, ADMIN_EMAILS: " other@example.com , second@example.com" };
+    expect(await verifyAccess(await sign({ email: "Other@Example.com" }), more)).toBe("Other@Example.com");
+    expect(await verifyAccess(await sign({ email: "second@example.com" }), more)).toBe("second@example.com");
+    expect(await verifyAccess(await sign({ email: "HELLO@juliangigola.com" }), more)).toBe("HELLO@juliangigola.com");
+    expect(await verifyAccess(await sign({ email: "stranger@example.com" }), more)).toBeNull();
+    // Unset or empty entries let in nobody extra.
+    expect(await verifyAccess(await sign({ email: "other@example.com" }), env)).toBeNull();
+    expect(await verifyAccess(await sign({ email: "" }), { ...env, ADMIN_EMAILS: " , " })).toBeNull();
+  });
+
   it("refuses a missing token, or any token when Access is not set up", async () => {
     expect(await verifyAccess(undefined, env)).toBeNull();
     expect(await verifyAccess(await sign({}), {})).toBeNull();

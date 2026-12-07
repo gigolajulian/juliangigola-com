@@ -9,7 +9,8 @@
  * Checked: RS256 only, signed by a key from the team's certs endpoint, `iss`
  * the team domain, `aud` one of ACCESS_AUD (comma-separated: the site and the
  * workers.dev previews are separate Access apps with their own tags), not
- * expired, and the email is hello@. ACCESS_TEAM or ACCESS_AUD unset: nothing
+ * expired, and the email is hello@ or one listed in ADMIN_EMAILS (Access can
+ * sign Julian in under another address of his). ACCESS_TEAM or ACCESS_AUD unset: nothing
  * passes this way. QA's automated browser signs in with an Access service
  * token instead (`common_name` = ACCESS_SERVICE_ID), on workers.dev only and
  * for reads only, so that token never opens the live site or writes anything. Claude sessions draft lead emails with a second service
@@ -19,7 +20,13 @@
  * ─────────────────────────────────────────────────────────────── */
 import { outbound } from "@/lib/net";
 
-export type AccessEnv = { ACCESS_TEAM?: string; ACCESS_AUD?: string; ACCESS_SERVICE_ID?: string; ACCESS_DRAFT_ID?: string };
+export type AccessEnv = {
+  ACCESS_TEAM?: string;
+  ACCESS_AUD?: string;
+  ACCESS_SERVICE_ID?: string;
+  ACCESS_DRAFT_ID?: string;
+  ADMIN_EMAILS?: string;
+};
 
 /** What `verifyAccess` returns for QA's service token, in place of an email. */
 export const SERVICE = "service";
@@ -28,8 +35,13 @@ export const DRAFTER = "drafter";
 /** The one request the drafts token may make. */
 export const DRAFT_PATH = "/api/leads/draft";
 
-/** The one address Access lets into /admin. */
+/** The address Access lets into /admin, besides any in the ADMIN_EMAILS secret. */
 export const ADMIN_EMAIL = "hello@juliangigola.com";
+
+/** Whether `email` is Julian's: hello@, or one of ADMIN_EMAILS (comma-separated, a secret so the repo never names it). Case ignored. */
+export const isAdminEmail = (email: unknown, env: Pick<AccessEnv, "ADMIN_EMAILS">) =>
+  typeof email === "string" &&
+  [ADMIN_EMAIL, ...(env.ADMIN_EMAILS ?? "").split(",")].some((a) => !!a.trim() && a.trim().toLowerCase() === email.toLowerCase());
 
 /** `https://<team>.cloudflareaccess.com`, from either `<team>` or the full origin. */
 export const teamOrigin = (team: string) =>
@@ -96,7 +108,7 @@ export async function verifyAccess(token: string | undefined, env: AccessEnv, no
     if (typeof claims.nbf === "number" && claims.nbf * 1000 > now + 60_000) return null;
     if (env.ACCESS_SERVICE_ID && claims.common_name === env.ACCESS_SERVICE_ID && !claims.email) return SERVICE;
     if (env.ACCESS_DRAFT_ID && claims.common_name === env.ACCESS_DRAFT_ID && !claims.email) return DRAFTER;
-    return typeof claims.email === "string" && claims.email.toLowerCase() === ADMIN_EMAIL ? claims.email : null;
+    return isAdminEmail(claims.email, env) ? (claims.email as string) : null;
   } catch {
     return null;
   }
