@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { proofApi, cardCrop, pastCloseDate, cropAt, proofStatus, type ProofRow } from "@/lib/proofs/proof-desk";
+import { proofApi, cardCrop, pastCloseDate, cropAt, picksSheet, proofStatus, type ProofRow } from "@/lib/proofs/proof-desk";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -54,4 +54,23 @@ describe("share-card crop", () => {
     expect(cropAt(f, cardCrop(f, 0.5)!)).toBeCloseTo(0.5, 2);
   });
   it("has no crop without a size", () => expect(cardCrop({ id: "f3", w: 0, h: 0 }, 0.5)).toBeNull());
+});
+
+describe("picksSheet", () => {
+  const f = (id: string, t: number) => ({ id, file: `DSC${id}.jpg`, w: 2, h: 3, t });
+  it("lists picks in shot order, numbered as the client saw them", () => {
+    const p = proof({
+      frames: [f("c", 3), f("a", 1), f("b", 2), f("d", 4)],
+      order: ["d", "a"],
+      selects: ["c", "a", "gone"],
+    });
+    // Client order d a b c: a is 2, c is 4. Shot order puts a first; the vanished select is dropped.
+    expect(picksSheet(p)).toEqual({
+      rows: [
+        { id: "a", n: 2, file: "DSCa.jpg", w: 2, h: 3 },
+        { id: "c", n: 4, file: "DSCc.jpg", w: 2, h: 3 },
+      ],
+      total: 4,
+    });
+  });
 });
