@@ -94,6 +94,31 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
   const viewing = lightbox.open ? (at?.slug ?? "") : "";
   /** The release the viewer closed on: Close lands on its cell, marked. */
   const [hit, setHit] = React.useState("");
+  // Every way the viewer closes (Close, Escape, Back through its history entry) lands here, not only Close's handler.
+  const [was, setWas] = React.useState(false);
+  if (was !== lightbox.open) {
+    setWas(lightbox.open);
+    if (!lightbox.open) setHit(at?.slug ?? "");
+  }
+  const opened = React.useRef(false);
+  React.useEffect(() => {
+    if (lightbox.open) {
+      opened.current = true;
+      return;
+    }
+    if (!opened.current) return;
+    opened.current = false;
+    // Safari sends pointerenter to the sleeve under a resting pointer late after the viewer goes: no song for that.
+    shut.current = performance.now();
+    rest.current = true;
+    quiet();
+    // a reload after Close shows the grid, not the viewer again
+    const u = new URL(location.href);
+    if (u.searchParams.has("cover")) {
+      u.searchParams.delete("cover");
+      history.replaceState(history.state, "", u);
+    }
+  }, [lightbox.open]);
   React.useEffect(() => {
     if (snd && viewing && viewing !== held.current) quiet();
   }, [snd, viewing]);
@@ -168,22 +193,6 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
         frames={frames}
         name="Cover Art"
         {...lightbox}
-        onOpenChange={(o) => {
-          if (!o) {
-            // Safari sends pointerenter to the sleeve under a resting pointer late after the viewer goes: no song for that.
-            shut.current = performance.now();
-            rest.current = true;
-            quiet();
-            setHit(at?.slug ?? "");
-            // a reload after Close shows the grid, not the viewer again
-            const u = new URL(location.href);
-            if (u.searchParams.has("cover")) {
-              u.searchParams.delete("cover");
-              history.replaceState(history.state, "", u);
-            }
-          }
-          lightbox.onOpenChange(o);
-        }}
         caption={
           at ? (
             <p className="cv4v">

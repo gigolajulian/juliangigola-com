@@ -145,9 +145,18 @@ export function playSound(slug: string) {
   audio.play().then(
     () => {
       if (now !== slug) return;
-      heard = slug;
-      emit();
       fade(PEAK, IN);
+      // Safari can resolve play() and stay silent before a first click: credit only once the clip's time moves.
+      const a = audio!,
+        t0 = a.currentTime;
+      const tick = () => {
+        if (now !== slug) return a.removeEventListener("timeupdate", tick);
+        if (a.currentTime <= t0) return;
+        a.removeEventListener("timeupdate", tick);
+        heard = slug;
+        emit();
+      };
+      a.addEventListener("timeupdate", tick);
     },
     () => now === slug && ended(),
   );

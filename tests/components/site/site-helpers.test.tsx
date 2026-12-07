@@ -159,14 +159,20 @@ describe("cover-sound", () => {
 
   it("plays a release's preview and credits Apple beside it", async () => {
     const { CoverSound, playSound, stopSound, useSound } = await fresh();
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
     const now = renderHook(() => useSound());
     render(<CoverSound />);
     expect(screen.queryByRole("link")).toBeNull();
     act(() => playSound(PREVIEW[0]));
     expect(now.result.current).toBe(PREVIEW[0]);
-    // no credit until the browser lets the clip play (Safari before a first click)
-    expect(screen.queryByRole("link")).toBeNull();
+    // no credit until the clip's time moves: Safari can resolve play() and stay silent before a first click
     await act(async () => {});
+    expect(screen.queryByRole("link")).toBeNull();
+    const el = play.mock.contexts[0] as HTMLMediaElement;
+    act(() => {
+      Object.defineProperty(el, "currentTime", { configurable: true, get: () => 0.3 });
+      el.dispatchEvent(new Event("timeupdate"));
+    });
     expect(screen.getByRole("link", { name: "Listen on Apple Music" }).getAttribute("href")).toBe((PREVIEW[1] as { link: string }).link);
     expect(screen.getByText("Preview provided courtesy of iTunes")).toBeTruthy();
     act(() => stopSound(undefined, true));
