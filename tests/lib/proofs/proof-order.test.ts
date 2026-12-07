@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanOrder, clientOrder, orderLock, publicView, shotOrder, type Proof } from "@/lib/proofs/proof-model";
+import { cleanOrder, clientOrder, orderLock, placedOutOfTime, placeFrames, publicView, shotOrder, type Proof } from "@/lib/proofs/proof-model";
 
 const fr = (id: string, t?: number) => ({ id, file: `${id}.jpg`, w: 1, h: 1, ...(t ? { t } : {}) });
 const ids = (f: { id: string }[]) => f.map((x) => x.id);
@@ -50,5 +50,38 @@ describe("publicView", () => {
     expect(ids(publicView(p).frames)).toEqual(["b", "a"]);
     expect(publicView(p).ordered).toBe(true);
     expect(publicView({ ...p, order: undefined }).ordered).toBe(false);
+  });
+});
+
+describe("Lightroom Custom Order (pos)", () => {
+  const at = (id: string, t?: number, pos?: number) => ({ ...fr(id, t), ...(pos ? { pos } : {}) });
+  it("sorts by place, then frames with none by capture time", () => {
+    const frames = [at("a", 10, 3), at("b", 20), at("c", 30, 1), at("d", 5), at("e", 40, 2)];
+    expect(ids(shotOrder(frames))).toEqual(["c", "e", "a", "d", "b"]);
+  });
+  it("falls back to capture time, then upload order, with no place at all", () => {
+    expect(ids(shotOrder([at("b", 20), at("a", 10)]))).toEqual(["a", "b"]);
+    expect(ids(shotOrder([at("b"), at("a", 10)]))).toEqual(["b", "a"]);
+  });
+  it("Julian's desk order still wins; frames he left out follow in Lightroom order", () => {
+    const frames = [at("a", 10, 2), at("b", 20, 1), at("c", 30, 3)];
+    expect(ids(clientOrder(frames))).toEqual(["b", "a", "c"]);
+    expect(ids(clientOrder(frames, ["c"]))).toEqual(["c", "b", "a"]);
+  });
+  it("a republish places every listed frame again and clears the rest", () => {
+    const frames = [at("a", 10, 1), at("b", 20, 2), at("c", 30)];
+    const placed = placeFrames(frames, ["c", "a", "x", "c"])!;
+    expect(placed.map((f) => [f.id, f.pos])).toEqual([["a", 2], ["b", undefined], ["c", 1]]);
+    expect(ids(shotOrder(placed))).toEqual(["c", "a", "b"]);
+    expect(placeFrames(frames, "c,a")).toBeUndefined();
+    expect(placeFrames(frames, [1, 2])).toBeUndefined();
+  });
+  it("the gallery drops look breaks only when the Lightroom order is not capture order", () => {
+    expect(placedOutOfTime([at("a", 10, 1), at("b", 20, 2)])).toBe(false);
+    expect(placedOutOfTime([at("a", 10, 2), at("b", 20, 1)])).toBe(true);
+    expect(placedOutOfTime([at("a", 10), at("b", 20)])).toBe(false);
+    const p = { frames: [at("a", 10, 2), at("b", 20, 1)], selects: [], included: 10, price: 15 } as unknown as Proof;
+    expect(publicView(p).ordered).toBe(true);
+    expect(publicView(p).frames.map((f) => f.id)).toEqual(["b", "a"]);
   });
 });

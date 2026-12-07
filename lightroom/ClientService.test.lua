@@ -3,16 +3,16 @@
 -- site, deleting a delivery only drops its finals, and a type Lightroom will not give deletes nothing.
 package.path = "lightroom/juliangigola.lrplugin/?.lua;" .. package.path
 local stub = setmetatable({}, { __index = function() return function() end end })
+stub.pcall = pcall -- LrTasks.pcall
 import = function() return stub end
 _PLUGIN = { id = "com.juliangigola.export" }
 
-local calls = {}
-package.loaded.LrTasks = nil
+local calls, last = {}, nil
 package.loaded.Image = {}
 package.loaded.Site = {
   SITE = "https://juliangigola.com", API = "https://juliangigola.com/api/proof",
   enc = function(s) return tostring(s) end,
-  send = function(method, query) calls[#calls + 1] = method .. " " .. (query or "") end,
+  send = function(method, query, fields) calls[#calls + 1] = method .. " " .. (query or ""); last = fields end,
   isProofs = function() return true end,
   kindOf = function(pc) return pc.kind end,
 }
@@ -41,5 +41,26 @@ local set = collection("proof")
 set.type = function() return "LrPublishedCollectionSet" end
 P.deletePublishedCollection({}, { remoteId = "g1", publishedCollection = set })
 assert(#calls == 0, "a set: nothing deleted")
+
+-- Custom Order: after a publish the gallery's order goes to the site in one PATCH; a delivery sends nothing.
+local function service(...)
+  local cols = { ... }
+  return { getChildCollections = function() return cols end, getChildCollectionSets = function() return {} end }
+end
+local function named(kind, name, remote)
+  local c = collection(kind)
+  c.getName = function() return name end
+  c.getRemoteId = function() return remote end
+  return c
+end
+calls = {}
+P.imposeSortOrderOnPublishedCollection({}, { remoteId = "g1", publishedCollectionInfo = { name = "Yves" },
+  publishService = service(named("delivery", "Yves delivery", "g1"), named("proof", "Yves", "g1")) }, { "3", 1, "2" })
+assert(#calls == 1 and calls[1] == "PATCH " and last.token == "g1", "one PATCH for the proof gallery")
+assert(table.concat(last.positions, ",") == "3,1,2" and type(last.positions[2]) == "string", "ids in Lightroom's order, as strings")
+calls = {}
+P.imposeSortOrderOnPublishedCollection({}, { remoteId = "g1", publishedCollectionInfo = { name = "Yves delivery" },
+  publishService = service(named("delivery", "Yves delivery", "g1"), named("proof", "Yves", "g1")) }, { "3" })
+assert(#calls == 0, "a delivery keeps shot order")
 
 print("ClientService: all cases pass")

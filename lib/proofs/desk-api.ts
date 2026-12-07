@@ -35,6 +35,7 @@ import {
   isModel,
   isToken,
   orderLock,
+  placeFrames,
   proofKey,
   publicId,
   remindState,
@@ -370,8 +371,10 @@ export async function saveSettings(g: Gated, b: Record<string, unknown>) {
   const set = cleanSettings(b);
   // The client's order: the desk sends every frame id, or null for shot order.
   const order = "order" in b ? cleanOrder(b.order, p.frames) : undefined;
-  if ("order" in b) {
-    if (order === undefined) return json({ error: "Bad order." }, 400);
+  // Lightroom's Custom Order after each publish: published photo ids in order, kept as each frame's place.
+  const placed = "positions" in b ? placeFrames(p.frames, b.positions) : undefined;
+  if ("order" in b || "positions" in b) {
+    if (("order" in b && order === undefined) || ("positions" in b && !placed)) return json({ error: "Bad order." }, 400);
     const lock = orderLock(p);
     if (lock) return json({ error: lock }, 409);
   }
@@ -379,7 +382,7 @@ export async function saveSettings(g: Gated, b: Record<string, unknown>) {
   if (typeof b.password === "string" && b.password && (b.password.length < 4 || b.password.length > 200))
     return json({ error: "A password is 4 to 200 characters." }, 400);
   const pass = typeof b.password === "string" ? { pass: b.password ? await hashPass(b.password) : undefined } : {};
-  const next: Proof = { ...p, ...set, ...pass, ...("order" in b ? { order: order ?? undefined } : {}) };
+  const next: Proof = { ...p, ...set, ...pass, ...("order" in b ? { order: order ?? undefined } : {}), ...(placed ? { frames: placed } : {}) };
   // A new preview pick redraws the card of the frame it leaves and the one it lands on.
   if ("card" in set)
     await g.r2.delete(
@@ -446,8 +449,10 @@ export async function putFrame(g: Gated, request: Request) {
   await g.r2.put(frameKey(token, id), bytes, { httpMetadata: { contentType: "image/jpeg" } });
   // A replaced frame is watermarked again, and its card redrawn, on the next fetch.
   await g.r2.delete(frameKeys(token, id).slice(1));
-  const frame = { id, file, w, h, ...(t > 0 && t < 4e9 ? { t } : {}) };
   const i = p.frames.findIndex((f) => f.id === id);
+  // A replaced frame keeps its place in Lightroom's order; a new one gets its place after the publish.
+  const pos = i < 0 ? undefined : p.frames[i].pos;
+  const frame = { id, file, w, h, ...(t > 0 && t < 4e9 ? { t } : {}), ...(pos ? { pos } : {}) };
   const frames = i < 0 ? [...p.frames, frame] : p.frames.map((f, j) => (j === i ? frame : f));
   await writeProof(g.kv, g.s, { ...p, frames });
   return json({ ok: true, frames: frames.length, url: proofUrl(publicId(p)) });

@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.527
+
+Proof galleries keep the Custom Order from Lightroom.
+
 ## v3.0.526
 
 One Client Galleries service in Lightroom: pick Proof gallery or Delivery per collection.
