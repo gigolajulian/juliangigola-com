@@ -38,6 +38,8 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
   const held = React.useRef("");
   /** When the viewer last closed: the pointer is still on the sleeve it opened from, and that is not a held hover. */
   const shut = React.useRef(0);
+  /** Until the pointer leaves a sleeve after the viewer closed, entering one is not a hover. */
+  const rest = React.useRef(false);
   React.useEffect(() => {
     const ac = new AbortController();
     const fine = matchMedia("(hover:hover) and (pointer:fine)"),
@@ -51,7 +53,7 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
       it.addEventListener(
         "pointerenter",
         (e) => {
-          if (e.pointerType === "touch" || !ok() || performance.now() - shut.current < 1200) return;
+          if (e.pointerType === "touch" || !ok() || rest.current || performance.now() - shut.current < 1200) return;
           wait = window.setTimeout(() => {
             // Browsers block sound before a first click or key: do not even ask for the file until then.
             if (ac.signal.aborted || navigator.userActivation?.hasBeenActive === false) return;
@@ -63,6 +65,7 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
       it.addEventListener(
         "pointerleave",
         () => {
+          rest.current = false;
           clearTimeout(wait);
           if (held.current !== slug) stopSound(slug);
         },
@@ -84,7 +87,6 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
   const quiet = () => {
     if (!held.current) return;
     held.current = "";
-    shut.current = performance.now();
     stopSound();
   };
   const shown = frames[lightbox.index]?.src;
@@ -168,6 +170,9 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
         {...lightbox}
         onOpenChange={(o) => {
           if (!o) {
+            // Safari sends pointerenter to the sleeve under a resting pointer late after the viewer goes: no song for that.
+            shut.current = performance.now();
+            rest.current = true;
             quiet();
             setHit(at?.slug ?? "");
             // a reload after Close shows the grid, not the viewer again

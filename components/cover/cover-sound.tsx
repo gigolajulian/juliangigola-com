@@ -21,6 +21,8 @@ const KEY = "jg-cover-snd",
 
 let audio: HTMLAudioElement | null = null,
   now = "",
+  /** The slug whose sound has actually started: the credit shows only then, not for a play the browser blocked. */
+  heard = "",
   raf = 0,
   level = 0,
   watching = false;
@@ -31,7 +33,7 @@ const emit = () => subs.forEach((f) => f());
 const sub = (f: () => void) => (subs.add(f), () => void subs.delete(f));
 const muted = () => sessionGet(KEY) === "0";
 const ended = () => {
-  now = "";
+  now = heard = "";
   emit();
 };
 
@@ -129,6 +131,7 @@ export function playSound(slug: string) {
   if (sc) {
     out = "sc";
     level = 0;
+    heard = slug;
     return scPlay(sc);
   }
   out = "audio";
@@ -140,7 +143,12 @@ export function playSound(slug: string) {
   volume(0);
   // Blocked before a first click or key, or the file is gone: silence, nothing thrown or logged.
   audio.play().then(
-    () => now === slug && fade(PEAK, IN),
+    () => {
+      if (now !== slug) return;
+      heard = slug;
+      emit();
+      fade(PEAK, IN);
+    },
     () => now === slug && ended(),
   );
 }
@@ -161,7 +169,14 @@ export const useSound = () =>
 export function CoverSound({ className, slug, onPlay }: { className?: string; slug?: string; onPlay?: () => void }) {
   const off = React.useSyncExternalStore(sub, muted, () => false);
   const playing = useSound();
-  const clip = clips[playing];
+  const clip =
+    clips[
+      React.useSyncExternalStore(
+        sub,
+        () => heard,
+        () => "",
+      )
+    ];
   const own = slug ? clips[slug] : undefined;
   const can = !!(own?.preview || own?.clip || own?.soundcloud);
   /* No ground under the line: each part is white or black from what shows under it, by the
