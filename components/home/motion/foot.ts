@@ -265,11 +265,12 @@ function moveSpot(f: Foot, r: DOMRect, c: Ctx, busy: boolean, lx: number, ly: nu
   if (f.spotAlpha > 0.01) draw(f, r, u);
 }
 
+/** True while the footer is on screen: the phrase drifts with the page at rest. */
 function tick(f: Foot, c: Ctx) {
   // the section's cached box first: a layout read here, on every frame of the whole page, cost phones about 4ms a frame
-  if (c.top > c.vh || c.top + c.h < 0) return;
+  if (c.top > c.vh || c.top + c.h < 0) return false;
   const r = f.stage.getBoundingClientRect();
-  if (r.bottom < 0 || r.top > c.vh || !r.width) return;
+  if (r.bottom < 0 || r.top > c.vh || !r.width) return false;
   const sec = c.dt / MS,
     busy = f.mt?.dataset.cards === "open";
   if (f.dirty) {
@@ -278,17 +279,18 @@ function tick(f: Foot, c: Ctx) {
   }
   drift(f, c, busy);
 
-  if (!c.held) return;
+  if (!c.held) return true;
 
   // the still's reveal
   f.reveal += (smooth(progressBetween(clamp((c.vh - r.top) / r.height), 0.25, 1)) - f.reveal) * Math.min(1, sec * 5);
   f.wall.style.opacity = f.reveal.toFixed(3);
 
-  if (!c.fine) return;
+  if (!c.fine) return true;
   const lx = f.px - r.left,
     ly = f.py - r.top;
   moveDot(f, r, c, busy, lx, ly);
   moveSpot(f, r, c, busy, lx, ly);
+  return true;
 }
 
 function off(f: Foot, ac: AbortController) {

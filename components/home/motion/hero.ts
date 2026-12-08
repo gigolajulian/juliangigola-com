@@ -392,7 +392,7 @@ function heroFrame(st: State, p: number, el: HTMLElement, ctx: Ctx) {
     sink(st, ctx);
     toneCaptions(st);
     clearance(st, !st.out);
-    return;
+    return S !== target; // still following the scroll
   }
 
   // the columns lead upward, so nothing runs past the bottom of the wall

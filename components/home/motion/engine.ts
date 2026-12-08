@@ -7,6 +7,7 @@
 
 import { matches, media } from "@/lib/device";
 import { touchParity } from "./touch-parity";
+import { homefix } from "@/lib/flags/homefix";
 
 export type Ctx = {
   // Liveness, for listeners in a setup closure that read ctx outside frame:
@@ -39,8 +40,9 @@ export type Ctx = {
 /** Every `data-mt` section name in components/home. */
 export type HomeSection = "hero" | "covers" | "motion" | "comm" | "about" | "quote" | "foot" | "book";
 
-/** every frame while the section is within one screen of the viewport (it carries `data-mt-near` then) */
-export type Frame = (p: number, el: HTMLElement, ctx: Ctx) => void;
+/** every frame while the section is within one screen of the viewport (it carries `data-mt-near` then).
+    Returns true while it is still moving with the page at rest (an ease settling, a drift), so the loop keeps going (`?homefix`). */
+export type Frame = (p: number, el: HTMLElement, ctx: Ctx) => void | boolean;
 
 export type Driver = {
   /** the section's `data-mt` name */
@@ -70,6 +72,7 @@ export const progress = (top: number, h: number, vh: number, hold: boolean) =>
 const DESIGN_W = 1440; // the design frame `u` scales from
 const DESIGN_H = 900;
 const REBOX_MS = 1000; // while the page scrolls, the section boxes are measured again at most this often, as a net
+const IDLE_MS = 400; // `?homefix`: the loop stops this long after the last scroll, input or resize, once no frame is still moving
 
 /** The engine's state: the sections with their cached boxes and last written values, and the loop's own timers. */
 type Engine = {
@@ -91,6 +94,7 @@ type Engine = {
   boxedAt: number;
   raf: number;
   moved: number;
+  woke: number;
 };
 
 function boxAll(e: Engine) {
@@ -125,7 +129,7 @@ function setupDrivers(e: Engine, drivers: Driver[], offs: (void | (() => void))[
 }
 
 /** One section's frame: its `--p`, `--in` and `--out`, then its drivers. Off screen by more than a screen, only `data-mt-near` changes. */
-function frameSection(e: Engine, s: HTMLElement) {
+function frameSection(e: Engine, s: HTMLElement): boolean {
   const { ctx } = e;
   const b = e.boxes.get(s)!;
   const r = { top: b.top - ctx.y, bottom: b.top - ctx.y + b.h, height: b.h };
@@ -135,7 +139,7 @@ function frameSection(e: Engine, s: HTMLElement) {
     e.near.set(s, on);
     s.toggleAttribute("data-mt-near", on);
   }
-  if (!on) return;
+  if (!on) return false;
   ctx.top = r.top;
   ctx.h = r.height;
   const hold = ctx.held && !!s.dataset.hold;
@@ -154,9 +158,12 @@ function frameSection(e: Engine, s: HTMLElement) {
     e.lastOut.set(s, leave);
     s.style.setProperty("--out", leave.toFixed(3));
   }
-  for (const x of e.runs.get(s) ?? []) if (ctx.held || x.always) x.f(p, s, ctx);
+  let moving = false;
+  for (const x of e.runs.get(s) ?? []) if ((ctx.held || x.always) && x.f(p, s, ctx)) moving = true;
+  return moving;
 }
 
+/** One frame of the whole home. True while a section is still moving with the page at rest. */
 function step(e: Engine, now: number) {
   const { ctx, html } = e;
   ctx.dt = Math.min(50, now - ctx.t);
@@ -172,7 +179,9 @@ function step(e: Engine, now: number) {
     e.boxedAt = now;
     boxAll(e);
   }
-  for (const s of e.secs) frameSection(e, s);
+  let moving = false;
+  for (const s of e.secs) if (frameSection(e, s)) moving = true;
+  return moving;
 }
 
 function stopEngine(e: Engine, measure: () => void, ro: ResizeObserver, offs: (void | (() => void))[], tpOff: () => void) {
@@ -231,11 +240,27 @@ export function startEngine(root: HTMLElement, drivers: Driver[]) {
     boxedAt: 0,
     raf: 0,
     moved: -1e9,
+    woke: performance.now(),
   };
-  const ro = new ResizeObserver(() => (e.stale = true));
+  const tick = (now: number) => {
+    e.raf = requestAnimationFrame(tick);
+    /* `?homefix`: at rest with nothing still moving the loop stops (it ran every frame idle, its section writes and the
+       hero's reads included); scroll, input, a resize or a section changing size start it again. */
+    if (step(e, now) || !homefix() || now - Math.max(e.moved, e.woke) < IDLE_MS) return;
+    cancelAnimationFrame(e.raf);
+    e.raf = 0;
+  };
+  const wake = () => {
+    e.woke = performance.now();
+    e.raf ||= requestAnimationFrame(tick);
+  };
+  const ac = new AbortController();
+  for (const ev of ["scroll", "wheel", "pointermove", "pointerdown", "keydown", "touchstart", "resize"])
+    addEventListener(ev, wake, { passive: true, signal: ac.signal });
+  const ro = new ResizeObserver(() => ((e.stale = true), wake()));
   ro.observe(root);
   for (const s of secs) ro.observe(s);
-  const measure = () => measureCtx(e);
+  const measure = () => (measureCtx(e), wake());
   measure();
   // the engine's own listeners go in before the drivers', so a driver's resize handler reads a measured ctx
   addEventListener("resize", measure);
@@ -245,10 +270,7 @@ export function startEngine(root: HTMLElement, drivers: Driver[]) {
   const tpOff = touchParity();
   const offs: (void | (() => void))[] = [];
   setupDrivers(e, drivers, offs);
-  const tick = (now: number) => {
-    e.raf = requestAnimationFrame(tick);
-    step(e, now);
-  };
-  e.raf = requestAnimationFrame(tick);
+  offs.push(() => ac.abort());
+  e.raf ||= requestAnimationFrame(tick); // measure() above may have started it already: one loop, never two
   return () => stopEngine(e, measure, ro, offs, tpOff);
 }
