@@ -174,6 +174,8 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
   const [read, setRead] = React.useState(false);
   const live = React.useRef({ onWall, was, set: light, seen: false, pool: extras.slice(16) }); // the first 16 extras are on the wall (side columns); the rest come in by the idle swap
   React.useEffect(() => void Object.assign(live.current, { onWall, was }));
+  // a new list (`?homefix` drops repeats right after hydration) before any swap has run
+  React.useEffect(() => void (live.current.pool = extras.slice(16)), [extras]);
   /* ds: the wall takes the theme's set. The first read is a cut (the splash is still up). A change after that
      waits TURN_AFTER, then each card turns over to its new photo (the idle wall's own card turn), TURN_GAP apart. */
   React.useEffect(() => {
