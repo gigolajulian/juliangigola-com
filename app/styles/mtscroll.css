@@ -187,12 +187,17 @@
 [data-mtscroll] .mt-cm-ph:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 /* ── Cover art (3.7): four sleeves in a row, each with its record behind it. The record is the Cover art page's (.mt-sleeve .disc)
    in % of the sleeve. --o 0 in, 1 out; --r degrees. At rest (no motion) the record sits half out. ── */
-/* ── Statement (was About, 3.9): the sentence and the facts hold 7 columns, my portrait 5, the client marks run under both ── */
-[data-mtscroll] .mt-st{padding:calc(140 * var(--u)) calc(36 * var(--u)) 0}
-[data-mtscroll] .mt-st-in{display:grid;grid-template-columns:7fr 5fr;gap:calc(80 * var(--u))}
-[data-mtscroll] .mt-st-l{display:flex;flex-direction:column;justify-content:space-between;gap:calc(48 * var(--u))}
-[data-mtscroll] .mt-st-t{margin:0;max-width:17em;font:900 calc(64 * var(--u))/1.12 var(--display);letter-spacing:-.045em;text-wrap:balance}
-[data-mtscroll] .mt-st-b{display:grid;grid-template-columns:1fr auto;align-items:end;gap:calc(48 * var(--u))}
+/* ── Statement (was About, 3.9): my studio photo edge to edge, always night; the sentence, the facts and the button sit
+   on its darkened left, the client marks run under it on the page ground ── */
+[data-mtscroll] .mt-st{--ink:rgb(var(--on-photo));--mute:rgb(var(--on-photo) / .7);--bg:rgb(var(--scrim));--hair:rgb(var(--on-photo) / .22);position:relative;height:calc(900 * var(--u));overflow:hidden;background:rgb(var(--scrim));color:var(--ink)}
+/* the whole photo at the block's height, no zoom: I sit at the centre, its left edge fades into the ground */
+[data-mtscroll] .mt-st-ph{position:absolute;inset:0;display:block}
+[data-mtscroll] .mt-st-ph img{position:absolute;top:0;left:50%;width:auto;height:100%;max-width:none;translate:-34% 0;-webkit-mask:linear-gradient(90deg,transparent,#000 22%,#000 92%,transparent);mask:linear-gradient(90deg,transparent,#000 22%,#000 92%,transparent)}
+/* the scrim only behind the words, measured from the frame's left edge so a wide window keeps my face clear */
+[data-mtscroll] .mt-st-ph::after{content:"";position:absolute;inset:0 0 -1px;background:linear-gradient(90deg,rgb(var(--scrim) / .9) calc(var(--fx)),rgb(var(--scrim) / .72) calc(var(--fx) + 547 * var(--u)),rgb(var(--scrim) / 0) calc(var(--fx) + 835 * var(--u)))}
+[data-mtscroll] .mt-st-l{position:absolute;z-index:1;left:calc(var(--fx) + 48 * var(--u));bottom:calc(48 * var(--u))}
+[data-mtscroll] .mt-st-t{margin:0;font:900 calc(64 * var(--u))/1.12 var(--display);letter-spacing:-.045em}
+[data-mtscroll] .mt-st-b{display:flex;align-items:center;gap:calc(28 * var(--u));margin-top:calc(35 * var(--u))}
 /* Julian's own line breaks: one line each at the normal headline size */
 [data-mtscroll] .mt-st-ln{display:block;white-space:nowrap}
 /* each line brightens as it rises toward the middle; browsers without scroll timelines show it lit */
@@ -203,9 +208,7 @@
 @keyframes mt-ln-lit{from{color:color-mix(in srgb,currentColor 8%,transparent)}to{color:currentColor}}
 [data-mtscroll] .mt-st-facts{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:18px 32px;margin:0;padding-top:18px;border-top:1px solid var(--hair)}
 [data-mtscroll] .mt-st-facts dd{margin:6px 0 0}
-[data-mtscroll] .mt-st-ph{position:relative;display:block;aspect-ratio:4/5;overflow:hidden}
-[data-mtscroll] .mt-st-ph img{object-fit:cover;object-position:37% 50%}
-[data-mtscroll] .mt-st-logos{display:flex;align-items:center;justify-content:space-between;gap:calc(40 * var(--u));margin-top:calc(96 * var(--u));padding-block:calc(44 * var(--u));flex-wrap:wrap;row-gap:calc(12 * var(--u))}
+[data-mtscroll] .mt-st-logos{display:flex;align-items:center;justify-content:space-between;gap:calc(40 * var(--u));padding:calc(44 * var(--u)) calc(36 * var(--u));flex-wrap:wrap;row-gap:calc(12 * var(--u))}
 [data-mtscroll] .mt-st-logos::-webkit-scrollbar{display:none}
 [data-mtscroll] .mt-st-logos>.mute{flex:none;white-space:nowrap}
 [data-mtscroll] .mt-st-logos a{display:flex;flex:none;padding-block:13px;-webkit-user-drag:none}
@@ -370,16 +373,16 @@
   [data-mtscroll] .mt-cm-head h2{font-size:46px}
   [data-mtscroll] .mt-cm-grid{grid-template-columns:1fr 1fr;gap:28px 10px}
   [data-mtscroll] .mt-cm-grid figcaption{margin-top:10px}
-  /* Statement: one column, the portrait under the facts, the marks as a sideways row to the screen edges. */
-  [data-mtscroll] .mt-st{padding:72px 16px 0}
-  [data-mtscroll] .mt-st-in,[data-mtscroll] .mt-st-l,[data-mtscroll] .mt-st-b{display:block}
+  /* Statement: a shorter 4:5 frame on my head, shoulders and the laptop, me a little left; the sentence starts over
+     its faded foot and runs on down the dark block, clear of my face. The marks as a sideways row to the screen edge. */
+  [data-mtscroll] .mt-st{height:auto;overflow:visible;padding-bottom:40px}
+  [data-mtscroll] .mt-st-ph{position:relative;inset:auto;aspect-ratio:4/5;max-height:80svh}
+  [data-mtscroll] .mt-st-ph img{inset:0;left:0;width:100%;translate:none;object-fit:cover;object-position:38% 22%;-webkit-mask:none;mask:none}
+  [data-mtscroll] .mt-st-ph::after{background:linear-gradient(to top,rgb(var(--scrim)),rgb(var(--scrim) / .7) 22%,rgb(var(--scrim) / 0) 50%)}
+  [data-mtscroll] .mt-st-l{position:relative;left:auto;bottom:auto;margin:-120px 16px 0}
   [data-mtscroll] .mt-st-t{font-size:clamp(26px,7.7vw,44px);line-height:1.1}
-  [data-mtscroll] .mt-st-facts{margin-top:32px;grid-template-columns:1fr 1fr}
-  [data-mtscroll] .mt-st-more{display:inline-flex;margin-top:28px}
-  [data-mtscroll] .mt-st-ph{margin-top:28px;max-width:520px}
-  /* Tablets: the sentence and facts left, the portrait right, as on desktop */
-  @media (min-width:700px){[data-mtscroll] .mt-st-in{display:grid;grid-template-columns:7fr 5fr;gap:32px;align-items:end}[data-mtscroll] .mt-st-ph{margin-top:0;max-width:none}}
-  [data-mtscroll] .mt-st-logos{flex-wrap:nowrap;justify-content:flex-start;gap:28px;margin:48px -16px 0;padding:28px 0 28px 16px}
+  [data-mtscroll] .mt-st-b{flex-direction:column;align-items:flex-start;gap:16px;margin-top:20px}
+  [data-mtscroll] .mt-st-logos{flex-wrap:nowrap;justify-content:flex-start;gap:28px;padding:28px 0 28px 16px}
   [data-mtscroll] .mt-st-logos .lg-row{-webkit-mask:linear-gradient(90deg,transparent,#000 12%);mask:linear-gradient(90deg,transparent,#000 12%)}
   [data-mtscroll] .mt-st-logos .lg>a{padding-inline:28px}
 
