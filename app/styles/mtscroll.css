@@ -373,10 +373,10 @@
   [data-mtscroll] .mt-cm-head h2{font-size:46px}
   [data-mtscroll] .mt-cm-grid{grid-template-columns:1fr 1fr;gap:28px 10px}
   [data-mtscroll] .mt-cm-grid figcaption{margin-top:10px}
-  /* Statement: a shorter 4:5 frame on my head, shoulders and the laptop, me a little left; the sentence starts over
+  /* Statement: a shorter frame (4:5 on a phone, full width always: a height, not an aspect ratio, so a tablet gets no band, QA #2013) on my head, shoulders and the laptop, me a little left; the sentence starts over
      its faded foot and runs on down the dark block, clear of my face. The marks as a sideways row to the screen edge. */
   [data-mtscroll] .mt-st{height:auto;overflow:visible;padding-bottom:40px}
-  [data-mtscroll] .mt-st-ph{position:relative;inset:auto;aspect-ratio:4/5;max-height:80svh}
+  [data-mtscroll] .mt-st-ph{position:relative;inset:auto;width:100%;height:min(125vw,70svh)}
   [data-mtscroll] .mt-st-ph img{inset:0;left:0;width:100%;translate:none;object-fit:cover;object-position:38% 22%;-webkit-mask:none;mask:none}
   [data-mtscroll] .mt-st-ph::after{background:linear-gradient(to top,rgb(var(--scrim)),rgb(var(--scrim) / .7) 22%,rgb(var(--scrim) / 0) 50%)}
   [data-mtscroll] .mt-st-l{position:relative;left:auto;bottom:auto;margin:-120px 16px 0}
