@@ -20,7 +20,7 @@ type State = {
   figs: Part[];
   caps: HTMLElement[];
   letters: HTMLElement[];
-  photos: HTMLElement[];
+  wall: HTMLElement | null;
   texts: HTMLElement[];
   ctas: HTMLElement | null;
   more: HTMLElement | null;
@@ -140,8 +140,8 @@ function grid(im: HTMLImageElement) {
   return g;
 }
 /** The captions take the tone of the photo under each word. Throttled through `toned` and `tonedY`, the last pass and its scroll. */
-function toneCaptions(st: Pick<State, "letters" | "photos" | "toned" | "tonedY">) {
-  const wallEl = st.photos[0]?.closest(".mt-wall");
+function toneCaptions(st: Pick<State, "letters" | "wall" | "toned" | "tonedY">) {
+  const wallEl = st.wall;
   if (!st.letters.length || !wallEl) return;
   /* A pass cost 51 hit tests: 5 to 8ms at 1440, 52ms on a phone-speed CPU, and it ran every frame, idle included (measured on live).
      Now ten passes a second at most (the colour takes .15s to change anyway), and a word is hit tested at its two ends: the same photo under both
@@ -247,7 +247,7 @@ const move = (p: Part, y: number) => {
 const parts = (el: HTMLElement) => ({
   caps: [...el.querySelectorAll<HTMLElement>(".mt-col figcaption span")],
   letters: [...el.querySelectorAll<HTMLElement>(".mt-name .mt-cap .w")],
-  photos: [...el.querySelectorAll<HTMLElement>(".mt-wall .ph")],
+  wall: el.querySelector<HTMLElement>(".mt-wall"), // the wall itself, not a photo in it: `?homefix` swaps the side photos after hydration (QA, #2005)
   texts: [...el.querySelectorAll<HTMLElement>(".mt-name h1, .mt-name .mt-cap")],
   ctas: el.querySelector<HTMLElement>(".mt-name .mt-ctas"),
   // the tone throttle, fresh per mount
