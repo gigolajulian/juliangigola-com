@@ -8,6 +8,7 @@ import { projectHref } from "@/lib/work/project-href";
 import { EXTRAS, type HomeFrame } from "@/lib/home/data";
 import { flipMs } from "./motion/root-attrs";
 import { useDs } from "@/lib/flags/ds";
+import { useHomefix } from "@/lib/flags/homefix";
 import { useSiteThemeRead } from "@/lib/site-theme";
 
 /* Spec 3.2: the wall of 12 frames is the hero. Three locked columns, two
@@ -246,6 +247,17 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
 
 export function HomeHero({ frames: first, extras, dark }: { frames: HomeFrame[]; extras: HomeFrame[]; dark?: HomeFrame[] }) {
   const { root, onWall: frames, was, done, ms, twins, read } = useIdleWall(first, extras, dark);
+  const fix = useHomefix();
+  React.useEffect(() => {
+    if (!fix) return;
+    /* `?homefix`: the wall's photos load now and are decoded ahead, not when a flick brings them near (a fast first
+       flick met blank tiles). Only the set the theme shows and the columns this screen shows; the rows off the wall wait. */
+    for (const im of root.current?.querySelectorAll<HTMLImageElement>(".mt-wall figure:not(.xr) img") ?? []) {
+      if (!im.getClientRects().length || getComputedStyle(im).visibility === "hidden") continue;
+      im.loading = "eager";
+      if (im.getAttribute("src")) void im.decode().catch(() => {});
+    }
+  }, [fix, root]);
   // extras: the ranges are EXTRAS (lib/home/data.ts)
   const cols = [0, 1, 2].map((c) => ({
     c,
