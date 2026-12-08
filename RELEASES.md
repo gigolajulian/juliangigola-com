@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.532
+
+Home scroll fixes, off by default behind ?homefix=1.
+
 ## v3.0.531
 
 Next.js 16.5 and nine other package updates.

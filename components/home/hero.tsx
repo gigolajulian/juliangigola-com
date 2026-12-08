@@ -8,6 +8,7 @@ import { projectHref } from "@/lib/work/project-href";
 import { EXTRAS, type HomeFrame } from "@/lib/home/data";
 import { flipMs } from "./motion/root-attrs";
 import { useDs } from "@/lib/flags/ds";
+import { idleStep, useHomefix } from "@/lib/flags/homefix";
 import { useSiteThemeRead } from "@/lib/site-theme";
 
 /* Spec 3.2: the wall of 12 frames is the hero. Three locked columns, two
@@ -150,6 +151,7 @@ const TURN_GAP = 60; // one card after the other
 const TURN_MS = 450; // each card's turn (the idle wall's own turn is 1300ms and starts slowly: it read as 0.4s late)
 const STILL = 4000; // idle wall: still this long before the first swap
 const EVERY = 2500; // then one frame at this pace
+const IDLE_FIRST = 2000; // `?homefix`: still this long before the first swap (the pace after it is idleStep)
 
 /** A wall frame the idle swap may change: on screen (its middle 60%) and not already changing. */
 function inView(f: HTMLElement, was: Record<number, HomeFrame>) {
@@ -160,6 +162,7 @@ function inView(f: HTMLElement, was: Record<number, HomeFrame>) {
 /* Idle wall: after 4 still seconds one of the 12 locked frames on screen changes every 2.5 seconds
    for a frame that is not on the wall. Any pointer move, scroll, key or touch holds it. Off for reduced motion and during the splash. */
 function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]) {
+  const homefix = useHomefix();
   const root = React.useRef<HTMLElement>(null);
   // ds: the dark theme has its own twelve. The wall changes set in place (the scroll code holds this section).
   const ds = useDs(),
@@ -173,6 +176,8 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
   const [read, setRead] = React.useState(false);
   const live = React.useRef({ onWall, was, set: light, seen: false, pool: extras.slice(16) }); // the first 16 extras are on the wall (side columns); the rest come in by the idle swap
   React.useEffect(() => void Object.assign(live.current, { onWall, was }));
+  // a new list (`?homefix` drops repeats right after hydration) before any swap has run
+  React.useEffect(() => void (live.current.pool = extras.slice(16)), [extras]);
   /* ds: the wall takes the theme's set. The first read is a cut (the splash is still up). A change after that
      waits TURN_AFTER, then each card turns over to its new photo (the idle wall's own card turn), TURN_GAP apart. */
   React.useEffect(() => {
@@ -217,7 +222,7 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
     return () => (ts.forEach(clearTimeout), void (warm.length = 0));
   }, [frames, theme]);
   React.useEffect(() => {
-    if (matches("calm")) return;
+    if (matches("calm") || homefix) return;
     let last = performance.now(),
       swapped = 0;
     const touch = () => (last = performance.now());
@@ -239,13 +244,65 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
       setOnWall((n) => n.map((f, k) => (k === i ? next : f)));
     }, 500);
     return () => (clearInterval(id), evs.forEach((e) => removeEventListener(e, touch)));
-  }, []);
+  }, [homefix]);
+  React.useEffect(() => {
+    if (matches("calm") || !homefix) return;
+    /* `?homefix`: the still wall turns sooner and on an uneven beat, never the same card twice running and from anywhere in
+       the pool, in bursts: now and then a second card follows 300ms after the first. A pointer resting or
+       drifting no longer holds it, only scroll, wheel, key and touch. */
+    let last = performance.now(),
+      prev = -1,
+      timer = 0;
+    const pair: number[] = [];
+    const flip = (avoid: number) => {
+      const L = live.current;
+      const on = [...(root.current?.querySelectorAll<HTMLElement>("figure[data-i]") ?? [])]
+        .filter((f) => inView(f, L.was))
+        .map((f) => +f.dataset.i!)
+        .filter((i) => i !== prev && i !== avoid);
+      if (!on.length || !L.pool.length) return -1;
+      const i = on[Math.floor(Math.random() * on.length)];
+      const [next] = L.pool.splice(Math.floor(Math.random() * L.pool.length), 1),
+        old = L.onWall[i];
+      L.pool.push(old);
+      prev = i;
+      setWas((w) => ({ ...w, [i]: old }));
+      setOnWall((n) => n.map((f, k) => (k === i ? next : f)));
+      return i;
+    };
+    const plan = (ms: number) => (clearTimeout(timer), (timer = window.setTimeout(tick, ms)));
+    const tick = () => {
+      const t = performance.now();
+      if (document.documentElement.hasAttribute("data-mt-intro")) return void ((last = t), plan(250)); // the still seconds start when the splash lifts
+      if (t - last < IDLE_FIRST || document.hidden) return plan(Math.max(250, IDLE_FIRST - (t - last)));
+      const step = idleStep(Math.random);
+      const i = flip(-1);
+      if (i >= 0 && step.pair) pair.push(window.setTimeout(() => flip(i), 300));
+      plan(step.gap);
+    };
+    const touch = () => ((last = performance.now()), plan(IDLE_FIRST));
+    const evs = ["wheel", "scroll", "keydown", "touchstart"] as const;
+    evs.forEach((e) => addEventListener(e, touch, { passive: true }));
+    plan(IDLE_FIRST);
+    return () => (clearTimeout(timer), pair.forEach(clearTimeout), evs.forEach((e) => removeEventListener(e, touch)));
+  }, [homefix]);
   const done = (i: number) => setWas((w) => Object.fromEntries(Object.entries(w).filter(([k]) => +k !== i)));
   return { root, onWall, was, done, ms: quick ? TURN_MS : undefined, twins: ds && dark?.length ? dark : undefined, read };
 }
 
 export function HomeHero({ frames: first, extras, dark }: { frames: HomeFrame[]; extras: HomeFrame[]; dark?: HomeFrame[] }) {
   const { root, onWall: frames, was, done, ms, twins, read } = useIdleWall(first, extras, dark);
+  const fix = useHomefix();
+  React.useEffect(() => {
+    if (!fix) return;
+    /* `?homefix`: the wall's photos load now and are decoded ahead, not when a flick brings them near (a fast first
+       flick met blank tiles). Only the set the theme shows and the columns this screen shows; the rows off the wall wait. */
+    for (const im of root.current?.querySelectorAll<HTMLImageElement>(".mt-wall figure:not(.xr) img") ?? []) {
+      if (!im.getClientRects().length || getComputedStyle(im).visibility === "hidden") continue;
+      im.loading = "eager";
+      if (im.getAttribute("src")) void im.decode().catch(() => {});
+    }
+  }, [fix, root]);
   // extras: the ranges are EXTRAS (lib/home/data.ts)
   const cols = [0, 1, 2].map((c) => ({
     c,
