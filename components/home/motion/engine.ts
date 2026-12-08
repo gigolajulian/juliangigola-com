@@ -8,6 +8,7 @@
 import { matches, media } from "@/lib/device";
 import { touchParity } from "./touch-parity";
 import { homefix } from "@/lib/flags/homefix";
+import { onLenisScroll } from "@/components/site/smooth-scroll";
 
 export type Ctx = {
   // Liveness, for listeners in a setup closure that read ctx outside frame:
@@ -95,6 +96,9 @@ type Engine = {
   raf: number;
   moved: number;
   woke: number;
+  /** `?homefix`: Lenis's own frame already ran the home's frame since the last tick, and whether a section was still moving then */
+  lenisRan: boolean;
+  lenisMoving: boolean;
 };
 
 function boxAll(e: Engine) {
@@ -166,8 +170,9 @@ function frameSection(e: Engine, s: HTMLElement): boolean {
 /** One frame of the whole home. True while a section is still moving with the page at rest. */
 function step(e: Engine, now: number) {
   const { ctx, html } = e;
-  ctx.dt = Math.min(50, now - ctx.t);
-  ctx.t = now;
+  // a frame run from Lenis's scroll is stamped with performance.now(), a rAF one with its frame's start: never a negative step
+  ctx.dt = Math.min(50, Math.max(0, now - ctx.t));
+  ctx.t = Math.max(ctx.t, now);
   ctx.dy = scrollY - ctx.y;
   // while the page moves, things passing under a resting pointer must not light up as hovered
   if (ctx.dy) e.moved = now;
@@ -241,12 +246,17 @@ export function startEngine(root: HTMLElement, drivers: Driver[]) {
     raf: 0,
     moved: -1e9,
     woke: performance.now(),
+    lenisRan: false,
+    lenisMoving: false,
   };
   const tick = (now: number) => {
     e.raf = requestAnimationFrame(tick);
+    // `?homefix`: Lenis already ran the step with this frame's scroll (below): one step a frame, never two
+    const moving = homefix() && e.lenisRan ? e.lenisMoving : step(e, now);
+    e.lenisRan = false;
     /* `?homefix`: at rest with nothing still moving the loop stops (it ran every frame idle, its section writes and the
        hero's reads included); scroll, input, a resize or a section changing size start it again. */
-    if (step(e, now) || !homefix() || now - Math.max(e.moved, e.woke) < IDLE_MS) return;
+    if (moving || !homefix() || now - Math.max(e.moved, e.woke) < IDLE_MS) return;
     cancelAnimationFrame(e.raf);
     e.raf = 0;
   };
@@ -254,6 +264,14 @@ export function startEngine(root: HTMLElement, drivers: Driver[]) {
     e.woke = performance.now();
     e.raf ||= requestAnimationFrame(tick);
   };
+  /* `?homefix`: the home's frame runs inside Lenis's, right after it moves the page. Run from the engine's own rAF it could
+     come first in the frame and write `--p` from the scroll before (it matched the previous frame's 97% of the time). */
+  const offLenis = onLenisScroll(() => {
+    if (!homefix() || scrollY === e.ctx.y) return;
+    e.lenisMoving = step(e, performance.now());
+    e.lenisRan = true;
+    e.raf ||= requestAnimationFrame(tick);
+  });
   const ac = new AbortController();
   for (const ev of ["scroll", "wheel", "pointermove", "pointerdown", "keydown", "touchstart", "resize"])
     addEventListener(ev, wake, { passive: true, signal: ac.signal });
@@ -270,7 +288,7 @@ export function startEngine(root: HTMLElement, drivers: Driver[]) {
   const tpOff = touchParity();
   const offs: (void | (() => void))[] = [];
   setupDrivers(e, drivers, offs);
-  offs.push(() => ac.abort());
+  offs.push(() => ac.abort(), offLenis);
   e.raf ||= requestAnimationFrame(tick); // measure() above may have started it already: one loop, never two
   return () => stopEngine(e, measure, ro, offs, tpOff);
 }

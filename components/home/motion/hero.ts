@@ -24,6 +24,8 @@ type State = {
   texts: HTMLElement[];
   ctas: HTMLElement | null;
   more: HTMLElement | null;
+  /** `?homefix`: See the work's top in page px, measured on the engine's rebox, so sink() reads no layout a frame */
+  moreY: number;
   name: HTMLElement | null;
   scroll: number;
   mode: "" | "d" | "p" | "t";
@@ -60,7 +62,7 @@ function park(ctas: HTMLElement | null, on: boolean, why: "out" | "past" = "out"
 /* The name's way out, the same on every layout: the whole block fades as one piece, no lift, and is gone as See the work's top edge enters the window.
    It takes the last three quarters of the scroll up to that point,
    a soft start and then an even pace (t*t*(2-t)), not the s-curve whose middle ran at 1.5 times the scroll. */
-function sink(st: State, ctx: { vh: number; vw: number; top: number }) {
+function sink(st: State, ctx: { vh: number; vw: number; top: number; y: number; fresh: boolean }) {
   // a phone's masthead scrolls away in the flow (mtscroll.css): no fade, it is out once the name has passed under the bar
   if (ctx.vw < 600 && st.name) {
     const bar = document.querySelector(".site-hdr")?.getBoundingClientRect().bottom ?? 56;
@@ -72,7 +74,9 @@ function sink(st: State, ctx: { vh: number; vw: number; top: number }) {
     document.documentElement.toggleAttribute("data-mt-nameout", out);
     return;
   }
-  const gap = st.more ? st.more.getBoundingClientRect().top - ctx.vh : 0;
+  // `?homefix`: the button sits still in the page (held, it is pinned to the hero's foot), so its box is kept between reboxes
+  if (st.more && homefix() && (ctx.fresh || Number.isNaN(st.moreY))) st.moreY = st.more.getBoundingClientRect().top + ctx.y;
+  const gap = st.more ? (homefix() ? st.moreY - ctx.y : st.more.getBoundingClientRect().top) - ctx.vh : 0;
   const t = clamp(1 - gap / Math.max(1, 0.75 * (gap - ctx.top)));
   const e = Math.round(t * t * (2 - t) * 1000) / 1000;
   if (!st.name || e === st.exit) return;
@@ -280,6 +284,7 @@ export const heroDrivers: Driver[] = [
         ),
         ...parts(el),
         more: el.querySelector<HTMLElement>(".mt-more .btn"),
+        moreY: NaN,
         name: el.querySelector<HTMLElement>("[data-mt-name]"),
         scroll: -1,
         mode: "",
