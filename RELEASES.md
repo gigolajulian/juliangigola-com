@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.531
+
+Next.js 16.5 and nine other package updates.
+
 ## v3.0.530
 
 The proof gallery opens all at once, with no stagger.
