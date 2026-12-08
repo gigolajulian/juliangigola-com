@@ -8,7 +8,7 @@ import { projectHref } from "@/lib/work/project-href";
 import { EXTRAS, type HomeFrame } from "@/lib/home/data";
 import { flipMs } from "./motion/root-attrs";
 import { useDs } from "@/lib/flags/ds";
-import { idleStep, idleWall, useHomefix } from "@/lib/flags/homefix";
+import { idleStep, useHomefix } from "@/lib/flags/homefix";
 import { useSiteThemeRead } from "@/lib/site-theme";
 
 /* Spec 3.2: the wall of 12 frames is the hero. Three locked columns, two
@@ -248,9 +248,8 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
   React.useEffect(() => {
     if (matches("calm") || !homefix) return;
     /* `?homefix`: the still wall turns sooner and on an uneven beat, never the same card twice running and from anywhere in
-       the pool. A (steady): one card at a time. B (bursts): now and then a second card follows. A pointer resting or
+       the pool, in bursts: now and then a second card follows 300ms after the first. A pointer resting or
        drifting no longer holds it, only scroll, wheel, key and touch. */
-    const mode = idleWall();
     let last = performance.now(),
       prev = -1,
       timer = 0;
@@ -276,7 +275,7 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
       const t = performance.now();
       if (document.documentElement.hasAttribute("data-mt-intro")) return void ((last = t), plan(250)); // the still seconds start when the splash lifts
       if (t - last < IDLE_FIRST || document.hidden) return plan(Math.max(250, IDLE_FIRST - (t - last)));
-      const step = idleStep(mode, Math.random);
+      const step = idleStep(Math.random);
       const i = flip(-1);
       if (i >= 0 && step.pair) pair.push(window.setTimeout(() => flip(i), 300));
       plan(step.gap);

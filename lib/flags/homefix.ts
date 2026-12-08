@@ -11,19 +11,8 @@ export const homefix = () => typeof document !== "undefined" && "homefix" in doc
 /** The flag for rendering: false on the server and the first paint, so the markup matches with the flag off. */
 export const useHomefix = () => React.useSyncExternalStore(noSubscribe, homefix, () => false);
 
-/** `?homefix`: the idle wall's pace, `?idlewall=a` (steady, the default) or `?idlewall=b` (bursts), kept for the tab. */
-export function idleWall(): "a" | "b" {
-  try {
-    const v = new URLSearchParams(location.search).get("idlewall");
-    if (v === "a" || v === "b") sessionStorage.setItem("jg-idlewall", v);
-    return sessionStorage.getItem("jg-idlewall") === "b" ? "b" : "a";
-  } catch {
-    return "a";
-  }
-}
-
-/** The idle wall's next step for a pace: the wait before the following flip, and whether this flip turns a second tile 300ms later.
-    `r` is Math.random, passed in for the tests. */
-export function idleStep(mode: "a" | "b", r: () => number) {
-  return mode === "a" ? { gap: 1600 + r() * 1000, pair: false } : { gap: 1200 + r() * 2200, pair: r() < 0.25 };
+/** `?homefix`: the idle wall's next step, in bursts: the wait before the following flip (1.2 to 3.4s), and whether this flip
+    turns a second card 300ms later (about one in four). `r` is Math.random, passed in for the tests. */
+export function idleStep(r: () => number) {
+  return { gap: 1200 + r() * 2200, pair: r() < 0.25 };
 }
