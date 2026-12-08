@@ -1,4 +1,5 @@
-import { foreign } from "@/components/site/nav-ink";
+import { bake, foreign } from "@/components/site/nav-ink";
+import { homefix } from "@/lib/flags/homefix";
 import { clamp, type Ctx, type Driver } from "./engine";
 
 /* Hero wall travel (spec 3.2). Held (D): the wall travels up through the hold,
@@ -93,6 +94,8 @@ const PAD = 0;
 const GW = 12,
   GH = 16,
   LIGHT = 120; // LIGHT: a cell this bright (0 to 255) takes black text
+/** `?homefix`: photos being shrunk; a letter over one keeps the tone it has until the grid lands. */
+const BAKING = new WeakSet<HTMLImageElement>();
 const LUM = new WeakMap<HTMLImageElement, { src: string; g: Uint8ClampedArray | null }>();
 function grid(im: HTMLImageElement) {
   if (!im.complete || !im.naturalWidth) return null;
@@ -101,6 +104,19 @@ function grid(im: HTMLImageElement) {
   if (had && had.src === src) return had.g;
   // another host with no CORS mode (a preview reads live's resizer): unreadable, and WebKit logs the try even when caught
   if (foreign(src, im)) return (LUM.set(im, { src, g: null }), null);
+  // `?homefix`: shrunk off the main thread (nav-ink bake), the word keeps its colour for the frame or two that takes
+  if (homefix()) {
+    LUM.set(im, { src, g: null });
+    BAKING.add(im);
+    bake(im, GW, GH).then((d) => {
+      BAKING.delete(im);
+      if (!d || LUM.get(im)?.src !== src) return;
+      const g = new Uint8ClampedArray(GW * GH);
+      for (let i = 0; i < g.length; i++) g[i] = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
+      LUM.set(im, { src, g });
+    });
+    return null;
+  }
   let g: Uint8ClampedArray | null = null;
   try {
     const c = document.createElement("canvas");
@@ -169,7 +185,7 @@ function toneCaptions(st: Pick<State, "letters" | "photos" | "toned" | "tonedY">
     let t = "p"; // bare page
     if (im) {
       const g = grid(im);
-      if (!g) t = "";
+      if (!g) t = BAKING.has(im) ? (w.dataset.tone ?? "") : "";
       else {
         // object-fit: cover, centred: where the letter falls in the whole picture
         const b = im.getBoundingClientRect();

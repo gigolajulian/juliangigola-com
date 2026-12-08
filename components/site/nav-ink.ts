@@ -1,6 +1,7 @@
 "use client";
 
 import { dsOn } from "@/lib/flags/ds";
+import { homefix } from "@/lib/flags/homefix";
 import * as React from "react";
 import { plainSrc } from "@/image-loader";
 
@@ -94,6 +95,29 @@ function read(src: CanvasImageSource): Uint8ClampedArray | null {
     return null;
   }
 }
+/** `?homefix`: a photo or film frame shrunk to w by h off the main thread, then read. Drawn whole on the page's thread, a
+    1000 to 1600px photo cost 110 to 157ms a read at 2x CPU (its decode lands on the readback); the small bitmap reads in
+    well under a millisecond. Resolves null when its pixels cannot be read. */
+export async function bake(src: HTMLImageElement | HTMLVideoElement, w: number, h: number) {
+  try {
+    /* A photo goes in as its file (from the HTTP cache): a blob is decoded off the main thread, where Chromium decodes
+       an <img> handed to createImageBitmap on the page's thread (measured: up to 254ms a call). A film hands over its frame. */
+    const from = src instanceof HTMLImageElement ? await (await fetch(src.currentSrc || src.src)).blob() : src;
+    const bm = await createImageBitmap(from, { resizeWidth: w, resizeHeight: h, resizeQuality: "high" });
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    if (x) x.imageSmoothingQuality = "high";
+    x?.drawImage(bm, 0, 0, w, h); // sized again, in case a browser ignored the resize
+    bm.close();
+    return x ? x.getImageData(0, 0, w, h).data : null;
+  } catch {
+    return null;
+  }
+}
+/** Photos and frames being shrunk by bake(), by element: their look waits for it. */
+const baking = new WeakSet<Element>();
 /* A photo from another host with no CORS mode cannot be read, and Safari logs an error for the try even when it is
    caught (QA: 10 to 12 a load on previews). So it is not tried: such a photo goes straight to its same-host copy. */
 export const foreign = (src: string, el: HTMLImageElement | HTMLVideoElement) => {
@@ -121,6 +145,19 @@ function thumb(el: HTMLImageElement | HTMLVideoElement): Thumb {
     return { data: had.data ?? (copies.get(src) || null), pending: !had.data && copies.get(src) === null };
   // not all there yet: drawn now it would read as black, and that would be kept (the load event looks again)
   if (!film && !el.complete) return { data: null, pending: true };
+  /* `?homefix`: shrunk off the main thread, kept per element (a film's for a second, it changes slowly under a word);
+     the word keeps its ink until it lands. */
+  if (homefix() && !foreign(src, el) && (film ? el.readyState >= 2 : el.naturalWidth)) {
+    if (!baking.has(el)) {
+      baking.add(el);
+      bake(el, N, N).then((d) => {
+        baking.delete(el);
+        thumbs.set(el, { at: performance.now() + (film ? 600 : 0), src, data: d });
+        poke();
+      });
+    }
+    return { data: had?.data ?? null, pending: !had };
+  }
   const data = foreign(src, el) ? null : read(el);
   thumbs.set(el, { at: now, src, data });
   if (data || film) return { data, pending: false };
@@ -829,13 +866,13 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
     const tail = () => {
       b.raf ||= requestAnimationFrame(look);
       // over the homepage hero the words sit on moving photos with no ground: every frame there, 60ms elsewhere
-      if (performance.now() < until) b.timer = window.setTimeout(tail, overHero() ? 16 : 60);
+      if (performance.now() < until) b.timer = window.setTimeout(tail, overHero() ? 16 : homefix() ? 100 : 60);
     };
     const ask = () => {
       until = performance.now() + 1100;
       clearTimeout(b.timer);
       b.timer = window.setTimeout(tail, 60);
-      if (!b.raf && performance.now() - b.last > (overHero() ? 12 : 50)) b.raf = requestAnimationFrame(look);
+      if (!b.raf && performance.now() - b.last > (overHero() ? 12 : homefix() ? 100 : 50)) b.raf = requestAnimationFrame(look);
     };
     poke = ask;
     const loaded = (e: Event) => (e.target instanceof HTMLImageElement || e.target instanceof HTMLVideoElement) && ask();
@@ -852,12 +889,11 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
        One look, not ask(): ask() pushes the 1.1s tail past the next tick, so the 60ms looks never stopped (audit 2026-12-02:
        /portfolio 68 to 84% busy at rest). Over the home hero the words sit on moving photos, so the tail stays there. */
     const once = () => {
+      // `?homefix`: same scroll as the last look and no film playing, so the same things sit under the bar
+      if (homefix() && Math.max(0, scrollY) === b.lastY && ![...document.querySelectorAll("video")].some((v) => !v.paused)) return;
       b.raf ||= requestAnimationFrame(look);
     };
-    const again = window.setInterval(
-      () => document.hidden || ((overHero() ? ask() : once()), masks.scan(), masks.kick(), copyAhead()),
-      500,
-    );
+    const again = window.setInterval(() => document.hidden || (overHero() ? ask() : once(), masks.scan(), masks.kick(), copyAhead()), 500);
     return () => {
       removeEventListener("scroll", ask);
       removeEventListener("scroll", masks.kick);
