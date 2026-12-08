@@ -189,7 +189,7 @@
    in % of the sleeve. --o 0 in, 1 out; --r degrees. At rest (no motion) the record sits half out. ── */
 /* ── Statement (was About, 3.9): my studio photo edge to edge, always night; the sentence, the facts and the button sit
    on its darkened left, the client marks run under it on the page ground ── */
-[data-mtscroll] .mt-st{--ink:rgb(var(--on-photo));--mute:rgb(var(--on-photo) / .7);--bg:rgb(var(--scrim));--hair:rgb(var(--on-photo) / .22);position:relative;height:calc(900 * var(--u));overflow:hidden;background:rgb(var(--scrim));color:var(--ink)}
+[data-mtscroll] .mt-st{--ink:rgb(var(--on-photo));--mute:oklch(.78 .005 80);--bg:rgb(var(--scrim));--accent:var(--dark-accent);--hair:rgb(var(--on-photo) / .22);position:relative;height:calc(900 * var(--u));overflow:hidden;background:rgb(var(--scrim));color:var(--ink)}
 /* the whole photo at the block's height, no zoom: I sit at the centre, its left edge fades into the ground */
 [data-mtscroll] .mt-st-ph{position:absolute;inset:0;display:block}
 [data-mtscroll] .mt-st-ph img{position:absolute;top:0;left:50%;width:auto;height:100%;max-width:none;translate:-34% 0;-webkit-mask:linear-gradient(90deg,transparent,#000 22%,#000 92%,transparent);mask:linear-gradient(90deg,transparent,#000 22%,#000 92%,transparent)}

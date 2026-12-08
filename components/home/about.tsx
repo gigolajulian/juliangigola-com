@@ -19,7 +19,7 @@ export function HomeAbout() {
             alt="Julian Gigola at the tether station on set"
             width={2048}
             height={1365}
-            sizes="(min-width:1024px) 100vw, 160vw"
+            sizes="(min-width:1024px) and (min-height:600px) 100vw, 190vw"
           />
         </Link>
         <div className="mt-st-l">
