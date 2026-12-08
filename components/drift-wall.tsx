@@ -35,6 +35,8 @@ export type DriftWallProps = {
   hold?: boolean;
   /** The tiles build up row by row instead of streaming in (the 404). */
   build?: boolean;
+  /** Every tile in view shows at once, with no stream or build (the proof gate, like the delivery's). */
+  together?: boolean;
   /** The proof gate's: the plane eases flat and face on, shifted this far right, and the columns stop. */
   flatten?: number;
   /** The tilted plane's scale and its shift from the middle in px (the proof gate's tuned wall; the site's is 1.18, 0, 0). */
@@ -95,6 +97,7 @@ export function DriftWall({
   // and stays paused until this goes false, then eases back up.
   hold = false,
   build = false,
+  together = false,
   flatten,
   scale = 1.18,
   offsetX = 0,
@@ -130,6 +133,7 @@ export function DriftWall({
   useLayoutEffect(() => {
     const box = containerRef.current;
     if (!shown || !box) return;
+    if (together) return void (box.dataset.gathered = ""); // no flight in: every tile shows where it stands (cover.css)
     return gatherWhenSeen(box, (b) => b.querySelectorAll<HTMLElement>(".drift-wall__inner"), build ? builds : streams);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the wall shows
   }, [shown]);
