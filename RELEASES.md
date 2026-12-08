@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.533
+
+The About screen on home shows the studio photo full bleed.
+
 ## v3.0.532
 
 Home scroll fixes, off by default behind ?homefix=1.
