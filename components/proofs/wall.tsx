@@ -27,8 +27,6 @@ const BAR_DONE_MS = 620; // the line runs full (350ms), turns black (200ms), the
 const ROWS = 6; // a wall column's length (DriftWall takes at most six)
 const DECODE_CAP_MS = 1500; // the longest the hand-over waits on the gallery's first screen being drawn
 const CARD_OUT_MS = 450; // `reveal`: the card gone before the gallery comes up
-const STAGGER_MS = 40; // the first screen's tiles fade in reading order, this far apart
-const STAGGER_SPAN_MS = 600; // and the whole screen's stagger no longer than this
 const GLIDE_OFF_MS = 1100; // a column's eased run off screen on Open
 
 type Frame = { src: string; w: number; h: number };
@@ -226,32 +224,24 @@ export function ProofWall({
     await Promise.race([Promise.all(imgs.map((i) => i.decode().catch(() => {}))), wait(DECODE_CAP_MS)]);
     await wait(Math.max(0, (still ? 0 : CARD_OUT_MS) - (performance.now() - t0)));
     const root = layer.current;
-    // Julian, 2026-12-07: "match the delivery gallery" and "load up more harmoniously". No rise: the first screen's tiles
-    // fade in where they stand, in reading order, each once its photo is drawn (`.proof-cell[data-ok]`, proof.css).
+    // Julian, 2026-12-07: "match the delivery gallery" and "load up more harmoniously"; 2026-12-08: "not so staggered".
+    // No rise and no stagger: the first screen's tiles fade in together where they stand (`.proof-cell[data-ok]`, proof.css).
     const cells = still ? [] : imgs.map((i) => i.closest<HTMLElement>(".proof-cell")).filter((c) => !!c);
-    const step = Math.min(STAGGER_MS, STAGGER_SPAN_MS / Math.max(1, cells.length));
-    cells.forEach((c, k) => {
+    cells.forEach((c) => {
       // Cleared at once (no fade out), so each tile starts its fade in from nothing.
       c.style.transition = "none";
       delete c.dataset.ok;
       void getComputedStyle(c).opacity;
       c.style.transition = "";
-      c.style.setProperty("--in", `${Math.round(k * step)}ms`);
     });
     flushSync(() => onAccept(name.trim().replace(/\s+/g, " "), email.trim()));
-    // Two frames: the grid is drawn shown and clear before the tiles fade.
+    // Two frames: the grid is drawn shown and clear before the tiles fade, all in one go (a photo still loading past
+    // the cap above fades in on its own load, gallery.tsx).
     requestAnimationFrame(() =>
       requestAnimationFrame(() =>
-        imgs.forEach(
-          (i) =>
-            void i
-              .decode()
-              .catch(() => {})
-              .then(() => {
-                const c = i.closest<HTMLElement>(".proof-cell");
-                if (c) c.dataset.ok = "";
-              }),
-        ),
+        cells.forEach((c) => {
+          if (c.querySelector("img")?.complete) c.dataset.ok = "";
+        }),
       ),
     );
     const anims: Animation[] = [];
@@ -317,6 +307,7 @@ export function ProofWall({
             overlayColor="var(--background)"
             density={0.5}
             hold={leaving}
+            together
             onShown={shown}
           />
         ) : null}

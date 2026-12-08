@@ -330,7 +330,7 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
     () => true,
     () => false,
   );
-  // A photo drawn before hydration shows at once. Stable, so a re-render never runs it again (wall.tsx clears data-ok to stagger).
+  // A photo drawn before hydration shows at once. Stable, so a re-render never runs it again (wall.tsx clears data-ok to fade the first screen in together).
   const drawn = React.useCallback((el: HTMLImageElement | null) => {
     if (el?.complete && el.parentElement) el.parentElement.dataset.ok = "";
   }, []);
