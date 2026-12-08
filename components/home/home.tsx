@@ -17,6 +17,7 @@ import { glideTo, jumpTo } from "@/components/site/smooth-scroll";
 import { useBackHome } from "./back";
 import { HomeGallery } from "./gallery";
 import { useDs } from "@/lib/flags/ds";
+import { useHomefix } from "@/lib/flags/homefix";
 
 /* The inquiry card (its dialog and form) is not in the home page's first load (audit): fetched once By quote
    or the footer nears the screen, or after the page has loaded and gone idle, so opening it never waits; mounted the
@@ -112,6 +113,14 @@ export function Home({ data }: { data: HomeData }) {
     );
   }, []);
   const ds = useDs();
+  /* `?homefix`: the side columns, the idle swaps and the intro canvas skip frames already on either wall or in
+     Commissions (Commissions frames led the list, so the same photo showed twice on one screen). */
+  const fix = useHomefix();
+  const extras = React.useMemo(() => {
+    if (!fix) return data.extras;
+    const shown = new Set([...data.hero, ...data.heroDark, ...data.commissions].map((f) => f.src));
+    return data.extras.filter((f) => !shown.has(f.src));
+  }, [fix, data]);
   // the scroll code measured the screens in today's order
   React.useEffect(() => void (ds && dispatchEvent(new Event("resize"))), [ds]);
   const quote = <ByQuote key="quote" />;
@@ -121,9 +130,9 @@ export function Home({ data }: { data: HomeData }) {
   const gallery = <HomeGallery key="gallery" frames={data.gallery} />;
   return (
     <CardsCtx.Provider value={cards}>
-      <HomeIntro extras={data.extras} />
+      <HomeIntro extras={extras} />
       <section className="v3 v3home mt" data-cards={inq ? "open" : undefined}>
-        <HomeHero frames={data.hero} extras={data.extras} dark={data.heroDark} />
+        <HomeHero frames={data.hero} extras={extras} dark={data.heroDark} />
         {/* order: About, Commissions, By quote, Motion, Sessions, then Cover art.
             ds: About, Commissions, Gallery, Sessions, Motion, Cover art, then By quote. Keyed, so the screens move and never remount. */}
         <HomeAbout />
