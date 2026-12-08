@@ -24,6 +24,7 @@ import { SmoothScroll } from "@/components/site/smooth-scroll";
 import { ScrollReveal } from "@/components/site/scroll-reveal";
 import { V4PAGES_HEAD } from "@/lib/flags/v4pages";
 import { SKY_HEAD } from "@/lib/flags/sky-flag";
+import { HOMEFIX_HEAD } from "@/lib/flags/homefix";
 import { DS_HEAD } from "@/lib/flags/ds";
 
 /* JG V3 (DESIGN.md): Inter Tight for the display type and the wordmark,
@@ -203,6 +204,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
         {/* `data-sky`: the time picker in the hour's light, on unless `?sky=0` (lib/flags/sky-flag.ts). */}
         <script dangerouslySetInnerHTML={{ __html: SKY_HEAD }} />
+        {/* `data-homefix`: the home scroll fixes, off unless `?homefix=1` (lib/flags/homefix.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: HOMEFIX_HEAD }} />
         {/* `data-ds`: the design system, on unless `?ds=0` (lib/flags/ds.ts). */}
         <script dangerouslySetInnerHTML={{ __html: DS_HEAD }} />
         {/* `data-pf-hold`: a reload or Back onto a scrolled /portfolio stays unpainted until the grid has built and

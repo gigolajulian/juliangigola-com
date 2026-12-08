@@ -1,4 +1,5 @@
-import { foreign } from "@/components/site/nav-ink";
+import { bake, foreign } from "@/components/site/nav-ink";
+import { homefix } from "@/lib/flags/homefix";
 import { clamp, type Ctx, type Driver } from "./engine";
 
 /* Hero wall travel (spec 3.2). Held (D): the wall travels up through the hold,
@@ -19,10 +20,12 @@ type State = {
   figs: Part[];
   caps: HTMLElement[];
   letters: HTMLElement[];
-  photos: HTMLElement[];
+  wall: HTMLElement | null;
   texts: HTMLElement[];
   ctas: HTMLElement | null;
   more: HTMLElement | null;
+  /** `?homefix`: See the work's top in page px, measured on the engine's rebox, so sink() reads no layout a frame */
+  moreY: number;
   name: HTMLElement | null;
   scroll: number;
   mode: "" | "d" | "p" | "t";
@@ -59,7 +62,7 @@ function park(ctas: HTMLElement | null, on: boolean, why: "out" | "past" = "out"
 /* The name's way out, the same on every layout: the whole block fades as one piece, no lift, and is gone as See the work's top edge enters the window.
    It takes the last three quarters of the scroll up to that point,
    a soft start and then an even pace (t*t*(2-t)), not the s-curve whose middle ran at 1.5 times the scroll. */
-function sink(st: State, ctx: { vh: number; vw: number; top: number }) {
+function sink(st: State, ctx: { vh: number; vw: number; top: number; y: number; fresh: boolean }) {
   // a phone's masthead scrolls away in the flow (mtscroll.css): no fade, it is out once the name has passed under the bar
   if (ctx.vw < 600 && st.name) {
     const bar = document.querySelector(".site-hdr")?.getBoundingClientRect().bottom ?? 56;
@@ -71,7 +74,9 @@ function sink(st: State, ctx: { vh: number; vw: number; top: number }) {
     document.documentElement.toggleAttribute("data-mt-nameout", out);
     return;
   }
-  const gap = st.more ? st.more.getBoundingClientRect().top - ctx.vh : 0;
+  // `?homefix`: the button sits still in the page (held, it is pinned to the hero's foot), so its box is kept between reboxes
+  if (st.more && homefix() && (ctx.fresh || Number.isNaN(st.moreY))) st.moreY = st.more.getBoundingClientRect().top + ctx.y;
+  const gap = st.more ? (homefix() ? st.moreY - ctx.y : st.more.getBoundingClientRect().top) - ctx.vh : 0;
   const t = clamp(1 - gap / Math.max(1, 0.75 * (gap - ctx.top)));
   const e = Math.round(t * t * (2 - t) * 1000) / 1000;
   if (!st.name || e === st.exit) return;
@@ -93,6 +98,8 @@ const PAD = 0;
 const GW = 12,
   GH = 16,
   LIGHT = 120; // LIGHT: a cell this bright (0 to 255) takes black text
+/** `?homefix`: photos being shrunk; a letter over one keeps the tone it has until the grid lands. */
+const BAKING = new WeakSet<HTMLImageElement>();
 const LUM = new WeakMap<HTMLImageElement, { src: string; g: Uint8ClampedArray | null }>();
 function grid(im: HTMLImageElement) {
   if (!im.complete || !im.naturalWidth) return null;
@@ -101,6 +108,19 @@ function grid(im: HTMLImageElement) {
   if (had && had.src === src) return had.g;
   // another host with no CORS mode (a preview reads live's resizer): unreadable, and WebKit logs the try even when caught
   if (foreign(src, im)) return (LUM.set(im, { src, g: null }), null);
+  // `?homefix`: shrunk off the main thread (nav-ink bake), the word keeps its colour for the frame or two that takes
+  if (homefix()) {
+    LUM.set(im, { src, g: null });
+    BAKING.add(im);
+    bake(im, GW, GH).then((d) => {
+      BAKING.delete(im);
+      if (!d || LUM.get(im)?.src !== src) return;
+      const g = new Uint8ClampedArray(GW * GH);
+      for (let i = 0; i < g.length; i++) g[i] = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
+      LUM.set(im, { src, g });
+    });
+    return null;
+  }
   let g: Uint8ClampedArray | null = null;
   try {
     const c = document.createElement("canvas");
@@ -120,8 +140,8 @@ function grid(im: HTMLImageElement) {
   return g;
 }
 /** The captions take the tone of the photo under each word. Throttled through `toned` and `tonedY`, the last pass and its scroll. */
-function toneCaptions(st: Pick<State, "letters" | "photos" | "toned" | "tonedY">) {
-  const wallEl = st.photos[0]?.closest(".mt-wall");
+function toneCaptions(st: Pick<State, "letters" | "wall" | "toned" | "tonedY">) {
+  const wallEl = st.wall;
   if (!st.letters.length || !wallEl) return;
   /* A pass cost 51 hit tests: 5 to 8ms at 1440, 52ms on a phone-speed CPU, and it ran every frame, idle included (measured on live).
      Now ten passes a second at most (the colour takes .15s to change anyway), and a word is hit tested at its two ends: the same photo under both
@@ -169,7 +189,7 @@ function toneCaptions(st: Pick<State, "letters" | "photos" | "toned" | "tonedY">
     let t = "p"; // bare page
     if (im) {
       const g = grid(im);
-      if (!g) t = "";
+      if (!g) t = BAKING.has(im) ? (w.dataset.tone ?? "") : "";
       else {
         // object-fit: cover, centred: where the letter falls in the whole picture
         const b = im.getBoundingClientRect();
@@ -227,7 +247,7 @@ const move = (p: Part, y: number) => {
 const parts = (el: HTMLElement) => ({
   caps: [...el.querySelectorAll<HTMLElement>(".mt-col figcaption span")],
   letters: [...el.querySelectorAll<HTMLElement>(".mt-name .mt-cap .w")],
-  photos: [...el.querySelectorAll<HTMLElement>(".mt-wall .ph")],
+  wall: el.querySelector<HTMLElement>(".mt-wall"), // the wall itself, not a photo in it: `?homefix` swaps the side photos after hydration (QA, #2005)
   texts: [...el.querySelectorAll<HTMLElement>(".mt-name h1, .mt-name .mt-cap")],
   ctas: el.querySelector<HTMLElement>(".mt-name .mt-ctas"),
   // the tone throttle, fresh per mount
@@ -264,6 +284,7 @@ export const heroDrivers: Driver[] = [
         ),
         ...parts(el),
         more: el.querySelector<HTMLElement>(".mt-more .btn"),
+        moreY: NaN,
         name: el.querySelector<HTMLElement>("[data-mt-name]"),
         scroll: -1,
         mode: "",
@@ -376,7 +397,7 @@ function heroFrame(st: State, p: number, el: HTMLElement, ctx: Ctx) {
     sink(st, ctx);
     toneCaptions(st);
     clearance(st, !st.out);
-    return;
+    return S !== target; // still following the scroll
   }
 
   // the columns lead upward, so nothing runs past the bottom of the wall

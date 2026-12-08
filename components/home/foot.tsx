@@ -6,6 +6,7 @@ import Link from "next/link";
 import { BOOK_ROWS, QUOTE_OPTS } from "@/lib/home/data";
 import { CardsCtx } from "./ctx";
 import { matches } from "@/lib/device";
+import { homefix } from "@/lib/flags/homefix";
 import { FootLast, FootReach } from "@/components/site/foot-parts";
 
 /* Spec 3.10: HomeFoot. Four link columns, the "Contact me" phrase (a
@@ -34,7 +35,7 @@ function useStills(ref: React.RefObject<HTMLElement | null>, held: boolean) {
     io.observe(ref.current!);
     return () => io.disconnect();
   }, [ref]);
-  const i = useEvery(on && !held && list.length >= 2, list.length);
+  const i = useEvery(on && !held && list.length >= 2, list.length, ref);
   return list.length < 2 ? [list[0]] : [list[i], list[(i + 1) % list.length]];
 }
 
@@ -53,13 +54,25 @@ function widest(j: Record<string, [string, number][]>) {
 }
 
 /** 0 to n - 1, one step every EVERY ms while `run` holds (never for reduced motion). */
-function useEvery(run: boolean, n: number) {
+function useEvery(run: boolean, n: number, wall: React.RefObject<HTMLElement | null>) {
   const [i, setI] = React.useState(0);
   React.useEffect(() => {
     if (!run || matches("calm")) return;
-    const t = setInterval(() => setI((k) => (k + 1) % n), EVERY);
+    const step = () => setI((k) => (k + 1) % n);
+    const scrolling = () => document.documentElement.hasAttribute("data-mt-scrolling");
+    /* `?homefix`: the next still is decoded off screen before it swaps in (swapped undecoded, its decode took the
+       frame), and it never swaps mid-scroll: that step waits for the next tick. */
+    const t = setInterval(() => {
+      if (!homefix()) return step();
+      const next = wall.current?.querySelectorAll("img")[1];
+      if (scrolling() || !next) return;
+      next.decode().then(
+        () => scrolling() || step(),
+        () => {},
+      );
+    }, EVERY);
     return () => clearInterval(t);
-  }, [run, n]);
+  }, [run, n, wall]);
   return i;
 }
 
