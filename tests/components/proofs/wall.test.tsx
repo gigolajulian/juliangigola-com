@@ -83,7 +83,7 @@ describe("ProofWall", () => {
     expect(onAccept).toHaveBeenCalledWith("Maya Ross", "a@b.co");
   });
 
-  it("Open fades the first screen's tiles in reading order once drawn, with no rise", async () => {
+  it("Open fades the first screen's tiles in together once drawn, with no rise or stagger", async () => {
     const rises: Element[] = [];
     Element.prototype.animate = function (this: Element) {
       if (this.classList.contains("proof-cell")) rises.push(this);
@@ -99,7 +99,7 @@ describe("ProofWall", () => {
     submit();
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1), { timeout: 3000 });
     expect(rises).toHaveLength(0);
-    expect(tiles.map((t) => t.style.getPropertyValue("--in"))).toEqual(["0ms", "40ms"]);
+    expect(tiles.map((t) => t.style.getPropertyValue("--in"))).toEqual(["", ""]);
     await waitFor(() => expect(tiles.every((t) => t.dataset.ok === "")).toBe(true));
   });
 

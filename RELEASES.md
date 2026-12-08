@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.530
+
+The proof gallery opens all at once, with no stagger.
+
 ## v3.0.529
 
 Proof payments and client access fixes, and the contact form reply is fixed text.
