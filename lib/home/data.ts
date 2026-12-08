@@ -299,6 +299,4 @@ export const ABOUT_SENTENCE = [
 export const ABOUT_FACTS: [string, string][] = [
   ["Since", "2014"],
   ["Work", "Photo / Video"],
-  ["Based in", "SF Bay Area"],
-  ["Travel", "Worldwide"],
 ];
