@@ -6,7 +6,8 @@
  * Reads JG_DRAFT_CLIENT_ID and JG_DRAFT_CLIENT_SECRET from the environment (Windows user variables), never from
  * a file or the command line, and prints only the site's answer. Access checks the pair at the edge (the path
  * is a destination of the /admin Access app) and hands the Worker a signed token, which opens
- * POST /api/leads/draft and nothing else (lib/admin/access.ts). JG_SITE overrides https://juliangigola.com.
+ * POST /api/leads/draft and a read of the leads at GET /api/admin/leads, nothing else (lib/admin/access.ts).
+ * JG_SITE overrides https://juliangigola.com.
  */
 import { readFileSync } from "node:fs";
 
