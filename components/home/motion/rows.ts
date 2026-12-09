@@ -45,7 +45,9 @@ function drop(s: Films) {
 function mountFile(s: Films, i: number, film: HTMLElement, file: string) {
   const f = document.createElement("video");
   const v: Pv = { player: f, isYoutube: false, played: false, startAt: performance.now(), timer: 0 };
-  Object.assign(f, { muted: true, loop: true, playsInline: true, autoplay: true, preload: "auto", tabIndex: -1, src: file });
+  // a phone gets the 720p copy (public/films/<name>-720.mp4, 11 MB, not 23): the 1080p one is wasted on a 400px frame
+  const src = matchMedia("(max-width: 767px)").matches ? file.replace(".mp4", "-720.mp4") : file;
+  Object.assign(f, { muted: true, loop: true, playsInline: true, autoplay: true, preload: "auto", tabIndex: -1, src });
   f.setAttribute("aria-hidden", "true");
   f.addEventListener("playing", () => {
     v.played = true;

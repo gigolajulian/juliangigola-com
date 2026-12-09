@@ -318,10 +318,10 @@ export function ProjectView({
                   <Image src={next.cover.src} alt="" fill sizes="120px" style={{ objectFit: "cover", background: next.cover.color }} />
                 </span>
               ) : null}
-              {/* next: the same cover as a full stage (v4pages.css), lazy. */}
+              {/* next: the same cover as a full stage (v4pages.css), lazy. On a desktop ds.css caps it at 52vw. */}
               {next.cover ? (
                 <span className="pj-stage">
-                  <Image src={next.cover.src} alt="" fill sizes="100vw" style={{ objectFit: "cover", background: next.cover.color }} />
+                  <Image src={next.cover.src} alt="" fill sizes="(min-width: 1024px) and (min-height: 600px) 52vw, 100vw" style={{ objectFit: "cover", background: next.cover.color }} />
                 </span>
               ) : null}
               {/* --lw: its longest word, so a phone shrinks the name to keep each word whole (Julian). */}
