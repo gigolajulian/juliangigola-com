@@ -28,6 +28,12 @@ const SIZES = "(max-width: 599px) 50vw, (min-width: 1920px) 18vw, 30vw";
 /* The card turn (motion/hero.ts sets html[data-mt-flip] to the flip's ms): the caption changes as the card is edge-on. The move curve is not symmetric: it passes 90 degrees at 0.479 of its time. The timer starts on animationstart, which arrives a frame after the animation began (measured): hence the 16ms off. */
 const EDGE = 0.479;
 
+/* Audit 2026-12-09, item 2 (Julian picked it from the recording): a photo the idle wall turns in after the intro became the page's LCP at
+   about 8s, because the wall at rest draws tiles larger than the first paint Chrome measured (depth.css on desktop, subpixel
+   rounding on phones). Chrome sizes an image at its first visible paint, so the new photo is held two frames in a waiting pose,
+   opacity .001 and scaled to 2% (mtscroll.css): measured tiny, never seen. Then it turns in as before. */
+const turnIn = (el: HTMLImageElement) => requestAnimationFrame(() => requestAnimationFrame(() => el.setAttribute("data-on", "")));
+
 /* `was`: the frame this one replaced (idle wall). It stays under the new one until that has loaded and cut in, so the swap never passes through dark. */
 function Fig({
   f,
@@ -90,8 +96,8 @@ function Fig({
             suppressHydrationWarning={lazy}
             /* a photo already loaded (the theme change preloads its set) turns at once: the load event came
                0.3 to 0.4s late on real Safari */
-            ref={was ? (el) => void (el?.complete && el.naturalWidth && flipMs() && el.setAttribute("data-on", "")) : undefined}
-            onLoad={was ? (e) => (e.currentTarget.setAttribute("data-on", ""), flipMs() || setShown(f.src)) : undefined}
+            ref={was ? (el) => void (el?.complete && el.naturalWidth && flipMs() && turnIn(el)) : undefined}
+            onLoad={was ? (e) => (turnIn(e.currentTarget), flipMs() || setShown(f.src)) : undefined}
             onAnimationStart={was ? () => flipMs() && setTimeout(() => setShown(f.src), (ms || flipMs()) * EDGE - 16) : undefined}
             onAnimationEnd={onDone}
           />

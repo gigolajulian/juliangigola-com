@@ -37,6 +37,9 @@ export async function filmRange(request: Request, env: Env): Promise<Response | 
   if (res.status !== 200) return res;
   const headers = new Headers(res.headers);
   headers.set("accept-ranges", "bytes");
+  // Assets answer `max-age=0, must-revalidate` and a range request skips the 304, so every visit fetched the reel again.
+  // A week fresh, not a year immutable: films are replaced under the same name, like the photos (public/_headers).
+  headers.set("cache-control", "public, max-age=604800, stale-while-revalidate=2592000");
   const head = request.method === "HEAD";
   if (!range) {
     if (head) res.body?.cancel();
