@@ -2,7 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { later } from "@/lib/later";
 import { sealedStore } from "@/lib/kv";
 import { onLead, recordLead } from "@/lib/leads/lead-store";
-import { canonical } from "@/lib/seal";
+import { canonicalEmail } from "@/lib/seal";
 import { checkout, checkPaid, finalize } from "@/lib/proofs/submit";
 import { PAYMENTS_DOWN, PAYMENTS_OFF } from "@/lib/stripe";
 import {
@@ -17,7 +17,17 @@ import {
   type Proof,
 } from "@/lib/proofs/proof-model";
 import { isEmail } from "@/lib/utils";
-import { checkPass, guardOf, passCookie, passValue, shutReason, readProof, readPublic, writeProof, writeViews } from "@/lib/proofs/proof-store";
+import {
+  checkPass,
+  guardOf,
+  passCookie,
+  passValue,
+  shutReason,
+  readProof,
+  readPublic,
+  writeProof,
+  writeViews,
+} from "@/lib/proofs/proof-store";
 import { bodyOf, json, limited, limitedFor, upstreamError } from "@/lib/http";
 import { refused, secretFor, verifyTurnstile } from "@/lib/turnstile";
 import { sha256Hex } from "@/lib/token";
@@ -102,14 +112,14 @@ async function where() {
 }
 
 /** Every public proof body: picks and looks for a few hundred frames fit well under this. */
-export const BODY_MAX = 256 * 1024;
+export const GALLERY_BODY = 256 * 1024;
 
 export async function selectsPatch(token: string, request: Request) {
   const g = await load(token, request);
   if (!g) return json({ error: "This gallery closed." }, 404);
   if (g instanceof Response) return g;
   // Autosave writes a beat after each change, more often than the five a minute of PUBLIC_WRITE_LIMIT: its own kind on the download limiter (60 a minute).
-  const b = (await bodyOf(request, BODY_MAX)) ?? {};
+  const b = (await bodyOf(request, GALLERY_BODY)) ?? {};
   if (typeof b.email !== "string" || !isEmail(b.email)) return json({ error: "Add your email first." }, 400);
   const slow = await limited(g.env.DOWNLOAD_LIMIT, "selects", request, `${token}:${viewerKey(b.email)}`);
   if (slow) return slow;
@@ -152,7 +162,15 @@ export async function track(token: string, request: Request, b: Record<string, u
   // The name from the gate, sent with the open only.
   const name = kind === "open" && typeof b.name === "string" && b.name.trim() ? b.name.trim().replace(/\s+/g, " ").slice(0, 80) : undefined;
   const picks = Array.isArray(b.selects) && !g.proof.submittedAt ? cleanSelects(b.selects, g.proof.frames) : undefined;
-  let next = withVisit(g.proof, b.email, { kind, id: dl, looks, seconds: Number(b.seconds) || 0, ...open, name, ...(picks ? { picks } : {}) });
+  let next = withVisit(g.proof, b.email, {
+    kind,
+    id: dl,
+    looks,
+    seconds: Number(b.seconds) || 0,
+    ...open,
+    name,
+    ...(picks ? { picks } : {}),
+  });
   if (picks) next = { ...next, selects: picks };
   // The client's first download of the finals moves their lead to Delivered. Against the gallery's address, so the right lead moves.
   const first = dl && g.proof.deliveredAt && !g.proof.firstDownloadAt && !isTestEmail(b.email);
@@ -179,7 +197,7 @@ export async function track(token: string, request: Request, b: Record<string, u
   // An open reaches Leads only for the client: the gallery's own address, or an address already on a lead (a person
   // on the client's lead, a past client). Guests the link was passed to stay in the gallery's Activity, where
   // Make lead puts one on the desk. A test address (QA) stays in the gallery's own log too.
-  const client = [g.proof.email, ...(g.proof.cc ?? [])].some((e) => !!e && canonical(e) === canonical(b.email as string));
+  const client = [g.proof.email, ...(g.proof.cc ?? [])].some((e) => !!e && canonicalEmail(e) === canonicalEmail(b.email as string));
   if (kind === "open" && kept && !isTestEmail(b.email) && (client || (await onLead(g.env, b.email))))
     await recordLead(g.env, b.email, {
       event: {
@@ -240,7 +258,7 @@ export async function send(token: string, request: Request, b: Record<string, un
 
 /** The old single POST, picking the job by body shape. Kept while open tabs and older pages still call it. */
 export async function legacyPost(token: string, request: Request) {
-  const b = (await bodyOf(request, BODY_MAX)) ?? {};
+  const b = (await bodyOf(request, GALLERY_BODY)) ?? {};
   if (b.action === "unlock") return unlock(token, request, b.password);
   return b.action === "track" ? track(token, request, b) : send(token, request, b);
 }

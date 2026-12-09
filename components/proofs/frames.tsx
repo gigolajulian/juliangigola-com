@@ -15,13 +15,12 @@ import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { proofApi, cardCrop, type ProofRow } from "@/lib/proofs/proof-desk";
+import { proofApi, proofImg, cardCrop, type ProofRow } from "@/lib/proofs/proof-desk";
 import { clientOrder, orderLock, shotOrder } from "@/lib/proofs/proof-model";
 import { errorText } from "@/lib/utils";
 import { useDevice } from "@/lib/device";
 import { useDeskSrc, useNear } from "@/components/proofs/desk-src";
 
-const thumb = (p: ProofRow, id: string) => `/api/proof/img?token=${p.token}&id=${encodeURIComponent(id)}`;
 const ids = (f: { id: string }[]) => f.map((x) => x.id);
 const pad = (n: number) => String(n).padStart(3, "0");
 
@@ -120,7 +119,18 @@ const Tile = React.memo(function Tile({
         {pad(n)}
       </span>
       {cover ? (
-        <span style={{ position: "absolute", left: 4, bottom: 4, fontSize: 10, padding: "2px 5px", borderRadius: 3, background: "#fff", color: "#111" }}>
+        <span
+          style={{
+            position: "absolute",
+            left: 4,
+            bottom: 4,
+            fontSize: 10,
+            padding: "2px 5px",
+            borderRadius: 3,
+            background: "#fff",
+            color: "#111",
+          }}
+        >
           Cover
         </span>
       ) : null}
@@ -209,12 +219,20 @@ export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => vo
     const order = shown.join() === ids(shotOrder(p.frames)).join() ? null : shown;
     // The draft stays until the reloaded list matches it, so the grid never flicks back to the old order.
     const key = shown.join();
-    if (await call(() => proofApi({ method: "PATCH", path: "/gallery", body: JSON.stringify({ token: p.token, order }) }), "Order saved. The gallery and every mail use it."))
+    if (
+      await call(
+        () => proofApi({ method: "PATCH", path: "/gallery", body: JSON.stringify({ token: p.token, order }) }),
+        "Order saved. The gallery and every mail use it.",
+      )
+    )
       setSent(key);
   };
   const toShot = async () => {
     setDraft(null);
-    await call(() => proofApi({ method: "PATCH", path: "/gallery", body: JSON.stringify({ token: p.token, order: null }) }), "Back to shot order.");
+    await call(
+      () => proofApi({ method: "PATCH", path: "/gallery", body: JSON.stringify({ token: p.token, order: null }) }),
+      "Back to shot order.",
+    );
   };
   const makeCover = async () => {
     const f = p.frames.find((x) => sel.has(x.id));
@@ -242,9 +260,10 @@ export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => vo
   };
 
   if (p.deliveredAt || p.purgedAt)
-    return <Text type="supporting">{p.purgedAt ? "Its photos are off the server." : "Delivered. The finals are what the client sees now."}</Text>;
-  if (!p.frames.length)
-    return <Text type="supporting">No frames yet. They arrive from the Publish folder or Lightroom.</Text>;
+    return (
+      <Text type="supporting">{p.purgedAt ? "Its photos are off the server." : "Delivered. The finals are what the client sees now."}</Text>
+    );
+  if (!p.frames.length) return <Text type="supporting">No frames yet. They arrive from the Publish folder or Lightroom.</Text>;
   const n = sel.size;
   const many = n === 1 ? "it" : "them";
   return (
@@ -255,7 +274,9 @@ export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => vo
             {shown.length} frames · {custom || dirty ? "your order" : "shot order, by capture time"}
           </Text>
         </div>
-        {custom && !dirty && !lock ? <Button label="Back to shot order" size="sm" variant="ghost" isDisabled={saving} clickAction={toShot} /> : null}
+        {custom && !dirty && !lock ? (
+          <Button label="Back to shot order" size="sm" variant="ghost" isDisabled={saving} clickAction={toShot} />
+        ) : null}
       </HStack>
       {lock ? (
         <Card variant="muted" padding={3} width="100%">
@@ -273,7 +294,7 @@ export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => vo
           <Tile
             key={id}
             id={id}
-            url={thumb(p, id)}
+            url={proofImg(p.token, id)}
             n={i + 1}
             selected={sel.has(id)}
             cover={id === cover}
@@ -294,12 +315,7 @@ export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => vo
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <Text>Order changed, not saved</Text>
                   </div>
-                  <Button
-                    label="Discard"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setDraft(null)}
-                  />
+                  <Button label="Discard" size="sm" variant="ghost" onClick={() => setDraft(null)} />
                   <Button label="Save order" size="sm" variant="primary" isDisabled={saving || !!lock} clickAction={save} />
                 </HStack>
               ) : null}
@@ -308,8 +324,8 @@ export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => vo
                   <HStack gap={2} vAlign="center" wrap="wrap">
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <Text type="supporting">
-                        Remove {n} {n === 1 ? "frame" : "frames"}? The client stops seeing {many} and the web copies go. Your files and Lightroom stay as
-                        they are; publishing {many} again brings {many} back.
+                        Remove {n} {n === 1 ? "frame" : "frames"}? The client stops seeing {many} and the web copies go. Your files and
+                        Lightroom stay as they are; publishing {many} again brings {many} back.
                       </Text>
                     </div>
                     <Button label="Keep" size="sm" variant="ghost" onClick={() => setConfirming(false)} />
@@ -321,12 +337,7 @@ export function FramesTab({ p, changed, busy }: { p: ProofRow; changed: () => vo
                     <div style={{ width: 64 }}>
                       <TextInput label="Move to number" isLabelHidden size="sm" inputMode="numeric" value={to} onChange={setTo} />
                     </div>
-                    <Button
-                      label="Move"
-                      size="sm"
-                      isDisabled={!(Number(to) >= 1)}
-                      onClick={() => moveTo(Math.round(Number(to)) - 1)}
-                    />
+                    <Button label="Move" size="sm" isDisabled={!(Number(to) >= 1)} onClick={() => moveTo(Math.round(Number(to)) - 1)} />
                     <Button label="Start" size="sm" onClick={() => moveTo(0)} />
                     <Button label="End" size="sm" onClick={() => moveTo(shown.length)} />
                     <Button label="Cover" size="sm" isDisabled={n !== 1 || saving} clickAction={makeCover} />

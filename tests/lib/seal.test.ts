@@ -44,7 +44,7 @@ describe("rotating LEADS_KEY", () => {
 
   it("refuses a malformed id key, and leaves a malformed old key out rather than refusing", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(sealerFor({ LEADS_KEY: NEW, LEADS_ID_KEY: "short" })).toBeNull();
+    expect(await sealerFor({ LEADS_KEY: NEW, LEADS_ID_KEY: "short" })).toBeNull();
     const s = (await sealerFor({ LEADS_KEY: NEW, LEADS_KEY_OLD: "short" }))!;
     expect(await s.open(await s.seal("x"))).toBe("x");
   });

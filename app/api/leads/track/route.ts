@@ -1,5 +1,5 @@
 import { gate } from "@/lib/admin/gate";
-import { lockOp } from "@/lib/booking/engine";
+import { lockOp } from "@/lib/lock/client";
 import { json, upstreamError } from "@/lib/http";
 import { lookForBounce, worthLooking } from "@/lib/leads/mail/bounce";
 import { lastHits, latestByLead, mailState, type TrackRecord } from "@/lib/leads/mail/track";

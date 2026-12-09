@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { ManageBooking } from "@/components/booking/manage-booking";
-import { lockOp, clientView, type BookingRecord } from "@/lib/booking/engine";
+import { clientView, type BookingRecord } from "@/lib/booking/engine";
+import { lockOp } from "@/lib/lock/client";
 import { tokenOpens } from "@/lib/booking/manage-link";
 
 /* A client's booking, opened from the links in their "You’re in." mail

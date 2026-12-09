@@ -18,7 +18,7 @@ import { proofApi, type ProofRow } from "@/lib/proofs/proof-desk";
 import { clientOrder, publicId, THUMB_W, type ViewerEvent } from "@/lib/proofs/proof-model";
 import { stampPT } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
-import { canonical } from "@/lib/seal";
+import { canonicalEmail } from "@/lib/seal";
 
 /** Guests shown before "Show all": a wedding can bring dozens. */
 const GUESTS_SHOWN = 5;
@@ -91,7 +91,8 @@ export function ActivityDesk({ p, changed }: { p: ProofRow; changed: () => void 
 
   // The client: the gallery's own address, or whoever sent the selects. Everyone else is a guest.
   const isClient = (k: string) =>
-    (!!p.email && canonical(p.email) === canonical(k)) || (!!p.submittedBy && canonical(p.submittedBy) === canonical(k));
+    (!!p.email && canonicalEmail(p.email) === canonicalEmail(k)) ||
+    (!!p.submittedBy && canonicalEmail(p.submittedBy) === canonicalEmail(k));
   const clients = people.filter(([k]) => isClient(k));
   const guests = people.filter(([k]) => !isClient(k));
   const shownGuests = allGuests ? guests : guests.slice(0, GUESTS_SHOWN);

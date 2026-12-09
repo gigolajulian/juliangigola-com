@@ -1,4 +1,4 @@
-import type { Store } from "@/lib/booking/engine";
+import type { Store } from "@/lib/lock/store";
 
 /* ── email tracking: who opened, who clicked, what bounced ───────
  * Ported from MAIL PROTO's worker (pixel, click redirect, signed ids) and
@@ -122,7 +122,7 @@ export async function noteHit(store: Store, track: string, hit: TrackHit) {
   const r = await store.get<TrackRecord>(recKey(track));
   if (!r) return false;
   const last = hit.kind === "open" ? { lastOpen: hit.at } : { lastClick: hit.at };
-  if (r.hits >= HIT_CAP) return await store.put(recKey(track), { ...r, ...last }), false;
+  if (r.hits >= HIT_CAP) return (await store.put(recKey(track), { ...r, ...last }), false);
   await store.put(recKey(track), { ...r, ...last, hits: r.hits + 1 });
   await store.put(`${hitPrefix(track)}${hit.at}:${crypto.randomUUID().slice(0, 8)}`, hit);
   return true;

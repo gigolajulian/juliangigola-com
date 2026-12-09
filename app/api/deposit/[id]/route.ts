@@ -21,7 +21,7 @@ type Intent = { amount?: number; currency?: string; metadata?: { [k: string]: st
 /** A deposit's intent from Stripe. "missing": Stripe's 404 or not a deposit (a made-up id, not one still settling); "down": anything else. */
 async function loadIntent(key: string, id: string): Promise<Intent | "missing" | "down"> {
   try {
-    const pi: Intent = await stripe(key, `/payment_intents/${id}`);
+    const pi = (await stripe(key, `/payment_intents/${id}`)) as Intent;
     return isDeposit(pi) ? pi : "missing";
   } catch (e) {
     return statusOf(e) === 404 ? "missing" : "down";
@@ -64,6 +64,10 @@ export async function PUT(request: Request, ctx: { params: Promise<{ id: string 
   if (pi === "down") return json({ error: PAYMENTS_DOWN }, 502);
   if (pi === "missing" || pi.metadata?.outcome) return json({ error: "Unknown deposit." }, 404);
 
+  // formData() reads the whole body into memory: one past what takeUploads could ever keep (MAX_REFS files of 6 MB) is refused first.
+  // shortcut: a body with no content-length is still read whole, up to the Workers request size limit.
+  if (Number(request.headers.get("content-length")) > (MAX_REFS * 6 + 1) * 1024 * 1024)
+    return json({ error: "Those files are too large." }, 413);
   const form = await request.formData().catch(() => null);
   if (!form) return json({ error: "Not a form." }, 400);
   const picks = takePicks(String(form.get("picks") ?? ""));

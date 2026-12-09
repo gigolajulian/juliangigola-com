@@ -8,18 +8,13 @@
  * ─────────────────────────────────────────────────────────────── */
 import { secretJson } from "@/lib/secrets";
 import { outbound } from "@/lib/net";
+import { fromB64url, toB64url } from "@/lib/utils";
 
 export type Subscription = { endpoint: string; keys: { p256dh: string; auth: string } };
 export type Push = { title: string; body: string; tag?: string; url?: string };
 
 const enc = new TextEncoder();
 type Bytes = Uint8Array<ArrayBuffer>;
-export const b64url = (u: Bytes) =>
-  btoa(String.fromCharCode(...u))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-export const unb64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const join = (...parts: Bytes[]) => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
@@ -29,7 +24,7 @@ const join = (...parts: Bytes[]) => {
 
 /** The public key browsers subscribe with: the raw point, base64url. */
 export function publicKey(jwk: JsonWebKey): string {
-  return b64url(join(new Uint8Array([4]), unb64url(jwk.x!), unb64url(jwk.y!)));
+  return toB64url(join(new Uint8Array([4]), fromB64url(jwk.x!), fromB64url(jwk.y!)));
 }
 
 /** HKDF-SHA-256 (extract and expand) to `bytes` bytes. */
@@ -49,8 +44,8 @@ export async function contentKeys(ecdh: Bytes, auth: Bytes, uaPublic: Bytes, asP
 
 /** The encrypted body for one device: one aes128gcm record. */
 export async function encrypt(sub: Subscription, payload: string): Promise<Bytes> {
-  const uaPublic = unb64url(sub.keys.p256dh);
-  const auth = unb64url(sub.keys.auth);
+  const uaPublic = fromB64url(sub.keys.p256dh);
+  const auth = fromB64url(sub.keys.auth);
   const pair = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
   const asPublic = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
   const ua = await crypto.subtle.importKey("raw", uaPublic, { name: "ECDH", namedCurve: "P-256" }, false, []);
@@ -69,10 +64,10 @@ export async function encrypt(sub: Subscription, payload: string): Promise<Bytes
 /** The VAPID Authorization header for one push service. */
 export async function vapid(jwk: JsonWebKey, endpoint: string, now = Date.now()): Promise<string> {
   const key = await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
-  const part = (o: object) => b64url(enc.encode(JSON.stringify(o)));
+  const part = (o: object) => toB64url(enc.encode(JSON.stringify(o)));
   const body = `${part({ typ: "JWT", alg: "ES256" })}.${part({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: "mailto:hello@juliangigola.com" })}`;
   const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(body)));
-  return `vapid t=${body}.${b64url(sig)}, k=${publicKey(jwk)}`;
+  return `vapid t=${body}.${toB64url(sig)}, k=${publicKey(jwk)}`;
 }
 
 /**

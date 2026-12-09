@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { getsCover } from "@/lib/first-paint";
+import { getsCover } from "@/lib/edge/first-paint";
 
-/* The stylesheets turn non-blocking only where the JG cover shows (`lib/first-paint.ts`). */
+/* The stylesheets turn non-blocking only where the JG cover shows (`lib/edge/first-paint.ts`). */
 const req = (url: string, site?: string) => new Request(`https://juliangigola.com${url}`, { headers: site ? { "sec-fetch-site": site } : {} });
 
 describe("getsCover", () => {

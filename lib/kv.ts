@@ -19,6 +19,5 @@ export async function* everyKey<M>(inbox: InboxKV, prefix: string) {
     Each caller answers its own refusal when either is missing. */
 export async function sealedStore() {
   const { env } = await getCloudflareContext({ async: true });
-  const p = sealerFor(env);
-  return { env, seal: p ? await p : null, kv: env.INBOX ?? null };
+  return { env, seal: await sealerFor(env), kv: env.INBOX ?? null };
 }

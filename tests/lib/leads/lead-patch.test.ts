@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 // Relative imports: the coverage scanner resolves `@/` under src/, which this repo does not have.
-import { cleanPayment, patchLead } from "../../../lib/leads/lead-patch";
+import { cleanPatch, cleanPayment, patchLead } from "../../../lib/leads/lead-patch";
 import { sealer } from "@/lib/seal";
 import { readLead, writeLead } from "../../../lib/leads/lead-store";
 import { applyLeadEvent, type Lead } from "../../../lib/leads/leads";
@@ -234,5 +234,17 @@ describe("a hand payment's time", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+describe("cleanPatch", () => {
+  it("refuses fields that only claim their type", () => {
+    expect(cleanPatch({ snoozeUntil: 123 })).toEqual({ error: "Bad time.", status: 400 });
+    expect(cleanPatch({ stage: "Nope" })).toEqual({ error: "Unknown stage.", status: 400 });
+    expect(cleanPatch({ contract: "Maybe" })).toEqual({ error: "Unknown status.", status: 400 });
+    expect(cleanPatch({ quoteToInvoice: 5 })).toEqual({ error: "No such quote.", status: 404 });
+  });
+
+  it("passes a well formed patch through, waking a snooze with an empty string", () => {
+    expect(cleanPatch({ stage: "Quoted", contract: "Sent", snoozeUntil: "" })).toEqual({ stage: "Quoted", contract: "Sent" });
   });
 });

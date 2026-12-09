@@ -13,7 +13,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Divider } from "@astryxdesign/core/Divider";
-import { canonical } from "@/lib/seal";
+import { canonicalEmail } from "@/lib/seal";
 import { dayLabel } from "@/lib/leads/lead-desk";
 import { pastCloseDate, type ProofRow } from "@/lib/proofs/proof-desk";
 import { stage } from "@/lib/proofs/proof-model";
@@ -47,7 +47,7 @@ function facts(p: ProofRow, lead: string): string {
             : null,
       ];
   if (pastCloseDate(p)) parts.push("closed");
-  if (p.email && canonical(p.email) !== canonical(lead)) parts.push(`to ${p.email}`);
+  if (p.email && canonicalEmail(p.email) !== canonicalEmail(lead)) parts.push(`to ${p.email}`);
   return parts.filter(Boolean).join(" · ");
 }
 

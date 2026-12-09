@@ -4,10 +4,9 @@ import * as React from "react";
 import Link from "next/link";
 import { useClock } from "@/components/proofs/use-clock";
 import { amountOwed, cardPrice, closingSoon, lookStarts, shotOrder, THUMB_W, type PublicProof } from "@/lib/proofs/proof-model";
-import { ProofWall } from "@/components/proofs/wall";
+import { ProofWall, wallOn } from "@/components/proofs/wall";
 import { ProofCursor } from "@/components/proofs/cursor";
 import { useGridwall } from "@/lib/proofs/gridwall";
-import { qflag } from "@/lib/flags/query";
 import { looksLikeEmail, noSubscribe } from "@/lib/utils";
 import { localRemove, sessionGet, sessionRemove, sessionSet } from "@/lib/storage";
 import { postJson } from "@/lib/http";
@@ -42,7 +41,6 @@ type Job = "track" | "send";
 
 // The gate as the grid's own wall (components/proofs/wall.tsx) by default;
 // `?proofwall=0` for the plain gate. Read on the client only.
-const readWall = () => !qflag("proofwall", "0");
 /** A frame's address at full size, and the 800px copy the grid and the walls use. */
 const frameSrc = (token: string, id: string) => `/proof/${token}/f/${encodeURIComponent(id)}`;
 const thumbOf = (token: string, id: string) => `${frameSrc(token, id)}?w=${THUMB_W}`;
@@ -318,7 +316,7 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
   const { open, setOpen, nextOf } = useLightbox({ frames, seq, toggle });
   // When they sent, whether the receipt mail went out and what was paid, so the done screen says only what is true.
   const [sent, setSent] = React.useState<Sent>({ at: initial.submittedAt, mailed: initial.mailed, paid: initial.paid });
-  const wall = React.useSyncExternalStore(noSubscribe, readWall, () => false);
+  const wall = React.useSyncExternalStore(noSubscribe, wallOn, () => false);
   const tune = useGridwall();
   // The name greets them in the header for this visit only; it is not saved or sent.
   const [hello, setHello] = React.useState<string | null>(null);

@@ -11,6 +11,7 @@ import { alertLater } from "@/lib/email/error-alert";
 import imageLoader from "@/image-loader";
 import LOOKS from "@/lib/leads/looks.json";
 import { sha256Hex } from "@/lib/token";
+import { logged } from "@/lib/utils";
 import { TURNSTILE_FIELD, secretFor, stops, verifyTurnstile } from "@/lib/turnstile";
 import {
   COOLDOWN_MS,
@@ -32,7 +33,7 @@ import {
   visitContext,
 } from "@/lib/leads/enquiry";
 import { outbound } from "@/lib/net";
-import { lockOp, type LockEnv } from "@/lib/booking/engine";
+import { lockOp, type LockEnv } from "@/lib/lock/client";
 
 /**
  * Handles a contact submission.
@@ -167,7 +168,8 @@ export async function submitEnquiry(_prev: ContactState, formData: FormData): Pr
     return { status: "sent", message: SENT };
   } catch (err) {
     // Never swallow this: hand back a route that definitely works.
-    console.error("contact: could not store the enquiry", err);
+    console.error("contact: could not store the enquiry", String(err));
+    await alertLater("contact: could not store the enquiry", err);
     return {
       status: "unconfigured",
       values,
@@ -322,7 +324,7 @@ async function storeEnquiry(
       ),
     );
   } catch (err) {
-    console.error("contact: stored the enquiry but not its images", err);
+    console.error("contact: stored the enquiry but not its images", String(err));
   }
   return { stored, picks, uploads, lead };
 }
@@ -337,12 +339,12 @@ async function countSend(inbox: Inbox, hash: string, now: number, today: number)
     .put(cooldownKey(hash), String(now), {
       expirationTtl: Math.ceil(COOLDOWN_MS / 1000),
     })
-    .catch((err: unknown) => console.error("contact: cooldown not written", err));
+    .catch(logged("contact: cooldown not written"));
   await inbox
     .put(dayKey(now), String(today + 1), {
       expirationTtl: 2 * 24 * 60 * 60,
     })
-    .catch((err: unknown) => console.error("contact: day count not written", err));
+    .catch(logged("contact: day count not written"));
 }
 
 /* A copy to Julian's mail, so an enquiry reaches him where he already
@@ -393,7 +395,7 @@ async function sendNotices(
     } catch (err) {
       // Images can push a mail past the size limit: the mail matters more, so it goes again without them, as `alertHello` does.
       if (!files.length) throw err;
-      console.error("contact: mail with images failed, sending without them", err);
+      console.error("contact: mail with images failed, sending without them", String(err));
       const plain = emailCopy(stored, LOOKS);
       const note = `${files.length} image(s) were too large to attach. They are in the Inbox, or ask the client to email them.`;
       await mail({ ...plain, text: `${plain.text}\n\n${note}`, html: `${plain.html}<p>${note}</p>` }, []);
@@ -401,7 +403,7 @@ async function sendNotices(
     // The subject, for the lead log; null when nothing went out.
     return env.EMAIL ? subject : null;
   } catch (err) {
-    console.error("contact: stored the enquiry but could not mail a copy", err);
+    console.error("contact: stored the enquiry but could not mail a copy", String(err));
     return null;
   }
 }
@@ -442,7 +444,7 @@ async function pickAttachments(picks: string[], assets?: { fetch: typeof fetch }
           },
         };
       } catch (err) {
-        console.error("contact: pick not attached", src, err);
+        console.error("contact: pick not attached", src, String(err));
         return null;
       }
     }),

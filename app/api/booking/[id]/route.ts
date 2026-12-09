@@ -1,5 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { lockOp, clientView, type ChangeResult } from "@/lib/booking/engine";
+import { clientView, type ChangeResult } from "@/lib/booking/engine";
+import { lockOp } from "@/lib/lock/client";
 import { refuseAdmin } from "@/lib/admin/vouch";
 import { tokenOpens } from "@/lib/booking/manage-link";
 import { afterRescheduled } from "@/lib/booking/confirm";

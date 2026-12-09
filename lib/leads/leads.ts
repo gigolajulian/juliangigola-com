@@ -110,7 +110,7 @@ export type Flag = "stuck" | "no-deposit";
 
 /** A hand edit the lead desk sends to PATCH /api/leads, beside the lead's plain `id`. */
 export type LeadPatch = {
-  stage?: string;
+  stage?: Stage;
   snoozeUntil?: string;
   seen?: boolean;
   archive?: boolean;
@@ -126,8 +126,8 @@ export type LeadPatch = {
   licence?: { use?: string; end?: string } | null;
   /** The delivery due day and edits owed; null clears it. */
   deliver?: { due?: string; count?: number } | null;
-  contract?: string;
-  release?: string;
+  contract?: Paper;
+  release?: Paper;
   /** An invoice settled by hand (cash, Zelle), or opened again. */
   invoicePaid?: { no: string; paid: boolean };
   /** A site deposit's Stripe dashboard link, for a lead booked before the engine set it (`recordBooking`, 2026-12-03). */

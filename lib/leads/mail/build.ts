@@ -1,4 +1,4 @@
-import { gcal } from "@/lib/google";
+import { googleApi } from "@/lib/google";
 import { bodyHtml, PLAIN_SIGNATURE, SIGNATURE_FALLBACK } from "./html";
 
 export { bodyHtml, PLAIN_SIGNATURE, SIGNATURE_FALLBACK };
@@ -17,7 +17,6 @@ export const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 export const ME = "hello@juliangigola.com";
 const FROM = `Julian Gigola <${ME}>`;
 
-
 const DAY_MS = 864e5;
 let held: { html: string; until: number } | null = null;
 /** Drops the cached signature (tests). */
@@ -27,16 +26,13 @@ export const forgetSignature = () => (held = null);
 export async function signature(secret: string | undefined, now = Date.now()): Promise<string> {
   if (held && now < held.until) return held.html;
   try {
-    const s = await gcal<{ signature?: string }>(secret, `${GMAIL}/settings/sendAs/${encodeURIComponent(ME)}`);
+    const s = await googleApi<{ signature?: string }>(secret, `${GMAIL}/settings/sendAs/${encodeURIComponent(ME)}`);
     if (s.signature?.trim()) return (held = { html: s.signature.trim(), until: now + DAY_MS }).html;
   } catch (e) {
     console.error("mail: signature from Gmail", String(e));
   }
   return SIGNATURE_FALLBACK;
 }
-
-
-
 
 /** One header line: control characters out, so a typed newline can't add a header. */
 const line = (s: string) => s.replace(/[\x00-\x1f\x7f]+/g, " ").trim();

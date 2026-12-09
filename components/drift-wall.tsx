@@ -27,18 +27,14 @@ export type DriftWallProps = {
   perspective?: number;
   depth?: number;
   speed?: number;
-  fade?: number;
   dim?: number;
   overlayColor?: string;
-  limit?: number;
   density?: number;
   hold?: boolean;
   /** The tiles build up row by row instead of streaming in (the 404). */
   build?: boolean;
   /** Every tile in view shows at once, with no stream or build (the proof gate, like the delivery's). */
   together?: boolean;
-  /** The proof gate's: the plane eases flat and face on, shifted this far right, and the columns stop. */
-  flatten?: number;
   /** The tilted plane's scale and its shift from the middle in px (the proof gate's tuned wall; the site's is 1.18, 0, 0). */
   scale?: number;
   offsetX?: number;
@@ -46,8 +42,6 @@ export type DriftWallProps = {
   /** Where, from the top of the wall, each column's first tile starts with the wall flat (the proof gate: the gallery's first row). */
   start?: number;
   onShown?: () => void;
-  className?: string;
-  style?: Record<string, string | number>;
 };
 
 // Read through `useSyncExternalStore` rather than set from an effect: the
@@ -62,6 +56,8 @@ const readReduced = () => window.matchMedia(REDUCED).matches;
 
 // Fixed: every caller took the defaults. Columns drift up, each at its own pace.
 const VARIANCE = 0.45;
+/** How much of the wall fades out toward its edges. */
+const FADE = 0.6;
 const PARALLAX = 0.6;
 const LIFT = 16;
 const DIR_SIGN = 1;
@@ -84,12 +80,8 @@ export function DriftWall({
   perspective = 1200,
   depth = 120,
   speed = 42,
-  fade = 0.6,
   dim = 0.55,
   overlayColor = "#060010",
-  // A ceiling on the photographs it loads, however many columns it
-  // takes to cover the screen: past it the columns share them.
-  limit,
   // How sharp, as a share of the tile's width: under 1 the browser picks
   // a smaller copy for a wall that is only background.
   density = 1,
@@ -98,14 +90,11 @@ export function DriftWall({
   hold = false,
   build = false,
   together = false,
-  flatten,
   scale = 1.18,
   offsetX = 0,
   offsetY = 0,
   start,
   onShown,
-  className = "",
-  style,
 }: DriftWallProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const planeRef = useRef<HTMLDivElement>(null);
@@ -218,21 +207,15 @@ export function DriftWall({
     // (3440x1440 showed a card twice).
     const wide = containerWidth > containerHeight * 2 ? 1 : 0;
     const perCol = Math.min(6, Math.max(4, Math.ceil((containerHeight * 1.4) / unit) + 1 + wide));
-    const pool = containerWidth ? items.slice(0, Math.min(limit ?? Infinity, colCount * perCol)) : items;
+    const pool = containerWidth ? items.slice(0, colCount * perCol) : items;
     if (pool.length >= colCount * 4) {
       const cols = Array.from({ length: colCount }, (): DriftWallItem[] => []);
       pool.forEach((item, i) => cols[i % colCount].push(item));
       return cols;
     }
-    /* Capped: each column runs through the capped set at a column's
-       length, from its own place in it, so nothing past the ceiling loads
-       and no column is longer than it has to be. */
-    if (limit) {
-      return Array.from({ length: colCount }, (_, c) => Array.from({ length: perCol }, (_, k) => pool[(c * 7 + k * 5) % pool.length]));
-    }
     const run = Math.min(items.length, 6);
     return Array.from({ length: colCount }, (_, c) => Array.from({ length: run }, (_, k) => items[(c * 7 + k * 5) % items.length]));
-  }, [items, colCount, containerWidth, containerHeight, tileHeight, gap, limit]);
+  }, [items, colCount, containerWidth, containerHeight, tileHeight, gap]);
 
   const columnMeta = useMemo(() => {
     const unit = tileHeight + gap;
@@ -274,15 +257,10 @@ export function DriftWall({
     });
   }, [columnMeta, columnItems, start, containerHeight, gap]);
 
-  const flatRef = useRef(flatten);
   const applyPlaneTransform = useCallback(
     (px: number, py: number) => {
       const plane = planeRef.current;
       if (!plane) return;
-      if (flatRef.current !== undefined) {
-        plane.style.transform = `translate(calc(-50% + ${flatRef.current}px), -50%)`;
-        return;
-      }
       plane.style.transform =
         (offsetX || offsetY ? `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px)) ` : `translate(-50%, -50%) `) +
         `scale(${scale}) ` +
@@ -351,8 +329,6 @@ export function DriftWall({
       const paused = heldRef.current;
       anims.forEach((a, c) => {
         if (!a) return;
-        // Flattening with the columns stopped from outside (`proofs/wall.tsx`): left where they were put.
-        if (flatRef.current !== undefined && a.playState === "paused") return;
         const target = paused || hoveredColRef.current === c ? 0 : 1;
         if (rates[c] === target) {
           // Held and stopped: paused outright, so nothing runs at rate 0.
@@ -418,17 +394,9 @@ export function DriftWall({
   }, [baseVelocities, columnMeta, reduced, applyPlaneTransform]);
 
   useEffect(() => {
-    heldRef.current = hold || flatten !== undefined;
+    heldRef.current = hold;
     wakeRef.current();
-  }, [hold, flatten]);
-
-  useEffect(() => {
-    flatRef.current = flatten;
-    const plane = planeRef.current;
-    if (flatten === undefined || !plane) return;
-    plane.style.transition = "transform var(--dw-flat, 1.3s) var(--dw-flat-ease, cubic-bezier(.45,0,.2,1))";
-    applyPlaneTransform(0, 0);
-  }, [flatten, applyPlaneTransform]);
+  }, [hold]);
 
   const activate = useCallback((id: string, index: number) => {
     activeIdRef.current = id;
@@ -484,10 +452,9 @@ export function DriftWall({
         "--dw-lift": `${LIFT}px`,
         "--dw-dim": dim,
         "--dw-overlay": overlayColor,
-        "--dw-edge": `${Math.max(0, (1 - fade) * 100)}%`,
-        ...style,
+        "--dw-edge": `${Math.max(0, (1 - FADE) * 100)}%`,
       }) as CSSProperties,
-    [tileWidth, tileHeight, gap, radius, perspective, dim, overlayColor, fade, style],
+    [tileWidth, tileHeight, gap, radius, perspective, dim, overlayColor],
   );
 
   const renderTile = (item: DriftWallItem, id: string, colIndex: number): ReactNode => {
@@ -544,7 +511,7 @@ export function DriftWall({
     );
   };
 
-  const rootClass = ["drift-wall", shown ? "is-shown" : "", reduced ? "drift-wall--reduced" : "", className].filter(Boolean).join(" ");
+  const rootClass = ["drift-wall", shown ? "is-shown" : "", reduced ? "drift-wall--reduced" : ""].filter(Boolean).join(" ");
 
   return (
     <div
