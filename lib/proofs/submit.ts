@@ -45,7 +45,12 @@ export async function finalize(env: Env, kv: KV, s: Seal, p: Proof, paid?: Proof
   if (to) {
     await recordLead(env, to, {
       // Keyed by the payment when there is one, so a repeat is the same line on the lead.
-      event: { at, kind: "selects", ref: `selects:${done.token}:${paid?.session ?? at}`, note: `${done.selects.length} frames, ${done.name}` },
+      event: {
+        at,
+        kind: "selects",
+        ref: `selects:${done.token}:${paid?.session ?? at}`,
+        note: `${done.selects.length} frames, ${done.name}`,
+      },
     });
     // A shoot balance paid here settles its invoice; Stripe's webhook skips these (`metadata[proof]`).
     if (paid && !paid.pending && !paid.failed)
@@ -179,14 +184,23 @@ export async function recheckTransfer(key: string, p: Proof): Promise<Proof | nu
 /** recheckTransfer, written back, with a cleared payment put on the client's lead: finalize skipped it while it
  * settled, and Stripe's webhook skips proof payments. Keyed by the session, so a second check is the same line. */
 export async function settleTransfer(env: Env, kv: KV, s: Seal, p: Proof): Promise<Proof> {
-  const moved = env.STRIPE_SECRET_KEY && p.paid?.pending ? await recheckTransfer(env.STRIPE_SECRET_KEY, p).catch(() => null) : null;
+  const moved =
+    env.STRIPE_SECRET_KEY && p.paid?.pending
+      ? await recheckTransfer(env.STRIPE_SECRET_KEY, p).catch(logged("proof transfer recheck", p.token))
+      : null;
   if (!moved?.paid) return p;
   const to = moved.submittedBy ?? moved.email;
   // The lead first: if it fails the gallery stays pending, so the next check tries both again.
   const r =
     to && !moved.paid.failed
       ? await recordLead(env, to, {
-          event: { at: new Date().toISOString(), kind: "payment", ref: moved.paid.session, note: `Proofs, ${moved.name}`, amount: moved.paid.amount / 100 },
+          event: {
+            at: new Date().toISOString(),
+            kind: "payment",
+            ref: moved.paid.session,
+            note: `Proofs, ${moved.name}`,
+            amount: moved.paid.amount / 100,
+          },
           settles: true,
         })
       : null;

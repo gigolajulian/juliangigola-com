@@ -45,7 +45,8 @@ const plain = (raw: string) =>
   decode(raw).replace(/Content-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]+)/g, (_, b: string) =>
     new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\r\n/g, "")), (c) => c.charCodeAt(0))),
   );
-const headersOf = (raw: string) => Object.fromEntries([...decode(raw).matchAll(/^([\w-]+): (.*)$/gm)].map((m) => [m[1].toLowerCase(), m[2]]));
+const headersOf = (raw: string) =>
+  Object.fromEntries([...decode(raw).matchAll(/^([\w-]+): (.*)$/gm)].map((m) => [m[1].toLowerCase(), m[2]]));
 const meta = (m: Msg) => {
   const h = m.raw ? headersOf(m.raw) : {};
   return { ...m, payload: { headers: Object.entries(h).map(([name, value]) => ({ name, value })) } };
@@ -76,11 +77,23 @@ beforeEach(() => {
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     const path = new URL(url).pathname.replace("/gmail/v1/users/me", "");
-    if (scope === "missing" && !path.startsWith("/settings")) return Response.json({ error: { message: "Request had insufficient authentication scopes." } }, { status: 403 });
+    if (scope === "missing" && !path.startsWith("/settings"))
+      return Response.json({ error: { message: "Request had insufficient authentication scopes." } }, { status: 403 });
     // Gmail is slow, so without the lock a second send would read the draft before the first one sends.
     await new Promise((go) => setTimeout(go, 3));
     if (path.startsWith("/settings/sendAs/")) return Response.json(sig === undefined ? {} : { signature: sig });
-    if (path === "/messages/m-in") return Response.json({ id: "m-in", threadId: "t-lead", payload: { headers: [{ name: "Message-ID", value: "<in@example.com>" }, { name: "References", value: "<first@example.com>" }, { name: "Subject", value: "Portraits" }] } });
+    if (path === "/messages/m-in")
+      return Response.json({
+        id: "m-in",
+        threadId: "t-lead",
+        payload: {
+          headers: [
+            { name: "Message-ID", value: "<in@example.com>" },
+            { name: "References", value: "<first@example.com>" },
+            { name: "Subject", value: "Portraits" },
+          ],
+        },
+      });
     if (path === "/drafts" && method === "POST") {
       const id = `d${++n}`;
       const threadId = body.message.threadId ?? `t${n}`;
@@ -104,7 +117,7 @@ beforeEach(() => {
     if (draft) {
       const d = drafts.get(draft);
       if (!d) return Response.json({ error: { message: "Requested entity was not found." } }, { status: 404 });
-      if (method === "DELETE") return drafts.delete(draft), new Response(null, { status: 204 });
+      if (method === "DELETE") return (drafts.delete(draft), new Response(null, { status: 204 }));
       if (method === "PUT") {
         // Gmail gives the draft a new message on every update; the draft id stays.
         const next = { ...d, id: `m${++n}`, raw: body.message.raw };
@@ -121,11 +134,25 @@ beforeEach(() => {
 
 const admin = { "cf-access-jwt-assertion": "human" };
 const call = (handler: (r: Request) => Promise<Response>, method: string, q = "", body?: unknown) =>
-  handler(new Request(`https://juliangigola.com/api/leads/draft${q}`, { method, headers: admin, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }));
-const MAIL = { to: "client@example.com", subject: "Your session", text: "Hi Ana,\n\nThe gallery: https://juliangigola.com/portfolio?x=1\n\nThanks," };
+  handler(
+    new Request(`https://juliangigola.com/api/leads/draft${q}`, {
+      method,
+      headers: admin,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+  );
+const MAIL = {
+  to: "client@example.com",
+  subject: "Your session",
+  text: "Hi Ana,\n\nThe gallery: https://juliangigola.com/portfolio?x=1\n\nThanks,",
+};
 const lock = () => ctx.env.BOOKING_LOCK as ReturnType<typeof fakeLock>;
 const lockSend = async (arg: { id: string; messageId?: string }) =>
-  (await lock().get().fetch("https://lock/", { method: "POST", body: JSON.stringify({ op: "sendDraft", arg }) })).json();
+  (
+    await lock()
+      .get()
+      .fetch("https://lock/", { method: "POST", body: JSON.stringify({ op: "sendDraft", arg }) })
+  ).json();
 const newDraft = async () => ((await (await call(POST, "POST", "", MAIL)).json()) as { draft: { id: string; messageId: string } }).draft;
 
 describe("the message built for Gmail", () => {
@@ -187,7 +214,9 @@ describe("/api/leads/draft", () => {
   });
 
   it("puts a reply in its thread", async () => {
-    const { id } = await ((await call(POST, "POST", "", { ...MAIL, replyTo: "m-in" })).json() as Promise<{ draft: { id: string } }>).then((j) => j.draft);
+    const { id } = await ((await call(POST, "POST", "", { ...MAIL, replyTo: "m-in" })).json() as Promise<{ draft: { id: string } }>).then(
+      (j) => j.draft,
+    );
     expect(drafts.get(id)!.threadId).toBe("t-lead");
     const h = headersOf(drafts.get(id)!.raw!);
     expect(h["in-reply-to"]).toBe("<in@example.com>");
@@ -195,7 +224,9 @@ describe("/api/leads/draft", () => {
   });
 
   it("leaves tracking off when asked", async () => {
-    const { id } = await ((await call(POST, "POST", "", { ...MAIL, track: false })).json() as Promise<{ draft: { id: string } }>).then((j) => j.draft);
+    const { id } = await ((await call(POST, "POST", "", { ...MAIL, track: false })).json() as Promise<{ draft: { id: string } }>).then(
+      (j) => j.draft,
+    );
     expect(headersOf(drafts.get(id)!.raw!)["x-jg-track"]).toBeUndefined();
   });
 
@@ -322,7 +353,9 @@ describe("phase 2: a tracked draft", () => {
   });
 
   it("has no pixel and no record when tracking is off, and the read route is admin only", async () => {
-    const { id } = await ((await call(POST, "POST", "", { ...MAIL, track: false })).json() as Promise<{ draft: { id: string } }>).then((j) => j.draft);
+    const { id } = await ((await call(POST, "POST", "", { ...MAIL, track: false })).json() as Promise<{ draft: { id: string } }>).then(
+      (j) => j.draft,
+    );
     expect(plain(drafts.get(id)!.raw!)).not.toContain("/m/");
     expect([...store.data.keys()].some((k) => k.startsWith("mail:"))).toBe(false);
     expect((await TRACK(new Request("https://juliangigola.com/api/leads/track?t=0123456789abcdef01234567"))).status).toBe(401);
@@ -340,6 +373,16 @@ describe("phase 2: when the lock can't note a draft", () => {
     expect(plain(raw)).not.toContain("/m/");
     expect(headersOf(raw)["x-jg-track"]).toBeUndefined();
     expect(draft.track).toBeUndefined();
+  });
+});
+
+describe("/api/leads/draft GET when the lock will not answer", () => {
+  it("answers 503, not a draft that looks never sent", async () => {
+    const d = (await (await call(POST, "POST", "", MAIL)).json()) as { draft: { id: string } };
+    ctx.env.BOOKING_LOCK = fakeLock({ fetch: async () => Response.json({ error: "down" }, { status: 500 }) });
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await call(GET, "GET", `?id=${d.draft.id}`)).status).toBe(503);
+    err.mockRestore();
   });
 });
 
@@ -369,7 +412,9 @@ describe("phase 3: Send", () => {
     const taps = await Promise.all([1, 2, 3].map(() => send(human, { id: d.draft.id, messageId: d.draft.messageId })));
     expect(taps.map((r) => r.status)).toEqual([200, 200, 200]);
     expect(sends).toBe(1);
-    const read = (await (await TRACK(new Request(`https://juliangigola.com/api/leads/track?t=${d.draft.track}`, { headers: admin }))).json()) as {
+    const read = (await (
+      await TRACK(new Request(`https://juliangigola.com/api/leads/track?t=${d.draft.track}`, { headers: admin }))
+    ).json()) as {
       record: { sent?: { id: string } };
     };
     expect(read.record.sent?.id).toBe("s1");
