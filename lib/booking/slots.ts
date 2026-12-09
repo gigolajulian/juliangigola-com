@@ -160,6 +160,7 @@ async function feedKey(src: string) {
 function icsFeed(src: string): Promise<Busy[]> {
   const hit = feeds.get(src);
   if (hit && Date.now() - hit.at < 3e5) return hit.busy;
+  // Infinity keeps the in-flight read fresh so callers share it; readFeed restamps `at` when it lands.
   const pending = { at: Infinity, busy: capped(readFeed(src)) };
   feeds.set(src, pending);
   pending.busy.catch(() => {

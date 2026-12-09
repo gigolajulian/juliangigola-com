@@ -16,7 +16,7 @@
  * listed under `elsewhere`, for Julian to answer from those services.
  * Server only. Read only: nothing is written, nothing is mailed.
  * ─────────────────────────────────────────────────────────────── */
-import { canonical, type Sealer } from "@/lib/seal";
+import { canonicalEmail, type Sealer } from "@/lib/seal";
 import { everyKey, type InboxKV as KV } from "@/lib/kv";
 import { readLog } from "./activity-log";
 import { personKey, readLead } from "./lead-store";
@@ -80,10 +80,10 @@ const ELSEWHERE = [
   "Stripe: payments, refunds and receipts, under Stripe's own records.",
 ];
 
-const same = (a: string | undefined, b: string) => !!a && canonical(a) === b;
+const same = (a: string | undefined, b: string) => !!a && canonicalEmail(a) === b;
 
 function galleryCopy(p: Proof, who: string): GalleryCopy | null {
-  const visits = Object.entries(p.viewers ?? {}).find(([k]) => canonical(k) === who)?.[1];
+  const visits = Object.entries(p.viewers ?? {}).find(([k]) => canonicalEmail(k) === who)?.[1];
   const theirs = same(p.email, who) || same(p.submittedBy, who) || !!visits;
   if (!theirs) return null;
   const nameOf = (id: string) => p.frames.find((f) => f.id === id)?.file ?? id;
@@ -121,7 +121,7 @@ const tryOpen = async <T>(what: string, unreadable: string[], fallback: T, read:
 
 /** Everything the site's own records hold about `email`, as of `now`. Read only. */
 export async function subjectExport(kv: KV, s: Sealer, email: string, now = new Date()): Promise<SubjectExport> {
-  const who = canonical(email);
+  const who = canonicalEmail(email);
   const id = await s.id(email);
   const unreadable: string[] = [];
 

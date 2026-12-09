@@ -27,7 +27,7 @@ export function PassGate({ id, kind }: { id: string; kind: "proofs" | "photos" }
     let r = await postJson(`/api/proof/${id}/unlock`, { password: value });
     // Bot check on for this gallery, third try on (lib/proofs/gallery-api.ts): Turnstile, then the same try again.
     if (!r.ok && r.code === "check" && ts.on) {
-      const c = await ts.get(btn.current);
+      const c = await ts.token(btn.current);
       if (c.cancel) return setBusy(false);
       r = await postJson(`/api/proof/${id}/unlock`, { password: value, turnstile: c.token });
       ts.reset();

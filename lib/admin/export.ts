@@ -19,8 +19,6 @@ import type { Sealer } from "@/lib/seal";
 import { TZ } from "@/lib/time-zone";
 import type { Dataset } from "@/lib/admin/export-sets";
 
-export { DATASETS, isDataset, type Dataset } from "@/lib/admin/export-sets";
-
 const table = (cols: string[], rows: unknown[][]) => [cols.join(","), ...rows.map((r) => r.map(csvCell).join(","))].join("\r\n") + "\r\n";
 const usd = (cents?: number) => (cents === undefined ? "" : (cents / 100).toFixed(2));
 const PAY_KINDS = new Set(["payment", "invoice-paid", "refund"]);

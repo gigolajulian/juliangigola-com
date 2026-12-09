@@ -219,16 +219,7 @@ export const enquiryKey = (at: number, nonce: string): string => `msg:${String(a
 /** The day bucket a timestamp belongs to, for the daily cap. */
 export const dayKey = (at: number): string => `count:${new Date(at).toISOString().slice(0, 10)}`;
 
-/**
- * The cooldown key for a sender.
- *
- * Keyed on a hash rather than the address itself. An IP address is personal
- * data and this is a photography site's spam guard — there is no reason for
- * the store to hold one, and a hash answers the only question being asked
- * ("has this sender just written?") exactly as well. `salt` is the sending
- * day, so yesterday's hashes cannot be looked up against today's and the keys
- * fall out of use on their own.
- */
+/** The cooldown key for a sender hash (see `senderHash` in enquiry-action.ts). */
 export const cooldownKey = (hash: string): string => `cool:${hash}`;
 
 /* ── what the form may send ───────────────────────────────────────

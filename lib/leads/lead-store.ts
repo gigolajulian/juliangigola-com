@@ -1,6 +1,6 @@
 /* Reading, writing and pushing leads (KV, LEADS_KEY, web push). Server only: the
  * desk's components import the pure model from `lib/leads/leads.ts`. */
-import { canonical } from "@/lib/seal";
+import { canonicalEmail } from "@/lib/seal";
 import { sealerFor, type Sealer, type SealKeys } from "@/lib/seal";
 import { notify, pushFor } from "./lead-push";
 import { appendLog, forgetLog, newEvents } from "./activity-log";
@@ -106,7 +106,7 @@ export async function writeLead(kv: KV, s: Sealer, id: string, given: Lead, from
 const CANON = "leads:canon";
 /**
  * Once: moves each lead stored before ids ignored Gmail dots and "+tags"
- * (`canonical` in lib/seal.ts) to its new id. A lead whose
+ * (`canonicalEmail` in lib/seal.ts) to its new id. A lead whose
  * new id is already taken stays put, for Merge on the desk. Returns how many moved.
  */
 export async function canonLeads(kv: KV, s: Sealer): Promise<number> {
@@ -182,7 +182,7 @@ export async function onLead(env: LeadStore, email: string): Promise<boolean> {
 }
 
 /** Whether the lead still lists this address: an alias left behind (a lead recreated at the same id, a failed cleanup) routes nothing. */
-export const hasPerson = (lead: Lead, email: string) => !!lead.people?.some((p) => canonical(p.email) === canonical(email));
+export const hasPerson = (lead: Lead, email: string) => !!lead.people?.some((p) => canonicalEmail(p.email) === canonicalEmail(email));
 
 /** Points every person on the lead at it, and drops the aliases of people taken off it (only those still pointing here). */
 export async function linkPeople(kv: KV, s: Sealer, id: string, now: Person[] = [], was: Person[] = []): Promise<void> {
@@ -200,8 +200,8 @@ export async function copiesFor(kv: KV, s: Sealer, to: string): Promise<string[]
   const { lead } = await findLead(kv, s, to);
   if (!lead) return [];
   const all = [lead.email, ...(lead.people ?? []).filter((p) => p.cc !== false).map((p) => p.email)];
-  const seen = new Set([canonical(to)]);
-  return all.filter((e) => mailable(e) && !seen.has(canonical(e)) && !!seen.add(canonical(e)));
+  const seen = new Set([canonicalEmail(to)]);
+  return all.filter((e) => mailable(e) && !seen.has(canonicalEmail(e)) && !!seen.add(canonicalEmail(e)));
 }
 
 /** Logs a mail the site sent against the person it was about. Never throws. */

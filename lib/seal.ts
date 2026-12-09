@@ -15,7 +15,7 @@
 /** One person's address, however they spell it, so the sealed id and the desk match the same person.
     A lead typed gigola.julian@gmail.com whose mail came from gigolajulian@gmail.com never met.
     Gmail ignores dots and anything after "+", so the id does too. Pure, so client code imports it too. */
-export function canonical(email: string): string {
+export function canonicalEmail(email: string): string {
   const e = email.trim().toLowerCase();
   const at = e.lastIndexOf("@");
   const [user, domain] = [e.slice(0, at), e.slice(at + 1)];
@@ -119,9 +119,9 @@ async function make(raw: Uint8Array, idRaw: Uint8Array, oldRaw: Uint8Array | nul
     return `${b64(iv)}.${b64(ct)}`;
   };
   return {
-    id: (email) => hmac(canonical(email)),
+    id: (email) => hmac(canonicalEmail(email)),
     async ids(email) {
-      const [now, before] = await Promise.all([hmac(canonical(email)), hmac(email.trim().toLowerCase())]);
+      const [now, before] = await Promise.all([hmac(canonicalEmail(email)), hmac(email.trim().toLowerCase())]);
       return now === before ? [now] : [now, before];
     },
     seal: (value) => seal(JSON.stringify(value)),

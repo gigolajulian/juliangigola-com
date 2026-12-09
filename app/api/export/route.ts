@@ -1,5 +1,6 @@
 import { sealedGate } from "@/lib/admin/gate";
-import { exportFiles, isDataset } from "@/lib/admin/export";
+import { exportFiles } from "@/lib/admin/export";
+import { isDataset } from "@/lib/admin/export-sets";
 import { json, NO_STORE } from "@/lib/http";
 
 /* GET /api/export?sets=leads,payments[&since=YYYY-MM-DD]: the picked sets as CSV, zipped when more than one.
