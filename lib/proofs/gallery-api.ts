@@ -112,14 +112,14 @@ async function where() {
 }
 
 /** Every public proof body: picks and looks for a few hundred frames fit well under this. */
-export const BODY_MAX = 256 * 1024;
+export const GALLERY_BODY = 256 * 1024;
 
 export async function selectsPatch(token: string, request: Request) {
   const g = await load(token, request);
   if (!g) return json({ error: "This gallery closed." }, 404);
   if (g instanceof Response) return g;
   // Autosave writes a beat after each change, more often than the five a minute of PUBLIC_WRITE_LIMIT: its own kind on the download limiter (60 a minute).
-  const b = (await bodyOf(request, BODY_MAX)) ?? {};
+  const b = (await bodyOf(request, GALLERY_BODY)) ?? {};
   if (typeof b.email !== "string" || !isEmail(b.email)) return json({ error: "Add your email first." }, 400);
   const slow = await limited(g.env.DOWNLOAD_LIMIT, "selects", request, `${token}:${viewerKey(b.email)}`);
   if (slow) return slow;
@@ -258,7 +258,7 @@ export async function send(token: string, request: Request, b: Record<string, un
 
 /** The old single POST, picking the job by body shape. Kept while open tabs and older pages still call it. */
 export async function legacyPost(token: string, request: Request) {
-  const b = (await bodyOf(request, BODY_MAX)) ?? {};
+  const b = (await bodyOf(request, GALLERY_BODY)) ?? {};
   if (b.action === "unlock") return unlock(token, request, b.password);
   return b.action === "track" ? track(token, request, b) : send(token, request, b);
 }

@@ -1,4 +1,4 @@
-import { gcal } from "@/lib/google";
+import { googleApi } from "@/lib/google";
 import { statusOf } from "@/lib/http";
 import type { Store } from "@/lib/lock/store";
 import { GMAIL } from "./build";
@@ -37,7 +37,7 @@ export const sendRecord = async (store: Store, draftId: string) => (await store.
 
 /** The sent copy of a lost send: in its thread, labelled SENT, no older than the send itself. */
 async function sentCopy(secret: string | undefined, r: SendRecord): Promise<GmailMessage | undefined> {
-  const { messages = [] } = await gcal<{ messages?: GmailMessage[] }>(
+  const { messages = [] } = await googleApi<{ messages?: GmailMessage[] }>(
     secret,
     `${GMAIL}/threads/${encodeURIComponent(r.threadId)}?format=minimal`,
   );
@@ -86,7 +86,7 @@ export async function sendDraft(
   const sending: SendRecord = { state: "sending", at: new Date(now).toISOString(), messageId: draft.messageId, threadId: draft.threadId };
   await store.put(key, sending);
   try {
-    const sent = await gcal<GmailMessage>(secret, `${GMAIL}/drafts/send`, { method: "POST", body: { id: arg.id } });
+    const sent = await googleApi<GmailMessage>(secret, `${GMAIL}/drafts/send`, { method: "POST", body: { id: arg.id } });
     const record: SendRecord = { ...sending, state: "sent", sentId: sent.id, threadId: sent.threadId || sending.threadId };
     await store.put(key, record);
     return { status: "sent", record };

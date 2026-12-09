@@ -249,6 +249,8 @@ export async function recordLead(env: LeadStore, email: string, change: Change |
       out = await once();
     } catch (e2) {
       console.error("lead, not recorded", String(e2));
+      // Most callers go on without the answer (a hand payment, a stuck deposit flag): hello@ hears of it here.
+      await alertLater("lead not recorded", e2);
       return { status: "failed" };
     }
   }

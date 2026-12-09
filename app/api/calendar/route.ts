@@ -1,5 +1,5 @@
 import { TZ, DAY_MS } from "@/lib/time-zone";
-import { gcal } from "@/lib/google";
+import { googleApi } from "@/lib/google";
 import { looksLikeEmail } from "@/lib/utils";
 import { busyAll, EXTRA_KEY, isIcs, readExtras, instantIn, type Extra } from "@/lib/booking/slots";
 import { gate } from "@/lib/admin/gate";
@@ -65,7 +65,7 @@ export async function GET(request: Request) {
   const extras = await readExtras(g.env.INBOX);
   try {
     const [list, { busy, failed }] = await Promise.all([
-      gcal<{ items?: GEvent[] }>(
+      googleApi<{ items?: GEvent[] }>(
         g.env.GCAL_OAUTH,
         `/calendars/primary/events?${new URLSearchParams({ timeMin: new Date(a).toISOString(), timeMax: new Date(b).toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "250" })}`,
       ),
@@ -113,7 +113,7 @@ async function post(request: Request) {
     if (timed && (from !== to || !TIME.test(start ?? "") || !TIME.test(end ?? "") || end! <= start!))
       return json({ error: "A time block is one day, start before end." }, 400);
     const next = new Date(Date.parse(`${to}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
-    const ev = await gcal<GEvent>(env.GCAL_OAUTH, "/calendars/primary/events?sendUpdates=none", {
+    const ev = await googleApi<GEvent>(env.GCAL_OAUTH, "/calendars/primary/events?sendUpdates=none", {
       body: {
         summary: note ? `Blocked: ${String(note).slice(0, 80)}` : "Blocked",
         // Opaque even all day: Google's free/busy counts it as busy, so no time is offered.
@@ -129,14 +129,14 @@ async function post(request: Request) {
   if (typeof body.unblock === "string") {
     const path = `/calendars/primary/events/${encodeURIComponent(body.unblock)}`;
     // Only a missing event is "not a block"; a calendar that is down answers 502 like every other call here.
-    const ev = await gcal<GEvent>(env.GCAL_OAUTH, path).catch((e: unknown) => {
+    const ev = await googleApi<GEvent>(env.GCAL_OAUTH, path).catch((e: unknown) => {
       const status = statusOf(e);
       if (status === 404 || status === 410) return null;
       throw e;
     });
     // Only a block made here: a booking or anything else on hello@ stays.
     if (!ev?.extendedProperties?.private?.jgBlock) return json({ error: "Not a block." }, 400);
-    await gcal(env.GCAL_OAUTH, `${path}?sendUpdates=none`, { method: "DELETE" });
+    await googleApi(env.GCAL_OAUTH, `${path}?sendUpdates=none`, { method: "DELETE" });
     return json({ ok: true });
   }
 

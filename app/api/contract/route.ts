@@ -141,7 +141,7 @@ export async function PATCH(request: Request) {
   if (send === "mail" && !c.to.email) return json({ error: "Add the client's email to send it." }, 400);
   if (send) {
     const raw = await g.kv.get(FROM_KEY);
-    const from = raw ? await g.s.open<InvoiceFrom>(raw).catch(() => null) : null;
+    const from = raw ? ((await g.s.open<InvoiceFrom>(raw).catch(logged("contract: sender block"))) ?? null) : null;
     c = { ...c, from: fromLines(from).length ? fromLines(from) : ["Julian Gigola", "hello@juliangigola.com"], sentAt: c.sentAt ?? at };
   }
   await writeContract(g.kv, g.s, c);

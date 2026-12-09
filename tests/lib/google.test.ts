@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { forgetToken, gcal, gcalToken } from "@/lib/google";
+import { forgetToken, googleApi, gcalToken } from "@/lib/google";
 
 /* hello@'s calendar (`lib/google.ts`): one token swap per hour, a 401 asks
    for a fresh token once, and no error carries the token. */
@@ -22,7 +22,7 @@ beforeEach(() => {
   });
 });
 
-describe("gcal", () => {
+describe("googleApi", () => {
   it("keeps the access token until near its expiry", async () => {
     const now = Date.now();
     expect(await gcalToken(SECRET, now)).toBe("at-1");
@@ -41,7 +41,7 @@ describe("gcal", () => {
 
   it("retries a 401 once with a fresh token", async () => {
     reject401 = 1;
-    expect(await gcal(SECRET, "/freeBusy", { body: {} })).toEqual({ ok: true });
+    expect(await googleApi(SECRET, "/freeBusy", { body: {} })).toEqual({ ok: true });
     expect(swaps).toBe(2);
   });
 
