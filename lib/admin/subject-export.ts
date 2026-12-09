@@ -18,11 +18,11 @@
  * ─────────────────────────────────────────────────────────────── */
 import { canonicalEmail, type Sealer } from "@/lib/seal";
 import { everyKey, type InboxKV as KV } from "@/lib/kv";
-import { readLog } from "./activity-log";
-import { personKey, readLead } from "./lead-store";
+import { readLog } from "@/lib/leads/activity-log";
+import { personKey, readLead } from "@/lib/leads/lead-store";
 import { parseOr } from "@/lib/json";
-import type { Enquiry } from "./enquiry";
-import type { Lead, LeadEvent, Person } from "./leads";
+import type { Enquiry } from "@/lib/leads/enquiry";
+import type { Lead, LeadEvent, Person } from "@/lib/leads/leads";
 import { contractOf, type Contract } from "@/lib/contracts/contract";
 import { listProofs, readProof } from "@/lib/proofs/proof-store";
 import type { Proof, Viewer } from "@/lib/proofs/proof-model";

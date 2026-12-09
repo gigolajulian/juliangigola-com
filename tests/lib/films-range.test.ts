@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filmRange, parseRange } from "@/lib/films-range";
+import { filmRange, parseRange } from "@/lib/edge/films-range";
 
 const FILE = new Uint8Array(Array.from({ length: 100 }, (_, i) => i));
 // assets in chunks of 7, like a real stream, with the length assets send

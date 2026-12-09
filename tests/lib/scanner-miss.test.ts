@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scannerMiss } from "@/lib/scanner-miss";
+import { scannerMiss } from "@/lib/edge/scanner-miss";
 
 const at = (path: string) => scannerMiss(new Request(`https://juliangigola.com${path}`));
 
