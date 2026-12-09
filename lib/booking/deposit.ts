@@ -183,7 +183,7 @@ async function tell(env: Env, status: keyof typeof SAID, b: Booking | string, li
     broke && status === "refunded"
       ? `The booking failed on an error (${broke}), so Stripe refunded them. Check Calendar for an event the error may have left.`
       : broke && status === "failed"
-        ? `${NEXT.failed} Stripe said: ${broke}`
+        ? `${NEXT.failed} The error: ${broke}`
         : NEXT[status];
   const lines = [who ? `${who.name} <${who.email}>` : "Unknown client", next, `Stripe: ${link}`];
   if (refs.files.length) lines.push("", `References attached: ${refs.files.length}`);
