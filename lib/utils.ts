@@ -26,3 +26,15 @@ export const errorText = (e: unknown) => (e instanceof Error ? e.message : Strin
 export const logged =
   (...label: string[]) =>
   (e: unknown) => (console.error(...label, String(e)), undefined);
+
+/** Bytes as base64url without padding (tokens, JWT parts, push keys). In chunks: spreading a large array into
+    one call overflows the stack. */
+export const toB64url = (b: ArrayBuffer | Uint8Array) => {
+  const u = new Uint8Array(b);
+  let s = "";
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+/** base64url, padded or not, as bytes. Throws on a string that is not base64, as atob does. */
+export const fromB64url = (s: string): Uint8Array<ArrayBuffer> =>
+  Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
