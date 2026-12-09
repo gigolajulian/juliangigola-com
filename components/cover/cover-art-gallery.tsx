@@ -7,7 +7,6 @@ import Link from "next/link";
 import { Lightbox, useLightbox } from "@/components/cover/lightbox";
 import { COVER_PRESS } from "@/lib/home/data";
 import { sleeveTilt } from "./sleeve-tilt";
-import { qflag } from "@/lib/flags/query";
 import "@/components/home/motion/rows.css";
 import { CoverSound, pageTouched, playSound, stopSound, useSound } from "@/components/cover/cover-sound";
 import type { CoverRelease } from "@/lib/work/cover-art-types";
@@ -46,8 +45,6 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
     const fine = matchMedia("(hover:hover) and (pointer:fine)"),
       calm = matchMedia("(prefers-reduced-motion: reduce)");
     const ok = () => fine.matches && !calm.matches;
-    // `?cd=up`, on trial until Julian picks: the record rises out of the top of its sleeve (v4pages.css)
-    if (qflag("cd", "up")) list.current?.setAttribute("data-cd", "up");
     list.current?.querySelectorAll<HTMLElement>(".mt-sleeve").forEach((it) => {
       sleeveTilt(it, ok, { signal: ac.signal });
       const slug = it.dataset.snd;

@@ -196,23 +196,16 @@ html:root .cv4 .mt-sleeve .face{overflow:visible;background:none}
 html:root .cv4 .mt-sleeve .face img{object-fit:cover}
 html:root .cv4 .mt-sleeve:focus-visible{outline:2px solid var(--accent);outline-offset:-1px;z-index:3}
 /* The record only exists where it can move: no hover on touch, no slide under reduced motion.
-   On the home hover tucks it in; here it rests inside and hover brings it out, a third of the sleeve. */
+   Here it rests inside and hover brings it up out of the top of the sleeve, a third of the record (Julian, 2026-12-09). */
 html:root .cv4 .mt-sleeve .disc{display:none}
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
-  html:root .cv4 .mt-sleeve .disc{display:block;left:1.875%;top:1.875%;width:96.25%;height:96.25%;transform:translateX(calc(var(--o) * 33.4%)) rotate(calc(var(--o) * 200deg))}
-  /* The last column has no room on its right: its record comes out to the left. */
-  html:root .cv4 li:nth-child(3n) .mt-sleeve{--o:calc(var(--hin) * -1)}
-  html:root .cv4 .mt-sleeve .disc::after{transform:rotate(calc(var(--o) * -200deg))}
-  /* `?cd=up` (cover-art-gallery.tsx), on trial: the record rises out of the top of its sleeve, every column the same way.
-     The sleeve's top edge is the mouth: it stays over the record, and a shadow sits on the record just above it, so
-     the record reads as coming out of the cover, not floating behind it. The mouth is 1.95% above the record's
-     own top at rest and rides down the record as it rises, so the shadow's place follows --o. No turn while it slides: it would carry the shadow round with it. */
-  /* out a third of the record (Julian): 33.3% shows above the mouth, which sits 1.95% above the record at rest */
-  html:root .cv4[data-cd] li .mt-sleeve{--o:var(--hin)} /* li: outranks the left-out rule for every third column */
-  html:root .cv4[data-cd] .mt-sleeve .disc{transform:translateY(calc(var(--o) * -35.3%));background:linear-gradient(to bottom,transparent calc(var(--o) * 35.3% - 12%),rgba(0,0,0,calc(var(--o) * .55)) calc(var(--o) * 35.3% - 1.95%)),radial-gradient(circle,#0b0b0b 0 16.5%,transparent 16.7%),var(--press,#222)}
-  html:root .cv4[data-cd] .mt-sleeve .disc::after{transform:none}
+  /* The sleeve's top edge is the mouth: it stays over the record, and a shadow sits on the record just above it, so the
+     record reads as coming out of the cover. The mouth is 1.95% above the record at rest, so 35.3% shows a third, and
+     the shadow's place follows --o. No turn while it slides: it would carry the shadow round with it. */
+  html:root .cv4 .mt-sleeve .disc{display:block;left:1.875%;top:1.875%;width:96.25%;height:96.25%;transform:translateY(calc(var(--o) * -35.3%));background:linear-gradient(to bottom,transparent calc(var(--o) * 35.3% - 12%),rgba(0,0,0,calc(var(--o) * .55)) calc(var(--o) * 35.3% - 1.95%)),radial-gradient(circle,#0b0b0b 0 16.5%,transparent 16.7%),var(--press,#222)}
+  html:root .cv4 .mt-sleeve .disc::after{transform:none}
   /* the mouth's own lip: a hairline of light along the sleeve's top edge while the record is out */
-  html:root .cv4[data-cd] .mt-sleeve .face::before{content:"";position:absolute;inset:0 0 auto;height:1px;z-index:1;background:rgba(255,255,255,calc(var(--hin) * .35));pointer-events:none}
+  html:root .cv4 .mt-sleeve .face::before{content:"";position:absolute;inset:0 0 auto;height:1px;z-index:1;background:rgba(255,255,255,calc(var(--hin) * .35));pointer-events:none}
   /* Held under the pointer the record keeps turning: the disc is one flat colour, so the turn
      shows in its sheen, one revolution in 1.8s (33 rpm), starting once the record is out. */
   /* `[data-playing]`: its clip is playing (`?v4pages=snd`). The same rule, so the turn does not jump when the sound starts. */
