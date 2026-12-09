@@ -1,4 +1,5 @@
-import { lockOp, clientView, depositPaid, type BookingEnv, type ChangeResult } from "@/lib/booking/engine";
+import { clientView, depositPaid, type BookingEnv, type ChangeResult } from "@/lib/booking/engine";
+import { lockOp } from "@/lib/lock/client";
 import { recordLead } from "@/lib/leads/lead-store";
 import { cancelBooking } from "@/lib/booking/deposit";
 import { alertAndLog } from "@/lib/leads/hello-log";

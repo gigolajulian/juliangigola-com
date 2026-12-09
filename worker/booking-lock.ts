@@ -11,11 +11,10 @@ import {
   markReminded,
   readHours,
   rescheduleOwn,
-  takeQuota,
   writeHours,
-  type LockOps,
-  type Store,
 } from "../lib/booking/engine";
+import { type LockOps } from "../lib/lock/client";
+import { takeQuota, type Store } from "../lib/lock/store";
 import { readDraft } from "../lib/leads/mail/drafts";
 import { sendDraft, sendRecord } from "../lib/leads/mail/send";
 import { allTracks, noteBounce, noteDraft, noteHit, noteSent, readTrack } from "../lib/leads/mail/track";

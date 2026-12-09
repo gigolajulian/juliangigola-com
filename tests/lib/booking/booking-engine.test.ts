@@ -8,7 +8,6 @@ import {
   markHeadsUp,
   findBooking,
   liveHours,
-  lockOp,
   clientView,
   markReminded,
   readHours,
@@ -16,6 +15,7 @@ import {
   writeHours,
   type BookingRecord,
 } from "@/lib/booking/engine";
+import { lockOp } from "@/lib/lock/client";
 import { DEFAULT_HOURS } from "@/lib/booking/rules";
 
 /* The record keeping of the site's own engine (`lib/booking/engine.ts`),

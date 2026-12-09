@@ -1,6 +1,6 @@
 import { gcal } from "@/lib/google";
 import { statusOf } from "@/lib/http";
-import type { Store } from "@/lib/booking/engine";
+import type { Store } from "@/lib/lock/store";
 import { GMAIL } from "./build";
 import { readDraft, type GmailMessage } from "./drafts";
 

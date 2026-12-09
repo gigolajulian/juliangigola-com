@@ -1,5 +1,5 @@
 import { gate } from "@/lib/admin/gate";
-import { lockOp } from "@/lib/booking/engine";
+import { lockOp } from "@/lib/lock/client";
 import { bodyOf, json, upstreamError } from "@/lib/http";
 import { recordLead } from "@/lib/leads/lead-store";
 import { discardDraft, listDrafts, needsReauth, readDraft, saveDraft } from "@/lib/leads/mail/drafts";
@@ -75,7 +75,13 @@ export async function POST(request: Request) {
     // Tracked only once noted: a lock that can't take it (down, or an older booking Worker) gets the draft saved
     // again untracked, so a client never gets a pixel or a link the tracker won't answer.
     if (track) {
-      const noted = await lockOp(g.env, "mailDraft", { track, to: to.toLowerCase(), draftId: draft.id, threadId: draft.threadId, subject: subject.slice(0, 120) }).then(
+      const noted = await lockOp(g.env, "mailDraft", {
+        track,
+        to: to.toLowerCase(),
+        draftId: draft.id,
+        threadId: draft.threadId,
+        subject: subject.slice(0, 120),
+      }).then(
         () => true,
         (e: unknown) => (console.error("draft: note tracking", String(e)), false),
       );

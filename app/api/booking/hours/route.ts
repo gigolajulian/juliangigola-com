@@ -1,5 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { lockOp, todayPT } from "@/lib/booking/engine";
+import { todayPT } from "@/lib/booking/engine";
+import { lockOp } from "@/lib/lock/client";
 import { cleanHours, type Hours } from "@/lib/booking/rules";
 import { refuseAdmin } from "@/lib/admin/vouch";
 import { bodyOf, json, upstreamError } from "@/lib/http";

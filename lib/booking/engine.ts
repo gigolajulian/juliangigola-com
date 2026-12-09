@@ -17,11 +17,10 @@ import { takesDeposit, LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import { recordLead, type LeadStore } from "@/lib/leads/lead-store";
 import { priceOfEvent } from "@/lib/booking/catalog";
 import { openNow, type HoursKV } from "@/lib/booking/slots";
-import type { SendRecord, SendResult } from "@/lib/leads/mail/send";
-import type { SentMail, TrackHit, TrackRecord } from "@/lib/leads/mail/track";
-import { HttpError, statusOf } from "@/lib/http";
+import { statusOf } from "@/lib/http";
 import { asRecord } from "@/lib/json";
-import { outbound } from "@/lib/net";
+import { lockOp, type LockEnv } from "@/lib/lock/client";
+import type { Store } from "@/lib/lock/store";
 
 const MINUTE_MS = 6e4;
 const HOUR_MS = 36e5;
@@ -71,23 +70,6 @@ export type BookingRecord = {
   at: string;
   reminded?: string;
   cancelled?: string;
-};
-
-/** What the DO keeps its records in: its own storage, or a Map in tests. */
-/** `take`: the day's count for `key`, one more if under `cap`. Called inside the lock's queue, so two never race. */
-export async function takeQuota(store: Store, key: string, day: string, cap: number) {
-  const k = `quota:${key}`;
-  const held = await store.get<{ day: string; count: number }>(k);
-  const count = held?.day === day ? held.count : 0;
-  if (count >= cap) return { ok: false, count };
-  await store.put(k, { day, count: count + 1 });
-  return { ok: true, count };
-}
-
-export type Store = {
-  get<T>(key: string): Promise<T | undefined>;
-  put(key: string, value: unknown): Promise<void>;
-  list<T>(opts: { prefix: string }): Promise<Map<string, T>>;
 };
 
 // Stripe caps a metadata value at 500 characters.
@@ -404,10 +386,6 @@ export async function markReminded(store: Store, id: string, now = Date.now()) {
 
 /* ── reaching the lock from a route ───────────────────────────── */
 
-export type LockEnv = {
-  BOOKING_LOCK?: { idFromName(name: string): unknown; get(id: unknown): { fetch(url: string, init: RequestInit): Promise<Response> } };
-};
-
 /** What the booking flow reads off the Worker's env: the lock, the lead store, the mailers, Stripe and the link secret. */
 export type BookingEnv = LeadStore &
   LockEnv & {
@@ -424,52 +402,3 @@ export const liveHours = (env: LockEnv) =>
     (x) => x.hours,
     () => DEFAULT_HOURS,
   );
-
-/** Each op the lock answers (`worker/booking-lock.ts`): [argument, answer]. */
-export type LockOps = {
-  book: [BookInput, BookResult];
-  cancel: [string, ChangeResult];
-  reschedule: [{ id: string; start: string }, ChangeResult];
-  due: [null, { records: BookingRecord[] }];
-  reminded: [string, { ok: boolean }];
-  dueHeads: [null, { records: BookingRecord[] }];
-  headed: [string, { ok: boolean }];
-  hours: [null, { hours: Hours }];
-  setHours: [Hours, { hours: Hours }];
-  /** One more against a daily quota (`key`, `day`), if it is under `cap`: race-safe, the lock runs one op at a time. */
-  take: [{ key: string; day: string; cap: number }, { ok: boolean; count: number }];
-  get: [string, { record: BookingRecord | null }];
-  /** The booking a deposit's intent made, read only: a stuck webhook asks it before warning hello@. */
-  byIntent: [string, { record: BookingRecord | null }];
-  /** Sends a Gmail draft once (`lib/leads/mail/send.ts`): the lock runs one at a time, so a repeat reads the first one's record. */
-  sendDraft: [{ id: string; messageId?: string }, SendResult];
-  /** A draft's send record, read only: the desk refuses to change or discard a draft that is sending or sent. */
-  sendState: [string, { record: SendRecord | null }];
-  /** Email tracking (`lib/leads/mail/track.ts`), none of it queued: each is a few storage calls with no fetch between. */
-  mailDraft: [{ track: string; to: string; draftId: string; threadId?: string; subject?: string }, { ok: true }];
-  mailHit: [{ track: string; hit: TrackHit }, { kept: boolean }];
-  mailSent: [SentMail, { track: string | null }];
-  mailBounce: [{ refs: string[]; at: string; reason: string }, { track: string | null }];
-  mailRead: [string, { record: TrackRecord | null; hits: TrackHit[] }];
-  mailAll: [null, { records: TrackRecord[] }];
-};
-
-/** The longest a lock call may take: a booking inserts a Calendar event inside it. */
-const LOCK_MS = 25_000;
-
-/** One call to the one lock (`worker/booking-lock.ts`). Throws when it is missing or fails. */
-export async function lockOp<K extends keyof LockOps>(env: LockEnv, op: K, arg: LockOps[K][0]): Promise<LockOps[K][1]> {
-  const ns = env.BOOKING_LOCK;
-  if (!ns) throw new Error("BOOKING_LOCK is not bound");
-  const stub = ns.get(ns.idFromName("hello@"));
-  // A timeout throws like any lock error: deposit's ask-again path (#1512) handles a lost answer, so no retry here.
-  const res = await outbound("https://lock/", { method: "POST", body: JSON.stringify({ op, arg }), timeoutMs: LOCK_MS }, (u, i) =>
-    stub.fetch(String(u), i),
-  );
-  if (!res.ok) {
-    // A failing lock may answer plain text: keep the status when the body is not JSON.
-    const out = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new HttpError(`booking lock ${op}: ${out.error ?? res.status}`, res.status);
-  }
-  return (await res.json()) as LockOps[K][1];
-}

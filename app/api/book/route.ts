@@ -1,5 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { lockOp, parseBooking, type BookingRecord, type BookResult } from "@/lib/booking/engine";
+import { parseBooking, type BookingRecord, type BookResult } from "@/lib/booking/engine";
+import { lockOp } from "@/lib/lock/client";
 import { manageLinks } from "@/lib/booking/manage-link";
 import { afterBooked, confirmOf } from "@/lib/booking/confirm";
 import { alertHello } from "@/lib/email/hello-mail";
@@ -81,7 +82,9 @@ async function bookCall(env: CloudflareEnv, raw: unknown, ip: string): Promise<B
   }
   if (!out.ok && out.reason === "unknown") return json({ error: "Unknown session." }, 400);
   if (!out.ok) return taken();
-  await Promise.all(keys.map((k, i) => kv.put(k, String([byEmail, byIp][i] + 1), { expirationTtl: 2 * 864e2 }))).catch((e: unknown) => console.error("call cap", String(e)));
+  await Promise.all(keys.map((k, i) => kv.put(k, String([byEmail, byIp][i] + 1), { expirationTtl: 2 * 864e2 }))).catch((e: unknown) =>
+    console.error("call cap", String(e)),
+  );
   return out.record;
 }
 

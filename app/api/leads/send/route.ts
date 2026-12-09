@@ -1,6 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { accessToken, isAdminEmail, ownWrite, verifyAccess } from "@/lib/admin/access";
-import { lockOp } from "@/lib/booking/engine";
+import { lockOp } from "@/lib/lock/client";
 import { bodyOf, json } from "@/lib/http";
 import { readDraft } from "@/lib/leads/mail/drafts";
 

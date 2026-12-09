@@ -32,7 +32,7 @@ import {
   visitContext,
 } from "@/lib/leads/enquiry";
 import { outbound } from "@/lib/net";
-import { lockOp, type LockEnv } from "@/lib/booking/engine";
+import { lockOp, type LockEnv } from "@/lib/lock/client";
 
 /**
  * Handles a contact submission.

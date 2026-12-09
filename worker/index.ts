@@ -15,7 +15,8 @@
  * open pixel and the click redirect of `lib/leads/mail/track.ts`.
  * ─────────────────────────────────────────────────────────────── */
 
-import { lockOp, type BookingEnv } from "../lib/booking/engine";
+import { type BookingEnv } from "../lib/booking/engine";
+import { lockOp } from "../lib/lock/client";
 import { manageLinks } from "../lib/booking/manage-link";
 import { confirmOf, sendConfirm } from "../lib/booking/confirm";
 import { TZ } from "../lib/time-zone";

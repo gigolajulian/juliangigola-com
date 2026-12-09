@@ -1,4 +1,4 @@
-import { lockOp } from "@/lib/booking/engine";
+import { lockOp } from "@/lib/lock/client";
 import { gcal } from "@/lib/google";
 import { statusOf } from "@/lib/http";
 import { sealerFor } from "@/lib/seal";
