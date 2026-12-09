@@ -1,4 +1,4 @@
-import { gcal } from "@/lib/google";
+import { googleApi } from "@/lib/google";
 import { statusOf } from "@/lib/http";
 import { GMAIL, mime, raw, signature, type Mail, type Thread } from "./build";
 
@@ -52,7 +52,7 @@ export const needsReauth = (e: unknown) => statusOf(e) === 403 && /insufficient|
 
 /** The thread a reply joins: the message it answers, its Message-ID and References. */
 export async function threadOf(secret: string | undefined, messageId: string): Promise<Thread> {
-  const m = await gcal<GmailMessage>(
+  const m = await googleApi<GmailMessage>(
     secret,
     `${GMAIL}/messages/${encodeURIComponent(messageId)}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=References&metadataHeaders=Subject`,
   );
@@ -70,8 +70,11 @@ export async function saveDraft(
   const reply = mail.replyTo ? await threadOf(secret, mail.replyTo) : undefined;
   const message = { raw: raw(mime({ ...mail, reply }, await signature(secret))), ...(reply && { threadId: reply.threadId }) };
   const d = draftId
-    ? await gcal<GmailDraft>(secret, `${GMAIL}/drafts/${encodeURIComponent(draftId)}`, { method: "PUT", body: { id: draftId, message } })
-    : await gcal<GmailDraft>(secret, `${GMAIL}/drafts`, { method: "POST", body: { message } });
+    ? await googleApi<GmailDraft>(secret, `${GMAIL}/drafts/${encodeURIComponent(draftId)}`, {
+        method: "PUT",
+        body: { id: draftId, message },
+      })
+    : await googleApi<GmailDraft>(secret, `${GMAIL}/drafts`, { method: "POST", body: { message } });
   const saved = await readDraft(secret, d.id);
   if (!saved) throw new Error("Gmail did not return the saved draft");
   return saved;
@@ -80,7 +83,7 @@ export async function saveDraft(
 /** One draft, or null when Gmail has no such draft (sent from Gmail, or discarded). */
 export async function readDraft(secret: string | undefined, id: string): Promise<Draft | null> {
   try {
-    return view(await gcal<GmailDraft>(secret, `${GMAIL}/drafts/${encodeURIComponent(id)}?${META}`));
+    return view(await googleApi<GmailDraft>(secret, `${GMAIL}/drafts/${encodeURIComponent(id)}?${META}`));
   } catch (e) {
     if (statusOf(e) === 404) return null;
     throw e;
@@ -89,7 +92,7 @@ export async function readDraft(secret: string | undefined, id: string): Promise
 
 /** Every draft on hello@, newest first, for the drafts tracker. shortcut: one page of 40 (a read each, under the subrequest cap), more waits for a cursor. */
 export async function listDrafts(secret: string | undefined): Promise<Draft[]> {
-  const { drafts = [] } = await gcal<{ drafts?: { id: string }[] }>(secret, `${GMAIL}/drafts?maxResults=40`);
+  const { drafts = [] } = await googleApi<{ drafts?: { id: string }[] }>(secret, `${GMAIL}/drafts?maxResults=40`);
   const all = await Promise.all(drafts.map((d) => readDraft(secret, d.id)));
   return all.filter((d): d is Draft => !!d);
 }
@@ -97,7 +100,7 @@ export async function listDrafts(secret: string | undefined): Promise<Draft[]> {
 /** Discards the draft. A draft already gone is fine. */
 export async function discardDraft(secret: string | undefined, id: string): Promise<void> {
   try {
-    await gcal(secret, `${GMAIL}/drafts/${encodeURIComponent(id)}`, { method: "DELETE" });
+    await googleApi(secret, `${GMAIL}/drafts/${encodeURIComponent(id)}`, { method: "DELETE" });
   } catch (e) {
     if (statusOf(e) !== 404) throw e;
   }

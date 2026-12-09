@@ -1,5 +1,5 @@
 import { lockOp } from "@/lib/lock/client";
-import { gcal } from "@/lib/google";
+import { googleApi } from "@/lib/google";
 import { statusOf } from "@/lib/http";
 import { sealerFor } from "@/lib/seal";
 import { type Change } from "../leads";
@@ -108,7 +108,7 @@ export async function syncGmail(env: SyncEnv): Promise<number> {
   if (!kv || !s) return 0;
   await canonLeads(kv, s);
   const restart = async () => {
-    const { historyId } = await gcal<{ historyId: string }>(env.GCAL_OAUTH, `${GMAIL}/profile`);
+    const { historyId } = await googleApi<{ historyId: string }>(env.GCAL_OAUTH, `${GMAIL}/profile`);
     await kv.put(CURSOR, historyId);
     return 0;
   };
@@ -123,7 +123,7 @@ export async function syncGmail(env: SyncEnv): Promise<number> {
   do {
     let h: History;
     try {
-      h = await gcal<History>(
+      h = await googleApi<History>(
         env.GCAL_OAUTH,
         `${GMAIL}/history?startHistoryId=${start}&historyTypes=messageAdded${page ? `&pageToken=${page}` : ""}`,
       );
@@ -142,7 +142,7 @@ export async function syncGmail(env: SyncEnv): Promise<number> {
         read++;
         let m: Msg;
         try {
-          m = await gcal<Msg>(env.GCAL_OAUTH, `${GMAIL}/messages/${id}?${FIELDS}`);
+          m = await googleApi<Msg>(env.GCAL_OAUTH, `${GMAIL}/messages/${id}?${FIELDS}`);
         } catch (e) {
           // Deleted (or a draft replaced) since history listed it: skip it, or the cursor never moves past it.
           if (statusOf(e) === 404) continue;

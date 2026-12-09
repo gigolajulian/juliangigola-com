@@ -1,6 +1,6 @@
 import { DEFAULT_HOURS, EVENTS, windowOn, type Hours, type Rule } from "@/lib/booking/rules";
 import { TZ, DAY_MS } from "@/lib/time-zone";
-import { gcal } from "@/lib/google";
+import { googleApi } from "@/lib/google";
 import { sha256Hex } from "@/lib/token";
 import { HttpError } from "@/lib/http";
 import { pad } from "@/lib/utils";
@@ -203,7 +203,7 @@ export async function busyAll(secret: string | undefined, from: number, to: numb
   for (let a = from; a < to; a += PIECE) {
     const b = Math.min(to, a + PIECE);
     pieces.push(
-      gcal<{ calendars?: { [id: string]: { busy?: { start: string; end: string }[]; errors?: unknown[] } } }>(secret, "/freeBusy", {
+      googleApi<{ calendars?: { [id: string]: { busy?: { start: string; end: string }[]; errors?: unknown[] } } }>(secret, "/freeBusy", {
         body: {
           timeMin: new Date(a).toISOString(),
           timeMax: new Date(b).toISOString(),
@@ -243,7 +243,7 @@ async function shiftDays(secret: string | undefined, from: number, to: number): 
     timeMin: new Date(from - DAY_MS).toISOString(),
     timeMax: new Date(to + DAY_MS).toISOString(),
   });
-  const r = await gcal<{ items?: { summary?: string; status?: string; start?: When; end?: When }[] }>(
+  const r = await googleApi<{ items?: { summary?: string; status?: string; start?: When; end?: When }[] }>(
     secret,
     `/calendars/primary/events?${q}`,
   );

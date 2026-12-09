@@ -40,7 +40,7 @@ export async function gcalToken(secret: string | undefined, now = Date.now()): P
 }
 
 /** A Google API call as hello@: a Calendar path, or a full URL (Gmail). JSON in, JSON out; a non-2xx throws with Google's status. */
-export async function gcal<T = { [k: string]: unknown }>(
+export async function googleApi<T = { [k: string]: unknown }>(
   secret: string | undefined,
   path: string,
   init: { method?: string; body?: unknown } = {},
@@ -50,7 +50,7 @@ export async function gcal<T = { [k: string]: unknown }>(
       method: init.method ?? (init.body ? "POST" : "GET"),
       headers: { authorization: `Bearer ${await gcalToken(secret)}`, "content-type": "application/json" },
       body: init.body ? JSON.stringify(init.body) : undefined,
-      });
+    });
   let res = await call();
   // A token revoked or expired early: once more with a fresh one.
   if (res.status === 401) {

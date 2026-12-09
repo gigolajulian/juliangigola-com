@@ -10,7 +10,7 @@ import {
   type Hours,
 } from "@/lib/booking/rules";
 import { TZ, DAY_MS } from "@/lib/time-zone";
-import { gcal } from "@/lib/google";
+import { googleApi } from "@/lib/google";
 import { bookingEnquiry, enquiryKey, summary } from "@/lib/leads/enquiry";
 import { looksLikeEmail } from "@/lib/utils";
 import { takesDeposit, LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
@@ -194,7 +194,7 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
   const id = newId();
   const end = new Date(Date.parse(b.start) + rule.length * MINUTE_MS).toISOString();
   const meet = rule.call && b.via !== "Phone";
-  const ev = await gcal<{ id: string; hangoutLink?: string }>(
+  const ev = await googleApi<{ id: string; hangoutLink?: string }>(
     secret,
     `/calendars/primary/events?sendUpdates=none${meet ? "&conferenceDataVersion=1" : ""}`,
     {
@@ -237,7 +237,7 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
     await saveBooking(store, record);
   } catch (e) {
     // Unsaved, the event would hold the time against the retry and stay after the refund: take it off again.
-    await gcal(secret, `/calendars/primary/events/${encodeURIComponent(ev.id)}?sendUpdates=none`, { method: "DELETE" }).catch(
+    await googleApi(secret, `/calendars/primary/events/${encodeURIComponent(ev.id)}?sendUpdates=none`, { method: "DELETE" }).catch(
       (d: unknown) => console.error("booking event left after a failed save", ev.id, String(d)),
     );
     throw e;
@@ -300,7 +300,7 @@ export async function cancelOwn(store: Store, secret: string | undefined, id: st
   if (was.cancelled) return { ok: false, reason: "cancelled" };
   if (Date.parse(was.start) <= Date.now()) return { ok: false, reason: "past" };
   try {
-    await gcal(secret, `/calendars/primary/events/${encodeURIComponent(was.eventId)}?sendUpdates=none`, { method: "DELETE" });
+    await googleApi(secret, `/calendars/primary/events/${encodeURIComponent(was.eventId)}?sendUpdates=none`, { method: "DELETE" });
   } catch (e) {
     // Deleted by hand on the calendar already: the cancel still stands.
     const s = statusOf(e);
@@ -331,7 +331,7 @@ export async function rescheduleOwn(
   if (!rule || isNaN(t) || !(await openNow(secret, was.slug, start, { mine: was, kv, hours: await readHours(store) })))
     return { ok: false, reason: "taken" };
   const end = new Date(t + rule.length * MINUTE_MS).toISOString();
-  await gcal(secret, `/calendars/primary/events/${encodeURIComponent(was.eventId)}?sendUpdates=none`, {
+  await googleApi(secret, `/calendars/primary/events/${encodeURIComponent(was.eventId)}?sendUpdates=none`, {
     method: "PATCH",
     body: { start: { dateTime: new Date(t).toISOString(), timeZone: TZ }, end: { dateTime: end, timeZone: TZ } },
   });
