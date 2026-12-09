@@ -2,6 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { accessToken, isAdminEmail, ownWrite, verifyAccess } from "@/lib/admin/access";
 import { lockOp } from "@/lib/lock/client";
 import { bodyOf, json } from "@/lib/http";
+import { logged } from "@/lib/utils";
 import { readDraft } from "@/lib/leads/mail/drafts";
 
 /* ── POST /api/leads/send: Julian's Send, one email per draft ─────
@@ -46,6 +47,6 @@ export async function POST(request: Request) {
       to: [draft.to.toLowerCase()],
       at: result.record.at,
       id: result.record.sentId,
-    }).catch((e: unknown) => console.error("send: mark tracked", String(e)));
+    }).catch(logged("send: mark tracked"));
   return json(result, result.status === "sent" ? 200 : result.status === "unknown" ? 202 : 409);
 }

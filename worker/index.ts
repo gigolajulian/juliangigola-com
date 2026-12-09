@@ -17,6 +17,7 @@
 
 import { type BookingEnv } from "../lib/booking/engine";
 import { lockOp } from "../lib/lock/client";
+import { logged } from "../lib/utils";
 import { manageLinks } from "../lib/booking/manage-link";
 import { confirmOf, sendConfirm } from "../lib/booking/confirm";
 import { TZ } from "../lib/time-zone";
@@ -104,7 +105,7 @@ export async function health(env: Env) {
       from: { name: "Julian Gigola website", email: "book@juliangigola.com" },
       subject: `Site check failed: ${bad.length} of ${HEALTH_PATHS.length} pages`,
       text: [...bad, "", "Checked by the booking Worker's hourly run. Logs: npx wrangler tail juliangigola"].join("\n"),
-    }).catch((e: unknown) => console.error("health mail", String(e)));
+    }).catch(logged("health mail"));
   return bad;
 }
 
@@ -116,7 +117,7 @@ function keepHit(env: Env, ctx: Ctx, track: string, req: Request, kind: TrackHit
   const ua = req.headers.get("user-agent") ?? "";
   const asn = (req as Request & { cf?: { asn?: number } }).cf?.asn;
   const hit: TrackHit = { kind, at: new Date().toISOString(), proxy: proxyOf(ua, asn), ua: ua.slice(0, 200), ...(url ? { url } : {}) };
-  ctx.waitUntil(lockOp(env, "mailHit", { track, hit }).catch((e: unknown) => console.error("mail hit", String(e))));
+  ctx.waitUntil(lockOp(env, "mailHit", { track, hit }).catch(logged("mail hit")));
 }
 
 /**

@@ -6,6 +6,7 @@ import { afterBooked, confirmOf } from "@/lib/booking/confirm";
 import { alertHello } from "@/lib/email/hello-mail";
 import { whenPT } from "@/lib/time-zone";
 import { sha256Hex } from "@/lib/token";
+import { logged } from "@/lib/utils";
 import { TURNSTILE_FIELD, secretFor, stops, verifyTurnstile } from "@/lib/turnstile";
 import { SMALL_BODY, bodyOf, json, limited, limitedFor, taken, upstreamError } from "@/lib/http";
 
@@ -82,9 +83,7 @@ async function bookCall(env: CloudflareEnv, raw: unknown, ip: string): Promise<B
   }
   if (!out.ok && out.reason === "unknown") return json({ error: "Unknown session." }, 400);
   if (!out.ok) return taken();
-  await Promise.all(keys.map((k, i) => kv.put(k, String([byEmail, byIp][i] + 1), { expirationTtl: 2 * 864e2 }))).catch((e: unknown) =>
-    console.error("call cap", String(e)),
-  );
+  await Promise.all(keys.map((k, i) => kv.put(k, String([byEmail, byIp][i] + 1), { expirationTtl: 2 * 864e2 }))).catch(logged("call cap"));
   return out.record;
 }
 
