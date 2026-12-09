@@ -48,7 +48,10 @@ async function openOr<T>(label: string, read: Promise<T>, refused = broken): Pro
 
 /** The desk's sealed gate with this route's messages for a missing INBOX and LEADS_KEY. */
 const contractGate = (request: Request) =>
-  sealedGate(request, "This build has no inbox attached.", () => json({ error: "Contracts need LEADS_KEY on the Worker." }, 503));
+  sealedGate(request, {
+    noInbox: "This build has no inbox attached.",
+    refused: () => json({ error: "Contracts need LEADS_KEY on the Worker." }, 503),
+  });
 
 const templates = async (kv: InboxKV) => {
   const saved = parseOr<unknown>(await kv.get(TEMPLATES_KEY), null);

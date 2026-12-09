@@ -21,7 +21,7 @@ type Intent = { amount?: number; currency?: string; metadata?: { [k: string]: st
 /** A deposit's intent from Stripe. "missing": Stripe's 404 or not a deposit (a made-up id, not one still settling); "down": anything else. */
 async function loadIntent(key: string, id: string): Promise<Intent | "missing" | "down"> {
   try {
-    const pi: Intent = await stripe(key, `/payment_intents/${id}`);
+    const pi = (await stripe(key, `/payment_intents/${id}`)) as Intent;
     return isDeposit(pi) ? pi : "missing";
   } catch (e) {
     return statusOf(e) === 404 ? "missing" : "down";

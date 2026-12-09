@@ -38,6 +38,7 @@ import {
 } from "@/lib/leads/invoice";
 import { DAY_MS, TZ } from "@/lib/time-zone";
 import { logged } from "@/lib/utils";
+import type { Refused } from "@/lib/http";
 
 /** A hand payment checked: whole dollars and cents over 0, a day not in the future, a known method, an optional reference. */
 export function cleanPayment(
@@ -72,7 +73,6 @@ export function cleanPayment(
 export const STALE = "This lead changed on another screen. It's reloaded: try that again.";
 
 /** The changed lead, or why not and with which status. */
-type Refused = { error: string; status: number };
 export type PatchResult = { lead: Lead } | Refused;
 const refuse = (error: string, status: number): Refused => ({ error, status });
 

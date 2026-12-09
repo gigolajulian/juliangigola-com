@@ -93,8 +93,9 @@ export function sealer(secret: string | undefined, more: { previous?: string; id
   return cache.get(name)!;
 }
 
-/** The sealer for the Worker's own secrets. */
-export const sealerFor = (env: SealKeys) => sealer(env.LEADS_KEY, { previous: env.LEADS_KEY_OLD, idKey: env.LEADS_ID_KEY });
+/** The sealer for the Worker's own secrets, or null without a valid LEADS_KEY. */
+export const sealerFor = async (env: SealKeys): Promise<Sealer | null> =>
+  (await sealer(env.LEADS_KEY, { previous: env.LEADS_KEY_OLD, idKey: env.LEADS_ID_KEY })) ?? null;
 
 const derive = async (label: string, raw: Uint8Array) =>
   new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([...enc.encode(label), ...raw])));

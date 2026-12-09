@@ -171,10 +171,10 @@ export async function findLead(kv: KV, s: Sealer, email: string): Promise<{ id: 
 
 /** Whether an address is on a lead already, as its own record or as a person on one. False when leads can't be read. */
 export async function onLead(env: LeadStore, email: string): Promise<boolean> {
-  const seal = sealerFor(env);
+  const seal = await sealerFor(env);
   if (!env.INBOX || !seal || !email.includes("@")) return false;
   try {
-    return !!(await findLead(env.INBOX, await seal, email)).lead;
+    return !!(await findLead(env.INBOX, seal, email)).lead;
   } catch (e) {
     console.error("lead lookup", String(e));
     return false;
@@ -223,7 +223,7 @@ export type Recorded = { status: "written"; lead: Lead } | { status: "same" | "s
 export const LEAD_RETRY_MS = 1100;
 
 export async function recordLead(env: LeadStore, email: string, change: Change | Change[]): Promise<Recorded> {
-  const seal = sealerFor(env);
+  const seal = await sealerFor(env);
   if (!env.INBOX || !email.includes("@")) return { status: "skipped" };
   if (!seal) {
     console.error("lead", "LEADS_KEY unset or malformed, not recorded");
@@ -231,12 +231,11 @@ export async function recordLead(env: LeadStore, email: string, change: Change |
   }
   const changes = Array.isArray(change) ? change : [change];
   const once = async () => {
-    const s = await seal;
     // Mail from the art director lands on the client's lead (`findLead`).
-    const { id, lead: before } = await findLead(env.INBOX!, s, email);
+    const { id, lead: before } = await findLead(env.INBOX!, seal, email);
     const after = changes.reduce<Lead | null>((l, c) => applyLeadEvent(l, email, c), before);
     if (!after || after === before) return { status: "same" } as const;
-    await writeLead(env.INBOX!, s, id, after, before);
+    await writeLead(env.INBOX!, seal, id, after, before);
     return { status: "written", lead: after } as const;
   };
   let out: Awaited<ReturnType<typeof once>>;
