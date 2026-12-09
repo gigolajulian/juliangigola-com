@@ -40,6 +40,7 @@ describe("filmRange", () => {
     const r = (await ask("bytes=10-24"))!;
     expect(r.status).toBe(206);
     expect(r.headers.get("content-range")).toBe("bytes 10-24/100");
+    expect(r.headers.get("cache-control")).toBe("public, max-age=604800, stale-while-revalidate=2592000");
     expect([...new Uint8Array(await r.arrayBuffer())]).toEqual([...FILE.slice(10, 25)]);
   });
   it("the whole file with Accept-Ranges when no range is asked", async () => {

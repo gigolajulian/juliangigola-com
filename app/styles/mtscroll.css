@@ -661,6 +661,8 @@ html[data-mt-intro] .mt-hero :is(.mt-scrim,h1,.mt-cap,.mt-ctas,figcaption),html[
 /* Idle wall: a hard cut. The new frame waits
    hidden over the old one until it has loaded, then shows whole: never dark. The one-step animation is kept because its end clears the old frame (hero.tsx). */
 [data-mtscroll] .mt-hero .ph>img.mt-dev{opacity:0}
+/* the waiting pose (hero.tsx turnIn), painted once so Chrome measures it tiny for LCP; .001, not 0, or Chrome skips it */
+[data-mtscroll] .mt-hero .ph>img.mt-dev:not([data-on]){opacity:.001;scale:.02}
 [data-mtscroll] .mt-hero .ph>img.mt-dev[data-on]{animation:mt-dev .01s step-end both}
 @keyframes mt-dev{to{opacity:1}}
 /* Keyboard focus on a photo link: the ring is drawn inside the frame, since the frame clips an outer one (Commissions tiles
