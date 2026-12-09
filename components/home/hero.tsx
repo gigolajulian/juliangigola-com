@@ -280,7 +280,8 @@ function useIdleWall(light: HomeFrame[], extras: HomeFrame[], dark?: HomeFrame[]
       if (i >= 0 && step.pair) pair.push(window.setTimeout(() => flip(i), 300));
       plan(step.gap);
     };
-    const touch = () => ((last = performance.now()), plan(IDLE_FIRST));
+    // a burst's second turn is dropped too, so nothing turns once the visitor moves (Mac, #2009)
+    const touch = () => ((last = performance.now()), pair.forEach(clearTimeout), (pair.length = 0), plan(IDLE_FIRST));
     const evs = ["wheel", "scroll", "keydown", "touchstart"] as const;
     evs.forEach((e) => addEventListener(e, touch, { passive: true }));
     plan(IDLE_FIRST);
