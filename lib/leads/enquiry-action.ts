@@ -169,6 +169,7 @@ export async function submitEnquiry(_prev: ContactState, formData: FormData): Pr
   } catch (err) {
     // Never swallow this: hand back a route that definitely works.
     console.error("contact: could not store the enquiry", String(err));
+    await alertLater("contact: could not store the enquiry", err);
     return {
       status: "unconfigured",
       values,

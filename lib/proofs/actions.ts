@@ -40,7 +40,7 @@ export async function dropKeys(r2: ProofBindings["r2"], keys: string[]) {
 const mailClient = async (d: ProofBindings, p: Proof, m: Parameters<typeof sendClient>[2]) => {
   const to = p.email!;
   const seen = new Set([to.trim().toLowerCase()]);
-  const cc = [...(p.cc ?? []), ...(await copiesFor(d.kv, d.s, to).catch(() => []))].filter(
+  const cc = [...(p.cc ?? []), ...((await copiesFor(d.kv, d.s, to).catch(logged("proof send: copies"))) ?? [])].filter(
     (e) => !seen.has(e.trim().toLowerCase()) && !!seen.add(e.trim().toLowerCase()),
   );
   return sendClient(d.env.CLIENT_EMAIL, to, m, cc);

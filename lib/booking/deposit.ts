@@ -182,7 +182,9 @@ async function tell(env: Env, status: keyof typeof SAID, b: Booking | string, li
   const next =
     broke && status === "refunded"
       ? `The booking failed on an error (${broke}), so Stripe refunded them. Check Calendar for an event the error may have left.`
-      : NEXT[status];
+      : broke && status === "failed"
+        ? `${NEXT.failed} The error: ${broke}`
+        : NEXT[status];
   const lines = [who ? `${who.name} <${who.email}>` : "Unknown client", next, `Stripe: ${link}`];
   if (refs.files.length) lines.push("", `References attached: ${refs.files.length}`);
   if (refs.picks.length) lines.push("", "Picked from my work:", ...refs.picks.map((src) => `https://juliangigola.com${src}`));
@@ -339,7 +341,9 @@ export async function bookDeposit(
     await put({ status: "refunded" });
     await after(tell(env, "refunded", b, link, intent, usd, broke));
     return "refunded";
-  } catch {
+  } catch (e) {
+    const why = String(e);
+    console.error("deposit refund", why);
     await put({ status: "failed" });
     const now = Date.now();
     const id = crypto.randomUUID();
@@ -351,7 +355,7 @@ export async function bookDeposit(
           name: who.name,
           email: who.email,
           detail: `Deposit paid, not booked, not refunded`,
-          message: `A $${usd} deposit (${intent}) was paid, but the time could not be booked and the automatic refund failed. Refund it by hand in Stripe and email them.`,
+          message: `A $${usd} deposit (${intent}) was paid, but the time could not be booked and the automatic refund failed (${why}). Refund it by hand in Stripe and email them.`,
         },
         now,
         id,
@@ -360,7 +364,7 @@ export async function bookDeposit(
     };
     await env.INBOX.put(enquiryKey(now, id.slice(0, 8)), JSON.stringify(row), { metadata: summary(row) });
     await flagStuck(env, typeof b === "string" ? undefined : b, intent, row.detail);
-    await after(tell(env, "failed", b, link, intent, usd));
+    await after(tell(env, "failed", b, link, intent, usd, why));
     return "failed";
   }
 }

@@ -72,7 +72,9 @@ export async function saveDraft(
   const d = draftId
     ? await gcal<GmailDraft>(secret, `${GMAIL}/drafts/${encodeURIComponent(draftId)}`, { method: "PUT", body: { id: draftId, message } })
     : await gcal<GmailDraft>(secret, `${GMAIL}/drafts`, { method: "POST", body: { message } });
-  return readDraft(secret, d.id) as Promise<Draft>;
+  const saved = await readDraft(secret, d.id);
+  if (!saved) throw new Error("Gmail did not return the saved draft");
+  return saved;
 }
 
 /** One draft, or null when Gmail has no such draft (sent from Gmail, or discarded). */
