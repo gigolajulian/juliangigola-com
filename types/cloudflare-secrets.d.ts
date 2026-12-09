@@ -115,7 +115,7 @@ interface CloudflareEnv {
   ACCESS_AUD?: string;
   /** The Client ID of QA's Access service token: it opens /admin on workers.dev previews only. */
   ACCESS_SERVICE_ID?: string;
-  /** The Client ID of Claude's drafts-only Access service token: POST /api/leads/draft and nothing else. */
+  /** The Client ID of Claude's drafts-only Access service token: POST /api/leads/draft and GET /api/admin/leads (the leads, read only), nothing else. */
   ACCESS_DRAFT_ID?: string;
   /**
    * Julian's other sign-in addresses, comma-separated: Access may sign him in under one of these instead of hello@

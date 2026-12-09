@@ -27,7 +27,7 @@ itself still takes the admin key or a pasted token behind that login.
 3. **Add public hostname** five times:
    - domain `juliangigola.com`, path `admin`
    - domain `juliangigola.com`, path `api/admin`
-   - domain `juliangigola.com`, path `api/leads/draft` (so Access checks Claude's drafts pass at the edge, section 7)
+   - domain `juliangigola.com`, path `api/leads/draft` (so Access checks Claude's drafts pass at the edge, section 7; its leads read is under `api/admin`)
    - domain `admin.juliangigola.com`, no path (the whole host)
    - domain `leads.juliangigola.com`, no path (the whole host, the Leads phone app)
 
@@ -111,8 +111,17 @@ site accepts that token on workers.dev only, never on juliangigola.com.
 ## 7. Claude's drafts pass
 
 Claude sessions save lead emails as Gmail drafts on hello@ with their own Access service token. The site accepts it
-for `POST /api/leads/draft` and nothing else: it cannot send, refund, cancel, read leads, contracts or money, export,
-list or discard drafts, or touch the inbox (`lib/admin/access.ts`, tests in `tests/lib/admin/access.test.ts`).
+for two requests and nothing else (`lib/admin/access.ts`, tests in `tests/lib/admin/access.test.ts`):
+
+- `POST /api/leads/draft`: save a draft.
+- `GET /api/admin/leads`: read the leads, the list or one lead with `?id=` (Julian, 2026-12-08). It is the same read
+  as `GET /api/leads`, at a path the Access app already covers (`api/admin`, step 3), so no dashboard change was
+  needed. `/api/leads` itself stays outside the app: a path covers everything under it, and `/api/leads/track` and
+  the other routes there are called without a sign-in. This read deletes nothing: the 30-day trash empties on the
+  desk's own read.
+
+It cannot change, delete or send anything: no PATCH, POST or DELETE on the leads, no send, refund, cancel, push,
+mail, invoices, contracts, money, export, inbox, or listing or discarding drafts. It is never accepted as a cookie.
 Cancel it any time by deleting the token: every session loses drafting at once, nothing else changes.
 
 1. Zero Trust, **Access controls**, **Service credentials**, **Service Tokens** (older menus: **Access**, **Service

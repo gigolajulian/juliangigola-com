@@ -149,6 +149,25 @@ describe("leads", () => {
     expect([...kv.data.keys()].some((k) => k.startsWith("msg:"))).toBe(true);
   });
 
+  it("reads at /api/admin/leads (the drafts token's path) with GET only, and deletes nothing there", async () => {
+    const read = await import("@/app/api/admin/leads/route");
+    expect(Object.keys(read).sort()).toEqual(["GET", "dynamic"]);
+    const get = (q = "", key: string | null = KEY) =>
+      read.GET(new Request(`https://juliangigola.com/api/admin/leads${q}`, { headers: key ? { "cf-access-jwt-assertion": key } : {} }));
+    await lead("a@example.com", "2026-11-01T10:00:00Z");
+    const a = `lead:${await idOf("a@example.com")}`;
+    expect((await get("", null)).status).toBe(401);
+    expect((await (await get(`?id=${leadIdOf(a)}`)).json()).lead.email).toBe("a@example.com");
+    await desk("PATCH", "", { body: JSON.stringify({ id: leadIdOf(a), trash: true }) });
+    vi.useFakeTimers({ now: Date.now() + 31 * 864e5, toFake: ["Date"] });
+    expect((await (await get()).json()).leads).toHaveLength(0);
+    expect(kv.data.has(a)).toBe(true);
+    // The desk's own read still empties the trash.
+    await desk("GET");
+    vi.useRealTimers();
+    expect(kv.data.has(a)).toBe(false);
+  });
+
   it("backfills the Inbox: counts dry, then writes once, keeps every row, calls nothing outside", async () => {
     const fetched = vi.fn();
     vi.stubGlobal("fetch", fetched);
