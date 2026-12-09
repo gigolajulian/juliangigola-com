@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.538
+
+Five longer FAQ answers on the booking pages.
+
 ## v3.0.537
 
 Cover art: the record comes out of the top of its sleeve, a third.
