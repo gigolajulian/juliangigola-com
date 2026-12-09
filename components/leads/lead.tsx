@@ -42,7 +42,7 @@ import { balance, isQuote, isSettled, stateChip, type Invoice, type Quote } from
 import { endDay, type Size } from "@/lib/leads/lead-desk";
 import { errorText } from "@/lib/utils";
 import type { Enquiry } from "@/lib/leads/enquiry";
-import { canonical } from "@/lib/seal";
+import { canonicalEmail } from "@/lib/seal";
 import { leadView, type LeadView } from "@/lib/leads/lead-view";
 import {
   handPayments,
@@ -275,17 +275,19 @@ function useLeadActions({
   view,
   lead,
   patch,
-  run: report,
+  report,
   reload,
 }: {
   view: LeadView;
   lead: Lead | null;
   patch: (b: LeadPatch) => Promise<Lead>;
-  run: (p: Promise<unknown>, ok?: string) => unknown;
+  /** Shows the outcome of a lead change in the desk note. */
+  report: (p: Promise<unknown>, ok?: string) => unknown;
   reload: () => void;
 }) {
   const [editing, setEditing] = React.useState<Editing>(null);
   const [addingTask, setAddingTask] = React.useState(false);
+  // `report`, then close the open editor once the change lands.
   const run = (p: Promise<unknown>, ok?: string) => {
     const out = report(p, ok);
     p.then(
@@ -622,7 +624,7 @@ export function LeadDesk({
     view,
     lead,
     patch,
-    run: (p, ok) => p.then(() => setNote(ok ?? null)).catch((e: unknown) => setNote(errorText(e))),
+    report: (p, ok) => p.then(() => setNote(ok ?? null)).catch((e: unknown) => setNote(errorText(e))),
     reload,
   });
   const { editing, setEditing, addingTask, setAddingTask, run, snoozeFor, setStage, replyLink } = actions;
@@ -636,8 +638,8 @@ export function LeadDesk({
   }
   const { l, mailOk, ig, phone, late, step, paidAt, invoiced, owed } = view;
   // The client's galleries: sent to the lead's address or to any of its people.
-  const theirs = new Set([l.email, ...(lead?.people ?? []).map((p) => p.email)].map(canonical));
-  const galleries = proofs.filter((p) => theirs.has(canonical(p.email!)));
+  const theirs = new Set([l.email, ...(lead?.people ?? []).map((p) => p.email)].map(canonicalEmail));
+  const galleries = proofs.filter((p) => theirs.has(canonicalEmail(p.email!)));
 
   const phoneSize = size === "phone";
   const snoozeItems: SnoozeItem[] = [
@@ -874,9 +876,7 @@ export function LeadDesk({
                     ) : null}
                     <Text type="body">{message.message}</Text>
                     {/* Their uploads come through /api/inbox with the same key as everything here; never a public URL. */}
-                    {msgKey && (message.files?.length || message.picks?.length) ? (
-                      <References msgKey={msgKey} enquiry={message} />
-                    ) : null}
+                    {msgKey && (message.files?.length || message.picks?.length) ? <References msgKey={msgKey} enquiry={message} /> : null}
                   </VStack>
                 </Section>
               ) : null}

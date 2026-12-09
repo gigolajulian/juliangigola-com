@@ -108,10 +108,14 @@ export async function bake(src: HTMLImageElement | HTMLVideoElement, w: number, 
     c.width = w;
     c.height = h;
     const x = c.getContext("2d", { willReadFrequently: true });
-    if (x) x.imageSmoothingQuality = "high";
-    x?.drawImage(bm, 0, 0, w, h); // sized again, in case a browser ignored the resize
+    if (!x) {
+      bm.close();
+      return null;
+    }
+    x.imageSmoothingQuality = "high";
+    x.drawImage(bm, 0, 0, w, h); // sized again, in case a browser ignored the resize
     bm.close();
-    return x ? x.getImageData(0, 0, w, h).data : null;
+    return x.getImageData(0, 0, w, h).data;
   } catch {
     return null;
   }

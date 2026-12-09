@@ -5,6 +5,10 @@ export const NO_STORE = { "cache-control": "no-store", "x-robots-tag": "noindex,
 
 export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: NO_STORE });
 
+/** A lead or proof action that will not run: the words for the desk and the status its route answers with.
+    (Booking answers `{ ok: false, reason }` instead, since it crosses the Durable Object boundary.) */
+export type Refused = { error: string; status: number };
+
 /** A time someone else took first, on every booking route: 409 with `code: "taken"`, which the clients match. */
 export const taken = () => json({ error: "That time was just taken. Pick another.", code: "taken" }, 409);
 
@@ -36,7 +40,10 @@ type Limiter = { limit(o: { key: string }): Promise<{ success: boolean }> };
     limit as one. The 429 to answer, or null to go on. */
 export async function limited(limiter: Limiter, kind: string, request: Request, target?: string) {
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
-  if ((await limiter.limit({ key: `${kind}:${ip}` })).success && (target === undefined || (await limitedFor(limiter, kind, target)) === null))
+  if (
+    (await limiter.limit({ key: `${kind}:${ip}` })).success &&
+    (target === undefined || (await limitedFor(limiter, kind, target)) === null)
+  )
     return null;
   return tooMany();
 }

@@ -31,7 +31,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { Slider } from "@astryxdesign/core/Slider";
 import { useSiteThemeRead } from "@/lib/site-theme";
 import { LockedGate } from "@/components/desk/sign-in";
-import { proofApi, cardCrop, pastCloseDate, cropAt, proofStatus, type ProofRow } from "@/lib/proofs/proof-desk";
+import { proofApi, proofImg, cardCrop, pastCloseDate, cropAt, proofStatus, type ProofRow } from "@/lib/proofs/proof-desk";
 import { ActivityDesk } from "@/components/proofs/activity";
 import { Timeline } from "@/components/proofs/timeline";
 import { useClock } from "@/components/proofs/use-clock";
@@ -45,9 +45,8 @@ import { DAY_MS } from "@/lib/time-zone";
 import { qflag } from "@/lib/flags/query";
 
 const CLASSIC = "/admin";
-// The desk's own small copy (`/api/proof/img`, behind the /admin sign-in): it shows while the client's link is closed,
-// offline or locked. Once delivered the proof copies are gone: the finals' small copies stand in.
-const frame = (p: ProofRow, id: string) => `/api/proof/img?token=${p.token}&id=${encodeURIComponent(id)}${p.deliveredAt ? "&final=1" : ""}`;
+// The desk's own small copy: it shows while the client's link is closed, offline or locked.
+const frame = (p: ProofRow, id: string) => proofImg(p.token, id, !!p.deliveredAt);
 function DeskThumb({ url, label }: { url?: string; label: string }) {
   return <Thumbnail src={useDeskSrc(url)} alt="" label={label} />;
 }
@@ -133,10 +132,7 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
     return () => mq.removeEventListener("change", set);
   }, []);
 
-  if (error === LOCKED)
-    return (
-      <LockedGate desk="Proofs" />
-    );
+  if (error === LOCKED) return <LockedGate desk="Proofs" />;
 
   const every = list ?? [];
   const all = every.filter((p) => !p.archivedAt);
@@ -247,7 +243,14 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
   );
 
   const detail = cur ? (
-    <Gallery key={cur.token} p={cur} busy={dropBusy(drop.state, cur.token)} changed={load} onBack={wide ? undefined : () => setSel(null)} gone={closed} />
+    <Gallery
+      key={cur.token}
+      p={cur}
+      busy={dropBusy(drop.state, cur.token)}
+      changed={load}
+      onBack={wide ? undefined : () => setSel(null)}
+      gone={closed}
+    />
   ) : null;
 
   const body = wide ? (
@@ -378,7 +381,9 @@ function Gallery({
     set.days !== String(p.days);
   const people = Object.keys(p.viewers ?? {}).length;
   const x = extraFrames(p.selects.length, p.included, p.price);
-  const thumbs = (p.deliveredAt ? (p.finals ?? []).map((f) => f.id) : p.submittedAt ? p.selects : clientOrder(p.frames, p.order).map((f) => f.id)).slice(0, 6);
+  const thumbs = (
+    p.deliveredAt ? (p.finals ?? []).map((f) => f.id) : p.submittedAt ? p.selects : clientOrder(p.frames, p.order).map((f) => f.id)
+  ).slice(0, 6);
   const file = (id: string) => p.frames.find((f) => f.id === id)?.file ?? id;
   // The one reminder: read after mount, the window is a clock.
   const clock = useClock();
@@ -915,7 +920,9 @@ function Gallery({
           <Button label={`Send finals to ${p.email ?? "…"}`} variant="primary" isDisabled={!p.email} clickAction={sendFinals} />
         ) : null}
         {p.submittedAt ? <Button label="Copy file names" onClick={() => copy(p.selects.map(file).join("\n"), "File names")} /> : null}
-        {p.submittedAt ? <Button label="Picks sheet" href={`/admin/proofs/picks?token=${encodeURIComponent(p.token)}`} target="_blank" /> : null}
+        {p.submittedAt ? (
+          <Button label="Picks sheet" href={`/admin/proofs/picks?token=${encodeURIComponent(p.token)}`} target="_blank" />
+        ) : null}
         {p.submittedAt ? <Button label="Reopen for changes" clickAction={reopen} /> : null}
         {/* Opens Lightroom (plugin 1.2.9, `Link.lua`) and runs Sync with proof on this gallery only. */}
         {p.selects.length ? (

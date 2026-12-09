@@ -7,19 +7,20 @@ import { json } from "@/lib/http";
 /** What a lead read or write answers on a Worker without LEADS_KEY. */
 export const noSeal = () => json({ error: "Leads need LEADS_KEY on the Worker." }, 503);
 
+/** `noInbox`: the 503 message when INBOX is unbound. `refused`: the answer without LEADS_KEY (`sealedGate` only).
+    `lightroom`: the route also takes the Lightroom plugin's own key as its bearer. */
+export type GateOptions = { noInbox?: string; refused?: () => Response; lightroom?: boolean };
+
 /**
  * The admin gate, then the binding: `kv`, the opened sealer `s` (null without LEADS_KEY, refused per
  * route with `noSeal`, since push and templates need none) and VAPID.
  *
  * Opens with a Cloudflare Access sign-in (`refuseAdmin` in `lib/admin/vouch.ts`). Without one, it refuses everything:
  * an enquiry or a lead carries
- * somebody's name, their email and what they want. `noInbox` is the 503 message when INBOX is unbound.
+ * somebody's name, their email and what they want.
  */
-export async function gate(
-  request: Request,
-  noInbox = "This build has no inbox attached. Deploy with the INBOX namespace bound.",
-  lightroom = false,
-) {
+export async function gate(request: Request, opts: GateOptions = {}) {
+  const { noInbox = "This build has no inbox attached. Deploy with the INBOX namespace bound.", lightroom = false } = opts;
   const { env, seal, kv } = await sealedStore();
   // Who is asking first: what this build is missing is for /admin only. `lightroom`: the route also takes the
   // Lightroom plugin's own key (LIGHTROOM_KEY) as its bearer, so the plugin never needs an admin sign-in.
@@ -30,9 +31,9 @@ export async function gate(
 }
 
 /** `gate`, then `refused()` without LEADS_KEY: for the routes that open leads (and contracts, with their own messages). */
-export async function sealedGate(request: Request, noInbox?: string, refused = noSeal, lightroom = false) {
-  const g = await gate(request, noInbox, lightroom);
+export async function sealedGate(request: Request, opts: GateOptions = {}) {
+  const g = await gate(request, opts);
   if (g.error) return g;
-  if (!g.s) return { error: refused() };
+  if (!g.s) return { error: (opts.refused ?? noSeal)() };
   return { ...g, s: g.s };
 }

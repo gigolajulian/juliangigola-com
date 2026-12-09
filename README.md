@@ -244,40 +244,16 @@ pages straight off the edge without invoking it. Keep the two in step.
 hydration payload into every prerendered page and the theme script has to run
 before first paint; nonces need a dynamic render. So the CSP is not an XSS
 backstop here — it is a boundary on where script, frames and connections may
-come from. `connect-src` is the one that earns its keep: the `/admin` GitHub
-token lives in `localStorage`, and restricting connections to this origin and
-`api.github.com` means script that did somehow run has nowhere to send it.
+come from. `connect-src` is the one that earns its keep: restricting
+connections to this origin and a few named endpoints (Stripe, the video
+oEmbeds) means script that did somehow run has nowhere to send what it reads.
 
-### /admin is behind Cloudflare Access — on one hostname only
+### /admin is behind Cloudflare Access
 
-> **Open right now.** The Access application covers
-> `juliangigola.jg-website-new.workers.dev/admin`, which challenges correctly.
-> It does **not** cover the custom domain, and that is the hostname anybody
-> actually reaches:
->
-> | URL | |
-> | --- | --- |
-> | `juliangigola.jg-website-new.workers.dev/admin` | 302 to the Access login |
-> | `juliangigola.com/admin` | **200, the whole page** |
-> | `www.juliangigola.com/admin` | 301 to the apex (a Redirect Rule on the zone), then the same |
->
-> Fix: Zero Trust → Access → Applications → this application → add
-> `juliangigola.com` and `www.juliangigola.com`, both path-scoped to `/admin`.
-> Three clicks, no code. A self-hosted Access application is scoped per
-> hostname, so adding a custom domain to the Worker does not extend a policy
-> written against `workers.dev` — which is exactly what happened here.
->
-> What is and is not exposed meanwhile: the page renders the editor UI and the
-> content the last build published, all of which is already public on the
-> site. It cannot write anything. Every write is authorised by a GitHub
-> fine-grained token that lives in one browser's `localStorage` and is never
-> served with the page, so a stranger reaching `/admin` gets a form that
-> cannot commit. The hole is an unlisted UI left open, not a data leak or a
-> write path.
-
-The editor is a public page that a GitHub token is pasted into, so it is
-gated by a Zero Trust policy rather than by anything in this codebase — no
-login code, no password, and no session handling to get wrong.
+/admin and /api/admin sit behind a Zero Trust Access application on
+`juliangigola.com`, path-scoped so the rest of the site stays public. Access is
+the only way in: the GitHub token the editor publishes with is held by the
+Worker, never by a browser. The setup steps are in `docs/admin-access.md`.
 
 Application: self-hosted, **path-scoped** to `/admin` so the rest of the site
 stays public, with every hostname the site answers on listed. Policy "Julian

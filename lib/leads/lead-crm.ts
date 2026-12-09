@@ -8,7 +8,7 @@
 
 import { sourceGroup } from "@/lib/leads/source";
 import { DAY_MS, TZ, WEEK_MS } from "@/lib/time-zone";
-import { canonical } from "@/lib/seal";
+import { canonicalEmail } from "@/lib/seal";
 import { isStage, STAGES, WON, type Lead, type LeadEvent, type Person, type ShootPlan, type Stage, type Task } from "./leads";
 import { balance, dueOf, isSettled, PAID_BEFORE } from "./invoice";
 import { csvCell, paidTotal, type MasterEntry } from "./activity-log";
@@ -47,9 +47,9 @@ export function cleanPeople(v: unknown, own: string): Person[] | { error: string
     const x = asRecord(raw);
     const email = clip(x.email, 120)?.toLowerCase();
     if (!email || !ADDRESS.test(email)) return { error: `${email ? `"${email}"` : "A blank"} is not an email address.` };
-    if (canonical(email) === canonical(own)) return { error: "That is the lead's own address." };
-    if (seen.has(canonical(email))) continue;
-    seen.add(canonical(email));
+    if (canonicalEmail(email) === canonicalEmail(own)) return { error: "That is the lead's own address." };
+    if (seen.has(canonicalEmail(email))) continue;
+    seen.add(canonicalEmail(email));
     const p: Person = { name: clip(x.name, 80) ?? email.split("@")[0], email };
     const role = clip(x.role, 40);
     const phone = clip(x.phone, 40);
@@ -100,9 +100,9 @@ export function cleanPlan(x: unknown, people: Person[] = []): ShootPlan | null |
     return text ? [{ text, ...(o.done === true ? { done: true } : {}) }] : [];
   });
   const sh = asRecord(x.sheet);
-  const ours = new Set(people.map((p) => canonical(p.email)));
+  const ours = new Set(people.map((p) => canonicalEmail(p.email)));
   const team = (Array.isArray(sh.team) ? sh.team : [])
-    .filter((e): e is string => typeof e === "string" && ours.has(canonical(e)))
+    .filter((e): e is string => typeof e === "string" && ours.has(canonicalEmail(e)))
     .map((e) => e.toLowerCase());
   const sheet = {
     call: clip(sh.call, 20),
@@ -131,7 +131,7 @@ export function cleanTasks(
 ): { tasks: Task[]; events: LeadEvent[] } | { error: string } {
   if (!Array.isArray(v)) return { error: "Bad task list." };
   if (v.length > TASKS_MAX) return { error: `${TASKS_MAX} tasks at most.` };
-  const ours = new Set(people.map((p) => canonical(p.email)));
+  const ours = new Set(people.map((p) => canonicalEmail(p.email)));
   const seen = new Set<string>();
   const tasks: Task[] = [];
   const events: LeadEvent[] = [];
@@ -143,7 +143,7 @@ export function cleanTasks(
     if (seen.has(id)) continue;
     seen.add(id);
     const due = typeof x.due === "string" && DAY_RE.test(x.due) && !isNaN(Date.parse(x.due)) ? x.due : undefined;
-    const who = typeof x.who === "string" && ours.has(canonical(x.who)) ? x.who.toLowerCase() : undefined;
+    const who = typeof x.who === "string" && ours.has(canonicalEmail(x.who)) ? x.who.toLowerCase() : undefined;
     const was = old.find((t) => t.id === id);
     const doneAt = x.doneAt ? (was?.doneAt ?? at) : undefined;
     if (doneAt && !was?.doneAt) events.push({ at, kind: "task", ref: `task:${id}`, note: text });
@@ -250,7 +250,9 @@ export function merge(into: Lead, from: Lead, at: string): Lead {
       ...(from.people ?? []),
       ...(mailable(from.email) ? [{ name: from.name, email: from.email }] : []),
     ].filter(
-      (p, i, all) => canonical(p.email) !== canonical(into.email) && all.findIndex((x) => canonical(x.email) === canonical(p.email)) === i,
+      (p, i, all) =>
+        canonicalEmail(p.email) !== canonicalEmail(into.email) &&
+        all.findIndex((x) => canonicalEmail(x.email) === canonicalEmail(p.email)) === i,
     ),
     events: [...events, { at, kind: "merge" as const, note: from.name }].slice(-50),
   };

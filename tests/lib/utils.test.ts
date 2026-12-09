@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cn, isEmail, logged, pad } from "@/lib/utils";
+import { cn, fromB64url, isEmail, logged, pad, toB64url } from "@/lib/utils";
 import { asRecord } from "@/lib/json";
 import { softItem, wallItem } from "@/lib/work/wall-tile";
 
@@ -52,5 +52,24 @@ describe("isEmail and asRecord", () => {
     expect(asRecord(null)).toEqual({});
     expect(asRecord(["a"])).toEqual({});
     expect(asRecord("a")).toEqual({});
+  });
+});
+
+describe("toB64url / fromB64url", () => {
+  // Live manage links, proof cookies, Access JWTs and push keys need the bytes the old copies made.
+  const old = (u: Uint8Array) => Buffer.from(u).toString("base64url");
+  const bytes = (n: number) => Uint8Array.from({ length: n }, (_, i) => (i * 37 + 11) & 255);
+
+  it("encodes exactly as Node's base64url, no padding, any length", () => {
+    for (const n of [0, 1, 2, 3, 31, 32, 33, 64, 0x8000 + 5, 200_000]) expect(toB64url(bytes(n))).toBe(old(bytes(n)));
+    expect(toB64url(Uint8Array.from([251, 255, 191]))).toBe("-_-_");
+  });
+
+  it("decodes padded and unpadded strings back to the bytes", () => {
+    for (const n of [1, 2, 3, 32, 100_000]) {
+      const s = old(bytes(n));
+      expect([...fromB64url(s)]).toEqual([...bytes(n)]);
+      expect([...fromB64url(Buffer.from(bytes(n)).toString("base64"))]).toEqual([...bytes(n)]);
+    }
   });
 });

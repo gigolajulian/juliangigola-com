@@ -551,9 +551,6 @@ export const isOwnGallery = (categorySlug: string): boolean => {
  */
 export const isDisciplineGallery = (p: Project) => p.categories.some((c) => c.slug === p.slug && isOwnGallery(c.slug));
 
-/** Kept for the two uses below, which read better unqualified. */
-const isDiscipline = isDisciplineGallery;
-
 /**
  * Commissioned work: editorial, campaigns, portraits, music, film.
  *
@@ -565,7 +562,7 @@ const isDiscipline = isDisciplineGallery;
  * one-gallery discipline straight to its gallery rather than to a listing
  * page with a single row on it.
  */
-export const COMMISSIONS: Project[] = PROJECTS.filter((p) => p.categories.length > 0 && inPortfolio(p) && !isDiscipline(p));
+export const COMMISSIONS: Project[] = PROJECTS.filter((p) => p.categories.length > 0 && inPortfolio(p) && !isDisciplineGallery(p));
 
 /** Client-session work: graduation, headshots, weddings, studio digitals. */
 export const SESSIONS: Project[] = PROJECTS.filter(inSessions);

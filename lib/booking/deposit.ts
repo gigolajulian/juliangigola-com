@@ -3,7 +3,8 @@ import { enquiry, enquiryKey, summary } from "@/lib/leads/enquiry";
 import { TZ, whenPT } from "@/lib/time-zone";
 import { logMail, recordLead } from "@/lib/leads/lead-store";
 import { EARLY_SHARE, EVENTS, refundCents, refundShare, type Booking } from "@/lib/booking/rules";
-import { depositPaid, lockOp, parseBooking, type BookingEnv, type BookingRecord } from "@/lib/booking/engine";
+import { depositPaid, parseBooking, type BookingEnv, type BookingRecord } from "@/lib/booking/engine";
+import { lockOp } from "@/lib/lock/client";
 import { manageLinks } from "@/lib/booking/manage-link";
 
 /* ── the deposit ──────────────────────────────────────────────────
@@ -193,7 +194,9 @@ async function tell(env: Env, status: keyof typeof SAID, b: Booking | string, li
   if (who)
     await recordLead(env, who.email, [
       { event: { at, kind: "payment" as const, ref: intent, note: "Deposit", amount: usd } },
-      ...(status === "refunded" ? [{ event: { at, kind: "refund" as const, ref: `refund-${intent}`, note: "Deposit, the time was gone", amount: usd } }] : []),
+      ...(status === "refunded"
+        ? [{ event: { at, kind: "refund" as const, ref: `refund-${intent}`, note: "Deposit, the time was gone", amount: usd } }]
+        : []),
     ]);
 }
 

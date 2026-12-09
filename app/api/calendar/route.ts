@@ -26,7 +26,7 @@ const MAX_EXTRAS = 10;
 
 /** The desk's admin gate and INBOX (`lib/admin/gate.ts`), then the calendar's own binding. */
 async function calendarGate(request: Request) {
-  const g = await gate(request, "No INBOX bound.");
+  const g = await gate(request, { noInbox: "No INBOX bound." });
   if (g.error) return { error: g.error };
   if (!g.env.GCAL_OAUTH) return { error: json({ error: "The calendar is not connected (GCAL_OAUTH)." }, 503) };
   return { env: g.env };

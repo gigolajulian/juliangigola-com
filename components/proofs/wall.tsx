@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { DriftWall } from "@/components/drift-wall";
 import { GRIDWALL, wallFill, type Gridwall } from "@/lib/proofs/gridwall";
 import { localGet, localSet } from "@/lib/storage";
+import { qflag } from "@/lib/flags/query";
 
 /* ── the proof gate over the 404's wall (the default; ?proofwall=0 for the plain gate) ──
  * The 404's wall (`DriftWall`) under a glass card,
@@ -32,6 +33,9 @@ const GLIDE_OFF_MS = 1100; // a column's eased run off screen on Open
 type Frame = { src: string; w: number; h: number };
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Whether the gate stands on the wall in this tab: on unless `?proofwall=0` (the plain gate). */
+export const wallOn = () => !qflag("proofwall", "0");
 
 /** The grid's columns as "count,width,gap,offset from the middle of the screen,top of its first row": a string, so it compares. */
 function gridShape(g: HTMLElement | null) {

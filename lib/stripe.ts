@@ -10,7 +10,8 @@ export const PAYMENTS_OFF = "Payments are off. Reply to my email and I’ll sort
 /** What /admin reads when this build has no Stripe key. */
 export const STRIPE_UNSET = "Stripe is not connected (STRIPE_SECRET_KEY).";
 
-/** A call to Stripe's API: a form-encoded POST, or a GET without a form. */
+/** A call to Stripe's API: a form-encoded POST, or a GET without a form. The answer is unchecked JSON: name its shape
+ *  with an explicit `as` at the call, never a type annotation (the index signature would let one through unseen). */
 export async function stripe(key: string, path: string, form?: { [k: string]: string }, idempotency?: string) {
   const res = await outbound(`${STRIPE}${path}`, {
     method: form ? "POST" : "GET",

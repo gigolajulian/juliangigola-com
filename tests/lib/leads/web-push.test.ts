@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { b64url, contentKeys, encrypt, publicKey, send, unb64url, vapid, type Subscription } from "@/lib/leads/web-push";
+import { contentKeys, encrypt, publicKey, send, vapid, type Subscription } from "@/lib/leads/web-push";
+import { fromB64url as unb64url, toB64url as b64url } from "@/lib/utils";
 
 /** A browser's side: its own key pair and auth secret, as pushManager.subscribe makes them. */
 async function device() {

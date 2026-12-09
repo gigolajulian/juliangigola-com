@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { canonical } from "@/lib/seal";
+import { canonicalEmail } from "@/lib/seal";
 
-describe("canonical", () => {
+describe("canonicalEmail", () => {
   it("drops Gmail dots and +tags, leaves other domains as typed", () => {
-    expect(canonical(" Gigola.Julian+site@GoogleMail.com ")).toBe("gigolajulian@gmail.com");
-    expect(canonical("a.b+c@example.com")).toBe("a.b+c@example.com");
+    expect(canonicalEmail(" Gigola.Julian+site@GoogleMail.com ")).toBe("gigolajulian@gmail.com");
+    expect(canonicalEmail("a.b+c@example.com")).toBe("a.b+c@example.com");
   });
 });

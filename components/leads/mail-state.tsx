@@ -11,7 +11,7 @@
 import * as React from "react";
 import { Text } from "@astryxdesign/core/Text";
 import { deskCall } from "@/lib/leads/lead-desk";
-import { canonical } from "@/lib/seal";
+import { canonicalEmail } from "@/lib/seal";
 
 export type MailState = {
   track: string;
@@ -33,7 +33,7 @@ export function refreshMail() {
   asked = Date.now();
   deskCall<{ leads: Record<string, MailState> }>({ path: "/track" })
     .then((o) => {
-      states = Object.fromEntries(Object.entries(o.leads ?? {}).map(([k, v]) => [canonical(k), v]));
+      states = Object.fromEntries(Object.entries(o.leads ?? {}).map(([k, v]) => [canonicalEmail(k), v]));
       subs.forEach((f) => f());
     })
     .catch(() => undefined);
@@ -48,7 +48,7 @@ function useMail(email: string | undefined): MailState | undefined {
   React.useEffect(() => {
     if (Date.now() - asked > 60_000) refreshMail();
   }, []);
-  return email ? s[canonical(email)] : undefined;
+  return email ? s[canonicalEmail(email)] : undefined;
 }
 
 export const markOf = (m: MailState | undefined): Mark =>
@@ -69,7 +69,12 @@ export function MailDot({ email }: { email?: string }) {
   const mark = markOf(useMail(email));
   if (!mark) return null;
   return (
-    <span role="img" aria-label={`Last email: ${MARK_WORDS[mark]}`} title={`Last email: ${MARK_WORDS[mark]}`} style={{ display: "inline-flex" }}>
+    <span
+      role="img"
+      aria-label={`Last email: ${MARK_WORDS[mark]}`}
+      title={`Last email: ${MARK_WORDS[mark]}`}
+      style={{ display: "inline-flex" }}
+    >
       <Dot mark={mark} />
     </span>
   );
@@ -102,7 +107,9 @@ export function MailLine({ email }: { email: string }) {
     const next = !open;
     setOpen(next);
     if (!next) return;
-    deskCall<{ record: { drafted: string; sent?: { at: string }; bounced?: { at: string; reason: string } }; hits: Hit[] }>({ path: `/track?t=${m.track}` })
+    deskCall<{ record: { drafted: string; sent?: { at: string }; bounced?: { at: string; reason: string } }; hits: Hit[] }>({
+      path: `/track?t=${m.track}`,
+    })
       .then(({ record, hits }) => {
         const sent = record.sent ? Date.parse(record.sent.at) : null;
         const rows: [string, string][] = [["Drafted", record.drafted]];

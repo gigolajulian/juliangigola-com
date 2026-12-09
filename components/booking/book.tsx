@@ -133,7 +133,7 @@ function More({ on, go }: { on: boolean; go: (x: SessionSlug) => void }) {
 
 /* What the photo lists: the includes without the length line (the length is
    on the confirmation), the turnaround, then the price. */
-const getList = (S: (typeof SESSIONS)[SessionSlug]) => {
+const includesList = (S: (typeof SESSIONS)[SessionSlug]) => {
   const r = priceLabel(S);
   return [
     ...S.includes.filter((x) => !/^(one hour|\d+ minutes)\b/i.test(x)),
@@ -222,7 +222,7 @@ export function BookFlow({
       photo={S.photo}
       name={S.name}
       over
-      get={p.at === 1 ? getList(S) : undefined}
+      includes={p.at === 1 ? includesList(S) : undefined}
       foot={
         p.at === 1 ? (
           <>

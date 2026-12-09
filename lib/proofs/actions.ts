@@ -3,6 +3,7 @@
    `lib/proofs/desk-api.ts` gates, parses and answers. */
 
 import { copiesFor, recordLead } from "@/lib/leads/lead-store";
+import type { Refused } from "@/lib/http";
 import {
   aliasKey,
   clientOrder,
@@ -26,7 +27,6 @@ import type { Sealer } from "@/lib/seal";
 export type ProofBindings = { env: CloudflareEnv; kv: InboxKV; s: Sealer; r2: NonNullable<CloudflareEnv["PROOFS"]> };
 
 /** A refusal: the message and the HTTP status the route answers it with. */
-export type Refused = { error: string; status: number };
 
 const NO_EMAIL: Refused = { error: "Add the client's email first.", status: 400 };
 const NOT_SENT: Refused = { error: "The mail did not go out. Try again.", status: 502 };
@@ -49,10 +49,12 @@ const mailClient = async (d: ProofBindings, p: Proof, m: Parameters<typeof sendC
 /** The first four frames for the proof mail, watermarked when it is on; null when one cannot be drawn. */
 async function stripOf(d: ProofBindings, p: Proof, origin: string) {
   const strip = await Promise.all(
-    clientOrder(p.frames, p.order).slice(0, 4).map(async (f) => {
-      const o = await servedFrame(d.env, p, f.id, origin);
-      return o ? { id: f.id, bytes: new Uint8Array(await new Response(o.body).arrayBuffer()) } : null;
-    }),
+    clientOrder(p.frames, p.order)
+      .slice(0, 4)
+      .map(async (f) => {
+        const o = await servedFrame(d.env, p, f.id, origin);
+        return o ? { id: f.id, bytes: new Uint8Array(await new Response(o.body).arrayBuffer()) } : null;
+      }),
   )
     .then((all) => all.filter((x) => x !== null))
     .catch(logged("proof strip", p.token));
@@ -117,7 +119,12 @@ export async function resendMail(d: ProofBindings, p: Proof, subject: unknown, o
   m = { ...m, subject: subjectOr(subject, m.subject) };
   if (!(await mailClient(d, p, m))) return NOT_SENT;
   await recordLead(d.env, p.email, {
-    event: { at: new Date().toISOString(), kind: "mail", note: m.subject, mail: { to: "client", kind: p.deliveredAt ? "finals" : "proofs" } },
+    event: {
+      at: new Date().toISOString(),
+      kind: "mail",
+      note: m.subject,
+      mail: { to: "client", kind: p.deliveredAt ? "finals" : "proofs" },
+    },
   });
   return { proof: p };
 }
@@ -132,7 +139,9 @@ export async function mailAdded(d: ProofBindings, p: Proof, subject: unknown): P
   if (!(await mailClient(d, p, m))) return NOT_SENT;
   const next: Proof = { ...p, added: undefined };
   await writeProof(d.kv, d.s, next);
-  await recordLead(d.env, p.email, { event: { at: new Date().toISOString(), kind: "mail", note: m.subject, mail: { to: "client", kind: "finals" } } });
+  await recordLead(d.env, p.email, {
+    event: { at: new Date().toISOString(), kind: "mail", note: m.subject, mail: { to: "client", kind: "finals" } },
+  });
   return { proof: next };
 }
 

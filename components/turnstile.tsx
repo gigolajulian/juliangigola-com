@@ -101,7 +101,10 @@ export function useTurnstile() {
       // worked out against the form without the room it already has, so nothing is taken off first (which would pull
       // a page scrolled to its end back up); in viewport terms on both sides, so the same at any scroll
       const had = extra.current;
-      const need = Math.max(0, Math.ceil(button.current.getBoundingClientRect().top + h + 24 - (room.getBoundingClientRect().bottom - had)));
+      const need = Math.max(
+        0,
+        Math.ceil(button.current.getBoundingClientRect().top + h + 24 - (room.getBoundingClientRect().bottom - had)),
+      );
       if (need !== had) room.style.paddingBottom = `${parseFloat(getComputedStyle(room).paddingBottom) - had + need}px`;
       extra.current = need;
       roomFor.current = room;
@@ -195,7 +198,7 @@ export function useTurnstile() {
   );
 
   /** A token for this press, from `el` (the submit button). Resolves at once with nothing when the flag is off. */
-  const get = React.useCallback(
+  const token = React.useCallback(
     async (el: HTMLElement | null): Promise<Check> => {
       if (!on || !el) return {};
       const api = await load();
@@ -276,7 +279,7 @@ export function useTurnstile() {
   // callback refs, not ref objects: the panel takes them while it renders
   const setSlot = React.useCallback((el: HTMLDivElement | null) => void (slot.current = el), []);
   const setPanel = React.useCallback((el: HTMLDivElement | null) => void (panel.current = el), []);
-  return { on, get, reset, phase, shape, host, setSlot, setPanel, back };
+  return { on, token, reset, phase, shape, host, setSlot, setPanel, back };
 }
 
 const noop = () => () => {};
@@ -284,7 +287,11 @@ const noop = () => () => {};
 /** The panel the button opens into. Rendered once per form, under the flag only; the widget lives in it from the start. */
 export function TurnstilePanel({ ts: { on, phase, shape: s, host, setSlot, setPanel, back } }: { ts: ReturnType<typeof useTurnstile> }) {
   // the page's body exists on the client only: nothing in the server's HTML, so hydration matches
-  const mounted = React.useSyncExternalStore(noop, () => true, () => false);
+  const mounted = React.useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
   const head = React.useRef<HTMLHeadingElement>(null);
   React.useEffect(() => {
     if (phase === "open") head.current?.focus({ preventScroll: true });
