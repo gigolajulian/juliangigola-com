@@ -1,6 +1,7 @@
 "use client";
 
-/* Export CSV: pick the sets and a range, one download (`/api/export`). The key goes in a header, so the file comes as a blob. */
+/* Export CSV: pick the sets and a range, one download (`/api/export`, signed in by the Access cookie). A raw fetch, not
+   adminBlob: the file's name comes from the route's content-disposition, and its own refusal words are shown. */
 
 import * as React from "react";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
@@ -11,6 +12,7 @@ import { HStack, VStack } from "@astryxdesign/core/Layout";
 import { Text } from "@astryxdesign/core/Text";
 import { DATASETS, type Dataset } from "@/lib/admin/export-sets";
 import { DAY_MS } from "@/lib/time-zone";
+import { loadErrorText } from "@/lib/admin/admin-call";
 
 const ABOUT: Record<Dataset, [string, string]> = {
   leads: ["Leads", "stage, source, dates, paid and open balance"],
@@ -44,10 +46,17 @@ export function ExportDialog({
   const download = async () => {
     setNote(null);
     const since = sinceOf(range);
-    const r = await fetch(`/api/export?sets=${sets.join(",")}${since ? `&since=${since}` : ""}`);
-    if (!r.ok) return setNote(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? "The export failed. Try again.");
+    let r: Response, blob: Blob;
+    try {
+      r = await fetch(`/api/export?sets=${sets.join(",")}${since ? `&since=${since}` : ""}`, { cache: "no-store" });
+      if (!r.ok)
+        return setNote(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? "The export failed. Try again.");
+      blob = await r.blob();
+    } catch (e) {
+      return setNote(loadErrorText(e));
+    }
     const name = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? "export.csv";
-    const url = URL.createObjectURL(await r.blob());
+    const url = URL.createObjectURL(blob);
     const a = Object.assign(document.createElement("a"), { href: url, download: name });
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);

@@ -168,7 +168,7 @@ export async function remindPreview(g: Gated, token: unknown) {
     html,
     subject: m.subject,
     to: p.email ?? null,
-    cc: p.email ? await copiesFor(g.kv, g.s, p.email).catch(() => []) : [],
+    cc: p.email ? ((await copiesFor(g.kv, g.s, p.email).catch(logged("proof desk: copies"))) ?? []) : [],
     remind: r,
   });
 }

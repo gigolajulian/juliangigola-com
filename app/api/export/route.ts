@@ -4,7 +4,7 @@ import { isDataset } from "@/lib/admin/export-sets";
 import { json, NO_STORE } from "@/lib/http";
 
 /* GET /api/export?sets=leads,payments[&since=YYYY-MM-DD]: the picked sets as CSV, zipped when more than one.
-   Behind the /admin gate: the key travels in a header, never the link. */
+   Behind the /admin gate: the Access sign-in cookie, nothing in the link. */
 
 export const dynamic = "force-dynamic";
 

@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { viaAccess } from "@/lib/admin/access";
+import { refuseAdmin } from "@/lib/admin/vouch";
 import { allowed, GITHUB_API, REPO } from "@/lib/admin/github-repo";
 import { json } from "@/lib/http";
 import { outbound } from "@/lib/net";
@@ -20,7 +20,8 @@ const B = REPO.branch;
 
 async function forward(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const { env } = await getCloudflareContext({ async: true });
-  if (!(await viaAccess(request, env))) return json({ error: "Not authorized." }, 401);
+  // refuseAdmin logs the refusal or the write; the 401 is reworded as `message`, as below.
+  if (await refuseAdmin(request, env)) return json({ message: "Not authorized." }, 401);
   // `message`, as GitHub words its errors, so the editor shows it.
   if (!env.GITHUB_TOKEN) return json({ message: "This build has no GITHUB_TOKEN. Set it with wrangler versions secret put." }, 503);
   const path = (await params).path.join("/");
