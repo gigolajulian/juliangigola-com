@@ -14,9 +14,10 @@
  * passes this way. QA's automated browser signs in with an Access service
  * token instead (`common_name` = ACCESS_SERVICE_ID), on workers.dev only and
  * for reads only, so that token never opens the live site or writes anything. Claude sessions draft lead emails with a second service
- * token (`common_name` = ACCESS_DRAFT_ID) that opens one thing: POST
- * /api/leads/draft. It can't send, refund, read leads or contracts, or list
- * drafts. Steps: `docs/admin-access.md`, "Claude's drafts pass".
+ * token (`common_name` = ACCESS_DRAFT_ID) that opens two things: POST
+ * /api/leads/draft and a read of the leads at GET /api/admin/leads (Julian,
+ * 2026-12-08). It can't change, delete or send anything, read contracts or
+ * money, or list drafts. Steps: `docs/admin-access.md`, "Claude's drafts pass".
  * ─────────────────────────────────────────────────────────────── */
 import { outbound } from "@/lib/net";
 
@@ -32,8 +33,14 @@ export type AccessEnv = {
 export const SERVICE = "service";
 /** What `verifyAccess` returns for Claude's drafts-only service token. */
 export const DRAFTER = "drafter";
-/** The one request the drafts token may make. */
+/** The one write the drafts token may make. */
 export const DRAFT_PATH = "/api/leads/draft";
+/**
+ * The leads, read only, for the drafts token: GET /api/leads under a path the Access app already covers
+ * (`api/admin`), so Access swaps the token's headers for a signed JWT at the edge. /api/leads itself is outside
+ * the app on purpose: putting it inside would cover /api/leads/track and the other routes called without a sign-in.
+ */
+export const LEADS_READ = "/api/admin/leads";
 
 /** The address Access lets into /admin, besides any in the ADMIN_EMAILS secret. */
 export const ADMIN_EMAIL = "hello@juliangigola.com";
@@ -126,8 +133,12 @@ export async function viaAccess(request: Request, env: AccessEnv): Promise<boole
   if (!who) return false;
   // QA's token reads previews, never writes: a preview with GITHUB_TOKEN would otherwise let it publish to main.
   if (who === SERVICE) return url.hostname.endsWith(".workers.dev") && read;
-  // Claude's token saves Gmail drafts and nothing else. Header only: it is never a browser's cookie.
-  if (who === DRAFTER) return method === "POST" && url.pathname === DRAFT_PATH && !!request.headers.get("cf-access-jwt-assertion");
+  // Claude's token saves Gmail drafts and reads the leads, nothing else. Header only: it is never a browser's cookie.
+  if (who === DRAFTER)
+    return (
+      !!request.headers.get("cf-access-jwt-assertion") &&
+      ((method === "POST" && url.pathname === DRAFT_PATH) || (read && url.pathname === LEADS_READ))
+    );
   return ownWrite(request);
 }
 

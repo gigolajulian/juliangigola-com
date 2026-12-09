@@ -2,6 +2,7 @@ import { buryLead, findLead, leadSummaries, openLead, trashedIds, UNOPENABLE, wr
 import { manualLead } from "@/lib/leads/lead-crm";
 import { patchLead } from "@/lib/leads/lead-patch";
 import { sealedGate } from "@/lib/admin/gate";
+import { LEADS_READ } from "@/lib/admin/access";
 import { bodyOf, json } from "@/lib/http";
 import { logged } from "@/lib/utils";
 
@@ -32,7 +33,8 @@ export async function GET(request: Request) {
     return lead ? json({ lead }) : json({ error: "Gone." }, 404);
   }
   const { leads, expired } = await leadSummaries(g.kv, seal, Date.now());
-  await Promise.all(expired.map((x) => buryLead(g.kv, seal, x)));
+  // The drafts token's read (`app/api/admin/leads`) deletes nothing: the desk's next read empties the trash.
+  if (new URL(request.url).pathname !== LEADS_READ) await Promise.all(expired.map((x) => buryLead(g.kv, seal, x)));
   return json({ leads });
 }
 
