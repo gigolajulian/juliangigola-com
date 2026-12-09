@@ -152,7 +152,6 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     quote,
     lostReason,
     mergeFrom,
-    invoice,
     licence,
     invoicePaid,
     deliver,
@@ -160,7 +159,6 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     people,
     plan,
     tasks,
-    quoteDoc,
     quoteToInvoice,
   } = given as LeadPatch & { id: string };
   const clean = cleanPatch(given);
