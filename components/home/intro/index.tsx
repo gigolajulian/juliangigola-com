@@ -484,14 +484,28 @@ export function HomeIntro({ extras = [] }: { extras?: HomeFrame[] }) {
       watchJg(jg, over, jt);
 
       // the hero's own parts arrive as the push lands
-      // `?settle=1`, the phone masthead only (mtscroll.css), on trial: the name rises while the last frames leave, so no empty band, then the line and the buttons follow it
-      const soft = qflag("settle", "1") && window.matchMedia("(max-width:599px)").matches;
+      /* `?settle=1|2|3`, the phone masthead only (mtscroll.css), on trial until Julian picks:
+         1 the name rises while the last frames leave (no empty band), then the line and the buttons follow;
+         2 the masthead comes up as one block on the spring and reads in order, name, what I do, the buttons, the header last;
+         3 the same, while the splash's own frames lift away upward, so the splash hands the screen to the page in one move */
+      const settle = window.matchMedia("(max-width:599px)").matches ? (["1", "2", "3"].find((v) => qflag("settle", v)) ?? "") : "";
+      const soft = settle !== "";
       fadeIn(".mt-hero .mt-scrim", land - 250, 700);
-      if (soft) {
+      if (settle === "1") {
         fadeIn(".mt-hero h1", land - 520, 1200, 14);
         fadeIn(".mt-hero .mt-cap", land - 220, 1000, 10);
         fadeIn(".mt-hero .mt-ctas", land - 80, 1000, 10);
         fadeIn(".site-hdr", land + 80, 800);
+      } else if (soft) {
+        const spring = getComputedStyle(root).getPropertyValue("--ease-spring").trim() || OUT;
+        const at = land - (settle === "3" ? 600 : 450);
+        document.querySelectorAll(".mt-hero .mt-name").forEach((el) =>
+          play(el, [{ transform: "translate3d(0,40px,0)" }, { transform: "none" }], { duration: 1150, delay: at, easing: spring }),
+        );
+        fadeIn(".mt-hero h1", at, 520);
+        fadeIn(".mt-hero .mt-cap", at + 170, 520);
+        fadeIn(".mt-hero .mt-ctas", at + 340, 520);
+        fadeIn(".site-hdr", at + 820, 600);
       } else {
         fadeIn(".mt-hero h1", land - 190, 900, 24);
         fadeIn(".mt-hero .mt-cap, .mt-hero .mt-ctas, .site-hdr", land + 130, 600);
@@ -502,6 +516,8 @@ export function HomeIntro({ extras = [] }: { extras?: HomeFrame[] }) {
       // one end keyframe, so each fades from wherever its own animations left it
       const out = soft ? { duration: 560, delay: END - 640 } : { duration: 260, delay: END - 300 };
       made.forEach((n) => play(n, [{ opacity: 0 }], { ...out, easing: OUT }));
+      // 3: the frames go up and away, added on top of wherever their own moves left them
+      if (settle === "3") made.forEach((n) => play(n, [{ transform: "none" }, { transform: "translate3d(0,-56px,0)" }], { ...out, easing: IN_OUT, composite: "add" }));
 
       root.dataset.mtIntro = "2";
       const t0 = performance.now();
