@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.540
+
+Faster first photo on the home wall, flag heads, and desloppify cleanups.
+
 ## v3.0.539
 
 A 720p reel on phones, longer film caching, and smaller Next teaser images.
