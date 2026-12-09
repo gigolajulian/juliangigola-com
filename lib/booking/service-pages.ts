@@ -353,6 +353,10 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "Do you photograph other campuses?",
         a: "Yes, anywhere in the Bay Area: SF State, USF, UC Berkeley, Stanford, UC Santa Cruz. SJSU and Santa Clara University are included; a travel fee applies farther out.",
       },
+      {
+        q: "Where do you take grad photos at Santa Clara University?",
+        a: `At the Mission Church and its gardens, and along Palm Drive. Santa Clara is included like SJSU, with no travel fee: 90 minutes on campus and two outfit changes${grad.from === null ? "" : `, from ${usd(grad.from)}`}. Book four to six weeks ahead for spring.`,
+      },
       BOOK_FAQ,
     ],
     tiles: framesOf("graduation"),
@@ -468,6 +472,10 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "What do I get, and when?",
         a: `Retouched selects, cropped for web and print, ready in ${portraits.turnaround}.`,
       },
+      {
+        q: "What do your portraits look like?",
+        a: "I light each portrait with a single hard light, so the shadows stay deep and the skin stays warm. I shoot in my San Jose studio or on location anywhere in the Bay Area.",
+      },
       BOOK_FAQ,
     ],
     tiles: coversOf("portraits"),
@@ -519,7 +527,7 @@ export const BOOKING_PAGES: BookingPage[] = [
       {
         q: "How much does a wedding photographer cost in San Francisco or San Jose?",
         // Weddings have no price, so the answer is its own (costAnswer would read "Quoted on request").
-        a: `I quote each wedding on its own. Full-day coverage includes an edited gallery and a print release, ready in ${weddings.turnaround}, and a second shooter is available. Book a 15-minute call on this page and I send the quote after it.`,
+        a: `I quote each wedding on its own, because the price depends on the hours of coverage, how many places I shoot, a second shooter, and travel. Full-day coverage includes an edited gallery and a print release, ready in ${weddings.turnaround}. Book a 15-minute call on this page and I send the quote after it.`,
       },
       {
         q: "How far ahead should we book?",
@@ -641,8 +649,8 @@ export const BOOKING_PAGES: BookingPage[] = [
     where: COMMISSION_WHERE,
     faqs: [
       {
-        q: "How much does a fashion shoot cost?",
-        a: `Quoted per project. Say what the shoot is for, where the images run, and when you need them, and I send a quote with a treatment. ${reply}`.trim(),
+        q: "How much does a fashion photographer cost in San Jose or San Francisco?",
+        a: `I quote each shoot on its own. The price depends on the number of looks, where the images run, and who is on the team. The quote covers the shoot, retouching, crew, and usage, and comes with a treatment after you send the brief. Shoots outside San Jose add a travel fee. ${reply}`.trim(),
       },
       {
         q: "Who brings the styling and the team?",
@@ -711,6 +719,10 @@ export const BOOKING_PAGES: BookingPage[] = [
       {
         q: "What should a brief include?",
         a: "References, usage, deliverables, and dates. A deck is welcome but not required.",
+      },
+      {
+        q: "Do you shoot editorial-style campaigns for brands?",
+        a: "Yes. I light and direct brand work the way I shoot editorials: one hard light, real shadow, and one idea per frame. The Brand Campaigns set in my portfolio shows it, including Goodcult, Jubo, Sago, and Ukiyosunknown.",
       },
     ],
     tiles: coversOf("campaigns", Infinity, ["paradox", "ukiyosunknown", "sago", "goodcult", "sols", "jubo", "hua"]),
