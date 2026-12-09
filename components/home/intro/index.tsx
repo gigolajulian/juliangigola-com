@@ -484,14 +484,24 @@ export function HomeIntro({ extras = [] }: { extras?: HomeFrame[] }) {
       watchJg(jg, over, jt);
 
       // the hero's own parts arrive as the push lands
+      // `?settle=1`, the phone masthead only (mtscroll.css), on trial: the name rises while the last frames leave, so no empty band, then the line and the buttons follow it
+      const soft = qflag("settle", "1") && window.matchMedia("(max-width:599px)").matches;
       fadeIn(".mt-hero .mt-scrim", land - 250, 700);
-      fadeIn(".mt-hero h1", land - 190, 900, 24);
-      fadeIn(".mt-hero .mt-cap, .mt-hero .mt-ctas, .site-hdr", land + 130, 600);
+      if (soft) {
+        fadeIn(".mt-hero h1", land - 520, 1200, 14);
+        fadeIn(".mt-hero .mt-cap", land - 220, 1000, 10);
+        fadeIn(".mt-hero .mt-ctas", land - 80, 1000, 10);
+        fadeIn(".site-hdr", land + 80, 800);
+      } else {
+        fadeIn(".mt-hero h1", land - 190, 900, 24);
+        fadeIn(".mt-hero .mt-cap, .mt-hero .mt-ctas, .site-hdr", land + 130, 600);
+      }
       fadeIn(".mt-hero figcaption", land - 100, 450);
       veil();
       // the layers the splash made go out over 260ms before finish() removes them: on a phone the frames left over the masthead cut to black (iPhone sim, a915255)
       // one end keyframe, so each fades from wherever its own animations left it
-      made.forEach((n) => play(n, [{ opacity: 0 }], { duration: 260, delay: END - 300, easing: OUT }));
+      const out = soft ? { duration: 560, delay: END - 640 } : { duration: 260, delay: END - 300 };
+      made.forEach((n) => play(n, [{ opacity: 0 }], { ...out, easing: OUT }));
 
       root.dataset.mtIntro = "2";
       const t0 = performance.now();
