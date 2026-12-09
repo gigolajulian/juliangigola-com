@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { HOMEFIX_HEAD, homefix } from "@/lib/flags/homefix";
+import { HOMEFIX_HEAD, homefix, useHomefix } from "@/lib/flags/homefix";
+import * as React from "react";
+import { renderToString } from "react-dom/server";
 
 const run = (url: string) => {
   history.replaceState(null, "", url);
@@ -16,5 +18,12 @@ describe("homefix head script", () => {
     expect(run("/")).toBe(false);
     expect(run("/?homefix=1")).toBe(true);
     expect(run("/")).toBe(true);
+  });
+});
+
+describe("useHomefix", () => {
+  it("is on in the server render, so the first paint matches the default", () => {
+    const Probe = () => React.createElement("i", null, String(useHomefix()));
+    expect(renderToString(React.createElement(Probe))).toBe("<i>true</i>");
   });
 });
