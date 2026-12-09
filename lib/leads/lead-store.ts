@@ -1,6 +1,6 @@
 /* Reading, writing and pushing leads (KV, LEADS_KEY, web push). Server only: the
  * desk's components import the pure model from `lib/leads/leads.ts`. */
-import { canonical } from "@/lib/seal";
+import { canonicalEmail } from "@/lib/seal";
 import { sealerFor, type Sealer, type SealKeys } from "@/lib/seal";
 import { notify, pushFor } from "./lead-push";
 import { appendLog, forgetLog, newEvents } from "./activity-log";
@@ -106,7 +106,7 @@ export async function writeLead(kv: KV, s: Sealer, id: string, given: Lead, from
 const CANON = "leads:canon";
 /**
  * Once: moves each lead stored before ids ignored Gmail dots and "+tags"
- * (`canonical` in lib/seal.ts) to its new id. A lead whose
+ * (`canonicalEmail` in lib/seal.ts) to its new id. A lead whose
  * new id is already taken stays put, for Merge on the desk. Returns how many moved.
  */
 export async function canonLeads(kv: KV, s: Sealer): Promise<number> {
@@ -171,10 +171,10 @@ export async function findLead(kv: KV, s: Sealer, email: string): Promise<{ id: 
 
 /** Whether an address is on a lead already, as its own record or as a person on one. False when leads can't be read. */
 export async function onLead(env: LeadStore, email: string): Promise<boolean> {
-  const seal = sealerFor(env);
+  const seal = await sealerFor(env);
   if (!env.INBOX || !seal || !email.includes("@")) return false;
   try {
-    return !!(await findLead(env.INBOX, await seal, email)).lead;
+    return !!(await findLead(env.INBOX, seal, email)).lead;
   } catch (e) {
     console.error("lead lookup", String(e));
     return false;
@@ -182,7 +182,7 @@ export async function onLead(env: LeadStore, email: string): Promise<boolean> {
 }
 
 /** Whether the lead still lists this address: an alias left behind (a lead recreated at the same id, a failed cleanup) routes nothing. */
-export const hasPerson = (lead: Lead, email: string) => !!lead.people?.some((p) => canonical(p.email) === canonical(email));
+export const hasPerson = (lead: Lead, email: string) => !!lead.people?.some((p) => canonicalEmail(p.email) === canonicalEmail(email));
 
 /** Points every person on the lead at it, and drops the aliases of people taken off it (only those still pointing here). */
 export async function linkPeople(kv: KV, s: Sealer, id: string, now: Person[] = [], was: Person[] = []): Promise<void> {
@@ -200,8 +200,8 @@ export async function copiesFor(kv: KV, s: Sealer, to: string): Promise<string[]
   const { lead } = await findLead(kv, s, to);
   if (!lead) return [];
   const all = [lead.email, ...(lead.people ?? []).filter((p) => p.cc !== false).map((p) => p.email)];
-  const seen = new Set([canonical(to)]);
-  return all.filter((e) => mailable(e) && !seen.has(canonical(e)) && !!seen.add(canonical(e)));
+  const seen = new Set([canonicalEmail(to)]);
+  return all.filter((e) => mailable(e) && !seen.has(canonicalEmail(e)) && !!seen.add(canonicalEmail(e)));
 }
 
 /** Logs a mail the site sent against the person it was about. Never throws. */
@@ -223,7 +223,7 @@ export type Recorded = { status: "written"; lead: Lead } | { status: "same" | "s
 export const LEAD_RETRY_MS = 1100;
 
 export async function recordLead(env: LeadStore, email: string, change: Change | Change[]): Promise<Recorded> {
-  const seal = sealerFor(env);
+  const seal = await sealerFor(env);
   if (!env.INBOX || !email.includes("@")) return { status: "skipped" };
   if (!seal) {
     console.error("lead", "LEADS_KEY unset or malformed, not recorded");
@@ -231,12 +231,11 @@ export async function recordLead(env: LeadStore, email: string, change: Change |
   }
   const changes = Array.isArray(change) ? change : [change];
   const once = async () => {
-    const s = await seal;
     // Mail from the art director lands on the client's lead (`findLead`).
-    const { id, lead: before } = await findLead(env.INBOX!, s, email);
+    const { id, lead: before } = await findLead(env.INBOX!, seal, email);
     const after = changes.reduce<Lead | null>((l, c) => applyLeadEvent(l, email, c), before);
     if (!after || after === before) return { status: "same" } as const;
-    await writeLead(env.INBOX!, s, id, after, before);
+    await writeLead(env.INBOX!, seal, id, after, before);
     return { status: "written", lead: after } as const;
   };
   let out: Awaited<ReturnType<typeof once>>;
@@ -250,6 +249,8 @@ export async function recordLead(env: LeadStore, email: string, change: Change |
       out = await once();
     } catch (e2) {
       console.error("lead, not recorded", String(e2));
+      // Most callers go on without the answer (a hand payment, a stuck deposit flag): hello@ hears of it here.
+      await alertLater("lead not recorded", e2);
       return { status: "failed" };
     }
   }

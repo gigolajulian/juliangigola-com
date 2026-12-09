@@ -26,9 +26,8 @@ type Env = SealKeys & Pick<CloudflareEnv, "INBOX" | "PROOFS" | "IMAGES" | "DOWNL
  * Nov 11 id to a shoot id). Before Send finals Julian can look at it, as with proofs; after, it closes with the gallery.
  */
 export async function deliveryIn(env: Env, id: string, cookie: string | null) {
-  const seal = sealerFor(env);
-  if (!isToken(id) || !isStrongId(id) || !env.INBOX || !env.PROOFS || !seal) return { shut: "closed" as const };
-  const s = await seal;
+  const s = await sealerFor(env);
+  if (!isToken(id) || !isStrongId(id) || !env.INBOX || !env.PROOFS || !s) return { shut: "closed" as const };
   const p = await readPublic(env.INBOX, s, id);
   if (!p?.finals?.length) return { shut: "closed" as const };
   // Offline, the password, Archive and a Close by hand hold before Send finals too; only the clock running out waits for it.
@@ -89,7 +88,13 @@ async function tooManyDownloads(env: Env, request: Request, id: string) {
 }
 
 /** One stored file as a download: whole (200) or the asked range (206), always saying ranges work. */
-async function fileResponse(request: Request, env: Env, key: string, o: { body: ReadableStream; size: number; httpEtag?: string }, head: Record<string, string>) {
+async function fileResponse(
+  request: Request,
+  env: Env,
+  key: string,
+  o: { body: ReadableStream; size: number; httpEtag?: string },
+  head: Record<string, string>,
+) {
   const h = { ...head, "accept-ranges": "bytes", ...(o.httpEtag ? { etag: o.httpEtag } : {}), ...PRIVATE };
   const r = rangeOf(request, o.size, o.httpEtag);
   if (r === "all") return new Response(o.body, { headers: { ...h, "content-length": String(o.size) } });

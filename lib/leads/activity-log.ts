@@ -12,6 +12,7 @@
 import type { Sealer } from "@/lib/seal";
 import type { Lead, LeadEvent } from "./leads";
 import type { InboxKV as KV } from "@/lib/kv";
+import { logged } from "@/lib/utils";
 
 export type LogEntry = LeadEvent & { m: string };
 export type MasterEntry = { lead: string; email: string; name: string; event: LeadEvent };
@@ -72,7 +73,9 @@ export async function adoptLog(kv: KV, s: Sealer, into: string, from: string, le
 
 /** A lead deleted for good: its log and its master entries go with it. */
 export async function forgetLog(kv: KV, s: Sealer, id: string): Promise<void> {
-  const log = await readLog(kv, s, id).catch(() => [] as LogEntry[]);
+  // A log that will not open is kept for a retry, not taken as empty: deleting its key would orphan the master entries.
+  const log = await readLog(kv, s, id).catch(logged("forget log", id));
+  if (!log) return;
   await Promise.all(log.map((e) => kv.delete(e.m)));
   await kv.delete(`log:${id}`);
   await kv.put(SHEET_DIRTY, "1");

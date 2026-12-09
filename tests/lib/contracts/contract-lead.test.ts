@@ -49,3 +49,21 @@ describe("contractStep", () => {
     err.mockRestore();
   });
 });
+
+describe("contractStep under KV's one-write-a-second", () => {
+  it("reads again and writes once more when the first write is refused", async () => {
+    const { kv, s, id } = await withLead();
+    const put = kv.put.bind(kv);
+    let refused = 0;
+    kv.put = (async (...a: Parameters<typeof put>) => {
+      if (!refused++) throw new Error("429 Too Many Requests");
+      return put(...a);
+    }) as typeof kv.put;
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const lead = await contractStep(kv as never, s, id, "Signed", signed); // waits out LEAD_RETRY_MS for real
+    expect(lead?.contract).toBe("Signed");
+    expect((await readLead(kv as never, s, id))?.contract).toBe("Signed");
+    expect(err).toHaveBeenCalledWith("contract lead, retrying", expect.stringContaining("429"));
+    err.mockRestore();
+  });
+});

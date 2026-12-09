@@ -1,10 +1,10 @@
 import { gate } from "@/lib/admin/gate";
-import { lockOp } from "@/lib/booking/engine";
+import { lockOp } from "@/lib/lock/client";
 import { bodyOf, json, upstreamError } from "@/lib/http";
 import { recordLead } from "@/lib/leads/lead-store";
 import { discardDraft, listDrafts, needsReauth, readDraft, saveDraft } from "@/lib/leads/mail/drafts";
 import { newTrack, signTrack } from "@/lib/leads/mail/track";
-import { errorText, looksLikeEmail } from "@/lib/utils";
+import { errorText, logged, looksLikeEmail } from "@/lib/utils";
 
 /* ── Gmail drafts from the lead desk ─────────────────────────────
  * POST `{ to, subject, text, replyTo?, track?, id? }` makes a real Gmail
@@ -75,7 +75,13 @@ export async function POST(request: Request) {
     // Tracked only once noted: a lock that can't take it (down, or an older booking Worker) gets the draft saved
     // again untracked, so a client never gets a pixel or a link the tracker won't answer.
     if (track) {
-      const noted = await lockOp(g.env, "mailDraft", { track, to: to.toLowerCase(), draftId: draft.id, threadId: draft.threadId, subject: subject.slice(0, 120) }).then(
+      const noted = await lockOp(g.env, "mailDraft", {
+        track,
+        to: to.toLowerCase(),
+        draftId: draft.id,
+        threadId: draft.threadId,
+        subject: subject.slice(0, 120),
+      }).then(
         () => true,
         (e: unknown) => (console.error("draft: note tracking", String(e)), false),
       );
@@ -95,7 +101,10 @@ export async function GET(request: Request) {
   try {
     if (!id) return json({ drafts: await listDrafts(g.env.GCAL_OAUTH) });
     const draft = await readDraft(g.env.GCAL_OAUTH, id);
-    const { record } = await lockOp(g.env, "sendState", id).catch(() => ({ record: undefined }));
+    // A lock that will not answer is not "never sent": the desk would offer Send for a mail that may have gone.
+    const state = await lockOp(g.env, "sendState", id).catch(logged("draft: send state", id));
+    if (!state) return json({ error: "Can't check whether this draft is being sent. Try again." }, 503);
+    const { record } = state;
     if (!draft && !record) return json({ error: "No such draft." }, 404);
     return json({ draft, send: record });
   } catch (e) {

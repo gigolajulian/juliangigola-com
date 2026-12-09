@@ -3,20 +3,24 @@
 
 import type { InboxKV as KV } from "@/lib/kv";
 import type { Seal } from "@/lib/seal";
-import { logged } from "@/lib/utils";
-import { type Proof, aliasKey, isDateId, isOpen, isStrongId, proofDay, proofKey, publicId, shootIdTag, viewsKey } from "@/lib/proofs/proof-model";
+import { fromB64url, logged, toB64url } from "@/lib/utils";
+import {
+  type Proof,
+  aliasKey,
+  isDateId,
+  isOpen,
+  isStrongId,
+  proofDay,
+  proofKey,
+  publicId,
+  shootIdTag,
+  viewsKey,
+} from "@/lib/proofs/proof-model";
 import { sha256Hex } from "@/lib/token";
 
 /* ── the gate's password ──────────────────────────────────────────
    PBKDF2-SHA256, 100,000 rounds (the most Workers allows) and a random salt. A right password sets an HttpOnly
    cookie: an HMAC of the gallery and its hash under LEADS_KEY, so a new password, or none, ends every old cookie. */
-const b64 = (b: ArrayBuffer | Uint8Array) =>
-  btoa(String.fromCharCode(...new Uint8Array(b)))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-const unb64 = (s: string): Uint8Array<ArrayBuffer> =>
-  Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const enc = (s: string) => new TextEncoder().encode(s);
 async function pbkdf2(pw: string, salt: Uint8Array<ArrayBuffer>) {
   const k = await crypto.subtle.importKey("raw", enc(pw), "PBKDF2", false, ["deriveBits"]);
@@ -24,11 +28,11 @@ async function pbkdf2(pw: string, salt: Uint8Array<ArrayBuffer>) {
 }
 export async function hashPass(pw: string): Promise<NonNullable<Proof["pass"]>> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  return { salt: b64(salt), hash: b64(await pbkdf2(pw, salt)) };
+  return { salt: toB64url(salt), hash: toB64url(await pbkdf2(pw, salt)) };
 }
 export async function checkPass(pass: NonNullable<Proof["pass"]>, pw: string): Promise<boolean> {
-  const a = await pbkdf2(pw, unb64(pass.salt)),
-    b = unb64(pass.hash);
+  const a = await pbkdf2(pw, fromB64url(pass.salt)),
+    b = fromB64url(pass.hash);
   let d = a.length ^ b.length;
   for (let i = 0; i < a.length; i++) d |= a[i] ^ (b[i] ?? 0);
   return d === 0;
@@ -38,7 +42,7 @@ const hmacKey = (secret: string) =>
   crypto.subtle.importKey("raw", enc(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 const passMsg = (p: Pick<Proof, "token" | "pass">) => enc(`${p.token}:${p.pass?.hash}`);
 export const passValue = async (p: Pick<Proof, "token" | "pass">, secret: string) =>
-  b64(await crypto.subtle.sign("HMAC", await hmacKey(secret), passMsg(p)));
+  toB64url(await crypto.subtle.sign("HMAC", await hmacKey(secret), passMsg(p)));
 /** No password, or the request's cookie (the raw Cookie header) carries this gallery's current one. */
 export async function passOk(
   p: Pick<Proof, "token" | "link" | "pass">,
@@ -53,7 +57,7 @@ export async function passOk(
     ?.slice(name.length + 1);
   if (!v || !secret) return false;
   try {
-    return await crypto.subtle.verify("HMAC", await hmacKey(secret), unb64(v), passMsg(p));
+    return await crypto.subtle.verify("HMAC", await hmacKey(secret), fromB64url(v), passMsg(p));
   } catch {
     return false;
   }

@@ -40,7 +40,8 @@ export type Session = {
   cal?: string;
   /** Takes a deposit: its event is in `DEPOSIT_SESSIONS` (`lib/leads/deposit-terms.ts`). */
   paid: boolean;
-  /** `m`: a horizontal frame for the phone banner, where the tall one crops badly.
+  /** `d`, `l`: the frame shown in the dark and the light theme.
+      `m`: a horizontal frame for the phone banner, where the tall one crops badly.
       `at`: where the phone and portrait-tablet banner sits on each frame (an
       object-position), where the middle cuts the heads off.
       `alt`: what the frame shows, copied from `lib/work/alt-text.ts` (that map is
@@ -96,7 +97,11 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
     name: "Studio digitals",
     blurb: "Agency-standard digitals: clean light, no retouching, true to how you look. My studio is in San Jose.",
     from: 300,
-    includes: ["Full-length, three-quarter, and\u00a0close-up" /* held together: "close-up" alone on a line at 390 (audit) */, "Front and profile views", "Unretouched, to agency standard"],
+    includes: [
+      "Full-length, three-quarter, and\u00a0close-up" /* held together: "close-up" alone on a line at 390 (audit) */,
+      "Front and profile views",
+      "Unretouched, to agency standard",
+    ],
     turnaround: "2 business days",
     cal: "juliangigola/digitals",
     photo: { d: w("abril", "03"), l: w("abril", "03"), at: { d: "50% 10%", l: "50% 10%" } },
@@ -192,8 +197,7 @@ export const SESSIONS = Object.fromEntries(
 export const isSession = (s?: string): s is SessionSlug => !!s && Object.hasOwn(SESSIONS, s);
 /** The fixed price of the session a booking's event belongs to ("digitals" → studio digitals, $300), or null for one quoted
     by hand (weddings) or with no price set. The lead desk takes it as the quote (`recordBooking`). */
-export const priceOfEvent = (event: string): number | null =>
-  Object.values(SESSIONS).find((s) => eventOf(s) === event)?.from ?? null;
+export const priceOfEvent = (event: string): number | null => Object.values(SESSIONS).find((s) => eventOf(s) === event)?.from ?? null;
 /** The session tabs' order (DESIGN.md, Stepper). */
 export const TAB_ORDER: SessionSlug[] = [
   "portraits",

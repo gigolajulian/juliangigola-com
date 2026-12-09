@@ -1,4 +1,4 @@
-import { gcal } from "@/lib/google";
+import { googleApi } from "@/lib/google";
 import { GMAIL } from "./build";
 import { header, type GmailMessage } from "./drafts";
 import type { TrackRecord } from "./track";
@@ -22,15 +22,15 @@ export async function lookForBounce(secret: string | undefined, sent: NonNullabl
   const messageId =
     sent.messageId ??
     header(
-      await gcal<GmailMessage>(secret, `${GMAIL}/messages/${encodeURIComponent(sent.id)}?format=metadata&metadataHeaders=Message-ID`),
+      await googleApi<GmailMessage>(secret, `${GMAIL}/messages/${encodeURIComponent(sent.id)}?format=metadata&metadataHeaders=Message-ID`),
       "message-id",
     );
   if (!messageId) return { messageId: undefined, bounce: null };
   const after = Math.floor(Date.parse(sent.at) / 1000) - 60;
   const q = encodeURIComponent(`from:(mailer-daemon OR postmaster) after:${after}`);
-  const { messages = [] } = await gcal<{ messages?: { id: string }[] }>(secret, `${GMAIL}/messages?q=${q}&maxResults=10`);
+  const { messages = [] } = await googleApi<{ messages?: { id: string }[] }>(secret, `${GMAIL}/messages?q=${q}&maxResults=10`);
   for (const { id } of messages) {
-    const m = await gcal<GmailMessage>(
+    const m = await googleApi<GmailMessage>(
       secret,
       `${GMAIL}/messages/${id}?format=metadata&metadataHeaders=In-Reply-To&metadataHeaders=References`,
     );

@@ -18,9 +18,8 @@ import Link from "next/link";
 import { useClock } from "@/components/proofs/use-clock";
 import { closingSoon, modelLabel, type PublicDelivery } from "@/lib/proofs/proof-model";
 import { ProofCursor } from "@/components/proofs/cursor";
-import { ProofWall } from "@/components/proofs/wall";
+import { ProofWall, wallOn } from "@/components/proofs/wall";
 import { useGridwall } from "@/lib/proofs/gridwall";
-import { qflag } from "@/lib/flags/query";
 import { isEmail, noSubscribe, pad } from "@/lib/utils";
 import { TZ } from "@/lib/time-zone";
 import { localGet, localSet } from "@/lib/storage";
@@ -95,7 +94,6 @@ function SplitGate({
 }
 
 type Final = PublicDelivery["finals"][number];
-const readWall = () => !qflag("proofwall", "0");
 /** An iPhone or iPad whose share sheet takes files: its "Save Images" is the one way into Photos. Android saves a download to its gallery by itself. */
 const readPhone = () =>
   (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) &&
@@ -109,7 +107,7 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
   const { finals } = initial;
   const [email, setEmail] = React.useState<string | null>(null);
   const [opened, setOpened] = React.useState(false);
-  const wall = React.useSyncExternalStore(noSubscribe, readWall, () => false);
+  const wall = React.useSyncExternalStore(noSubscribe, wallOn, () => false);
   const phone = React.useSyncExternalStore(noSubscribe, readPhone, () => false);
   const grid = React.useRef<HTMLDivElement>(null);
   // The models view is one column on a phone: the gate wall stands on the photo grid's columns instead, as the proof gate does (Julian: "too zoomed in").
@@ -327,7 +325,12 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
   }
 
   return (
-    <div className="proof" data-dlv="" data-in={email ? "" : undefined} data-wall={wall ? (walling ? (email ? "settle" : "gate") : "on") : undefined}>
+    <div
+      className="proof"
+      data-dlv=""
+      data-in={email ? "" : undefined}
+      data-wall={wall ? (walling ? (email ? "settle" : "gate") : "on") : undefined}
+    >
       <div inert={walling || open !== null || undefined}>
         <ProofCursor />
         <header className="proof-top dlv-top">
@@ -376,7 +379,12 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
                 <p className="proof-mu">{zipped === one[0] ? FILES_HINT : `Zip is ${sizeOf(one[1])}. ${BIG_HINT}`}</p>
               </>
             ) : (
-              <button type="button" className="proof-btn" data-done={done[one[0]] ? "" : undefined} onClick={() => zip(one[0], zipHref(one[0]))}>
+              <button
+                type="button"
+                className="proof-btn"
+                data-done={done[one[0]] ? "" : undefined}
+                onClick={() => zip(one[0], zipHref(one[0]))}
+              >
                 {zipLabel(one[0], `Download zip · ${sizeOf(one[1])}`)}
               </button>
             )}
@@ -394,8 +402,8 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
               {models.length && phone
                 ? "Grouped by model. Save a model's photos to your camera roll here, and take the full-size files on a computer."
                 : models.length
-                ? "Full-size JPEGs, grouped by model. Open a model to see its photos, take one model as a zip, or take everything at once."
-                : "Full-size JPEGs. Save the ones you want, or all of them at once."}
+                  ? "Full-size JPEGs, grouped by model. Open a model to see its photos, take one model as a zip, or take everything at once."
+                  : "Full-size JPEGs. Save the ones you want, or all of them at once."}
             </p>
             <div className="dlv-dl">
               <button
@@ -416,7 +424,9 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
           </div>
         )}
 
-        {view === "models" ? <div className="proof-grid" ref={wallGrid} aria-hidden style={{ height: 0, paddingBottom: 0, visibility: "hidden" }} /> : null}
+        {view === "models" ? (
+          <div className="proof-grid" ref={wallGrid} aria-hidden style={{ height: 0, paddingBottom: 0, visibility: "hidden" }} />
+        ) : null}
         {view === "models" ? (
           <div className="proof-grid dlv-models" ref={grid}>
             {models.map(([k, fs], i) => {
@@ -583,7 +593,11 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
                   {photosLabel(shown[open].id, 1)}
                 </button>
               ) : (
-                <button type="button" className="proof-btn" onClick={() => download(shown[open].id, `/delivery/${id}/dl/${shown[open].id}`)}>
+                <button
+                  type="button"
+                  className="proof-btn"
+                  onClick={() => download(shown[open].id, `/delivery/${id}/dl/${shown[open].id}`)}
+                >
                   Save
                 </button>
               )}

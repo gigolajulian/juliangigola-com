@@ -26,7 +26,7 @@ import type { Template } from "@/lib/leads/lead-crm";
 import type { Hours, Window } from "@/lib/booking/rules";
 import type { Stage } from "@/lib/leads/leads";
 
-import { byCodeUnit, errorText } from "@/lib/utils";
+import { byCodeUnit, errorText, fromB64url } from "@/lib/utils";
 import { clockLabel } from "@/lib/booking/clock";
 import { Page } from "@/components/leads/lists";
 
@@ -295,7 +295,7 @@ export function DeviceDesk({ reload, signOut }: { reload: () => void; signOut: (
       const reg = await navigator.serviceWorker.register(SW_URL, { scope: swScope() });
       await navigator.serviceWorker.ready;
       const { key } = await deskCall<{ key: string }>({ path: "/push" });
-      const raw = Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+      const raw = fromB64url(key);
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
       await deskCall({ path: "/push", method: "PUT", body: JSON.stringify(sub.toJSON()) });
       localSet(PUSH_FLAG, "1");

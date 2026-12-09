@@ -15,6 +15,8 @@ import {
   REMIND_MAX,
   type Lead,
   type LeadPatch,
+  type Paper,
+  type Stage,
 } from "@/lib/leads/leads";
 import { buryLead, hasPerson, linkPeople, openLead, personKey, UNOPENABLE, writeLead } from "@/lib/leads/lead-store";
 import { adoptLog } from "@/lib/leads/activity-log";
@@ -38,6 +40,7 @@ import {
 } from "@/lib/leads/invoice";
 import { DAY_MS, TZ } from "@/lib/time-zone";
 import { logged } from "@/lib/utils";
+import type { Refused } from "@/lib/http";
 
 /** A hand payment checked: whole dollars and cents over 0, a day not in the future, a known method, an optional reference. */
 export function cleanPayment(
@@ -72,43 +75,25 @@ export function cleanPayment(
 export const STALE = "This lead changed on another screen. It's reloaded: try that again.";
 
 /** The changed lead, or why not and with which status. */
-type Refused = { error: string; status: number };
 export type PatchResult = { lead: Lead } | Refused;
 const refuse = (error: string, status: number): Refused => ({ error, status });
 
 /**
- * A lead changed by hand: its stage, a snooze (an ISO time, or "" to wake
- * it), opened (`seen`) or marked unread (`seen: false`). Stage and snooze go through `applyLeadEvent`, so they land
- * on the timeline like everything else.
+ * The checks that need no store: each field the patch carries is well formed, or the 400 (or 404) the desk shows.
+ * Returns the cleaned payment, invoice and quote `patchLead` folds on.
  */
-export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, unknown>): Promise<PatchResult> {
-  const {
-    id,
-    stage,
-    snoozeUntil,
-    seen,
-    archive,
-    trash,
-    notes,
-    remind,
-    details,
-    quote,
-    lostReason,
-    mergeFrom,
-    invoice,
-    licence,
-    contract,
-    release,
-    invoicePaid,
-    deliver,
-    payment,
-    deposit,
-    people,
-    plan,
-    tasks,
-    quoteDoc,
-    quoteToInvoice,
-  } = given as LeadPatch & { id: string };
+export function cleanPatch(given: Record<string, unknown>):
+  | {
+      pay?: Exclude<ReturnType<typeof cleanPayment>, { error: string }>;
+      stage?: Stage;
+      contract?: Paper;
+      release?: Paper;
+      bill?: Exclude<ReturnType<typeof cleanInvoice>, { error: string }>;
+      quoted?: Exclude<ReturnType<typeof cleanQuote>, { error: string }>;
+    }
+  | Refused {
+  const { stage, snoozeUntil, remind, quote, invoice, licence, contract, release, deliver, payment, deposit, quoteDoc, quoteToInvoice } =
+    given as LeadPatch; // the types are only claimed here: every line below checks one
   const pay = payment === undefined ? undefined : cleanPayment(payment);
   if (pay && "error" in pay) return refuse(pay.error, 400);
   if ((contract !== undefined && !isPaper(contract)) || (release !== undefined && !isPaper(release))) return refuse("Unknown status.", 400);
@@ -137,7 +122,48 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
       (deliver.count !== undefined && !(Number.isInteger(deliver.count) && deliver.count! >= 0 && deliver.count! < 10000)))
   )
     return refuse("Bad delivery.", 400);
-  if (snoozeUntil !== undefined && snoozeUntil !== "" && isNaN(Date.parse(snoozeUntil))) return refuse("Bad time.", 400);
+  if (snoozeUntil !== undefined && (typeof snoozeUntil !== "string" || (snoozeUntil !== "" && isNaN(Date.parse(snoozeUntil)))))
+    return refuse("Bad time.", 400);
+  return {
+    pay,
+    bill,
+    quoted,
+    stage,
+    contract,
+    release,
+  };
+}
+
+/**
+ * A lead changed by hand: its stage, a snooze (an ISO time, or "" to wake
+ * it), opened (`seen`) or marked unread (`seen: false`). Stage and snooze go through `applyLeadEvent`, so they land
+ * on the timeline like everything else.
+ */
+export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, unknown>): Promise<PatchResult> {
+  const {
+    id,
+    snoozeUntil,
+    seen,
+    archive,
+    trash,
+    notes,
+    remind,
+    details,
+    quote,
+    lostReason,
+    mergeFrom,
+    licence,
+    invoicePaid,
+    deliver,
+    deposit,
+    people,
+    plan,
+    tasks,
+    quoteToInvoice,
+  } = given as LeadPatch & { id: string };
+  const clean = cleanPatch(given);
+  if ("error" in clean) return clean;
+  const { pay, bill, quoted, stage, contract, release } = clean;
   const opened = await openLead(inbox, seal, id);
   if (opened === undefined) return refuse(UNOPENABLE, 500);
   if (!opened) return refuse("Gone.", 404);

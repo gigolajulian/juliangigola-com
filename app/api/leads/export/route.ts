@@ -1,9 +1,9 @@
 import { sealedGate } from "@/lib/admin/gate";
 import { bodyOf, json, NO_STORE, SMALL_BODY } from "@/lib/http";
-import { exportFileName, isEmpty, subjectExport } from "@/lib/leads/subject-export";
+import { exportFileName, isEmpty, subjectExport } from "@/lib/admin/subject-export";
 
 /* POST `{ email }` everything the site's own records hold about one address, as a JSON download, for a privacy
-   request ("send me a copy of my data", PRIV-3). Read only. Behind the /admin gate. `lib/leads/subject-export.ts`.
+   request ("send me a copy of my data", PRIV-3). Read only. Behind the /admin gate. `lib/admin/subject-export.ts`.
    A POST body, never a query: request URLs land in Workers Logs (observability is on), and the address must not. */
 
 export const dynamic = "force-dynamic";

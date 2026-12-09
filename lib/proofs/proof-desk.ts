@@ -10,6 +10,11 @@ import { CARD } from "@/lib/proofs/watermark";
 /** A gallery as `/api/proof/list` answers it, with its client link. No password hash ever reaches the desk: only whether there is one. */
 export type ProofRow = Omit<Proof, "pass"> & { url: string; hasPass?: boolean };
 
+/** The desk's own small copy of a frame (`/api/proof/img`, behind the /admin sign-in). `final`: the finals' copy,
+    which stands in once a gallery is delivered and its proof copies are gone. */
+export const proofImg = (token: string, id: string, final = false) =>
+  `/api/proof/img?token=${token}&id=${encodeURIComponent(id)}${final ? "&final=1" : ""}`;
+
 export const proofApi = <T = Record<string, unknown>>({ path = "", ...init }: RequestInit & { path?: string } = {}) =>
   adminCall<T>(`/api/proof${path}`, init);
 

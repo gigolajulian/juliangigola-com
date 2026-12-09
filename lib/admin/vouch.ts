@@ -1,5 +1,5 @@
 import { json } from "@/lib/http";
-import { viaAccess, type AccessEnv } from "@/lib/admin/access";
+import { accessToken, isAdminEmail, ownWrite, verifyAccess, viaAccess, type AccessEnv } from "@/lib/admin/access";
 
 /* ── who the site lets in ─────────────────────────────────────────
  * Two gates, one copy each, so a change to how the site trusts a request is
@@ -56,4 +56,18 @@ export async function refuseAdmin(request: Request, access: AccessEnv = {}): Pro
   }
   console.warn("admin refused", what);
   return json({ error: "Not authorized." }, 401);
+}
+
+/**
+ * `refuseAdmin` for what only Julian's own sign-in may do (send a mail): hello@ or ADMIN_EMAILS, from this site's own
+ * page. QA's service token and the drafter are refused. Same log lines; the 403 carries `message` for the desk.
+ */
+export async function refuseHuman(request: Request, access: AccessEnv, message: string): Promise<Response | null> {
+  const what = `${request.method.toUpperCase()} ${new URL(request.url).pathname}`;
+  if (isAdminEmail(await verifyAccess(accessToken(request), access), access) && ownWrite(request)) {
+    console.info("admin write", what);
+    return null;
+  }
+  console.warn("admin refused", what);
+  return json({ error: message }, 403);
 }

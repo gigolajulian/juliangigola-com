@@ -20,6 +20,7 @@
  * money, or list drafts. Steps: `docs/admin-access.md`, "Claude's drafts pass".
  * ─────────────────────────────────────────────────────────────── */
 import { outbound } from "@/lib/net";
+import { fromB64url } from "@/lib/utils";
 
 export type AccessEnv = {
   ACCESS_TEAM?: string;
@@ -75,10 +76,9 @@ async function keyFor(team: string, kid: string): Promise<CryptoKey | undefined>
   return byKid.get(kid);
 }
 
-const b64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const part = (s: string): Record<string, unknown> | null => {
   try {
-    return JSON.parse(new TextDecoder().decode(b64url(s)));
+    return JSON.parse(new TextDecoder().decode(fromB64url(s)));
   } catch {
     return null;
   }
@@ -107,7 +107,7 @@ export async function verifyAccess(token: string | undefined, env: AccessEnv, no
     if (!head || !claims || head.alg !== "RS256" || typeof head.kid !== "string") return null;
     const key = await keyFor(team, head.kid);
     if (!key) return null;
-    const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64url(sig), new TextEncoder().encode(`${h}.${p}`));
+    const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, fromB64url(sig), new TextEncoder().encode(`${h}.${p}`));
     if (!ok) return null;
     const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
     if (claims.iss !== team || !aud.some((a) => auds.includes(a as string))) return null;

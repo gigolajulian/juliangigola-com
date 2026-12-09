@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { loadErrorText } from "@/lib/admin/admin-call";
-import { picksSheet, proofApi, type ProofRow } from "@/lib/proofs/proof-desk";
+import { picksSheet, proofApi, proofImg, type ProofRow } from "@/lib/proofs/proof-desk";
 import { pacificFormat } from "@/lib/time-zone";
 import { useDeskSrc } from "@/components/proofs/desk-src";
 
@@ -51,7 +51,7 @@ export function PicksSheet({ token }: { token: string }) {
 
   const { rows, total } = picksSheet(p);
   // Once delivered the proof copies are gone: the finals' small copies stand in where a pick has one.
-  const img = (id: string) => `/api/proof/img?token=${p.token}&id=${encodeURIComponent(id)}${p.deliveredAt ? "&final=1" : ""}`;
+  const img = (id: string) => proofImg(p.token, id, !!p.deliveredAt);
   return (
     <main className="picks">
       <header>

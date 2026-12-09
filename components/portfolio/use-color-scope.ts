@@ -2,7 +2,9 @@
 
 import * as React from "react";
 
+/** Per project, keyed short to match /v3/work-scope.json: `w` its swatch colours, `p` flat [u, v] chroma pairs, one per frame. */
 export type Scope = Record<string, { w: string[]; p: number[] }>;
+/** A point picked on the scope: `a` the hue angle in radians, `c` the chroma floor. */
 export type PickAt = { a: number; c: number };
 
 export const ang = (u: number, v: number) => Math.atan2(v, u);

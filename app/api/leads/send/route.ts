@@ -1,7 +1,8 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { accessToken, isAdminEmail, ownWrite, verifyAccess } from "@/lib/admin/access";
-import { lockOp } from "@/lib/booking/engine";
+import { refuseHuman } from "@/lib/admin/vouch";
+import { lockOp } from "@/lib/lock/client";
 import { bodyOf, json } from "@/lib/http";
+import { logged } from "@/lib/utils";
 import { readDraft } from "@/lib/leads/mail/drafts";
 
 /* ── POST /api/leads/send: Julian's Send, one email per draft ─────
@@ -22,8 +23,8 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   const { env } = await getCloudflareContext({ async: true });
-  if (!isAdminEmail(await verifyAccess(accessToken(request), env), env) || !ownWrite(request))
-    return json({ error: "Only Julian's own sign-in can send. Open the desk at juliangigola.com/admin." }, 403);
+  const no = await refuseHuman(request, env, "Only Julian's own sign-in can send. Open the desk at juliangigola.com/admin.");
+  if (no) return no;
   const b = await bodyOf(request);
   const id = typeof b?.id === "string" && b.id.length <= 64 ? b.id : "";
   const messageId = typeof b?.messageId === "string" && b.messageId.length <= 64 ? b.messageId : "";
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   if (!id || !messageId) return json({ error: "Which draft, and which version of it?" }, 400);
 
   // Read before the lock so a sent copy can be marked sent; the lock re-reads it before sending.
-  const draft = await readDraft(env.GCAL_OAUTH, id).catch(() => null);
+  const draft = await readDraft(env.GCAL_OAUTH, id).catch(logged("send: draft read"));
   let result;
   try {
     result = await lockOp(env, "sendDraft", { id, messageId });
@@ -46,6 +47,6 @@ export async function POST(request: Request) {
       to: [draft.to.toLowerCase()],
       at: result.record.at,
       id: result.record.sentId,
-    }).catch((e: unknown) => console.error("send: mark tracked", String(e)));
+    }).catch(logged("send: mark tracked"));
   return json(result, result.status === "sent" ? 200 : result.status === "unknown" ? 202 : 409);
 }

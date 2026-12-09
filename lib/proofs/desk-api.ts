@@ -50,8 +50,8 @@ import { deliveryMail, deliveryUrl, proofMail, proofUrl, reminderMail, webImages
 import { MAX_FINAL, storeFinal } from "@/lib/proofs/delivery";
 import { deliveryCardKeys } from "@/lib/proofs/delivery-card";
 import { checkPaid, finalize, settleTransfer } from "@/lib/proofs/submit";
-import { deliverFinals, dropKeys, mailAdded, relinkProof, resendMail, sendProofs, sendReminder, type Refused } from "@/lib/proofs/actions";
-import { bodyOf, json } from "@/lib/http";
+import { deliverFinals, dropKeys, mailAdded, relinkProof, resendMail, sendProofs, sendReminder } from "@/lib/proofs/actions";
+import { bodyOf, json, type Refused } from "@/lib/http";
 
 /** A Lightroom export at ~2000px is well under this. */
 const MAX_FRAME = 8 * 1024 * 1024;
@@ -62,7 +62,7 @@ const unbound = () => json({ error: UNBOUND }, 503);
 /** The desk's sealed gate with this route's message, then PROOFS. */
 async function proofGate(request: Request) {
   // The Lightroom key opens /api/proof itself (publishing proofs and finals), never the desk's sub-routes.
-  const g = await sealedGate(request, UNBOUND, unbound, new URL(request.url).pathname === "/api/proof");
+  const g = await sealedGate(request, { noInbox: UNBOUND, refused: unbound, lightroom: new URL(request.url).pathname === "/api/proof" });
   if (g.error) return { error: g.error };
   if (!g.env.PROOFS) return { error: unbound() };
   return { ...g, r2: g.env.PROOFS };
@@ -145,7 +145,9 @@ export async function previewMail(g: Gated, token: unknown, kind?: unknown) {
   const sent = p.sentAt ? p : { ...p, closesAt: closesAt(p.days) };
   const m = proofMail(
     sent,
-    clientOrder(p.frames, p.order).slice(0, 4).map((f) => ({ id: f.id, bytes: new Uint8Array() })),
+    clientOrder(p.frames, p.order)
+      .slice(0, 4)
+      .map((f) => ({ id: f.id, bytes: new Uint8Array() })),
   );
   const { subject } = m;
   const html = webImages(m.html).replace(/cid:f-([0-9A-Za-z_-]+)/g, (_, id) => `/proof/${publicId(p)}/f/${id}`);
@@ -166,7 +168,7 @@ export async function remindPreview(g: Gated, token: unknown) {
     html,
     subject: m.subject,
     to: p.email ?? null,
-    cc: p.email ? await copiesFor(g.kv, g.s, p.email).catch(() => []) : [],
+    cc: p.email ? ((await copiesFor(g.kv, g.s, p.email).catch(logged("proof desk: copies"))) ?? []) : [],
     remind: r,
   });
 }
@@ -385,7 +387,13 @@ export async function saveSettings(g: Gated, b: Record<string, unknown>) {
   if (typeof b.password === "string" && b.password && (b.password.length < 4 || b.password.length > 200))
     return json({ error: "A password is 4 to 200 characters." }, 400);
   const pass = typeof b.password === "string" ? { pass: b.password ? await hashPass(b.password) : undefined } : {};
-  const next: Proof = { ...p, ...set, ...pass, ...("order" in b ? { order: order ?? undefined } : {}), ...(placed ? { frames: placed } : {}) };
+  const next: Proof = {
+    ...p,
+    ...set,
+    ...pass,
+    ...("order" in b ? { order: order ?? undefined } : {}),
+    ...(placed ? { frames: placed } : {}),
+  };
   // A new preview pick redraws the card of the frame it leaves and the one it lands on.
   if ("card" in set)
     await g.r2.delete(

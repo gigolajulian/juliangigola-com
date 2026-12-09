@@ -6,6 +6,7 @@ import { TurnstilePanel, useTurnstile } from "@/components/turnstile";
 import { TURNSTILE_FIELD } from "@/lib/turnstile";
 import { trailContext } from "@/components/analytics/visit-trail";
 import type { ContactState } from "@/lib/leads/enquiry";
+import type { Session } from "@/lib/booking/catalog";
 import { looksLikeEmail, pad } from "@/lib/utils";
 import { useDs } from "@/lib/flags/ds";
 
@@ -41,7 +42,7 @@ export function FlowShell({
   name,
   sum,
   over,
-  get,
+  includes,
   foot,
   h1,
   lead,
@@ -57,13 +58,13 @@ export function FlowShell({
   sub?: React.ReactNode;
   body: React.ReactNode;
   bar?: React.ReactNode;
-  photo: { d: string; l: string; m?: string; desk?: string; at?: { d?: string; l?: string }; alt?: string };
+  photo: Session["photo"];
   name: string;
   sum: [string, React.ReactNode][];
   /** The caption over the photo, the photo running to the foot of the screen (Julian, every booking). */
   over?: boolean;
   /** What the session gets, listed on the photo in place of `sum`. */
-  get?: string[];
+  includes?: string[];
   /** Under the photo, beside the calendar (the studio line and the ways out). */
   foot?: React.ReactNode;
   /** The page's own heading (the booking page has no other). */
@@ -153,13 +154,21 @@ export function FlowShell({
               />
               {photo.desk ? <Image className="v3k" src={photo.desk} alt={photo.alt ?? `${name} sample frame`} fill sizes="44vw" /> : null}
               {photo.m ? (
-                <Image className="v3m" src={photo.m} alt={photo.alt ?? `${name} sample frame`} fill sizes="100vw" loading="eager" decoding="sync" />
+                <Image
+                  className="v3m"
+                  src={photo.m}
+                  alt={photo.alt ?? `${name} sample frame`}
+                  fill
+                  sizes="100vw"
+                  loading="eager"
+                  decoding="sync"
+                />
               ) : null}
             </div>
             <div className="cap">
               <b>{name}</b>
-              <dl className={get ? "lbl get" : "lbl"}>
-                {(get ? get.map((x): [string, React.ReactNode] => [x, null]) : sum).map(([a, b]) => (
+              <dl className={includes ? "lbl get" : "lbl"}>
+                {(includes ? includes.map((x): [string, React.ReactNode] => [x, null]) : sum).map(([a, b]) => (
                   <div key={a}>
                     <dt>{a}</dt>
                     <dd>{b}</dd>
@@ -362,7 +371,7 @@ export function useEnquiry() {
     t0.current = performance.now();
     setChecking(true);
     // Turnstile: unseen unless Cloudflare wants a tap, then the button opens into its panel.
-    const c = await ts.get(form.querySelector<HTMLElement>("[type=submit]")).finally(() => (busy.current = false));
+    const c = await ts.token(form.querySelector<HTMLElement>("[type=submit]")).finally(() => (busy.current = false));
     setChecking(false);
     if (c.cancel) return;
     if (simSent()) return setSim(true);

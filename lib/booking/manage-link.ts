@@ -6,10 +6,10 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import { DAY_MS } from "@/lib/time-zone";
+import { fromB64url, toB64url } from "@/lib/utils";
 
 const SITE = "https://juliangigola.com";
 const enc = new TextEncoder();
-const b64url = (buf: ArrayBuffer) => Buffer.from(buf).toString("base64url");
 
 const key = (secret: string, use: "sign" | "verify") =>
   crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [use]);
@@ -17,7 +17,7 @@ const key = (secret: string, use: "sign" | "verify") =>
 /** The token for booking `id`, good until `exp` (ms). */
 export async function bookingToken(secret: string, id: string, exp: number) {
   const e = Math.floor(exp / 1000);
-  return `${e}.${b64url(await crypto.subtle.sign("HMAC", await key(secret, "sign"), enc.encode(`${id}.${e}`)))}`;
+  return `${e}.${toB64url(await crypto.subtle.sign("HMAC", await key(secret, "sign"), enc.encode(`${id}.${e}`)))}`;
 }
 
 /** Whether `token` opens booking `id` now. */
@@ -25,7 +25,7 @@ export async function tokenOpens(secret: string | undefined, id: string, token: 
   const m = /^(\d{9,11})\.([A-Za-z0-9_-]{43})$/.exec(token ?? "");
   if (!secret || !m || +m[1] * 1000 < now) return false;
   // `verify` compares in constant time.
-  return crypto.subtle.verify("HMAC", await key(secret, "verify"), Buffer.from(m[2], "base64url"), enc.encode(`${id}.${m[1]}`));
+  return crypto.subtle.verify("HMAC", await key(secret, "verify"), fromB64url(m[2]), enc.encode(`${id}.${m[1]}`));
 }
 
 /** The two links for the client's mail, or null while BOOKING_SECRET is unset. */

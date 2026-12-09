@@ -176,7 +176,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView }:
     };
     try {
       // Turnstile: unseen unless Cloudflare wants a tap, then the button opens into its panel.
-      const c = await ts.get(button ?? null);
+      const c = await ts.token(button ?? null);
       if (c.cancel) {
         setStep("form");
         return;

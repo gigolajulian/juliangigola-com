@@ -5,7 +5,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { matches } from "@/lib/device";
 import { THEME_COLOR } from "@/lib/theme-color";
 import { sessionGet } from "@/lib/storage";
-import { applyDs } from "@/lib/flags/ds";
+import { DS_HEAD } from "@/lib/flags/ds";
+import { HOMEFIX_HEAD } from "@/lib/flags/homefix";
+import { SKY_HEAD } from "@/lib/flags/sky-flag";
+import { V4PAGES_HEAD } from "@/lib/flags/v4pages";
 
 /* ── the numerals, and the hand that focuses them ──────────────────
  * The 404 opens out of focus: the numerals sit under 16px of blur at 78%,
@@ -32,11 +35,19 @@ export function NotFoundScene({ children }: { children: React.ReactNode }) {
 
   /* A notFound() under a dynamic segment is served as Next's bare error
      shell and rendered on the client, where the layout's inline theme
-     script never runs. Same logic, before this tree's first paint. The design
-     system flag (`data-ds`) is set by a head script too, so it gets the same. */
+     script never runs. Same logic, before this tree's first paint. The flags on
+     <html> are set by head scripts too and the shell drops them, which left the
+     pages clicked to after a 404 without homefix, sky and v4pages until a reload
+     (measured 2026-12-09): the layout's own scripts run again here. Each one only
+     reads the URL and the tab's storage, so running it twice is harmless. */
   React.useLayoutEffect(() => {
     const html = document.documentElement;
-    if (!("ds" in html.dataset)) applyDs();
+    for (const src of [V4PAGES_HEAD, SKY_HEAD, HOMEFIX_HEAD, DS_HEAD]) {
+      const s = document.createElement("script");
+      s.textContent = src;
+      document.head.append(s);
+      s.remove();
+    }
     if (html.dataset.theme) return;
     const t = sessionGet("theme");
     const l = t === "light" || (t !== "dark" && matchMedia("(prefers-color-scheme: light)").matches);
