@@ -8,8 +8,9 @@ export const HOMEFIX_HEAD = `(function(){try{var k="jg-homefix",v=location.searc
 /** Whether the tab has the home fixes on (client only). */
 export const homefix = () => typeof document !== "undefined" && "homefix" in document.documentElement.dataset;
 
-/** The flag for rendering: false on the server and the first paint, so the markup matches with the flag off. */
-export const useHomefix = () => React.useSyncExternalStore(noSubscribe, homefix, () => false);
+/** The flag for rendering: on for the server and the first paint, as for every tab by default; a `?homefix=0` tab
+    turns it off right after hydration. */
+export const useHomefix = () => React.useSyncExternalStore(noSubscribe, homefix, () => true);
 
 /** `?homefix`: the idle wall's next step, in bursts: the wait before the following flip (1.2 to 3.4s), and whether this flip
     turns a second card 300ms later (about one in four). `r` is Math.random, passed in for the tests. */
