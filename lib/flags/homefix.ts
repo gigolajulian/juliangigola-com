@@ -2,8 +2,8 @@ import * as React from "react";
 import { noSubscribe } from "@/lib/utils";
 
 /* `data-homefix` on <html>: the home scroll fixes (ink check cost, footer still swap, first-screen tiles, idle engine,
-   hero lag, wall repeats). Off by default; `?homefix=1` turns it on for the tab, `?homefix=0` off again. */
-export const HOMEFIX_HEAD = `(function(){try{var k="jg-homefix",v=location.search.match(/[?&]homefix(?:=([01]))?(?:&|$)/);if(v)sessionStorage.setItem(k,v[1]==="0"?"0":"1");if(sessionStorage.getItem(k)==="1")document.documentElement.dataset.homefix=""}catch(e){}})()`;
+   hero lag, wall repeats). On by default (Julian, 2026-12-08); `?homefix=0` turns it off for the tab, `?homefix=1` on again. */
+export const HOMEFIX_HEAD = `(function(){try{var k="jg-homefix",v=location.search.match(/[?&]homefix(?:=([01]))?(?:&|$)/);if(v)sessionStorage.setItem(k,v[1]==="0"?"0":"1");if(sessionStorage.getItem(k)!=="0")document.documentElement.dataset.homefix=""}catch(e){}})()`;
 
 /** Whether the tab has the home fixes on (client only). */
 export const homefix = () => typeof document !== "undefined" && "homefix" in document.documentElement.dataset;
