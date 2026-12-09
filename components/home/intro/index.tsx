@@ -484,14 +484,33 @@ export function HomeIntro({ extras = [] }: { extras?: HomeFrame[] }) {
       watchJg(jg, over, jt);
 
       // the hero's own parts arrive as the push lands
+      /* phones (the masthead, mtscroll.css): the splash hands the screen to the page in one upward move. The frames lift
+         away while the masthead comes up as one block on the spring and reads in order, name, what I do, the buttons,
+         the header last (Julian picked 3 of three, 2026-12-08). Wider screens keep their own arrival. */
+      const phone = window.matchMedia("(max-width:599px)").matches;
       fadeIn(".mt-hero .mt-scrim", land - 250, 700);
-      fadeIn(".mt-hero h1", land - 190, 900, 24);
-      fadeIn(".mt-hero .mt-cap, .mt-hero .mt-ctas, .site-hdr", land + 130, 600);
+      if (phone) {
+        const spring = getComputedStyle(root).getPropertyValue("--ease-spring").trim() || OUT;
+        const at = land - 600;
+        document.querySelectorAll(".mt-hero .mt-name").forEach((el) =>
+          play(el, [{ transform: "translate3d(0,40px,0)" }, { transform: "none" }], { duration: 1150, delay: at, easing: spring }),
+        );
+        fadeIn(".mt-hero h1", at, 520);
+        fadeIn(".mt-hero .mt-cap", at + 170, 520);
+        fadeIn(".mt-hero .mt-ctas", at + 340, 520);
+        fadeIn(".site-hdr", at + 820, 600);
+      } else {
+        fadeIn(".mt-hero h1", land - 190, 900, 24);
+        fadeIn(".mt-hero .mt-cap, .mt-hero .mt-ctas, .site-hdr", land + 130, 600);
+      }
       fadeIn(".mt-hero figcaption", land - 100, 450);
       veil();
       // the layers the splash made go out over 260ms before finish() removes them: on a phone the frames left over the masthead cut to black (iPhone sim, a915255)
       // one end keyframe, so each fades from wherever its own animations left it
-      made.forEach((n) => play(n, [{ opacity: 0 }], { duration: 260, delay: END - 300, easing: OUT }));
+      const out = phone ? { duration: 560, delay: END - 640 } : { duration: 260, delay: END - 300 };
+      made.forEach((n) => play(n, [{ opacity: 0 }], { ...out, easing: OUT }));
+      // phones: the frames go up and away, added on top of wherever their own moves left them
+      if (phone) made.forEach((n) => play(n, [{ transform: "none" }, { transform: "translate3d(0,-56px,0)" }], { ...out, easing: IN_OUT, composite: "add" }));
 
       root.dataset.mtIntro = "2";
       const t0 = performance.now();
