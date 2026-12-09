@@ -342,6 +342,7 @@ export const heroDrivers: Driver[] = [
         for (const a of links()) a.removeAttribute("tabindex");
         park(st.ctas, false, "past");
         document.documentElement.removeAttribute("data-mt-nameout");
+        st.out = false;
         [...st.cols, ...st.figs].forEach((p) => (p.el.style.transform = ""));
         if (st.name) st.name.style.cssText = "";
         park(st.ctas, false);
@@ -364,6 +365,7 @@ function heroFrame(st: State, p: number, el: HTMLElement, ctx: Ctx) {
     if (st.name) st.name.style.cssText = "";
     park(st.ctas, false);
     document.documentElement.removeAttribute("data-mt-nameout");
+    st.out = false; // or the next frame sees no change and never sets it again: the wordmark stayed hidden after a rotate (Mac, #2016)
     toneCaptions(st);
     clearance(st, false);
     st.sizeKey = "";
