@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.535
+
+The drafts token can read the leads, read only.
+
 ## v3.0.534
 
 Home fixes on for every visitor, and one upward settle after the splash on phones.

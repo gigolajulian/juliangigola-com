@@ -187,6 +187,22 @@ describe("Claude's drafts-only token", () => {
     expect(await call("/api/inbox", "PATCH")).toBe(false);
     expect(await call("/api/leads")).toBe(false);
     expect(await call("/api/admin/github/git/blobs", "POST")).toBe(false);
+    expect(await call("/api/admin/github/contents/x")).toBe(false);
+  });
+
+  it("reads the leads at /api/admin/leads, the list and one lead, and writes nothing there", async () => {
+    expect(await call("/api/admin/leads")).toBe(true);
+    expect(await call("/api/admin/leads?id=abc")).toBe(true);
+    expect(await call("/api/admin/leads", "HEAD")).toBe(true);
+    for (const m of ["PATCH", "POST", "DELETE", "PUT"]) {
+      expect(await call("/api/admin/leads", m)).toBe(false);
+      expect(await call("/api/leads", m)).toBe(false);
+    }
+    // Header only: never as a cookie.
+    expect(await call("/api/admin/leads", "GET", true)).toBe(false);
+    // The leads' other reads stay shut.
+    for (const p of ["/api/leads", "/api/leads/csv", "/api/leads/invoices", "/api/leads/log", "/api/leads/stats", "/api/leads/tasks", "/api/admin/leads/x", "/api/admin/leadsx"])
+      expect(await call(p)).toBe(false);
   });
 
   it("is never the hello@ sign-in the send route asks for", async () => {
