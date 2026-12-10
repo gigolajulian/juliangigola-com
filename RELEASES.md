@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.542
+
+On phones, the Motion section plays films in a 16:9 player with every film as a row underneath.
+
 ## v3.0.541
 
 Pull to refresh on the Leads desk on iPhone, iPad, PC and Mac.
