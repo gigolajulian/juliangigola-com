@@ -207,6 +207,8 @@ export type Lead = {
   trashedAt?: string;
   /** Notion page this lead is mirrored to. */
   notion?: string;
+  /** Drive ids (`lib/leads/sync/drive-sync.ts`): the lead's folder, its 01 Consult, the crew shared drive, consult bookings filed. */
+  drive?: { folder?: string; consult?: string; crew?: string; filed?: string[] };
   /** Something new since he last opened it. */
   unread: boolean;
   /** The start of their latest message, for the list row. */
@@ -268,6 +270,7 @@ export type LeadSummary = Omit<
   Lead,
   | "events"
   | "notion"
+  | "drive"
   | "deposit"
   | "notes"
   | "remind"
@@ -562,6 +565,7 @@ export function paperDue(l: Pick<Lead, "stage" | "when" | "contract" | "release"
 export const leadSummary = ({
   events,
   notion,
+  drive,
   deposit,
   notes,
   remind,

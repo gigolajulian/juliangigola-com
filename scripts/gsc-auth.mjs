@@ -14,7 +14,7 @@
 // events and free/busy, plus Gmail read-only for the lead desk's timeline
 // (`lib/leads/sync/gmail-sync.ts`), plus Gmail drafts and the signature for the desk's
 // emails (`gmail.compose`, `gmail.settings.basic`: `lib/leads/mail/`), plus the Sheet the site makes on hello@'s Drive
-// (`drive.file`: only files the site made, `lib/leads/sync/sheet-sync.ts`), into `GCAL_OAUTH`. The client must be an
+// (`drive.file` for the Sheet, `drive` to file Meet files and make crew drives, `lib/leads/sync/drive-sync.ts`), into `GCAL_OAUTH`. The client must be an
 // Internal one, or Google expires the refresh token after 7 days. It asks
 // hello@'s free/busy once before saving, so a token that cannot read the
 // calendar is never stored. With `cal` it saves the secret on both Workers,
@@ -28,7 +28,7 @@ if (!file) throw new Error("Usage: node scripts/gsc-auth.mjs <client_secret.json
 const cal = process.argv[3] === "cal";
 const SECRET = cal ? "GCAL_OAUTH" : "GSC_OAUTH";
 const SCOPE = cal
-  ? "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/drive.file"
+  ? "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive"
   : "https://www.googleapis.com/auth/webmasters.readonly";
 const raw = JSON.parse(readFileSync(file, "utf8"));
 const { client_id, client_secret } = raw.installed ?? raw.web ?? raw;
