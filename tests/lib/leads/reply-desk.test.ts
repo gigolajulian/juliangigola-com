@@ -74,6 +74,23 @@ describe("the draft rules", () => {
     expect(enforceRules("I am free Oct 3 at 4 pm.", known)).toBe("I am free [[Oct 3]] at [[4 pm]].");
   });
 
+  it("marks a promise of when and spaces the paragraphs", () => {
+    expect(enforceRules("Hi Dana,\nIt will be ready within the next week.\nBest,", "")).toBe("Hi Dana,\n\nIt will be ready [[within the next week]].\n\nBest,");
+    expect(enforceRules("I can send it tomorrow or by Friday.", "")).toBe("I can send it [[tomorrow]] or [[by Friday]].");
+    expect(enforceRules("Delivered within 4 weeks.", "Delivered within 4 weeks.")).toBe("Delivered within 4 weeks.");
+  });
+
+  it("keeps only the first copy of a draft the model wrote twice", () => {
+    expect(enforceRules("Hi Sofia,\n\nNapa works.\n\nBest,\n\nHi Sofia, \n\nis rewritten to\n\nHi Sofia,\n\nNapa works.\n\nBest,", "")).toBe(
+      "Hi Sofia,\n\nNapa works.\n\nBest,",
+    );
+  });
+
+  it("offers client to the sorter only for a known sender", () => {
+    expect(sortPrompt({ from: "a", subject: "b", text: "c" }, false)[0].content).not.toMatch(/^client:/m);
+    expect(sortPrompt({ from: "a", subject: "b", text: "c" }, true)[0].content).toMatch(/^client:/m);
+  });
+
   it("unmark gives back the text as written", () => {
     expect(unmark("That is [[$1,200]] on [[Oct 3]].")).toBe("That is $1,200 on Oct 3.");
   });
