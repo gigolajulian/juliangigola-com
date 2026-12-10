@@ -3,12 +3,14 @@
 interface __BaseEnv_CloudflareEnv {
 	INBOX: KVNamespace;
 	PROOFS: R2Bucket;
+	MAIL_DB: D1Database;
 	EMAIL: SendEmail;
 	CLIENT_EMAIL: SendEmail;
 	BEACON: AnalyticsEngineDataset;
 	PUBLIC_WRITE_LIMIT: RateLimit;
 	DOWNLOAD_LIMIT: RateLimit;
 	DOWNLOAD_LIMIT_GALLERY: RateLimit;
+	AI: Ai;
 	IMAGES: ImagesBinding;
 	ASSETS: Fetcher;
 	BOOKING_LOCK: DurableObjectNamespace;
