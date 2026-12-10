@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.541
+
+Pull to refresh on the Leads desk on iPhone, iPad, PC and Mac.
+
 ## v3.0.540
 
 Faster first photo on the home wall, flag heads, and desloppify cleanups.
