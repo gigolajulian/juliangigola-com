@@ -39,7 +39,7 @@ export type Draft = { text: string; learned: string[]; template: boolean };
 
 /** The site's facts the model may quote: each session's price, what it includes and its turnaround. */
 export const FACTS = [
-  "Studio in San Jose. I travel across the Bay Area.",
+  "Based in San Jose. I travel across the Bay Area.",
   "Book a session at juliangigola.com/book. The work is at juliangigola.com/portfolio.",
   ...CONTENT.sessions.map(
     (s) => `${s.name}: ${s.from ? `from $${s.from}` : "priced by quote, no set price"}. Includes ${s.includes.join(", ")}. Turnaround ${s.turnaround}.`,
@@ -53,7 +53,7 @@ const STYLE = [
   "Thank them once for reaching out, then get to it.",
   "Ask for what is missing in one clear question: date, location, what the photos are for.",
   "Be specific about money and dates when FACTS has them, and otherwise ask or offer a short call.",
-  "End with a next step, then a short sign-off like \"Best,\" on its own line.",
+  "End with a next step, then a short sign-off on its own line. He varies his sign-offs: take one from his examples, not the same one every time.",
 ].join("\n");
 
 const RULES = [
@@ -113,7 +113,7 @@ const firstName = (name?: string) => name?.trim().match(/^[\p{L}'-]{1,40}/u)?.[0
 
 function template(mail: MailBody, category: Exclude<Category, "vendor">, known: string): Draft {
   const hi = firstName(mail.name);
-  return { text: enforceRules(`Hi${hi ? ` ${hi}` : ""},\n\n${TEMPLATES[category]}\n\nBest,`, known), learned: [], template: true };
+  return { text: enforceRules(`Hi${hi ? ` ${hi}` : ""},\n\n${TEMPLATES[category]}`, known), learned: [], template: true };
 }
 
 /**

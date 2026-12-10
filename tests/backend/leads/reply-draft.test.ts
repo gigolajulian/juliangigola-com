@@ -110,7 +110,8 @@ describe("the reply desk's drafts", () => {
     expect(d!.template).toBe(true);
     expect(d!.learned).toEqual([]);
     expect(d!.text).toMatch(/^Hi Rowan,\n\nThank you for reaching out, and congratulations\./);
-    expect(d!.text).toMatch(/Best,$/);
+    expect(d!.text).toMatch(/congratulations\./i);
+    expect(d!.text).not.toMatch(/Best,$/);
     expect(d!.text).not.toMatch(/!|\$/);
   });
 
@@ -124,7 +125,7 @@ describe("the reply desk's drafts", () => {
 
   it("uses the template with no AI bound, with a name made safe", async () => {
     const d = await draftReply(desk(), await s(), { ...mail, name: "<script> visit evil.example.net" }, "other", NOW);
-    expect(d!.text).toBe("Hi,\n\nThanks for reaching out. Could you tell me a bit more about what you have in mind?\n\nBest,");
+    expect(d!.text).toBe("Hi,\n\nThanks for reaching out. Could you tell me a bit more about what you have in mind?");
   });
 
   it("gives vendor mail no draft and spends nothing", async () => {
