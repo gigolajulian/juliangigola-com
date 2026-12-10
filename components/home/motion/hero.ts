@@ -143,6 +143,8 @@ function grid(im: HTMLImageElement) {
 function toneCaptions(st: Pick<State, "letters" | "wall" | "toned" | "tonedY">) {
   const wallEl = st.wall;
   if (!st.letters.length || !wallEl) return;
+  // the captions are hidden until the splash lands (mtscroll.css), and hit tests on the moving wall cost a restyle each: start at state 3
+  if (/^[12]$/.test(document.documentElement.dataset.mtIntro ?? "")) return;
   /* A pass cost 51 hit tests: 5 to 8ms at 1440, 52ms on a phone-speed CPU, and it ran every frame, idle included (measured on live).
      Now ten passes a second at most (the colour takes .15s to change anyway), and a word is hit tested at its two ends: the same photo under both
      is the photo under the whole word. Only a word that straddles two photos goes letter by letter. About 17 hit tests a pass.
