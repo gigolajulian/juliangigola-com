@@ -44,6 +44,11 @@ describe("pushFor", () => {
       url: "/admin/leads",
     });
     expect(pushFor({ name: "Ana" } as never, { kind: "booking" } as never)?.body).toBe("Ana");
+    // 2026-12-11 18:00Z is 10:00 AM Pacific.
+    const when = "2026-12-11T18:00:00Z";
+    expect(pushFor({ name: "Ana", kind: "Consultation", when } as never, { kind: "call" } as never)?.body).toMatch(/^Ana, Consultation, .*Dec 11.*10:00/);
+    expect(pushFor({ name: "Ana", when } as never, { kind: "booking" } as never)?.body).toMatch(/Dec 11/);
+    expect(pushFor({ name: "Ana", when } as never, { kind: "inquiry" } as never)?.body).toBe("Ana");
     expect(pushFor({ name: "Ana" } as never, { kind: "note" } as never)).toBeNull();
   });
 });
