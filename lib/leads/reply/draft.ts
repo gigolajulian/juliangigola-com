@@ -68,7 +68,7 @@ const RULES = [
 ].join("\n");
 
 /** Drops the block marker from text a person wrote, so it cannot close the email block early. */
-const data = (t: string, max: number) => t.replace(/END (EMAIL|EXAMPLE)/gi, "").slice(0, max);
+const data = (t: string, max: number) => t.replace(/END (EMAIL|EXAMPLE)/gi, "[cut]").slice(0, max);
 
 /** The draft model's messages. Exported for tests. */
 export function draftPrompt(
