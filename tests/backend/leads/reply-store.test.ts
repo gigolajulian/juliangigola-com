@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { beforeEach, describe, expect, it } from "vitest";
 import { sealer } from "@/lib/seal";
 import {
@@ -18,33 +16,7 @@ import {
   type MailDb,
 } from "@/lib/leads/reply/store";
 import { LEADS_KEY } from "../fakes";
-
-type Row = Record<string, unknown>;
-type Sqlite = {
-  exec(sql: string): void;
-  prepare(sql: string): { run(...v: unknown[]): unknown; all(...v: unknown[]): Row[]; get(...v: unknown[]): Row | undefined };
-};
-// node:sqlite (Node 22.5+) is not in this repo's @types/node yet.
-const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as { DatabaseSync: new (path: string) => Sqlite };
-
-/** D1's shape over node:sqlite, with the real migration applied. */
-function d1(): MailDb & { raw: Sqlite } {
-  const raw = new DatabaseSync(":memory:");
-  raw.exec(readFileSync("migrations/jg-mail/0001_reply_desk.sql", "utf8"));
-  return {
-    raw,
-    prepare: (sql) => ({
-      bind: (...v) => {
-        const st = raw.prepare(sql);
-                return {
-          run: async () => st.run(...v),
-          all: async <T>() => ({ results: st.all(...v) as T[] }),
-          first: async <T>() => (st.get(...v) as T | undefined) ?? null,
-        };
-      },
-    }),
-  };
-}
+import { d1 } from "./mail-d1";
 
 let db: ReturnType<typeof d1>;
 const s = () => sealer(LEADS_KEY)!;

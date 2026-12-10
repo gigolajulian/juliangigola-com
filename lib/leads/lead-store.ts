@@ -22,6 +22,7 @@ import {
 import { mailable } from "./lead-crm";
 import { everyKey, type InboxKV as KV } from "@/lib/kv";
 import { logged } from "@/lib/utils";
+import { forgetPerson, type MailDb } from "./reply/store";
 import { later } from "@/lib/later";
 import { alertLater } from "@/lib/email/error-alert";
 
@@ -150,9 +151,16 @@ export async function trashedIds(kv: KV, seal: Sealer): Promise<string[]> {
   return ids;
 }
 
-/** A lead deleted for good: its record, a `gone:` tombstone, and its activity log when `seal` can open it. */
-export const buryLead = (kv: KV, seal: Sealer | undefined, id: string) =>
-  Promise.all([kv.delete(leadStoreKey(id)), kv.put(`gone:${id}`, ""), seal ? forgetLog(kv, seal, id) : null]);
+/** A lead deleted for good: its record, a `gone:` tombstone, its activity log when `seal` can open it, and, given the
+    reply desk's `mail` db, every reply desk row of theirs and of the people on their lead (read before the record goes). */
+export async function buryLead(kv: KV, seal: Sealer | undefined, id: string, mail?: MailDb) {
+  if (mail && seal) {
+    const people = (await readLead(kv, seal, id).catch(logged("bury people")))?.people ?? [];
+    const ids = [id, ...(await Promise.all(people.filter((p) => p.email?.includes("@")).map((p) => seal.id(p.email))))];
+    await Promise.all(ids.map((p) => forgetPerson(mail, p))).catch(logged("bury reply desk"));
+  }
+  await Promise.all([kv.delete(leadStoreKey(id)), kv.put(`gone:${id}`, ""), seal ? forgetLog(kv, seal, id) : null]);
+}
 
 /** A person's address on someone else's lead (`Lead.people`) points at that lead's id. The key is the
     HMAC of the address, like a lead's own, so no address shows in a key listing. */

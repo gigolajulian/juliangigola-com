@@ -51,6 +51,16 @@ export async function forgetPerson(db: MailDb, person: string) {
   await db.prepare("DELETE FROM examples WHERE person = ?").bind(person).run();
 }
 
+/** Everything the desk holds for one person, opened: for a privacy export. Drafts are left out (not theirs). */
+export async function personRows(db: MailDb, s: Seal, person: string) {
+  const mail = (await db.prepare("SELECT id, category, state, received, sealed FROM mail WHERE person = ? ORDER BY received").bind(person).all<{ id: string; category: Category; state: MailState; received: number; sealed: string }>()).results;
+  const ex = (await db.prepare("SELECT id, category, at, sealed FROM examples WHERE person = ? ORDER BY at").bind(person).all<{ id: string; category: Category; at: number; sealed: string }>()).results;
+  return {
+    mail: await Promise.all(mail.map(async ({ sealed, ...m }) => ({ ...m, received: new Date(m.received).toISOString(), ...(await s.open<MailBody>(sealed)) }))),
+    examples: await Promise.all(ex.map(async ({ sealed, ...e }) => ({ ...e, at: new Date(e.at).toISOString(), ...(await s.open<ExampleBody>(sealed)) }))),
+  };
+}
+
 /** Clears mail older than a year. Run from the cron; cheap when there is nothing to clear. */
 export const sweep = (db: MailDb, now = Date.now()) => db.prepare("DELETE FROM mail WHERE received < ?").bind(now - YEAR_MS).run();
 

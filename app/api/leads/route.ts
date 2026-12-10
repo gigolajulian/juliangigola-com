@@ -34,7 +34,7 @@ export async function GET(request: Request) {
   }
   const { leads, expired } = await leadSummaries(g.kv, seal, Date.now());
   // The drafts token's read (`app/api/admin/leads`) deletes nothing: the desk's next read empties the trash.
-  if (new URL(request.url).pathname !== LEADS_READ) await Promise.all(expired.map((x) => buryLead(g.kv, seal, x)));
+  if (new URL(request.url).pathname !== LEADS_READ) await Promise.all(expired.map((x) => buryLead(g.kv, seal, x, g.env.MAIL_DB)));
   return json({ leads });
 }
 
@@ -75,6 +75,6 @@ export async function DELETE(request: Request) {
   const g = await sealedGate(request);
   if (g.error) return g.error;
   const gone = await trashedIds(g.kv, g.s);
-  await Promise.all(gone.map((id) => buryLead(g.kv, g.s, id)));
+  await Promise.all(gone.map((id) => buryLead(g.kv, g.s, id, g.env.MAIL_DB)));
   return json({ ok: true, deleted: gone.length });
 }

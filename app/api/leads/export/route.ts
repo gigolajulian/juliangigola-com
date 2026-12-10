@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   const email = typeof raw === "string" ? raw.trim() : "";
   if (!email || email.length > 200) return json({ error: "Which address?" }, 400);
   const now = new Date();
-  const found = await subjectExport(g.kv, g.s, email, now);
+  const found = await subjectExport(g.kv, g.s, email, now, g.env.MAIL_DB);
   if (isEmpty(found) && !found.unreadable.length) return json({ error: "Nothing on record for that address." }, 404);
   return new Response(JSON.stringify(found, null, 2), {
     headers: {
