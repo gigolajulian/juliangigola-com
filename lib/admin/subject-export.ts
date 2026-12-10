@@ -25,6 +25,7 @@ import type { Enquiry } from "@/lib/leads/enquiry";
 import type { Lead, LeadEvent, Person } from "@/lib/leads/leads";
 import { contractOf, type Contract } from "@/lib/contracts/contract";
 import { listProofs, readProof } from "@/lib/proofs/proof-store";
+import { personRows, type MailDb } from "@/lib/leads/reply/store";
 import type { Proof, Viewer } from "@/lib/proofs/proof-model";
 
 /** Bumped when the file's shape changes, so an old copy can still be read. */
@@ -66,6 +67,8 @@ export type SubjectExport = {
   enquiries: Omit<Enquiry, "read">[];
   contract: Contract | null;
   galleries: GalleryCopy[];
+  /** The reply desk's copies of their email to hello@ and his replies to them (D1 `jg-mail`), when the desk holds any. */
+  replyDesk?: Awaited<ReturnType<typeof personRows>>;
   /** Where else copies live, outside the site's own records. */
   elsewhere: string[];
   /** Records that would not open (a rotated LEADS_KEY): named, so the file never reads as complete when it is not. */
@@ -120,7 +123,7 @@ const tryOpen = async <T>(what: string, unreadable: string[], fallback: T, read:
 };
 
 /** Everything the site's own records hold about `email`, as of `now`. Read only. */
-export async function subjectExport(kv: KV, s: Sealer, email: string, now = new Date()): Promise<SubjectExport> {
+export async function subjectExport(kv: KV, s: Sealer, email: string, now = new Date(), mail?: MailDb): Promise<SubjectExport> {
   const who = canonicalEmail(email);
   const id = await s.id(email);
   const unreadable: string[] = [];
@@ -160,6 +163,8 @@ export async function subjectExport(kv: KV, s: Sealer, email: string, now = new 
   }
   galleries.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
+  const desk = mail ? await tryOpen("the reply desk", unreadable, null, () => personRows(mail, s, id)) : null;
+
   return {
     about: `What juliangigola.com's own records hold for ${email.trim()}, as of ${now.toISOString().slice(0, 10)}.`,
     version: EXPORT_VERSION,
@@ -171,6 +176,7 @@ export async function subjectExport(kv: KV, s: Sealer, email: string, now = new 
     enquiries,
     contract,
     galleries,
+    ...(desk && (desk.mail.length || desk.examples.length) ? { replyDesk: desk } : {}),
     elsewhere: ELSEWHERE,
     unreadable: [...new Set(unreadable)],
   };
@@ -180,4 +186,4 @@ export async function subjectExport(kv: KV, s: Sealer, email: string, now = new 
 export const exportFileName = (now = new Date()) => `my-data-juliangigola-${now.toISOString().slice(0, 10)}.json`;
 
 /** Whether the export found anything at all. */
-export const isEmpty = (x: SubjectExport) => !x.lead && !x.onOtherLeads.length && !x.enquiries.length && !x.contract && !x.galleries.length;
+export const isEmpty = (x: SubjectExport) => !x.lead && !x.onOtherLeads.length && !x.enquiries.length && !x.contract && !x.galleries.length && !x.replyDesk;
