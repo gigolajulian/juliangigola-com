@@ -3,7 +3,7 @@ import { POST as gmail } from "@/app/api/leads/gmail/route";
 import { POST as backfill } from "@/app/api/leads/reply/route";
 import { forgetToken } from "@/lib/google";
 import { CURSOR } from "@/lib/leads/sync/gmail-sync";
-import { backfillSent, BACKFILL_RESERVE, importTone, ingestMail, mailText, replyDesk, type FullMsg } from "@/lib/leads/reply/ingest";
+import { backfillSent, BACKFILL_RESERVE, importTone, ingestMail, mailText, replyDesk, sortMail, type FullMsg } from "@/lib/leads/reply/ingest";
 import { NEURON_CAP, personRows, spend } from "@/lib/leads/reply/store";
 import { buryLead, writeLead } from "@/lib/leads/lead-store";
 import { applyLeadEvent } from "@/lib/leads/leads";
@@ -69,6 +69,12 @@ describe("the flag", () => {
     expect(replyDesk({ REPLY_DESK: "0", MAIL_DB: db, AI: fakeAi() })).toBeNull();
     expect(replyDesk({ REPLY_DESK: "1", AI: fakeAi() })).toBeNull();
     expect(replyDesk({ REPLY_DESK: "1", MAIL_DB: db, AI: fakeAi() })).not.toBeNull();
+  });
+
+  it("files a stranger the model calls client as other", async () => {
+    const mail = { from: "a@b.com", subject: "Headshots", text: "Team headshots?" };
+    expect(await sortMail({ db, ai: fakeAi("client") }, mail, false)).toBe("other");
+    expect(await sortMail({ db, ai: fakeAi("client") }, mail, true)).toBe("client");
   });
 
   it("off: the Gmail sync asks for no bodies and touches neither D1 nor AI", async () => {

@@ -95,7 +95,8 @@ export async function sortMail(d: Desk, mail: { from: string; subject: string; t
   if (!(await canSpend(d.db, SORT_COST, now))) return "other";
   const r = (await d.ai.run(SORT_MODEL, { messages: sortPrompt(mail, known), max_tokens: 4 }).catch(logged("reply sort"))) as { response?: string } | undefined;
   await spend(d.db, SORT_COST, now);
-  return parseCategory(r?.response ?? "");
+  const c = parseCategory(r?.response ?? "");
+  return c === "client" && !known ? "other" : c;
 }
 
 /** The text's embedding, or null past the cap or on a model failure. */

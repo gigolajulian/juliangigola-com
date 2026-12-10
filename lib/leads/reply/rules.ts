@@ -6,7 +6,7 @@
  * - no signature: a trailing "Julian" or "Julian Gigola" line goes, the real
  *   one is added at send (`lib/leads/mail`);
  * - links only to juliangigola.com: any other link is taken out;
- * - a price, a date or a time that is not in FACTS or the client's own email
+ * - a price, a date, a time or a promise of when ("within a week") that is not in FACTS or the client's own email
  *   is marked, so the desk shows it as a line to check.
  * Marks are `[[...]]` in the text; the desk renders them as highlights and
  * strips the brackets before anything is sent.
@@ -21,6 +21,12 @@ const PRICE = /\$\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:-|to)\s?\$?\s?\d[\d,]*(?:\.\d+)?)
 const MONTHS = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
 const DATE = new RegExp(`\\b(?:(?:${MONTHS})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?)\\b`, "gi");
 const TIME = /\b\d{1,2}(?::\d{2})?\s?(?:am|pm)\b/gi;
+// A promise of when, without a date: "within the next week", "by Friday", "tomorrow" (test 2026-12-10: a draft promised a gallery "within the next week").
+const DAYS = "monday|tuesday|wednesday|thursday|friday|saturday|sunday";
+const SOON = new RegExp(
+  `\\b(?:within (?:the next )?(?:a |an |\\d+ |a few |a couple of )?(?:business )?(?:hours?|days?|weeks?)|tomorrow|tonight|(?:next|this) (?:week|weekend|month|${DAYS})|by (?:${DAYS}|the end of (?:the )?(?:day|week|month))|in (?:a few|a couple of|\\d+) (?:days|weeks))\\b`,
+  "gi",
+);
 const SIGNOFF_NAME = /\n+\s*(?:-+\s*)?julian(?:\s+gigola)?\.?\s*$/i;
 
 /** Digits only, so "$2,000" in FACTS matches "$2000" in a draft. */
@@ -42,6 +48,10 @@ const mark = (text: string, re: RegExp, known: string, price = false) =>
 /** The draft cleaned to Julian's rules, with unchecked prices, dates and times marked. `known` is FACTS plus the client's email. */
 export function enforceRules(draft: string, known: string): string {
   let t = draft.replace(/\r\n/g, "\n").trim();
+  // The model sometimes writes the draft twice (test 2026-12-10): cut at the greeting's second appearance.
+  const first = t.split("\n")[0].trim();
+  const again = first ? t.split("\n").findIndex((l, i) => i > 0 && l.trim() === first) : -1;
+  if (again > 0) t = t.split("\n").slice(0, again).join("\n").trim();
   // Between two numbers a long dash is a range: a hyphen. Anywhere else, a comma.
   t = t.replace(LONG_DASH, (m: string, i: number, s: string) => (/\d/.test(s[i - 1] ?? "") && /\d/.test(s[i + m.length] ?? "") ? "-" : ", "));
   t = t.replace(/!+/g, ".").replace(/\.{2,}/g, ".");
@@ -50,10 +60,12 @@ export function enforceRules(draft: string, known: string): string {
   t = mark(t, PRICE, known, true);
   t = mark(t, DATE, known);
   t = mark(t, TIME, known);
+  t = mark(t, SOON, known);
   return t
     .replace(/[ \t]{2,}/g, " ")
     .replace(/ +([,.])/g, "$1")
-    .replace(/\n{3,}/g, "\n\n")
+    // One blank line between paragraphs, as he writes.
+    .replace(/\n+/g, "\n\n")
     .trim();
 }
 
