@@ -95,5 +95,5 @@ const afterCall = (env: CloudflareEnv, r: BookingRecord) =>
 function alertBooked(env: CloudflareEnv, r: BookingRecord) {
   const subject = `Booked: ${[r.session, whenPT(r.start), r.name].join(", ")}`;
   const lines = [`${r.name} <${r.email}>`, ...(r.phone ? [`Phone: ${r.phone}`] : []), callLine(r), ...(r.notes ? ["", r.notes] : [])];
-  return alertHello(env.EMAIL, subject, lines, { who: { name: r.name, email: r.email } });
+  return alertHello(env.EMAIL, subject, lines, { who: { name: r.name, email: r.email }, re: `Your ${r.session} on ${whenPT(r.start)}` });
 }

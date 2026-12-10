@@ -42,7 +42,7 @@ let open: boolean;
 let insertOk: boolean;
 let refundOk: boolean;
 let allowed: boolean;
-type Mail = { subject: string; text: string; replyTo?: { email: string } };
+type Mail = { subject: string; text: string; replyTo?: string };
 let mails: Mail[];
 type ClientMail = {
   to: { email: string; name: string };
@@ -353,7 +353,8 @@ describe("telling Julian", () => {
     expect(mails).toHaveLength(1);
     expect(mails[0].subject).toMatch(/^Deposit paid: Portraits, .+, QA Test, \$100$/);
     expect(mails[0].text).toContain(LINK);
-    expect(mails[0].replyTo?.email).toBe("qa@example.com");
+    expect(mails[0].replyTo).toBe("hello@juliangigola.com");
+    expect(mails[0].text).toMatch(/^Reply to QA:\nmailto:qa@example\.com\?subject=/);
     const event = JSON.parse(String(calls.find(inserted)!.init!.body));
     expect(event.description).toContain(PI);
   });

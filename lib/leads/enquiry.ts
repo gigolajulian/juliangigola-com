@@ -13,6 +13,7 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import { whenPT } from "@/lib/time-zone";
+import { replyLines } from "@/lib/email/hello-mail";
 import { looksLikeEmail } from "@/lib/utils";
 
 /** What the contact form gets back from `submitEnquiry` (`lib/leads/enquiry-action.ts`). */
@@ -434,7 +435,10 @@ export const emailCopy = (
   looks: Record<string, string> = {},
   inline: string[] = [],
 ): { subject: string; text: string; html: string } => {
+  const reply = replyLines(e, `Your ${e.type} inquiry`);
   const head = [
+    ...reply,
+    "",
     `Type: ${e.type}`,
     e.detail ? `Details: ${e.detail}` : null,
     `From: ${e.name} <${e.email}>`,
@@ -449,7 +453,7 @@ export const emailCopy = (
     "",
     "",
     "Stored in the site's inbox: https://juliangigola.com/admin (Inbox tab).",
-    "Reply to this email to answer them directly.",
+    "Answer them with the Reply link at the top. Replying to this email only reaches hello@.",
   ];
   const lines = (l: string[]) => esc(l.join("\n")).replace(/\n/g, "<br>");
   return {
@@ -457,7 +461,8 @@ export const emailCopy = (
     text: [...head, ...(e.picks?.length ? ["", "Picked from my work:", ...e.picks.map(pick)] : []), ...tail].join("\n"),
     html: [
       `<div style="font:14px/1.5 sans-serif">`,
-      lines(head),
+      `<p><a href="${esc(reply[1])}">${esc(reply[0].slice(0, -1))}</a></p>`,
+      lines(head.slice(reply.length + 1)),
       ...(e.picks?.length
         ? [
             "<br><br>Picked from my work:",

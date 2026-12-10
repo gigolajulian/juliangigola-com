@@ -352,8 +352,8 @@ async function countSend(inbox: Inbox, hash: string, now: number, today: number)
    copy is the record, and a mail failure (the destination not yet
    verified, a quota, an outage) must never turn a sent enquiry into an
    error for the person who sent it. Logged so it shows in the Worker's
-   observability, not surfaced. `replyTo` is the enquirer, so a plain
-   reply in Gmail answers them. No binding in `next dev`; the optional
+   observability, not surfaced. `replyTo` is hello@: the copy's Reply
+   link writes to the enquirer with nothing quoted. No binding in `next dev`; the optional
    chain covers it. */
 async function sendNotices(
   env: CloudflareEnv,
@@ -382,7 +382,8 @@ async function sendNotices(
         to: TO,
         from: { name: "Julian Gigola website", email: FROM },
         ...copy,
-        replyTo: { name: stored.name, email: stored.email },
+        // hello@, never the client: see `replyLines` in lib/email/hello-mail.ts.
+        replyTo: "hello@juliangigola.com",
         attachments,
       });
     const { subject, ...copy } = emailCopy(

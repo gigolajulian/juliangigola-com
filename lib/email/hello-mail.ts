@@ -6,12 +6,22 @@ const MAIL_FROM = "enquiries@notifications.juliangigola.com";
 // Bytes, never a base64 string: `send()` mails a string as-is, so the picture arrives as text.
 export type Attachment = { content: ArrayBuffer; filename: string; type: string; disposition: "attachment" };
 
-/** True once hello@ has it. `who`, the client it is about, is the reply-to. */
+type Who = { name: string; email: string };
+
+/* Alerts never put the client in Reply-To: a reply from Gmail then sent them the alert, quoted, with its source,
+   pages read and admin link (seen 2026-12-09). Instead the alert opens with a mailto that starts a
+   fresh mail to them from hello@, nothing quoted. Plain text: the URL on its own line so Gmail links it. */
+export const replyLines = (who: Who, re: string) => [
+  `Reply to ${who.name.trim().split(/\s+/)[0] || who.email}:`,
+  `mailto:${who.email}?subject=${encodeURIComponent(re)}`,
+];
+
+/** True once hello@ has it. `who` is the client it is about, `re` the subject a reply to them starts with. Reply-To is hello@ itself. */
 export async function alertHello(
   email: CloudflareEnv["EMAIL"] | undefined,
   subject: string,
   lines: string[],
-  { who, attachments = [] }: { who?: { name: string; email: string }; attachments?: Attachment[] } = {},
+  { who, re = "Your session", attachments = [] }: { who?: Who; re?: string; attachments?: Attachment[] } = {},
 ): Promise<boolean> {
   if (!email) return false;
   try {
@@ -19,8 +29,8 @@ export async function alertHello(
       to: MAIL_TO,
       from: { name: "Julian Gigola website", email: MAIL_FROM },
       subject,
-      text: [...lines, "", "Inbox: https://juliangigola.com/admin"].join("\n"),
-      ...(who?.email ? { replyTo: who } : {}),
+      text: [...(who?.email ? [...replyLines(who, re), ""] : []), ...lines, "", "Inbox: https://juliangigola.com/admin"].join("\n"),
+      replyTo: MAIL_TO,
       ...(attachments.length ? { attachments } : {}),
     });
     return true;
@@ -33,7 +43,7 @@ export async function alertHello(
         email,
         subject,
         [...lines, "", `${attachments.length} reference image(s) were too large to attach. Ask the client to email them.`],
-        { who },
+        { who, re },
       );
     return false;
   }
