@@ -124,7 +124,8 @@ export function HomeFilms({ films }: { films: HomeFilm[] }) {
   const back = (e: React.FocusEvent | React.MouseEvent) => {
     const to = (e as React.FocusEvent).relatedTarget as Node | null;
     const kept = e.type === "mouseleave" ? list.current!.querySelector(":focus-visible") : to && list.current!.contains(to);
-    if (!kept) setCur(0);
+    // a phone keeps the film it was given: the reel is a row there
+    if (!kept && !matchMedia("(max-width: 599px)").matches) setCur(0);
   };
   const dress = FILM_DRESS[films[cur].title];
   return (
@@ -159,10 +160,10 @@ export function HomeFilms({ films }: { films: HomeFilm[] }) {
           />
         ) : null}
         <ol className="mt-molist" ref={list} onMouseLeave={back} onBlur={back} aria-label="Films">
-          {films.slice(1).map((f, j) => {
-            const i = j + 1;
+          {films.map((f, i) => {
+            // the reel row shows on phones only (mtscroll.css), so a tap brings it back; elsewhere leaving the list does
             return (
-              <li key={f.id} data-on={i === cur ? "" : undefined}>
+              <li key={f.id} data-on={i === cur ? "" : undefined} data-reel={i === 0 ? "" : undefined}>
                 <Link
                   href={f.href}
                   onMouseEnter={() => hover() && setCur(i)}
@@ -177,7 +178,8 @@ export function HomeFilms({ films }: { films: HomeFilm[] }) {
                     }
                   }}
                 >
-                  <span className="n lbl">{pad(j + 1)}</span>
+                  {/* the number is a CSS counter: 01 to 04 on a phone with the reel, 01 to 03 elsewhere */}
+                  <span className="n lbl" />
                   <span className="t">{f.title}</span>
                   <span className="k lbl">
                     {f.kind} <i aria-hidden>|</i> {f.client}
