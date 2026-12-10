@@ -77,6 +77,9 @@ export const syncMail = (env: Env) => askSite(env, "/api/leads/gmail", "gmail sy
 /** Asks the site to copy the lead desk to the Sheet; it skips when nothing changed. Never throws. */
 export const copySheet = (env: Env) => askSite(env, "/api/leads/sheet", "sheet sync");
 
+/** Asks the site to index a few more past replies for the reply desk; it answers off when REPLY_DESK is unset. Never throws. */
+export const replyBackfill = (env: Env) => askSite(env, "/api/leads/reply", "reply backfill");
+
 /** Asks the site to mail hello@ the week, at 9 AM Pacific only. Never throws. */
 export async function weekly(env: Env, now = new Date()) {
   if (isNineAmPacific(now)) await askSite(env, "/api/leads/weekly", "weekly mail");
@@ -156,7 +159,7 @@ const worker = {
         ? Promise.all([remind(env), daily(env), health(env)])
         : event.cron === WEEKLY
           ? weekly(env)
-          : syncMail(env).then(() => copySheet(env)),
+          : syncMail(env).then(() => Promise.all([copySheet(env), replyBackfill(env)])),
     ),
 };
 

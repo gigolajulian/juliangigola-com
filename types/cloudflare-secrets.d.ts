@@ -129,6 +129,13 @@ interface CloudflareEnv {
    */
   GITHUB_TOKEN?: string;
 
+  /**
+   * The reply desk (`lib/leads/reply/ingest.ts`): "1" turns it on. Unset, the Gmail sync reads no bodies and nothing
+   * reaches D1 `jg-mail` or Workers AI. Set with `wrangler versions secret put REPLY_DESK` only after the privacy page
+   * names the desk (BASELINE.md PRIV-4).
+   */
+  REPLY_DESK?: string;
+
   /** Turnstile's secret for the real widget (lib/turnstile.ts). Unset: Cloudflare's always-pass test secret. */
   TURNSTILE_SECRET?: string;
 }
