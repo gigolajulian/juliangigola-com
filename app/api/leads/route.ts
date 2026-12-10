@@ -5,6 +5,7 @@ import { sealedGate } from "@/lib/admin/gate";
 import { LEADS_READ } from "@/lib/admin/access";
 import { bodyOf, json } from "@/lib/http";
 import { logged } from "@/lib/utils";
+import { replyDesk } from "@/lib/leads/reply/ingest";
 
 /* ── the leads ───────────────────────────────────────────────────
  * The lead desk (`components/leads/desk.tsx`): one record per person, sealed
@@ -34,7 +35,8 @@ export async function GET(request: Request) {
   }
   const { leads, expired } = await leadSummaries(g.kv, seal, Date.now());
   // The drafts token's read (`app/api/admin/leads`) deletes nothing: the desk's next read empties the trash.
-  if (new URL(request.url).pathname !== LEADS_READ) await Promise.all(expired.map((x) => buryLead(g.kv, seal, x)));
+  if (new URL(request.url).pathname !== LEADS_READ) // One that fails stays in the trash for the next read; the list still answers.
+  await Promise.all(expired.map((x) => buryLead(g.kv, seal, x, replyDesk(g.env)?.db).catch(logged("trash expiry"))));
   return json({ leads });
 }
 
@@ -75,6 +77,6 @@ export async function DELETE(request: Request) {
   const g = await sealedGate(request);
   if (g.error) return g.error;
   const gone = await trashedIds(g.kv, g.s);
-  await Promise.all(gone.map((id) => buryLead(g.kv, g.s, id)));
+  await Promise.all(gone.map((id) => buryLead(g.kv, g.s, id, replyDesk(g.env)?.db)));
   return json({ ok: true, deleted: gone.length });
 }

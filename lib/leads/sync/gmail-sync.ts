@@ -1,9 +1,13 @@
 import { lockOp } from "@/lib/lock/client";
 import { googleApi } from "@/lib/google";
 import { statusOf } from "@/lib/http";
-import { sealerFor } from "@/lib/seal";
+import { sealerFor, type Sealer } from "@/lib/seal";
+import { logged } from "@/lib/utils";
+import type { InboxKV as KV } from "@/lib/kv";
 import { type Change } from "../leads";
 import { canonLeads, findLead, recordLead, type LeadStore } from "../lead-store";
+import { BODY_FIELDS, ingestMail, replyDesk, type Desk, type FullMsg, type ReplyEnv } from "../reply/ingest";
+import { sweep } from "../reply/store";
 
 /* ── hello@'s Gmail on the lead timeline ─────────────────────────
  * His own Gmail replies show on the lead's timeline. Every ten
@@ -17,6 +21,9 @@ import { canonLeads, findLead, recordLead, type LeadStore } from "../lead-store"
  * sent, and a mailer-daemon reply pointing back at it marks it bounced, with
  * Gmail's reason. Bounces come from outside the lead list: the one kind of
  * mail read that isn't a lead's, and only its headers and snippet.
+ * The reply desk (`lib/leads/reply/ingest.ts`), when REPLY_DESK is on, also
+ * reads bodies and keeps hello@'s mail sorted and sealed in D1; off, nothing
+ * here changes.
  * ─────────────────────────────────────────────────────────────── */
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -88,7 +95,13 @@ export function trackChange(m: Msg) {
   return refs.length ? { bounce: { refs, at, reason: (m.snippet ?? "").slice(0, 300) } } : null;
 }
 
-type SyncEnv = LeadStore & Parameters<typeof lockOp>[0] & { GCAL_OAUTH?: string };
+type SyncEnv = LeadStore & Parameters<typeof lockOp>[0] & ReplyEnv & { GCAL_OAUTH?: string };
+
+/** Hands one message to the reply desk. Never throws: the desk failing must not stall the cursor or the leads. */
+async function noteDesk(d: Desk | null, s: Sealer, kv: KV, m: Msg) {
+  if (!d) return;
+  await ingestMail(d, s, m as FullMsg, async (email) => !!(await findLead(kv, s, email)).lead).catch(logged("reply desk"));
+}
 
 /** Hands a sent copy or a bounce to the tracker. Never throws: the lock failing must not stall the cursor. */
 async function noteTracked(env: SyncEnv, m: Msg) {
@@ -115,6 +128,9 @@ export async function syncGmail(env: SyncEnv): Promise<number> {
   const start = await kv.get(CURSOR);
   // First run, nothing to read from: start from now. Mail before the sync is not backfilled.
   if (!start) return restart();
+  const desk = replyDesk(env);
+  if (desk) await sweep(desk.db).catch(logged("reply sweep"));
+  const fields = desk ? BODY_FIELDS : FIELDS;
 
   let folded = 0;
   let read = 0;
@@ -142,13 +158,14 @@ export async function syncGmail(env: SyncEnv): Promise<number> {
         read++;
         let m: Msg;
         try {
-          m = await googleApi<Msg>(env.GCAL_OAUTH, `${GMAIL}/messages/${id}?${FIELDS}`);
+          m = await googleApi<Msg>(env.GCAL_OAUTH, `${GMAIL}/messages/${id}?${fields}`);
         } catch (e) {
           // Deleted (or a draft replaced) since history listed it: skip it, or the cursor never moves past it.
           if (statusOf(e) === 404) continue;
           throw e;
         }
         await noteTracked(env, m);
+        await noteDesk(desk, s, kv, m);
         for (const { email, c } of mailChanges(m)) {
           // One lead that will not open must not stop the sync: the cursor would never move past it.
           try {
