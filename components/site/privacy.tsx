@@ -53,7 +53,9 @@ export function PrivacyColumn() {
         <p>
           <strong>If you email me directly.</strong> Your address and whatever you put in the message, held in Google Workspace, my email
           provider. Emails I send may include standard delivery and engagement measurement, such as whether a message was opened or a link
-          was followed. I use this only to manage replies to your inquiry, and it is never shared or sold.
+          was followed. I use this only to manage replies to your inquiry, and it is never shared or sold. I also keep an encrypted copy
+          of email sent to my business address on Cloudflare, so I can sort it and draft my replies with Cloudflare&rsquo;s AI service,
+          which does not use your message to train its models. Every reply is checked and sent by me.
         </p>
         <p>
           <strong>Just by visiting.</strong> As with every website, the servers that deliver the Site see your IP address, your browser
@@ -148,7 +150,8 @@ export function PrivacyColumn() {
           <li>
             <strong>Cloudflare, Inc.</strong> (San&nbsp;Francisco, USA): hosts and delivers the Site, stores inquiries, bookings, and signed
             contracts, derives the country code, sends the email copy of each inquiry to my mailbox, and sends the confirmation and reminder
-            emails for a booking. Cloudflare runs a global network and your request is handled at the location nearest you.
+            emails for a booking, and holds the encrypted copy of email to my business address that I sort and draft replies from with its AI
+            service. Cloudflare runs a global network and your request is handled at the location nearest you.
           </li>
           <li>
             <strong>Google LLC</strong> (Google Workspace): my email, calendar, and files. A copy of each inquiry is delivered to my mailbox
@@ -203,7 +206,8 @@ export function PrivacyColumn() {
             together, and afterwards for as long as the record of commissioned work must be kept, generally seven years. Ask me to delete
             yours sooner and I will, unless the law obliges me to keep it. The email copy in my mailbox is kept as long as ordinary business
             correspondence, and longer where it forms part of the record of commissioned work that tax and accounting rules oblige me to
-            keep, generally seven years.
+            keep, generally seven years. The encrypted copy I draft replies from is deleted after one year. Where I answered you, your message
+            and my reply may be kept, encrypted, as an example of how I write, until you ask me to delete your records.
           </li>
           <li>
             <strong>Payment records</strong> are kept by Stripe for the periods its own obligations set, and by me for seven years for tax
