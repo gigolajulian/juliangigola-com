@@ -112,6 +112,14 @@
     "bindings": [{ "name": "BOOKING_LOCK", "class_name": "BookingLock", "script_name": "juliangigola-booking" }]
   },
 
+  /* The reply desk (`lib/leads/reply`): hello@'s mail sorted and drafted. MAIL_DB holds the mail and the past
+     replies it learns from, every word sealed with LEADS_KEY (schema `migrations/jg-mail`). AI is Workers AI on
+     the free 10,000 neurons a day; the desk stops itself at 9,000 (`NEURON_CAP`) and drafts from templates. */
+  "d1_databases": [
+    { "binding": "MAIL_DB", "database_name": "jg-mail", "database_id": "9ad6886f-32ac-4633-9c7b-0667b384515e", "migrations_dir": "migrations/jg-mail" }
+  ],
+  "ai": { "binding": "AI" },
+
   "observability": {
     "enabled": true
   }
