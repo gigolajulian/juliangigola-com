@@ -15,8 +15,9 @@ describe("alertHello", () => {
     expect(await alertHello(mail as never, "Deposit: Ana", ["Paid $200"], { who: { name: "Ana", email: "ana@example.com" } })).toBe(true);
     const sent = mail.sent[0];
     expect(sent.to).toBe("hello@juliangigola.com");
-    expect(sent.text).toBe("Paid $200\n\nInbox: https://juliangigola.com/admin");
-    expect(sent.replyTo).toEqual({ name: "Ana", email: "ana@example.com" });
+    // The client is a fresh-compose link, never the reply-to: a reply would quote the alert to them.
+    expect(sent.text).toBe("Reply to Ana:\nmailto:ana@example.com?subject=Your%20session\n\nPaid $200\n\nInbox: https://juliangigola.com/admin");
+    expect(sent.replyTo).toBe("hello@juliangigola.com");
     expect("attachments" in sent).toBe(false);
   });
 
