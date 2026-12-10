@@ -498,6 +498,7 @@ const nextConfig: NextConfig = {
  * namespace is a local one on disk under `.wrangler/`.
  *
  * Development only; it is a no-op in a build. */
-void initOpenNextCloudflareForDev();
+// remoteBindings off: the Workers AI binding is remote-only, and reaching it needs a Cloudflare login CI does not have.
+void initOpenNextCloudflareForDev({ remoteBindings: false });
 
 export default nextConfig;
