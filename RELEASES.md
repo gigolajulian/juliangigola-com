@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.544
+
+The Leads notification for a new booking now shows its date and time.
+
 ## v3.0.543
 
 Groundwork for a reply desk on the Leads desk, switched off for now.
