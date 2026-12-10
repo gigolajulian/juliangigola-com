@@ -30,7 +30,7 @@ git switch -q -C "rel/v$ver"
 printf '{ "version": "%s" }\n' "$ver" > version.json
 node -e '
   const fs = require("fs"), [v, note] = process.argv.slice(1)
-  const s = fs.readFileSync("RELEASES.md", "utf8"), at = "## Unreleased\n\n"
+  const s = fs.readFileSync("RELEASES.md", "utf8").replace(/\r\n/g, "\n"), at = "## Unreleased\n\n"
   if (!s.includes(at)) { console.error("STOP RELEASES.md has no Unreleased heading"); process.exit(1) }
   fs.writeFileSync("RELEASES.md", s.replace(at, `${at}## v${v}\n\n${note}\n\n`))
 ' "$ver" "$note" || exit 1
