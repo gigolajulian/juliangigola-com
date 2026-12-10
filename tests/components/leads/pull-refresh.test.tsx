@@ -1,7 +1,15 @@
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { ARM, PullRefresh, resist, spokesFor } from "@/components/leads/pull-refresh";
+import { ARM, PullRefresh, resist, spokesFor, WHEEL_IDLE } from "@/components/leads/pull-refresh";
+
+/* A wheel or trackpad event at time `t` ms. */
+const wheel = (target: EventTarget, deltaY: number, t: number, extra: Partial<WheelEventInit> = {}) => {
+  const e = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY, ...extra });
+  Object.defineProperty(e, "timeStamp", { value: t });
+  target.dispatchEvent(e);
+  return e;
+};
 
 /* jsdom has no TouchEvent constructor: a plain event with the touch lists the hook reads. */
 const touch = (type: string, x: number, y: number, target: EventTarget) => {
@@ -92,5 +100,43 @@ describe("pull to refresh", () => {
     Object.defineProperty(page, "scrollTop", { value: 40, configurable: true });
     pull(page, 260);
     expect(onPull).not.toHaveBeenCalled();
+  });
+
+  it("pulls on a PC or Mac too: a quick scroll up at the top refreshes once it stops", async () => {
+    vi.useFakeTimers();
+    const { onPull, done, page } = setup();
+    // three notches of a mouse wheel, or a trackpad swipe
+    let e!: WheelEvent;
+    for (const t of [0, 40, 80]) e = wheel(page, -100, t);
+    expect(e.defaultPrevented).toBe(true);
+    expect(page.style.transform).toMatch(/translate3d/);
+    expect(onPull).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(WHEEL_IDLE));
+    expect(onPull).toHaveBeenCalledTimes(1);
+    expect(page.style.transform).toContain("52px");
+    await act(async () => {
+      done.resolve();
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(page.style.transform).toBe("");
+  });
+
+  it("on the wheel, never pulls a little, or with a scroll that only arrives at the top, or on zoom", () => {
+    vi.useFakeTimers();
+    const { onPull, page } = setup();
+    // one notch: springs back
+    wheel(page, -100, 0);
+    act(() => void vi.advanceTimersByTime(WHEEL_IDLE));
+    // scrolling up from further down: the list is scrolled when the gesture starts
+    Object.defineProperty(page, "scrollTop", { value: 300, configurable: true });
+    wheel(page, -100, 1000);
+    Object.defineProperty(page, "scrollTop", { value: 0, configurable: true });
+    for (const t of [1040, 1080, 1120, 1160]) wheel(page, -100, t);
+    act(() => void vi.advanceTimersByTime(WHEEL_IDLE));
+    // ctrl + wheel is zoom
+    for (const t of [3000, 3040, 3080, 3120]) wheel(page, -100, t, { ctrlKey: true });
+    act(() => void vi.advanceTimersByTime(WHEEL_IDLE));
+    expect(onPull).not.toHaveBeenCalled();
+    expect(page.style.transform).toBe("");
   });
 });

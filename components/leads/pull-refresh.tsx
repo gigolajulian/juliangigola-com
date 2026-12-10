@@ -7,8 +7,12 @@
  * an iOS activity indicator fills in spoke by spoke in the gap above it.
  * Released past `ARM` px, the page holds at the indicator, which spins until
  * the reload settles, then springs back; released short, it springs back at
- * once. Touch only: a mouse or trackpad never pulls. The drag writes styles
- * straight to the two elements, so a pull never re-renders the desk.
+ * once. On a PC or Mac the same pull comes from the wheel or trackpad: a
+ * scroll up that starts with the page already at the top pulls it down, and
+ * when the scrolling stops it refreshes or springs back the same way. A
+ * scroll that only arrives at the top (momentum included) never pulls. The
+ * drag writes styles straight to the two elements, so a pull never
+ * re-renders the desk.
  * Reduced motion: no spring, no spin.
  * ─────────────────────────────────────────────────────────────── */
 
@@ -22,6 +26,12 @@ const HOLD = 52;
 const MAX = 140;
 const SPOKES = 8;
 const SPRING = "transform 420ms cubic-bezier(.2,.9,.25,1)";
+/** Wheel and trackpad pixels to finger pixels: a mouse needs three quick notches to arm, a trackpad a short swipe. */
+export const WHEEL = 0.35;
+/** A wheel gesture ends after this long with no events: the trackpad's finger lift, or the last notch. */
+export const WHEEL_IDLE = 160;
+/** A wheel event this long after the last one starts a new gesture. */
+const WHEEL_GAP = 250;
 
 /** The page's offset for a finger `d` px down: one to one at first, then slower, never past MAX. */
 export const resist = (d: number) => (d <= 0 ? 0 : MAX * (1 - Math.exp(-d / MAX)));
@@ -71,7 +81,8 @@ export function PullRefresh({
       w.style.transition = move === "none" ? "none" : `${SPRING}, opacity 200ms`;
       // No transform at rest: a transformed page would hold the desk's fixed sheets and menus inside it.
       p.style.transform = o > 0 ? `translate3d(0,${o}px,0)` : "";
-      w.style.transform = `translate3d(-50%,${Math.max(0, o / 2 - 14)}px,0)`;
+      // The indicator rides in the middle of the gap, growing in as it fills.
+      w.style.transform = `translate3d(-50%,${Math.max(0, o / 2 - 14)}px,0) scale(${0.6 + 0.4 * Math.min(1, o / ARM)})`;
       w.style.opacity = o > 8 ? "1" : "0";
       const shown = busy.current ? SPOKES : spokesFor(o);
       w.querySelectorAll("rect").forEach((r, i) => (r.style.visibility = i < shown ? "visible" : "hidden"));
@@ -94,10 +105,9 @@ export function PullRefresh({
       if (d > 0 && e.cancelable) e.preventDefault();
       draw(resist(d), false);
     };
-    const end = (e: TouchEvent) => {
-      if (y0 < 0) return;
-      y0 = -1;
-      if (e.type !== "touchend" || off < ARM) return draw(0, true);
+    // Past the line: hold, spin until the reload settles (half a second at least, so it reads), then spring back.
+    const release = (ok: boolean) => {
+      if (!ok || off < ARM) return draw(0, true);
       busy.current = true;
       setSpinning(true);
       draw(HOLD, true);
@@ -109,6 +119,37 @@ export function PullRefresh({
         draw(0, true);
       });
     };
+    const end = (e: TouchEvent) => {
+      if (y0 < 0) return;
+      y0 = -1;
+      release(e.type === "touchend");
+    };
+    let last = -Infinity,
+      live = false,
+      pulled = 0,
+      idle: ReturnType<typeof setTimeout> | undefined;
+    const wheelMove = (e: WheelEvent) => {
+      const fresh = e.timeStamp - last > WHEEL_GAP;
+      last = e.timeStamp;
+      if (busy.current || e.ctrlKey) return; // ctrl + wheel zooms
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+      if (fresh) live = enabled.current && dy < 0 && atTop(e.target as Element);
+      if (!live || Math.abs(e.deltaX) > Math.abs(dy)) return;
+      pulled = Math.max(0, pulled - dy * WHEEL);
+      if (!pulled) {
+        live = false;
+        return draw(0, true);
+      }
+      if (e.cancelable) e.preventDefault();
+      draw(resist(pulled), false);
+      clearTimeout(idle);
+      idle = setTimeout(() => {
+        live = false;
+        pulled = 0;
+        release(true);
+      }, WHEEL_IDLE);
+    };
+    addEventListener("wheel", wheelMove, { passive: false });
     addEventListener("touchstart", start, { passive: true });
     addEventListener("touchmove", move, { passive: false });
     addEventListener("touchend", end);
@@ -118,6 +159,8 @@ export function PullRefresh({
       removeEventListener("touchmove", move);
       removeEventListener("touchend", end);
       removeEventListener("touchcancel", end);
+      removeEventListener("wheel", wheelMove);
+      clearTimeout(idle);
     };
   }, [onPull, onPulled, enabled]);
 
