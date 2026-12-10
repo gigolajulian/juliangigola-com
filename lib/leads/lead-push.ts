@@ -2,6 +2,7 @@ import { send, type Push, type Subscription } from "./web-push";
 import type { Lead, LeadEvent } from "./leads";
 import type { InboxKV as KV } from "@/lib/kv";
 import { sha256Hex } from "@/lib/token";
+import { whenPT } from "@/lib/time-zone";
 
 /* ── the lead desk's devices ──────────────────────────────────────
  * Each device that turned notifications on (`components/leads/setup-panels.tsx`)
@@ -36,7 +37,9 @@ export function pushFor(lead: Lead, event: LeadEvent): Push | null {
   const title = event.kind === "payment" && !/deposit/i.test(event.note ?? "") ? "Payment in" : TITLE[event.kind];
   if (!title) return null;
   // No tag: on iOS a push with an earlier one's tag replaces it without a banner.
-  return { title, body: [lead.name, lead.kind].filter(Boolean).join(", "), url: "/admin/leads" };
+  // A booking or call says when the session is, in Pacific (Julian, 2026-12-10).
+  const when = event.kind === "booking" || event.kind === "call" ? whenPT(lead.when) : "";
+  return { title, body: [lead.name, lead.kind, when].filter(Boolean).join(", "), url: "/admin/leads" };
 }
 
 /** Pings every device. Never throws: the lead is already stored. */
