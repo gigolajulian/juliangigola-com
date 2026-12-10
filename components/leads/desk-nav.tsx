@@ -20,6 +20,7 @@ const VIEWS = [
   "invoices",
   "licences",
   "aside",
+  "mail",
   "stats",
   "traffic",
   "seo",
@@ -40,6 +41,7 @@ export const SECTIONS: [View, string, [string, View][]][] = [
     [
       ["Open", "leads"],
       ["Put aside", "aside"],
+      ["Mail", "mail"],
     ],
   ],
   [
@@ -306,8 +308,8 @@ export function TabBar({ view, go, needs }: { view: View; go: (v: View) => void;
   return (
     <nav aria-label="Desk" style={{ display: "flex", paddingInline: 8, paddingBlockStart: 4 }}>
       {tabs.map(([label, glyph, to]) => {
-        // The Leads tab stays on for its pages (Put aside); More for what it opens.
-        const on = to === view || (to === "leads" && view === "aside");
+        // The Leads tab stays on for its pages (Put aside, Mail); More for what it opens.
+        const on = to === view || (to === "leads" && (view === "aside" || view === "mail"));
         return (
           <button key={label} type="button" style={tabCell} aria-current={on ? "page" : undefined} onClick={() => go(to)}>
             <span style={tabPill(on)}>

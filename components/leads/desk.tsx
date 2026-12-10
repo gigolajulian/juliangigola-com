@@ -49,6 +49,7 @@ import { MoneyDesk } from "@/components/leads/money";
 import { ASIDE, AsideDesk, LicencesDesk } from "@/components/leads/lists";
 import { About, joinParts, Age, Next } from "@/components/leads/row";
 import { InvoicesDesk } from "@/components/leads/invoices";
+import { MailDesk, waiting, type DeskMail } from "@/components/leads/reply";
 import { PanelDesk, StatsDesk } from "@/components/leads/numbers";
 import { DeviceDesk, HoursDesk, TemplatesDesk } from "@/components/leads/setup-panels";
 import { type Filter } from "@/lib/leads/lead-desk";
@@ -154,7 +155,7 @@ const groupAt =
   };
 
 /** A phone's tab roots, and the pages beside them; anything else on a phone is opened from More and pushes over it. */
-const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "new"];
+const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "mail", "new"];
 
 export function LeadsDesk() {
   const [leads, setLeads] = React.useState<LeadSummary[] | null>(null);
@@ -233,6 +234,15 @@ export function LeadsDesk() {
   React.useEffect(() => {
     if (leads) setUnreadBadge(leads.filter((l) => l.unread && !isSetAside(l)).length);
   }, [leads]);
+  // The reply desk's mail; null while it is off (the route answers 404), and then Mail is not offered.
+  const [mail, setMail] = React.useState<DeskMail[] | null>(null);
+  const loadMail = React.useCallback(() => {
+    deskCall<{ mail: DeskMail[] }>({ path: "/desk" }).then(
+      (o) => setMail(o.mail),
+      () => setMail(null),
+    );
+  }, []);
+  React.useEffect(loadMail, [loadMail]);
   React.useEffect(() => {
     deskCall<{ templates: Template[] }>({ path: "/templates" })
       .then((o) => {
@@ -337,13 +347,14 @@ export function LeadsDesk() {
   const switcher = (
     <SegmentedControl
       label="Open or put aside"
-      value={screen === "aside" ? "aside" : "leads"}
+      value={screen === "aside" || screen === "mail" ? screen : "leads"}
       onChange={(v) => isView(v) && show(v)}
       layout={size === "wide" ? "hug" : "fill"}
       size={size === "phone" ? "lg" : "md"}
     >
       <SegmentedControlItem value="leads" label={`Open ${wait ? "–" : openCount}`} />
       <SegmentedControlItem value="aside" label={`Put aside ${wait ? "–" : asideCount}`} />
+      {mail ? <SegmentedControlItem value="mail" label={`Mail ${mail.filter(waiting).length}`} /> : null}
     </SegmentedControl>
   );
   const view = (
@@ -544,6 +555,7 @@ export function LeadsDesk() {
         top={switcher}
       />
     ),
+    mail: mail ? <MailDesk mail={mail} reload={loadMail} top={switcher} size={size} /> : undefined,
     stats: <StatsDesk />,
     traffic: <PanelDesk which="traffic" />,
     seo: <PanelDesk which="seo" />,
