@@ -50,7 +50,9 @@ export const FACTS = [
 const STYLE = [
   "Open with \"Hi\" and their first name, or just \"Hi,\" when there is no name.",
   "Short, plain sentences. Polite and direct, warm without fuss.",
-  "Thank them once for reaching out, then get to it.",
+  "At most one short thanks, then get to it.",
+  "Mention one specific thing from their email, so it reads written for them. Never ask for something their email already says.",
+  "Never promise when something will be ready or delivered unless FACTS says it.",
   "Ask for what is missing in one clear question: date, location, what the photos are for.",
   "Be specific about money and dates when FACTS has them, and otherwise ask or offer a short call.",
   "End with a next step, then a short sign-off on its own line. He varies his sign-offs: take one from his examples, not the same one every time.",
