@@ -1,6 +1,7 @@
 import { sealedGate } from "@/lib/admin/gate";
 import { bodyOf, json, NO_STORE, SMALL_BODY } from "@/lib/http";
 import { exportFileName, isEmpty, subjectExport } from "@/lib/admin/subject-export";
+import { replyDesk } from "@/lib/leads/reply/ingest";
 
 /* POST `{ email }` everything the site's own records hold about one address, as a JSON download, for a privacy
    request ("send me a copy of my data", PRIV-3). Read only. Behind the /admin gate. `lib/admin/subject-export.ts`.
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
   const email = typeof raw === "string" ? raw.trim() : "";
   if (!email || email.length > 200) return json({ error: "Which address?" }, 400);
   const now = new Date();
-  const found = await subjectExport(g.kv, g.s, email, now, g.env.MAIL_DB);
+  const found = await subjectExport(g.kv, g.s, email, now, replyDesk(g.env)?.db);
   if (isEmpty(found) && !found.unreadable.length) return json({ error: "Nothing on record for that address." }, 404);
   return new Response(JSON.stringify(found, null, 2), {
     headers: {

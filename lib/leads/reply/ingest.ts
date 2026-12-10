@@ -128,11 +128,11 @@ export async function ingestMail(d: Desk, s: Seal & { id(email: string): Promise
   await addMail(d.db, s, { id: m.id, thread: m.threadId ?? null, person, category, state: category === "vendor" ? "not_lead" : "new", received: at }, body);
 }
 
-/** His reply: the newest stored mail in its thread moves to replied, and the pair becomes an example. */
+/** His reply: the newest mail in its thread still waiting on him moves to replied, and the pair becomes an example. */
 async function learnReply(d: Desk, s: Seal, m: FullMsg, at: number) {
   if (!m.threadId || (await has(d, "examples", m.id))) return;
   const row = await d.db
-    .prepare("SELECT id, person, category, sealed FROM mail WHERE thread = ? AND received <= ? ORDER BY received DESC LIMIT 1")
+    .prepare("SELECT id, person, category, sealed FROM mail WHERE thread = ? AND received <= ? AND state IN ('new', 'drafted') ORDER BY received DESC LIMIT 1")
     .bind(m.threadId, at)
     .first<{ id: string; person: string; category: Category; sealed: string }>();
   if (!row) return;
@@ -146,47 +146,55 @@ async function learnReply(d: Desk, s: Seal, m: FullMsg, at: number) {
 /* ── the backfill: his sent replies, 3 years back ── */
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
-export const BACKFILL = "reply:backfill";
+export const BACKFILL = "backfill";
+/** Neurons the backfill leaves for live mail each day: it only spends below NEURON_CAP minus this. */
+export const BACKFILL_RESERVE = 2000;
 /** Threads read per run: each is one Gmail read, a sort and an embed. */
 export const BACKFILL_PER_RUN = 5;
 type Get = <T>(url: string) => Promise<T>;
-type Kv = { get(k: string): Promise<string | null>; put(k: string, v: string): Promise<void> };
 
 /**
  * Indexes a few more of his past replies: for each sent message, the message before it in its thread is what he answered.
- * The page token is kept in KV; "done" once Gmail has no more. Returns how many examples it added.
+ * The page token is kept in D1 `cursor`; "done" once Gmail has no more. A message that fails is skipped, never retried
+ * forever. Returns how many examples it added.
  */
-export async function backfillSent(d: Desk, s: Seal & { id(email: string): Promise<string> }, kv: Kv, get: Get, now = Date.now()) {
-  const cursor = await kv.get(BACKFILL);
+export async function backfillSent(d: Desk, s: Seal & { id(email: string): Promise<string> }, get: Get, now = Date.now()) {
+  const cursor = (await d.db.prepare("SELECT value FROM cursor WHERE job = ?").bind(BACKFILL).first<{ value: string }>())?.value;
   if (cursor === "done") return 0;
   const list = await get<{ messages?: { id: string; threadId: string }[]; nextPageToken?: string }>(
     `${GMAIL}/messages?q=${encodeURIComponent("in:sent newer_than:3y")}&maxResults=${BACKFILL_PER_RUN}${cursor ? `&pageToken=${cursor}` : ""}`,
   );
   let added = 0;
   for (const { id, threadId } of list.messages ?? []) {
-    // Out of neurons: stop where this page started, so the next run tries it again.
-    if (!(await canSpend(d.db, SORT_COST + EMBED_COST, now))) return added;
+    // Near the cap: stop where this page started, so the next run tries it again and live mail keeps its share.
+    if (!(await canSpend(d.db, SORT_COST + EMBED_COST + BACKFILL_RESERVE, now))) return added;
     if (await has(d, "examples", id)) continue;
-    const t = await get<{ messages?: FullMsg[] }>(`${GMAIL}/threads/${threadId}?${THREAD_FIELDS}`).catch(
-      logged("reply backfill thread"),
-    );
-    const msgs = t?.messages ?? [];
-    const i = msgs.findIndex((x) => x.id === id);
-    const before = msgs.slice(0, Math.max(0, i)).reverse().find((x) => !x.labelIds?.includes("SENT"));
-    if (!before || skipMail(before.payload?.headers ?? [])) continue;
-    const from = senderOf(header(before, "from"));
-    const reply = mailText(msgs[i].payload);
-    const incoming = { from, subject: header(before, "subject").slice(0, 300), text: mailText(before.payload) };
-    if (!from || OWN.test(from) || !reply || !incoming.text) continue;
-    const category = await sortMail(d, incoming, false, now);
-    if (category === "vendor") continue;
-    const vec = await embed(d, incoming.text, now);
-    if (!vec) return added;
-    await addExample(d.db, s, { id, person: await s.id(from), source: "hello", category, at: Number(msgs[i].internalDate) || now }, { incoming: incoming.text, reply, subject: incoming.subject }, vec);
-    added++;
+    if (await pairOne(d, s, get, id, threadId, now).catch(logged("reply backfill"))) added++;
   }
-  await kv.put(BACKFILL, list.nextPageToken ?? "done");
+  await d.db
+    .prepare("INSERT INTO cursor (job, value) VALUES (?, ?) ON CONFLICT(job) DO UPDATE SET value = excluded.value")
+    .bind(BACKFILL, list.nextPageToken ?? "done")
+    .run();
   return added;
+}
+
+/** One past reply and the mail before it in its thread, as an example. False when there is nothing to learn or a model failed. */
+async function pairOne(d: Desk, s: Seal & { id(email: string): Promise<string> }, get: Get, id: string, threadId: string, now: number) {
+  const t = await get<{ messages?: FullMsg[] }>(`${GMAIL}/threads/${threadId}?${THREAD_FIELDS}`);
+  const msgs = t?.messages ?? [];
+  const i = msgs.findIndex((x) => x.id === id);
+  const before = msgs.slice(0, Math.max(0, i)).reverse().find((x) => !x.labelIds?.includes("SENT"));
+  if (!before || skipMail(before.payload?.headers ?? [])) return false;
+  const from = senderOf(header(before, "from"));
+  const reply = mailText(msgs[i].payload);
+  const incoming = { from, subject: header(before, "subject").slice(0, 300), text: mailText(before.payload) };
+  if (!from || OWN.test(from) || !reply || !incoming.text) return false;
+  const category = await sortMail(d, incoming, false, now);
+  if (category === "vendor") return false;
+  const vec = await embed(d, incoming.text, now);
+  if (!vec) return false;
+  await addExample(d.db, s, { id, person: await s.id(from), source: "hello", category, at: Number(msgs[i].internalDate) || now }, { incoming: incoming.text, reply, subject: incoming.subject }, vec);
+  return true;
 }
 
 /* ── tone: his older iCloud replies ── */

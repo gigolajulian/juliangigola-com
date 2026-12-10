@@ -15,7 +15,7 @@ const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as { Data
 /** D1's shape over node:sqlite, with the real migration applied. */
 export function d1(): MailDb & { raw: Sqlite } {
   const raw = new DatabaseSync(":memory:");
-  raw.exec(readFileSync("migrations/jg-mail/0001_reply_desk.sql", "utf8"));
+  for (const f of ["0001_reply_desk.sql", "0002_reply_cursor.sql"]) raw.exec(readFileSync(`migrations/jg-mail/${f}`, "utf8"));
   return {
     raw,
     prepare: (sql) => ({

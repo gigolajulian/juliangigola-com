@@ -152,12 +152,13 @@ export async function trashedIds(kv: KV, seal: Sealer): Promise<string[]> {
 }
 
 /** A lead deleted for good: its record, a `gone:` tombstone, its activity log when `seal` can open it, and, given the
-    reply desk's `mail` db, every reply desk row of theirs and of the people on their lead (read before the record goes). */
+    reply desk's `mail` db, every reply desk row of theirs and of the people on their lead (read before the record goes).
+    A desk delete that fails throws before the record goes, so emptying the trash tries again rather than leaving their mail. */
 export async function buryLead(kv: KV, seal: Sealer | undefined, id: string, mail?: MailDb) {
   if (mail && seal) {
     const people = (await readLead(kv, seal, id).catch(logged("bury people")))?.people ?? [];
     const ids = [id, ...(await Promise.all(people.filter((p) => p.email?.includes("@")).map((p) => seal.id(p.email))))];
-    await Promise.all(ids.map((p) => forgetPerson(mail, p))).catch(logged("bury reply desk"));
+    await Promise.all(ids.map((p) => forgetPerson(mail, p)));
   }
   await Promise.all([kv.delete(leadStoreKey(id)), kv.put(`gone:${id}`, ""), seal ? forgetLog(kv, seal, id) : null]);
 }

@@ -3,7 +3,7 @@ import { POST as gmail } from "@/app/api/leads/gmail/route";
 import { POST as backfill } from "@/app/api/leads/reply/route";
 import { forgetToken } from "@/lib/google";
 import { CURSOR } from "@/lib/leads/sync/gmail-sync";
-import { BACKFILL, backfillSent, importTone, ingestMail, mailText, replyDesk, type FullMsg } from "@/lib/leads/reply/ingest";
+import { backfillSent, BACKFILL_RESERVE, importTone, ingestMail, mailText, replyDesk, type FullMsg } from "@/lib/leads/reply/ingest";
 import { NEURON_CAP, personRows, spend } from "@/lib/leads/reply/store";
 import { buryLead, writeLead } from "@/lib/leads/lead-store";
 import { applyLeadEvent } from "@/lib/leads/leads";
@@ -152,6 +152,9 @@ describe("ingestMail", () => {
     const ex = db.raw.prepare("SELECT id, source, category FROM examples").all();
     expect(ex).toEqual([{ id: "r1", source: "hello", category: "wedding" }]);
     expect(JSON.stringify(db.raw.prepare("SELECT * FROM examples").all())).not.toMatch(/Napa/);
+    // A second reply with nothing new from them learns nothing more, and a not-a-lead row is never paired.
+    await ingestMail(d, await s(), { ...sent, id: "r2", internalDate: String(Date.UTC(2026, 11, 3)) }, never);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM examples").get()).toEqual({ n: 1 });
     const { examples } = await personRows(db, await s(), await (await s()).id("sofia@example.com"));
     expect(examples[0]).toMatchObject({ incoming: "Do you shoot in Napa?", reply: "Yes, Napa works." });
   });
@@ -171,18 +174,25 @@ describe("backfillSent", () => {
       urls.push(url);
       return (url.includes("/threads/") ? thread : { messages: [{ id: "out1", threadId: "t1" }] }) as T;
     };
-    expect(await backfillSent({ db, ai: fakeAi("portrait") }, await s(), kv, get)).toBe(1);
+    expect(await backfillSent({ db, ai: fakeAi("portrait") }, await s(), get)).toBe(1);
     expect(decodeURIComponent(urls[0])).toContain("in:sent newer_than:3y");
-    expect(await kv.get(BACKFILL)).toBe("done");
-    expect(await backfillSent({ db, ai: fakeAi() }, await s(), kv, get)).toBe(0);
+    expect(db.raw.prepare("SELECT value FROM cursor").get()).toEqual({ value: "done" });
+    expect(await backfillSent({ db, ai: fakeAi() }, await s(), get)).toBe(0);
     expect(urls).toHaveLength(2);
   });
 
-  it("stops without moving the cursor when the cap is reached", async () => {
-    await spend(db, NEURON_CAP);
+  it("stops short of the cap, leaving live mail its reserve, without moving the cursor", async () => {
+    await spend(db, NEURON_CAP - BACKFILL_RESERVE);
     const get = async <T,>(url: string) => (url.includes("/threads/") ? thread : { messages: [{ id: "out1", threadId: "t1" }], nextPageToken: "p2" }) as T;
-    expect(await backfillSent({ db, ai: fakeAi() }, await s(), kv, get)).toBe(0);
-    expect(await kv.get(BACKFILL)).toBeNull();
+    expect(await backfillSent({ db, ai: fakeAi() }, await s(), get)).toBe(0);
+    expect(db.raw.prepare("SELECT value FROM cursor").get()).toBeUndefined();
+  });
+
+  it("skips a message whose model call fails and still moves on", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const get = async <T,>(url: string) => (url.includes("/threads/") ? thread : { messages: [{ id: "out1", threadId: "t1" }], nextPageToken: "p2" }) as T;
+    expect(await backfillSent({ db, ai: { run: async () => Promise.reject(new Error("down")) } }, await s(), get)).toBe(0);
+    expect(db.raw.prepare("SELECT value FROM cursor").get()).toEqual({ value: "p2" });
   });
 });
 

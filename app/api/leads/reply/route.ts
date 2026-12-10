@@ -21,9 +21,9 @@ export async function POST(request: Request) {
   const desk = replyDesk(env);
   if (!desk) return json({ off: true });
   const s = await sealerFor(env);
-  if (!env.GCAL_OAUTH || !s || !env.INBOX) return json({ error: "Not set up." }, 503);
+  if (!env.GCAL_OAUTH || !s) return json({ error: "Not set up." }, 503);
   try {
-    return json({ added: await backfillSent(desk, s, env.INBOX, (url) => googleApi(env.GCAL_OAUTH, url)) });
+    return json({ added: await backfillSent(desk, s, (url) => googleApi(env.GCAL_OAUTH, url)) });
   } catch (e) {
     return upstreamError("gmail", e, "Reply backfill failed.");
   }
