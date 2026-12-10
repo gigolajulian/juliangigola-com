@@ -2,19 +2,21 @@
 # (THREADS.md, "Flow"; Julian 2026-12-10):
 #   visible  (pages, components, styles, fonts, public images or video) -> needs-qa, and ok-invisible comes off
 #   invisible (everything else: API, admin logic, lib data, tests, scripts, docs) -> ok-invisible, if it has no label yet
-# qa-clean and qa-fail stay QA's: this never adds or removes them.
+# A new push voids QA's verdict: qa-clean or qa-fail comes off and the PR goes back to needs-qa, so a result is never
+# read against a commit QA did not check.
 #
-# pull_request_target so fork PRs can be labelled too. It never checks out or runs the PR's code:
-# it only reads the file list through the API, with the built-in token and no secrets.
+# Plain pull_request: every PR here comes from a branch in this repo, so the built-in token can write labels.
+# (pull_request_target failed to start on every run.) It reads the file list through the API and runs no PR code.
 name: Labels
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
     branches: [next]
 
 permissions:
   pull-requests: write
+  issues: write
 
 concurrency:
   group: labels-${{ github.event.pull_request.number }}
@@ -28,18 +30,28 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}
       REPO: ${{ github.repository }}
+      ACTION: ${{ github.event.action }}
     steps:
       - name: Sort the diff and label
         run: |
           set -eu
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
           labels=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')
+          has() { printf '%s\n' "$labels" | grep -qx "$1"; }
+          if [ "$ACTION" = synchronize ]; then
+            for l in qa-clean qa-fail; do
+              if has "$l"; then
+                gh pr edit "$PR" -R "$REPO" --remove-label "$l" --add-label needs-qa
+                echo "new push: $l replaced by needs-qa"
+                labels=$(printf '%s\nneeds-qa\n' "$labels" | grep -vx "$l" || true)
+              fi
+            done
+          fi
           # Visible: page and layout JSX outside app/api, components, any stylesheet, fonts, public images and video.
           visible=$(printf '%s\n' "$files" | grep -E '^app/.*\.(tsx|jsx|css)$|^components/|\.css$|^app/fonts/|^public/.*\.(jpe?g|png|webp|avif|gif|svg|mp4|webm)$' | grep -vE '^app/api/' || true)
-          has() { printf '%s\n' "$labels" | grep -qx "$1"; }
           if [ -n "$visible" ]; then
             echo "Visible files:"; printf '  %s\n' $visible
-            has ok-invisible && gh pr edit "$PR" -R "$REPO" --remove-label ok-invisible
+            if has ok-invisible; then gh pr edit "$PR" -R "$REPO" --remove-label ok-invisible; fi
             if ! has needs-qa && ! has qa-clean && ! has qa-fail; then gh pr edit "$PR" -R "$REPO" --add-label needs-qa; fi
           else
             echo "No visible files."
