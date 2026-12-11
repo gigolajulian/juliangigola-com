@@ -512,6 +512,30 @@ export function quoteNudge(l: Quoted, now: number): (typeof NUDGES)[number] | "M
   return now > Math.max(Date.parse(t.from) + NUDGE_DAYS[t.n] * DAY_MS, last + 3 * DAY_MS) ? NUDGES[t.n] : null;
 }
 
+/** One mark on a quote's follow-up cadence: what happened (`done`), what is due now, what comes later. */
+export type CadenceMark = { label: string; at: string; state: "done" | "due" | "later" };
+
+/** A quote's cadence to draw on the lead: since when it has been quiet, the nudges sent, then each one
+    still to come on its day, ending with the "Mark as lost?" ask. Resets when they write (`quoteTrail`). */
+export function cadenceOf(l: Pick<Lead, "stage" | "stageAt" | "events">, now: number): CadenceMark[] | null {
+  const t = quoteTrail(l);
+  if (!t) return null;
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const from = Date.parse(t.from);
+  const wrote = from > Date.parse(l.stageAt);
+  const marks: CadenceMark[] = [{ label: wrote ? "They wrote" : "Quote sent", at: t.from, state: "done" }];
+  const sent = l.events.filter((e) => e.kind === "replied" && Date.parse(e.at) >= from + DAY_MS).sort((a, b) => a.at.localeCompare(b.at));
+  sent.slice(0, NUDGES.length).forEach((e, i) => marks.push({ label: NUDGES[i], at: e.at, state: "done" }));
+  let last = sent.length ? Date.parse(sent[sent.length - 1].at) : 0;
+  const n = Math.min(sent.length, NUDGES.length);
+  for (let i = n; i <= NUDGES.length; i++) {
+    const at = i < NUDGES.length ? Math.max(from + NUDGE_DAYS[i] * DAY_MS, last + 3 * DAY_MS) : last + LOST_DAYS * DAY_MS;
+    marks.push({ label: i < NUDGES.length ? NUDGES[i] : "Mark as lost?", at: iso(at), state: at <= now && i === n ? "due" : "later" });
+    last = at;
+  }
+  return marks;
+}
+
 /** Days before a licence ends that the lead comes back to Your move. */
 export const LICENCE_DAYS = 60;
 /** Whether a licence is ending within LICENCE_DAYS (or has ended): time to offer a renewal. Archived leads count, trashed ones never. */

@@ -7,7 +7,7 @@ import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { Eyebrow } from "@/components/leads/desk-nav";
 import { ResizablePanel } from "@/components/leads/resizable-panel";
-import { Conversation, LeadStrip, threadOf } from "@/components/leads/conversation";
+import { Cadence, Conversation, LeadStrip, threadOf } from "@/components/leads/conversation";
 import { Next } from "@/components/leads/row";
 import { ago, dateTimeLabel, deskCall, nextStep, now } from "@/lib/leads/lead-desk";
 import { leadView } from "@/lib/leads/lead-view";
@@ -131,6 +131,7 @@ export function OpenLeadPanel({
             <Eyebrow>NEXT</Eyebrow>
             {/* The step itself, large; the money flag and "waiting" read as the row does. */}
             {nextStep(sel) && !sel.flags?.length ? <Text type="large">{nextStep(sel)}</Text> : <Next l={sel} waiting={waiting} />}
+            {full ? <Cadence l={full.lead} /> : null}
             <HStack gap={2}>
               <Button label={nextStep(sel) === "Reply" ? "Write reply" : (nextStep(sel) ?? "Open lead")} variant="primary" onClick={open} />
               <Button label="Snooze" variant="ghost" onClick={snooze} />
