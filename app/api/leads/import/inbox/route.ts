@@ -1,8 +1,7 @@
 import { backfillLead, type InboxRow, type Lead, type Stage } from "@/lib/leads/leads";
 import { readLead, writeLead } from "@/lib/leads/lead-store";
-import type { Summary } from "@/lib/leads/enquiry";
+import { inboxRows } from "@/lib/leads/inbox-store";
 import { sealedGate } from "@/lib/admin/gate";
-import { everyKey } from "@/lib/kv";
 import { bodyOf, json } from "@/lib/http";
 
 /**
@@ -23,13 +22,12 @@ export async function POST(request: Request) {
   const seal = g.s;
 
   const people = new Map<string, InboxRow[]>();
-  for await (const k of everyKey<Summary>(g.kv, "msg:")) {
-    const m = k.metadata;
-    const email = m?.email?.trim().toLowerCase();
-    if (!m || !email?.includes("@")) continue;
+  for (const m of await inboxRows(g.kv, seal)) {
+    const email = m.email?.trim().toLowerCase();
+    if (!email?.includes("@")) continue;
     people.set(email, [
       ...(people.get(email) ?? []),
-      { key: k.name, at: m.at, type: m.type, name: m.name, email, read: m.read, detail: m.detail },
+      { key: m.key, at: m.at, type: m.type, name: m.name, email, read: m.read, detail: m.detail },
     ]);
   }
 

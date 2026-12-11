@@ -11,6 +11,8 @@
  * Pacific run asks for the galleries' daily summary (`app/api/proof/daily`),
  * and `health` loads the site's main pages, mailing hello@ from book@ when one
  * fails. It goes through SITE, so it proves the site's Worker answers, not DNS.
+ * `googleCheck` asks the site whether hello@'s Google token works, and at
+ * 9 AM Pacific whether Gmail's sorting filters are there (`app/api/health/google`).
  * Its one route, juliangigola.com/m/*, is email tracking (`mailTrack`): the
  * open pixel and the click redirect of `lib/leads/mail/track.ts`.
  * ─────────────────────────────────────────────────────────────── */
@@ -32,8 +34,9 @@ scrubConsole();
 type Ctx = { waitUntil(p: Promise<unknown>): void };
 type Env = Pick<BookingEnv, "BOOKING_LOCK" | "CLIENT_EMAIL" | "BOOKING_SECRET"> & { WORKER_KEY?: string; SITE?: CloudflareEnv["ASSETS"] };
 
-/** Mails every reminder and heads-up due now, then marks it, so the next hour skips it. A failed send is marked too, so a
-    flaky binding never mails anyone twice. Returns how many went out. */
+/** Mails every reminder and heads-up due now, then marks it, so the next hour skips it. A failed send is marked missed and
+    tried once more the next hour; that retry is marked done before it sends, so nobody is ever mailed twice, and if it
+    fails too hello@ hears. Returns how many went out. */
 export async function remind(env: Env) {
   return (await mailDue(env, "due", "reminded", "reminder")) + (await mailDue(env, "dueHeads", "headed", "headsup"));
 }
@@ -42,14 +45,40 @@ async function mailDue(env: Env, due: "due" | "dueHeads", mark: "reminded" | "he
   const { records } = await lockOp(env, due, null);
   let out = 0;
   for (const r of records) {
+    const retry = !!(mark === "reminded" ? r.remindFailed : r.headsFailed);
+    if (retry) await lockOp(env, mark, r.id);
     const sent = await sendConfirm(env.CLIENT_EMAIL, { kind, ...confirmOf(r, await manageLinks(env.BOOKING_SECRET, r)) });
-    await lockOp(env, mark, r.id);
-    if (!sent) continue;
+    if (!sent) {
+      if (!retry) await lockOp(env, "missed", { id: r.id, kind: mark });
+      // Booking id, time and kind only: no client address (`lib/scrub.ts`).
+      else
+        await mailHello(env, `${kind === "reminder" ? "Reminder" : "Heads-up"} not sent: ${r.session}, ${pacific(r.start)}`, [
+          `The ${kind === "reminder" ? "day-before reminder" : "refund heads-up"} for the ${r.session} booking at ${pacific(r.start)} failed twice and will not be tried again.`,
+          `Booking ${r.id}: https://juliangigola.com/admin/leads`,
+        ]);
+      continue;
+    }
+    if (!retry) await lockOp(env, mark, r.id);
     out++;
     await logSent(env, r.email, sent, r.id, kind);
   }
   return out;
 }
+
+/** A start time as hello@ reads it, in Pacific time. */
+const pacific = (iso: string) =>
+  new Intl.DateTimeFormat("en-US", { timeZone: TZ, dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+
+/** Mails hello@ from book@, the Worker's alerts. Never throws. */
+const mailHello = async (env: Env, subject: string, lines: string[]) =>
+  env.CLIENT_EMAIL
+    ?.send({
+      to: "hello@juliangigola.com",
+      from: { name: "Julian Gigola website", email: "book@juliangigola.com" },
+      subject,
+      text: [...lines, "", "Checked by the booking Worker's hourly run. Logs: npx wrangler tail juliangigola"].join("\n"),
+    })
+    .catch(logged("health mail"));
 
 /** POSTs to the site's `path` with the Worker's key, a JSON `body` when given. Logs a failure under `label`, never throws. */
 async function askSite(env: Env, path: string, label: string, body?: unknown) {
@@ -102,14 +131,25 @@ export async function health(env: Env) {
     if (typeof res === "string") bad.push(`${path}: ${res.slice(0, 200)}`);
     else if (res.status >= 400) bad.push(`${path}: ${res.status}`);
   }
-  if (bad.length && env.CLIENT_EMAIL)
-    await env.CLIENT_EMAIL.send({
-      to: "hello@juliangigola.com",
-      from: { name: "Julian Gigola website", email: "book@juliangigola.com" },
-      subject: `Site check failed: ${bad.length} of ${HEALTH_PATHS.length} pages`,
-      text: [...bad, "", "Checked by the booking Worker's hourly run. Logs: npx wrangler tail juliangigola"].join("\n"),
-    }).catch(logged("health mail"));
+  if (bad.length) await mailHello(env, `Site check failed: ${bad.length} of ${HEALTH_PATHS.length} pages`, bad);
   return bad;
+}
+
+/** Asks the site whether hello@'s Google token still works, and at 9 AM Pacific whether the Gmail filters that sort the site's
+    mail are still there (`lib/google-health.ts`). Problems mail hello@ from book@, so at most hourly while they last. A site
+    that does not answer is `health`'s to report, so that is only logged. Never throws. */
+export async function googleCheck(env: Env, now = new Date()) {
+  if (!env.SITE || !env.WORKER_KEY) return [];
+  const res = await env.SITE.fetch("https://juliangigola.com/api/health/google", {
+    method: "POST",
+    headers: { authorization: `Bearer ${env.WORKER_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify({ filters: isNineAmPacific(now) }),
+  }).catch((e: unknown) => (console.error("google check", String(e)), null));
+  if (!res) return [];
+  if (!res.ok) return (console.error("google check", res.status), []);
+  const { problems = [] } = (await res.json().catch(() => ({}))) as { problems?: string[] };
+  if (problems.length) await mailHello(env, `Google check failed: ${problems.length} problem${problems.length > 1 ? "s" : ""}`, problems);
+  return problems;
 }
 
 const GIF = Uint8Array.from(atob("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"), (c) => c.charCodeAt(0));
@@ -123,14 +163,20 @@ function keepHit(env: Env, ctx: Ctx, track: string, req: Request, kind: TrackHit
   ctx.waitUntil(lockOp(env, "mailHit", { track, hit }).catch(logged("mail hit")));
 }
 
+type Build = { BUILD_SHA?: string; BUILD_VERSION?: string };
+
 /**
+ * /m/build answers the deployed commit and version.
  * /m/o/<id>.gif answers the 1x1 gif and /m/c/<id>?u= redirects to `u` when it
  * is on juliangigola.com (400 otherwise, so it is never an open redirect).
  * A hit is kept only when the id is one we signed; either way the reader gets
  * the image or the page. Everything else here is a 404.
  */
-export async function mailTrack(req: Request, env: Env, ctx: Ctx) {
+export async function mailTrack(req: Request, env: Env & Build, ctx: Ctx) {
   const url = new URL(req.url);
+  // The release stamps these at deploy (`scripts/release.sh`); live-check reads them.
+  if (url.pathname === "/m/build")
+    return Response.json({ sha: env.BUILD_SHA ?? null, version: env.BUILD_VERSION ?? null }, { headers: NO_STORE });
   let m = /^\/m\/o\/([^/]+)\.gif$/.exec(url.pathname);
   if (m) {
     const track = await verifyTrack(env.BOOKING_SECRET, m[1]);
@@ -156,7 +202,7 @@ const worker = {
   scheduled: (event: { cron: string }, env: Env, ctx: Ctx) =>
     ctx.waitUntil(
       event.cron === HOURLY
-        ? Promise.all([remind(env), daily(env), health(env)])
+        ? Promise.all([remind(env), daily(env), health(env), googleCheck(env)])
         : event.cron === WEEKLY
           ? weekly(env)
           : syncMail(env).then(() => Promise.all([copySheet(env), replyBackfill(env)])),

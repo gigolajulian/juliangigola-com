@@ -1,5 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { liveHours } from "@/lib/booking/engine";
+import { lockOp } from "@/lib/lock/client";
 import { EVENTS } from "@/lib/booking/rules";
 import { localIso, openStarts, type SlotsAnswer } from "@/lib/booking/slots";
 import { TZ, DAY_MS } from "@/lib/time-zone";
@@ -52,7 +53,15 @@ export async function GET(request: Request) {
 
   let starts: number[];
   try {
-    starts = await openStarts(env.GCAL_OAUTH, slug, from, to, { kv: env.INBOX, hours: await liveHours(env) });
+    // Times held for a client paying read as taken; without the lock, none (the deposit's own hold still refuses them).
+    const [hours, held] = await Promise.all([
+      liveHours(env),
+      lockOp(env, "holds", null).then(
+        (x) => x.held,
+        () => [],
+      ),
+    ]);
+    starts = await openStarts(env.GCAL_OAUTH, slug, from, to, { kv: env.INBOX, hours, held });
   } catch (e) {
     return upstreamError("slots", e, "Could not reach the calendar.");
   }
