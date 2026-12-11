@@ -69,6 +69,9 @@ export type BookingRecord = {
   deposit?: number;
   at: string;
   reminded?: string;
+  /** When a reminder or heads-up send failed (`markMissed`): the next hour tries once more. */
+  remindFailed?: string;
+  headsFailed?: string;
   cancelled?: string;
 };
 
@@ -339,6 +342,8 @@ export async function rescheduleOwn(
   const record: BookingRecord = { ...was, start: new Date(t).toISOString(), end, moves: (was.moves ?? 0) + 1 };
   delete record.reminded;
   delete record.headsUp;
+  delete record.remindFailed;
+  delete record.headsFailed;
   await saveBooking(store, record);
   return { ok: true, record, was };
 }
@@ -382,6 +387,12 @@ export async function markHeadsUp(store: Store, id: string, now = Date.now()) {
 export async function markReminded(store: Store, id: string, now = Date.now()) {
   const r = await findBooking(store, id);
   if (r) await saveBooking(store, { ...r, reminded: new Date(now).toISOString() });
+}
+
+/** Notes that booking `id`'s reminder (`kind` "reminded") or heads-up ("headed") failed to send, so it stays due for one more try. */
+export async function markMissed(store: Store, id: string, kind: "reminded" | "headed", now = Date.now()) {
+  const r = await findBooking(store, id);
+  if (r) await saveBooking(store, { ...r, [kind === "reminded" ? "remindFailed" : "headsFailed"]: new Date(now).toISOString() });
 }
 
 /* ── reaching the lock from a route ───────────────────────────── */
