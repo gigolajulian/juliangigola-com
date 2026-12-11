@@ -74,7 +74,7 @@ export function needsMe(l: LeadSummary) {
   if (isSetAside(l) || isFinishedStage(l.stage)) return false;
   if (due(l)) return true;
   if (isSnoozed(l)) return false;
-  return l.unread || isLate(l, now()) || !!l.flags?.length || !!paperDue(l, now()) || !!myMove(l, now()) || !!quietStep(l, now());
+  return l.unread || !!l.mail?.in || isLate(l, now()) || !!l.flags?.length || !!paperDue(l, now()) || !!myMove(l, now()) || !!quietStep(l, now());
 }
 
 /** What to do next, in a word or two, and whether it is late. */
@@ -86,7 +86,8 @@ export function nextStep(l: LeadSummary): string | null {
   const paper = paperDue(l, now());
   if (paper) return paper === "contract" ? "Sign contract" : "Sign release";
   if (needsRenewal(l)) return "Renew licence";
-  if (l.stage === "Inquiry") return "Reply";
+  // They wrote last: answering beats the stage's own step.
+  if (l.stage === "Inquiry" || l.mail?.in) return "Reply";
   if (l.stage === "Quoted") return quoteNudge(l, now());
   return myMove(l, now()) ?? quietStep(l, now());
 }

@@ -11,6 +11,7 @@ import { Conversation, LeadStrip, threadOf } from "@/components/leads/conversati
 import { Next } from "@/components/leads/row";
 import { ago, dateTimeLabel, deskCall, nextStep, now } from "@/lib/leads/lead-desk";
 import { leadView } from "@/lib/leads/lead-view";
+import { formDateLabel, formFacts } from "@/lib/leads/form-facts";
 import { usd } from "@/lib/leads/invoice";
 import { adminCall } from "@/lib/admin/admin-call";
 import { proofApi, proofStatus, type ProofRow } from "@/lib/proofs/proof-desk";
@@ -56,6 +57,8 @@ function useFull(id: string | undefined) {
 function Facts({ sel, full }: { sel: LeadSummary; full: Full }) {
   const { lead } = full;
   const v = leadView(lead, sel, [], now());
+  const form = formFacts(full.message);
+  const phone = v.phone ?? form.phone;
   const mine = (full.proofs ?? []).filter((p) => p.email && p.email.toLowerCase() === lead.email.toLowerCase());
   const open = (lead.tasks ?? []).filter((t) => !t.doneAt);
   const group = (title: string, items: [string, React.ReactNode][]) => (
@@ -73,8 +76,8 @@ function Facts({ sel, full }: { sel: LeadSummary; full: Full }) {
   return (
     <VStack gap={4}>
       {group("BOOKING", [
-        ["Shoot", lead.kind ? shootTag(lead.kind) ?? lead.kind : "Not set"],
-        ["Date", lead.when ? dateTimeLabel(lead.when) : "Not booked"],
+        ["Shoot", shootTag(lead.kind === "session" && form.shoot ? form.shoot : lead.kind) ?? "Not set"],
+        ["Date", lead.when ? dateTimeLabel(lead.when) : form.date ? `${formDateLabel(form.date)}, from their message` : "Not booked"],
       ])}
       {group("MONEY", [
         ["Quote", lead.quote !== undefined ? usd(lead.quote) : "None yet"],
@@ -87,7 +90,7 @@ function Facts({ sel, full }: { sel: LeadSummary; full: Full }) {
       ])}
       {group("CONTACT", [
         ["Email", lead.email],
-        ...(v.phone ? ([["Phone", v.phone]] as [string, React.ReactNode][]) : []),
+        ...(phone ? ([["Phone", v.phone ? phone : `${phone}, from their message`]] as [string, React.ReactNode][]) : []),
         ...(v.ig ? ([["Instagram", v.ig]] as [string, React.ReactNode][]) : []),
       ])}
       <VStack gap={1}>

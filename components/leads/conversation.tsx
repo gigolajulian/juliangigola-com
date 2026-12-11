@@ -12,7 +12,8 @@ import { Card } from "@astryxdesign/core/Card";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Text } from "@astryxdesign/core/Text";
 import { ago, dateTimeLabel } from "@/lib/leads/lead-desk";
-import { STAGES, type Lead, type LeadEvent, type LeadSummary, type Stage } from "@/lib/leads/leads";
+import { formFacts } from "@/lib/leads/form-facts";
+import { lastMail, STAGES, type Lead, type LeadEvent, type LeadSummary, type Stage } from "@/lib/leads/leads";
 import type { Enquiry } from "@/lib/leads/enquiry";
 import type { Said } from "@/lib/leads/reply/thread";
 
@@ -25,8 +26,11 @@ export function threadOf(name: string, events: LeadEvent[], said: Said[] = [], m
   const words = new Map(said.map((x) => [x.id, x]));
   const first = name.split(" ")[0] || name;
   const lines: Line[] = [];
-  if (message?.message.trim())
-    lines.push({ at: message.at, side: "them", head: `${first} · the form${message.type ? `, ${message.type}` : ""}`, text: message.message.trim() });
+  if (message?.message.trim()) {
+    // A service page's form says "session" and names the shoot in its detail.
+    const shoot = formFacts(message).shoot ?? message.type;
+    lines.push({ at: message.at, side: "them", head: `${first} · the form${shoot ? `, ${shoot}` : ""}`, text: message.message.trim() });
+  }
   for (const e of events) {
     if (e.kind === "wrote" || e.kind === "replied") {
       const body = e.ref ? words.get(e.ref) : undefined;
@@ -45,10 +49,8 @@ export function threadOf(name: string, events: LeadEvent[], said: Said[] = [], m
 
 /** Whose move it is, from the last mail either way: "Your move · 2 h" or "Waiting on them · 3 d". */
 export function turnOf(events: LeadEvent[]): { mine: boolean; text: string } | null {
-  const last = [...events].reverse().find((e) => e.kind === "wrote" || e.kind === "replied" || e.kind === "inquiry");
-  if (!last) return null;
-  const mine = last.kind !== "replied";
-  return { mine, text: `${mine ? "Your move" : "Waiting on them"} · ${ago(last.at)}` };
+  const last = lastMail(events);
+  return last ? { mine: last.in, text: `${last.in ? "Your move" : "Waiting on them"} · ${ago(last.at)}` } : null;
 }
 
 /** Whose turn, the stage as N of 9, and the source (off where the page already names it). */

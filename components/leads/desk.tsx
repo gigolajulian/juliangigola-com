@@ -467,9 +467,10 @@ export function LeadsDesk() {
                             <VStack gap={1}>
                               <About>{joinParts([l.kind ? shootTag(l.kind) : null, l.stage, l.when ? date(l.when) : null])}</About>
                               {/* Their last words stay beside the list on wider screens; a phone row is three lines. */}
-                              {size !== "phone" && l.snippet ? (
+                              {/* The last line between them: his subject when he wrote last, else their words. */}
+                              {size !== "phone" && (l.snippet || l.mail?.note) ? (
                                 <Text type="body" color="secondary" maxLines={1}>
-                                  {l.snippet}
+                                  {l.mail && !l.mail.in && l.mail.note ? `You: ${l.mail.note}` : l.snippet}
                                 </Text>
                               ) : null}
                               <Next l={l} waiting={g === "waiting"} />

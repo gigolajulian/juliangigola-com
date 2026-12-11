@@ -75,6 +75,7 @@ import { PlanSection, TaskSection } from "@/components/leads/plan";
 import { ResizablePanel } from "@/components/leads/resizable-panel";
 import { Conversation, LeadStrip, threadOf } from "@/components/leads/conversation";
 import type { Said } from "@/lib/leads/reply/thread";
+import { formDateLabel, formFacts } from "@/lib/leads/form-facts";
 
 /** A menu row that opens in a new tab. */
 const NEW_TAB = { target: "_blank", rel: "noreferrer" } as const;
@@ -644,7 +645,10 @@ export function LeadDesk({
     if (ask.do === "task") setAddingTask(true);
     else setEditing("invoice");
   }
-  const { l, mailOk, ig, phone, late, step, paidAt, invoiced, owed } = view;
+  const { l, mailOk, ig, late, step, paidAt, invoiced, owed } = view;
+  // What their form says that his fields miss: shown as theirs, never written over what he typed.
+  const form = formFacts(message);
+  const phone = view.phone ?? form.phone;
   // The client's galleries: sent to the lead's address or to any of its people.
   const theirs = new Set([l.email, ...(lead?.people ?? []).map((p) => p.email)].map(canonicalEmail));
   const galleries = proofs.filter((p) => theirs.has(canonicalEmail(p.email!)));
@@ -1100,9 +1104,19 @@ export function LeadDesk({
                     )}
                   </Head>
                   <MetadataList>
-                    <MetadataListItem label="Shoot">{kindOf(l.kind) ?? <Text color="secondary">Not set</Text>}</MetadataListItem>
+                    <MetadataListItem label="Shoot">
+                      {kindOf(l.kind === "session" && form.shoot ? form.shoot : l.kind) ?? <Text color="secondary">Not set</Text>}
+                    </MetadataListItem>
                     <MetadataListItem label="Date">
-                      {l.when ? dateTimeLabel(l.when) : <Text color="secondary">Not booked</Text>}
+                      {l.when ? (
+                        dateTimeLabel(l.when)
+                      ) : form.date ? (
+                        <Text>
+                          {formDateLabel(form.date)} <Text color="secondary">from their message, not booked</Text>
+                        </Text>
+                      ) : (
+                        <Text color="secondary">Not booked</Text>
+                      )}
                     </MetadataListItem>
                     <MetadataListItem label="Delivery">
                       {editing === "deliver" ? null : (
@@ -1246,6 +1260,7 @@ export function LeadDesk({
                             <a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>
                               <Text color="accent">{phone}</Text>
                             </a>
+                            {view.phone ? null : <Text color="secondary"> from their message</Text>}
                           </MetadataListItem>
                         ) : null}
                         {ig ? (
