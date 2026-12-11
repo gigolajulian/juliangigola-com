@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /* Does a release change the booking Worker (`worker/`, `juliangigola-booking`)?
  *
  * The Worker bundles shared code from lib/, so "changed" is: any file under
