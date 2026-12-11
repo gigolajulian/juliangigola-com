@@ -170,9 +170,9 @@ describe("quoteNudge", () => {
     expect(quoteNudge(quoted(3.1, 7.1), d(13.9))).toBe(null);
     expect(quoteNudge(quoted(3.1, 7.1), d(14.1))).toBe("Last nudge");
   });
-  it("asks about lost a week after the last nudge, never sooner", () => {
+  it("asks him to hit them up himself a week after the last nudge, never sooner, and never marks it lost", () => {
     expect(quoteNudge(quoted(3.1, 7.1, 14.1), d(21))).toBe(null);
-    expect(quoteNudge(quoted(3.1, 7.1, 14.1), d(21.2))).toBe("Mark as lost?");
+    expect(quoteNudge(quoted(3.1, 7.1, 14.1), d(21.2))).toBe("Hit them up");
   });
   it("starts over when they write, waits after a late nudge, and rests while snoozed", () => {
     const wrote = { ...quoted(3.1), events: [...quoted(3.1).events, { at: iso(5), kind: "wrote" as const }] };
@@ -435,7 +435,7 @@ describe("paperDue", () => {
 
 describe("step lines", () => {
   it("all fit a reminder's length, so a row never cuts one", () => {
-    const steps = [...NUDGES, "Mark as lost?", ...(["Shot", "Invoiced", "Call booked"] as const).map((stage) => myMove({ stage }, 0))];
+    const steps = [...NUDGES, "Hit them up", ...(["Shot", "Invoiced", "Call booked"] as const).map((stage) => myMove({ stage }, 0))];
     for (const s of steps) expect(s!.length).toBeLessThanOrEqual(REMIND_MAX);
   });
 });

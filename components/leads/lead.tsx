@@ -583,8 +583,8 @@ function LeadNextCard({ view, reply, lead }: { view: LeadView; reply: React.Reac
                 <Badge label={`${ago(l.stageAt)} waiting`} variant="warning" />
                 <Text type="body" size="sm" color="secondary">
                   {l.stage === "Quoted"
-                    ? nudgeStep === "Mark as lost?"
-                      ? "Three nudges, no answer. Mark it lost?"
+                    ? nudgeStep === "Hit them up"
+                      ? "Three nudges, no answer. Reach them yourself: text, call or DM."
                       : "The quote has had no answer."
                     : "It has had no reply yet."}
                 </Text>

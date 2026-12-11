@@ -18,7 +18,7 @@ describe("cadenceOf", () => {
       ["Nudge 1", at(3), "due"],
       ["Nudge 2", at(7), "later"],
       ["Last nudge", at(14), "later"],
-      ["Mark as lost?", at(21), "later"],
+      ["Hit them up", at(21), "later"],
     ]);
   });
 

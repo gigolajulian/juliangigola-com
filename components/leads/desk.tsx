@@ -569,7 +569,17 @@ export function LeadsDesk() {
     calendar: <CalendarDesk leads={live.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
     new: <NewLeadDesk leads={live} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
     // Today waits for the first list; until then the screen is home.
-    today: leads || wait ? <TodayDesk leads={live} size={size} open={openLead} show={() => show("leads")} loading={wait} /> : undefined,
+    today:
+      leads || wait ? (
+        <TodayDesk
+          leads={live}
+          size={size}
+          open={openLead}
+          snoozeWeek={(l) => act(l, { snoozeUntil: new Date(Date.now() + 7 * DAY_MS).toISOString() })}
+          show={() => show("leads")}
+          loading={wait}
+        />
+      ) : undefined,
   };
   // Leads carries its own Open / Put aside switch under the title; the other groups keep the tab row.
   const framed = (v: View) => {
