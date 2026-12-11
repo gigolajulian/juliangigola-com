@@ -11,7 +11,6 @@ import {
   handPayments,
   isPaper,
   isStage,
-  MAX_NUDGES,
   PAY_METHODS,
   REMIND_MAX,
   type Lead,
@@ -93,22 +92,8 @@ export function cleanPatch(given: Record<string, unknown>):
       quoted?: Exclude<ReturnType<typeof cleanQuote>, { error: string }>;
     }
   | Refused {
-  const {
-    stage,
-    snoozeUntil,
-    remind,
-    quote,
-    invoice,
-    licence,
-    contract,
-    release,
-    deliver,
-    payment,
-    deposit,
-    quoteDoc,
-    quoteToInvoice,
-    nudges,
-  } = given as LeadPatch; // the types are only claimed here: every line below checks one
+  const { stage, snoozeUntil, remind, quote, invoice, licence, contract, release, deliver, payment, deposit, quoteDoc, quoteToInvoice } =
+    given as LeadPatch; // the types are only claimed here: every line below checks one
   const pay = payment === undefined ? undefined : cleanPayment(payment);
   if (pay && "error" in pay) return refuse(pay.error, 400);
   if ((contract !== undefined && !isPaper(contract)) || (release !== undefined && !isPaper(release))) return refuse("Unknown status.", 400);
@@ -139,11 +124,6 @@ export function cleanPatch(given: Record<string, unknown>):
     return refuse("Bad delivery.", 400);
   if (snoozeUntil !== undefined && (typeof snoozeUntil !== "string" || (snoozeUntil !== "" && isNaN(Date.parse(snoozeUntil)))))
     return refuse("Bad time.", 400);
-  if (
-    nudges !== undefined &&
-    !(Array.isArray(nudges) && nudges.length <= MAX_NUDGES && nudges.every((d) => typeof d === "string" && !isNaN(Date.parse(d))))
-  )
-    return refuse("Bad nudge day.", 400);
   return {
     pay,
     bill,
@@ -180,7 +160,6 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     plan,
     tasks,
     quoteToInvoice,
-    nudges,
   } = given as LeadPatch & { id: string };
   const clean = cleanPatch(given);
   if ("error" in clean) return clean;
@@ -242,10 +221,6 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
       const p = cleanPlan(plan, lead.people);
       if (p && "error" in p) return refuse(p.error, 400);
       lead = { ...lead, plan: p ?? undefined };
-    }
-    if (nudges !== undefined) {
-      const n = [...new Set(nudges.map((d) => new Date(d).toISOString()))].sort();
-      lead = { ...lead, nudges: n.length ? n : undefined };
     }
     if (tasks !== undefined) {
       const t = cleanTasks(tasks, lead.tasks, lead.people);

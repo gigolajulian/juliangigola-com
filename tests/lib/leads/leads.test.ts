@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  NUDGES,
   REMIND_MAX,
   shootTag,
   backfillLead,
@@ -161,34 +162,30 @@ describe("quoteNudge", () => {
     stageAt: at(0),
     events: [{ at: iso(0.01), kind: "replied" as const }, ...sent.map((n) => ({ at: iso(n), kind: "replied" as const }))],
   });
-  it("schedules no nudge by default", () => {
-    expect(quoteNudge(quoted(), d(30))).toBe(null);
-    expect(isLate(quoted(), d(30))).toBe(false);
+  it("nudges at 3, 7 and 14 days, counting his mails after the quote", () => {
+    expect(quoteNudge(quoted(), d(2.9))).toBe(null);
+    expect(quoteNudge(quoted(), d(3.1))).toBe("Nudge 1");
+    expect(quoteNudge(quoted(3.1), d(6.9))).toBe(null);
+    expect(quoteNudge(quoted(3.1), d(7.1))).toBe("Nudge 2");
+    expect(quoteNudge(quoted(3.1, 7.1), d(13.9))).toBe(null);
+    expect(quoteNudge(quoted(3.1, 7.1), d(14.1))).toBe("Last nudge");
   });
-  it("nudges on the days he added, each sent by his next mail on or after its day", () => {
-    const days = [iso(3), iso(7)];
-    expect(quoteNudge({ ...quoted(), nudges: days }, d(2.9))).toBe(null);
-    expect(quoteNudge({ ...quoted(), nudges: days }, d(3.1))).toBe("Nudge 1");
-    expect(quoteNudge({ ...quoted(3.2), nudges: days }, d(6.9))).toBe(null);
-    expect(quoteNudge({ ...quoted(3.2), nudges: days }, d(7.1))).toBe("Nudge 2");
-    // A mail before a nudge's day does not send it.
-    expect(quoteNudge({ ...quoted(2), nudges: [iso(3)] }, d(3.1))).toBe("Nudge 1");
+  it("asks him to hit them up himself a week after the last nudge, never sooner, and never marks it lost", () => {
+    expect(quoteNudge(quoted(3.1, 7.1, 14.1), d(21))).toBe(null);
+    expect(quoteNudge(quoted(3.1, 7.1, 14.1), d(21.2))).toBe("Hit them up");
   });
-  it("asks him to hit them up a week after his last nudge, never sooner, and never marks it lost", () => {
-    expect(quoteNudge({ ...quoted(3.2), nudges: [iso(3)] }, d(10.1))).toBe(null);
-    expect(quoteNudge({ ...quoted(3.2), nudges: [iso(3)] }, d(10.3))).toBe("Hit them up");
-  });
-  it("starts over when they write, and rests while snoozed", () => {
-    const wrote = { ...quoted(), nudges: [iso(3), iso(8)], events: [...quoted().events, { at: iso(5), kind: "wrote" as const }] };
+  it("starts over when they write, waits after a late nudge, and rests while snoozed", () => {
+    const wrote = { ...quoted(3.1), events: [...quoted(3.1).events, { at: iso(5), kind: "wrote" as const }] };
     expect(quoteNudge(wrote, d(7.5))).toBe(null);
     expect(quoteNudge(wrote, d(8.1))).toBe("Nudge 1");
-    expect(quoteNudge({ ...quoted(), nudges: [iso(3)], snoozeUntil: iso(10) }, d(5))).toBe(null);
-    expect(isLate({ ...quoted(), nudges: [iso(3)] }, d(3.1))).toBe(true);
+    expect(quoteNudge(quoted(6), d(7.5))).toBe(null);
+    expect(quoteNudge(quoted(6), d(9.1))).toBe("Nudge 2");
+    expect(quoteNudge({ ...quoted(), snoozeUntil: iso(10) }, d(5))).toBe(null);
+    expect(isLate(quoted(), d(3.1))).toBe(true);
   });
   it("reads the same off a list summary", () => {
-    const quiet = { from: at(0), sent: [iso(3.2)] };
-    expect(quoteNudge({ stage: "Quoted", stageAt: at(0), quiet, nudges: [iso(3), iso(7)] }, d(7.1))).toBe("Nudge 2");
-    expect(quoteNudge({ stage: "Quoted", stageAt: at(0) }, d(3.1))).toBe(null);
+    expect(quoteNudge({ stage: "Quoted", stageAt: at(0), quiet: { from: at(0), n: 1, last: iso(3.1) } }, d(7.1))).toBe("Nudge 2");
+    expect(quoteNudge({ stage: "Quoted", stageAt: at(0) }, d(3.1))).toBe("Nudge 1");
   });
 });
 
@@ -438,7 +435,7 @@ describe("paperDue", () => {
 
 describe("step lines", () => {
   it("all fit a reminder's length, so a row never cuts one", () => {
-    const steps = ["Nudge 10", "Hit them up", ...(["Shot", "Invoiced", "Call booked"] as const).map((stage) => myMove({ stage }, 0))];
+    const steps = [...NUDGES, "Hit them up", ...(["Shot", "Invoiced", "Call booked"] as const).map((stage) => myMove({ stage }, 0))];
     for (const s of steps) expect(s!.length).toBeLessThanOrEqual(REMIND_MAX);
   });
 });

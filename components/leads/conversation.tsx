@@ -10,14 +10,10 @@ import * as React from "react";
 import { HStack, VStack } from "@astryxdesign/core/Layout";
 import { Card } from "@astryxdesign/core/Card";
 import { Badge } from "@astryxdesign/core/Badge";
-import { Button } from "@astryxdesign/core/Button";
-import { DateInput } from "@astryxdesign/core/DateInput";
-import { Token } from "@astryxdesign/core/Token";
 import { Text } from "@astryxdesign/core/Text";
 import { ago, dateTimeLabel, now } from "@/lib/leads/lead-desk";
 import { formFacts } from "@/lib/leads/form-facts";
-import { DAY_MS } from "@/lib/time-zone";
-import { cadenceOf, lastMail, MAX_NUDGES, STAGES, type Lead, type LeadEvent, type LeadSummary, type Stage } from "@/lib/leads/leads";
+import { cadenceOf, lastMail, STAGES, type Lead, type LeadEvent, type LeadSummary, type Stage } from "@/lib/leads/leads";
 import type { Enquiry } from "@/lib/leads/enquiry";
 import type { Said } from "@/lib/leads/reply/thread";
 
@@ -40,13 +36,7 @@ export function threadOf(name: string, events: LeadEvent[], said: Said[] = [], m
       const body = e.ref ? words.get(e.ref) : undefined;
       if (e.ref) words.delete(e.ref);
       const side = e.kind === "wrote" ? "them" : "me";
-      lines.push({
-        at: e.at,
-        side,
-        head: side === "them" ? first : "You",
-        text: body?.text.trim() || e.note || "(no subject)",
-        subjectOnly: !body,
-      });
+      lines.push({ at: e.at, side, head: side === "them" ? first : "You", text: body?.text.trim() || e.note || "(no subject)", subjectOnly: !body });
     } else if (e.kind === "mail" && e.mail?.to === "client") {
       lines.push({ at: e.at, side: "me", head: "The site", text: e.note ?? "An email", subjectOnly: true });
     }
@@ -98,58 +88,24 @@ export function Conversation({ lines }: { lines: Line[] }) {
 }
 
 /** A quote's follow-up cadence as one line of marks: sent ones plain, the one due now in the accent,
-    the rest grey with their day. None by default: he adds each nudge on a day he picks (`onNudges`, the lead page),
-    and takes one off before it is sent. Drafts only: each nudge opens as a draft he sends. */
-export function Cadence({
-  l,
-  onNudges,
-}: {
-  l: Pick<Lead, "stage" | "stageAt" | "events" | "nudges">;
-  onNudges?: (days: string[]) => void;
-}) {
+    the rest grey with their day. Drafts only: each nudge opens as a draft he sends. */
+export function Cadence({ l }: { l: Pick<Lead, "stage" | "stageAt" | "events"> }) {
   const marks = cadenceOf(l, now());
   if (!marks) return null;
-  const day = (iso: string) =>
-    new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" });
-  const days = l.nudges ?? [];
-  const add = (iso: string) => onNudges?.([...days, iso]);
+  const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" });
   return (
     <VStack gap={1}>
-      <HStack gap={1} wrap="wrap" vAlign="center">
-        {marks.map((m) => {
-          const label = `${m.label} · ${m.state === "due" ? "now" : day(m.at)}`;
-          return m.day && onNudges ? (
-            <Token key={m.label} label={label} size="sm" onRemove={() => onNudges(days.filter((d) => d !== m.day))} />
-          ) : (
-            <Badge key={m.label} label={label} variant={m.state === "due" ? "info" : "neutral"} />
-          );
-        })}
-      </HStack>
-      {onNudges && days.length < MAX_NUDGES ? (
-        <HStack gap={1} wrap="wrap" vAlign="center">
-          <Text type="supporting" size="xsm" color="secondary">
-            Add nudge
-          </Text>
-          {[3, 7].map((n) => (
-            <Button
-              key={n}
-              label={`+${n} days`}
-              size="sm"
-              variant="ghost"
-              onClick={() => add(new Date(now() + n * DAY_MS).toISOString())}
-            />
-          ))}
-          <DateInput
-            label="Add nudge on"
-            isLabelHidden
-            size="sm"
-            min={new Date(now() + DAY_MS).toISOString().slice(0, 10) as never}
-            onChange={(v) => v && add(new Date(`${v}T09:00:00`).toISOString())}
+      <HStack gap={1} wrap="wrap">
+        {marks.map((m) => (
+          <Badge
+            key={m.label}
+            label={`${m.label} · ${m.state === "due" ? "now" : day(m.at)}`}
+            variant={m.state === "due" ? "info" : "neutral"}
           />
-        </HStack>
-      ) : null}
+        ))}
+      </HStack>
       <Text type="supporting" size="xsm" color="secondary">
-        {days.length ? "Starts again each time they write. Drafts only, you send." : "No nudges unless you add one. Drafts only, you send."}
+        Starts again each time they write. Drafts only, you send.
       </Text>
     </VStack>
   );

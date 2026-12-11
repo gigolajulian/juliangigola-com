@@ -45,9 +45,6 @@ describe("patchLead: refusals", () => {
     [{ invoice: { date: "2026-11-06", lines: [] } }, 400, "One to"],
     [{ invoicePaid: { no: "0999", paid: true } }, 404, "No such invoice."],
     [{ mergeFrom: "nobody" }, 404, "Gone."],
-    [{ nudges: ["someday"] }, 400, "Bad nudge day."],
-    [{ nudges: "2026-11-05" }, 400, "Bad nudge day."],
-    [{ nudges: Array.from({ length: 11 }, (_, i) => `2026-11-${10 + i}T17:00:00Z`) }, 400, "Bad nudge day."],
   ])("%j answers %i and writes nothing", async (body, status, error) => {
     const r = await patch(body);
     expect(r.status).toBe(status);
@@ -239,16 +236,6 @@ describe("a hand payment's time", () => {
     }
   });
 });
-describe("patchLead: nudges", () => {
-  it("keeps the days he added, sorted and once each, and an empty list clears them", async () => {
-    const r = await patch({ nudges: ["2026-11-09T17:00:00Z", "2026-11-05T17:00:00.000Z", "2026-11-09T17:00:00.000Z"] });
-    expect(r.body.lead?.nudges).toEqual(["2026-11-05T17:00:00.000Z", "2026-11-09T17:00:00.000Z"]);
-    expect((await stored()).nudges).toEqual(["2026-11-05T17:00:00.000Z", "2026-11-09T17:00:00.000Z"]);
-    await patch({ nudges: [] });
-    expect((await stored()).nudges).toBeUndefined();
-  });
-});
-
 describe("cleanPatch", () => {
   it("refuses fields that only claim their type", () => {
     expect(cleanPatch({ snoozeUntil: 123 })).toEqual({ error: "Bad time.", status: 400 });

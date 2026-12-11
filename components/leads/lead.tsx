@@ -574,17 +574,7 @@ function LeadTimeline({
 }
 
 /** What to do now, first on the page, with how long it has waited. `reply` sits beside it (none on a phone, where it is the bottom bar). */
-function LeadNextCard({
-  view,
-  reply,
-  lead,
-  onNudges,
-}: {
-  view: LeadView;
-  reply: React.ReactNode;
-  lead: Lead | null;
-  onNudges: (days: string[]) => void;
-}) {
+function LeadNextCard({ view, reply, lead }: { view: LeadView; reply: React.ReactNode; lead: Lead | null }) {
   const { l, step, late, nudgeStep } = view;
   return (
     <Card padding={3}>
@@ -601,13 +591,13 @@ function LeadNextCard({
                 <Text type="body" size="sm" color="secondary">
                   {l.stage === "Quoted"
                     ? nudgeStep === "Hit them up"
-                      ? "Your nudges had no answer. Reach them yourself: text, call or DM."
+                      ? "Three nudges, no answer. Reach them yourself: text, call or DM."
                       : "The quote has had no answer."
                     : "It has had no reply yet."}
                 </Text>
               </HStack>
             ) : null}
-            {lead ? <Cadence l={lead} onNudges={onNudges} /> : null}
+            {lead ? <Cadence l={lead} /> : null}
           </VStack>
         </StackItem>
         {reply}
@@ -645,13 +635,7 @@ export function LeadDesk({
   const [asked, setAsked] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
   const [writing, setWriting] = React.useState<{ subject: string; text: string; n: number } | null>(null);
-  const { lead, message, said, msgKey, proofs, log, missed, patch } = useLeadDetail({
-    summary,
-    initial,
-    onChange,
-    reload,
-    onLoadError: setNote,
-  });
+  const { lead, message, said, msgKey, proofs, log, missed, patch } = useLeadDetail({ summary, initial, onChange, reload, onLoadError: setNote });
   const view = leadView(lead, summary, templates, now());
   const actions = useLeadActions({
     view,
@@ -736,10 +720,7 @@ export function LeadDesk({
   const [contactOpen, setContactOpen] = React.useState(false);
   // What to do now, first on the page. On a phone its buttons sit in the bar at the bottom.
   // A quote keeps the card, so its cadence shows between nudges too.
-  const nextCard =
-    step || late || l.stage === "Quoted" ? (
-      <LeadNextCard view={view} reply={phoneSize ? null : reply} lead={lead} onNudges={(n) => run(patch({ nudges: n }), "Nudges saved.")} />
-    ) : null;
+  const nextCard = step || late || l.stage === "Quoted" ? <LeadNextCard view={view} reply={phoneSize ? null : reply} lead={lead} /> : null;
 
   return (
     <>
@@ -773,11 +754,7 @@ export function LeadDesk({
                 <StackItem size="fill">
                   <VStack gap={1}>
                     <Text type="body" size="sm" color="secondary">
-                      {[
-                        shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind),
-                        l.when ? dayLabel(l.when) : null,
-                        lead?.source ? `Came from ${lead.source}` : null,
-                      ]
+                      {[shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind), l.when ? dayLabel(l.when) : null, lead?.source ? `Came from ${lead.source}` : null]
                         .filter(Boolean)
                         .join(" · ") || "Lead"}
                     </Text>

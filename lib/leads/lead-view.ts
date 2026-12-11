@@ -6,7 +6,7 @@
 import { callSheet, fillTemplate, mailable, TEMPLATES, type Template } from "@/lib/leads/lead-crm";
 import { balance, depositOfLead, isSettled, subtotal } from "@/lib/leads/invoice";
 import { dateTimeLabel, needsRenewal, nextStep } from "@/lib/leads/lead-desk";
-import { handPayments, isLate, quoteNudge, type Lead, type LeadEvent, type LeadSummary } from "@/lib/leads/leads";
+import { handPayments, isLate, NUDGES, quoteNudge, type Lead, type LeadEvent, type LeadSummary } from "@/lib/leads/leads";
 
 /** A mail to write: to, subject, body. */
 export type MailParts = [to: string, subject: string, body: string];
@@ -48,9 +48,7 @@ export function leadView(lead: Lead | null, summary: LeadSummary, templates: Tem
   const late = isLate(l, now);
   const step = nextStep(l);
   const nudgeStep = quoteNudge(l, now);
-  // Nudge 1 and 2 have their own words; a third or later one takes the last nudge's.
-  const nudgeNo = nudgeStep?.startsWith("Nudge ") ? Number(nudgeStep.slice(6)) : 0;
-  const nudge = nudgeNo ? templates.find((t) => t.id === `nudge${Math.min(nudgeNo, 3)}`) : undefined;
+  const nudge = templates.find((t) => t.id === `nudge${NUDGES.indexOf(nudgeStep as (typeof NUDGES)[number]) + 1}`);
   const renewTemplate = templates.find((x) => x.id === "renew") ?? TEMPLATES.find((x) => x.id === "renew")!;
   const sheet = full?.plan && l.when && l.stage === "Confirmed" ? callSheet(full) : null;
   const primary = !mailOk
@@ -63,7 +61,7 @@ export function leadView(lead: Lead | null, summary: LeadSummary, templates: Tem
         }
       : nudge && late
         ? {
-            label: `Send ${nudgeStep}`,
+            label: `Send ${nudge.name}`,
             win: "Land the booking",
             mail: [l.email, fillTemplate(nudge.subject, l), fillTemplate(nudge.body, l)] as MailParts,
           }
