@@ -41,8 +41,8 @@ export function Age({ l }: { l: LeadSummary }) {
       {isLate(l, now()) ? (
         <Badge label={`${ago(l.lastAt)} late`} variant="warning" />
       ) : (
-        <Text type="code" size="xsm" color="secondary" hasTabularNumbers>
-          {ago(l.lastAt)}
+        <Text type="code" size="xsm" color={l.mail?.in ? "accent" : "secondary"} hasTabularNumbers>
+          {l.mail ? `${l.mail.in ? "they wrote" : "you wrote"} · ${ago(l.mail.at)}` : ago(l.lastAt)}
         </Text>
       )}
     </LeadMark>

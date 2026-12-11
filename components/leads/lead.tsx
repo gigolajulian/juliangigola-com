@@ -73,6 +73,9 @@ import { MailLine, refreshMail } from "@/components/leads/mail-state";
 import { Galleries } from "@/components/leads/galleries";
 import { PlanSection, TaskSection } from "@/components/leads/plan";
 import { ResizablePanel } from "@/components/leads/resizable-panel";
+import { Conversation, LeadStrip, threadOf } from "@/components/leads/conversation";
+import type { Said } from "@/lib/leads/reply/thread";
+import { formDateLabel, formFacts } from "@/lib/leads/form-facts";
 
 /** A menu row that opens in a new tab. */
 const NEW_TAB = { target: "_blank", rel: "noreferrer" } as const;
@@ -149,11 +152,13 @@ const mail = (to: string, subject: string, body: string) => (isIosDevice() ? mai
 /** `YYYY-MM-DDTHH:MM` in his clock, for the reminder fields. */
 const localParts = (iso: string) => new Date(Date.parse(iso) - new Date().getTimezoneOffset() * 60e3).toISOString().slice(0, 16).split("T");
 
-/** The whole log and the lead's own last 50, as one list: the log only starts at the day it shipped. */
+/** The whole log and the lead's own last 50, as one list: the log only starts at the day it shipped.
+    The site's alert to hello@ about them is left out: it is noise beside their own mail. */
 const history = (log: Lead["events"] | null, own: Lead["events"]) => {
   const seen = new Set<string>();
   return [...(log ?? []), ...own]
     .filter((e) => {
+      if (e.kind === "mail" && e.mail?.to === "hello@") return false;
       const k = `${e.at}|${e.kind}|${e.ref ?? ""}|${e.note ?? ""}`;
       return !seen.has(k) && !!seen.add(k);
     })
@@ -178,6 +183,8 @@ function useLeadDetail({
   // A lead added a moment ago comes in whole: KV may not serve its key yet.
   const [lead, setLead] = React.useState<Lead | null>(initial ?? null);
   const [message, setMessage] = React.useState<Enquiry | null>(null);
+  // The reply desk's words for this lead's mail, when the desk is on (`lib/leads/reply/thread.ts`).
+  const [said, setSaid] = React.useState<Said[] | undefined>(undefined);
   const [msgKey, setMsgKey] = React.useState<string | null>(null);
   const [proofs, setProofs] = React.useState<ProofRow[]>([]);
   const id = summary.id!;
@@ -234,10 +241,11 @@ function useLeadDetail({
 
   React.useEffect(() => {
     let live = true;
-    deskCall<{ lead: Lead }>({ path: `?id=${encodeURIComponent(summary.id ?? "")}` })
-      .then(({ lead: l }) => {
+    deskCall<{ lead: Lead; said?: Said[] }>({ path: `?id=${encodeURIComponent(summary.id ?? "")}` })
+      .then(({ lead: l, said: words }) => {
         if (!live) return;
         setLead(l);
+        setSaid(words);
         // Their latest words, from the raw row the form stored.
         const ref = [...l.events].reverse().find((e) => e.kind === "inquiry" && e.ref)?.ref;
         if (ref)
@@ -255,7 +263,7 @@ function useLeadDetail({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  return { lead, message, msgKey, proofs, log, missed, patch };
+  return { lead, message, said, msgKey, proofs, log, missed, patch };
 }
 
 type Editing =
@@ -619,7 +627,7 @@ export function LeadDesk({
   const [asked, setAsked] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
   const [writing, setWriting] = React.useState<{ subject: string; text: string; n: number } | null>(null);
-  const { lead, message, msgKey, proofs, log, missed, patch } = useLeadDetail({ summary, initial, onChange, reload, onLoadError: setNote });
+  const { lead, message, said, msgKey, proofs, log, missed, patch } = useLeadDetail({ summary, initial, onChange, reload, onLoadError: setNote });
   const view = leadView(lead, summary, templates, now());
   const actions = useLeadActions({
     view,
@@ -637,7 +645,10 @@ export function LeadDesk({
     if (ask.do === "task") setAddingTask(true);
     else setEditing("invoice");
   }
-  const { l, mailOk, ig, phone, late, step, paidAt, invoiced, owed } = view;
+  const { l, mailOk, ig, late, step, paidAt, invoiced, owed } = view;
+  // What their form says that his fields miss: shown as theirs, never written over what he typed.
+  const form = formFacts(message);
+  const phone = view.phone ?? form.phone;
   // The client's galleries: sent to the lead's address or to any of its people.
   const theirs = new Set([l.email, ...(lead?.people ?? []).map((p) => p.email)].map(canonicalEmail));
   const galleries = proofs.filter((p) => theirs.has(canonicalEmail(p.email!)));
@@ -742,6 +753,7 @@ export function LeadDesk({
                     <Text type="body" color="secondary">
                       {[mailOk ? l.email : null, ig, phone].filter(Boolean).join(" · ")}
                     </Text>
+                    <LeadStrip l={lead ?? l} events={lead?.events} source={false} />
                   </VStack>
                 </StackItem>
                 {nextCard || phoneSize ? null : reply}
@@ -753,6 +765,15 @@ export function LeadDesk({
           <LayoutContent role="main" label="Lead" padding={4}>
             <VStack gap={4}>
               {nextCard}
+              {/* Conversation first: both sides of the mail, the words where the reply desk holds them. */}
+              {lead ? (
+                <Section>
+                  <VStack gap={3}>
+                    <Heading level={2}>Conversation</Heading>
+                    <Conversation lines={threadOf(l.name, lead.events, said, message)} />
+                  </VStack>
+                </Section>
+              ) : null}
               {mailOk ? <MailLine email={l.email} /> : null}
               {sheet}
               {note ? (
@@ -1083,9 +1104,19 @@ export function LeadDesk({
                     )}
                   </Head>
                   <MetadataList>
-                    <MetadataListItem label="Shoot">{kindOf(l.kind) ?? <Text color="secondary">Not set</Text>}</MetadataListItem>
+                    <MetadataListItem label="Shoot">
+                      {kindOf(l.kind === "session" && form.shoot ? form.shoot : l.kind) ?? <Text color="secondary">Not set</Text>}
+                    </MetadataListItem>
                     <MetadataListItem label="Date">
-                      {l.when ? dateTimeLabel(l.when) : <Text color="secondary">Not booked</Text>}
+                      {l.when ? (
+                        dateTimeLabel(l.when)
+                      ) : form.date ? (
+                        <Text>
+                          {formDateLabel(form.date)} <Text color="secondary">from their message, not booked</Text>
+                        </Text>
+                      ) : (
+                        <Text color="secondary">Not booked</Text>
+                      )}
                     </MetadataListItem>
                     <MetadataListItem label="Delivery">
                       {editing === "deliver" ? null : (
@@ -1229,6 +1260,7 @@ export function LeadDesk({
                             <a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>
                               <Text color="accent">{phone}</Text>
                             </a>
+                            {view.phone ? null : <Text color="secondary"> from their message</Text>}
                           </MetadataListItem>
                         ) : null}
                         {ig ? (
