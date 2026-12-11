@@ -6,7 +6,7 @@
  * first time it is opened (`/api/leads/desk`). Its `[[...]]` marks, the
  * prices, dates and times the model could not check, show as highlights;
  * the brackets never reach the email. His signature is not in the box: it is
- * added at send, so an edit can't break it. Send waits 20 s with Undo and asks
+ * added at send, so an edit can't break it. Send waits UNDO_S (20 s) with Undo and asks
  * nothing of the server until then; leaving the page inside the window, or a
  * window that ends late (app asleep), sends nothing.
  * ─────────────────────────────────────────────────────────────── */
@@ -25,10 +25,7 @@ import { ago, deskCall, now, type Size } from "@/lib/leads/lead-desk";
 import { CATEGORY_LABEL, type Category } from "@/lib/leads/reply/sort";
 import type { MailBody, MailState } from "@/lib/leads/reply/store";
 import { errorText } from "@/lib/utils";
-import { sendWords } from "@/components/leads/compose";
-
-export const UNDO_S = 20;
-const LATE_MS = (UNDO_S + 5) * 1000;
+import { LATE_MS, sendWords, UNDO_S } from "@/components/leads/compose";
 
 export type DeskMail = { id: string; thread: string | null; category: Category; state: MailState; received: number; body: MailBody };
 type Learned = { id: string; source: string; category: Category; at: number; subject: string; reply: string };
@@ -174,7 +171,7 @@ export function MailDesk({ mail, reload, top, size }: { mail: DeskMail[]; reload
     if (!m || pending) return;
     const text = readBox(box.current).trim();
     if (!text) return setNote("Write the reply first.");
-    // What goes is what he saw at the tap, for this email, even if he opens another one inside the 20 s.
+    // What goes is what he saw at the tap, for this email, even if he opens another one inside the undo window.
     const p = { id: m.id, text, to: firstName(m) };
     const began = now();
     setNote(null);
@@ -184,7 +181,7 @@ export function MailDesk({ mail, reload, top, size }: { mail: DeskMail[]; reload
       const gone = now() - began;
       if (gone < UNDO_S * 1000) return setLeft(Math.ceil((UNDO_S * 1000 - gone) / 1000));
       stop();
-      if (gone > LATE_MS) return setNote("Not sent: the app was away during the 20 s. Send again if you still want it.");
+      if (gone > LATE_MS) return setNote(`Not sent: the app was away during the ${UNDO_S} s. Send again if you still want it.`);
       void sendNow(p);
     }, 250);
   }

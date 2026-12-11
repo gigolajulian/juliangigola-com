@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { MailDesk, splitMarks, UNDO_S, type DeskMail } from "@/components/leads/reply";
+import { MailDesk, splitMarks, type DeskMail } from "@/components/leads/reply";
+import { UNDO_S } from "@/components/leads/compose";
 import { deskCall } from "@/lib/leads/lead-desk";
 
 vi.mock("@/lib/leads/lead-desk", async (actual) => ({ ...(await actual<typeof import("@/lib/leads/lead-desk")>()), deskCall: vi.fn() }));
