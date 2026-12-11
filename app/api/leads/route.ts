@@ -6,11 +6,13 @@ import { LEADS_READ } from "@/lib/admin/access";
 import { bodyOf, json } from "@/lib/http";
 import { logged } from "@/lib/utils";
 import { replyDesk } from "@/lib/leads/reply/ingest";
+import { threadBodies } from "@/lib/leads/reply/thread";
 
 /* ── the leads ───────────────────────────────────────────────────
  * The lead desk (`components/leads/desk.tsx`): one record per person, sealed
  * with LEADS_KEY (`lib/seal.ts`) and opened only on the server.
- * - GET: every lead's summary, newest first; `?id=` one lead whole. Trash empties itself here: the list is
+ * - GET: every lead's summary, newest first; `?id=` one lead whole, plus `said`: the words the reply desk holds for
+ *   its addresses (`lib/leads/reply/thread.ts`), when the desk is on. Trash empties itself here: the list is
  *   the desk's only reader, so a lead 30 days in the trash is deleted for good when it is read.
  * - PATCH `{ id, ... }`: a lead changed by hand (`patchLead`), by its plain id, never its KV key.
  * - POST: a lead added by hand (a DM, a text, a referral), name, email, ig, phone, company, kind, stage, source, notes (`manualLead`).
@@ -31,7 +33,15 @@ export async function GET(request: Request) {
   if (id) {
     const lead = await openLead(g.kv, seal, id);
     if (lead === undefined) return json({ error: UNOPENABLE }, 500);
-    return lead ? json({ lead }) : json({ error: "Gone." }, 404);
+    if (!lead) return json({ error: "Gone." }, 404);
+    const desk = replyDesk(g.env);
+    // The bodies are extra: a desk failure still answers with the lead, which keeps its subject lines.
+    const said = desk
+      ? await Promise.all([id, ...(lead.people ?? []).map((p) => seal.id(p.email))])
+          .then((persons) => threadBodies(desk.db, seal, persons))
+          .catch(logged("lead thread"))
+      : undefined;
+    return json(said ? { lead, said } : { lead });
   }
   const { leads, expired } = await leadSummaries(g.kv, seal, Date.now());
   // The drafts token's read (`app/api/admin/leads`) deletes nothing: the desk's next read empties the trash.
