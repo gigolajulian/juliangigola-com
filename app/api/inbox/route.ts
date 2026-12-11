@@ -1,8 +1,7 @@
-import { SAFE_IMAGE, summary, type Enquiry, type Summary } from "@/lib/leads/enquiry";
+import { SAFE_IMAGE, type Enquiry } from "@/lib/leads/enquiry";
+import { inboxRows, putEnquiry, readEnquiry } from "@/lib/leads/inbox-store";
 import { gate } from "@/lib/admin/gate";
-import { everyKey } from "@/lib/kv";
 import { bodyOf, json, NO_STORE } from "@/lib/http";
-import { parseOr } from "@/lib/json";
 
 /* ── the inbox ───────────────────────────────────────────────────
  * The enquiries behind /admin's Inbox tab and a lead's first message:
@@ -22,9 +21,9 @@ export const dynamic = "force-dynamic";
 /**
  * GET: the list, newest first.
  *
- * One `list` call and no reads: the summary each row shows travels in KV's
- * metadata (see `lib/leads/enquiry.ts`). `?key=` fetches one message's body, which is
- * the only time the value itself is needed.
+ * One `list` call and no reads: the summary each row shows travels sealed in KV's
+ * metadata (`lib/leads/inbox-store.ts`). `?key=` fetches one message's body, which is
+ * the only time the value itself is needed. Rows from before sealing read as they are.
  */
 export async function GET(request: Request) {
   const g = await gate(request);
@@ -52,19 +51,16 @@ export async function GET(request: Request) {
 
   if (wanted) {
     if (!wanted.startsWith("msg:")) return json({ error: "Unknown." }, 400);
-    const body = await g.kv.get(wanted);
-    if (body === null) return json({ error: "Gone." }, 404);
-    const enquiry = parseOr<Enquiry | null>(body, null);
-    if (!enquiry) return json({ error: "Unreadable." }, 500);
+    const enquiry = await readEnquiry(g.kv, g.s, wanted).catch(() => "bad" as const);
+    if (enquiry === null) return json({ error: "Gone." }, 404);
+    if (enquiry === "bad") return json({ error: "Unreadable." }, 500);
     return json({ enquiry });
   }
 
   // Keys sort oldest first because the timestamp leads them, so a single
   // page of 400 kept the oldest and dropped the newest: read every page,
   // then the inbox reads the other way round.
-  const keys: { name: string; metadata?: Summary }[] = [];
-  for await (const k of everyKey<Summary>(g.kv, "msg:")) keys.push(k);
-  const rows = keys.map((k) => ({ key: k.name, ...k.metadata })).reverse();
+  const rows = (await inboxRows(g.kv, g.s)).reverse();
 
   return json({ rows });
 }
@@ -80,17 +76,18 @@ export async function PATCH(request: Request) {
   const read = given.read;
   if (!key.startsWith("msg:") || typeof read !== "boolean") return json({ error: "Unknown." }, 400);
 
-  const body = await g.kv.get(key);
-  if (body === null) return json({ error: "Gone." }, 404);
-  const was = parseOr<Enquiry | null>(body, null);
+  // Written back sealed, so the box is needed even for a row from before sealing (which this seals).
+  if (!g.s) return json({ error: "LEADS_KEY is not set, so the inbox cannot be changed." }, 503);
+  const was = await readEnquiry(g.kv, g.s, key).catch(() => "bad" as const);
+  if (was === null) return json({ error: "Gone." }, 404);
   // Unreadable stays as it is: a put of `{ read }` alone would wipe the enquiry.
-  if (!was) return json({ error: "Unreadable." }, 500);
+  if (was === "bad") return json({ error: "Unreadable." }, 500);
 
   const next: Enquiry = { ...was, read };
   // Written back with its metadata, because a put without it drops what the
   // list reads: the row would go blank while the message stayed perfectly
   // intact, which is a confusing way to lose an enquiry.
-  await g.kv.put(key, JSON.stringify(next), { metadata: summary(next) });
+  await putEnquiry(g.kv, g.s, key, next);
   return json({ ok: true });
 }
 

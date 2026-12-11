@@ -169,8 +169,14 @@ const maya = {
 const { readFile } = await import("node:fs/promises");
 for (const [n, src] of ["public/work/aegis/01.jpg", "public/work/accomplice/01.jpg"].entries())
   await env.INBOX.put(`ref:${mayaKey}:${n}`, await readFile(src), { metadata: { type: "image/jpeg", name: maya.files[n] } });
-await env.INBOX.put(mayaKey, JSON.stringify(maya), {
-  metadata: { id: maya.id, at: maya.at, type: maya.type, name: maya.name, email: maya.email, read: false },
+// Sealed as the form writes it (lib/leads/inbox-store.ts): only time, type and read stay plain.
+await env.INBOX.put(mayaKey, await seal(maya), {
+  metadata: {
+    at: maya.at,
+    type: maya.type,
+    read: false,
+    s: await seal({ id: maya.id, at: maya.at, type: maya.type, name: maya.name, email: maya.email, read: false }),
+  },
 });
 console.log(`seeded ${leads.length} leads`);
 await dispose();

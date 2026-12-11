@@ -6,6 +6,7 @@
  * the writes as well as the answer. */
 
 import { byCodeUnit } from "@/lib/utils";
+import { sealer } from "@/lib/seal";
 
 type Entry = { value: string | ArrayBuffer; metadata?: unknown; ttl?: number };
 
@@ -62,6 +63,22 @@ export class FakeKV {
   json(key: string) {
     const v = this.data.get(key)?.value;
     return typeof v === "string" ? JSON.parse(v) : undefined;
+  }
+
+  /** A `msg:` row opened: sealed under the tests' LEADS_KEY (lib/leads/inbox-store.ts), or plain from before. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async row(key: string): Promise<any> {
+    const v = this.data.get(key)?.value;
+    // Not through lib/leads/inbox-store: it imports lib/kv, whose @opennextjs/cloudflare mock imports this file.
+    if (typeof v !== "string") return undefined;
+    return v.trimStart().startsWith("{") ? JSON.parse(v) : (await sealer(LEADS_KEY))!.open(v);
+  }
+
+  /** A `msg:` row's summary, opened from its sealed metadata. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async summaryOf(key: string): Promise<any> {
+    const m = this.data.get(key)?.metadata as { s?: string } | undefined;
+    return m?.s ? (await sealer(LEADS_KEY))!.open(m.s) : undefined;
   }
 }
 

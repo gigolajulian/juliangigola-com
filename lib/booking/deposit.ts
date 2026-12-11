@@ -1,5 +1,7 @@
 import { afterBooked, cancelledSubject, sendCancelled, type CancelMoney } from "@/lib/booking/confirm";
-import { enquiry, enquiryKey, summary } from "@/lib/leads/enquiry";
+import { enquiry, enquiryKey } from "@/lib/leads/enquiry";
+import { putEnquiry } from "@/lib/leads/inbox-store";
+import { sealerFor } from "@/lib/seal";
 import { TZ, whenPT } from "@/lib/time-zone";
 import { logMail, recordLead } from "@/lib/leads/lead-store";
 import { EARLY_SHARE, EVENTS, refundCents, refundShare, type Booking } from "@/lib/booking/rules";
@@ -362,7 +364,15 @@ export async function bookDeposit(
       ),
       type: "booking",
     };
-    await env.INBOX.put(enquiryKey(now, id.slice(0, 8)), JSON.stringify(row), { metadata: summary(row) });
+    // Sealed (lib/leads/inbox-store.ts), never plain. A row that cannot be written must not stop the flag and the
+    // mail below: they are how the stuck deposit gets seen.
+    try {
+      const seal = await sealerFor(env);
+      if (!seal) throw new Error("LEADS_KEY unset or malformed");
+      await putEnquiry(env.INBOX, seal, enquiryKey(now, id.slice(0, 8)), row);
+    } catch (e) {
+      console.error("deposit failed row not stored", String(e));
+    }
     await flagStuck(env, typeof b === "string" ? undefined : b, intent, row.detail);
     await after(tell(env, "failed", b, link, intent, usd, why));
     return "failed";

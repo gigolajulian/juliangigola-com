@@ -11,7 +11,9 @@ import {
 } from "@/lib/booking/rules";
 import { TZ, DAY_MS } from "@/lib/time-zone";
 import { googleApi } from "@/lib/google";
-import { bookingEnquiry, enquiryKey, summary } from "@/lib/leads/enquiry";
+import { bookingEnquiry, enquiryKey } from "@/lib/leads/enquiry";
+import { putEnquiry } from "@/lib/leads/inbox-store";
+import { sealerFor } from "@/lib/seal";
 import { looksLikeEmail } from "@/lib/utils";
 import { takesDeposit, LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import { recordLead, type LeadStore } from "@/lib/leads/lead-store";
@@ -271,7 +273,11 @@ export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?:
   );
   if (deposit) Object.assign(stored, { deposit, depositUsd: depositPaid(r) });
   try {
-    await env.INBOX?.put(enquiryKey(now, id.slice(0, 8)), JSON.stringify(stored), { metadata: summary(stored) });
+    // Sealed (lib/leads/inbox-store.ts). Without LEADS_KEY no row is written, plain or otherwise; the lead below
+    // refuses the same way, and the booking itself stands.
+    const seal = await sealerFor(env);
+    if (!seal) console.error("booking inbox", "LEADS_KEY unset or malformed, row not stored");
+    else if (env.INBOX) await putEnquiry(env.INBOX, seal, enquiryKey(now, id.slice(0, 8)), stored);
   } catch (e) {
     console.error("booking inbox", String(e));
   }
