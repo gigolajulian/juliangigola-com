@@ -249,8 +249,14 @@ export function startEngine(root: HTMLElement, drivers: Driver[]) {
     lenisRan: false,
     lenisMoving: false,
   };
+  /* While the splash covers the page (intro states 1 and 2) the scroll is locked and nothing under it can change: one frame sets the
+     resting values, then the frames wait for state 3. Each one read the wall mid-animation and forced a restyle, 40 to 230ms on a phone CPU.
+     The loop keeps spinning while held (no idle stop), so it picks up at state 3 with nothing to wake it. */
+  let first = true;
   const tick = (now: number) => {
     e.raf = requestAnimationFrame(tick);
+    if (!first && /^[12]$/.test(html.dataset.mtIntro ?? "")) return;
+    first = false;
     // `?homefix`: Lenis already ran the step with this frame's scroll (below): one step a frame, never two
     const moving = homefix() && e.lenisRan ? e.lenisMoving : step(e, now);
     e.lenisRan = false;
