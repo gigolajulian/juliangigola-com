@@ -33,7 +33,7 @@ const ahead = (h) => new Date(Date.now() + h * H).toISOString();
 
 const lead = (o) => ({ unread: false, flags: undefined, ...o, firstAt: o.firstAt ?? o.stageAt, lastAt: o.lastAt ?? o.stageAt });
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-const summary = ({ events, notion, deposit, ...rest }) => ({ ...rest, ...(deposit ? { paid: true } : {}) });
+const summary = ({ events, deposit, ...rest }) => ({ ...rest, ...(deposit ? { paid: true } : {}) });
 
 const mayaKey = `msg:${String(Date.now() - 26 * H).padStart(15, "0")}:seed0001`;
 const leads = [

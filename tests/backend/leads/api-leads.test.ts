@@ -240,16 +240,6 @@ describe("leads", () => {
     expect(kv.data.size).toBe(before);
   });
 
-  it("copies nothing to Notion, even with NOTION_TOKEN still set (dropped 2026-12-06)", async () => {
-    const calls: string[] = [];
-    vi.stubGlobal("fetch", async (url: string) => (calls.push(url), Response.json({})));
-    ctx.env = { ...ctx.env, NOTION_TOKEN: "test" };
-    await lead("a@example.com", "2026-11-01T10:00:00Z");
-    const key = `lead:${await idOf("a@example.com")}`;
-    expect((await desk("PATCH", "", { body: JSON.stringify({ id: leadIdOf(key), stage: "Quoted", contract: "Sent" }) })).status).toBe(200);
-    expect(calls.filter((u) => u.includes("notion"))).toEqual([]);
-  });
-
   it("subscribes a device, pings it when a lead arrives, and forgets it when the push service says it is gone", async () => {
     const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"])) as CryptoKeyPair;
     const VAPID_KEY = JSON.stringify(await crypto.subtle.exportKey("jwk", pair.privateKey));
@@ -434,7 +424,7 @@ describe("invoices", () => {
   });
 });
 
-describe("invoice photo, activity log and Notion import", () => {
+describe("invoice photo and activity log", () => {
   const JPEG =
     "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/";
 
@@ -477,21 +467,5 @@ describe("invoice photo, activity log and Notion import", () => {
     expect(broken.status).toBe(500);
     expect((await broken.json()).error).toMatch(/cannot be opened/);
     err.mockRestore();
-  });
-
-  it("/import/notion only counts unless dry is false", async () => {
-    expect(await (await desk("POST", "/import/notion", { body: { people: [] } })).json()).toEqual({
-      dry: true,
-      created: 0,
-      filled: 0,
-      unchanged: 0,
-      gone: 0,
-      skipped: 0,
-      lines: 0,
-    });
-    const people = [{ email: "n@example.com", rows: [{ ref: "r1", at: "2026-01-02", note: "Portraits" }] }];
-    expect(await (await desk("POST", "/import/notion", { body: { people } })).json()).toMatchObject({ dry: true, created: 1, lines: 1 });
-    expect(kv.puts).toEqual([]);
-    expect((await desk("POST", "/import/notion", { body: { people: "nope" } })).status).toBe(400);
   });
 });

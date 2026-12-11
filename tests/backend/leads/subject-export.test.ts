@@ -61,11 +61,12 @@ async function seed() {
   await enquiry("someone@else.com", 2, "Not Maya");
   // Gmail-style variant of her address: the same person (`canonical`).
   await enquiry("Maya@Example.com", 3, "Following up");
-  const lead: Lead = {
+  // Written as a record from before 2026-12-10, with the Notion page id it no longer reads.
+  const lead = {
     ...applyLeadEvent(null, MAYA, { event: { at: at(1), kind: "inquiry", ref: msg }, name: "Maya" }),
     notion: "notion-page-id",
     notes: "Prefers mornings",
-  };
+  } as Lead;
   await writeLead(kv as never, s, id, lead, null);
   const contract: Contract = {
     id: "C".repeat(16),
@@ -111,7 +112,7 @@ describe("POST /api/leads/export", () => {
 
     expect(x.email).toBe(MAYA);
     expect(x.lead).toMatchObject({ email: MAYA, name: "Maya", notes: "Prefers mornings" });
-    // The desk's bookkeeping stays out.
+    // The desk's bookkeeping stays out, and an old record's `notion` id is dropped on read.
     for (const k of ["v", "rev", "unread", "notion"]) expect(x.lead).not.toHaveProperty(k);
     expect(x.activity.map((e: { kind: string }) => e.kind)).toContain("inquiry");
 

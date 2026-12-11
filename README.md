@@ -186,7 +186,7 @@ leave orphans behind.
 `lib/leads/enquiry-action.ts` stores each enquiry in the `INBOX` KV namespace,
 mails it to hello@ through Cloudflare Email Sending
 (`notifications.juliangigola.com`), files it as a lead (`lib/leads/lead-store.ts`,
-sealed with `LEADS_KEY`). Nothing is copied to Notion since 2026-12-06.
+sealed with `LEADS_KEY`). The Google Sheet is its only copy.
 The store comes first: a failed mail never loses the enquiry.
 
 `/admin` reads it behind the Cloudflare Access sign-in (`lib/admin/vouch.ts`,

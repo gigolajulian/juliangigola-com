@@ -407,7 +407,6 @@ function LeadMoreMenu({
               },
             ]
           : []),
-        ...(lead?.notion ? [{ label: "Open in Notion", href: `https://www.notion.so/${lead.notion.replace(/-/g, "")}`, ...NEW_TAB }] : []),
         { type: "divider" as const },
         {
           label: l.trashedAt ? "Recover" : "Move to trash",
@@ -554,7 +553,6 @@ function LeadTimeline({
             {[message.context.referrer, message.context.landing].filter(Boolean).join(", ")}
           </MetadataListItem>
         ) : null}
-        {lead?.notion ? <MetadataListItem label="Notion">Bookings row linked</MetadataListItem> : null}
       </MetadataList>
       {wide ? (
         <Text type="supporting" color="secondary">

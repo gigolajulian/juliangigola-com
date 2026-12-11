@@ -10,8 +10,8 @@ import { DAY_MS } from "@/lib/time-zone";
  * log) the INBOX namespace holds one `lead:<id>` per person, sealed with
  * LEADS_KEY (`lib/seal.ts`). Each event
  * that reaches the site (the form, a booking, a deposit in
- * trouble) is folded into it here. KV is the source of truth; Notion and the
- * Google Sheet (`lib/leads/sync/sheet-sync.ts`) are copies of it, never the other way.
+ * trouble) is folded into it here. KV is the source of truth; the Google
+ * Sheet (`lib/leads/sync/sheet-sync.ts`) is a copy of it, never the other way.
  *
  * Automatic events only move a lead forward: a second inquiry from a
  * client already Confirmed must not drop them back to Inquiry. A new
@@ -101,7 +101,7 @@ export type Sent = { to: "client" | "hello@"; kind: string; booking?: string };
 export const PAPER = ["Not sent", "Sent", "Signed", "Not needed"] as const;
 export type Paper = (typeof PAPER)[number];
 
-/** A stage or paper status from outside (a request, Notion), checked against the lists. */
+/** A stage or paper status from outside (a request), checked against the lists. */
 export const isStage = (v: unknown): v is Stage => (STAGES as readonly unknown[]).includes(v);
 export const isPaper = (v: unknown): v is Paper => (PAPER as readonly unknown[]).includes(v);
 
@@ -151,7 +151,7 @@ export type LeadPatch = {
  * the brief, up to four of his own frames as references, the Cosmos board
  * (a link, never fetched), the shot list and the call sheet. Tasks are the
  * prep under the one next step, each with a day and who does it.
- * Both live in the full record only: Notion and the Sheet do not copy them.
+ * Both live in the full record only: the Sheet does not copy them.
  * ─────────────────────────────────────────────────────────────── */
 
 /** One line of the shot list. */
@@ -205,8 +205,6 @@ export type Lead = {
   archivedAt?: string;
   /** In the trash: out of every list but Trash, until he recovers it or empties the trash. */
   trashedAt?: string;
-  /** Notion page this lead is mirrored to. */
-  notion?: string;
   /** Something new since he last opened it. */
   unread: boolean;
   /** The start of their latest message, for the list row. */
@@ -256,7 +254,10 @@ const UPGRADES: Record<number, (l: Lead) => Lead> = {};
 
 /** A stored lead in this build's shape. Throws for a record written by a newer build. */
 export function upgradeLead(stored: Lead): Lead {
-  let l: Lead = { ...stored, events: stored.events ?? [], unread: stored.unread ?? false };
+  // `notion` (a Bookings page id) may sit on records from before 2026-12-10: dropped here, gone on the next write.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropped on purpose
+  const { notion: _notion, ...kept } = stored as Lead & { notion?: string };
+  let l: Lead = { ...kept, events: kept.events ?? [], unread: kept.unread ?? false };
   const from = l.v ?? 1;
   if (from > LEAD_VERSION) throw new Error(`lead version ${from} is newer than this build (${LEAD_VERSION})`);
   for (let n = from; n < LEAD_VERSION; n++) l = UPGRADES[n](l);
@@ -267,7 +268,6 @@ export function upgradeLead(stored: Lead): Lead {
 export type LeadSummary = Omit<
   Lead,
   | "events"
-  | "notion"
   | "deposit"
   | "notes"
   | "remind"
@@ -572,7 +572,6 @@ export function paperDue(l: Pick<Lead, "stage" | "when" | "contract" | "release"
 /* eslint-disable @typescript-eslint/no-unused-vars -- the named fields are dropped from the summary */
 export const leadSummary = ({
   events,
-  notion,
   deposit,
   notes,
   remind,
@@ -603,7 +602,7 @@ export const leadSummary = ({
 /* ── the Inbox, backfilled ────────────────────────────────────────
  * The old admin inbox, folded into the leads.
  * The `msg:` rows from before the desk, folded into leads at
- * their own times. Nothing is mailed, Notion is not touched, no row deleted.
+ * their own times. Nothing is mailed, no row deleted.
  * ─────────────────────────────────────────────────────────────── */
 
 /** One Inbox row as its KV key plus the summary its metadata carries. */

@@ -158,6 +158,5 @@ team (its own JWKS) and send tokens signed with that key as `cf-access-jwt-asser
 
 - Leads Desktop and the phone app load the live site: they get the same Access login. The email code works in
   both. Google sign-in can be refused inside an embedded window, so use the code there.
-- The admin key and pasted GitHub tokens no longer open anything. `scripts/import-notion.mjs` (a one-time import)
-  no longer works. Claude sessions draft through section 7. The Lightroom plugin's Client Gallery calls `/api/proof`
+- The admin key and pasted GitHub tokens no longer open anything. Claude sessions draft through section 7. The Lightroom plugin's Client Gallery calls `/api/proof`
   with the GitHub token, so it is refused too until it gets its own pass.
