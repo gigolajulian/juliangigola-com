@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.548
+
+Each lead in the Leads desk reads as a conversation, and every row says who wrote last and when.
+
 ## v3.0.547
 
 A lead in the Leads desk can show the words of its emails, once the reply desk is switched on.
