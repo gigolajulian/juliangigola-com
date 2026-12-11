@@ -123,14 +123,20 @@ function keepHit(env: Env, ctx: Ctx, track: string, req: Request, kind: TrackHit
   ctx.waitUntil(lockOp(env, "mailHit", { track, hit }).catch(logged("mail hit")));
 }
 
+type Build = { BUILD_SHA?: string; BUILD_VERSION?: string };
+
 /**
+ * /m/build answers the deployed commit and version.
  * /m/o/<id>.gif answers the 1x1 gif and /m/c/<id>?u= redirects to `u` when it
  * is on juliangigola.com (400 otherwise, so it is never an open redirect).
  * A hit is kept only when the id is one we signed; either way the reader gets
  * the image or the page. Everything else here is a 404.
  */
-export async function mailTrack(req: Request, env: Env, ctx: Ctx) {
+export async function mailTrack(req: Request, env: Env & Build, ctx: Ctx) {
   const url = new URL(req.url);
+  // The release stamps these at deploy (`scripts/release.sh`); live-check reads them.
+  if (url.pathname === "/m/build")
+    return Response.json({ sha: env.BUILD_SHA ?? null, version: env.BUILD_VERSION ?? null }, { headers: NO_STORE });
   let m = /^\/m\/o\/([^/]+)\.gif$/.exec(url.pathname);
   if (m) {
     const track = await verifyTrack(env.BOOKING_SECRET, m[1]);
