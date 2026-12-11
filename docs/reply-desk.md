@@ -28,6 +28,7 @@ Free only. `NEURON_CAP` stops AI at 9,000 of the free 10,000 neurons a day (UTC)
 - Deleting a lead for good (empty trash, or 30 days in the trash) deletes their desk rows and those of the people on their lead.
 - Export their data (lead menu) includes their desk mail and examples under `replyDesk`.
 - Tone examples from iCloud carry no person: they hold only Julian's own words.
+- Opened only behind the /admin gate: in the reply screen, and on a lead (`GET /api/leads?id=` adds `said`, the bodies for the lead and its people, so the lead's conversation shows the words, not just subjects).
 
 ## Turning it off
 With the flag off, deletes and exports no longer reach D1, so clear it first. To clear everything: `npx wrangler d1 execute jg-mail --remote --command "DELETE FROM mail; DELETE FROM examples; DELETE FROM meter"` (Julian's yes first: it cannot be undone), then `npx wrangler versions secret delete REPLY_DESK` and deploy.
