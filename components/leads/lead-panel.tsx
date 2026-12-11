@@ -1,8 +1,9 @@
-import { LayoutPanel, HStack, VStack, StackItem, Card } from "@astryxdesign/core/Layout";
+import { HStack, VStack, StackItem, Card } from "@astryxdesign/core/Layout";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Eyebrow } from "@/components/leads/desk-nav";
+import { ResizablePanel } from "@/components/leads/resizable-panel";
 import { Next } from "@/components/leads/row";
 import { ago, nextStep } from "@/lib/leads/lead-desk";
 import { pacificFormat } from "@/lib/time-zone";
@@ -44,7 +45,7 @@ export function OpenLeadPanel({
   snooze: () => void;
 }) {
   return (
-    <LayoutPanel width={400} hasDivider label="Open lead">
+    <ResizablePanel id="list" width={400} label="Open lead">
       <VStack gap={5}>
         <VStack gap={1}>
           <Eyebrow>
@@ -72,6 +73,6 @@ export function OpenLeadPanel({
         ) : null}
         <Button label="Open lead" variant="secondary" onClick={open} />
       </VStack>
-    </LayoutPanel>
+    </ResizablePanel>
   );
 }
