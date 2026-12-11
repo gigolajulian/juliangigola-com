@@ -68,12 +68,6 @@ interface CloudflareEnv {
   STRIPE_WEBHOOK_SECRET?: string;
 
   /**
-   * Notion internal integration token. Nothing reads it since the Bookings
-   * board copy was dropped (2026-12-06); kept typed until the secret is deleted.
-   */
-  NOTION_TOKEN?: string;
-
-  /**
    * hello@'s Google Calendar for the site's own booking engine
    * (`lib/google.ts`): JSON `{client_id, client_secret, refresh_token}` of an
    * Internal OAuth client, scopes calendar.events, calendar.freebusy and

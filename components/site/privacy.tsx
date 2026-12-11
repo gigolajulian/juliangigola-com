@@ -24,7 +24,7 @@ const EMAIL = "hello@juliangigola.com";
 
 export function PrivacyColumn() {
   return (
-    <LegalColumn id="privacy" title="Privacy Policy" effective="2026-12-03">
+    <LegalColumn id="privacy" title="Privacy Policy" effective="2026-12-10">
       <Clause title="What is collected, and when">
         <p>
           <strong>If you send an inquiry.</strong> The form collects your name, your email address, the kind of shoot you are asking about,
@@ -162,10 +162,6 @@ export function PrivacyColumn() {
             <strong>Stripe, Inc.</strong> (San&nbsp;Francisco, USA): takes deposits and other payments. It receives your card or bank
             details directly, along with your name, email address, and the details of the booking the payment is for, and sends your receipt.
             Stripe also uses that information to prevent fraud, under its own privacy policy.
-          </li>
-          <li>
-            <strong>Notion Labs, Inc.</strong>: my project board. Each inquiry and booking is copied there with your name, email address,
-            the kind of shoot, your message, and the date.
           </li>
           <li>
             <strong>GitHub, Inc.</strong>: hosts the code and the published photographs. It receives no visitor information.

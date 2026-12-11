@@ -22,11 +22,11 @@ describe("server logs", () => {
     console.error = (...a: unknown[]) => void seen.push(a);
     try {
       scrubConsole();
-      console.error("notion lead", new Error("no row for sam@example.com"), 404);
+      console.error("sheet row", new Error("no row for sam@example.com"), 404);
     } finally {
       console.error = raw;
     }
-    expect(seen).toEqual([["notion lead", "Error: no row for [email]", 404]]);
+    expect(seen).toEqual([["sheet row", "Error: no row for [email]", 404]]);
   });
 
   it("never print a response body or a mail subject", () => {

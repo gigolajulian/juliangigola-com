@@ -13,6 +13,7 @@ import {
   LEAD_PREFIX,
   myMove,
   leadSummary,
+  upgradeLead,
   renewDue,
   trashDaysLeft,
   type InboxRow,
@@ -447,5 +448,14 @@ describe("shootTag", () => {
     expect(shootTag("portraits")).toBe("Portraits");
     expect(shootTag("bike shop opening")).toBe("Bike");
     expect(shootTag(undefined)).toBeUndefined();
+  });
+});
+
+describe("upgradeLead", () => {
+  it("drops the Notion page id an old record may still hold, so it never reaches the summary", () => {
+    const old = { ...applyLeadEvent(null, "a@example.com", { event: { at: "2026-11-01T10:00:00Z", kind: "inquiry", ref: "msg:a" } }), notion: "page-id" };
+    const l = upgradeLead(old as never);
+    expect(l).not.toHaveProperty("notion");
+    expect(leadSummary(l)).not.toHaveProperty("notion");
   });
 });

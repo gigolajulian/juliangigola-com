@@ -496,6 +496,7 @@ states its rule inline. `SPEC-home-scroll.md` citations point at
 
 ### lib/leads/sync/notion-import.ts
 - 2026-11-11: "go" on importing the Notion Business Hub rows as past leads.
+- 2026-12-10: removed with the rest of the Notion code, and the `notion` field on leads: "I'm not using Notion, so delete that."
 
 ### lib/leads/sync/sheet-sync.ts
 - 2026-11-11: Notion retired and the Sheet on hello@ Drive added.
