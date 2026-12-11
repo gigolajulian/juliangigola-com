@@ -2,6 +2,7 @@ import type { BookInput, BookingRecord, BookResult, ChangeResult } from "@/lib/b
 import type { Hours } from "@/lib/booking/rules";
 import type { SendRecord, SendResult } from "@/lib/leads/mail/send";
 import type { SentMail, TrackHit, TrackRecord } from "@/lib/leads/mail/track";
+import type { Claim, LedgerRow } from "@/lib/leads/mail/ledger";
 import { HttpError } from "@/lib/http";
 import { outbound } from "@/lib/net";
 
@@ -36,6 +37,11 @@ export type LockOps = {
   mailBounce: [{ refs: string[]; at: string; reason: string }, { track: string | null }];
   mailRead: [string, { record: TrackRecord | null; hits: TrackHit[] }];
   mailAll: [null, { records: TrackRecord[] }];
+  /** Campaign sent-once ledger and do-not-email (`lib/leads/mail/ledger.ts`); addresses canonical. */
+  campaignClaim: [{ campaign: string; to: string }, { ok: boolean; claim: Claim }];
+  campaignSettle: [{ campaign: string; to: string; draftId: string | null }, { ok: true }];
+  campaignLedger: [string, { claims: LedgerRow[]; noEmail: string[] }];
+  noEmail: [{ to: string; on?: boolean }, { on: boolean }];
 };
 
 /** The longest a lock call may take: a booking inserts a Calendar event inside it. */

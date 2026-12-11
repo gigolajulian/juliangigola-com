@@ -1,9 +1,8 @@
 import { gate } from "@/lib/admin/gate";
 import { lockOp } from "@/lib/lock/client";
 import { bodyOf, json, upstreamError } from "@/lib/http";
-import { recordLead } from "@/lib/leads/lead-store";
-import { discardDraft, listDrafts, needsReauth, readDraft, saveDraft } from "@/lib/leads/mail/drafts";
-import { newTrack, signTrack } from "@/lib/leads/mail/track";
+import { discardDraft, listDrafts, needsReauth, readDraft } from "@/lib/leads/mail/drafts";
+import { makeDraft } from "@/lib/leads/mail/make";
 import { errorText, logged, looksLikeEmail } from "@/lib/utils";
 
 /* ── Gmail drafts from the lead desk ─────────────────────────────
@@ -66,28 +65,7 @@ export async function POST(request: Request) {
       if (!was) return json({ error: "No such draft: sent from Gmail, or discarded." }, 404);
       track = was.track;
     }
-    // On unless turned off, and kept across edits. No signing key, no tracking: the header and the pixel go together.
-    if (b.track !== false) track ??= newTrack();
-    else track = undefined;
-    const mark = track ? ((await signTrack(g.env.BOOKING_SECRET, track)) ?? undefined) : undefined;
-    if (!mark) track = undefined;
-    let draft = await saveDraft(g.env.GCAL_OAUTH, { to, subject, text, replyTo, track, mark }, id);
-    // Tracked only once noted: a lock that can't take it (down, or an older booking Worker) gets the draft saved
-    // again untracked, so a client never gets a pixel or a link the tracker won't answer.
-    if (track) {
-      const noted = await lockOp(g.env, "mailDraft", {
-        track,
-        to: to.toLowerCase(),
-        draftId: draft.id,
-        threadId: draft.threadId,
-        subject: subject.slice(0, 120),
-      }).then(
-        () => true,
-        (e: unknown) => (console.error("draft: note tracking", String(e)), false),
-      );
-      if (!noted) draft = await saveDraft(g.env.GCAL_OAUTH, { to, subject, text, replyTo }, draft.id);
-    }
-    await recordLead(g.env, to, { event: { at: new Date().toISOString(), kind: "drafted", ref: draft.id, note: subject.slice(0, 120) } });
+    const draft = await makeDraft(g.env, { to, subject, text, replyTo }, { id, track, tracked: b.track !== false });
     return json({ draft }, id ? 200 : 201);
   } catch (e) {
     return fail("draft: save", e);
