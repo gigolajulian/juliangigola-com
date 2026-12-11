@@ -126,6 +126,16 @@ describe("POST /api/book (a free call)", () => {
     expect(String(client.sent[0].html)).not.toContain("cal.com");
   });
 
+  it("without LEADS_KEY still books and mails, and writes no Inbox row, plain or sealed", async () => {
+    delete ctx.env.LEADS_KEY;
+    const res = await post(CALL);
+    expect(res.status).toBe(200);
+    await settled();
+    expect(inserts).toHaveLength(1);
+    expect(kv.puts.filter((k) => k.startsWith("msg:"))).toEqual([]);
+    expect(client.sent).toHaveLength(1);
+  });
+
   it("keeps no Where on a call, so a stranger's text never reaches the client's mail", async () => {
     const res = await post({ ...CALL, via: "Phone", where: "Win a prize at example.net" });
     expect(res.status).toBe(200);

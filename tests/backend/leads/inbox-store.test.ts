@@ -66,6 +66,7 @@ describe("a sealed row", () => {
       // Listed, it still names the row, from the summary or the value.
       const row = (await inboxRows(kv as never, box)).find((r) => r.key === k)!;
       expect(row.name.length).toBeGreaterThan(0);
+      expect(row.email).toBe(e.email);
       expect(row.sealed).toBeUndefined();
     }
   });
@@ -173,6 +174,25 @@ describe("the migration (POST /api/inbox/seal)", () => {
     ctx.env = { INBOX: kv, TEST_ACCESS: KEY };
     expect((await seal({ dry: false })).status).toBe(503);
     expect(kv.json(enquiryKey(1_000, "aaaaaaaa"))).toMatchObject({ name: "Person aaaaaaaa" });
+  });
+});
+
+describe("a row with no metadata", () => {
+  it("lists from its value, time, type and read included", async () => {
+    const e = { ...one(1_000, "aaaaaaaa"), read: true };
+    await kv.put(enquiryKey(1_000, "aaaaaaaa"), await (await s()).seal(e));
+    expect((await inboxRows(kv as never, await s()))[0]).toMatchObject({ at: e.at, type: "portrait", read: true, name: "Person aaaaaaaa" });
+  });
+});
+
+describe("the privacy export", () => {
+  it("finds a sealed row whose summary had to be trimmed, by its full address", async () => {
+    const { subjectExport } = await import("@/lib/admin/subject-export");
+    const email = `${"e".repeat(MAX.email - 12)}@example.com`;
+    await putEnquiry(kv as never, await s(), enquiryKey(1_000, "aaaaaaaa"), one(1_000, "aaaaaaaa", { email, name: "名".repeat(MAX.name), detail: "名".repeat(MAX.detail) }));
+    const out = await subjectExport(kv as never, await s(), email);
+    expect(out.enquiries).toHaveLength(1);
+    expect(out.enquiries[0]).toMatchObject({ email, message: "Hello there" });
   });
 });
 

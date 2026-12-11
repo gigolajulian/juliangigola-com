@@ -39,8 +39,9 @@ export async function sealedMeta(seal: Pick<Seal, "seal">, e: Enquiry): Promise<
   const full = summary(e);
   let s = await seal.seal(full);
   if (JSON.stringify({ ...base, s }).length > META_MAX)
-    s = await seal.seal({ ...full, name: full.name.slice(0, 40), email: full.email.slice(0, 120), detail: full.detail?.slice(0, 60), deposit: undefined });
-  // Still too long (a name of wide characters): no summary at all, the list opens the value for this one row.
+    // The email is never cut: the privacy export and the lead import match on it.
+    s = await seal.seal({ ...full, name: full.name.slice(0, 40), detail: full.detail?.slice(0, 60), deposit: undefined });
+  // Still too long (a long address or wide characters): no summary at all, the list opens the value for this one row.
   return JSON.stringify({ ...base, s }).length > META_MAX ? base : { ...base, s };
 }
 
@@ -75,13 +76,14 @@ async function rowOf(kv: InboxKV, seal: Pick<Seal, "open"> | null, k: { name: st
   const m = (k.metadata && typeof k.metadata === "object" ? k.metadata : {}) as Partial<Summary & SealedMeta>;
   // Plain metadata from before sealing: it carries the email.
   if (typeof m.email === "string") return { ...(m as Summary), key: k.name };
-  const plain = { at: m.at ?? "", type: m.type ?? "", read: m.read ?? false };
+  // The plain fields win over the sealed summary only where the metadata has them (it is written with both).
+  const plain = Object.fromEntries((["at", "type", "read"] as const).filter((f) => m[f] !== undefined).map((f) => [f, m[f]]));
   try {
     const opened = m.s && seal ? await seal.open<Summary>(m.s) : summary((await readEnquiry(kv, seal, k.name))!);
     return { ...opened, ...plain, key: k.name };
   } catch (e) {
     console.error("inbox row will not open", k.name, String(e));
-    return { id: "", name: "", email: "", ...plain, key: k.name, sealed: true };
+    return { id: "", name: "", email: "", at: "", type: "", read: false, ...plain, key: k.name, sealed: true };
   }
 }
 
