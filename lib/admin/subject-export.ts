@@ -17,11 +17,11 @@
  * Server only. Read only: nothing is written, nothing is mailed.
  * ─────────────────────────────────────────────────────────────── */
 import { canonicalEmail, type Sealer } from "@/lib/seal";
-import { everyKey, type InboxKV as KV } from "@/lib/kv";
+import type { InboxKV as KV } from "@/lib/kv";
 import { readLog } from "@/lib/leads/activity-log";
 import { personKey, readLead } from "@/lib/leads/lead-store";
-import { parseOr } from "@/lib/json";
 import type { Enquiry } from "@/lib/leads/enquiry";
+import { inboxRows, readEnquiry } from "@/lib/leads/inbox-store";
 import type { Lead, LeadEvent, Person } from "@/lib/leads/leads";
 import { contractOf, type Contract } from "@/lib/contracts/contract";
 import { listProofs, readProof } from "@/lib/proofs/proof-store";
@@ -145,9 +145,11 @@ export async function subjectExport(kv: KV, s: Sealer, email: string, now = new 
   }
 
   const enquiries: Omit<Enquiry, "read">[] = [];
-  for await (const k of everyKey<{ email?: string }>(kv, "msg:")) {
-    if (!same(k.metadata?.email, who)) continue;
-    const row = parseOr<Enquiry | null>((await kv.get(k.name)) ?? "", null);
+  for (const k of await inboxRows(kv, s)) {
+    // A row that will not open lists with no email; it is named in `unreadable` rather than skipped silently.
+    if (k.sealed) unreadable.push(`inbox row ${k.key}`);
+    if (!same(k.email, who)) continue;
+    const row = await tryOpen("an inbox row", unreadable, null, () => readEnquiry(kv, s, k.key));
     if (!row || !same(row.email, who)) continue;
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { read, ...rest } = row;

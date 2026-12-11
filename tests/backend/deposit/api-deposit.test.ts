@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeKV, FakeStore, fakeLock, refusesTargets, reply, GOOGLE_OAUTH as OAUTH } from "../fakes";
+import { FakeKV, FakeStore, fakeLock, LEADS_KEY, refusesTargets, reply, GOOGLE_OAUTH as OAUTH } from "../fakes";
 import { forgetToken } from "@/lib/google";
 import { BookingLock } from "@/worker/booking-lock";
 
@@ -68,6 +68,7 @@ beforeEach(() => {
   allowed = true;
   ctx.env = {
     INBOX: new FakeKV(),
+    LEADS_KEY,
     PUBLIC_WRITE_LIMIT: { limit: async () => ({ success: allowed }) },
     DOWNLOAD_LIMIT: { limit: async () => ({ success: allowed }) },
     STRIPE_SECRET_KEY: "sk_test_x",
@@ -256,8 +257,19 @@ describe("POST /api/stripe", () => {
     refundOk = false;
     await deliver(paid());
     expect(kv().json(`deposit:${PI}`).status).toBe("failed");
-    const row = kv().puts.find((k) => !k.startsWith("deposit:"))!;
-    expect(kv().json(row)).toMatchObject({ type: "booking", email: "qa@example.com" });
+    const row = kv().puts.find((k) => k.startsWith("msg:"))!;
+    expect(await kv().row(row)).toMatchObject({ type: "booking", email: "qa@example.com" });
+    expect(String(kv().data.get(row)!.value)).not.toContain("qa@example.com");
+  });
+
+  it("still marks the deposit failed and mails hello@ without LEADS_KEY, and writes no plain row", async () => {
+    delete ctx.env.LEADS_KEY;
+    insertOk = false;
+    refundOk = false;
+    await deliver(paid());
+    expect(kv().json(`deposit:${PI}`).status).toBe("failed");
+    expect(kv().puts.filter((k) => k.startsWith("msg:"))).toEqual([]);
+    expect(mails.length).toBeGreaterThan(0);
   });
 });
 
