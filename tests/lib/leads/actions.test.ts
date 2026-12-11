@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { COOLDOWN_MS, DAILY_CAP, dayKey } from "@/lib/leads/enquiry";
-import { FakeEmail, FakeKV, FakeStore, fakeLock, reply } from "../../backend/fakes";
+import { FakeEmail, FakeKV, FakeStore, fakeLock, LEADS_KEY, reply } from "../../backend/fakes";
 import { BookingLock } from "@/worker/booking-lock";
 import { byCodeUnit } from "@/lib/utils";
 
@@ -30,7 +30,7 @@ beforeEach(() => {
   kv = new FakeKV();
   email = new FakeEmail();
   assets = { fetch: vi.fn(async () => reply("jpegbytes", 200, { "content-type": "image/jpeg" })) };
-  ctx.env = { INBOX: kv, EMAIL: email, ASSETS: assets };
+  ctx.env = { INBOX: kv, EMAIL: email, ASSETS: assets, LEADS_KEY };
   ctx.cf = { country: "US" };
   ctx.ip = `203.0.113.${Math.floor(Math.random() * 250)}`;
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -72,7 +72,7 @@ describe("submitEnquiry", () => {
     const res = await send();
     expect(res.status).toBe("sent");
     const [key] = msgs();
-    expect(kv.json(key)).toMatchObject({
+    expect((await kv.row(key))).toMatchObject({
       type: "portrait",
       name: "QA Test",
       email: "qa@example.com",
@@ -80,7 +80,11 @@ describe("submitEnquiry", () => {
       country: "US",
       read: false,
     });
-    expect(kv.data.get(key)!.metadata).toMatchObject({ name: "QA Test", read: false });
+    expect(await kv.summaryOf(key)).toMatchObject({ name: "QA Test", email: "qa@example.com", read: false });
+    // Sealed: no name, address or message in the value or the metadata KV lists.
+    const raw = JSON.stringify(kv.data.get(key));
+    for (const s of ["QA Test", "qa@example.com", "Oct, SF", "A portrait session"]) expect(raw).not.toContain(s);
+    expect(kv.data.get(key)!.metadata).toMatchObject({ type: "portrait", read: false });
     const cool = [...kv.data.keys()].find((k) => k.startsWith("cool:"))!;
     expect(cool).toMatch(/^cool:[0-9a-f]{32}$/);
     expect(cool).not.toContain(ctx.ip);
@@ -107,7 +111,17 @@ describe("submitEnquiry", () => {
 
   it("keeps a header out of the name: no newline reaches the stored copy", async () => {
     await send({ ...GOOD, name: "QA\r\nBcc: victim@example.com" });
-    expect(kv.json(msgs()[0]).name).toBe("QA Bcc: victim@example.com");
+    expect((await kv.row(msgs()[0])).name).toBe("QA Bcc: victim@example.com");
+  });
+
+  it("without LEADS_KEY stores nothing, spends no cooldown, hands back the mailto and tells hello@", async () => {
+    delete ctx.env.LEADS_KEY;
+    const res = await send();
+    expect(res.status).toBe("unconfigured");
+    expect(res.mailto).toMatch(/^mailto:/);
+    // The only write is the alert's own quiet-hour key: no row, no cooldown, no day count.
+    expect(kv.puts.filter((k) => /^(msg|cool|count|ref):/.test(k))).toEqual([]);
+    expect(email.sent.some((m) => String(m.subject).includes("LEADS_KEY"))).toBe(true);
   });
 
   it("holds a second enquiry from the same sender inside five minutes, with a mailto", async () => {
@@ -216,7 +230,7 @@ describe("submitEnquiry", () => {
     const good = Array.from({ length: 10 }, (_, i) => `/work/nova/0${i}.jpg`);
     const res = await send({ ...GOOD, picks: [...good, "https://evil.example/x.jpg", "/work/../../etc/passwd"].join("\n") });
     expect(res.status).toBe("sent");
-    const stored = kv.json(msgs()[0]);
+    const stored = (await kv.row(msgs()[0]));
     expect(stored.picks).toEqual(good.slice(0, 8));
     const inline = (email.sent[0].attachments as { disposition: string; contentId?: string }[]).filter((a) => a.disposition === "inline");
     expect(inline.map((a) => a.contentId)).toEqual(Array.from({ length: 8 }, (_, i) => `pick-${i}`));
@@ -252,7 +266,7 @@ describe("submitEnquiry", () => {
     });
     expect(res.status).toBe("sent");
     const key = msgs()[0];
-    expect(kv.json(key).files).toEqual(["a.jpg", "b.png", "c.heic", "d.HEIC"]);
+    expect((await kv.row(key)).files).toEqual(["a.jpg", "b.png", "c.heic", "d.HEIC"]);
     expect([...kv.data.keys()].filter((k) => k.startsWith(`ref:${key}:`)).length).toBe(4);
     expect(kv.data.get(`ref:${key}:1`)!.metadata).toEqual({ type: "image/png" });
     expect(kv.data.get(`ref:${key}:3`)!.metadata).toEqual({ type: "image/heic" });
@@ -269,7 +283,7 @@ describe("submitEnquiry", () => {
       device: "phone",
     });
     await send({ ...GOOD, email: "ana@acme.studio", context });
-    expect(kv.json(msgs()[0]).context).toEqual({
+    expect((await kv.row(msgs()[0])).context).toEqual({
       page: "/book/events",
       landing: "/",
       referrer: "www.instagram.com",
@@ -287,12 +301,12 @@ describe("submitEnquiry", () => {
   it("stores no context when the browser sent none", async () => {
     ctx.cf = {};
     await send({ ...GOOD, email: "qa@gmail.com" });
-    expect(kv.json(msgs()[0]).context).toBeUndefined();
+    expect((await kv.row(msgs()[0])).context).toBeUndefined();
     expect(email.sent[0].text).not.toContain("Company:");
   });
 
   it("files an unknown shoot type as other", async () => {
     await send({ ...GOOD, type: "<script>" });
-    expect(kv.json(msgs()[0]).type).toBe("other");
+    expect((await kv.row(msgs()[0])).type).toBe("other");
   });
 });

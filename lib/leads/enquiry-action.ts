@@ -6,6 +6,8 @@ import { headers } from "next/headers";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { ContactState } from "@/lib/leads/enquiry";
 import { recordLead } from "@/lib/leads/lead-store";
+import { putEnquiry } from "@/lib/leads/inbox-store";
+import { sealerFor, type Seal } from "@/lib/seal";
 import { sendGotIt } from "@/lib/leads/got-it";
 import { later } from "@/lib/later";
 import { alertLater } from "@/lib/email/error-alert";
@@ -26,7 +28,6 @@ import {
   enquiry,
   enquiryKey,
   problems,
-  summary,
   waitPhrase,
   MAX_REFS,
   takePicks,
@@ -143,6 +144,20 @@ export async function submitEnquiry(_prev: ContactState, formData: FormData): Pr
       };
     }
 
+    // The stored copy is sealed (lib/leads/inbox-store.ts), never written plain. Without LEADS_KEY the form
+    // refuses as recordLead does, before the cooldown or the day's count is spent, and hello@ hears of it.
+    const seal = await sealerFor(env);
+    if (!seal) {
+      console.error("contact", "LEADS_KEY unset or malformed, enquiry not stored");
+      await alertLater("contact: LEADS_KEY unset, enquiry not stored", new Error("LEADS_KEY unset or malformed"));
+      return {
+        status: "unconfigured",
+        values,
+        message: "Something went wrong storing that. Nothing was stored. Use the email link below and it will reach me directly.",
+        mailto,
+      };
+    }
+
     const now = Date.now();
     const day = new Date(now).toISOString().slice(0, 10);
     const hash = await senderHash(h, day);
@@ -153,7 +168,7 @@ export async function submitEnquiry(_prev: ContactState, formData: FormData): Pr
     const country = typeof cf?.country === "string" ? cf.country : undefined;
     // The city Cloudflare places them in, never the address.
     const place = [cf?.city, cf?.region, country].filter((v) => typeof v === "string" && v).join(", ");
-    const { stored, picks, uploads, lead } = await storeEnquiry(env, formData, values, now, country, visitContext(read("context"), place));
+    const { stored, picks, uploads, lead } = await storeEnquiry(env, seal, formData, values, now, country, visitContext(read("context"), place));
     await countSend(inbox, hash, now, gate.today);
     const copied = await sendNotices(env, stored, picks, uploads);
     // The visitor's own "got it" note, once per stored inquiry. Never throws: a failed send is logged and the inquiry stands.
@@ -275,6 +290,7 @@ async function rateLimit(
 /** Writes the enquiry (the record), queues the lead, then stores the visitor's images beside it. */
 async function storeEnquiry(
   env: CloudflareEnv,
+  seal: Seal,
   formData: FormData,
   values: Values,
   now: number,
@@ -297,12 +313,10 @@ async function storeEnquiry(
     ...(picks.length ? { picks } : {}),
     ...(uploads.length ? { files: uploads.map((f) => f.name.slice(0, 80)) } : {}),
   };
-  // The summary rides along as metadata so /admin can draw the whole inbox
-  // from one request. See the note in `lib/leads/enquiry.ts`.
+  // Sealed, with the summary sealed in its metadata so /admin can draw the whole inbox
+  // from one request. See `lib/leads/inbox-store.ts`.
   const key = enquiryKey(now, id.slice(0, 8));
-  await inbox.put(key, JSON.stringify(stored), {
-    metadata: summary(stored),
-  });
+  await putEnquiry(inbox, seal, key, stored);
   // Held, so the mail logged below folds in after it, not over it.
   const lead = recordLead(env, stored.email, {
     event: { at: stored.at, kind: "inquiry", ref: key, note: stored.type },

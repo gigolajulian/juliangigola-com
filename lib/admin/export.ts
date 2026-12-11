@@ -10,7 +10,8 @@ import { leadsCsv } from "@/lib/leads/lead-crm";
 import { everyLead } from "@/lib/leads/lead-store";
 import { balance, isSettled, subtotal } from "@/lib/leads/invoice";
 import type { Summary } from "@/lib/leads/enquiry";
-import { everyKey, type InboxKV } from "@/lib/kv";
+import { inboxRows } from "@/lib/leads/inbox-store";
+import type { InboxKV } from "@/lib/kv";
 import { listProofs, readProof } from "@/lib/proofs/proof-store";
 import type { Proof } from "@/lib/proofs/proof-model";
 import { crc32, zipLayout } from "@/lib/proofs/zip";
@@ -39,9 +40,9 @@ function sources({ kv, s }: Src) {
       ),
     ),
     inbox: once(async () => {
-      const rows: Summary[] = [];
-      for await (const k of everyKey<Summary>(kv, "msg:")) if (k.metadata) rows.push(k.metadata);
-      return rows;
+      // Rows no key opens are left out, as an unopened metadata row was before.
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      return (await inboxRows(kv, s)).filter((r) => !r.sealed).map(({ key, sealed, ...row }): Summary => row);
     }),
   };
 }

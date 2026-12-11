@@ -1,7 +1,8 @@
-import type { BookInput, BookingRecord, BookResult, ChangeResult } from "@/lib/booking/engine";
+import type { BookInput, BookingRecord, BookResult, ChangeResult, Hold, HoldResult } from "@/lib/booking/engine";
 import type { Hours } from "@/lib/booking/rules";
 import type { SendRecord, SendResult } from "@/lib/leads/mail/send";
 import type { SentMail, TrackHit, TrackRecord } from "@/lib/leads/mail/track";
+import type { Claim, LedgerRow } from "@/lib/leads/mail/ledger";
 import { HttpError } from "@/lib/http";
 import { outbound } from "@/lib/net";
 
@@ -18,6 +19,8 @@ export type LockOps = {
   reminded: [string, { ok: true }];
   dueHeads: [null, { records: BookingRecord[] }];
   headed: [string, { ok: true }];
+  /** A reminder or heads-up send failed: kept due for one retry (`markMissed`). */
+  missed: [{ id: string; kind: "reminded" | "headed" }, { ok: true }];
   hours: [null, { hours: Hours }];
   setHours: [Hours, { hours: Hours }];
   /** One more against a daily quota (`key`, `day`), if it is under `cap`: race-safe, the lock runs one op at a time. */
@@ -25,6 +28,10 @@ export type LockOps = {
   get: [string, { record: BookingRecord | null }];
   /** The booking a deposit's intent made, read only: a stuck webhook asks it before warning hello@. */
   byIntent: [string, { record: BookingRecord | null }];
+  /** Holds a paid time while its client pays (`holdOwn`): queued with the bookings, so two can never hold one time. */
+  hold: [{ id: string; slug: string; start: string }, HoldResult];
+  /** The live holds, read only: the picker shows their times as taken. */
+  holds: [null, { held: Hold[] }];
   /** Sends a Gmail draft once (`lib/leads/mail/send.ts`): the lock runs one at a time, so a repeat reads the first one's record. */
   sendDraft: [{ id: string; messageId?: string }, SendResult];
   /** A draft's send record, read only: the desk refuses to change or discard a draft that is sending or sent. */
@@ -36,6 +43,11 @@ export type LockOps = {
   mailBounce: [{ refs: string[]; at: string; reason: string }, { track: string | null }];
   mailRead: [string, { record: TrackRecord | null; hits: TrackHit[] }];
   mailAll: [null, { records: TrackRecord[] }];
+  /** Campaign sent-once ledger and do-not-email (`lib/leads/mail/ledger.ts`); addresses canonical. */
+  campaignClaim: [{ campaign: string; to: string }, { ok: boolean; claim: Claim }];
+  campaignSettle: [{ campaign: string; to: string; draftId: string | null }, { ok: true }];
+  campaignLedger: [string, { claims: LedgerRow[]; noEmail: string[] }];
+  noEmail: [{ to: string; on?: boolean }, { on: boolean }];
 };
 
 /** The longest a lock call may take: a booking inserts a Calendar event inside it. */
