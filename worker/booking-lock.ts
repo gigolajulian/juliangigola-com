@@ -20,6 +20,7 @@ import { type LockOps } from "../lib/lock/client";
 import { takeQuota, type Store } from "../lib/lock/store";
 import { readDraft } from "../lib/leads/mail/drafts";
 import { sendDraft, sendRecord } from "../lib/leads/mail/send";
+import { campaignLedger, claimCampaign, noEmailFlag, settleCampaign } from "../lib/leads/mail/ledger";
 import { allTracks, noteBounce, noteDraft, noteHit, noteSent, readTrack } from "../lib/leads/mail/track";
 
 /* ── the booking lock: one Durable Object for hello@'s calendar ─────
@@ -81,6 +82,13 @@ export class BookingLock {
       mailBounce: async (b) => ({ track: await noteBounce(store, b) }),
       mailRead: (track) => readTrack(store, String(track)),
       mailAll: async () => ({ records: await allTracks(store) }),
+      // Queued, so two batches can't both read the person as free.
+      campaignClaim: ({ campaign, to }) =>
+        this.serial(() => claimCampaign(store, String(campaign), String(to), new Date().toISOString())),
+      campaignSettle: ({ campaign, to, draftId }) =>
+        this.serial(async () => (await settleCampaign(store, String(campaign), String(to), draftId && String(draftId)), { ok: true })),
+      campaignLedger: (campaign) => campaignLedger(store, String(campaign)),
+      noEmail: ({ to, on }) => this.serial(() => noEmailFlag(store, String(to), typeof on === "boolean" ? on : undefined)),
     };
   }
 
