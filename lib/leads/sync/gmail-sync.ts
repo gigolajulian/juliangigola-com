@@ -1,5 +1,6 @@
 import { lockOp } from "@/lib/lock/client";
 import { googleApi } from "@/lib/google";
+import { realFrom } from "@/lib/email/client-mail";
 import { statusOf } from "@/lib/http";
 import { sealerFor, type Sealer } from "@/lib/seal";
 import { logged } from "@/lib/utils";
@@ -70,8 +71,9 @@ export function mailChanges(m: Msg): { email: string; c: Change }[] {
       c: { event: { ...event, kind: "replied" as const }, ...(/invoice/i.test(mailed) ? { mailed } : {}) },
     }));
   }
-  const [email] = people(h("from"));
-  const name = h("from")
+  const from = realFrom(h);
+  const [email] = people(from);
+  const name = from
     .replace(/<[^>]*>/, "")
     .replace(/"/g, "")
     .trim();

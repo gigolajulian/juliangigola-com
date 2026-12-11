@@ -1,5 +1,5 @@
 /* ── the visitor's "got it" note after an inquiry ─────────────────
- * One short mail from book@ (reply-to hello@) once the inquiry is stored.
+ * One short mail from book@ (reply-to per `lib/email/client-mail.ts`) once the inquiry is stored.
  * Fixed text only: it goes to whatever address was typed, so nothing typed
  * (name, details, note) is in it, or the form could mail a stranger a
  * spammer's words (audit 2026-12-07). No reply-time promise (Julian, 2026-12-06). Same look as the booking confirmation
@@ -8,9 +8,10 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import { SIG_DARK, SIG_HTML, SIG_TEXT } from "@/lib/email/email-signature";
+import { CLIENT_FROM, clientReplyTo } from "@/lib/email/client-mail";
 
-const FROM = { name: "Julian Gigola", email: "book@juliangigola.com" };
-const REPLY_TO = "hello@juliangigola.com";
+const FROM = CLIENT_FROM;
+const REPLY_TO = clientReplyTo();
 const CALL = "https://juliangigola.com/book/consultation";
 export function gotItMail() {
   const head = "Thanks. I have your note.";
