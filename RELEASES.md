@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.553
+
+A quote in the Leads desk follows up on day 3, 7 and 14; a release script fix for Windows.
+
 ## v3.0.552
 
 Notion is gone from the site code; the Leads desk keeps its Google Sheet copy.
