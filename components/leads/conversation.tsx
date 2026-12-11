@@ -11,9 +11,9 @@ import { HStack, VStack } from "@astryxdesign/core/Layout";
 import { Card } from "@astryxdesign/core/Card";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Text } from "@astryxdesign/core/Text";
-import { ago, dateTimeLabel } from "@/lib/leads/lead-desk";
+import { ago, dateTimeLabel, now } from "@/lib/leads/lead-desk";
 import { formFacts } from "@/lib/leads/form-facts";
-import { lastMail, STAGES, type Lead, type LeadEvent, type LeadSummary, type Stage } from "@/lib/leads/leads";
+import { cadenceOf, lastMail, STAGES, type Lead, type LeadEvent, type LeadSummary, type Stage } from "@/lib/leads/leads";
 import type { Enquiry } from "@/lib/leads/enquiry";
 import type { Said } from "@/lib/leads/reply/thread";
 
@@ -83,6 +83,30 @@ export function Conversation({ lines }: { lines: Line[] }) {
           </VStack>
         </Card>
       ))}
+    </VStack>
+  );
+}
+
+/** A quote's follow-up cadence as one line of marks: sent ones plain, the one due now in the accent,
+    the rest grey with their day. Drafts only: each nudge opens as a draft he sends. */
+export function Cadence({ l }: { l: Pick<Lead, "stage" | "stageAt" | "events"> }) {
+  const marks = cadenceOf(l, now());
+  if (!marks) return null;
+  const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" });
+  return (
+    <VStack gap={1}>
+      <HStack gap={1} wrap="wrap">
+        {marks.map((m) => (
+          <Badge
+            key={m.label}
+            label={`${m.label} · ${m.state === "due" ? "now" : day(m.at)}`}
+            variant={m.state === "due" ? "info" : "neutral"}
+          />
+        ))}
+      </HStack>
+      <Text type="supporting" size="xsm" color="secondary">
+        Starts again each time they write. Drafts only, you send.
+      </Text>
     </VStack>
   );
 }
