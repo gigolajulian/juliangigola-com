@@ -87,7 +87,11 @@ describe("submitEnquiry", () => {
     expect(kv.data.get(cool)!.ttl).toBe(COOLDOWN_MS / 1000);
     expect(kv.data.get(dayKey(Date.now()))!.value).toBe("1");
     expect(email.sent).toHaveLength(1);
-    expect(email.sent[0]).toMatchObject({ to: "contact@juliangigola.com", replyTo: { name: "QA Test", email: "qa@example.com" } });
+    expect(email.sent[0]).toMatchObject({ to: "contact@juliangigola.com", replyTo: "hello@juliangigola.com" });
+    const m = email.sent[0] as { text: string; html: string };
+    expect(m.text).toMatch(/^Reply to QA:\nmailto:qa@example\.com\?subject=Your%20\w+%20inquiry\n/);
+    expect(m.html).toContain('<a href="mailto:qa@example.com?subject=Your%20');
+    expect(m.text).not.toContain("Reply to this email");
   });
 
   it("still says sent and mails the copy when KV refuses the day count", async () => {
