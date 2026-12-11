@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.547
+
+A lead in the Leads desk can show the words of its emails, once the reply desk is switched on.
+
 ## v3.0.546
 
 The Leads desk right panel can be dragged wider or narrower and remembers its width.
