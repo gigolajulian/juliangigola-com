@@ -288,7 +288,18 @@ export type LeadSummary = Omit<
   dueText?: string;
   /** A quote's follow-ups, from the timeline: see `quoteTrail`. */
   quiet?: QuoteTrail;
+  /** The last mail either way (`lastMail`): who wrote it, when, and his subject when it was his. */
+  mail?: LastMail;
 };
+
+export type LastMail = { in: boolean; at: string; note?: string };
+
+/** The last word between them: their form or mail (`in`), or his reply. */
+export function lastMail(events: LeadEvent[]): LastMail | undefined {
+  const e = [...events].reverse().find((x) => x.kind === "wrote" || x.kind === "replied" || x.kind === "inquiry");
+  if (!e) return undefined;
+  return e.kind === "replied" ? { in: false, at: e.at, ...(e.note ? { note: e.note.slice(0, 60) } : {}) } : { in: true, at: e.at };
+}
 
 /** Events kept per lead: the timeline needs the recent ones, KV values stay small. */
 const KEEP = 50;
@@ -579,6 +590,7 @@ export const leadSummary = ({
 }: Lead): LeadSummary => ({
   ...rest,
   ...(rest.stage === "Quoted" ? { quiet: quoteTrail({ ...rest, events }) } : {}),
+  ...(lastMail(events) ? { mail: lastMail(events) } : {}),
   ...(remind ? { due: remind.at, dueText: remind.text.slice(0, 40) } : {}),
   name: rest.name?.slice(0, 80),
   email: rest.email.slice(0, 120),
