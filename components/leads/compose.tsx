@@ -4,8 +4,8 @@
  * To, subject, a template, the message, Write / Preview (the exact HTML Gmail
  * gets, with his signature) and tracking, on by default. Each pause in typing
  * saves the Gmail draft (`/api/leads/draft`), so Gmail always holds what the
- * sheet shows. Send waits 10 s with Undo: nothing is asked of the server until
- * the 10 s end, so Undo, closing the sheet or closing the app sends nothing.
+ * sheet shows. Send waits UNDO_S (20 s) with Undo: nothing is asked of the server
+ * until it ends, so Undo, closing the sheet or closing the app sends nothing.
  * A window that comes back late (app in the background, laptop asleep) sends
  * nothing either: he taps Send again. The send itself is `/api/leads/send`,
  * Julian's own Access sign-in only, one email per draft for any number of taps.
@@ -28,9 +28,10 @@ import type { LeadSummary } from "@/lib/leads/leads";
 import { bodyHtml, SIGNATURE_FALLBACK } from "@/lib/leads/mail/html";
 import { errorText } from "@/lib/utils";
 
-export const UNDO_S = 10;
+/** One undo window for every send in the desk (this sheet and the Mail screen). */
+export const UNDO_S = 20;
 /** A send window that ends this late (the page was asleep) sends nothing. */
-const LATE_MS = (UNDO_S + 5) * 1000;
+export const LATE_MS = (UNDO_S + 5) * 1000;
 const SAVE_MS = 1200;
 
 type Draft = { id: string; messageId: string };
@@ -152,7 +153,7 @@ export function ComposeSheet({
       const gone = Date.now() - began;
       if (gone < UNDO_S * 1000) return setLeft(Math.ceil((UNDO_S * 1000 - gone) / 1000));
       stop();
-      if (gone > LATE_MS) return setNote("Not sent: the app was away during the 10 s. Send again if you still want it.");
+      if (gone > LATE_MS) return setNote(`Not sent: the app was away during the ${UNDO_S} s. Send again if you still want it.`);
       void sendNow();
     }, 250);
   }
