@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.546
+
+The Leads desk right panel can be dragged wider or narrower and remembers its width.
+
 ## v3.0.545
 
 The Leads desk gets a Mail screen to edit and send replies, switched off for now, and booking alerts reply to hello@.
