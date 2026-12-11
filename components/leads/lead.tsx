@@ -13,7 +13,7 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
-import { Layout, LayoutContent, LayoutHeader, LayoutPanel, HStack, VStack, StackItem, Section } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, LayoutHeader, HStack, VStack, StackItem, Section } from "@astryxdesign/core/Layout";
 import { Card } from "@astryxdesign/core/Card";
 import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { Button } from "@astryxdesign/core/Button";
@@ -72,6 +72,7 @@ import { ComposeSheet } from "@/components/leads/compose";
 import { MailLine, refreshMail } from "@/components/leads/mail-state";
 import { Galleries } from "@/components/leads/galleries";
 import { PlanSection, TaskSection } from "@/components/leads/plan";
+import { ResizablePanel } from "@/components/leads/resizable-panel";
 
 /** A menu row that opens in a new tab. */
 const NEW_TAB = { target: "_blank", rel: "noreferrer" } as const;
@@ -1278,9 +1279,9 @@ export function LeadDesk({
         }
         end={
           size === "wide" ? (
-            <LayoutPanel width={360} hasDivider label="Timeline">
+            <ResizablePanel id="lead" width={360} label="Timeline">
               {timeline}
-            </LayoutPanel>
+            </ResizablePanel>
           ) : undefined
         }
       />
