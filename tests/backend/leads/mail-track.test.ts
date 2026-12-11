@@ -165,6 +165,16 @@ describe("the tracker in the booking Worker", () => {
     expect((await hit("/m/x")).status).toBe(404);
   });
 
+  it("answers its build stamp at /m/build, no-store; the rest of /m stays 404", async () => {
+    const res = await mailTrack(new Request("https://juliangigola.com/m/build"), { ...(env() as object), BUILD_SHA: "abc1234", BUILD_VERSION: "3.0.549" } as never, ctx());
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(await res.json()).toEqual({ sha: "abc1234", version: "3.0.549" });
+    expect(await (await hit("/m/build")).json()).toEqual({ sha: null, version: null });
+    expect((await hit("/m/build/x")).status).toBe(404);
+    expect((await hit("/m/builds")).status).toBe(404);
+  });
+
   it("drops hits for an email never noted, and past the cap", async () => {
     const other = "fedcba9876543210fedcba98";
     await hit(`/m/o/${await signTrack(KEY, other)}.gif`);
