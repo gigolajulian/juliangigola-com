@@ -20,7 +20,7 @@ import { Divider } from "@astryxdesign/core/Divider";
 import { About, joinParts, Age } from "@/components/leads/row";
 import { SkeletonRows, SkeletonText } from "@/components/leads/skeletons";
 import { RefreshButton, RefreshNote } from "@/components/leads/pull-refresh";
-import { dueTasks, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
+import { dueTasks, HIT_UP, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
 import { dayShort } from "@/components/leads/plan";
 import {
   ago,
@@ -138,12 +138,15 @@ export function TodayDesk({
   leads,
   size,
   open,
+  snoozeWeek,
   show,
   loading,
 }: {
   leads: LeadSummary[];
   size: Size;
   open: (l: LeadSummary) => void;
+  /** Snooze a lead a week (the "hit them up" row's second button). */
+  snoozeWeek?: (l: LeadSummary) => void;
   show: () => void;
   /** The list has not landed: what waits on it draws as skeleton (desk motion). */
   loading?: boolean;
@@ -243,6 +246,12 @@ export function TodayDesk({
         <VStack gap={1}>
           <About>{joinParts([l.kind ? shootTag(l.kind) : null, l.stage])}</About>
           {/* their words when the mail is theirs: the line the button answers */}
+          {nextStep(l) === HIT_UP ? (
+            <Text type="body" color="secondary">
+              Day {Math.floor((now() - Date.parse(l.quiet?.from ?? l.stageAt)) / DAY_MS)}, no answer · hit them up yourself (text, call or
+              DM)
+            </Text>
+          ) : null}
           {l.mail?.in && l.snippet ? (
             <Text type="body" color="secondary" maxLines={1}>
               {l.snippet}
@@ -250,7 +259,21 @@ export function TodayDesk({
           ) : null}
         </VStack>
       }
-      endContent={<Button label={nextStep(l) ?? "Open"} size="sm" variant={queueOf(l) === "mail" ? "primary" : "secondary"} onClick={() => open(l)} />}
+      endContent={
+        nextStep(l) === HIT_UP ? (
+          <HStack gap={2} vAlign="center">
+            <Button label="Open" size="sm" variant="secondary" onClick={() => open(l)} />
+            {snoozeWeek ? <Button label="Snooze a week" size="sm" variant="ghost" onClick={() => snoozeWeek(l)} /> : null}
+          </HStack>
+        ) : (
+          <Button
+            label={nextStep(l) ?? "Open"}
+            size="sm"
+            variant={queueOf(l) === "mail" ? "primary" : "secondary"}
+            onClick={() => open(l)}
+          />
+        )
+      }
     />
   );
 
@@ -443,7 +466,10 @@ export function TodayDesk({
                                   endContent={
                                     <HStack gap={2} vAlign="center">
                                       {x.late ? (
-                                        <Badge label={lateBy(x.due!) === 1 ? "1 day late" : `${lateBy(x.due!)} days late`} variant="warning" />
+                                        <Badge
+                                          label={lateBy(x.due!) === 1 ? "1 day late" : `${lateBy(x.due!)} days late`}
+                                          variant="warning"
+                                        />
                                       ) : null}
                                       {l ? <Button label="Open" size="sm" onClick={() => open(l)} /> : null}
                                     </HStack>

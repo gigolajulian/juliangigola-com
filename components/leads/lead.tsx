@@ -74,7 +74,7 @@ import { MailLine, refreshMail } from "@/components/leads/mail-state";
 import { Galleries } from "@/components/leads/galleries";
 import { PlanSection, TaskSection } from "@/components/leads/plan";
 import { ResizablePanel } from "@/components/leads/resizable-panel";
-import { Conversation, LeadStrip, threadOf } from "@/components/leads/conversation";
+import { Cadence, Conversation, LeadStrip, threadOf } from "@/components/leads/conversation";
 import type { Said } from "@/lib/leads/reply/thread";
 import { formDateLabel, formFacts } from "@/lib/leads/form-facts";
 
@@ -572,7 +572,7 @@ function LeadTimeline({
 }
 
 /** What to do now, first on the page, with how long it has waited. `reply` sits beside it (none on a phone, where it is the bottom bar). */
-function LeadNextCard({ view, reply }: { view: LeadView; reply: React.ReactNode }) {
+function LeadNextCard({ view, reply, lead }: { view: LeadView; reply: React.ReactNode; lead: Lead | null }) {
   const { l, step, late, nudgeStep } = view;
   return (
     <Card padding={3}>
@@ -582,19 +582,20 @@ function LeadNextCard({ view, reply }: { view: LeadView; reply: React.ReactNode 
             <Text type="supporting" color="secondary">
               Next step
             </Text>
-            <Heading level={2}>{step ?? "Reply"}</Heading>
+            <Heading level={2}>{step ?? (l.stage === "Quoted" ? "Waiting on them" : "Reply")}</Heading>
             {late ? (
               <HStack gap={2} vAlign="center" wrap="wrap">
                 <Badge label={`${ago(l.stageAt)} waiting`} variant="warning" />
                 <Text type="body" size="sm" color="secondary">
                   {l.stage === "Quoted"
-                    ? nudgeStep === "Mark as lost?"
-                      ? "Three nudges, no answer. Mark it lost?"
+                    ? nudgeStep === "Hit them up"
+                      ? "Three nudges, no answer. Reach them yourself: text, call or DM."
                       : "The quote has had no answer."
                     : "It has had no reply yet."}
                 </Text>
               </HStack>
             ) : null}
+            {lead ? <Cadence l={lead} /> : null}
           </VStack>
         </StackItem>
         {reply}
@@ -716,7 +717,8 @@ export function LeadDesk({
 
   const [contactOpen, setContactOpen] = React.useState(false);
   // What to do now, first on the page. On a phone its buttons sit in the bar at the bottom.
-  const nextCard = step || late ? <LeadNextCard view={view} reply={phoneSize ? null : reply} /> : null;
+  // A quote keeps the card, so its cadence shows between nudges too.
+  const nextCard = step || late || l.stage === "Quoted" ? <LeadNextCard view={view} reply={phoneSize ? null : reply} lead={lead} /> : null;
 
   return (
     <>
