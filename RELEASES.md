@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.549
+
+Each lead in the Leads desk gets its own Drive folder, ready to file consult files and make crew drives.
+
 ## v3.0.548
 
 Each lead in the Leads desk reads as a conversation, and every row says who wrote last and when.

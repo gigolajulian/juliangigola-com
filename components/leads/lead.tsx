@@ -407,6 +407,12 @@ function LeadMoreMenu({
               },
             ]
           : []),
+        ...(lead?.drive?.folder
+          ? [{ label: "Open Drive folder", href: `https://drive.google.com/drive/folders/${lead.drive.folder}`, ...NEW_TAB }]
+          : []),
+        ...(lead?.drive?.crew
+          ? [{ label: "Open crew drive", href: `https://drive.google.com/drive/folders/${lead.drive.crew}`, ...NEW_TAB }]
+          : []),
         ...(lead?.notion ? [{ label: "Open in Notion", href: `https://www.notion.so/${lead.notion.replace(/-/g, "")}`, ...NEW_TAB }] : []),
         { type: "divider" as const },
         {
