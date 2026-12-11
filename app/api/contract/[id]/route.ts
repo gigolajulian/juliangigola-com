@@ -62,7 +62,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         "",
         "Leads: https://juliangigola.com/admin/leads",
       ],
-      { who: { name: sig.name, email: sig.email } },
+      { who: { name: sig.name, email: sig.email }, re: "Your contract" },
     ),
   ]);
   return json({ signed: { name: sig.name, at: sig.at, hash: sig.hash, mark: sig.mark ?? null }, mailed });

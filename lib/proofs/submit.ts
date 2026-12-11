@@ -69,7 +69,7 @@ export async function finalize(env: Env, kv: KV, s: Seal, p: Proof, paid?: Proof
   const a = alertLines(done);
   // "off" silences even this one; every other setting keeps it instant.
   if (done.notify !== "off")
-    await alertHello(env.EMAIL, a.subject, [...a.lines, "", proofUrl(publicId(done))], { who: to ? { name: to, email: to } : undefined });
+    await alertHello(env.EMAIL, a.subject, [...a.lines, "", proofUrl(publicId(done))], { who: to ? { name: to, email: to } : undefined, re: "Your selects" });
   return done;
 }
 
