@@ -5,6 +5,8 @@ import { leadIdOf } from "@/lib/leads/leads";
 import { FakeKV, LEADS_KEY, TEST_ACCESS as KEY } from "../fakes";
 import { sealer } from "@/lib/seal";
 import { desk } from "../desk-routes";
+import { addExample, addMail } from "@/lib/leads/reply/store";
+import { d1 } from "./mail-d1";
 
 /* The lead desk's routes under /api/leads: the leads, their invoices, push, and the imports. The gate is
    /api/inbox's (`lib/admin/gate.ts`), tested there. */
@@ -65,6 +67,27 @@ describe("leads", () => {
     // Marked unread again by hand.
     const again = await desk("PATCH", "", { body: JSON.stringify({ id: leadIdOf(key), seen: false }) });
     expect((await again.json()).lead).toMatchObject({ unread: true });
+  });
+
+  it("opens a lead with the words the reply desk holds for it, both sides and its people, only with the desk on", async () => {
+    await lead("a@example.com", "2026-11-01T10:00:00Z");
+    const id = await idOf("a@example.com");
+    const s = (await sealer(LEADS_KEY))!;
+    const db = d1();
+    const base = { thread: "t", category: "wedding" as const, state: "replied" as const };
+    await addMail(db, s, { ...base, id: "m1", person: id, received: 1 }, { from: "a@example.com", subject: "Sep 25", text: "Is Sep 25 open?" });
+    await addMail(db, s, { ...base, id: "m3", person: await idOf("partner@example.com"), received: 3 }, { from: "partner@example.com", subject: "Re", text: "And the rehearsal?" });
+    await addMail(db, s, { ...base, id: "x", person: await idOf("else@example.com"), received: 4 }, { from: "else@example.com", subject: "Other", text: "Not theirs" });
+    await addExample(db, s, { id: "m2", person: id, source: "hello", category: "wedding", at: 2 }, { incoming: "Is Sep 25 open?", reply: "It is open." }, [1]);
+    expect((await (await desk("GET", `?id=${id}`)).json()).said).toBeUndefined();
+    await desk("PATCH", "", { body: JSON.stringify({ id, people: [{ name: "Partner", email: "partner@example.com" }] }) });
+    ctx.env = { ...ctx.env, REPLY_DESK: "1", MAIL_DB: db, AI: { run: async () => ({}) } };
+    const { said } = await (await desk("GET", `?id=${id}`)).json();
+    expect(said).toEqual([
+      { id: "m1", side: "them", at: 1, text: "Is Sep 25 open?" },
+      { id: "m2", side: "me", at: 2, text: "It is open." },
+      { id: "m3", side: "them", at: 3, text: "And the rehearsal?" },
+    ]);
   });
 
   it("archives, trashes and recovers by hand, and empties only the trash, keeping Inbox rows", async () => {
