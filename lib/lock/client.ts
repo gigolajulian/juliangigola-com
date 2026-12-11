@@ -1,4 +1,4 @@
-import type { BookInput, BookingRecord, BookResult, ChangeResult } from "@/lib/booking/engine";
+import type { BookInput, BookingRecord, BookResult, ChangeResult, Hold, HoldResult } from "@/lib/booking/engine";
 import type { Hours } from "@/lib/booking/rules";
 import type { SendRecord, SendResult } from "@/lib/leads/mail/send";
 import type { SentMail, TrackHit, TrackRecord } from "@/lib/leads/mail/track";
@@ -25,6 +25,10 @@ export type LockOps = {
   get: [string, { record: BookingRecord | null }];
   /** The booking a deposit's intent made, read only: a stuck webhook asks it before warning hello@. */
   byIntent: [string, { record: BookingRecord | null }];
+  /** Holds a paid time while its client pays (`holdOwn`): queued with the bookings, so two can never hold one time. */
+  hold: [{ id: string; slug: string; start: string }, HoldResult];
+  /** The live holds, read only: the picker shows their times as taken. */
+  holds: [null, { held: Hold[] }];
   /** Sends a Gmail draft once (`lib/leads/mail/send.ts`): the lock runs one at a time, so a repeat reads the first one's record. */
   sendDraft: [{ id: string; messageId?: string }, SendResult];
   /** A draft's send record, read only: the desk refuses to change or discard a draft that is sending or sent. */

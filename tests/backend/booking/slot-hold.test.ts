@@ -1,0 +1,127 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FakeKV, FakeStore, fakeLock, reply } from "../fakes";
+import { forgetToken } from "@/lib/google";
+import { lockOp } from "@/lib/lock/client";
+import { HOLD_MS } from "@/lib/booking/engine";
+import { BookingLock } from "@/worker/booking-lock";
+
+/* The slot hold (`holdOwn` in `lib/booking/engine.ts`): POST /api/deposit
+   holds the time before it makes the PaymentIntent, so a second client gets
+   "held" and no intent; the picker hides the time; only the intent carrying
+   the hold may book it; the hold lapses after HOLD_MS. */
+
+vi.useFakeTimers({ toFake: ["Date"] });
+vi.setSystemTime(new Date("2026-11-11T20:00:00Z")); // a Wednesday, noon in San Jose
+
+const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
+vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
+const { POST: deposit } = await import("@/app/api/deposit/route");
+const { GET: slots } = await import("@/app/api/slots/route");
+
+const OAUTH = JSON.stringify({ client_id: "a", client_secret: "b", refresh_token: "c" });
+// Wednesday 2026-11-18, 10 AM Pacific.
+const START = "2026-11-18T18:00:00.000Z";
+// One hold id per tab, as the card sends it (`holdId` in deposit-step.tsx).
+const BODY = {
+  slug: "portraits",
+  start: START,
+  timeZone: "America/Los_Angeles",
+  name: "QA One",
+  email: "one@example.com",
+  hold: "11111111-1111-4111-8111-111111111111",
+};
+const OTHER = { ...BODY, name: "QA Two", email: "two@example.com", hold: "22222222-2222-4222-8222-222222222222" };
+const post = (body: unknown) =>
+  deposit(new Request("https://juliangigola.com/api/deposit", { method: "POST", body: JSON.stringify(body) }));
+
+let intents: URLSearchParams[];
+let stripeDown: boolean;
+let inserts: number;
+let store: FakeStore;
+beforeEach(() => {
+  forgetToken();
+  intents = [];
+  stripeDown = false;
+  inserts = 0;
+  store = new FakeStore();
+  ctx.env = {
+    INBOX: new FakeKV(),
+    PUBLIC_WRITE_LIMIT: { limit: async () => ({ success: true }) },
+    DOWNLOAD_LIMIT: { limit: async () => ({ success: true }) },
+    STRIPE_SECRET_KEY: "sk_test_x",
+    GCAL_OAUTH: OAUTH,
+    BOOKING_LOCK: fakeLock(new BookingLock({ storage: store }, { GCAL_OAUTH: OAUTH })),
+  };
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url.includes("oauth2")) return reply({ access_token: "t", expires_in: 3600 });
+    if (url.includes("/freeBusy")) return reply({ calendars: { primary: { busy: [] } } });
+    if (url.includes("/calendars/primary/events?") && init?.method === "POST") return reply({ id: `ev${++inserts}` });
+    if (url.includes("/calendars/primary/events")) return reply({ items: [] });
+    if (url.endsWith("/payment_intents") && stripeDown) return reply({}, 500);
+    if (url.endsWith("/payment_intents")) {
+      intents.push(new URLSearchParams(String(init?.body)));
+      return reply({ id: `pi_TEST${intents.length}0000000`, client_secret: "s" });
+    }
+    return reply({}, 404);
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const env = () => ctx.env as Parameters<typeof lockOp>[0];
+const book = ({ hold: _, ...b }: typeof BODY, extra: { intent: string; hold?: string }) => lockOp(env(), "book", { ...b, ...extra });
+
+describe("slot hold", () => {
+  it("holds the time for the first client: the second is told it is held and gets no intent", async () => {
+    expect((await post(BODY)).status).toBe(200);
+    expect(intents[0].get("metadata[hold]")).toBe(BODY.hold);
+
+    const second = await post(OTHER);
+    expect(second.status).toBe(409);
+    expect(await second.json()).toEqual({ error: "Someone is booking this time. Pick another.", code: "held" });
+    expect(intents).toHaveLength(1);
+  });
+
+  it("lets the holder retry with changed details, and after Stripe failed, under the same hold", async () => {
+    stripeDown = true;
+    expect((await post(BODY)).status).toBe(502);
+    stripeDown = false;
+    expect((await post({ ...BODY, name: "QA One Edited" })).status).toBe(200);
+    expect(intents[0].get("metadata[hold]")).toBe(BODY.hold);
+  });
+
+  it("makes its own hold id when the card sends none or a bad one", async () => {
+    expect((await post({ ...BODY, hold: "../not-a-hold" })).status).toBe(200);
+    expect(intents[0].get("metadata[hold]")).toMatch(/^[0-9a-f-]{36}$/);
+    expect(intents[0].get("metadata[hold]")).not.toBe("../not-a-hold");
+  });
+
+  it("hides a held time from the picker", async () => {
+    const q = "slug=portraits&start=2026-11-18&end=2026-11-18&timeZone=America/Los_Angeles";
+    const before = (await (await slots(new Request(`https://juliangigola.com/api/slots?${q}`))).json()).slots["2026-11-18"];
+    expect(before).toContain("2026-11-18T10:00:00-08:00");
+    await post(BODY);
+    const after = (await (await slots(new Request(`https://juliangigola.com/api/slots?${q}&fresh`))).json()).slots["2026-11-18"];
+    expect(after).not.toContain("2026-11-18T10:00:00-08:00");
+  });
+
+  it("books the held time only for the intent carrying the hold, then ends the hold", async () => {
+    await post(BODY);
+    expect(await book(OTHER, { intent: "pi_OTHER00000000" })).toEqual({ ok: false, reason: "taken" });
+    const own = await book(BODY, { intent: "pi_TEST10000000", hold: BODY.hold });
+    expect(own.ok).toBe(true);
+    expect((await lockOp(env(), "holds", null)).held).toEqual([]);
+  });
+
+  it("lapses after HOLD_MS", async () => {
+    await post(BODY);
+    vi.setSystemTime(Date.now() + HOLD_MS + 1);
+    expect((await post(OTHER)).status).toBe(200);
+    vi.setSystemTime(new Date("2026-11-11T20:00:00Z"));
+  });
+
+  it("falls back to the plain calendar check when the lock is not there", async () => {
+    ctx.env = { ...ctx.env, BOOKING_LOCK: undefined };
+    expect((await post(BODY)).status).toBe(200);
+    expect(intents[0].get("metadata[hold]")).toBe(BODY.hold);
+  });
+});

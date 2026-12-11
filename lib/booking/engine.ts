@@ -16,7 +16,7 @@ import { looksLikeEmail } from "@/lib/utils";
 import { takesDeposit, LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import { recordLead, type LeadStore } from "@/lib/leads/lead-store";
 import { priceOfEvent } from "@/lib/booking/catalog";
-import { openNow, type HoursKV } from "@/lib/booking/slots";
+import { clashes, openNow, type Busy, type HoursKV } from "@/lib/booking/slots";
 import { statusOf } from "@/lib/http";
 import { asRecord } from "@/lib/json";
 import { lockOp, type LockEnv } from "@/lib/lock/client";
@@ -116,7 +116,7 @@ export function parseBooking(raw: unknown, call = false): Parsed {
 export type CallVia = "Phone" | "Video";
 /** `at`: when a deposit's intent was made (ms). The notice rule counts from it, so paying a minute after picking the
     earliest slot still books; held to the last hour, so an old intent cannot reach back further. */
-export type BookInput = Booking & { via?: CallVia; intent?: string; deposit?: number; at?: number };
+export type BookInput = Booking & { via?: CallVia; intent?: string; deposit?: number; at?: number; hold?: string };
 export const NOTICE_GRACE_MS = 3600e3;
 /** What a booking's deposit was, in dollars: as stored, or the $100 every earlier one paid. Nothing if it took none. */
 export const depositPaid = (r: { intent?: string; deposit?: number }) => (r.intent ? (r.deposit ?? LEGACY_DEPOSIT) : undefined);
@@ -178,6 +178,65 @@ export const bookingByIntent = async (store: Store, intent: string) => {
   return (id && (await findBooking(store, id))) || null;
 };
 
+/* ── holds: a paid time kept while its client pays ─────────────────
+ * POST /api/deposit takes one before it makes the PaymentIntent, and its id
+ * rides on the intent's metadata (`hold`). While it lasts every other
+ * booking, deposit, move and the picker see the time as busy; the webhook's
+ * booking passes the id, so that one payment still books it and the hold
+ * ends there. Nothing else ends a hold: it lapses after HOLD_MS. All holds
+ * sit under one key, rewritten without the lapsed ones on each new hold.
+ * ─────────────────────────────────────────────────────────────── */
+
+export const HOLD_MS = 10 * 60e3;
+export type Hold = { start: number; end: number; until: number };
+const HOLDS = "holds";
+export type HoldResult = { ok: true; until: number } | { ok: false; reason: "taken" | "held" | "unknown" };
+
+/** Holds still running at `now`, by id. */
+export async function liveHolds(store: Store, now = Date.now()): Promise<Record<string, Hold>> {
+  const all = (await store.get<Record<string, Hold>>(HOLDS)) ?? {};
+  return Object.fromEntries(Object.entries(all).filter(([, h]) => h.until > now));
+}
+/** The busy spans of every live hold but `mine`. */
+const heldOthers = async (store: Store, mine?: string): Promise<Busy[]> =>
+  Object.entries(await liveHolds(store))
+    .filter(([id]) => id !== mine)
+    .map(([, h]) => ({ start: h.start, end: h.end }));
+
+/** Holds `start` for hold `id` if no other hold and nothing on the calendars is in the way. Call it only through the lock. */
+export async function holdOwn(
+  store: Store,
+  secret: string | undefined,
+  { id, slug, start }: { id: string; slug: string; start: string },
+  kv?: HoursKV,
+): Promise<HoldResult> {
+  const rule = EVENTS[slug];
+  const t = Date.parse(start);
+  if (!rule || isNaN(t)) return { ok: false, reason: "unknown" };
+  const holds = await liveHolds(store);
+  const others = Object.entries(holds).filter(([k]) => k !== id);
+  if (
+    clashes(
+      rule,
+      others.map(([, h]) => h),
+      t,
+    )
+  )
+    return { ok: false, reason: "held" };
+  if (!(await openNow(secret, slug, start, { kv, hours: await readHours(store) }))) return { ok: false, reason: "taken" };
+  const until = Date.now() + HOLD_MS;
+  await store.put(HOLDS, { ...holds, [id]: { start: t, end: t + rule.length * MINUTE_MS, until } });
+  return { ok: true, until };
+}
+
+/** Ends hold `id`: its booking is made. */
+async function dropHold(store: Store, id: string) {
+  const holds = await liveHolds(store);
+  if (!(id in holds)) return;
+  delete holds[id];
+  await store.put(HOLDS, holds);
+}
+
 /** Books `b` if its time is still open. Call it only through the lock. Throws when Google fails. */
 export async function bookOwn(store: Store, secret: string | undefined, b: BookInput, kv?: HoursKV): Promise<BookResult> {
   const rule = EVENTS[b.slug];
@@ -189,7 +248,9 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
   }
   const now = Date.now();
   const at = typeof b.at === "number" && b.at < now ? Math.max(b.at, now - NOTICE_GRACE_MS) : now;
-  if (!(await openNow(secret, b.slug, b.start, { kv, hours: await readHours(store), now: at }))) return { ok: false, reason: "taken" };
+  const held = await heldOthers(store, b.hold);
+  if (!(await openNow(secret, b.slug, b.start, { kv, hours: await readHours(store), now: at, held })))
+    return { ok: false, reason: "taken" };
 
   const id = newId();
   const end = new Date(Date.parse(b.start) + rule.length * MINUTE_MS).toISOString();
@@ -242,6 +303,8 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
     );
     throw e;
   }
+  // The event holds the time now. A hold left behind only lapses early, so a failed write is logged, never thrown.
+  if (b.hold) await dropHold(store, b.hold).catch((e: unknown) => console.error("booking hold left", String(e)));
   return { ok: true, record };
 }
 
@@ -328,7 +391,8 @@ export async function rescheduleOwn(
   if (Date.parse(was.start) - Date.now() < MOVE_HOURS * HOUR_MS) return { ok: false, reason: "late" };
   const rule = EVENTS[was.slug];
   const t = Date.parse(start);
-  if (!rule || isNaN(t) || !(await openNow(secret, was.slug, start, { mine: was, kv, hours: await readHours(store) })))
+  const held = await heldOthers(store);
+  if (!rule || isNaN(t) || !(await openNow(secret, was.slug, start, { mine: was, kv, hours: await readHours(store), held })))
     return { ok: false, reason: "taken" };
   const end = new Date(t + rule.length * MINUTE_MS).toISOString();
   await googleApi(secret, `/calendars/primary/events/${encodeURIComponent(was.eventId)}?sendUpdates=none`, {

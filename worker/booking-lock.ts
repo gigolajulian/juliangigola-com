@@ -7,6 +7,8 @@ import {
   dueHeadsUp,
   dueReminders,
   findBooking,
+  holdOwn,
+  liveHolds,
   markHeadsUp,
   markReminded,
   readHours,
@@ -63,6 +65,9 @@ export class BookingLock {
       take: ({ key, day, cap }) => this.serial(() => takeQuota(store, String(key), String(day), Number(cap))),
       get: async (id) => ({ record: (await findBooking(store, String(id))) ?? null }),
       byIntent: async (intent) => ({ record: await bookingByIntent(store, String(intent)) }),
+      hold: ({ id, slug, start }) =>
+        this.serial(() => holdOwn(store, env.GCAL_OAUTH, { id: String(id), slug: String(slug), start: String(start) }, env.INBOX)),
+      holds: async () => ({ held: Object.values(await liveHolds(store)) }),
       // Queued with the bookings: Gmail's send happens inside, so a second tap waits and reads the first one's record.
       sendDraft: ({ id, messageId }) =>
         this.serial(() => sendDraft(store, env.GCAL_OAUTH, { id: String(id), messageId: messageId && String(messageId) })),
