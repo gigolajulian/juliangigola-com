@@ -2,8 +2,8 @@
 
 /* ── Today on Astryx ──────────────────────────────────────────────
  * Greeting and one line, four tiles (On you, This week, Stripe,
- * Visits), Your move, what falls due on paperwork, proofs and licences,
- * and the week Mon to Sun in the rail. Read from the lead summaries,
+ * Visits), then Your move as one queue (mail in, follow-ups, money,
+ * shoot steps, each row one button), gallery activity, and the week Mon to Sun in the rail. Read from the lead summaries,
  * /api/money, /api/traffic, the invoices, tasks and the proofs list.
  * ─────────────────────────────────────────────────────────────── */
 
@@ -17,14 +17,14 @@ import { List, ListItem } from "@astryxdesign/core/List";
 import { Badge } from "@astryxdesign/core/Badge";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Divider } from "@astryxdesign/core/Divider";
-import { About, joinParts, Age, Next } from "@/components/leads/row";
+import { About, joinParts, Age } from "@/components/leads/row";
 import { SkeletonRows, SkeletonText } from "@/components/leads/skeletons";
+import { RefreshButton, RefreshNote } from "@/components/leads/pull-refresh";
 import { dueTasks, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
 import { dayShort } from "@/components/leads/plan";
 import {
   ago,
   isSetAside,
-  dateTimeLabel,
   centsLabel,
   isFinishedStage,
   deskCall,
@@ -52,6 +52,21 @@ export const source = (l: LeadSummary) =>
 /** A date is a call while the call is booked, and stays one once it is done and the quote is out: a quoted lead cannot have shot yet. */
 export const isCall = (l: LeadSummary) => l.stage === "Call booked" || (l.stage === "Quoted" && !!l.when && Date.parse(l.when) < now());
 export const callOrShoot = (l: LeadSummary) => (isCall(l) ? "Call" : (shootTag(l.kind) ?? "Shoot"));
+
+/** Today's one queue, as the rethink mock groups it: mail they sent, his follow-ups, money, then shoot steps. */
+export type Queue = "mail" | "follow" | "money" | "steps";
+export const QUEUES: [Queue, string][] = [
+  ["mail", "MAIL IN"],
+  ["follow", "FOLLOW-UPS"],
+  ["money", "MONEY"],
+  ["steps", "SHOOT STEPS"],
+];
+export function queueOf(l: LeadSummary): Queue {
+  const step = nextStep(l);
+  if (step === "Reply" || (l.unread && source(l) === "Leads")) return "mail";
+  if (step === "Send invoice" || l.flags?.length) return "money";
+  return source(l) === "Leads" ? "follow" : "steps";
+}
 
 export type DayEv = { small: string; text: string; who?: string; due?: boolean; l: LeadSummary };
 
@@ -148,7 +163,7 @@ export function TodayDesk({
   const weekday = (iso: string) =>
     ymdPT(Date.parse(iso)) === today ? "today" : new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long" }).format(new Date(iso));
   const line = [
-    moves.length ? `${moves.length} on you${late ? `, ${late} late` : ""}` : null,
+    moves.length ? `${moves.length} ${moves.length === 1 ? "lead" : "leads"} on you${late ? `, ${late} late` : ""}` : null,
     nextShoot ? `a shoot ${weekday(nextShoot.when!)}` : null,
     nextCall ? `a call ${weekday(nextCall.when!)}` : null,
   ]
@@ -156,9 +171,6 @@ export function TodayDesk({
     .join(", ");
   const hour = +new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(now());
   const hello = hour >= 5 && hour < 12 ? "Morning" : hour >= 12 && hour < 18 ? "Afternoon" : "Evening";
-  // Your move splits in two: replies and quotes, then what falls due on paperwork, proofs and licences.
-  const leadMoves = moves.filter((l) => source(l) === "Leads");
-  const dueMoves = moves.filter((l) => source(l) !== "Leads");
 
   const [money, setMoney] = React.useState<MoneyAnswer | string | null>(null);
   React.useEffect(() => {
@@ -208,11 +220,11 @@ export function TodayDesk({
   const m = typeof money === "object" ? money : null;
   const t = typeof traffic === "object" ? traffic : null;
 
+  const queued = moves.length + (Array.isArray(pastDue) ? pastDue.length : 0) + due.length;
   const row = (l: LeadSummary) => (
     <ListItem
       key={l.id}
       align="first-line"
-      onClick={() => open(l)}
       startContent={<StatusDot variant={l.unread ? "accent" : "neutral"} label={l.unread ? "New" : "Read"} />}
       label={
         <HStack gap={2} vAlign="center">
@@ -230,9 +242,15 @@ export function TodayDesk({
       description={
         <VStack gap={1}>
           <About>{joinParts([l.kind ? shootTag(l.kind) : null, l.stage])}</About>
-          <Next l={l} />
+          {/* their words when the mail is theirs: the line the button answers */}
+          {l.mail?.in && l.snippet ? (
+            <Text type="body" color="secondary" maxLines={1}>
+              {l.snippet}
+            </Text>
+          ) : null}
         </VStack>
       }
+      endContent={<Button label={nextStep(l) ?? "Open"} size="sm" variant={queueOf(l) === "mail" ? "primary" : "secondary"} onClick={() => open(l)} />}
     />
   );
 
@@ -305,9 +323,13 @@ export function TodayDesk({
                 .format(now())
                 .toUpperCase()}
             </Eyebrow>
-            <Heading level={1} weight="bold">
-              {hello}, Julian.
-            </Heading>
+            <HStack gap={2} vAlign="center">
+              <Heading level={1} weight="bold">
+                {hello}, Julian.
+              </Heading>
+              <RefreshButton />
+            </HStack>
+            <RefreshNote />
           </VStack>
         </LayoutHeader>
       }
@@ -323,7 +345,7 @@ export function TodayDesk({
             )}
             <Card padding={3}>
               <Grid columns={size === "phone" ? 2 : 5} gap={2}>
-                <Stat v={loading ? undefined : moves.length} sub="on you" />
+                <Stat v={loading ? undefined : queued} sub="on you" />
                 <Stat
                   v={Array.isArray(taskRows) ? due.length : "–"}
                   sub={
@@ -371,88 +393,74 @@ export function TodayDesk({
               </VStack>
             ) : (
               <React.Fragment key="ready">
-                {due.length ? (
-                  <VStack gap={1}>
-                    <Title count={due.length}>Tasks due</Title>
-                    <List hasDividers>
-                      {due.map((x) => {
-                        const l = leads.find((y) => y.id === x.lead);
-                        return (
-                          <ListItem
-                            key={`${x.lead}-${x.id}`}
-                            onClick={l ? () => open(l) : undefined}
-                            label={x.text}
-                            description={x.name}
-                            endContent={
-                              x.late ? (
-                                <Badge label={lateBy(x.due!) === 1 ? "1 day late" : `${lateBy(x.due!)} days late`} variant="warning" />
-                              ) : (
-                                <Text type="code" size="sm" color="secondary" textWrap="nowrap">
-                                  {x.due! <= plusDays(today, 6) ? whenDue(x.due!) : dayShort(x.due!)}
-                                </Text>
-                              )
-                            }
-                          />
-                        );
-                      })}
-                    </List>
-                  </VStack>
-                ) : null}
-                <VStack gap={1}>
+                {/* One queue: everything waiting on him, grouped, each row with one button. */}
+                <VStack gap={3}>
                   <HStack vAlign="center">
                     <StackItem size="fill">
-                      <Title count={leadMoves.length}>Your move</Title>
+                      <Heading level={2}>Your move: {queued}</Heading>
                     </StackItem>
                     <Button label="All leads" variant="ghost" onClick={() => show()} />
                   </HStack>
-                  {leadMoves.length ? (
-                    <List hasDividers>{leadMoves.map(row)}</List>
+                  {typeof pastDue === "string" ? (
+                    <Text type="supporting" color="secondary">
+                      {pastDue}
+                    </Text>
+                  ) : null}
+                  {queued ? (
+                    QUEUES.map(([q, name]) => {
+                      const ls = moves.filter((l) => queueOf(l) === q);
+                      const bills = q === "money" && Array.isArray(pastDue) ? pastDue : [];
+                      const jobs = q === "steps" ? due : [];
+                      if (!ls.length && !bills.length && !jobs.length) return null;
+                      return (
+                        <VStack key={q} gap={1}>
+                          <Eyebrow>{name}</Eyebrow>
+                          <List hasDividers>
+                            {ls.map(row)}
+                            {bills.map((i) => {
+                              const l = leads.find((x) => x.id === i.lead);
+                              return (
+                                <ListItem
+                                  key={i.no}
+                                  label={`${i.name}, invoice ${i.no}`}
+                                  description={`${usd(balance(i))} was due ${shortDate(dueOf(i), true)}${i.sentAt ? "" : " · not sent"}`}
+                                  endContent={
+                                    <HStack gap={2} vAlign="center">
+                                      <Badge label="Overdue" variant="error" />
+                                      {l ? <Button label="Open" size="sm" onClick={() => open(l)} /> : null}
+                                    </HStack>
+                                  }
+                                />
+                              );
+                            })}
+                            {jobs.map((x) => {
+                              const l = leads.find((y) => y.id === x.lead);
+                              return (
+                                <ListItem
+                                  key={`${x.lead}-${x.id}`}
+                                  label={x.text}
+                                  description={`${x.name} · ${x.due! <= plusDays(today, 6) ? whenDue(x.due!) : dayShort(x.due!)}`}
+                                  endContent={
+                                    <HStack gap={2} vAlign="center">
+                                      {x.late ? (
+                                        <Badge label={lateBy(x.due!) === 1 ? "1 day late" : `${lateBy(x.due!)} days late`} variant="warning" />
+                                      ) : null}
+                                      {l ? <Button label="Open" size="sm" onClick={() => open(l)} /> : null}
+                                    </HStack>
+                                  }
+                                />
+                              );
+                            })}
+                          </List>
+                        </VStack>
+                      );
+                    })
                   ) : (
                     <Text type="supporting" color="secondary">
                       Nothing waiting on you.
                     </Text>
                   )}
                 </VStack>
-                {typeof pastDue === "string" ? (
-                  <Text type="supporting" color="secondary">
-                    {pastDue}
-                  </Text>
-                ) : pastDue.length ? (
-                  <VStack gap={1}>
-                    <Title count={pastDue.length}>Overdue</Title>
-                    <List hasDividers>
-                      {pastDue.map((i) => {
-                        const l = leads.find((x) => x.id === i.lead);
-                        return (
-                          <ListItem
-                            key={i.no}
-                            onClick={l ? () => open(l) : undefined}
-                            label={`${i.name}, invoice ${i.no}`}
-                            description={`${usd(balance(i))} was due ${shortDate(dueOf(i), true)}${i.sentAt ? "" : " · not sent"}`}
-                            endContent={<Badge label="Overdue" variant="error" />}
-                          />
-                        );
-                      })}
-                    </List>
-                  </VStack>
-                ) : null}
-                {dueMoves.length ? (
-                  <VStack gap={1}>
-                    {/* a number, so Your move and Due add up to "on you" above; each row badges its own kind */}
-                    <Title count={dueMoves.length}>Due</Title>
-                    <List hasDividers>
-                      {dueMoves.map((l) => (
-                        <ListItem
-                          key={l.id}
-                          onClick={() => open(l)}
-                          label={nextStep(l) ?? l.stage}
-                          description={`${l.name || l.email}${l.when ? ` · ${callOrShoot(l)} ${dateTimeLabel(l.when)}` : ""}`}
-                          endContent={<Badge label={source(l)} variant={source(l) === "Proofs" ? "blue" : "neutral"} />}
-                        />
-                      ))}
-                    </List>
-                  </VStack>
-                ) : null}
                 <VStack gap={1}>
                   <Eyebrow>GALLERY ACTIVITY</Eyebrow>
                   {Array.isArray(acts) && acts.length ? (

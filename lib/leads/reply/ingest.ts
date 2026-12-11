@@ -11,6 +11,7 @@
  * Nothing here logs a subject, a body or an address (PRIV-2).
  * ─────────────────────────────────────────────────────────────── */
 import type { Seal } from "@/lib/seal";
+import { realFrom } from "@/lib/email/client-mail";
 import { fromB64url, logged } from "@/lib/utils";
 import { parseCategory, skipMail, sortPrompt, type Category } from "./sort";
 import { addExample, addMail, canSpend, setState, spend, type MailDb } from "./store";
@@ -82,6 +83,8 @@ export function mailText(p?: Part): string {
 }
 
 const header = (m: FullMsg, n: string) => m.payload?.headers?.find((h) => h.name.toLowerCase() === n)?.value ?? "";
+/** Its From line, the client behind it when the book@ Group rewrote it. */
+const fromOf = (m: FullMsg) => realFrom((n) => header(m, n));
 const ADDRESS = /[\w.+'-]+@[\w-]+(?:\.[\w-]+)+/;
 /** The sender's address, lowercased. */
 export const senderOf = (from: string) => ADDRESS.exec(from)?.[0].toLowerCase() ?? "";
@@ -121,9 +124,9 @@ export async function ingestMail(d: Desk, s: Seal & { id(email: string): Promise
   if (m.labelIds?.includes("SENT")) return learnReply(d, s, m, at);
   const hs = m.payload?.headers ?? [];
   if (skipMail(hs) || (await has(d, "mail", m.id))) return;
-  const from = senderOf(header(m, "from"));
+  const from = senderOf(fromOf(m));
   if (!from || OWN.test(from)) return;
-  const body = { from, name: nameOf(header(m, "from")) || undefined, subject: header(m, "subject").slice(0, 300), text: mailText(m.payload) };
+  const body = { from, name: nameOf(fromOf(m)) || undefined, subject: header(m, "subject").slice(0, 300), text: mailText(m.payload) };
   const category = await sortMail(d, body, await isClient(from).catch(() => false));
   const person = await s.id(from);
   await addMail(d.db, s, { id: m.id, thread: m.threadId ?? null, person, category, state: category === "vendor" ? "not_lead" : "new", received: at }, body);
@@ -186,7 +189,7 @@ async function pairOne(d: Desk, s: Seal & { id(email: string): Promise<string> }
   const i = msgs.findIndex((x) => x.id === id);
   const before = msgs.slice(0, Math.max(0, i)).reverse().find((x) => !x.labelIds?.includes("SENT"));
   if (!before || skipMail(before.payload?.headers ?? [])) return false;
-  const from = senderOf(header(before, "from"));
+  const from = senderOf(fromOf(before));
   const reply = mailText(msgs[i].payload);
   const incoming = { from, subject: header(before, "subject").slice(0, 300), text: mailText(before.payload) };
   if (!from || OWN.test(from) || !reply || !incoming.text) return false;

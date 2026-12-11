@@ -7,7 +7,9 @@
  * change a rule or reach a tool. A model answer outside the list is "other".
  * ─────────────────────────────────────────────────────────────── */
 
-export const CATEGORIES = ["wedding", "portrait", "brand", "client", "vendor", "other"] as const;
+import { realFrom, viaBookGroup } from "@/lib/email/client-mail";
+
+export const CATEGORIES =["wedding", "portrait", "brand", "client", "vendor", "other"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 /** How each category reads on the desk. */
@@ -28,10 +30,13 @@ const RECEIPT = /\b(receipt|invoice #|order (confirmation|#)|your order|payment 
 
 /** Whether a message is bulk or automated mail that never gets a reply: newsletters, receipts, no-reply senders. */
 export function skipMail(headers: Headers): boolean {
-  if (header(headers, "list-unsubscribe") || header(headers, "list-id")) return true;
-  if (/^(bulk|list|junk)$/i.test(header(headers, "precedence").trim())) return true;
+  // The book@ Group stamps list headers on every client mail it passes on: those are people, not a newsletter.
+  if (!viaBookGroup((n) => header(headers, n))) {
+    if (header(headers, "list-unsubscribe") || header(headers, "list-id")) return true;
+    if (/^(bulk|list|junk)$/i.test(header(headers, "precedence").trim())) return true;
+  }
   if (/^auto-(generated|replied)/i.test(header(headers, "auto-submitted").trim())) return true;
-  if (NO_REPLY.test(header(headers, "from"))) return true;
+  if (NO_REPLY.test(realFrom((n) => header(headers, n)))) return true;
   return RECEIPT.test(header(headers, "subject"));
 }
 

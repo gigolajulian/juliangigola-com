@@ -1,5 +1,6 @@
 "use server";
 
+import { formFacts } from "@/lib/leads/form-facts";
 import { enquirySource, formSource } from "@/lib/leads/source";
 import { headers } from "next/headers";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -306,7 +307,8 @@ async function storeEnquiry(
   const lead = recordLead(env, stored.email, {
     event: { at: stored.at, kind: "inquiry", ref: key, note: stored.type },
     name: stored.name,
-    kind: stored.type,
+    // A service page's Inquire posts "session" with the shoot in `detail` (lib/leads/form-facts.ts).
+    kind: formFacts(stored).shoot ?? stored.type,
     snippet: stored.message,
     refs: uploads.length,
     source: formSource(formData.get("source")) ?? enquirySource(context),
