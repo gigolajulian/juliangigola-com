@@ -9,7 +9,7 @@ import { accessToken, isAdminEmail, ownWrite, verifyAccess, viaAccess, type Acce
  *   the old admin key (INBOX_KEY) and GitHub token ways in are gone.
  *   `refuseAdmin` is the same gate as the 401 every one of those routes answers.
  * - `fromWorker`: the booking Worker calling the site (leads/gmail,
- *   leads/mail, leads/sheet, leads/weekly, proof/daily), with `WORKER_KEY` as the bearer.
+ *   leads/mail, leads/sheet, leads/weekly, proof/daily, health/google), with `WORKER_KEY` as the bearer.
  * ─────────────────────────────────────────────────────────────── */
 
 const sha256Bytes = async (s: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));

@@ -10,6 +10,7 @@ import {
   holdOwn,
   liveHolds,
   markHeadsUp,
+  markMissed,
   markReminded,
   readHours,
   rescheduleOwn,
@@ -58,6 +59,7 @@ export class BookingLock {
       reminded: async (id) => ({ ok: (await markReminded(store, String(id)), true) }),
       dueHeads: async () => ({ records: await dueHeadsUp(store) }),
       headed: async (id) => ({ ok: (await markHeadsUp(store, String(id)), true) }),
+      missed: async ({ id, kind }) => ({ ok: (await markMissed(store, String(id), kind === "headed" ? "headed" : "reminded"), true) }),
       // Dates already past are dropped on read, so the desk's Hours never lists them.
       hours: async () => ({ hours: await readHours(store) }),
       // Checked by the route (`cleanHours`); queued so no booking reads half of it.

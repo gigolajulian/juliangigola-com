@@ -18,6 +18,8 @@ export type LockOps = {
   reminded: [string, { ok: true }];
   dueHeads: [null, { records: BookingRecord[] }];
   headed: [string, { ok: true }];
+  /** A reminder or heads-up send failed: kept due for one retry (`markMissed`). */
+  missed: [{ id: string; kind: "reminded" | "headed" }, { ok: true }];
   hours: [null, { hours: Hours }];
   setHours: [Hours, { hours: Hours }];
   /** One more against a daily quota (`key`, `day`), if it is under `cap`: race-safe, the lock runs one op at a time. */
