@@ -3,9 +3,11 @@
 
   // The booking lock (`booking-lock.ts`), apart from the site's Worker so
   // the site's version uploads never carry a Durable Object migration.
-  // Deploy by hand, only on Julian's OK:
+  // It ships with a release when the release changes it: `scripts/release.sh` deploys it from the
+  // release commit, stamped for GET /m/build, and `scripts/live-check.mjs` checks the stamp. By hand,
+  // only on Julian's OK, stamp it too or live-check fails:
   //
-  //   npx wrangler deploy -c worker/wrangler.jsonc
+  //   npx wrangler deploy -c worker/wrangler.jsonc --var BUILD_SHA:$(git rev-parse HEAD) --var BUILD_VERSION:<v>
   //
   // Secrets, set once each (the same values as on `juliangigola`):
   //   npx wrangler secret put GCAL_OAUTH -c worker/wrangler.jsonc

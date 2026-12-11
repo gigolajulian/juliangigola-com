@@ -128,12 +128,21 @@ describe("GET", () => {
 });
 
 describe("PATCH", () => {
-  it("marks read and keeps the row's metadata", async () => {
+  it("marks read, keeps the row's summary, and seals a row from before sealing", async () => {
     const k = await seed(1_000, "aaaaaaaa");
     const res = await PATCH(req("PATCH", { body: JSON.stringify({ key: k, read: true }) }));
     expect(res.status).toBe(200);
-    expect(kv.json(k).read).toBe(true);
-    expect(kv.data.get(k)!.metadata).toMatchObject({ read: true, name: "Person aaaaaaaa" });
+    expect((await kv.row(k)).read).toBe(true);
+    expect(kv.data.get(k)!.metadata).toMatchObject({ read: true, type: "portrait" });
+    expect(await kv.summaryOf(k)).toMatchObject({ read: true, name: "Person aaaaaaaa" });
+    expect(JSON.stringify(kv.data.get(k))).not.toContain("aaaaaaaa@example.com");
+  });
+
+  it("refuses to change a row without LEADS_KEY rather than write it plain", async () => {
+    const k = await seed(1_000, "aaaaaaaa");
+    ctx.env = { INBOX: kv, TEST_ACCESS: KEY };
+    expect((await PATCH(req("PATCH", { body: JSON.stringify({ key: k, read: true }) }))).status).toBe(503);
+    expect(kv.json(k).read).toBe(false);
   });
 
   it("answers 400 to bad JSON and bad fields, 404 to a missing message", async () => {

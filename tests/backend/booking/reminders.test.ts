@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEmail, FakeStore, fakeLock } from "../fakes";
-import { saveBooking, type BookingRecord } from "@/lib/booking/engine";
+import { dueReminders, findBooking, saveBooking, type BookingRecord } from "@/lib/booking/engine";
 import { BookingLock } from "@/worker/booking-lock";
 import { remind } from "@/worker/index";
 
@@ -78,15 +78,70 @@ describe("reminders", () => {
     expect(client.sent).toHaveLength(2);
   });
 
-  it("counts only the mails that went out, and still marks a failed one so it is never sent twice", async () => {
+  it("retries a failed send once the next hour, and sends it only once", async () => {
     await saveBooking(store, rec("due", 23.5));
     client.broken = true;
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await remind(env)).toBe(0);
+    expect((await findBooking(store, "due"))?.remindFailed).toBeTruthy();
     client.broken = false;
+    expect(await remind(env)).toBe(1);
+    expect(await remind(env)).toBe(0);
+    expect(client.sent).toHaveLength(1);
+    expect((await findBooking(store, "due"))?.reminded).toBeTruthy();
+    err.mockRestore();
+  });
+
+  it("after a second failure marks it done and tells hello@ the time and kind, never the client's address", async () => {
+    await saveBooking(store, rec("due", 23.5));
+    // Mail to the client fails; mail to hello@ goes through.
+    const send = client.send.bind(client);
+    client.send = async (m) => {
+      if (m.to !== "hello@juliangigola.com") throw new Error("destination not verified");
+      return send(m);
+    };
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await remind(env)).toBe(0);
     expect(client.sent).toHaveLength(0);
+    expect(await remind(env)).toBe(0);
+    expect(client.sent).toHaveLength(1);
+    const alert = client.sent[0];
+    expect(alert.from).toEqual(expect.objectContaining({ email: "book@juliangigola.com" }));
+    expect(alert.subject).toMatch(/^Reminder not sent: Portraits, Nov 12, 2026/);
+    expect(String(alert.text)).toContain("day-before reminder");
+    expect(JSON.stringify(alert)).not.toContain("due@example.com");
+    expect((await findBooking(store, "due"))?.reminded).toBeTruthy();
+    // Done: no third try, no second alert.
+    expect(await remind(env)).toBe(0);
+    expect(client.sent).toHaveLength(1);
     err.mockRestore();
+  });
+
+  it("a retry is marked done before it sends, so a crash mid-send never mails twice", async () => {
+    await saveBooking(store, rec("due", 23.5, { remindFailed: new Date().toISOString() }));
+    let markedAtSend: string | undefined;
+    client.send = async () => {
+      markedAtSend ??= (await findBooking(store, "due"))?.reminded;
+      throw new Error("crash");
+    };
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await remind(env);
+    // The mark was already stored when the send started.
+    expect(markedAtSend).toBeTruthy();
+    expect(await dueReminders(store)).toEqual([]);
+  });
+
+  it("retries a failed heads-up the same way", async () => {
+    await saveBooking(store, rec("paid", 60, { intent: "pi_TEST1234567890" }));
+    client.broken = true;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await remind(env)).toBe(0);
+    expect((await findBooking(store, "paid"))?.headsFailed).toBeTruthy();
+    client.broken = false;
+    expect(await remind(env)).toBe(1);
+    expect(await remind(env)).toBe(0);
+    expect(client.sent).toHaveLength(1);
+    expect((await findBooking(store, "paid"))?.headsUp).toBeTruthy();
   });
 
   it("a call reads as a call", async () => {

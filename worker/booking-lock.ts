@@ -7,7 +7,10 @@ import {
   dueHeadsUp,
   dueReminders,
   findBooking,
+  holdOwn,
+  liveHolds,
   markHeadsUp,
+  markMissed,
   markReminded,
   readHours,
   rescheduleOwn,
@@ -17,6 +20,7 @@ import { type LockOps } from "../lib/lock/client";
 import { takeQuota, type Store } from "../lib/lock/store";
 import { readDraft } from "../lib/leads/mail/drafts";
 import { sendDraft, sendRecord } from "../lib/leads/mail/send";
+import { campaignLedger, claimCampaign, noEmailFlag, settleCampaign } from "../lib/leads/mail/ledger";
 import { allTracks, noteBounce, noteDraft, noteHit, noteSent, readTrack } from "../lib/leads/mail/track";
 
 /* ── the booking lock: one Durable Object for hello@'s calendar ─────
@@ -56,6 +60,7 @@ export class BookingLock {
       reminded: async (id) => ({ ok: (await markReminded(store, String(id)), true) }),
       dueHeads: async () => ({ records: await dueHeadsUp(store) }),
       headed: async (id) => ({ ok: (await markHeadsUp(store, String(id)), true) }),
+      missed: async ({ id, kind }) => ({ ok: (await markMissed(store, String(id), kind === "headed" ? "headed" : "reminded"), true) }),
       // Dates already past are dropped on read, so the desk's Hours never lists them.
       hours: async () => ({ hours: await readHours(store) }),
       // Checked by the route (`cleanHours`); queued so no booking reads half of it.
@@ -63,6 +68,9 @@ export class BookingLock {
       take: ({ key, day, cap }) => this.serial(() => takeQuota(store, String(key), String(day), Number(cap))),
       get: async (id) => ({ record: (await findBooking(store, String(id))) ?? null }),
       byIntent: async (intent) => ({ record: await bookingByIntent(store, String(intent)) }),
+      hold: ({ id, slug, start }) =>
+        this.serial(() => holdOwn(store, env.GCAL_OAUTH, { id: String(id), slug: String(slug), start: String(start) }, env.INBOX)),
+      holds: async () => ({ held: Object.values(await liveHolds(store)) }),
       // Queued with the bookings: Gmail's send happens inside, so a second tap waits and reads the first one's record.
       sendDraft: ({ id, messageId }) =>
         this.serial(() => sendDraft(store, env.GCAL_OAUTH, { id: String(id), messageId: messageId && String(messageId) })),
@@ -74,6 +82,13 @@ export class BookingLock {
       mailBounce: async (b) => ({ track: await noteBounce(store, b) }),
       mailRead: (track) => readTrack(store, String(track)),
       mailAll: async () => ({ records: await allTracks(store) }),
+      // Queued, so two batches can't both read the person as free.
+      campaignClaim: ({ campaign, to }) =>
+        this.serial(() => claimCampaign(store, String(campaign), String(to), new Date().toISOString())),
+      campaignSettle: ({ campaign, to, draftId }) =>
+        this.serial(async () => (await settleCampaign(store, String(campaign), String(to), draftId && String(draftId)), { ok: true })),
+      campaignLedger: (campaign) => campaignLedger(store, String(campaign)),
+      noEmail: ({ to, on }) => this.serial(() => noEmailFlag(store, String(to), typeof on === "boolean" ? on : undefined)),
     };
   }
 

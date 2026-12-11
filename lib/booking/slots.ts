@@ -18,7 +18,11 @@ export const CALENDARS = ["primary"];
 /* shortcut: freeBusy refuses long ranges, so it is asked in 60-day pieces. */
 const PIECE = 60 * DAY_MS;
 
-type Busy = { start: number; end: number; label?: string };
+export type Busy = { start: number; end: number; label?: string };
+
+/** Whether a session of `rule` at `s` (ms), with its buffers, touches anything in `busy`. */
+export const clashes = (rule: Rule, busy: Busy[], s: number) =>
+  busy.some((b) => b.start < s + (rule.length + rule.after) * 6e4 && b.end > s - (rule.before ?? 0) * 6e4);
 
 /** How far `tz` is ahead of UTC at `ms`, in ms. */
 function offset(ms: number, tz: string) {
@@ -73,8 +77,7 @@ export function startsFor(rule: Rule, busy: Busy[], from: number, to: number, no
     const close = instantIn(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), open[1]);
     for (let s = instantIn(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), open[0]); s <= close; s += step) {
       if (s < earliest || s >= latest) continue;
-      const end = s + (rule.length + rule.after) * 6e4;
-      if (!busy.some((b) => b.start < end && b.end > s - (rule.before ?? 0) * 6e4)) out.push(s);
+      if (!clashes(rule, busy, s)) out.push(s);
     }
   }
   return out;
@@ -268,8 +271,9 @@ export async function busyBetween(secret: string | undefined, from: number, to: 
     Starts are in the visitor's zone, grouped by their day there. */
 export type SlotsAnswer = { title: string; length: number; where: boolean; slots: Record<string, string[]> };
 
-/** What a slot check may know beyond the calendar: the booking being moved (`mine`), the store of extra calendars, the hours. */
-export type SlotOpts = { now?: number; mine?: { start: string; end: string }; kv?: HoursKV; hours?: Hours };
+/** What a slot check may know beyond the calendar: the booking being moved (`mine`), the store of extra calendars, the hours,
+    and times held for a client paying (`held`, from the lock: `liveHolds` in `lib/booking/engine.ts`). */
+export type SlotOpts = { now?: number; mine?: { start: string; end: string }; kv?: HoursKV; hours?: Hours; held?: Busy[] };
 
 /** Open starts of `slug` between `from` and `to`, as UTC ms. `mine`: a booking being moved, whose own time is not in the way. `kv`: where the extra calendars are listed. */
 export async function openStarts(
@@ -277,7 +281,7 @@ export async function openStarts(
   slug: string,
   from: number,
   to: number,
-  { now = Date.now(), mine, kv, hours }: SlotOpts = {},
+  { now = Date.now(), mine, kv, hours, held = [] }: SlotOpts = {},
 ) {
   const rule = EVENTS[slug];
   if (!rule) return [];
@@ -285,7 +289,7 @@ export async function openStarts(
   const busy = (
     await busyBetween(secret, Math.max(from, now) - (rule.before ?? 0) * 6e4, to + (rule.length + rule.after) * 6e4, kv)
   ).filter((b) => !mine || b.start !== Date.parse(mine.start) || b.end !== Date.parse(mine.end));
-  return startsFor(rule, busy, from, to, now, hours);
+  return startsFor(rule, [...busy, ...held], from, to, now, hours);
 }
 
 /** Whether `start` (ISO) is still open for `slug`, asking Google now. */

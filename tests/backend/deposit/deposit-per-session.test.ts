@@ -98,7 +98,17 @@ const open = (slug: string) =>
 
 /** Stripe's signed `payment_intent.succeeded` for the intent the site just made, at `cents`. */
 async function pay(slug: string, cents: number) {
-  const metadata = { kind: "deposit", slug, start: WHEN, timeZone: "America/Los_Angeles", name: "QA Test", email: "qa@example.com" };
+  // The slot hold rides on the intent as the site made it (`intentForm`), so the webhook may book the held time.
+  const hold = stripeCalls.find((c) => c.url.endsWith("/payment_intents"))?.form.get("metadata[hold]");
+  const metadata = {
+    kind: "deposit",
+    slug,
+    start: WHEN,
+    timeZone: "America/Los_Angeles",
+    name: "QA Test",
+    email: "qa@example.com",
+    ...(hold && { hold }),
+  };
   const raw = JSON.stringify({
     type: "payment_intent.succeeded",
     data: { object: { id: PI, amount: cents, amount_received: cents, currency: "usd", metadata } },

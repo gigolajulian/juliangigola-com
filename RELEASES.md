@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.551
+
+Paid bookings hold their time while the client pays; the booking Worker checks the Google token hourly; campaign drafts and sealed Inbox rows land, both switched off or unused for now.
+
 ## v3.0.550
 
 Home intro holds its frames during the splash; the Leads desk gets a Your move queue, a refresh button, one 20 s undo and cleaner labels; Gmail sync catches up past 25 mails; nightly backups retry.

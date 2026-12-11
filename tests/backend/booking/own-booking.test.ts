@@ -66,6 +66,7 @@ beforeEach(() => {
       new BookingLock({ storage: store }, { GCAL_OAUTH: JSON.stringify({ client_id: "a", client_secret: "b", refresh_token: "c" }) }),
     ),
     INBOX: kv,
+    LEADS_KEY,
     CLIENT_EMAIL: client,
     EMAIL: mail,
     STRIPE_SECRET_KEY: "sk_test_x",
@@ -120,9 +121,19 @@ describe("POST /api/book (a free call)", () => {
     expect(inserts[0].body).toMatchObject({ summary: "Editorial call: QA Test", attendees: [{ email: "qa@example.com" }] });
     expect(store.data.get(`b:${out.id}`)).toMatchObject({ eventId: "ev1", email: "qa@example.com", call: true });
     await settled();
-    expect(kv.json(kv.puts.find((k) => !k.startsWith("callcap:"))!)).toMatchObject({ type: "booking", name: "QA Test" });
+    expect(await kv.row(kv.puts.find((k) => k.startsWith("msg:"))!)).toMatchObject({ type: "booking", name: "QA Test" });
     expect(client.sent).toHaveLength(1);
     expect(String(client.sent[0].html)).not.toContain("cal.com");
+  });
+
+  it("without LEADS_KEY still books and mails, and writes no Inbox row, plain or sealed", async () => {
+    delete ctx.env.LEADS_KEY;
+    const res = await post(CALL);
+    expect(res.status).toBe(200);
+    await settled();
+    expect(inserts).toHaveLength(1);
+    expect(kv.puts.filter((k) => k.startsWith("msg:"))).toEqual([]);
+    expect(client.sent).toHaveLength(1);
   });
 
   it("keeps no Where on a call, so a stranger's text never reaches the client's mail", async () => {
@@ -196,7 +207,7 @@ describe("bookDeposit (a paid session on the site's engine)", () => {
     expect(await bookDeposit(env(), "pi_TEST1234567890", META)).toBe("booked");
     expect(inserts).toHaveLength(1);
     expect(inserts[0].body.description).toContain("pi_TEST1234567890");
-    expect(kv.json(kv.puts.find((k) => k.startsWith("msg:"))!)).toMatchObject({
+    expect(await kv.row(kv.puts.find((k) => k.startsWith("msg:"))!)).toMatchObject({
       type: "booking",
       deposit: expect.stringContaining("pi_TEST1234567890"),
     });

@@ -13,6 +13,8 @@
  *
  * Wait about 90 seconds after a deploy goes live before running it.
  * Not named check-*.mjs on purpose: the commit gate runs those offline.
+ * On juliangigola.com it also checks /api/build is main and /m/build (the booking
+ * Worker) carries main's last change to the Worker (scripts/worker-changed.mjs).
  * Exits 1 on any failure. About 150 requests: pages once, files once each.
  */
 
@@ -49,6 +51,23 @@ if (origin === "https://juliangigola.com") {
   }).split(/\s/)[0];
   if (sha !== head) failures.push(`live build ${String(sha).slice(0, 7)} is not main ${head.slice(0, 7)}`);
   else console.log(`live build is main ${head.slice(0, 7)}`);
+
+  // The booking Worker deploys apart (scripts/release.sh): its stamped commit must contain main's last change to it.
+  // shortcut: the import graph is this checkout's (release.sh runs it on origin/next, a superset of main).
+  const res = await fetch(`${origin}/m/build?x=${Date.now()}`, { headers: { "cache-control": "no-cache" } });
+  const wsha = res.ok ? (await res.json()).sha : null;
+  if (!wsha) failures.push(`booking Worker has no build stamp (/m/build ${res.status}): deploy it through scripts/release.sh`);
+  else {
+    execFileSync("git", ["fetch", "-q", "origin", "main"]);
+    const { lastChange } = await import("./worker-changed.mjs");
+    const need = lastChange("origin/main");
+    try {
+      execFileSync("git", ["merge-base", "--is-ancestor", need, wsha], { stdio: "ignore" });
+      console.log(`booking Worker ${wsha.slice(0, 7)} has main's last Worker change ${need.slice(0, 7)}`);
+    } catch {
+      failures.push(`booking Worker ${wsha.slice(0, 7)} is older than main's last Worker change ${need.slice(0, 7)} (or unknown here)`);
+    }
+  }
 }
 
 console.log(`${pages.length} pages, ${assets.size} files`);

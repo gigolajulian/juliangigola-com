@@ -98,6 +98,14 @@ interface CloudflareEnv {
    *   wrangler secret put WORKER_KEY -c worker/wrangler.jsonc
    */
   WORKER_KEY?: string;
+
+  /**
+   * The only addresses a campaign batch may draft to (`app/api/leads/campaign`), comma separated: Julian's own
+   * test addresses while client mail is on hold (MAIL PROTO PLAN-campaigns.md). Unset, the batch drafts nothing.
+   *
+   *   wrangler versions secret put MAIL_PROTO_TO
+   */
+  MAIL_PROTO_TO?: string;
   /**
    * The Lightroom plugin's own key: the bearer it publishes client galleries with, on /api/proof only
    * (`lib/proofs/desk-api.ts`). Rotate with `wrangler versions secret put LIGHTROOM_KEY` and paste the new one in the plugin.
