@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.552
+
+Notion is gone from the site code; the Leads desk keeps its Google Sheet copy.
+
 ## v3.0.551
 
 Paid bookings hold their time while the client pays; the booking Worker checks the Google token hourly; campaign drafts and sealed Inbox rows land, both switched off or unused for now.

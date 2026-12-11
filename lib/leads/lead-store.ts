@@ -280,7 +280,7 @@ export async function dropProofOpens(kv: KV, s: Sealer, email: string, token: st
   const { id, lead } = await findLead(kv, s, email);
   const events = lead?.events.filter((e) => !(e.kind === "proofs" && e.ref === token));
   if (lead && events && events.length < lead.events.length) {
-    if (events.length || lead.notes || lead.remind || lead.invoices?.length || lead.deposit || lead.notion || lead.people?.length)
+    if (events.length || lead.notes || lead.remind || lead.invoices?.length || lead.deposit || lead.people?.length)
       await writeLead(kv, s, id, { ...lead, events });
     else await kv.delete(leadStoreKey(id));
   }
