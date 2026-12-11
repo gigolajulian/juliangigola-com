@@ -85,6 +85,7 @@ describe("POST /api/leads/gmail", () => {
         headers: [
           { name: "From", value: from },
           { name: "Subject", value: "Shot list" },
+          ...(from.includes("shop") ? [{ name: "List-Unsubscribe", value: "<mailto:u@shop.com>" }] : []),
         ],
       },
     });
@@ -101,5 +102,115 @@ describe("POST /api/leads/gmail", () => {
     expect(await (await call(`Bearer ${SECRET}`)).json()).toEqual({ folded: 1 });
     expect((await readLead(kv as never, s, id))?.events.map((e) => e.kind)).toEqual(["inquiry", "wrote"]);
     expect(await readLead(kv as never, s, await s.id("ana@agency.com"))).toBeNull();
+  });
+
+  describe("a stranger's first email", () => {
+    const mail = (mid: string, from: string, more: { name: string; value: string }[] = [], labels = ["INBOX"]) => ({
+      id: mid,
+      labelIds: labels,
+      snippet: "Hi, are you free in March for portraits?",
+      internalDate: String(Date.UTC(2026, 11, 10, 12)),
+      payload: { headers: [{ name: "From", value: from }, { name: "Subject", value: "Portraits" }, ...more] },
+    });
+    const run = async (msgs: Record<string, unknown>) => {
+      await kv.put(CURSOR, "100");
+      vi.stubGlobal("fetch", async (url: string) =>
+        url.includes("oauth2")
+          ? Response.json({ access_token: "t", expires_in: 3600 })
+          : url.includes("/history")
+            ? Response.json({
+                history: [{ id: "101", messagesAdded: Object.keys(msgs).map((id) => ({ message: { id } })) }],
+                historyId: "101",
+              })
+            : Response.json(msgs[url.match(/messages\/([^?]+)/)![1]]),
+      );
+      return (await (await call(`Bearer ${SECRET}`)).json()) as { folded: number };
+    };
+
+    it("becomes an unsorted lead from email; bulk, automated and his own mail do not", async () => {
+      const s = (await sealer(LEADS_KEY))!;
+      const out = await run({
+        a: mail("a", "Mia Chen <mia@gmail.com>"),
+        b: mail("b", "news@shop.com", [{ name: "List-Unsubscribe", value: "<mailto:u@shop.com>" }]),
+        c: mail("c", "Stripe <no-reply@stripe.com>"),
+        d: mail("d", "Website <enquiries@notifications.juliangigola.com>"),
+        e: mail("e", "Out <away@firm.com>", [{ name: "Auto-Submitted", value: "auto-replied" }]),
+        f: mail("f", "Deals <deals@brand.com>", [], ["INBOX", "CATEGORY_PROMOTIONS"]),
+      });
+      expect(out).toEqual({ folded: 1 });
+      const mia = await readLead(kv as never, s, await s.id("mia@gmail.com"));
+      expect(mia).toMatchObject({ name: "Mia Chen", stage: "Inquiry", source: "Email", flags: ["unsorted"], unread: true });
+      expect(mia?.snippet).toContain("March");
+      for (const who of [
+        "news@shop.com",
+        "no-reply@stripe.com",
+        "enquiries@notifications.juliangigola.com",
+        "away@firm.com",
+        "deals@brand.com",
+      ])
+        expect(await readLead(kv as never, s, await s.id(who))).toBeNull();
+    });
+
+    it("skips ADMIN_EMAILS and a person deleted for good", async () => {
+      ctx.env = { ...ctx.env, ADMIN_EMAILS: "me@personal.com" };
+      const s = (await sealer(LEADS_KEY))!;
+      await kv.put(`gone:${await s.id("old@client.com")}`, "");
+      expect(await run({ g: mail("g", "Julian <me@personal.com>"), o: mail("o", "old@client.com") })).toEqual({ folded: 0 });
+    });
+
+    it("his reply sorts it", () => {
+      const l = applyLeadEvent(null, "mia@gmail.com", { event: { at: "2026-12-10T12:00:00Z", kind: "wrote" }, flag: "unsorted" });
+      expect(l.flags).toEqual(["unsorted"]);
+      expect(applyLeadEvent(l, l.email, { event: { at: "2026-12-10T13:00:00Z", kind: "replied", ref: "r" } }).flags).toBeUndefined();
+    });
+  });
+
+  describe("catch-up", () => {
+    const history = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: String(101 + i), messagesAdded: [{ message: { id: `m${i}` } }] }));
+    const stub = (n: number, fail?: string) => {
+      const reads: string[] = [];
+      vi.stubGlobal("fetch", async (url: string) => {
+        if (url.includes("oauth2")) return Response.json({ access_token: "t", expires_in: 3600 });
+        if (url.includes("/history")) return Response.json({ history: history(n), historyId: String(100 + n) });
+        const id = url.match(/messages\/([^?]+)/)![1];
+        if (id === fail) return Response.json({ error: { message: "boom" } }, { status: 500 });
+        reads.push(id);
+        return Response.json({
+          id,
+          labelIds: ["INBOX"],
+          payload: {
+            headers: [
+              { name: "From", value: "news@shop.com" },
+              { name: "Precedence", value: "bulk" },
+            ],
+          },
+        });
+      });
+      return reads;
+    };
+
+    it("reads past the old 25 in one run", async () => {
+      await kv.put(CURSOR, "100");
+      const reads = stub(60);
+      expect((await call(`Bearer ${SECRET}`)).status).toBe(200);
+      expect(reads).toHaveLength(60);
+      expect(await kv.get(CURSOR)).toBe("160");
+    });
+
+    it("stops at the message cap and resumes from the last finished record", async () => {
+      await kv.put(CURSOR, "100");
+      const reads = stub(250);
+      await call(`Bearer ${SECRET}`);
+      expect(reads).toHaveLength(200);
+      expect(await kv.get(CURSOR)).toBe("300");
+    });
+
+    it("keeps what it read when Gmail fails mid-run", async () => {
+      await kv.put(CURSOR, "100");
+      stub(10, "m4");
+      expect((await call(`Bearer ${SECRET}`)).status).not.toBe(200);
+      expect(await kv.get(CURSOR)).toBe("104");
+    });
   });
 });
