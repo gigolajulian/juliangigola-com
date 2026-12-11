@@ -1,18 +1,19 @@
 /* ── the proof mails ──────────────────────────────────────────────
  * Light by default, dark where the mail app supports
  * it (prefers-color-scheme; Gmail ignores it and stays light). Same table layout and Plex Mono as the booking mail
- * (`lib/booking/confirm.ts`), from book@ through CLIENT_EMAIL, reply-to hello@.
+ * (`lib/booking/confirm.ts`), from book@ through CLIENT_EMAIL (`lib/email/client-mail.ts`).
  * Never sent from Lightroom: only when he hits Send in /admin Leads.
  * ─────────────────────────────────────────────────────────────── */
 
 import { TZ } from "@/lib/time-zone";
 import { NAME_INK, NAME_W } from "@/lib/email/email-logo";
+import { CLIENT_FROM, clientReplyTo } from "@/lib/email/client-mail";
 import { SIG_DARK, SIG_HTML, SIG_TEXT } from "@/lib/email/email-signature";
 import { clientOrder, extraFrames, isTestEmail, publicId, type Proof, type ViewerEvent } from "@/lib/proofs/proof-model";
 import { byCodeUnit } from "@/lib/utils";
 
-const FROM = { name: "Julian Gigola", email: "book@juliangigola.com" };
-const REPLY_TO = "hello@juliangigola.com";
+const FROM = CLIENT_FROM;
+const REPLY_TO = clientReplyTo();
 const SITE = "https://juliangigola.com";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

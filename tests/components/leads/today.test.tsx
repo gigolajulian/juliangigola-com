@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { callOrShoot, daysOf, isCall, source } from "@/components/leads/today";
+import { callOrShoot, daysOf, isCall, queueOf, source } from "@/components/leads/today";
 import type { LeadSummary } from "@/lib/leads/leads";
 
 /* Today's helpers on the lead desk (`components/leads/today.tsx`): what a
@@ -102,5 +102,15 @@ describe("daysOf", () => {
     expect(later[1].evs).toEqual([expect.objectContaining({ small: "Reminder", text: "Chase the quote", who: "Ana" })]);
     const now = daysOf([lead({ stage: "Quoted", due: "2026-11-19T18:00:00Z", dueText: "Chase the quote" })], "2026-11-20", 2);
     expect(now[0].evs).toEqual([expect.objectContaining({ small: "Due", due: true, who: "Ana" })]);
+  });
+});
+
+describe("queueOf", () => {
+  it("puts their mail first, then his follow-ups, money and shoot steps", () => {
+    expect(queueOf(lead({ stage: "Inquiry" }))).toBe("mail");
+    expect(queueOf(lead({ stage: "Replied", mail: { in: true, at } }))).toBe("mail");
+    expect(queueOf(lead({ stage: "Replied", stageAt: at }))).toBe("follow");
+    expect(queueOf(lead({ stage: "Shot", stageAt: NOW_ISO }))).toBe("money");
+    expect(queueOf(lead({ stage: "Invoiced", stageAt: NOW_ISO }))).toBe("steps");
   });
 });
