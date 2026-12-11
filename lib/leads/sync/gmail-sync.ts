@@ -8,14 +8,19 @@ import { type Change } from "../leads";
 import { canonLeads, findLead, recordLead, type LeadStore } from "../lead-store";
 import { BODY_FIELDS, ingestMail, replyDesk, type Desk, type FullMsg, type ReplyEnv } from "../reply/ingest";
 import { sweep } from "../reply/store";
+import { skipMail } from "../reply/sort";
+import { isAdminEmail } from "@/lib/admin/access";
 
 /* ── hello@'s Gmail on the lead timeline ─────────────────────────
  * His own Gmail replies show on the lead's timeline. Every ten
  * minutes the booking Worker's cron pings `app/api/leads/gmail`, which reads
  * what changed in hello@'s mailbox since last time (Gmail history, read-only
  * scope on the same `GCAL_OAUTH` token) and folds each mail into the lead it
- * is with: his sent mail as "replied", theirs as "wrote". Only people who are
- * already leads; the rest of his mail is never stored. The cursor is the
+ * is with: his sent mail as "replied", theirs as "wrote". A first email from
+ * a stranger becomes a new lead flagged "unsorted" (Julian, 2026-12-10), unless
+ * it is bulk or automated (`newLead`); the rest of his mail is never stored.
+ * Trashing such a lead keeps their next mail in the trash, and once it is
+ * deleted for good its `gone:` tombstone keeps them out. The cursor is the
  * one plain value kept, a Gmail history id.
  * Tracked email (`lib/leads/mail/track.ts`): a sent copy marks its track
  * sent, and a mailer-daemon reply pointing back at it marks it bounced, with
@@ -28,8 +33,11 @@ import { sweep } from "../reply/store";
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 export const CURSOR = "gmail:history";
-/** Messages read per run: the Worker's subrequest cap. The cursor resumes the rest next run. */
-const BUDGET = 25;
+/** Messages read per run, and the run's wall-clock budget. Workers Paid allows 10,000 subrequests a run and each
+    message costs about 15 (Gmail, KV, the lock, the reply desk), so 200 is far under; 20 s stays far under the
+    ten-minute cron, so two runs never read from one cursor. A backlog past either resumes from the cursor next run. */
+const BUDGET = 200;
+const BUDGET_MS = 20_000;
 const SKIP = ["SPAM", "TRASH", "DRAFT", "CHAT"];
 /** Headers and attachment names, no bodies: `format=metadata` has no part names, so the full format cut down by `fields`. */
 export const FIELDS =
@@ -95,7 +103,22 @@ export function trackChange(m: Msg) {
   return refs.length ? { bounce: { refs, at, reason: (m.snippet ?? "").slice(0, 300) } } : null;
 }
 
-type SyncEnv = LeadStore & Parameters<typeof lockOp>[0] & ReplyEnv & { GCAL_OAUTH?: string };
+type SyncEnv = LeadStore & Parameters<typeof lockOp>[0] & ReplyEnv & { GCAL_OAUTH?: string; ADMIN_EMAILS?: string };
+
+/** Gmail's bulk tabs and a message filed past the inbox: never a person asking about a shoot. */
+const NOT_A_PERSON = ["CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_FORUMS"];
+const OWN = /[@.]juliangigola\.com$/i;
+
+/** Whether a stranger's mail may start a lead: inbound, in the inbox, not bulk or automated, not his own
+    (any juliangigola.com address, the site's alerts included, or ADMIN_EMAILS), and not someone deleted for good. */
+async function newLead(env: SyncEnv, kv: KV, s: Sealer, m: Msg, email: string, c: Change): Promise<boolean> {
+  const labels = m.labelIds ?? [];
+  if (c.event.kind !== "wrote" || !labels.includes("INBOX") || labels.some((l) => NOT_A_PERSON.includes(l))) return false;
+  const headers = m.payload?.headers ?? [];
+  if (skipMail(headers) || BOUNCER.test(email) || OWN.test(email) || isAdminEmail(email, env)) return false;
+  // Every key generation, as `importNotion` checks: `s.id` alone misses a tombstone from before a key change.
+  return !(await Promise.all((await s.ids(email)).map((i) => kv.get(`gone:${i}`)))).some((v: unknown) => v !== null);
+}
 
 /** Hands one message to the reply desk. Never throws: the desk failing must not stall the cursor or the leads. */
 async function noteDesk(d: Desk | null, s: Sealer, kv: KV, m: Msg) {
@@ -136,52 +159,61 @@ export async function syncGmail(env: SyncEnv): Promise<number> {
   let read = 0;
   let cursor = start;
   let page: string | undefined;
-  do {
-    let h: History;
-    try {
-      h = await googleApi<History>(
-        env.GCAL_OAUTH,
-        `${GMAIL}/history?startHistoryId=${start}&historyTypes=messageAdded${page ? `&pageToken=${page}` : ""}`,
-      );
-    } catch (e) {
-      // A cursor older than Gmail keeps (about a week): start again from now.
-      if (statusOf(e) === 404) return restart();
-      throw e;
-    }
-    for (const r of h.history ?? []) {
-      const added = (r.messagesAdded ?? []).map((a) => a.message).filter((m) => !m.labelIds?.some((l) => SKIP.includes(l)));
-      if (read + added.length > BUDGET && read > 0) {
-        await kv.put(CURSOR, cursor);
-        return folded;
+  const until = Date.now() + BUDGET_MS;
+  // A failure mid-run keeps what was read: the cursor moves past the finished records, then the error goes on up.
+  try {
+    do {
+      let h: History;
+      try {
+        h = await googleApi<History>(
+          env.GCAL_OAUTH,
+          `${GMAIL}/history?startHistoryId=${start}&historyTypes=messageAdded${page ? `&pageToken=${page}` : ""}`,
+        );
+      } catch (e) {
+        // A cursor older than Gmail keeps (about a week): start again from now.
+        if (statusOf(e) === 404) return restart();
+        throw e;
       }
-      for (const { id } of added) {
-        read++;
-        let m: Msg;
-        try {
-          m = await googleApi<Msg>(env.GCAL_OAUTH, `${GMAIL}/messages/${id}?${fields}`);
-        } catch (e) {
-          // Deleted (or a draft replaced) since history listed it: skip it, or the cursor never moves past it.
-          if (statusOf(e) === 404) continue;
-          throw e;
+      for (const r of h.history ?? []) {
+        const added = (r.messagesAdded ?? []).map((a) => a.message).filter((m) => !m.labelIds?.some((l) => SKIP.includes(l)));
+        if (read > 0 && (read + added.length > BUDGET || Date.now() > until)) {
+          await kv.put(CURSOR, cursor);
+          return folded;
         }
-        await noteTracked(env, m);
-        await noteDesk(desk, s, kv, m);
-        for (const { email, c } of mailChanges(m)) {
-          // One lead that will not open must not stop the sync: the cursor would never move past it.
+        for (const { id } of added) {
+          read++;
+          let m: Msg;
           try {
-            // Only people already on the desk, as a lead or one of its people: a newsletter is not a lead.
-            if (!(await findLead(kv, s, email)).lead) continue;
-            if ((await recordLead(env, email, c)).status === "written") folded++;
+            m = await googleApi<Msg>(env.GCAL_OAUTH, `${GMAIL}/messages/${id}?${fields}`);
           } catch (e) {
-            console.error("gmail sync lead", String(e));
+            // Deleted (or a draft replaced) since history listed it: skip it, or the cursor never moves past it.
+            if (statusOf(e) === 404) continue;
+            throw e;
+          }
+          await noteTracked(env, m);
+          await noteDesk(desk, s, kv, m);
+          for (const { email, c } of mailChanges(m)) {
+            // One lead that will not open must not stop the sync: the cursor would never move past it.
+            try {
+              // People on the desk, as a lead or one of its people; a stranger only through `newLead`: a newsletter is not a lead.
+              const known = !!(await findLead(kv, s, email)).lead;
+              if (!known && !(await newLead(env, kv, s, m, email, c))) continue;
+              const change: Change = known ? c : { ...c, source: "Email", flag: "unsorted", snippet: m.snippet ?? "" };
+              if ((await recordLead(env, email, change)).status === "written") folded++;
+            } catch (e) {
+              console.error("gmail sync lead", String(e));
+            }
           }
         }
+        cursor = r.id;
       }
-      cursor = r.id;
-    }
-    page = h.nextPageToken;
-    if (!page && h.historyId) cursor = h.historyId;
-  } while (page);
+      page = h.nextPageToken;
+      if (!page && h.historyId) cursor = h.historyId;
+    } while (page);
+  } catch (e) {
+    if (cursor !== start) await kv.put(CURSOR, cursor).catch(logged("gmail cursor"));
+    throw e;
+  }
   await kv.put(CURSOR, cursor);
   return folded;
 }

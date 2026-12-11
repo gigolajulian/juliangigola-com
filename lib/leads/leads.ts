@@ -105,8 +105,8 @@ export type Paper = (typeof PAPER)[number];
 export const isStage = (v: unknown): v is Stage => (STAGES as readonly unknown[]).includes(v);
 export const isPaper = (v: unknown): v is Paper => (PAPER as readonly unknown[]).includes(v);
 
-/** Something on the lead that needs him, beyond its stage. */
-export type Flag = "stuck" | "no-deposit";
+/** Something on the lead that needs him, beyond its stage. "unsorted": a stranger's first email made it (`lib/leads/sync/gmail-sync.ts`); his reply or stage move sorts it. */
+export type Flag = "stuck" | "no-deposit" | "unsorted";
 
 /** A hand edit the lead desk sends to PATCH /api/leads, beside the lead's plain `id`. */
 export type LeadPatch = {
@@ -369,6 +369,8 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   };
   const next: Lead = { ...base, events: [...base.events, event].slice(-KEEP) };
 
+  // He answered it or filed it: an email lead is sorted.
+  if (event.kind === "stage" || event.kind === "replied") next.flags = next.flags?.filter((f) => f !== "unsorted");
   if (event.kind === "stage" && c.stage) {
     if (c.stage !== next.stage) Object.assign(next, { stage: c.stage, stageAt: event.at });
     // A stage he set clears what it answers.

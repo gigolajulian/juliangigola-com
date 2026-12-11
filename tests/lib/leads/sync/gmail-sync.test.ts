@@ -23,6 +23,11 @@ const msg = (id: string, labels: string[], from: string, to: string, subject = "
   },
 });
 
+const newsletter = (m: Msg): Msg => ({
+  ...m,
+  payload: { headers: [...(m.payload?.headers ?? []), { name: "List-Unsubscribe", value: "<mailto:unsubscribe@shop.com>" }] },
+});
+
 describe("applyLeadEvent, Gmail kinds", () => {
   const inquiry = () => applyLeadEvent(null, email, { event: { at: at(1), kind: "inquiry", ref: "msg:1" }, name: "Maya" });
 
@@ -123,7 +128,8 @@ describe("syncGmail", () => {
   const MAIL: Record<string, Msg> = {
     a: msg("a", ["SENT"], "hello@juliangigola.com", email),
     b: msg("b", ["INBOX"], "Maya <maya@example.com>", "hello@juliangigola.com"),
-    c: msg("c", ["INBOX"], "news@shop.com", "hello@juliangigola.com"),
+    // A newsletter: no lead, and never one (a stranger's own first mail does start one: `api-leads-gmail.test.ts`).
+    c: newsletter(msg("c", ["INBOX"], "news@shop.com", "hello@juliangigola.com")),
   };
 
   beforeEach(() => {
