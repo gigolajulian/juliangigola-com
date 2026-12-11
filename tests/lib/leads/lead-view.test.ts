@@ -26,8 +26,10 @@ describe("leadView", () => {
     expect(leadView(null, { ...summary, email: "tel:+15550100" }, [], now).phone).toBe("+15550100");
   });
 
-  it("offers the nudge on a late quote", () => {
-    const quoted = { ...summary, stage: "Quoted" as const, stageAt: iso(-4 * DAY_MS) };
+  it("offers the nudge on a late quote, only one he added", () => {
+    const bare = { ...summary, stage: "Quoted" as const, stageAt: iso(-4 * DAY_MS) };
+    expect(leadView(null, bare, [], now).nudgeStep).toBeNull();
+    const quoted = { ...bare, nudges: [iso(-DAY_MS)] };
     const v = leadView(null, quoted, [{ id: "nudge1", name: "Nudge 1", subject: "Following up", body: "Hi {first}" }], now);
     expect(v.late).toBe(true);
     expect(v.nudgeStep).toBe("Nudge 1");

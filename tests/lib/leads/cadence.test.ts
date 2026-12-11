@@ -11,22 +11,35 @@ describe("cadenceOf", () => {
     expect(cadenceOf({ stage: "Replied", stageAt: at(0), events: [] }, t0)).toBeNull();
   });
 
-  it("marks the quote, then nudges on days 3, 7 and 14 and the lost ask, the first one due", () => {
-    const c = cadenceOf({ stage: "Quoted", stageAt: at(0), events: [] }, t0 + 4 * D)!;
-    expect(c.map((m) => [m.label, m.at, m.state])).toEqual([
-      ["Quote sent", at(0), "done"],
-      ["Nudge 1", at(3), "due"],
-      ["Nudge 2", at(7), "later"],
-      ["Last nudge", at(14), "later"],
-      ["Hit them up", at(21), "later"],
+  it("shows only the quote until he adds a nudge", () => {
+    expect(cadenceOf({ stage: "Quoted", stageAt: at(0), events: [] }, t0 + 30 * D)).toEqual([
+      { label: "Quote sent", at: at(0), state: "done" },
     ]);
   });
 
-  it("counts his nudges as done and starts again from their mail", () => {
-    const sent = cadenceOf({ stage: "Quoted", stageAt: at(0), events: [ev("replied", 3)] }, t0 + 5 * D)!;
-    expect(sent.slice(1, 3).map((m) => [m.label, m.state])).toEqual([["Nudge 1", "done"], ["Nudge 2", "later"]]);
-    const wrote = cadenceOf({ stage: "Quoted", stageAt: at(0), events: [ev("replied", 3), ev("wrote", 5)] }, t0 + 6 * D)!;
+  it("marks the quote, then each nudge he added on its day, the first one due, then hit them up", () => {
+    const c = cadenceOf({ stage: "Quoted", stageAt: at(0), events: [], nudges: [at(5), at(3)] }, t0 + 4 * D)!;
+    expect(c.map((m) => [m.label, m.at, m.state, m.day])).toEqual([
+      ["Quote sent", at(0), "done", undefined],
+      ["Nudge 1", at(3), "due", at(3)],
+      ["Nudge 2", at(5), "later", at(5)],
+      ["Hit them up", at(12), "later", undefined],
+    ]);
+  });
+
+  it("counts his mail on or after a nudge's day as sent, and starts again from their mail", () => {
+    const sent = cadenceOf({ stage: "Quoted", stageAt: at(0), events: [ev("replied", 3.5)], nudges: [at(3), at(7)] }, t0 + 5 * D)!;
+    expect(sent.slice(1).map((m) => [m.label, m.at, m.state])).toEqual([
+      ["Nudge 1", at(3.5), "done"],
+      ["Nudge 2", at(7), "later"],
+      ["Hit them up", at(14), "later"],
+    ]);
+    const wrote = cadenceOf(
+      { stage: "Quoted", stageAt: at(0), events: [ev("replied", 3.5), ev("wrote", 5)], nudges: [at(3), at(7)] },
+      t0 + 6 * D,
+    )!;
     expect(wrote[0]).toEqual({ label: "They wrote", at: at(5), state: "done" });
-    expect(wrote[1]).toEqual({ label: "Nudge 1", at: at(8), state: "later" });
+    expect(wrote.slice(1).map((m) => m.label)).toEqual(["Nudge 1", "Hit them up"]);
+    expect(wrote[1]).toMatchObject({ at: at(7), state: "later" });
   });
 });

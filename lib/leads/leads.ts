@@ -144,6 +144,8 @@ export type LeadPatch = {
   plan?: ShootPlan | null;
   /** The whole task list, replacing what was there. A task newly done writes a line to the timeline. */
   tasks?: Task[];
+  /** The quote's nudge days he picked, ISO, replacing what was there. */
+  nudges?: string[];
 };
 
 /* ── the shoot plan and tasks (from CRMO, Julian) ──────
@@ -201,6 +203,8 @@ export type Lead = {
   deposit?: string;
   flags?: Flag[];
   snoozeUntil?: string;
+  /** Days he picked to nudge a quote, ISO, sorted. None by default: Julian, "remove the nudge on default and let me add it myself". */
+  nudges?: string[];
   /** Set aside by Julian: out of every list but Archived. A new message brings it back. */
   archivedAt?: string;
   /** In the trash: out of every list but Trash, until he recovers it or empties the trash. */
@@ -478,19 +482,18 @@ export const trashDaysLeft = (trashedAt: string, now: number) => Math.ceil((Date
 
 /** Hours Julian promises to answer in; the site says "within a day". */
 export const REPLY_HOURS = 24;
-/** Days of silence after a quote before each nudge: a check-in, something useful, a polite close. */
-export const NUDGE_DAYS = [3, 7, 14];
-export const NUDGES = ["Nudge 1", "Nudge 2", "Last nudge"] as const;
-/** Quiet days after the last nudge before Today asks him to reach them himself (text, call or DM).
+/** Quiet days after his last nudge before Today asks him to reach them himself (text, call or DM).
     Julian: "nudge me to hit them up". The lead stays open until he moves it; nothing is marked lost for him. */
 export const LOST_DAYS = 7;
 export const HIT_UP = "Hit them up";
+/** Most nudge days a quote keeps. */
+export const MAX_NUDGES = 10;
 
-/** Since when a quote has been waiting, and the nudges he has sent since. */
-export type QuoteTrail = { from: string; n: number; last?: string };
+/** Since when a quote has been waiting, and his mails since (each answers one nudge). */
+export type QuoteTrail = { from: string; sent: string[] };
 
 /** Counted from the timeline, not stored: silence starts at the quote or at their latest mail,
-    and his mails a day or more after that are nudges (sooner is the quote itself, or his answer). */
+    and his mails a day or more after that are follow-ups (sooner is the quote itself, or his answer). */
 export function quoteTrail(l: Pick<Lead, "stage" | "stageAt" | "events">): QuoteTrail | undefined {
   if (l.stage !== "Quoted") return undefined;
   const at = (e: LeadEvent) => Date.parse(e.at);
@@ -499,46 +502,62 @@ export function quoteTrail(l: Pick<Lead, "stage" | "stageAt" | "events">): Quote
   const sent = l.events
     .filter((e) => e.kind === "replied" && at(e) >= from + DAY_MS)
     .map(at)
-    .sort((a, b) => a - b);
-  return {
-    from: new Date(from).toISOString(),
-    n: sent.length,
-    ...(sent.length ? { last: new Date(sent[sent.length - 1]).toISOString() } : {}),
-  };
+    .sort((a, b) => a - b)
+    .map((t) => new Date(t).toISOString());
+  return { from: new Date(from).toISOString(), sent };
 }
 
-type Quoted = Pick<Lead, "stage" | "stageAt" | "snoozeUntil"> & { events?: LeadEvent[]; quiet?: QuoteTrail };
+type Quoted = Pick<Lead, "stage" | "stageAt" | "snoozeUntil" | "nudges"> & { events?: LeadEvent[]; quiet?: QuoteTrail };
 
-/** The follow-up a quote is due, or null: three nudges at 3, 7 and 14 days, then "Hit them up" himself. */
-export function quoteNudge(l: Quoted, now: number): (typeof NUDGES)[number] | typeof HIT_UP | null {
+/** One nudge he picked, after the quote (or their latest mail): sent once he mails them on or after its day. */
+type NudgeState = { day: string; sentAt?: string };
+function nudgeStates(nudges: string[] | undefined, t: QuoteTrail): NudgeState[] {
+  const mails = t.sent.map(Date.parse);
+  let j = 0;
+  return (nudges ?? [])
+    .filter((d) => Date.parse(d) > Date.parse(t.from))
+    .sort()
+    .map((day) => {
+      while (j < mails.length && mails[j] < Date.parse(day)) j++;
+      return j < mails.length ? { day, sentAt: new Date(mails[j++]).toISOString() } : { day };
+    });
+}
+
+/** The follow-up a quote is due, or null. Only the nudges he added: none by default. After his last one is
+    sent and a week goes by with no answer, "Hit them up" himself. */
+export function quoteNudge(l: Quoted, now: number): string | null {
   if (l.stage !== "Quoted" || (l.snoozeUntil && Date.parse(l.snoozeUntil) > now)) return null;
-  const t = (l.events ? quoteTrail({ stage: l.stage, stageAt: l.stageAt, events: l.events }) : l.quiet) ?? { from: l.stageAt, n: 0 };
-  const last = t.last ? Date.parse(t.last) : 0;
-  if (t.n >= NUDGES.length) return now > last + LOST_DAYS * DAY_MS ? HIT_UP : null;
-  // Three days between nudges at least, so a late first one does not bring the second straight after.
-  return now > Math.max(Date.parse(t.from) + NUDGE_DAYS[t.n] * DAY_MS, last + 3 * DAY_MS) ? NUDGES[t.n] : null;
+  const t = (l.events ? quoteTrail({ stage: l.stage, stageAt: l.stageAt, events: l.events }) : l.quiet) ?? { from: l.stageAt, sent: [] };
+  const ns = nudgeStates(l.nudges, t);
+  const open = ns.findIndex((n) => !n.sentAt);
+  if (open >= 0) return Date.parse(ns[open].day) <= now ? `Nudge ${open + 1}` : null;
+  return ns.length && now > Date.parse(ns[ns.length - 1].sentAt!) + LOST_DAYS * DAY_MS ? HIT_UP : null;
 }
 
-/** One mark on a quote's follow-up cadence: what happened (`done`), what is due now, what comes later. */
-export type CadenceMark = { label: string; at: string; state: "done" | "due" | "later" };
+/** One mark on a quote's follow-up cadence: what happened (`done`), what is due now, what comes later.
+    `day` is the nudge day he picked, so the mark can be taken off. */
+export type CadenceMark = { label: string; at: string; state: "done" | "due" | "later"; day?: string };
 
-/** A quote's cadence to draw on the lead: since when it has been quiet, the nudges sent, then each one
-    still to come on its day, ending with "Hit them up" himself. Resets when they write (`quoteTrail`). */
-export function cadenceOf(l: Pick<Lead, "stage" | "stageAt" | "events">, now: number): CadenceMark[] | null {
+/** A quote's cadence to draw on the lead: since when it has been quiet, then each nudge he added, sent or on
+    its day, ending with "Hit them up" himself once he has added any. Starts again when they write (`quoteTrail`). */
+export function cadenceOf(l: Pick<Lead, "stage" | "stageAt" | "events" | "nudges">, now: number): CadenceMark[] | null {
   const t = quoteTrail(l);
   if (!t) return null;
-  const iso = (ms: number) => new Date(ms).toISOString();
-  const from = Date.parse(t.from);
-  const wrote = from > Date.parse(l.stageAt);
+  const wrote = Date.parse(t.from) > Date.parse(l.stageAt);
   const marks: CadenceMark[] = [{ label: wrote ? "They wrote" : "Quote sent", at: t.from, state: "done" }];
-  const sent = l.events.filter((e) => e.kind === "replied" && Date.parse(e.at) >= from + DAY_MS).sort((a, b) => a.at.localeCompare(b.at));
-  sent.slice(0, NUDGES.length).forEach((e, i) => marks.push({ label: NUDGES[i], at: e.at, state: "done" }));
-  let last = sent.length ? Date.parse(sent[sent.length - 1].at) : 0;
-  const n = Math.min(sent.length, NUDGES.length);
-  for (let i = n; i <= NUDGES.length; i++) {
-    const at = i < NUDGES.length ? Math.max(from + NUDGE_DAYS[i] * DAY_MS, last + 3 * DAY_MS) : last + LOST_DAYS * DAY_MS;
-    marks.push({ label: i < NUDGES.length ? NUDGES[i] : HIT_UP, at: iso(at), state: at <= now && i === n ? "due" : "later" });
-    last = at;
+  const ns = nudgeStates(l.nudges, t);
+  const open = ns.findIndex((n) => !n.sentAt);
+  ns.forEach((n, i) =>
+    marks.push(
+      n.sentAt
+        ? { label: `Nudge ${i + 1}`, at: n.sentAt, state: "done" }
+        : { label: `Nudge ${i + 1}`, at: n.day, state: i === open && Date.parse(n.day) <= now ? "due" : "later", day: n.day },
+    ),
+  );
+  if (ns.length) {
+    const last = ns[ns.length - 1];
+    const at = last.sentAt ? Date.parse(last.sentAt) + LOST_DAYS * DAY_MS : Date.parse(last.day) + LOST_DAYS * DAY_MS;
+    marks.push({ label: HIT_UP, at: new Date(at).toISOString(), state: last.sentAt && at < now ? "due" : "later" });
   }
   return marks;
 }
