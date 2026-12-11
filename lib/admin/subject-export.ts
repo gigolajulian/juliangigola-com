@@ -12,7 +12,7 @@
  *   they did there (picks, notes, visits), never the link or password.
  * Pictures they uploaded are named, not attached: the file stays small
  * enough to mail, and the images are in the Inbox to send alongside.
- * Copies kept elsewhere (Gmail, the Sheet, Notion, Stripe, Calendar) are
+ * Copies kept elsewhere (Gmail, the Sheet, Stripe, Calendar) are
  * listed under `elsewhere`, for Julian to answer from those services.
  * Server only. Read only: nothing is written, nothing is mailed.
  * ─────────────────────────────────────────────────────────────── */
@@ -32,7 +32,7 @@ import type { Proof, Viewer } from "@/lib/proofs/proof-model";
 export const EXPORT_VERSION = 1;
 
 /** The desk's own bookkeeping on a lead: how it is stored and sorted, nothing about the person. */
-const BOOKKEEPING = ["v", "rev", "unread", "notion", "snoozeUntil"] as const;
+const BOOKKEEPING = ["v", "rev", "unread", "snoozeUntil"] as const;
 
 /** A gallery as the person saw and used it: never its link, password, Lightroom name or files. */
 export type GalleryCopy = {
@@ -79,7 +79,6 @@ const ELSEWHERE = [
   "Email: the copy of each inquiry and any mail exchanged, in Julian's Google Workspace mailbox.",
   "Google Sheets: a row per client and booking, copied from these records.",
   "Google Calendar: an event per booked session or call.",
-  "Notion: a page per inquiry, copied from these records.",
   "Stripe: payments, refunds and receipts, under Stripe's own records.",
 ];
 

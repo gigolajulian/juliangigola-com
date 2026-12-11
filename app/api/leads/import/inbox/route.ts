@@ -7,7 +7,7 @@ import { bodyOf, json } from "@/lib/http";
 /**
  * POST `{ dry? }`: the Inbox's `msg:` rows folded into leads (`backfillLead`). Dry, it only counts: how many
  * people, how many new, and the stage each would end on. Only an explicit `dry: false` writes. Rows stay,
- * nothing is mailed, Notion is not touched. A second run finds nothing to add.
+ * nothing is mailed. A second run finds nothing to add.
  *
  * A lead deleted for good (Empty trash, or 30 days in it) leaves `gone:<id>` behind, so this does not bring it
  * back from the person's old rows. The id is the HMAC, never the address. A new message still starts a fresh lead.

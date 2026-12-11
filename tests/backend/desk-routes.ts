@@ -15,7 +15,6 @@ const ROUTES = {
   "/stats": () => import("@/app/api/leads/stats/route"),
   "/csv": () => import("@/app/api/leads/csv/route"),
   "/import/inbox": () => import("@/app/api/leads/import/inbox/route"),
-  "/import/notion": () => import("@/app/api/leads/import/notion/route"),
   "/import/stripe": () => import("@/app/api/leads/import/stripe/route"),
   "/reseal": () => import("@/app/api/leads/reseal/route"),
   "/export": () => import("@/app/api/leads/export/route"),

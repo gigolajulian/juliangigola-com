@@ -36,7 +36,7 @@ After any change, run the check in the row's last column.
 
 | Secret | Unlocks | Rotate | Cost of rotating | Check after |
 | --- | --- | --- | --- | --- |
-| `INBOX_KEY` | /admin and every desk, as `x-admin-key` (`lib/admin/vouch.ts`). Also what `scripts/import-notion.mjs` sends | New random value (`openssl rand -base64 32`), `secret put` | Every browser and script holding the old key is signed out: re-enter it in /admin and in your shell's `$env:INBOX_KEY`. Signing in with Access or a GitHub token is unaffected | /admin opens with the new key; a call with the old one gets 401 |
+| `INBOX_KEY` | /admin and every desk, as `x-admin-key` (`lib/admin/vouch.ts`). | New random value (`openssl rand -base64 32`), `secret put` | Every browser and script holding the old key is signed out: re-enter it in /admin and in your shell's `$env:INBOX_KEY`. Signing in with Access or a GitHub token is unaffected | /admin opens with the new key; a call with the old one gets 401 |
 | `LEADS_KEY` | Decrypts every sealed KV row: leads, contracts, proofs, the activity log (`lib/seal.ts`). AES-GCM plus the HMAC behind each lead's id | **Do not rotate as routine.** See 3.2 | Every sealed row stops opening: leads drop out of the list, contracts and proof pages show "not available", logs answer 500. There is no re-seal script | The Leads desk lists leads |
 | `BOOKING_SECRET` | Signs clients' reschedule and cancel links (`lib/booking/manage-link.ts`) and the mail open/click tracking links (`lib/leads/mail/track.ts`). On both Workers | New random value, `secret put` on **both** Workers, booking Worker first | Every manage link in a confirmation already sent stops opening; tracking on mail already sent stops counting. Clients can reply to their confirmation instead | Book a test free call, open its manage link |
 | `WORKER_KEY` | The booking Worker's bearer when it calls the site: Gmail sync, mail, Sheet, the weekly mail, proof daily | New random value, `secret put` on **both** Workers within a minute of each other | Until both match, the 10-minute Gmail sync and the hourly jobs get 401 and skip a round. No client sees it | Next `*/10` cron: `npx wrangler tail juliangigola-booking` shows no 401 |
@@ -44,7 +44,7 @@ After any change, run the check in the row's last column.
 | `GSC_OAUTH` | Search Console, read only, for /admin SEO and Traffic | `node scripts/gsc-auth.mjs <client.json>` | /admin's search numbers are blank until set | /admin Traffic shows Search Console |
 | `BING_API_KEY` | Bing Webmaster data for /admin Traffic | Bing Webmaster Tools, Settings, API access, regenerate; `secret put` | Bing numbers blank until set | /admin Traffic shows Bing |
 | `CF_ANALYTICS_TOKEN` | Cloudflare analytics reads (Traffic, the beacon). Should be a read-only API token | Cloudflare, My Profile, API Tokens, Roll; `secret put` | Traffic and SEO tabs blank until set | /admin Traffic loads |
-| `NOTION_TOKEN` | Unused since 2026-12-06 (the Bookings board copy was dropped) | Revoke the integration at notion.so/my-integrations, then `wrangler secret delete NOTION_TOKEN` | Nothing | Nothing to check |
+| `NOTION_TOKEN` | Nothing: no code reads it since 2026-12-10. Delete it if it is still set | Revoke the integration at notion.so/my-integrations, then `wrangler secret delete NOTION_TOKEN` | Nothing | Nothing to check |
 | `STRIPE_SECRET_KEY` | Creating, reading and refunding deposits and gallery payments | Stripe, Developers, API keys, roll the key (Stripe can keep the old one alive for a set time: pick a short one if leaked); `secret put` | Deposits fail (503) while the site holds a dead key, so set the new one first, then expire the old | A test-mode deposit, or /admin Money loads |
 | `STRIPE_WEBHOOK_SECRET` | Checking that `/api/stripe` calls really come from Stripe | Stripe, Developers, Webhooks, the endpoint, roll the signing secret; `secret put` | Paid deposits are not marked paid while the values differ. Stripe retries for days, so nothing is lost once they match | Stripe's endpoint page shows 2xx after the next event |
 | `VAPID_KEY` | Web push to the Leads app (`lib/leads/web-push.ts`) | `node scripts/vapid-setup.mjs` | Every subscribed device stops getting pushes: turn notifications on again on the desk on each device | A test enquiry pings the phone |
@@ -67,7 +67,7 @@ screenshot, a ticket, a commit. Rotate it the same day.
 
 1. Make the new value at the provider (or `openssl rand -base64 32` for the site's own keys).
 2. `npx wrangler secret put <NAME>` (and `-c worker/wrangler.jsonc` where section 1 says both Workers).
-3. Revoke or expire the old value at the provider, where there is one (Stripe, Google, GitHub, Notion, Cloudflare).
+3. Revoke or expire the old value at the provider, where there is one (Stripe, Google, GitHub, Cloudflare).
 4. Run the row's check.
 5. If it was in a commit: rotating is the fix. Rewriting history does not un-leak it, and GitHub's secret scanning and
    CI's gitleaks will keep flagging the old commit; mark that alert as revoked in GitHub.
