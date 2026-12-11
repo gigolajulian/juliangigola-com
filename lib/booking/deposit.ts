@@ -72,8 +72,8 @@ export const recordKey = (intent: string) => `deposit:${intent}`;
 export const refKey = (intent: string, part: string) => `dref:${intent}:${part}`;
 export const isIntentId = (s: string) => /^pi_[A-Za-z0-9]{8,64}$/.test(s);
 
-/** The PaymentIntent's form, with the booking in its metadata. */
-export function intentForm(b: Booking): { [k: string]: string } {
+/** The PaymentIntent's form, with the booking and its slot hold (`holdOwn`) in its metadata. */
+export function intentForm(b: Booking, hold?: string): { [k: string]: string } {
   const form: { [k: string]: string } = {
     amount: String(amountOf(b.slug)),
     currency: CURRENCY,
@@ -89,6 +89,7 @@ export function intentForm(b: Booking): { [k: string]: string } {
   // Marks the site's own intents: the webhook leaves every other payment
   // on the account (invoices, payment links) alone.
   form["metadata[kind]"] = DEPOSIT_KIND;
+  if (hold) form["metadata[hold]"] = hold;
   return form;
 }
 
@@ -321,7 +322,10 @@ export async function bookDeposit(
     // Only the booking itself may end in a refund: a step after it never undoes a booked time.
     // An error can come after the lock booked (its answer lost on the way back), so it is asked once more before
     // any refund: a book by intent returns the booking it already made (`bookOwn`) instead of booking twice.
-    const book = () => lockOp(env, "book", { ...want, intent, deposit: usd, ...(created ? { at: created } : {}) });
+    // `hold`: the time this intent held while the card was paid (`holdOwn`), open to this booking only.
+    const hold = metadata?.hold;
+    const book = () =>
+      lockOp(env, "book", { ...want, intent, deposit: usd, ...(created ? { at: created } : {}), ...(hold ? { hold } : {}) });
     const own = await book()
       .catch(async (e: unknown) => {
         console.error("deposit book", String(e));

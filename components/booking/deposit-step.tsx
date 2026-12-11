@@ -105,6 +105,19 @@ function walletTheme(el: HTMLElement) {
 
 const PAY_FAILED = "That did not go through. Try again, or write to hello@juliangigola.com.";
 
+/* The slot hold's id, one per tab and sent with every deposit: the server holds the time under it while the card is
+   paid (`holdOwn`), so my own hold never blocks my retry, an edit, or a reload. */
+let tabHold: string | undefined;
+function holdId() {
+  try {
+    const id = sessionStorage.getItem("jg-hold") ?? crypto.randomUUID();
+    sessionStorage.setItem("jg-hold", id);
+    return id;
+  } catch {
+    return (tabHold ??= crypto.randomUUID());
+  }
+}
+
 /** The booking the card posts, with the phone it always asks for. */
 export type DepositBody = Booking & {
   /** E.164; the server adds it to the notes itself. */
@@ -112,7 +125,7 @@ export type DepositBody = Booking & {
   session?: string;
 };
 
-type Stage = "loading" | "ready" | "paying" | "confirming" | "taken" | "refunded" | "failed" | "slow" | "broken" | "declined";
+type Stage = "loading" | "ready" | "paying" | "confirming" | "taken" | "held" | "refunded" | "failed" | "slow" | "broken" | "declined";
 
 export function DepositStep({
   body,
@@ -163,9 +176,9 @@ export function DepositStep({
   const make = async (): Promise<{ clientSecret: string; intentId: string } | null> => {
     const key = JSON.stringify(body);
     if (kept.current?.key === key) return kept.current.made;
-    const r = await postJson<{ clientSecret: string; intentId: string }>("/api/deposit", body);
-    if (!r.ok && r.code === "taken") {
-      setStage("taken");
+    const r = await postJson<{ clientSecret: string; intentId: string }>("/api/deposit", { ...body, hold: holdId() });
+    if (!r.ok && (r.code === "taken" || r.code === "held")) {
+      setStage(r.code);
       return null;
     }
     if (!r.ok) throw new Error(r.error ?? String(r.status));
@@ -335,11 +348,16 @@ export function DepositStep({
   const ends: Partial<Record<Stage, { line: string; why: string; on?: [string, () => void]; edit?: true }>> = {
     declined: {
       line: "Card declined.",
-      why: `${error} Nothing was charged, and the time isn’t held yet.`,
+      why: `${error} Nothing was charged.`,
       on: [`Try again · $${usd}`, retry],
       edit: true,
     },
     taken: { line: "Time taken.", why: "That time was just taken. Nothing was charged. Pick another.", on: ["Pick another time", onTaken] },
+    held: {
+      line: "Time held.",
+      why: "Someone is booking this time. Nothing was charged. Pick another.",
+      on: ["Pick another time", onTaken],
+    },
     refunded: {
       line: "Time taken.",
       why: "That time was just taken. Your deposit is on its way back.",
