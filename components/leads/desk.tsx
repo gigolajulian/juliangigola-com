@@ -40,7 +40,7 @@ import { localGet, localSet } from "@/lib/storage";
 import { isStage, leadIdOf, leadStoreKey, leadSummary, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
 import { TodayDesk } from "@/components/leads/today";
 import { EdgeBack, isStandalone, STILL_CSS, swipeBackOn, useLeadHistory } from "@/components/leads/swipe-back";
-import { PullRefresh } from "@/components/leads/pull-refresh";
+import { PullRefresh, RefreshButton, RefreshContext, RefreshNote, refreshLine, type Refresh } from "@/components/leads/pull-refresh";
 import { SkeletonRows, SkeletonText } from "@/components/leads/skeletons";
 import { NewLeadDesk } from "@/components/leads/new-lead";
 import { BoardDesk } from "@/components/leads/board";
@@ -208,8 +208,12 @@ export function LeadsDesk() {
           setLeads(o.leads);
           setAt(Date.now());
           setError(null);
+          return o.leads;
         })
-        .catch((e: unknown) => setError(loadErrorText(e))),
+        .catch((e: unknown) => {
+          setError(loadErrorText(e));
+          return null;
+        }),
     [],
   );
   React.useEffect(() => void load(), [load]);
@@ -274,6 +278,43 @@ export function LeadsDesk() {
   const pullOk = React.useRef(false);
   const [tick, setTick] = React.useState(0);
   const bump = React.useCallback(() => setTick((t) => t + 1), []);
+  // The check the pull and the ↻ share: reload, remount the page (money, visits, galleries), and say by name
+  // which rows were not there before. New rows get a teal edge that fades (`fresh`).
+  const [checking, setChecking] = React.useState(false);
+  const [note, setNote] = React.useState<string | null>(null);
+  const [newRows, setNewRows] = React.useState<string[]>([]);
+  const seen = React.useRef<{ ids: Set<string>; at: number | null }>({ ids: new Set(), at: null });
+  React.useEffect(() => {
+    if (leads) seen.current = { ids: new Set(leads.map((l) => l.id!)), at };
+  }, [leads, at]);
+  const run = React.useCallback(async (say = true) => {
+    const before = seen.current;
+    setChecking(say); // the ↻ turns and its note shows only for its own check
+    const after = await load();
+    bump();
+    setChecking(false);
+    const line = after
+      ? refreshLine(
+          after.filter((l) => !before.ids.has(l.id!) && !l.trashedAt),
+          before.at,
+        )
+      : "Did not load. Try again.";
+    if (after) setNewRows(after.filter((l) => !before.ids.has(l.id!)).map((l) => l.id!));
+    // the pull says it in its own line; the ↻ says it under the title
+    if (say) setNote(line);
+    return line;
+  }, [load, bump]);
+  React.useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(null), 6000);
+    return () => clearTimeout(t);
+  }, [note]);
+  React.useEffect(() => {
+    if (!newRows.length) return;
+    const t = setTimeout(() => setNewRows([]), 2000);
+    return () => clearTimeout(t);
+  }, [newRows]);
+  const refresh: Refresh = React.useMemo(() => ({ run, checking, note }), [run, checking, note]);
 
   const words = query.trim().toLowerCase();
   // The home list once per change: open leads that match, each with its group, and each group in its own order.
@@ -366,9 +407,13 @@ export function LeadsDesk() {
   const title = (
     <VStack gap={0}>
       <Eyebrow>{eyebrow}</Eyebrow>
-      <Heading level={1} weight="bold">
-        Leads
-      </Heading>
+      <HStack gap={2} vAlign="center">
+        <Heading level={1} weight="bold">
+          Leads
+        </Heading>
+        <RefreshButton />
+      </HStack>
+      <RefreshNote />
     </VStack>
   );
 
@@ -614,7 +659,7 @@ export function LeadsDesk() {
       <Layout
         height="fill"
         content={
-          <PullRefresh onPull={load} onPulled={bump} enabled={pullOk}>
+          <PullRefresh enabled={pullOk}>
             <React.Fragment key={tick}>
               {swipe ? (
                 <EdgeBack
@@ -641,92 +686,98 @@ export function LeadsDesk() {
   );
   return (
     <Theme theme={leadsTheme} mode={mode}>
-      {/* The site sets mono capitals everywhere; Astryx sets its own type inside. */}
-      {/* The site's capitals are unlayered element rules, so they beat Astryx's layers; this beats them inside the desk. */}
-      <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${swipe ? STILL_CSS : ""}`}</style>
-      <div
-        data-astryx-desk=""
-        data-bars={size === "phone" ? "" : undefined}
-        data-motion={swipe ? "" : undefined}
-        data-glass={mode === "dark" ? "" : undefined}
-        // Enter takes the first result when none is marked yet: the palette marks one only after an arrow key.
-        onKeyDownCapture={(e) => {
-          if (e.key !== "Enter" || !finding) return;
-          const rows = e.currentTarget.querySelectorAll<HTMLElement>(".astryx-command-palette-item");
-          if (rows.length && ![...rows].some((r) => r.hasAttribute("data-highlighted") && r.dataset.highlighted !== "false"))
-            rows[0].click();
-        }}
-        /* the page pads the status bar above the desk (page.tsx), so the desk is the screen less that: at a full 100dvh the phone tab bar sat that far under the screen */ style={{
-          position: "relative",
-          height: "calc(100dvh - env(safe-area-inset-top))",
-          textTransform: "none",
-          letterSpacing: "normal",
-        }}
-      >
-        <CommandPalette
-          isOpen={finding}
-          onOpenChange={setFinding}
-          searchSource={finder}
-          label="Jump to a lead or page, or do something"
-          // A phone gets the whole screen, as a sheet.
-          {...(size === "phone"
-            ? {
-                "data-jg-sheet": "",
-                maxHeight: "100dvh",
-                footer: (
-                  <HStack padding={3} hAlign="end">
-                    <Button label="Close" variant="secondary" onClick={() => setFinding(false)} />
-                  </HStack>
-                ),
-              }
-            : {})}
-          renderItem={(i) => (
-            <HStack gap={3} vAlign="center">
-              <Text>{i.label}</Text>
-              {i.auxiliaryData?.note ? (
-                <Text type="supporting" color="secondary" maxLines={1}>
-                  {i.auxiliaryData.note}
-                </Text>
-              ) : null}
-            </HStack>
-          )}
-          onValueChange={(id) => {
-            setFinding(false);
-            const page = id.slice(3);
-            if (id.startsWith("go:")) {
-              if (isView(page)) show(page);
-            } else if (id.startsWith("do:")) setAsk({ do: id.slice(3) as LeadAsk["do"], n: Date.now() });
-            else setOpen(leadIdOf(id));
+      <RefreshContext.Provider value={refresh}>
+        {/* New rows from the last check: a teal inside edge that fades. */}
+        {newRows.length ? (
+          <style>{`${newRows.map((id) => `li:has([data-lead-id="${CSS.escape(id)}"])`).join(",")}{animation:jg-fresh 1.8s ease-out forwards}@keyframes jg-fresh{from{box-shadow:inset 2px 0 0 oklch(.72 .095 195)}to{box-shadow:inset 2px 0 0 transparent}}`}</style>
+        ) : null}
+        {/* The site sets mono capitals everywhere; Astryx sets its own type inside. */}
+        {/* The site's capitals are unlayered element rules, so they beat Astryx's layers; this beats them inside the desk. */}
+        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${swipe ? STILL_CSS : ""}`}</style>
+        <div
+          data-astryx-desk=""
+          data-bars={size === "phone" ? "" : undefined}
+          data-motion={swipe ? "" : undefined}
+          data-glass={mode === "dark" ? "" : undefined}
+          // Enter takes the first result when none is marked yet: the palette marks one only after an arrow key.
+          onKeyDownCapture={(e) => {
+            if (e.key !== "Enter" || !finding) return;
+            const rows = e.currentTarget.querySelectorAll<HTMLElement>(".astryx-command-palette-item");
+            if (rows.length && ![...rows].some((r) => r.hasAttribute("data-highlighted") && r.dataset.highlighted !== "false"))
+              rows[0].click();
           }}
-        />
-        {size === "phone" ? (
-          phoneShell
-        ) : (
-          <Layout
-            height="fill"
-            start={
-              railed ? (
-                <LayoutPanel width={84} padding={0} hasDivider label="Desk">
-                  <Rail needs={needs} view={screen} go={show} />
-                </LayoutPanel>
-              ) : (
-                <LayoutPanel
-                  width={260}
-                  padding={0}
-                  label="Desk" /* SideNav draws 260 wide by default; a narrower panel clipped the counts. */
-                >
-                  <Nav needs={needs} view={screen} go={show} find={() => setFinding(true)} />
-                </LayoutPanel>
-              )
-            }
-            content={
-              <PullRefresh onPull={load} onPulled={bump} enabled={pullOk}>
-                <React.Fragment key={tick}>{shown}</React.Fragment>
-              </PullRefresh>
-            }
+          /* the page pads the status bar above the desk (page.tsx), so the desk is the screen less that: at a full 100dvh the phone tab bar sat that far under the screen */ style={{
+            position: "relative",
+            height: "calc(100dvh - env(safe-area-inset-top))",
+            textTransform: "none",
+            letterSpacing: "normal",
+          }}
+        >
+          <CommandPalette
+            isOpen={finding}
+            onOpenChange={setFinding}
+            searchSource={finder}
+            label="Jump to a lead or page, or do something"
+            // A phone gets the whole screen, as a sheet.
+            {...(size === "phone"
+              ? {
+                  "data-jg-sheet": "",
+                  maxHeight: "100dvh",
+                  footer: (
+                    <HStack padding={3} hAlign="end">
+                      <Button label="Close" variant="secondary" onClick={() => setFinding(false)} />
+                    </HStack>
+                  ),
+                }
+              : {})}
+            renderItem={(i) => (
+              <HStack gap={3} vAlign="center">
+                <Text>{i.label}</Text>
+                {i.auxiliaryData?.note ? (
+                  <Text type="supporting" color="secondary" maxLines={1}>
+                    {i.auxiliaryData.note}
+                  </Text>
+                ) : null}
+              </HStack>
+            )}
+            onValueChange={(id) => {
+              setFinding(false);
+              const page = id.slice(3);
+              if (id.startsWith("go:")) {
+                if (isView(page)) show(page);
+              } else if (id.startsWith("do:")) setAsk({ do: id.slice(3) as LeadAsk["do"], n: Date.now() });
+              else setOpen(leadIdOf(id));
+            }}
           />
-        )}
-      </div>
+          {size === "phone" ? (
+            phoneShell
+          ) : (
+            <Layout
+              height="fill"
+              start={
+                railed ? (
+                  <LayoutPanel width={84} padding={0} hasDivider label="Desk">
+                    <Rail needs={needs} view={screen} go={show} />
+                  </LayoutPanel>
+                ) : (
+                  <LayoutPanel
+                    width={260}
+                    padding={0}
+                    label="Desk" /* SideNav draws 260 wide by default; a narrower panel clipped the counts. */
+                  >
+                    <Nav needs={needs} view={screen} go={show} find={() => setFinding(true)} />
+                  </LayoutPanel>
+                )
+              }
+              content={
+                <PullRefresh enabled={pullOk}>
+                  <React.Fragment key={tick}>{shown}</React.Fragment>
+                </PullRefresh>
+              }
+            />
+          )}
+        </div>
+      </RefreshContext.Provider>
     </Theme>
   );
 }

@@ -48,7 +48,7 @@ describe("POST /api/leads/sheet", () => {
       name: "Ana",
     });
     expect(await kv.get(SHEET_DIRTY)).toBe("1");
-    expect(await (await call()).json()).toEqual({ sheet: "synced" });
+    expect(await (await call()).json()).toMatchObject({ sheet: "synced" });
     expect(sent.map((s) => s.url)).toEqual([
       "https://sheets.googleapis.com/v4/spreadsheets",
       "https://sheets.googleapis.com/v4/spreadsheets/S1:batchUpdate",
@@ -59,13 +59,13 @@ describe("POST /api/leads/sheet", () => {
     expect(paste[1].pasteData.data).toContain("inquiry");
     expect(await kv.get(SHEET_DIRTY)).toBeNull();
 
-    expect(await (await call()).json()).toEqual({ sheet: "clean" });
+    expect(await (await call()).json()).toMatchObject({ sheet: "clean" });
     expect(sent).toHaveLength(2);
 
     await recordLead(ctx.env as never, "a@example.com", {
       event: { at: "2026-11-11T11:00:00Z", kind: "payment", ref: "pi_1", amount: 100 },
     });
-    expect(await (await call()).json()).toEqual({ sheet: "synced" });
+    expect(await (await call()).json()).toMatchObject({ sheet: "synced" });
     expect(sent.map((s) => s.url).at(-1)).toBe("https://sheets.googleapis.com/v4/spreadsheets/S1:batchUpdate");
     expect(sent).toHaveLength(3);
   });

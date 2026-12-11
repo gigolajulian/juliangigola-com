@@ -57,6 +57,7 @@ import {
   type LeadPatch,
   type LeadSummary,
   type Stage,
+  shootTag,
 } from "@/lib/leads/leads";
 import { fillTemplate, mailable, type Template } from "@/lib/leads/lead-crm";
 import { leadKey, typingIn } from "@/lib/leads/lead-keys";
@@ -66,7 +67,7 @@ import { statusOf } from "@/lib/http";
 import { DAY_MS } from "@/lib/time-zone";
 import { adminBlob, adminCall } from "@/lib/admin/admin-call";
 import { glyph } from "@/components/desk/chrome";
-import { compose, eventSentence, frostBar, isIosDevice, kindOf, mailto } from "@/components/leads/shared";
+import { compose, eventSentence, frostBar, isIosDevice, mailto } from "@/components/leads/shared";
 import { People } from "@/components/leads/people";
 import { ComposeSheet } from "@/components/leads/compose";
 import { MailLine, refreshMail } from "@/components/leads/mail-state";
@@ -406,6 +407,12 @@ function LeadMoreMenu({
                   ),
               },
             ]
+          : []),
+        ...(lead?.drive?.folder
+          ? [{ label: "Open Drive folder", href: `https://drive.google.com/drive/folders/${lead.drive.folder}`, ...NEW_TAB }]
+          : []),
+        ...(lead?.drive?.crew
+          ? [{ label: "Open crew drive", href: `https://drive.google.com/drive/folders/${lead.drive.crew}`, ...NEW_TAB }]
           : []),
         ...(lead?.notion ? [{ label: "Open in Notion", href: `https://www.notion.so/${lead.notion.replace(/-/g, "")}`, ...NEW_TAB }] : []),
         { type: "divider" as const },
@@ -747,7 +754,7 @@ export function LeadDesk({
                 <StackItem size="fill">
                   <VStack gap={1}>
                     <Text type="body" size="sm" color="secondary">
-                      {[kindOf(l.kind), l.when ? dayLabel(l.when) : null, lead?.source ? `Came from ${lead.source}` : null]
+                      {[shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind), l.when ? dayLabel(l.when) : null, lead?.source ? `Came from ${lead.source}` : null]
                         .filter(Boolean)
                         .join(" · ") || "Lead"}
                     </Text>
@@ -887,18 +894,19 @@ export function LeadDesk({
                 </HStack>
               </Section>
 
-              {message ? (
+              {/* The message itself reads first in Conversation once the lead is in; its uploads stay here. */}
+              {message && (!lead || (msgKey && (message.files?.length || message.picks?.length))) ? (
                 <Section>
                   <VStack gap={3}>
-                    <Head title="Their message">
+                    <Head title={lead ? "Their uploads" : "Their message"}>
                       <Eyebrow>{dateTimeLabel(message.at).toUpperCase()}</Eyebrow>
                     </Head>
-                    {message.detail ? (
+                    {!lead && message.detail ? (
                       <Text type="body" color="secondary">
                         {message.detail}
                       </Text>
                     ) : null}
-                    <Text type="body">{message.message}</Text>
+                    {lead ? null : <Text type="body">{message.message}</Text>}
                     {/* Their uploads come through /api/inbox with the same key as everything here; never a public URL. */}
                     {msgKey && (message.files?.length || message.picks?.length) ? <References msgKey={msgKey} enquiry={message} /> : null}
                   </VStack>
@@ -1107,7 +1115,7 @@ export function LeadDesk({
                   </Head>
                   <MetadataList>
                     <MetadataListItem label="Shoot">
-                      {kindOf(l.kind === "session" && form.shoot ? form.shoot : l.kind) ?? <Text color="secondary">Not set</Text>}
+                      {shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind) ?? <Text color="secondary">Not set</Text>}
                     </MetadataListItem>
                     <MetadataListItem label="Date">
                       {l.when ? (

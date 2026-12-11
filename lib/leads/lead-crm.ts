@@ -237,7 +237,8 @@ export function merge(into: Lead, from: Lead, at: string): Lead {
       .filter((w): w is string => !!w)
       .sort(byCodeUnit)
       .pop(),
-    flags: [...new Set([...(into.flags ?? []), ...(from.flags ?? [])])],
+    // A merge is him sorting it: "unsorted" goes.
+    flags: [...new Set([...(into.flags ?? []), ...(from.flags ?? [])])].filter((f) => f !== "unsorted"),
     notes: notes.slice(0, 5000),
     invoices: [...(from.invoices ?? []), ...(into.invoices ?? [])].sort((a, b) => a.at.localeCompare(b.at)),
     quotes: [...(from.quotes ?? []), ...(into.quotes ?? [])].sort((a, b) => a.at.localeCompare(b.at)),

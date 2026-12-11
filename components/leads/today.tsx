@@ -19,6 +19,7 @@ import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Divider } from "@astryxdesign/core/Divider";
 import { About, joinParts, Age } from "@/components/leads/row";
 import { SkeletonRows, SkeletonText } from "@/components/leads/skeletons";
+import { RefreshButton, RefreshNote } from "@/components/leads/pull-refresh";
 import { dueTasks, HIT_UP, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
 import { dayShort } from "@/components/leads/plan";
 import {
@@ -345,9 +346,13 @@ export function TodayDesk({
                 .format(now())
                 .toUpperCase()}
             </Eyebrow>
-            <Heading level={1} weight="bold">
-              {hello}, Julian.
-            </Heading>
+            <HStack gap={2} vAlign="center">
+              <Heading level={1} weight="bold">
+                {hello}, Julian.
+              </Heading>
+              <RefreshButton />
+            </HStack>
+            <RefreshNote />
           </VStack>
         </LayoutHeader>
       }

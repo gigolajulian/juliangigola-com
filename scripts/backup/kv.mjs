@@ -8,7 +8,10 @@ const API = "https://api.cloudflare.com/client/v4";
 
 /** wrangler's current token, refreshed by wrangler when it has expired. Never printed. */
 export function token() {
-  const out = execSync("npx --yes wrangler@4 auth token --json", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  // --prefer-offline skips the registry check that broke on a half-written npm cache (2026-12-11); one retry for any other blip
+  const run = () => execSync("npx --yes --prefer-offline wrangler@4 auth token --json", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  let out;
+  try { out = run(); } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10_000); out = run(); }
   const json = JSON.parse(out.slice(out.indexOf("{")));
   if (!json.token) throw new Error("wrangler gave no token: run `npx wrangler login` once.");
   return json.token;
