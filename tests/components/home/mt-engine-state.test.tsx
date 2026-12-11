@@ -24,3 +24,25 @@ test("two sections with one driver name keep separate state", () => {
   stop();
   expect(secs.map((s) => s.hasAttribute("data-bar"))).toEqual([false, false]);
 });
+
+test("the frames hold while the splash covers the page, and pick up at intro state 3", () => {
+  vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+  const html = document.documentElement;
+  html.dataset.mtIntro = "1";
+  const root = document.createElement("div");
+  root.innerHTML = '<section data-mt="book"></section>';
+  document.body.append(root);
+  let steps = 0;
+  const stop = startEngine(root, [{ name: "book", always: true, setup: () => ({ frame: () => void steps++ }) }]);
+  vi.advanceTimersToNextFrame();
+  const first = steps;
+  expect(first).toBeGreaterThan(0); // one frame sets the resting values
+  html.dataset.mtIntro = "2";
+  for (let i = 0; i < 5; i++) vi.advanceTimersToNextFrame();
+  expect(steps).toBe(first);
+  html.dataset.mtIntro = "3";
+  vi.advanceTimersToNextFrame();
+  expect(steps).toBeGreaterThan(first);
+  stop();
+  delete html.dataset.mtIntro;
+});

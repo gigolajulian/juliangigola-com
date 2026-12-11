@@ -15,7 +15,7 @@ import { SIG_DARK, SIG_HTML, SIG_TEXT } from "@/lib/email/email-signature";
  *   - Free calls: sent by `/api/book`.
  *
  * Sent through `CLIENT_EMAIL`, the one binding that may mail outside
- * hello@, and only from book@ (an alias of hello@). A failed send is logged, never a
+ * hello@, and only from book@ (`lib/email/client-mail.ts`). A failed send is logged, never a
  * failed booking. Look: the mock Julian approved (dark, IBM Plex Mono,
  * one accent, hairlines), table layout because mail clients need it.
  * Light by default, dark where the mail app supports
@@ -23,9 +23,10 @@ import { SIG_DARK, SIG_HTML, SIG_TEXT } from "@/lib/email/email-signature";
  * ─────────────────────────────────────────────────────────────── */
 
 import { NAME_INK, NAME_W } from "@/lib/email/email-logo";
+import { CLIENT_FROM, clientReplyTo } from "@/lib/email/client-mail";
 
-const FROM = { name: "Julian Gigola", email: "book@juliangigola.com" };
-const REPLY_TO = "hello@juliangigola.com";
+const FROM = CLIENT_FROM;
+const REPLY_TO = clientReplyTo();
 const SITE = "https://juliangigola.com";
 
 export type Confirm = {

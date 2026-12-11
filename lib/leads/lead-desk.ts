@@ -86,6 +86,7 @@ export function nextStep(l: LeadSummary): string | null {
   const paper = paperDue(l, now());
   if (paper) return paper === "contract" ? "Sign contract" : "Sign release";
   if (needsRenewal(l)) return "Renew licence";
+  if (l.flags?.includes("unsorted")) return "New from email: reply or trash";
   // They wrote last: answering beats the stage's own step.
   if (l.stage === "Inquiry" || l.mail?.in) return "Reply";
   if (l.stage === "Quoted") return quoteNudge(l, now());
