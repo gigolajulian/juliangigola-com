@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.563
+
+Client deliveries get Save to Photos and tap-to-select on iPhone and iPad.
+
 ## v3.0.562
 
 Client galleries swipe natively by default, comp cards carry a smaller credit and no source metadata, and home films fall back to 720p.
