@@ -262,7 +262,7 @@ export function FrameSwipe({
       >
         {slides.map(([sl, k]) =>
           sl ? (
-            <div key={sl.key} className="pls-pane" data-k={k} style={{ translate: k ? `calc(${k} * (100% + ${GAP}px))` : undefined }}>
+            <div key={sl.key} className="pls-pane" data-k={k} aria-hidden={k ? true : undefined} style={{ translate: k ? `calc(${k} * (100% + ${GAP}px))` : undefined }}>
               {sl.node}
             </div>
           ) : null,

@@ -296,6 +296,7 @@ function useLookTracking({
 /** `notice`: Stripe could not answer on the way back from Checkout; it opens on the review step with the message. */
 export function ProofGallery({ token, initial, notice }: { token: string; initial: PublicProof; notice?: string }) {
   const { included, price, balance } = initial;
+  useProofSwipe(); // stamps the motion flag on <html> for the whole board, not only the viewer
   // The server sends frames in the client's order (`clientOrder`); a page cached from before it re-sorts the same way.
   const frames = React.useMemo(() => (initial.ordered ? initial.frames : shotOrder(initial.frames)), [initial.frames, initial.ordered]);
   const starts = React.useMemo(() => (initial.ordered ? [] : lookStarts(frames)), [frames, initial.ordered]);
