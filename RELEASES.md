@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.554
+
+A delivery can serve comp card PDFs (no link to them on the page yet).
+
 ## v3.0.553
 
 A quote in the Leads desk follows up on day 3, 7 and 14; a release script fix for Windows.
