@@ -484,9 +484,24 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 }
 @container (max-width:520px){.dlv-top>span{display:none}}
 
-/* A model on a phone: Save to Photos and the zip as two equal halves, 8px apart; a long label ("Tap to save 11 photos") wraps inside its half */
-.dlv-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-bottom:14px}
-.proof .dlv-pair .proof-btn{white-space:normal;padding:13px 8px;text-align:center}
+/* Save to Photos and the zip on a phone (PhotosPair in delivery.tsx), 8px apart. Equal halves; a long label ("Photos downloading…")
+   widens the first column to fit (--a, measured) and the zip gives up the room, on a light spring. One line, never wrapped. */
+.dlv-pair{display:grid;grid-template-columns:var(--a,1fr) minmax(0,1fr);gap:8px;width:100%;margin-bottom:14px;transition:grid-template-columns .5s cubic-bezier(.32,1.25,.5,1)}
+.proof .dlv-pair .proof-btn{white-space:nowrap;letter-spacing:.08em;padding:13px 14px;overflow:hidden;text-align:center}
+.dlv-lbl{display:inline-block}
+@media (prefers-reduced-motion:no-preference){.dlv-lbl{animation:dlv-lbl .3s cubic-bezier(.23,1,.32,1)}}
+@keyframes dlv-lbl{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.dlv-pair{transition:none}}
+@container (min-width:701px){.dlv-dl>.dlv-pair{width:380px}}
+/* Select on a phone: tap photos to pick, the ring numbers them, the bar saves them */
+.proof .dlv-sel{position:relative;justify-self:end;padding:4px 0;font:500 12px var(--p-mono);letter-spacing:.12em;text-transform:uppercase}
+.dlv-top>.dlv-sel:first-child{justify-self:start}
+.dlv-top .dlv-count{display:block;justify-self:end}
+.proof .dlv-sel::before{content:"";position:absolute;left:50%;top:50%;width:max(100% + 16px,44px);height:44px;transform:translate(-50%,-50%)}
+.dlv-selrow{display:flex;justify-content:flex-end;padding:0 18px 12px}
+.dlv-grid[data-picking] .proof-mark{pointer-events:none}
+.dlv-bar{position:fixed;inset:auto 0 0;z-index:9;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:var(--background);border-top:1px solid var(--p-hl)}
+.dlv-bar .dlv-pair{margin:0}
 
 /* ── comp cards at the foot of a delivery (components/proofs/comp-cards.tsx) ── */
 .proof .cc{padding:72px 28px 96px;border-top:1px solid var(--p-hl)}
