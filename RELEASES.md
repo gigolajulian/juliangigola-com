@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.558
+
+Gallery sign-in: tapping Name on a phone no longer flips the sheet.
+
 ## v3.0.557
 
 Gallery login: the wall drifts off, then the gallery opens.
