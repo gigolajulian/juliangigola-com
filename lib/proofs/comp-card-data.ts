@@ -6,11 +6,11 @@
 import { LAYOUT_KEYS, slotsOf, type CompData, type LayoutKey } from "@/lib/proofs/comp-card";
 import type { Proof } from "@/lib/proofs/proof-model";
 
-/* shortcut: keyed by Lightroom collection name like DELIVERY_CARDS (never shown to the client), not on the desk.
+/* shortcut: keyed by the delivery's id (its link, or its storage token), not on the desk.
    Move it to the gallery record with a desk form once a second client buys a comp card. */
 const COMP_CARDS: Record<string, CompData> = {
   // Yves Kole, studio digitals 2026-12-04, comp card design paid (Julian, 2026-12-12).
-  "YVES DIGITALS": {
+  "12072026-8csxa2db": {
     name: "YVES KOLE",
     role: "Model",
     stats: [
@@ -45,8 +45,8 @@ const COMP_CARDS: Record<string, CompData> = {
 const stem = (file: string) => file.replace(/\.[a-z0-9]+$/i, "");
 
 /** The delivery's comp card, picks turned into final ids, or null. A pick no longer delivered falls to the next unused final. */
-export function compOf(p: Pick<Proof, "name" | "finals">) {
-  const d = COMP_CARDS[p.name];
+export function compOf(p: Pick<Proof, "token" | "link" | "finals">) {
+  const d = COMP_CARDS[p.link ?? ""] ?? COMP_CARDS[p.token];
   const finals = p.finals ?? [];
   if (!d || !finals.length) return null;
   const picks = Object.fromEntries(
