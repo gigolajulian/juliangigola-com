@@ -22,7 +22,9 @@ const SPLASH_MIN_MS = 1100; // the name's rise plays out even when everything is
 const BAR_DONE_MS = 620; // the line runs full (350ms), turns black (200ms), then the splash lifts
 const ROWS = 6; // a wall column's length (DriftWall takes at most six)
 const DECODE_CAP_MS = 1500; // the longest the hand-over waits on the gallery's first screen being drawn
-const GLIDE_OFF_MS = 1600; // a column's eased run off screen on Open (1100 read abrupt once it cleared the screen whole)
+const EXIT_MS = 700; // the wall's exit on Open: long enough to read as travel (600 on a strong ease out read as a jump)
+const EASE_IN_OUT = "cubic-bezier(0.77, 0, 0.175, 1)"; // --ease-in-out-strong (globals.css): movement across the screen
+const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)"; // --ease-out-strong (globals.css): WAAPI cannot read the variable
 
 type Frame = { src: string; w: number; h: number };
 
@@ -187,36 +189,34 @@ export function ProofWall({
 
   function open() {
     if (leaving) return;
-    if (reducedMotion()) void handOver(false);
-    else driftOff();
+    driftOff(reducedMotion());
   }
 
   /** Open (Julian, 2026-12-11: "the gridwall needs to drift off the screen and the delivery gallery and the proof gallery should
-   *  start from the top"): the card goes, the wall's columns stop and drift off screen, every other one up or down, from the
-   *  middle out. Only once the last one is gone does the gallery come in, at the top of the page. No tile of the wall turns
-   *  into a tile of the grid. */
-  function driftOff() {
+   *  start from the top"; 2026-12-12: "evenly ... completely take them off the screen and make it look nice and professional").
+   *  The card goes and the columns leave as one: every other one up or down, one screen's travel, one timing, while the wall
+   *  fades, so all of it is gone at the same moment. Then the gallery comes in at the top. No wall tile turns into a grid tile.
+   *  The drift keeps running under it (pausing it first read as a jolt). Reduced motion: no travel, the wall only fades. */
+  function driftOff(still: boolean) {
     setLeaving(true);
     setGlidingOff(true);
-    const tracks = [...(layer.current?.querySelectorAll<HTMLElement>(".drift-wall__track") ?? [])];
-    // The drift keeps running under the run off (it was paused: the columns froze, then shot off, Julian: "abrupt").
-    const mid = (tracks.length - 1) / 2;
-    const runs = tracks.map((t, i) => {
-      // Each column clears the screen whole (Julian: "they need to fully exit the screen"): a track is taller than the screen,
-      // so the run is its own drawn box past the edge, tilt and scale included, plus a margin.
-      const r = t.getBoundingClientRect();
-      const down = i % 2 === 1;
-      const run = (down ? innerHeight - r.top : r.bottom) + 80;
-      // `translate`, not `transform`: the track's own drift transform stays where it stopped.
-      return t.animate([{ translate: "0 0" }, { translate: `0 ${down ? run : -run}px` }], {
-        duration: GLIDE_OFF_MS,
-        delay: Math.abs(i - mid) * 70,
-        easing: "cubic-bezier(.37,0,.63,1)", // ease in and out (sine): starts from the drift, no jolt
-        fill: "forwards",
-      });
-    });
     const decoded = firstScreen(); // decoded while the wall leaves, so the gallery comes in drawn
-    void Promise.all(runs.map((r) => r.finished.catch(() => {}))).then(() => handOver(true, decoded));
+    const timing = { duration: EXIT_MS, easing: EASE_IN_OUT, fill: "forwards" } as const;
+    const tracks = still ? [] : [...(layer.current?.querySelectorAll<HTMLElement>(".drift-wall__track") ?? [])];
+    // `translate`, not `transform`: the track's own drift transform keeps running underneath.
+    const runs = tracks.map((t, i) => t.animate([{ translate: "0 0" }, { translate: `0 ${i % 2 ? 100 : -100}vh` }], timing));
+    // The fade holds while the columns travel and takes the last of them, so the move is seen and nothing is left at the end.
+    // Reduced motion: the fade alone, over the same time.
+    const wallEl = layer.current?.querySelector<HTMLElement>(".drift-wall");
+    if (wallEl)
+      runs.push(
+        wallEl.animate(still ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], {
+          duration: EXIT_MS,
+          easing: still ? EASE_OUT : "linear",
+          fill: "forwards",
+        }),
+      );
+    void Promise.all(runs.map((r) => r.finished.catch(() => {}))).then(() => handOver(!still, decoded));
   }
 
   /** The first screen's photos, made eager and decoded (capped for a slow connection). */
@@ -243,7 +243,7 @@ export function ProofWall({
       onDone();
     });
     scrollTo(0, 0);
-    const show = fade ? page?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: "cubic-bezier(.23,1,.32,1)" }) : null;
+    const show = fade ? page?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: EASE_OUT } /* --dur-page */) : null;
     const clear = () => own.forEach((el) => (el.style.transition = ""));
     if (show) show.finished.then(clear, clear);
     else requestAnimationFrame(clear);
