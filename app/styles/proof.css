@@ -590,7 +590,9 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 :root[data-proofswipe] .proof :is(.proof-tabs,.proof-sort) button{transition:color .15s,border-color .15s,opacity .12s}
 :root[data-proofswipe] .proof :is(.proof-tabs,.proof-sort,.proof-lt) button:active{opacity:.6}
 :root[data-proofswipe] .proof .proof-arr:active{scale:.92}
-:root[data-proofswipe] .proof .proof-arr{transition:scale .12s var(--ease-out-strong)}
+:root[data-proofswipe] .proof .proof-arr{opacity:.45;transition:scale .12s var(--ease-out-strong),opacity .15s var(--ease-out-strong)}
+/* quieter arrows, so the photo leads (Julian, 2026-12-12); full on hover or keyboard focus */
+:root[data-proofswipe] .proof .proof-arr:is(:hover,:focus-visible){opacity:1}
 :root[data-proofswipe] .dlv-zip{transition:background-color .15s ease-out,color .15s ease-out,border-color .15s ease-out,opacity .2s var(--ease-out-strong),transform .12s var(--ease-out-strong)}
 :root[data-proofswipe] .proof .cc-keys button:active .cc-shape{scale:.95}
 :root[data-proofswipe] .proof .cc-keys .cc-shape{transition:scale .12s var(--ease-out-strong)}
