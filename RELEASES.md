@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.556
+
+Comp cards show on a delivery whose gallery name differs from the seed.
+
 ## v3.0.555
 
 A delivery gets a comp card builder at its foot, and Legal sits at the bottom right of the photo sign-in sheet.
