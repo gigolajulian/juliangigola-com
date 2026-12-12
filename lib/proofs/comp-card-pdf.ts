@@ -28,6 +28,35 @@ const color = (hex: string) => {
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 };
 
+/**
+ * A JPEG without its metadata, so nothing from the source file rides into the card: EXIF and XMP (APP1),
+ * Content Credentials / C2PA (APP11 JUMBF, Photoshop writes them), Photoshop's block (APP13), other APPn
+ * and comments. Keeps JFIF (APP0), the colour profile (APP2 ICC_PROFILE) and Adobe's colour flag (APP14).
+ */
+export function cleanJpeg(b: Uint8Array): Uint8Array {
+  if (b[0] !== 0xff || b[1] !== 0xd8) return b;
+  const keep: Uint8Array[] = [b.subarray(0, 2)];
+  let i = 2;
+  while (i + 4 <= b.length && b[i] === 0xff) {
+    const m = b[i + 1];
+    if (m === 0xff) {
+      i++; // fill byte
+      continue;
+    }
+    if (m === 0xda) break; // start of scan: the rest is the picture
+    const end = i + 2 + ((b[i + 2] << 8) | b[i + 3]);
+    const app = m >= 0xe0 && m <= 0xef;
+    const icc = m === 0xe2 && String.fromCharCode(...b.subarray(i + 4, i + 15)) === "ICC_PROFILE";
+    if (!(m === 0xfe || (app && m !== 0xe0 && m !== 0xee && !icc))) keep.push(b.subarray(i, end));
+    i = end;
+  }
+  keep.push(b.subarray(i));
+  const out = new Uint8Array(keep.reduce((n, k) => n + k.length, 0));
+  let at = 0;
+  for (const k of keep) out.set(k, (at += k.length) - k.length);
+  return out;
+}
+
 /** `photos[i]` is the JPEG for slot i, in the layout's slot order. */
 export async function compPdf(k: LayoutKey, photos: Uint8Array[], fonts: CompFonts, d: CompData, o: CompOpts) {
   const l = LAYOUTS[k] as Layout;
@@ -36,13 +65,14 @@ export async function compPdf(k: LayoutKey, photos: Uint8Array[], fonts: CompFon
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   pdf.setTitle(`${d.name} comp card`);
+  pdf.setAuthor("Julian Gigola");
   pdf.setCreator("juliangigola.com");
   pdf.setProducer("juliangigola.com");
   const [d500, d900, m500] = await Promise.all([fonts.d500, fonts.d900, fonts.m500].map((f) => pdf.embedFont(f, { subset: true })));
   const face = (f: "d" | "m", wt: 500 | 900): PDFFont => (f === "m" ? m500 : wt === 900 ? d900 : d500);
   // One embed per distinct file, though a client may put a photo in two slots.
   const seen = new Map<Uint8Array, Promise<PDFImage>>();
-  const image = (bytes: Uint8Array) => seen.get(bytes) ?? seen.set(bytes, pdf.embedJpg(bytes)).get(bytes)!;
+  const image = (bytes: Uint8Array) => seen.get(bytes) ?? seen.set(bytes, pdf.embedJpg(cleanJpeg(bytes))).get(bytes)!;
   let slot = 0;
   for (const els of l.pages) {
     const page = pdf.addPage([W + 2 * b, H + 2 * b]);
