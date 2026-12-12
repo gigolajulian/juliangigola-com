@@ -37,7 +37,7 @@ describe("comp cards", () => {
     const c = yves();
     expect(textOf(field("contact"), c, on)).toBe("a@b.c · @x");
     expect(textOf(field("contact"), c, { ...on, email: " " })).toBe("@x");
-    expect(textOf(field("credit", true), c, on)).toBe("PHOTO BY JULIAN GIGOLA");
+    expect(textOf(field("credit", true), c, on)).toBe("PHOTOS BY JULIAN GIGOLA");
     expect(textOf(field("credit"), c, { ...on, credit: false })).toBe("");
     expect(textOf(field("date"), c, { ...on, date: false })).toBe("");
     expect(textOf(field("$0"), c, on)).toBe("5′9″");

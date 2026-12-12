@@ -28,7 +28,7 @@ const COMP_CARDS: Record<string, CompData> = {
     cm: { Height: "175 cm", Chest: "97 cm", Waist: "76 cm", Inseam: "79 cm" },
     email: "yvesrolandnangokole@yahoo.fr",
     ig: "@kyron_1959",
-    credit: "Photo by Julian Gigola",
+    credit: "Photos by Julian Gigola",
     date: "Dec 2026",
     picks: {
       A: ["PLC00052", "PLC00133", "PLC00064", "PLC00055"],
@@ -56,7 +56,7 @@ function fromDesk(p: Pick<Proof, "kind" | "comp" | "email" | "createdAt" | "deli
     stats: c.stats,
     email: p.email ?? "",
     ig: c.ig ?? "",
-    credit: "Photo by Julian Gigola",
+    credit: "Photos by Julian Gigola",
     date: Number.isNaN(at.getTime())
       ? ""
       : at.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "America/Los_Angeles" }),
