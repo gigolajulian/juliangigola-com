@@ -707,7 +707,26 @@ html[data-ds] .v3 .ds-sb path {
 }
 html[data-ds] .v3 .ds-sb[data-st="2"] path {
   stroke-dashoffset: 0;
-  transition: stroke-dashoffset var(--ds-small) var(--ds-out) var(--ds-small);
+  /* a pen stroke: slow in, quick through the long leg, then the mark settles (icons mock, 2026-12-12) */
+  transition: stroke-dashoffset var(--ds-small) var(--ds-move) var(--ds-small);
+}
+html[data-ds] .v3 .ds-sb[data-st="2"] svg {
+  transform-origin: 50% 60%;
+  animation: ds-land var(--ds-page) var(--ds-out) var(--ds-small) backwards;
+}
+@keyframes ds-land {
+  0%,
+  55% {
+    transform: scale(0.86);
+  }
+  80% {
+    transform: scale(1.06);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-ds] .v3 .ds-sb[data-st="2"] svg {
+    animation: none;
+  }
 }
 @keyframes ds-fill {
   0% {
@@ -751,7 +770,7 @@ html[data-ds] .v3 .ds-sb[data-st="2"] path {
   /* the icon keeps its turn while the colors fade (the rule above would replace it) */
   html[data-ds-fade] .v3 .tbtn svg {
     transition:
-      transform var(--ds-small) cubic-bezier(0.65, 0, 0.35, 1),
+      transform var(--ds-small) var(--ds-move),
       color var(--ds-small) var(--ds-out) !important;
   }
 }
