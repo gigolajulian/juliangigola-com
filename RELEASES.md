@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.559
+
+New proof galleries close a month after they were made, at least a week after sending.
+
 ## v3.0.558
 
 Gallery sign-in: tapping Name on a phone no longer flips the sheet.
