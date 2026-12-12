@@ -24,6 +24,7 @@ import { useProofSwipe } from "@/lib/flags/proofswipe";
 import { useGridwall } from "@/lib/proofs/gridwall";
 import { isEmail, noSubscribe, pad } from "@/lib/utils";
 import { TZ } from "@/lib/time-zone";
+import { Icon } from "@/components/site/icon";
 import { localGet, localSet } from "@/lib/storage";
 import { CompCards, CompReady, type CompProps } from "@/components/proofs/comp-cards";
 
@@ -420,6 +421,7 @@ export function DeliveryGallery({
                 data-done={done[one[0]] ? "" : undefined}
                 onClick={() => zip(one[0], zipHref(one[0]))}
               >
+                {done[one[0]] ? null : <Icon name="download" />}
                 {zipLabel(one[0], `Download zip · ${sizeOf(one[1])}`)}
               </button>
             )}
@@ -447,6 +449,7 @@ export function DeliveryGallery({
                 data-done={done.all ? "" : undefined}
                 onClick={() => zip("all", `/delivery/${id}/zip`)}
               >
+                {done.all ? null : <Icon name="download" />}
                 {zipLabel("all", `Download all · ${size(total)}`)}
               </button>
               {phone ? <p className="proof-mu">{zipped === "all" ? FILES_HINT : BIG_HINT}</p> : null}

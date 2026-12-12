@@ -58,6 +58,7 @@
 @import "./styles/v4pages.css"; /* inner pages plan (lib/flags/v4pages.ts) */
 @import "./styles/navfx.css"; /* the header */
 @import "./styles/ds.css"; /* design system preview (html[data-ds], lib/flags/ds.ts) */
+@import "./styles/icons.css"; /* icon motion (components/site/icon.tsx) */
 
 /* The booking status (`time-picker.tsx`): orbs circle while it is sent, then
    fold into a green ring and check. */

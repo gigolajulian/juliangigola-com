@@ -13,6 +13,7 @@ import { looksLikeEmail, noSubscribe } from "@/lib/utils";
 import { localRemove, sessionGet, sessionRemove, sessionSet } from "@/lib/storage";
 import { postJson } from "@/lib/http";
 import { TZ } from "@/lib/time-zone";
+import { Icon } from "@/components/site/icon";
 
 /* ── the client's gallery ─────────────────────────────────────────
  * The look Julian approved (mock https://claude.ai/artifact/Nn3EU21DEofuLLJyXJHtcG):
@@ -654,8 +655,13 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
                         className="proof-mark"
                         aria-pressed={at >= 0}
                         aria-label={`Select frame ${i + 1}`}
-                        onClick={() => toggle(f.id)}
+                        onClick={(e) => {
+                          // The heart beats only for a pick made here, never for picks restored on load (icons.css).
+                          e.currentTarget.dataset.beat = "";
+                          toggle(f.id);
+                        }}
                       >
+                        <Icon name="heart" />
                         <i>{at >= 0 ? at + 1 : ""}</i>
                       </button>
                     </div>
@@ -995,10 +1001,7 @@ function Checkout({
             </span>
           </button>
           <p className="proof-secure">
-            <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-              <rect x="3" y="7" width="10" height="7.5" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
-              <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" strokeWidth="1.3" />
-            </svg>
+            <Icon name="lock" />
             Checkout on Stripe. I never see your card or bank details.
           </p>
         </div>

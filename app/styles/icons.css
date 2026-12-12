@@ -1,0 +1,201 @@
+/* Icon motion (components/site/icon.tsx, approved in the "Site icons in motion" mock, 2026-12-12).
+   Plays on hover, focus or a state change, never loops, off under reduced motion. One Clock durations, out curve.
+   An arrow moves as a whole svg (never its path inside the 16 box, which clips the tip). */
+
+/* right / left: nudge 3px while the link or button holding it is hovered or focused. */
+.ic:is([data-ic="right"], [data-ic="left"]) {
+  transition: transform var(--ds-hover, 200ms) var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+:is(a, button):focus-visible > .ic[data-ic="right"] {
+  transform: translateX(3px);
+}
+:is(a, button):focus-visible > .ic[data-ic="left"] {
+  transform: translateX(-3px);
+}
+
+/* out: leaves through the top-right corner and comes back in from the bottom-left, once per hover. */
+@keyframes ic-out {
+  0% { transform: none; }
+  40% { transform: translate(9px, -9px); opacity: 0; }
+  41% { transform: translate(-9px, 9px); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+/* close: a quarter turn into place. The X lands on itself, so it holds. */
+.ic[data-ic="close"] path {
+  transform-box: view-box;
+  transform-origin: 8px 8px;
+  transition: transform var(--ds-small, 300ms) var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+:is(a, button):focus-visible > .ic[data-ic="close"] path {
+  transform: rotate(90deg);
+}
+/* search: the lens sweeps once from the handle, on hover or when its field takes focus. */
+@keyframes ic-sweep {
+  0% { transform: none; }
+  35% { transform: rotate(-14deg); }
+  70% { transform: rotate(6deg); }
+  100% { transform: none; }
+}
+.ic[data-ic="search"] path {
+  transform-box: view-box;
+  transform-origin: 13.75px 13.75px;
+}
+:is(label, button):focus-within > .ic[data-ic="search"] path {
+  animation: ic-sweep 500ms var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+/* lock: the shackle drops shut once, when the line holding it appears. */
+@keyframes ic-shut {
+  from { transform: translateY(-2.5px); }
+}
+.ic[data-ic="lock"] .k {
+  animation: ic-shut var(--ds-small, 300ms) var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1)) 200ms backwards;
+}
+/* download: the arrow falls into the tray and drops back in from the top, once per hover. */
+@keyframes ic-drop {
+  0% { transform: none; }
+  40% { transform: translateY(5px); opacity: 0; }
+  41% { transform: translateY(-6px); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+/* heart: a pick. It fills, and beats once as it does; unpicking empties it. */
+@keyframes ic-beat {
+  35% { transform: scale(1.22); }
+}
+.ic[data-ic="heart"] {
+  transform-origin: 50% 55%;
+}
+.ic[data-ic="heart"] path {
+  fill: transparent;
+  transition: fill var(--ds-hover, 200ms) var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+[data-beat][aria-pressed="true"] > .ic[data-ic="heart"] {
+  animation: ic-beat var(--ds-small, 300ms) var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+[aria-pressed="true"] > .ic[data-ic="heart"] path {
+  fill: currentColor;
+}
+
+@media (hover: hover) {
+  :is(a, button):hover > .ic[data-ic="right"] {
+    transform: translateX(3px);
+  }
+  :is(a, button):hover > .ic[data-ic="left"] {
+    transform: translateX(-3px);
+  }
+  :is(a, button):hover > .ic[data-ic="out"] path {
+    animation: ic-out 500ms var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+  }
+  :is(a, button):hover > .ic[data-ic="close"] path {
+    transform: rotate(90deg);
+  }
+  :is(label, button):hover > .ic[data-ic="search"] path {
+    animation: ic-sweep 500ms var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+  }
+  :is(a, button):hover > .ic[data-ic="download"] .k {
+    animation: ic-drop 500ms var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+  }
+}
+
+/* The portfolio view switch (work-tools.tsx): filled blocks, played on hover and when a view is picked
+   (data-touched keeps the first paint still). */
+@keyframes vi-cell {
+  40% { transform: scale(0.55); }
+}
+@keyframes vi-adv {
+  to { transform: translateX(-4.75px); }
+}
+@keyframes vi-show {
+  0%, 99% { opacity: 1; }
+}
+@keyframes vi-up {
+  45% { transform: translateY(-2.5px); }
+}
+@keyframes vi-down {
+  45% { transform: translateY(2.5px); }
+}
+.vi rect {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.vi[data-vi="grid"] .d1 {
+  animation-delay: 60ms !important;
+}
+.vi[data-vi="grid"] .d2 {
+  animation-delay: 120ms !important;
+}
+.vi[data-vi="strip"] .n {
+  opacity: 0;
+}
+.wviews[data-touched] [aria-pressed="true"] > .vi[data-vi="grid"] rect {
+  animation: vi-cell var(--ds-small, 300ms) var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
+}
+.wviews[data-touched] [aria-pressed="true"] > .vi[data-vi="strip"] g {
+  animation: vi-adv 500ms var(--ds-move, cubic-bezier(0.77, 0, 0.175, 1));
+}
+.wviews[data-touched] [aria-pressed="true"] > .vi[data-vi="strip"] .n {
+  animation: vi-show 500ms linear;
+}
+.wviews[data-touched] [aria-pressed="true"] > .vi[data-vi="canvas"] .a {
+  animation: vi-up 500ms var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+.wviews[data-touched] [aria-pressed="true"] > .vi[data-vi="canvas"] .b {
+  animation: vi-down 500ms var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+@media (hover: hover) {
+  button:hover > .vi[data-vi="grid"] rect {
+    animation: vi-cell var(--ds-small, 300ms) var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
+  }
+  button:hover > .vi[data-vi="strip"] g {
+    animation: vi-adv 500ms var(--ds-move, cubic-bezier(0.77, 0, 0.175, 1));
+  }
+  button:hover > .vi[data-vi="strip"] .n {
+    animation: vi-show 500ms linear;
+  }
+  button:hover > .vi[data-vi="canvas"] .a {
+    animation: vi-up 500ms var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+  }
+  button:hover > .vi[data-vi="canvas"] .b {
+    animation: vi-down 500ms var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+  }
+}
+
+/* The header menu button (chrome.tsx): the lines close to the middle (120ms), then turn into the close icon's
+   X (200ms). Closing runs it backwards. */
+.ic-burger :is(g, path) {
+  transform-box: view-box;
+  transform-origin: 8px 8px;
+}
+.ic-burger path {
+  transition: translate var(--ds-press, 120ms) var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1)) var(--ds-hover, 200ms);
+}
+.ic-burger g {
+  transition: rotate var(--ds-hover, 200ms) var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+.open > .ic-burger path {
+  transition-delay: 0ms;
+}
+.open > .ic-burger g {
+  transition-delay: var(--ds-press, 120ms);
+}
+.open > .ic-burger .t {
+  translate: 0 2.5px;
+}
+.open > .ic-burger .b {
+  translate: 0 -2.5px;
+}
+.open > .ic-burger .rt {
+  rotate: 45deg;
+}
+.open > .ic-burger .rb {
+  rotate: -45deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ic,
+  .ic :is(path, g, rect),
+  .vi,
+  .vi :is(g, rect) {
+    transition: none !important;
+    animation: none !important;
+  }
+}

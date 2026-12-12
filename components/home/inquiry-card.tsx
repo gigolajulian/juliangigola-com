@@ -232,9 +232,7 @@ export function InquiryCard({
           >
             <Handle onClose={onClose} />
             <Dialog.Close className="mt-close-t" aria-label="Close">
-              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                <path d="M2 2l12 12M14 2L2 14" fill="none" stroke="currentColor" strokeWidth="1.5" />
-              </svg>
+              <Icon name="close" />
             </Dialog.Close>
             {open ? <Form key={`${open.from}-${open.opt}`} from={open.from} opt={opt} reply={reply} onClose={onClose} /> : null}
           </Dialog.Content>
