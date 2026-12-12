@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.561
+
+The delivery desk sets a gallery type, so model digitals get a comp card.
+
 ## v3.0.560
 
 A delivery shows its ready comp cards as tiles, each a PDF and a JPEG front and back.
