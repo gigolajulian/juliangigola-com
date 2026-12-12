@@ -23,6 +23,7 @@ import {
   cardKey,
   clientOrder,
   closesAt,
+  proofClosesAt,
   cleanOrder,
   cleanSettings,
   DEFAULTS,
@@ -142,7 +143,7 @@ export async function previewMail(g: Gated, token: unknown, kind?: unknown) {
     const m = deliveryMail(d, kind === "added" ? added : 0);
     return json({ html: webImages(m.html), subject: m.subject, to: p.email ?? null });
   }
-  const sent = p.sentAt ? p : { ...p, closesAt: closesAt(p.days) };
+  const sent = p.sentAt ? p : { ...p, closesAt: proofClosesAt(p) };
   const m = proofMail(
     sent,
     clientOrder(p.frames, p.order)
@@ -237,7 +238,7 @@ const ACTIONS: Record<string, (g: Gated, p: Proof, b: Record<string, unknown>, r
     const at = new Date(now).toISOString();
     const next: Proof = p.finals?.length
       ? { ...p, deliveredAt: at, closesAt: closesAt(DELIVERY_DAYS, now) }
-      : { ...p, sentAt: at, closesAt: closesAt(p.days, now) };
+      : { ...p, sentAt: at, closesAt: proofClosesAt(p, now) };
     await writeProof(g.kv, g.s, next);
     return json({ proof: forDesk(next) });
   },
