@@ -79,7 +79,7 @@ const unsatisfiable = (size: number, head: Record<string, string>) =>
   new Response(null, { status: 416, headers: { ...head, "content-range": `bytes */${size}` } });
 
 /** 120 a minute per address, and 1200 per delivery from every address together. Resumes are free. */
-async function tooManyDownloads(env: Env, request: Request, id: string) {
+export async function tooManyDownloads(env: Env, request: Request, id: string) {
   if (resuming(request)) return null;
   const ok =
     (await env.DOWNLOAD_LIMIT.limit({ key: request.headers.get("cf-connecting-ip") ?? "unknown" })).success &&
