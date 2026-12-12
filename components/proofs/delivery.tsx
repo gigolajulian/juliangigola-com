@@ -23,7 +23,7 @@ import { useGridwall } from "@/lib/proofs/gridwall";
 import { isEmail, noSubscribe, pad } from "@/lib/utils";
 import { TZ } from "@/lib/time-zone";
 import { localGet, localSet } from "@/lib/storage";
-import { CompCards, type CompProps } from "@/components/proofs/comp-cards";
+import { CompCards, CompReady, type CompProps } from "@/components/proofs/comp-cards";
 
 const size = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
 /** A frame's place, counted from 1: index 0 is "01". */
@@ -519,7 +519,12 @@ export function DeliveryGallery({
             ))}
           </div>
         )}
-        {comp && !one ? <CompCards id={id} comp={comp} finals={finals} /> : null}
+        {comp && !one ? (
+          <>
+            <CompReady id={id} comp={comp} finals={finals} />
+            <CompCards id={id} comp={comp} finals={finals} />
+          </>
+        ) : null}
       </div>
 
       {walling ? (

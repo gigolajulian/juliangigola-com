@@ -505,6 +505,17 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 .cc-side figcaption{font:10px var(--p-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted-foreground)}
 .cc-pg{position:relative;width:100%}
 .cc-pg svg{display:block;width:100%;height:100%}
+/* Julian's ready cards, between the photos and the builder: a tile each, its downloads under it. */
+.proof .ccm{padding-bottom:24px}
+.ccm-grid{list-style:none;margin:32px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:40px 28px}
+.ccm-grid li{display:flex;flex-direction:column;gap:12px}
+.ccm-pages{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:8px;padding:20px;background:color-mix(in oklab,var(--foreground) 6%,var(--background))}
+.ccm-pages .cc-pg{flex:1 1 0;min-width:0}
+.ccm-pages[data-shape="tall"] .cc-pg{flex:0 1 62%}
+.ccm-grid .proof-lab{margin:0}
+.ccm-dl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ccm-j{font:500 12px var(--p-mono);letter-spacing:.12em;color:var(--muted-foreground);margin-left:10px}
+.proof .ccm-dl .proof-btn{padding:11px 14px}
 .cc-slot{position:absolute;outline:2px solid transparent;outline-offset:-2px;transition:outline-color var(--ds-hover,200ms) var(--ds-out,ease)}
 @media (hover:hover){.cc-slot:hover{outline-color:var(--foreground)}}
 .cc-slot:focus-visible,.cc-slot[data-on]{outline:3px solid var(--accent);outline-offset:-3px}
@@ -528,10 +539,6 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 .cc-chk input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .proof .cc-reset{align-self:flex-start;font:12px var(--p-mono);color:var(--muted-foreground);text-decoration:underline;text-underline-offset:3px;min-height:44px}
 @media (hover:hover){.proof .cc-reset:hover{color:var(--foreground)}}
-.cc-ready{display:flex;flex-direction:column;border-top:1px solid var(--p-hl)}
-.proof .cc-ready button{display:flex;width:100%;text-align:left;justify-content:space-between;gap:12px;padding:12px 0;min-height:44px;border-bottom:1px solid var(--p-hl);font:12px var(--p-mono);color:var(--foreground);text-decoration:none}
-.cc-ready button span{color:var(--muted-foreground);transition:color var(--ds-hover,200ms) var(--ds-out,ease)}
-@media (hover:hover){.cc-ready button:hover span{color:var(--foreground)}}
 /* the photo picker: a drawer on the right, a bottom sheet on a phone */
 .cc-sheet{position:fixed;inset:0 0 0 auto;margin:0;width:min(440px,100%);height:100%;max-width:none;max-height:none;padding:0;border:0;border-left:1px solid var(--p-hl);background:var(--background);color:var(--foreground);translate:100% 0;transition:translate var(--ds-page,500ms) var(--ds-drawer,ease),display var(--ds-page,500ms) allow-discrete,overlay var(--ds-page,500ms) allow-discrete}
 .cc-sheet[open]{translate:0 0}
