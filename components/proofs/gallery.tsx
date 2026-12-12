@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useClock } from "@/components/proofs/use-clock";
 import { amountOwed, cardPrice, closingSoon, lookStarts, shotOrder, THUMB_W, type PublicProof } from "@/lib/proofs/proof-model";
 import { ProofWall, wallOn } from "@/components/proofs/wall";
+import { FrameSwipe, type Slide, type SwipeApi } from "@/components/proofs/frame-swipe";
+import { useProofSwipe } from "@/lib/flags/proofswipe";
 import { ProofCursor } from "@/components/proofs/cursor";
 import { useGridwall } from "@/lib/proofs/gridwall";
 import { looksLikeEmail, noSubscribe } from "@/lib/utils";
@@ -294,6 +296,7 @@ function useLookTracking({
 /** `notice`: Stripe could not answer on the way back from Checkout; it opens on the review step with the message. */
 export function ProofGallery({ token, initial, notice }: { token: string; initial: PublicProof; notice?: string }) {
   const { included, price, balance } = initial;
+  useProofSwipe(); // stamps the motion flag on <html> for the whole board, not only the viewer
   // The server sends frames in the client's order (`clientOrder`); a page cached from before it re-sorts the same way.
   const frames = React.useMemo(() => (initial.ordered ? initial.frames : shotOrder(initial.frames)), [initial.frames, initial.ordered]);
   const starts = React.useMemo(() => (initial.ordered ? [] : lookStarts(frames)), [frames, initial.ordered]);
@@ -745,6 +748,7 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
         open={open}
         setOpen={setOpen}
         nextOf={nextOf}
+        seq={seq}
         frames={frames}
         token={token}
         selects={selects}
@@ -764,6 +768,7 @@ function Lightbox({
   open,
   setOpen,
   nextOf,
+  seq,
   frames,
   token,
   selects,
@@ -775,6 +780,7 @@ function Lightbox({
   open: number | null;
   setOpen: (i: number | null) => void;
   nextOf: (i: number, d: 1 | -1) => number;
+  seq: number[];
   frames: { id: string }[];
   token: string;
   selects: string[];
@@ -784,35 +790,65 @@ function Lightbox({
   overlay: React.RefObject<HTMLDivElement | null>;
 }) {
   const swipe = React.useRef<number | null>(null);
+  const swiping = useProofSwipe();
+  const api = React.useRef<SwipeApi>(null);
   if (open === null) return null;
+  const at = seq.indexOf(open);
+  const slide = (i: number | undefined): Slide | null =>
+    i === undefined
+      ? null
+      : {
+          key: frames[i].id,
+          // eslint-disable-next-line @next/next/no-img-element -- private frame
+          node: <img src={frameSrc(token, frames[i].id)} alt={`Frame ${i + 1}`} draggable={false} />,
+        };
   return (
     <div className="proof-lb" ref={overlay} role="dialog" aria-modal="true" aria-label={`Frame ${open + 1}`}>
       <div className="proof-lt">
         <span>
           {ordinal(open)} / {frames.length}
         </span>
-        <button type="button" className="proof-close" onClick={() => setOpen(null)}>
+        <button type="button" className="proof-close" onClick={() => (swiping ? api.current?.close() : setOpen(null))}>
           Close
         </button>
       </div>
-      <div
-        className="proof-li"
-        onTouchStart={(e) => (swipe.current = e.touches[0].clientX)}
-        onTouchEnd={(e) => {
-          const dx = e.changedTouches[0].clientX - (swipe.current ?? e.changedTouches[0].clientX);
-          if (Math.abs(dx) > 50) setOpen(nextOf(open, dx < 0 ? 1 : -1));
-          swipe.current = null;
-        }}
-      >
-        <button type="button" className="proof-arr l" aria-label="Previous" onClick={() => setOpen(nextOf(open, -1))}>
-          &larr;
-        </button>
-        {/* eslint-disable-next-line @next/next/no-img-element -- private frame */}
-        <img src={frameSrc(token, frames[open].id)} alt={`Frame ${open + 1}`} />
-        <button type="button" className="proof-arr r" aria-label="Next" onClick={() => setOpen(nextOf(open, 1))}>
-          &rarr;
-        </button>
-      </div>
+      {swiping ? (
+        <FrameSwipe
+          prev={slide(seq[at - 1])}
+          cur={slide(open)!}
+          next={slide(seq[at + 1])}
+          onStep={(d) => setOpen(nextOf(open, d))}
+          onClose={() => setOpen(null)}
+          room={overlay}
+          api={api}
+        >
+          <button type="button" className="proof-arr l" aria-label="Previous" onClick={() => api.current?.go(-1)}>
+            &larr;
+          </button>
+          <button type="button" className="proof-arr r" aria-label="Next" onClick={() => api.current?.go(1)}>
+            &rarr;
+          </button>
+        </FrameSwipe>
+      ) : (
+        <div
+          className="proof-li"
+          onTouchStart={(e) => (swipe.current = e.touches[0].clientX)}
+          onTouchEnd={(e) => {
+            const dx = e.changedTouches[0].clientX - (swipe.current ?? e.changedTouches[0].clientX);
+            if (Math.abs(dx) > 50) setOpen(nextOf(open, dx < 0 ? 1 : -1));
+            swipe.current = null;
+          }}
+        >
+          <button type="button" className="proof-arr l" aria-label="Previous" onClick={() => setOpen(nextOf(open, -1))}>
+            &larr;
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element -- private frame */}
+          <img src={frameSrc(token, frames[open].id)} alt={`Frame ${open + 1}`} />
+          <button type="button" className="proof-arr r" aria-label="Next" onClick={() => setOpen(nextOf(open, 1))}>
+            &rarr;
+          </button>
+        </div>
+      )}
       <div className="proof-lf">
         <span>
           {n} / {included} selected

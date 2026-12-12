@@ -48,6 +48,8 @@ function mountFile(s: Films, i: number, film: HTMLElement, file: string) {
   // a phone gets the 720p copy (public/films/<name>-720.mp4, 11 MB, not 23): the 1080p one is wasted on a 400px frame
   const src = matchMedia("(max-width: 767px)").matches ? file.replace(".mp4", "-720.mp4") : file;
   Object.assign(f, { muted: true, loop: true, playsInline: true, autoplay: true, preload: "auto", tabIndex: -1, src });
+  // a film with no 720p copy yet falls back to the full file instead of a blank frame
+  if (src !== file) f.addEventListener("error", () => (f.src = file), { once: true });
   f.setAttribute("aria-hidden", "true");
   f.addEventListener("playing", () => {
     v.played = true;
