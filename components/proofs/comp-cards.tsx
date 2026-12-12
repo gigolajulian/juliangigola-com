@@ -174,11 +174,26 @@ export function CompReady({ id, comp, finals }: CompProps) {
                 <button type="button" className="proof-btn ghost" disabled={!!busy} onClick={() => pdf(k)}>
                   {busy === `${k}pdf` ? "…" : "PDF"}
                 </button>
-                {l.pages.map((_, i) => (
-                  <button key={i} type="button" className="proof-btn ghost" disabled={!!busy} onClick={() => jpeg(k, i)}>
-                    {busy === `${k}${i}` ? "…" : shape === "two" ? (i ? "JPEG back" : "JPEG front") : "JPEG"}
-                  </button>
-                ))}
+                {shape === "two" ? (
+                  <span className="ccm-j" aria-hidden="true">
+                    JPEG:
+                  </span>
+                ) : null}
+                {l.pages.map((_, i) => {
+                  const side = shape === "two" ? (i ? "Back" : "Front") : "JPEG";
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      className="proof-btn ghost"
+                      disabled={!!busy}
+                      aria-label={shape === "two" ? `JPEG ${side.toLowerCase()}` : undefined}
+                      onClick={() => jpeg(k, i)}
+                    >
+                      {busy === `${k}${i}` ? "…" : side}
+                    </button>
+                  );
+                })}
               </div>
             </li>
           );

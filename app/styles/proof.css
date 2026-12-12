@@ -513,7 +513,8 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 .ccm-pages .cc-pg{flex:1 1 0;min-width:0}
 .ccm-pages[data-shape="tall"] .cc-pg{flex:0 1 62%}
 .ccm-grid .proof-lab{margin:0}
-.ccm-dl{display:flex;flex-wrap:wrap;gap:8px}
+.ccm-dl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ccm-j{font:500 12px var(--p-mono);letter-spacing:.12em;color:var(--muted-foreground);margin-left:10px}
 .proof .ccm-dl .proof-btn{padding:11px 14px}
 .cc-slot{position:absolute;outline:2px solid transparent;outline-offset:-2px;transition:outline-color var(--ds-hover,200ms) var(--ds-out,ease)}
 @media (hover:hover){.cc-slot:hover{outline-color:var(--foreground)}}
