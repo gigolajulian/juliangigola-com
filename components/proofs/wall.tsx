@@ -9,15 +9,10 @@ import { localGet, localSet } from "@/lib/storage";
 import { qflag } from "@/lib/flags/query";
 
 /* ── the proof gate over the 404's wall (the default; ?proofwall=0 for the plain gate) ──
- * The 404's wall (`DriftWall`) under a glass card,
- * carrying this gallery's own watermarked frames, and the move from
- * sign-in to gallery seamless. The photos never travel left or
- * right to reach the gallery. So the wall is laid out on the gallery's
- * own columns: one wall column of the grid's width for each, carrying
- * that column's frames in order, with spare columns either side for the
- * tilt, its tiles in the gallery's own shape. On Open proofs the
- * columns glide off screen and the gallery comes up (`glideOff`, Julian:
- * "glide off screen", made the default 2026-12-03).
+ * The 404's wall (`DriftWall`) under a glass card, carrying this gallery's
+ * own watermarked frames, its columns the gallery's column width. On Open
+ * the columns drift off screen, then the gallery comes in at the top of
+ * the page (Julian, 2026-12-11). The wall no longer turns into the grid.
  * ─────────────────────────────────────────────────────────────── */
 
 const READY_AFTER_MS = 900; // after the wall shows: the columns mostly in before the focus pull
@@ -28,8 +23,9 @@ const SPLASH_MIN_MS = 1100; // the name's rise plays out even when everything is
 const BAR_DONE_MS = 620; // the line runs full (350ms), turns black (200ms), then the splash lifts
 const ROWS = 6; // a wall column's length (DriftWall takes at most six)
 const DECODE_CAP_MS = 1500; // the longest the hand-over waits on the gallery's first screen being drawn
-const CARD_OUT_MS = 450; // `reveal`: the card gone before the gallery comes up
-const GLIDE_OFF_MS = 1100; // a column's eased run off screen on Open
+const EXIT_MS = 1400; // the wall's exit on Open (Julian: 700 "too quick", "gracefully exit")
+const EASE_IN_OUT = "cubic-bezier(0.37, 0, 0.63, 1)"; // sine in and out (easings.net easeInOutSine): even speed, no burst mid way
+const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)"; // --ease-out-strong (globals.css): WAAPI cannot read the variable
 
 type Frame = { src: string; w: number; h: number };
 
@@ -178,91 +174,73 @@ export function ProofWall({
     if (ready && matchMedia("(pointer: fine)").matches) nameField.current?.focus({ preventScroll: true });
   }, [ready]);
 
-  // The page holds still under the wall.
+  // The page holds still under the wall, at the top: no restored scroll from a reload (Julian: "start at the top of the page").
   React.useEffect(() => {
     const el = document.documentElement;
     const was = el.style.overflow;
+    const restore = history.scrollRestoration;
+    history.scrollRestoration = "manual";
     el.style.overflow = "hidden";
     scrollTo(0, 0);
     return () => {
       el.style.overflow = was;
+      history.scrollRestoration = restore;
     };
   }, []);
 
   function open() {
     if (leaving) return;
-    if (reducedMotion()) reveal(true);
-    else glideOff();
+    driftOff(reducedMotion());
   }
 
-  /** Open: the wall's columns stop and glide off screen, every other one up or down, from the middle out,
-   *  while the card goes and the gallery's first screen comes up under them (`reveal`, with its blur held off). */
-  function glideOff() {
-    const tracks = [...(layer.current?.querySelectorAll<HTMLElement>(".drift-wall__track") ?? [])];
-    for (const t of tracks) for (const an of t.getAnimations()) an.pause();
-    const mid = (tracks.length - 1) / 2;
-    tracks.forEach((t, i) =>
-      // `translate`, not `transform`: the track's own drift transform stays where it stopped.
-      t.animate([{ translate: "0 0" }, { translate: `0 ${(i % 2 ? 1 : -1) * innerHeight * 1.8}px` }], {
-        duration: GLIDE_OFF_MS,
-        delay: Math.abs(i - mid) * 50,
-        easing: "cubic-bezier(.65,0,.35,1)",
-        fill: "forwards",
-      }),
-    );
-    setGlidingOff(true);
-    void reveal(false);
-  }
-
-  /** The card goes and the gallery's first screen comes up in place once every photo in it is drawn; under `glideOff`
-   *  the columns leave meanwhile. Reduced motion (Julian's
-   *  call): the wall stays, held still by
-   *  DriftWall, and the gallery fades in over it while it fades out. */
-  async function reveal(still: boolean) {
+  /** Open (Julian, 2026-12-11: "the gridwall needs to drift off the screen and the delivery gallery and the proof gallery should
+   *  start from the top"; 2026-12-12: "evenly ... completely take them off the screen and make it look nice and professional").
+   *  The card goes and the columns leave as one: every other one up or down, one screen's travel, one timing, while the wall
+   *  fades, so all of it is gone at the same moment. Then the gallery comes in at the top. No wall tile turns into a grid tile.
+   *  The drift keeps running under it (pausing it first read as a jolt). Reduced motion: no travel, the wall only fades. */
+  function driftOff(still: boolean) {
     setLeaving(true);
-    const t0 = performance.now();
+    setGlidingOff(true);
+    const decoded = firstScreen(); // decoded while the wall leaves, so the gallery comes in drawn
+    const timing = { duration: EXIT_MS, easing: EASE_IN_OUT, fill: "forwards" } as const;
+    const tracks = still ? [] : [...(layer.current?.querySelectorAll<HTMLElement>(".drift-wall__track") ?? [])];
+    // `translate`, not `transform`: the track's own drift transform keeps running underneath.
+    const runs = tracks.map((t, i) => t.animate([{ translate: "0 0" }, { translate: `0 ${i % 2 ? 100 : -100}vh` }], timing));
+    // The wall fades as the columns move out, on the same curve and clock, so the photos dim as they leave the frame
+    // (Julian: "fade out as the frames move out the frame"). Reduced motion: the fade alone, over the same time.
+    const wallEl = layer.current?.querySelector<HTMLElement>(".drift-wall");
+    if (wallEl) runs.push(wallEl.animate([{ opacity: 1 }, { opacity: 0 }], still ? { ...timing, easing: EASE_OUT } : timing));
+    void Promise.all(runs.map((r) => r.finished.catch(() => {}))).then(() => handOver(!still, decoded));
+  }
+
+  /** The first screen's photos, made eager and decoded (capped for a slow connection). */
+  function firstScreen() {
     const imgs = [...(grid.current?.querySelectorAll<HTMLImageElement>(".proof-cell img") ?? [])].filter(
       (i) => i.getBoundingClientRect().top < innerHeight,
     );
     for (const i of imgs) i.loading = "eager";
-    const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
-    await Promise.race([Promise.all(imgs.map((i) => i.decode().catch(() => {}))), wait(DECODE_CAP_MS)]);
-    await wait(Math.max(0, (still ? 0 : CARD_OUT_MS) - (performance.now() - t0)));
-    const root = layer.current;
-    // Julian, 2026-12-07: "match the delivery gallery" and "load up more harmoniously"; 2026-12-08: "not so staggered".
-    // No rise and no stagger: the first screen's tiles fade in together where they stand (`.proof-cell[data-ok]`, proof.css).
-    const cells = still ? [] : imgs.map((i) => i.closest<HTMLElement>(".proof-cell")).filter((c) => !!c);
-    cells.forEach((c) => {
-      // Cleared at once (no fade out), so each tile starts its fade in from nothing.
-      c.style.transition = "none";
-      delete c.dataset.ok;
-      void getComputedStyle(c).opacity;
-      c.style.transition = "";
+    const wait = new Promise((r) => window.setTimeout(r, DECODE_CAP_MS));
+    return Promise.race([Promise.all(imgs.map((i) => i.decode().catch(() => {}))), wait]).then(() => imgs);
+  }
+
+  /** The gallery takes over at the top of the page, on an empty screen. `fade`: the whole page fades in as one, header,
+   *  heading and first screen together (Julian: "the gallery opens cleanly"). Reduced motion: a plain cut. */
+  async function handOver(fade: boolean, decoded?: Promise<HTMLImageElement[]>) {
+    setLeaving(true);
+    if (fade) await (decoded ?? firstScreen());
+    const page = layer.current?.closest(".proof")?.firstElementChild as HTMLElement | null | undefined;
+    // The heading and tabs keep their own delayed fade for the gate (proof.css): held off here, so nothing lands after the photos.
+    const own = [...(page?.querySelectorAll<HTMLElement>(":is(.proof-intro,.proof-sort,.proof-tabs,.proof-meta)") ?? [])];
+    for (const el of own) el.style.transition = "none";
+    flushSync(() => {
+      onAccept(name.trim().replace(/\s+/g, " "), email.trim());
+      onDone();
     });
-    flushSync(() => onAccept(name.trim().replace(/\s+/g, " "), email.trim()));
-    // Two frames: the grid is drawn shown and clear before the tiles fade, all in one go (a photo still loading past
-    // the cap above fades in on its own load, gallery.tsx).
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() =>
-        cells.forEach((c) => {
-          if (c.querySelector("img")?.complete) c.dataset.ok = "";
-        }),
-      ),
-    );
-    const anims: Animation[] = [];
-    if (still)
-      anims.push(
-        ...[grid.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: "ease", fill: "backwards" })].filter(
-          (a) => !!a,
-        ),
-      );
-    const out = root?.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: still ? 600 : 1000,
-      delay: 0, // the wall dims under the tiles as they fade in, not after
-      easing: "cubic-bezier(.4,0,.2,1)",
-      fill: "forwards",
-    });
-    Promise.all([out?.finished, ...anims.map((a) => a.finished)].map((p) => p?.catch(() => {}))).then(onDone);
+    scrollTo(0, 0);
+    const show = fade ? page?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: EASE_OUT } /* --dur-photo */) : null;
+    const clear = () => own.forEach((el) => (el.style.transition = ""));
+    if (show) show.finished.then(clear, clear);
+    else requestAnimationFrame(clear);
   }
 
   return (
@@ -305,8 +283,6 @@ export function ProofWall({
               scale: tune.scale,
               offsetX: tune.x,
               offsetY: tune.y,
-              // Each column starts on the gallery's first row, so Open proofs barely moves it (Julian: start at the top).
-              start: wall.top,
             })}
             dim={0.6}
             overlayColor="var(--background)"
