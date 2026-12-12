@@ -22,8 +22,8 @@ const SPLASH_MIN_MS = 1100; // the name's rise plays out even when everything is
 const BAR_DONE_MS = 620; // the line runs full (350ms), turns black (200ms), then the splash lifts
 const ROWS = 6; // a wall column's length (DriftWall takes at most six)
 const DECODE_CAP_MS = 1500; // the longest the hand-over waits on the gallery's first screen being drawn
-const EXIT_MS = 700; // the wall's exit on Open: long enough to read as travel (600 on a strong ease out read as a jump)
-const EASE_IN_OUT = "cubic-bezier(0.77, 0, 0.175, 1)"; // --ease-in-out-strong (globals.css): movement across the screen
+const EXIT_MS = 1400; // the wall's exit on Open (Julian: 700 "too quick", "gracefully exit")
+const EASE_IN_OUT = "cubic-bezier(0.37, 0, 0.63, 1)"; // sine in and out (easings.net easeInOutSine): even speed, no burst mid way
 const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)"; // --ease-out-strong (globals.css): WAAPI cannot read the variable
 
 type Frame = { src: string; w: number; h: number };
@@ -210,7 +210,7 @@ export function ProofWall({
     const wallEl = layer.current?.querySelector<HTMLElement>(".drift-wall");
     if (wallEl)
       runs.push(
-        wallEl.animate(still ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], {
+        wallEl.animate(still ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], {
           duration: EXIT_MS,
           easing: still ? EASE_OUT : "linear",
           fill: "forwards",
@@ -243,7 +243,7 @@ export function ProofWall({
       onDone();
     });
     scrollTo(0, 0);
-    const show = fade ? page?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: EASE_OUT } /* --dur-page */) : null;
+    const show = fade ? page?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: EASE_OUT } /* --dur-photo */) : null;
     const clear = () => own.forEach((el) => (el.style.transition = ""));
     if (show) show.finished.then(clear, clear);
     else requestAnimationFrame(clear);
