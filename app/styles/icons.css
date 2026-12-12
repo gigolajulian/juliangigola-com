@@ -190,11 +190,103 @@
   rotate: -45deg;
 }
 
+/* Color view eyedropper (work-tools.tsx), its live drawing: the bulb squeezes, one drop falls from the tip. */
+@keyframes vi-squeeze {
+  35% { transform: scale(0.62, 1); }
+}
+@keyframes vi-fall {
+  0%, 25% { opacity: 0; }
+  40% { opacity: 1; }
+  100% { transform: translateY(3.5px); opacity: 0; }
+}
+.vi[data-vi="color"] .drop {
+  opacity: 0;
+}
+.wviews[data-touched] [aria-pressed="true"] > .vi[data-vi="color"] .bulb {
+  animation: vi-squeeze var(--ds-small, 300ms) var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+.wviews[data-touched] [aria-pressed="true"] > .vi[data-vi="color"] .drop {
+  animation: vi-fall 500ms var(--ds-move, cubic-bezier(0.77, 0, 0.175, 1));
+}
+@media (hover: hover) {
+  button:hover > .vi[data-vi="color"] .bulb {
+    animation: vi-squeeze var(--ds-small, 300ms) var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+  }
+  button:hover > .vi[data-vi="color"] .drop {
+    animation: vi-fall 500ms var(--ds-move, cubic-bezier(0.77, 0, 0.175, 1));
+  }
+}
+
+/* Frame viewer previous and next (frame-view.tsx): the head leads 4px, the shaft stretches from its tail, 200ms. */
+.fv-step svg {
+  overflow: visible;
+}
+.fv-step :is(.sh, .hd) {
+  transform-box: view-box;
+  transition: transform var(--ds-hover, 200ms) var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+.fv-step.prev .sh {
+  transform-origin: 35px 10px;
+}
+.fv-step.next .sh {
+  transform-origin: 1px 10px;
+}
+.fv-step:focus-visible .sh {
+  transform: scaleX(1.12);
+}
+.fv-step.prev:focus-visible .hd {
+  transform: translateX(-4px);
+}
+.fv-step.next:focus-visible .hd {
+  transform: translateX(4px);
+}
+@media (hover: hover) {
+  .fv-step:hover .sh {
+    transform: scaleX(1.12);
+  }
+  .fv-step.prev:hover .hd {
+    transform: translateX(-4px);
+  }
+  .fv-step.next:hover .hd {
+    transform: translateX(4px);
+  }
+}
+
+/* Booking card arrows (booking/picker/marks.tsx), their live drawing: a 3px nudge the way they point, 200ms.
+   The Later arrow sits in a turned span, so the same nudge reads rightward. */
+:is(.ed-arrow, .ed-back) svg {
+  transition: transform var(--ds-hover, 200ms) var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+:is(.ed-arrow, .ed-back):focus-visible svg {
+  transform: translateX(-3px);
+}
+@media (hover: hover) {
+  :is(.ed-arrow:not(:disabled), .ed-back):hover svg {
+    transform: translateX(-3px);
+  }
+}
+
+/* Booking call handset (editorial.tsx), its live drawing: it rings once as the call step shows. */
+@keyframes ic-ring {
+  20% { transform: rotate(-14deg); }
+  40% { transform: rotate(12deg); }
+  60% { transform: rotate(-8deg); }
+  80% { transform: rotate(4deg); }
+}
+.ed-handset path {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation: ic-ring 500ms var(--ds-out, cubic-bezier(0.23, 1, 0.32, 1)) 300ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ic,
   .ic :is(path, g, rect),
   .vi,
-  .vi :is(g, rect) {
+  .vi :is(g, rect, circle),
+  .fv-step :is(.sh, .hd),
+  :is(.ed-arrow, .ed-back) svg,
+  .ed-handset path {
     transition: none !important;
     animation: none !important;
   }

@@ -28,12 +28,14 @@ const VIEWS = [
   [
     "color",
     "Color view",
-    <svg key="c" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+    <svg key="c" className="vi" data-vi="color" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      {/* The bulb squeezes and a drop falls from the tip (icons.css). */}
       <g transform="rotate(45 8 8)">
-        <rect x="6.4" y=".6" width="3.2" height="4.4" rx="1.4" />
+        <rect className="bulb" x="6.4" y=".6" width="3.2" height="4.4" rx="1.4" />
         <rect x="5.2" y="5" width="5.6" height="1.5" rx=".5" />
         <path d="M7 6.5h2l-.35 6.4L8 14.6l-.65-1.7Z" opacity=".8" />
       </g>
+      <circle className="drop" cx="3.3" cy="14" r="1" />
     </svg>,
   ],
 ] as const;
