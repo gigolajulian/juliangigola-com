@@ -57,7 +57,8 @@ export async function readyComp(request: Request, env: Env, p: Proof, id: string
   const busy = await tooManyDownloads(env, request, id);
   if (busy) return busy;
   const ids = c.picks[k];
-  const sig = JSON.stringify([k, ids.map((f) => [f, finalOf(p, f)?.crc])]);
+  // Text and photos both: an edit to the card data or a republished final makes a new card.
+  const sig = JSON.stringify([k, { ...c, picks: undefined }, ids.map((f) => [f, finalOf(p, f)?.crc])]);
   // shortcut: a card whose final was removed stays in R2 until the gallery goes; small, and never served once its final is gone.
   const key = `delivery/${p.token}/comp-${k}-${crc32(new TextEncoder().encode(sig)).toString(16)}.v1.pdf`;
   const kept = await env.PROOFS.get(key);
