@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LAYOUT_KEYS, LAYOUTS, cleanField, slotsOf, textOf, type Text } from "@/lib/proofs/comp-card";
+import { cleanJpeg } from "@/lib/proofs/comp-card-pdf";
 import { compOf } from "@/lib/proofs/comp-card-data";
 
 /* Comp cards: Julian's picks become final ids, every slot is 3:4, and the client's switches reach the printed text. */
@@ -36,7 +37,7 @@ describe("comp cards", () => {
     const c = yves();
     expect(textOf(field("contact"), c, on)).toBe("a@b.c · @x");
     expect(textOf(field("contact"), c, { ...on, email: " " })).toBe("@x");
-    expect(textOf(field("credit", true), c, on)).toBe("PHOTO BY JULIAN GIGOLA");
+    expect(textOf(field("credit", true), c, on)).toBe("PHOTOS BY JULIAN GIGOLA");
     expect(textOf(field("credit"), c, { ...on, credit: false })).toBe("");
     expect(textOf(field("date"), c, { ...on, date: false })).toBe("");
     expect(textOf(field("$0"), c, on)).toBe("5′9″");
@@ -47,5 +48,37 @@ describe("comp cards", () => {
     expect(cleanField("  a\nb c  ")).toBe("a b c");
     expect(cleanField("x".repeat(200))).toHaveLength(80);
     expect(cleanField(42)).toBe("");
+  });
+});
+
+describe("cleanJpeg", () => {
+  const seg = (m: number, text: string) => {
+    const body = new TextEncoder().encode(text);
+    return [0xff, m, (body.length + 2) >> 8, (body.length + 2) & 0xff, ...body];
+  };
+  it("drops EXIF, XMP, C2PA and comments, keeps JFIF, the profile and the picture", () => {
+    const jpg = new Uint8Array([
+      0xff,
+      0xd8,
+      ...seg(0xe0, "JFIF\0x"),
+      ...seg(0xe1, "Exif\0\0camera"),
+      ...seg(0xe1, "http://ns.adobe.com/xap/1.0/\0xmp"),
+      ...seg(0xeb, "JP\0\0jumbc2pa manifest"),
+      ...seg(0xe2, "ICC_PROFILE\0p"),
+      ...seg(0xfe, "comment"),
+      0xff,
+      0xda,
+      0,
+      2,
+      1,
+      2,
+      3,
+      0xff,
+      0xd9,
+    ]);
+    const out = new TextDecoder("latin1").decode(cleanJpeg(jpg));
+    for (const gone of ["Exif", "xap", "c2pa", "jumb", "comment"]) expect(out).not.toContain(gone);
+    for (const kept of ["JFIF", "ICC_PROFILE"]) expect(out).toContain(kept);
+    expect(out.endsWith("\xff\xda\0\x02\x01\x02\x03\xff\xd9")).toBe(true);
   });
 });
