@@ -8,6 +8,9 @@ import { PassGate, Shut } from "@/components/proofs/pass-gate";
 import { deliveryView, THUMB_W } from "@/lib/proofs/proof-model";
 import { DeliveryGallery } from "@/components/proofs/delivery";
 import { DCARD, deliveryCardOf } from "@/lib/proofs/delivery-card";
+import { compOf } from "@/lib/proofs/comp-card-data";
+import { findLead } from "@/lib/leads/lead-store";
+import { sealerFor } from "@/lib/seal";
 
 /* ── /delivery/<id>: a client's finished photos ──────────────────
  * Unlisted like /proof: noindex, no sitemap. The link preview is the
@@ -49,9 +52,21 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   };
 }
 
+/** The client's first name from the lead the gallery mails, for the heading. Null with no lead, no name, or a lead that won't open. */
+async function firstName(env: CloudflareEnv, email?: string): Promise<string | null> {
+  const s = email && env.INBOX ? await sealerFor(env) : null;
+  if (!s || !email) return null;
+  const { lead } = await findLead(env.INBOX!, s, email).catch(() => ({ lead: null }));
+  const w = lead?.name?.trim().split(/\s+/)[0] ?? "";
+  return w && !w.includes("@") && w.length <= 24 ? w : null;
+}
+
 export default async function DeliveryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const g = await gallery(id);
   if ("shut" in g) return g.shut === "locked" ? <PassGate id={id} kind="photos" /> : <Shut offline={g.shut === "offline"} />;
-  return <DeliveryGallery id={id} initial={deliveryView(g.p)} />;
+  // The comp card data reaches the client only here, past the gate.
+  const { env } = await getCloudflareContext({ async: true });
+  // The page <title> and link preview stay "Your photos": others can see those.
+  return <DeliveryGallery id={id} initial={deliveryView(g.p)} comp={compOf(g.p)} first={await firstName(env, g.p.email)} />;
 }
