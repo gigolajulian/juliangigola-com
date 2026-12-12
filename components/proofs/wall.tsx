@@ -22,7 +22,7 @@ const SPLASH_MIN_MS = 1100; // the name's rise plays out even when everything is
 const BAR_DONE_MS = 620; // the line runs full (350ms), turns black (200ms), then the splash lifts
 const ROWS = 6; // a wall column's length (DriftWall takes at most six)
 const DECODE_CAP_MS = 1500; // the longest the hand-over waits on the gallery's first screen being drawn
-const GLIDE_OFF_MS = 1100; // a column's eased run off screen on Open
+const GLIDE_OFF_MS = 1600; // a column's eased run off screen on Open (1100 read abrupt once it cleared the screen whole)
 
 type Frame = { src: string; w: number; h: number };
 
@@ -199,7 +199,7 @@ export function ProofWall({
     setLeaving(true);
     setGlidingOff(true);
     const tracks = [...(layer.current?.querySelectorAll<HTMLElement>(".drift-wall__track") ?? [])];
-    for (const t of tracks) for (const an of t.getAnimations()) an.pause();
+    // The drift keeps running under the run off (it was paused: the columns froze, then shot off, Julian: "abrupt").
     const mid = (tracks.length - 1) / 2;
     const runs = tracks.map((t, i) => {
       // Each column clears the screen whole (Julian: "they need to fully exit the screen"): a track is taller than the screen,
@@ -210,8 +210,8 @@ export function ProofWall({
       // `translate`, not `transform`: the track's own drift transform stays where it stopped.
       return t.animate([{ translate: "0 0" }, { translate: `0 ${down ? run : -run}px` }], {
         duration: GLIDE_OFF_MS,
-        delay: Math.abs(i - mid) * 50,
-        easing: "cubic-bezier(.65,0,.35,1)",
+        delay: Math.abs(i - mid) * 70,
+        easing: "cubic-bezier(.37,0,.63,1)", // ease in and out (sine): starts from the drift, no jolt
         fill: "forwards",
       });
     });
@@ -243,7 +243,7 @@ export function ProofWall({
       onDone();
     });
     scrollTo(0, 0);
-    const show = fade ? page?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: "cubic-bezier(.23,1,.32,1)" }) : null;
+    const show = fade ? page?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: "cubic-bezier(.23,1,.32,1)" }) : null;
     const clear = () => own.forEach((el) => (el.style.transition = ""));
     if (show) show.finished.then(clear, clear);
     else requestAnimationFrame(clear);
