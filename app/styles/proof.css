@@ -500,7 +500,9 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 .proof .dlv-sel::before{content:"";position:absolute;left:50%;top:50%;width:max(100% + 16px,44px);height:44px;transform:translate(-50%,-50%)}
 .dlv-selrow{display:flex;justify-content:flex-end;padding:0 18px 12px}
 .dlv-grid[data-picking] .proof-mark{pointer-events:none}
-.dlv-bar{position:fixed;inset:auto 0 0;z-index:9;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:var(--background);border-top:1px solid var(--p-hl)}
+/* Sticky, not fixed: WebKit left a fixed bar at its old height after a rotation (MAC, iPhone Duo, 2026-12-12). In flow it re-lays out with the page. */
+.dlv-grid[data-picking]{padding-bottom:24px}
+.dlv-bar{position:sticky;bottom:0;z-index:9;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:var(--background);border-top:1px solid var(--p-hl)}
 .dlv-bar .dlv-pair{margin:0}
 
 /* ── comp cards at the foot of a delivery (components/proofs/comp-cards.tsx) ── */
