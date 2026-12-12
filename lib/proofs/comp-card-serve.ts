@@ -60,7 +60,7 @@ export async function readyComp(request: Request, env: Env, p: Proof, id: string
   // Text and photos both: an edit to the card data or a republished final makes a new card.
   const sig = JSON.stringify([k, { ...c, picks: undefined }, ids.map((f) => [f, finalOf(p, f)?.crc])]);
   // shortcut: a card whose final was removed stays in R2 until the gallery goes; small, and never served once its final is gone.
-  const key = `delivery/${p.token}/comp-${k}-${crc32(new TextEncoder().encode(sig)).toString(16)}.v1.pdf`;
+  const key = `delivery/${p.token}/comp-${k}-${crc32(new TextEncoder().encode(sig)).toString(16)}.v2.pdf`; // v2: smaller credit; bump when the layouts change
   const kept = await env.PROOFS.get(key);
   if (kept) return new Response(kept.body, { headers: pdfHeaders(c, k, kept.size) });
   const bytes = await render(env, p, c, k, ids, { email: c.email, ig: c.ig, credit: true, date: true }, request.url);

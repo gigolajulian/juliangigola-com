@@ -69,9 +69,10 @@ const T = (v: string, x: number, y: number, s: number, o: Partial<Text> = {}): T
 const N = (x: number, y: number, s: number, o: Partial<Text> = {}) => T("name", x, y, s, { f: "d", wt: 900, tr: -0.02, ...o });
 const R = (x: number, y: number, o: Partial<Text> = {}) => T("role", x, y, 6.5, { tr: 0.16, up: true, ...o });
 const GREY = "#777777";
+/* The credit is 3/4 of the small type around it (Julian, 2026-12-12: "can you make my credit smaller"). */
 const foot = (y: number, W: number, o: Partial<Text> = {}) => [
   T("contact", 18, y, 6, { c: GREY, ...o }),
-  T("credit", W - 18, y, 6, { a: "r", c: GREY, up: true, tr: 0.08, ...o }),
+  T("credit", W - 18, y, 4.5, { a: "r", c: GREY, up: true, tr: 0.08, ...o }),
 ];
 /** Ten stats in a grid: a small grey label over each value. */
 function stats(x: number, y: number, w: number, cols: number, rowH: number, s: number, c = "#111111", lc = "#888888") {
@@ -96,11 +97,11 @@ export const LAYOUTS = {
     size: [396, 612],
     bleed: true,
     pages: [
-      [P(0, 0, 396), N(18, 570, 30), R(18, 587), T("credit", 378, 587, 6, { a: "r", c: GREY, up: true, tr: 0.08 })],
+      [P(0, 0, 396), N(18, 570, 30), R(18, 587), T("credit", 378, 587, 4.5, { a: "r", c: GREY, up: true, tr: 0.08 })],
       [
         N(18, 38, 18),
         T("contact", 378, 30, 6, { a: "r", c: GREY }),
-        T("credit", 378, 40, 6, { a: "r", c: GREY, up: true, tr: 0.08 }),
+        T("credit", 378, 40, 4.5, { a: "r", c: GREY, up: true, tr: 0.08 }),
         P(18, 52, 177),
         P(201, 52, 177),
         P(18, 294, 177),
@@ -141,7 +142,7 @@ export const LAYOUTS = {
         T("line1", 198, 552, 6.5, { a: "c", up: true }),
         T("line2", 198, 566, 6.5, { a: "c", up: true }),
         T("contact", 198, 580, 6, { a: "c", c: "#999999" }),
-        T("credit", 18, 596, 6, { c: "#999999", up: true, tr: 0.08 }),
+        T("credit", 18, 596, 4.5, { c: "#999999", up: true, tr: 0.08 }),
         T("date", 378, 596, 6, { a: "r", c: "#999999", up: true, tr: 0.08 }),
       ],
     ],
@@ -160,7 +161,7 @@ export const LAYOUTS = {
         P(624, 309, 144),
         ...stats(471, 526, 297, 5, 32, 8),
         T("contact", 471, 584, 6.5, { c: GREY }),
-        T("credit", 471, 596, 6.5, { c: GREY, up: true, tr: 0.08 }),
+        T("credit", 471, 596, 4.9, { c: GREY, up: true, tr: 0.08 }),
       ],
     ],
   },
@@ -179,7 +180,7 @@ export const LAYOUTS = {
         P(309, 540, 136.5),
         P(451.5, 540, 136.5),
         T("contact", 24, 762, 6.5, { c: GREY }),
-        T("credit", 588, 762, 6.5, { a: "r", c: GREY, up: true, tr: 0.08 }),
+        T("credit", 588, 762, 4.9, { a: "r", c: GREY, up: true, tr: 0.08 }),
       ],
     ],
   },
