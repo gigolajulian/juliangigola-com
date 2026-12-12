@@ -459,12 +459,14 @@ export function FrameView({
         <>
           <button type="button" className="fv-step prev lbl" aria-label="Previous frame" onClick={() => step(-1)}>
             <svg width="36" height="20" viewBox="0 0 36 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-              <path d="M35 10H2M10 2L2 10l8 8" />
+              <path className="sh" d="M35 10H2" />
+              <path className="hd" d="M10 2L2 10l8 8" />
             </svg>
           </button>
           <button type="button" className="fv-step next lbl" aria-label="Next frame" onClick={() => step(1)}>
             <svg width="36" height="20" viewBox="0 0 36 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-              <path d="M1 10h33M26 2l8 8-8 8" />
+              <path className="sh" d="M1 10h33" />
+              <path className="hd" d="M26 2l8 8-8 8" />
             </svg>
           </button>
         </>
