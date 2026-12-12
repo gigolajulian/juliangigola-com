@@ -184,7 +184,12 @@ export function CompCards({ id, comp, finals }: CompProps) {
   return (
     <section className="cc" aria-labelledby="cc-h">
       <h2 id="cc-h">Your comp card.</h2>
-      <p className="proof-mu">Ready to print as it is. To change it, pick a layout, tap a photo on the card to swap it, then download.</p>
+      <p className="proof-mu">Ready to print as it is. To make it yours:</p>
+      <ol className="cc-steps">
+        <li>Pick a layout.</li>
+        <li>Tap a photo on the card to swap it.</li>
+        <li>Download the PDF.</li>
+      </ol>
       <div className="cc-lay">
         <div className="cc-grp cc-pick">
           <div className="cc-keys" role="group" aria-label="Layout">
