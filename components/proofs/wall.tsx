@@ -201,15 +201,20 @@ export function ProofWall({
     const tracks = [...(layer.current?.querySelectorAll<HTMLElement>(".drift-wall__track") ?? [])];
     for (const t of tracks) for (const an of t.getAnimations()) an.pause();
     const mid = (tracks.length - 1) / 2;
-    const runs = tracks.map((t, i) =>
+    const runs = tracks.map((t, i) => {
+      // Each column clears the screen whole (Julian: "they need to fully exit the screen"): a track is taller than the screen,
+      // so the run is its own drawn box past the edge, tilt and scale included, plus a margin.
+      const r = t.getBoundingClientRect();
+      const down = i % 2 === 1;
+      const run = (down ? innerHeight - r.top : r.bottom) + 80;
       // `translate`, not `transform`: the track's own drift transform stays where it stopped.
-      t.animate([{ translate: "0 0" }, { translate: `0 ${(i % 2 ? 1 : -1) * innerHeight * 1.8}px` }], {
+      return t.animate([{ translate: "0 0" }, { translate: `0 ${down ? run : -run}px` }], {
         duration: GLIDE_OFF_MS,
         delay: Math.abs(i - mid) * 50,
         easing: "cubic-bezier(.65,0,.35,1)",
         fill: "forwards",
-      }),
-    );
+      });
+    });
     const decoded = firstScreen(); // decoded while the wall leaves, so the gallery comes in drawn
     void Promise.all(runs.map((r) => r.finished.catch(() => {}))).then(() => handOver(true, decoded));
   }
@@ -224,31 +229,24 @@ export function ProofWall({
     return Promise.race([Promise.all(imgs.map((i) => i.decode().catch(() => {}))), wait]).then(() => imgs);
   }
 
-  /** The gallery takes over at the top of the page. `fade`: its first screen's tiles fade in together where they stand
-   *  (`.proof-cell[data-ok]`, proof.css). Reduced motion: a plain cut, nothing moves. */
+  /** The gallery takes over at the top of the page, on an empty screen. `fade`: the whole page fades in as one, header,
+   *  heading and first screen together (Julian: "the gallery opens cleanly"). Reduced motion: a plain cut. */
   async function handOver(fade: boolean, decoded?: Promise<HTMLImageElement[]>) {
     setLeaving(true);
-    const imgs = fade ? await (decoded ?? firstScreen()) : [];
-    const cells = imgs.map((i) => i.closest<HTMLElement>(".proof-cell")).filter((c) => !!c);
-    cells.forEach((c) => {
-      // Cleared at once (no fade out), so each tile starts its fade in from nothing.
-      c.style.transition = "none";
-      delete c.dataset.ok;
-      void getComputedStyle(c).opacity;
-      c.style.transition = "";
+    if (fade) await (decoded ?? firstScreen());
+    const page = layer.current?.closest(".proof")?.firstElementChild as HTMLElement | null | undefined;
+    // The heading and tabs keep their own delayed fade for the gate (proof.css): held off here, so nothing lands after the photos.
+    const own = [...(page?.querySelectorAll<HTMLElement>(":is(.proof-intro,.proof-sort,.proof-tabs,.proof-meta)") ?? [])];
+    for (const el of own) el.style.transition = "none";
+    flushSync(() => {
+      onAccept(name.trim().replace(/\s+/g, " "), email.trim());
+      onDone();
     });
-    flushSync(() => onAccept(name.trim().replace(/\s+/g, " "), email.trim()));
     scrollTo(0, 0);
-    // Two frames: the grid is drawn shown and clear before the tiles fade, all in one go (a photo still loading past
-    // the cap fades in on its own load, gallery.tsx).
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() =>
-        cells.forEach((c) => {
-          if (c.querySelector("img")?.complete) c.dataset.ok = "";
-        }),
-      ),
-    );
-    onDone();
+    const show = fade ? page?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: "cubic-bezier(.23,1,.32,1)" }) : null;
+    const clear = () => own.forEach((el) => (el.style.transition = ""));
+    if (show) show.finished.then(clear, clear);
+    else requestAnimationFrame(clear);
   }
 
   return (
