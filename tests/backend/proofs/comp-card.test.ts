@@ -5,13 +5,14 @@ import { compOf } from "@/lib/proofs/comp-card-data";
 /* Comp cards: Julian's picks become final ids, every slot is 3:4, and the client's switches reach the printed text. */
 const nums = ["46", "50", "52", "55", "56", "64", "74", "87", "107", "126", "133", "140", "141", "207"];
 const finals = nums.map((n, i) => ({ id: `f${i}`, file: `PLC00${n.padStart(3, "0")}.jpg` }));
-const yves = (fs = finals) => compOf({ name: "YVES DIGITALS", finals: fs } as never)!;
+const yves = (fs = finals) => compOf({ token: "t", link: "12072026-8csxa2db", finals: fs } as never)!;
 const field = (v: string, up = false) => ({ t: "x", v, up }) as Text;
 const on = { email: "a@b.c", ig: "@x", credit: true, date: true };
 
 describe("comp cards", () => {
   it("only for a delivery that has one", () => {
-    expect(compOf({ name: "OTHER", finals } as never)).toBeNull();
+    expect(compOf({ token: "12072026-other000", finals } as never)).toBeNull();
+    expect(compOf({ token: "12072026-8csxa2db", finals } as never)).not.toBeNull(); // unrenamed: the link is the token
   });
 
   it("turns Julian's picks into final ids, one per slot", () => {
