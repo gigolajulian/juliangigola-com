@@ -402,6 +402,18 @@ export const coverFrame = (p: Pick<Proof, "frames" | "watermark" | "closesAt" | 
 
 export const closesAt = (days: number, from = Date.now()) => new Date(from + days * DAY_MS).toISOString();
 
+/** When a proof gallery closes once sent. Default: a calendar month after it was made (Julian, 2026-12-12: "increase the
+    default closing date to a month from the day it was created"), never under a week from the send. Days Julian set
+    himself still count from the send.
+    shortcut: the default is told apart by `days === DEFAULTS.days`, because Lightroom's form sends 14 on every gallery;
+    give the plugin a "default" choice when that form changes. */
+export function proofClosesAt(p: Pick<Proof, "days" | "createdAt">, now = Date.now()): string {
+  if (p.days !== DEFAULTS.days || !p.createdAt) return closesAt(p.days, now);
+  const m = new Date(p.createdAt);
+  m.setUTCMonth(m.getUTCMonth() + 1);
+  return new Date(Math.max(m.getTime(), now + 7 * DAY_MS)).toISOString();
+}
+
 /* ── the one reminder ─────────────────────────
    Only on his tap in Leads, only in the last REMIND_DAYS before the gallery closes, once per stage, never after
    the client sent selects (proofs) or downloaded (finals). A reminder never moves the close date. */

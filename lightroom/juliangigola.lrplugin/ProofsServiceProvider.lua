@@ -153,7 +153,7 @@ function provider.proofBox(f, cs, pc, label)
       f:static_text { title = "Each extra $" }, f:edit_field { value = bind "price", width_in_digits = 4, min = 0, max = 500, precision = 0 },
       f:checkbox { title = "Watermark", value = bind "watermark", tooltip = "Julian Gigola in the bottom third of every frame. The clean files stay for finals." },
     },
-    f:row { label "Open for", f:edit_field { value = bind "days", width_in_digits = 3, min = 1, max = 90, precision = 0 }, f:static_text { title = "days, from when you send it in /admin" } },
+    f:row { label "Open for", f:edit_field { value = bind "days", width_in_digits = 3, min = 1, max = 90, precision = 0 }, f:static_text { title = "days from the send. Leave 14 to close a month after the gallery is made." } },
     f:row { label "", f:static_text { title = "Selects come back flagged with a Purple label: Sync now, Library > Plug-in Extras > Sync with proof, or publish again.", fill_horizontal = 1 } },
   }
 end

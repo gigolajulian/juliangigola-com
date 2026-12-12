@@ -8,6 +8,7 @@ import {
   aliasKey,
   clientOrder,
   closesAt,
+  proofClosesAt,
   DELIVERY_DAYS,
   frameKeys,
   isDateId,
@@ -71,7 +72,7 @@ export async function sendProofs(d: ProofBindings, p: Proof, subject: unknown, o
   if (!strip) return NO_STRIP;
   const now = Date.now();
   const sentAt = new Date(now).toISOString();
-  const sent: Proof = { ...p, sentAt, closesAt: closesAt(p.days, now) };
+  const sent: Proof = { ...p, sentAt, closesAt: proofClosesAt(p, now) };
   const mail = proofMail(sent, strip);
   const m = { ...mail, subject: subjectOr(subject, mail.subject) };
   if (!(await mailClient(d, p, m))) return NOT_SENT;
