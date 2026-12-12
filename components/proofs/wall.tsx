@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { flushSync } from "react-dom";
+import Link from "next/link";
 import { DriftWall } from "@/components/drift-wall";
 import { GRIDWALL, wallFill, type Gridwall } from "@/lib/proofs/gridwall";
 import { localGet, localSet } from "@/lib/storage";
@@ -393,11 +394,17 @@ export function ProofWall({
         <button type="submit" className="proof-btn" data-off={!name.trim() || !isEmail(email) || undefined}>
           {words?.cta ?? "Open proofs"}
         </button>
-        {words?.foot ? (
-          <p className="proof-lab">{words.foot}</p>
-        ) : (
-          <p className="proof-mu">{words?.note ?? "Keep track of your favorites."}</p>
-        )}
+        {/* Legal at the sheet's bottom right: the page's own footer sits under the sheet until it opens (Julian, 2026-12-12). */}
+        <div className="pw-foot">
+          {words?.foot ? (
+            <p className="proof-lab">{words.foot}</p>
+          ) : (
+            <p className="proof-mu">{words?.note ?? "Keep track of your favorites."}</p>
+          )}
+          <Link className="pw-legal" href="/legal">
+            Legal
+          </Link>
+        </div>
       </form>
     </>
   );

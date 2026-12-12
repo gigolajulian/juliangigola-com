@@ -23,6 +23,7 @@ import { useGridwall } from "@/lib/proofs/gridwall";
 import { isEmail, noSubscribe, pad } from "@/lib/utils";
 import { TZ } from "@/lib/time-zone";
 import { localGet, localSet } from "@/lib/storage";
+import { CompCards, type CompProps } from "@/components/proofs/comp-cards";
 
 const size = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
 /** A frame's place, counted from 1: index 0 is "01". */
@@ -103,7 +104,18 @@ const BIG_HINT = "Full size is best on a computer.";
 const FILES_HINT = "The zip is in Files, under Downloads. Tap it, select all, then Share and Save Images.";
 const day = (s: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: TZ }).format(new Date(s));
 
-export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDelivery }) {
+export function DeliveryGallery({
+  id,
+  initial,
+  comp,
+  first,
+}: {
+  id: string;
+  initial: PublicDelivery;
+  comp?: CompProps["comp"] | null;
+  /** The client's first name, for "Yves, your gallery is ready." Unset: "Your photos." */
+  first?: string | null;
+}) {
   const { finals } = initial;
   const [email, setEmail] = React.useState<string | null>(null);
   const [opened, setOpened] = React.useState(false);
@@ -396,7 +408,7 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
               {finals.length} photos · {size(total)}
               {soon !== null && closes ? ` · ${soon} ${soon === 1 ? "day" : "days"} left` : ""}
             </p>
-            <h1>Your photos.</h1>
+            <h1>{first ? `${first}, your gallery is ready.` : "Your photos."}</h1>
             {initial.subhead ? <p className="proof-sub">{initial.subhead}</p> : null}
             <p className="proof-mu" style={{ marginTop: 18 }}>
               {models.length && phone
@@ -507,6 +519,7 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
             ))}
           </div>
         )}
+        {comp && !one ? <CompCards id={id} comp={comp} finals={finals} /> : null}
       </div>
 
       {walling ? (
