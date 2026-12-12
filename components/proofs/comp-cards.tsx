@@ -22,6 +22,7 @@ import {
   type Layout,
   type LayoutKey,
 } from "@/lib/proofs/comp-card";
+import { compJpeg } from "@/lib/proofs/comp-card-jpeg";
 
 type Photo = { id: string; v: number; file: string };
 export type CompProps = { id: string; comp: CompData & { picks: Record<LayoutKey, string[]> }; finals: Photo[] };
@@ -44,8 +45,9 @@ function Card({
   data: CompData;
   o: CompOpts;
   src: (id: string) => string;
-  active: number | null;
-  onSlot: (i: number, el: HTMLButtonElement) => void;
+  active?: number | null;
+  /** Unset: a picture only, no photo buttons (the ready cards). */
+  onSlot?: (i: number, el: HTMLButtonElement) => void;
 }) {
   const l = LAYOUTS[k] as Layout;
   const [W, H] = l.size;
@@ -82,28 +84,112 @@ function Card({
           ) : null;
         })}
       </svg>
-      {els
-        .filter((e) => e.t === "p")
-        .map((e, j) => {
-          const i = before + j;
+      {onSlot &&
+        els
+          .filter((e) => e.t === "p")
+          .map((e, j) => {
+            const i = before + j;
+            return (
+              <button
+                key={i}
+                type="button"
+                className="cc-slot"
+                data-on={active === i || undefined}
+                style={{
+                  left: `${(e.x / W) * 100}%`,
+                  top: `${(e.y / H) * 100}%`,
+                  width: `${(e.w / W) * 100}%`,
+                  height: `${(e.h / H) * 100}%`,
+                }}
+                aria-label={`Change photo ${i + 1}`}
+                onClick={(ev) => onSlot(i, ev.currentTarget)}
+              />
+            );
+          })}
+    </div>
+  );
+}
+
+/** Saves a blob under a file name, as a download. */
+function saveAs(blob: Blob, name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+}
+const failed = (r: Response) => new Error(r.status === 429 ? "Too many downloads. Wait a minute." : "That didn't work. Try again.");
+const nameOf = (r: Response) => /filename\*=UTF-8''([^;]+)/.exec(r.headers.get("content-disposition") ?? "")?.[1];
+
+/** Julian's six cards, between the photos and the builder: each as a PDF, and each side as a 300 dpi JPEG (Julian, 2026-12-12). */
+export function CompReady({ id, comp, finals }: CompProps) {
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const [err, setErr] = React.useState("");
+  const v = React.useMemo(() => new Map(finals.map((f) => [f.id, f.v])), [finals]);
+  const src = (w: "800" | "2000") => (fid: string) => `/delivery/${id}/f/${fid}?v=${v.get(fid) ?? 0}${w === "800" ? "&w=800" : ""}`;
+  const o: CompOpts = { email: comp.email, ig: comp.ig, credit: true, date: true };
+  const who = comp.name.toLowerCase().replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
+  const run = async (key: string, f: () => Promise<void>) => {
+    setBusy(key);
+    setErr("");
+    try {
+      await f();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "That didn't work. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+  const pdf = (k: LayoutKey) =>
+    run(`${k}pdf`, async () => {
+      const r = await fetch(`/delivery/${id}/comp/${k}`);
+      if (!r.ok) throw failed(r);
+      const name = nameOf(r);
+      saveAs(await r.blob(), name ? decodeURIComponent(name) : `${who} comp card ${k}.pdf`);
+    });
+  const jpeg = (k: LayoutKey, page: number) =>
+    run(`${k}${page}`, async () => {
+      const side = sides(k) === 1 ? "" : page ? " back" : " front";
+      saveAs(await compJpeg(k, page, comp.picks[k], comp, o, src("2000")), `${who} comp card ${k}${side}.jpg`);
+    });
+  return (
+    <section className="cc ccm" aria-labelledby="ccm-h">
+      <h2 id="ccm-h">Your comp cards.</h2>
+      <p className="proof-mu">Made from your photos. Download a PDF for print, or a JPEG of each side.</p>
+      <ul className="ccm-grid">
+        {comp.ready.map((k) => {
+          const l = LAYOUTS[k] as Layout;
+          const shape = sides(k) === 2 ? "two" : l.size[0] > l.size[1] ? "wide" : "tall";
           return (
-            <button
-              key={i}
-              type="button"
-              className="cc-slot"
-              data-on={active === i || undefined}
-              style={{
-                left: `${(e.x / W) * 100}%`,
-                top: `${(e.y / H) * 100}%`,
-                width: `${(e.w / W) * 100}%`,
-                height: `${(e.h / H) * 100}%`,
-              }}
-              aria-label={`Change photo ${i + 1}`}
-              onClick={(ev) => onSlot(i, ev.currentTarget)}
-            />
+            <li key={k}>
+              <div className="ccm-pages" data-shape={shape}>
+                {l.pages.map((_, i) => (
+                  <Card key={i} k={k} page={i} picks={comp.picks[k]} data={comp} o={o} src={src("800")} />
+                ))}
+              </div>
+              <p className="proof-lab">
+                {k} · {l.label} · {sizeLabel(k)}
+              </p>
+              <div className="ccm-dl">
+                <button type="button" className="proof-btn ghost" disabled={!!busy} onClick={() => pdf(k)}>
+                  {busy === `${k}pdf` ? "…" : "PDF"}
+                </button>
+                {l.pages.map((_, i) => (
+                  <button key={i} type="button" className="proof-btn ghost" disabled={!!busy} onClick={() => jpeg(k, i)}>
+                    {busy === `${k}${i}` ? "…" : shape === "two" ? (i ? "JPEG back" : "JPEG front") : "JPEG"}
+                  </button>
+                ))}
+              </div>
+            </li>
           );
         })}
-    </div>
+      </ul>
+      {err ? (
+        <p className="proof-err" role="alert">
+          {err}
+        </p>
+      ) : null}
+    </section>
   );
 }
 
@@ -142,13 +228,9 @@ export function CompCards({ id, comp, finals }: CompProps) {
     setErr("");
     try {
       const r = await fetch(`/delivery/${id}/comp/${x}`, init);
-      if (!r.ok) throw new Error(r.status === 429 ? "Too many downloads. Wait a minute." : "That didn't work. Try again.");
-      const name = /filename\*=UTF-8''([^;]+)/.exec(r.headers.get("content-disposition") ?? "")?.[1];
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(await r.blob());
-      a.download = name ? decodeURIComponent(name) : `comp card ${x}.pdf`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      if (!r.ok) throw failed(r);
+      const name = nameOf(r);
+      saveAs(await r.blob(), name ? decodeURIComponent(name) : `comp card ${x}.pdf`);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "That didn't work. Try again.");
     } finally {
@@ -247,17 +329,6 @@ export function CompCards({ id, comp, finals }: CompProps) {
                 Back to Julian&rsquo;s picks
               </button>
             ) : null}
-          </div>
-          <div className="cc-grp">
-            <p className="proof-lab">Ready to print</p>
-            <div className="cc-ready">
-              {comp.ready.map((x) => (
-                <button key={x} type="button" disabled={busy} onClick={() => download(x)}>
-                  {LAYOUTS[x].label} · {sizeLabel(x)}
-                  <span>PDF</span>
-                </button>
-              ))}
-            </div>
           </div>
         </div>
       </div>
