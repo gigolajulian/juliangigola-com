@@ -205,17 +205,10 @@ export function ProofWall({
     const tracks = still ? [] : [...(layer.current?.querySelectorAll<HTMLElement>(".drift-wall__track") ?? [])];
     // `translate`, not `transform`: the track's own drift transform keeps running underneath.
     const runs = tracks.map((t, i) => t.animate([{ translate: "0 0" }, { translate: `0 ${i % 2 ? 100 : -100}vh` }], timing));
-    // The fade holds while the columns travel and takes the last of them, so the move is seen and nothing is left at the end.
-    // Reduced motion: the fade alone, over the same time.
+    // The wall fades as the columns move out, on the same curve and clock, so the photos dim as they leave the frame
+    // (Julian: "fade out as the frames move out the frame"). Reduced motion: the fade alone, over the same time.
     const wallEl = layer.current?.querySelector<HTMLElement>(".drift-wall");
-    if (wallEl)
-      runs.push(
-        wallEl.animate(still ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], {
-          duration: EXIT_MS,
-          easing: still ? EASE_OUT : "linear",
-          fill: "forwards",
-        }),
-      );
+    if (wallEl) runs.push(wallEl.animate([{ opacity: 1 }, { opacity: 0 }], still ? { ...timing, easing: EASE_OUT } : timing));
     void Promise.all(runs.map((r) => r.finished.catch(() => {}))).then(() => handOver(!still, decoded));
   }
 
