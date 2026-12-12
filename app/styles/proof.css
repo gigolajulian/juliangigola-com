@@ -324,8 +324,10 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
   .proof .pw-card{top:auto}
 }
 /* A phone on its side (Julian: "overlay looks horrible" at 844x390): the card was taller than the screen, the wall's and the
-   plain gate's both. Under 500px tall it goes two columns, the heading left and the form right, below the header. */
-@media (max-height:500px) and (orientation:landscape){
+   plain gate's both. Under 500px tall it goes two columns, the heading left and the form right, below the header.
+   Width, not orientation: the keyboard on an upright phone cuts the height to about 360px and made it "landscape",
+   flipping the gate mid tap and closing the keyboard (MAC on #2105). The narrowest phone on its side is 568px wide. */
+@media (max-height:500px) and (min-width:568px){
   .proof .proof-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:28px;row-gap:10px;align-items:end;width:min(640px,calc(100% - 120px));padding:20px 24px}
   .proof .proof-card>:first-child{grid-column:1;grid-row:1/span 6;align-self:center}
   .proof .proof-card>:not(:first-child){grid-column:2}
@@ -339,10 +341,10 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 .proof .pw-card[data-dlv] h1{white-space:nowrap;font-size:min(52px,100cqi / 12)}
 @media (min-width:521px) and (min-height:501px){.proof .pw-card[data-dlv]{width:min(520px,calc(100% - 36px))}}
 /* a phone on its side: the title has the left column, (card - 28px gap) / 2.15 */
-@media (max-height:500px) and (orientation:landscape){.proof .pw-card[data-dlv] h1{font-size:min(34px,(100cqi - 28px) / 2.15 / 12)}}
+@media (max-height:500px) and (min-width:568px){.proof .pw-card[data-dlv] h1{font-size:min(34px,(100cqi - 28px) / 2.15 / 12)}}
 /* A phone on its side in Safari with the tab bar is 293px tall (MAC on #1691): the wall card ran 27px off the bottom, covering
    the wordmark. There the note goes and the rows tighten; the delivery card keeps its count line. */
-@media (max-height:340px) and (orientation:landscape){
+@media (max-height:340px) and (min-width:568px){
   .proof .pw-card{row-gap:6px;padding:14px 24px}
   .proof .pw-card .proof-mu{display:none}
 }
