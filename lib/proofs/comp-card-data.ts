@@ -6,8 +6,8 @@
 import { LAYOUT_KEYS, slotsOf, type CompData, type LayoutKey } from "@/lib/proofs/comp-card";
 import type { Proof } from "@/lib/proofs/proof-model";
 
-/* shortcut: keyed by the delivery's id (its link, or its storage token), not on the desk.
-   Move it to the gallery record with a desk form once a second client buys a comp card. */
+/* Yves's card, set here before the desk had a form (his picks and metric sizes). Every other digitals gallery
+   takes its card from the desk (`fromDesk`). Keyed by the delivery's id: its link, or its storage token. */
 const COMP_CARDS: Record<string, CompData> = {
   // Yves Kole, studio digitals 2026-12-04, comp card design paid (Julian, 2026-12-12).
   "12072026-8csxa2db": {
@@ -45,8 +45,28 @@ const COMP_CARDS: Record<string, CompData> = {
 const stem = (file: string) => file.replace(/\.[a-z0-9]+$/i, "");
 
 /** The delivery's comp card, picks turned into final ids, or null. A pick no longer delivered falls to the next unused final. */
-export function compOf(p: Pick<Proof, "token" | "link" | "finals">) {
-  const d = COMP_CARDS[p.link ?? ""] ?? COMP_CARDS[p.token];
+/** A digitals gallery's card from what Julian typed on the desk: picks fall to the finals in order, every layout ready. */
+function fromDesk(p: Pick<Proof, "kind" | "comp" | "email" | "createdAt" | "deliveredAt">): CompData | undefined {
+  const c = p.comp;
+  if (p.kind !== "digitals" || !c?.name) return undefined;
+  const at = new Date(p.deliveredAt ?? p.createdAt);
+  return {
+    name: c.name.toUpperCase(),
+    role: c.role ?? "Model",
+    stats: c.stats,
+    email: p.email ?? "",
+    ig: c.ig ?? "",
+    credit: "Photo by Julian Gigola",
+    date: Number.isNaN(at.getTime())
+      ? ""
+      : at.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "America/Los_Angeles" }),
+    picks: Object.fromEntries(LAYOUT_KEYS.map((k) => [k, []])) as unknown as Record<LayoutKey, string[]>,
+    ready: [...LAYOUT_KEYS],
+  };
+}
+
+export function compOf(p: Pick<Proof, "token" | "link" | "finals" | "kind" | "comp" | "email" | "createdAt" | "deliveredAt">) {
+  const d = COMP_CARDS[p.link ?? ""] ?? COMP_CARDS[p.token] ?? fromDesk(p);
   const finals = p.finals ?? [];
   if (!d || !finals.length) return null;
   const picks = Object.fromEntries(

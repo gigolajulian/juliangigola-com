@@ -38,6 +38,7 @@ import { useClock } from "@/components/proofs/use-clock";
 import { loadErrorText, LOCKED, stampPT } from "@/lib/admin/admin-call";
 import { useDeskSrc } from "@/components/proofs/desk-src";
 import { FramesTab } from "@/components/proofs/frames";
+import { GalleryKind } from "@/components/proofs/desk-comp";
 import { DropCard, dropBusy, useProofDrop } from "@/components/proofs/drop";
 import { errorText } from "@/lib/utils";
 import { ARCHIVE_DAYS, clientOrder, extraFrames, publicId, purgeAt, remindState, type CardCrop } from "@/lib/proofs/proof-model";
@@ -776,6 +777,7 @@ function Gallery({
             value={!!p.labels}
             onChange={(on) => act({ labels: on }, "PATCH", on ? "File names on." : "File names off.")}
           />
+          <GalleryKind key={p.token} p={p} act={act} />
           <Selector
             label="Notifications"
             size="sm"

@@ -50,6 +50,9 @@ export const isModel = (v: unknown): v is string =>
 /** How a label shows on a card: "M04" or "04" as "04", any other name as it is. */
 export const modelLabel = (m: string) => (/^M?\d+$/i.test(m) ? m.replace(/^M/i, "") : m);
 
+/** A comp card's words from the desk: the name, a role line, up to ten stats (label, value), an Instagram handle. */
+export type CompWords = { name: string; role?: string; stats: [string, string][]; ig?: string };
+
 export type Proof = {
   /** The storage id: KV key, R2 prefix, Stripe metadata, Lightroom's remote id. Never changes. */
   token: string;
@@ -138,6 +141,10 @@ export type Proof = {
   covers?: Record<string, string[]>;
   /** Finals Julian starred on the pick sheet: five stars on top of Lightroom's, so they join the wall. */
   stars?: string[];
+  /** What kind of final gallery: "digitals" (model digitals) offers the client a comp card builder. Unset: standard. */
+  kind?: "digitals";
+  /** The comp card's words for a digitals gallery, typed on the desk. The email is the gallery's. */
+  comp?: CompWords;
   /** When the one reminder per stage went out: stamped before the mail, so a second is refused. */
   reminded?: { proofs?: string; finals?: string };
 };
@@ -441,8 +448,15 @@ export function shotOrder<F extends { t?: number; pos?: number }>(frames: F[]): 
 /** The Lightroom order is not capture order: look breaks (which follow capture time) would cut it up, so the gallery drops them. */
 export function placedOutOfTime(frames: { id: string; t?: number; pos?: number }[]): boolean {
   if (!frames.some((f) => f.pos)) return false;
-  const placed = shotOrder(frames).map((f) => f.id).join();
-  return placed !== shotOrder(frames.map(({ pos: _, ...f }) => f)).map((f) => f.id).join();
+  const placed = shotOrder(frames)
+    .map((f) => f.id)
+    .join();
+  return (
+    placed !==
+    shotOrder(frames.map(({ pos: _, ...f }) => f))
+      .map((f) => f.id)
+      .join()
+  );
 }
 
 /** Frames placed in the order Lightroom sent (`ids`, its published photo ids in Custom Order): each listed frame gets its place,
@@ -498,7 +512,13 @@ export function publicView(p: Proof) {
     // No file name: Lightroom names are Julian's, the client sees proof numbers.
     // With labels on (his choice per gallery), the name goes too.
     // In the order the client sees, so the gallery and the receipt number frames the same way.
-    frames: clientOrder(p.frames, p.order).map(({ id, w, h, t, file }) => ({ id, w, h, ...(t ? { t } : {}), ...(p.labels ? { file } : {}) })),
+    frames: clientOrder(p.frames, p.order).map(({ id, w, h, t, file }) => ({
+      id,
+      w,
+      h,
+      ...(t ? { t } : {}),
+      ...(p.labels ? { file } : {}),
+    })),
     subhead: p.subhead ?? null,
     labels: !!p.labels,
     /** Julian set the order, on the desk or in Lightroom: no look breaks, they follow capture time. */
@@ -604,6 +624,8 @@ type Settings = Partial<
     | "botCheck"
     | "covers"
     | "stars"
+    | "kind"
+    | "comp"
   >
 >;
 export function cleanSettings(given: Record<string, unknown>): Settings {
@@ -653,6 +675,26 @@ export function cleanSettings(given: Record<string, unknown>): Settings {
   if (given.stars === null) out.stars = undefined;
   else if (Array.isArray(given.stars)) out.stars = [...new Set(given.stars.filter(isFrameId))].slice(0, 2000);
   if (out.stars && !out.stars.length) out.stars = undefined;
+  if (given.kind === "digitals" || given.kind === null || given.kind === "standard")
+    out.kind = given.kind === "digitals" ? "digitals" : undefined;
+  if (given.comp === null) out.comp = undefined;
+  else if (given.comp && typeof given.comp === "object") {
+    // One printable line each: these print on the client's card.
+    const line = (v: unknown, n: number) =>
+      typeof v === "string"
+        ? v
+            .replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, "")
+            .trim()
+            .slice(0, n)
+        : "";
+    const c = given.comp as Record<string, unknown>;
+    const stats = (Array.isArray(c.stats) ? c.stats : [])
+      .slice(0, 10)
+      .map((s): [string, string] => (Array.isArray(s) ? [line(s[0], 14), line(s[1], 18)] : ["", ""]))
+      .filter(([k, v]) => k && v);
+    const name = line(c.name, 40);
+    out.comp = name ? { name, role: line(c.role, 30) || undefined, stats, ig: line(c.ig, 40) || undefined } : undefined;
+  }
   if (typeof given.offline === "boolean") out.offline = given.offline || undefined;
   if (Array.isArray(given.cc)) {
     const cc = [...new Set(given.cc.filter((e): e is string => typeof e === "string" && isEmail(e)).map((e) => e.trim()))].slice(0, 5);
