@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.564
+
+The delivery Select bar stays put after an iPhone or iPad rotates.
+
 ## v3.0.563
 
 Client deliveries get Save to Photos and tap-to-select on iPhone and iPad.
