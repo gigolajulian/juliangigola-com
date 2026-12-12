@@ -136,23 +136,17 @@ export function CompCards({ id, comp, finals }: CompProps) {
     closeSlot();
   };
 
-  const save = async () => {
+  // One path for every download: a 429 or 503 shows as a line here, never saved as a "PDF".
+  const download = async (x: LayoutKey, init?: RequestInit) => {
     setBusy(true);
     setErr("");
     try {
-      const url = `/delivery/${id}/comp/${k}`;
-      const r = same
-        ? await fetch(url)
-        : await fetch(url, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ photos: mine, ...o }),
-          });
+      const r = await fetch(`/delivery/${id}/comp/${x}`, init);
       if (!r.ok) throw new Error(r.status === 429 ? "Too many downloads. Wait a minute." : "That didn't work. Try again.");
       const name = /filename\*=UTF-8''([^;]+)/.exec(r.headers.get("content-disposition") ?? "")?.[1];
       const a = document.createElement("a");
       a.href = URL.createObjectURL(await r.blob());
-      a.download = name ? decodeURIComponent(name) : `comp card ${k}.pdf`;
+      a.download = name ? decodeURIComponent(name) : `comp card ${x}.pdf`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
     } catch (e) {
@@ -161,6 +155,11 @@ export function CompCards({ id, comp, finals }: CompProps) {
       setBusy(false);
     }
   };
+  const save = () =>
+    download(
+      k,
+      same ? undefined : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ photos: mine, ...o }) },
+    );
 
   const field = (key: "email" | "ig", label: string, type: string) => (
     <label className="cc-fld">
@@ -184,23 +183,15 @@ export function CompCards({ id, comp, finals }: CompProps) {
 
   return (
     <section className="cc" aria-labelledby="cc-h">
-      <p className="proof-lab">Comp cards</p>
       <h2 id="cc-h">Your comp card.</h2>
       <p className="proof-mu">Ready to print as it is. To change it, pick a layout, tap a photo on the card to swap it, then download.</p>
       <div className="cc-lay">
         <div className="cc-grp cc-pick">
-          <div className="cc-keys" role="radiogroup" aria-label="Layout">
+          <div className="cc-keys" role="group" aria-label="Layout">
             {LAYOUT_KEYS.map((x) => {
               const [w, h] = LAYOUTS[x].size;
               return (
-                <button
-                  key={x}
-                  type="button"
-                  role="radio"
-                  aria-checked={x === k}
-                  aria-label={`${x}, ${LAYOUTS[x].label}`}
-                  onClick={() => setK(x)}
-                >
+                <button key={x} type="button" aria-pressed={x === k} aria-label={`${x}, ${LAYOUTS[x].label}`} onClick={() => setK(x)}>
                   <span className="cc-shape" aria-hidden="true">
                     {LAYOUTS[x].pages.map((_, i) => (
                       <i key={i} style={{ aspectRatio: `${w} / ${h}` }} />
@@ -256,10 +247,10 @@ export function CompCards({ id, comp, finals }: CompProps) {
             <p className="proof-lab">Ready to print</p>
             <div className="cc-ready">
               {comp.ready.map((x) => (
-                <a key={x} href={`/delivery/${id}/comp/${x}`} download>
+                <button key={x} type="button" disabled={busy} onClick={() => download(x)}>
                   {LAYOUTS[x].label} · {sizeLabel(x)}
                   <span>PDF</span>
-                </a>
+                </button>
               ))}
             </div>
           </div>
@@ -276,25 +267,28 @@ export function CompCards({ id, comp, finals }: CompProps) {
         }}
         onClick={(e) => e.target === e.currentTarget && closeSlot()}
       >
-        <div className="cc-sh">
-          <p className="proof-lab">{slot === null ? "" : `Photo ${slot + 1}`}</p>
-          <button type="button" className="cc-reset" onClick={closeSlot}>
-            Close
-          </button>
-        </div>
-        <div className="cc-grid">
-          {finals.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={slot !== null && mine[slot] === f.id}
-              aria-label={f.file}
-              onClick={() => choose(f.id)}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- private finals from the Worker, not the image CDN */}
-              <img src={src(f.id)} alt="" loading="lazy" draggable={false} />
+        {/* one wrapper fills the sheet, so only a tap on the backdrop closes it */}
+        <div className="cc-in">
+          <div className="cc-sh">
+            <p className="proof-lab">{slot === null ? "" : `Photo ${slot + 1}`}</p>
+            <button type="button" className="cc-reset" onClick={closeSlot}>
+              Close
             </button>
-          ))}
+          </div>
+          <div className="cc-grid">
+            {finals.map((f, n) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={slot !== null && mine[slot] === f.id}
+                aria-label={`Photo ${n + 1} of ${finals.length}`}
+                onClick={() => choose(f.id)}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- private finals from the Worker, not the image CDN */}
+                <img src={src(f.id)} alt="" loading="lazy" draggable={false} />
+              </button>
+            ))}
+          </div>
         </div>
       </dialog>
     </section>
