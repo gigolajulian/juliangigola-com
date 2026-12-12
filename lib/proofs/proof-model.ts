@@ -395,6 +395,18 @@ export const coverFrame = (p: Pick<Proof, "frames" | "watermark" | "closesAt" | 
 
 export const closesAt = (days: number, from = Date.now()) => new Date(from + days * DAY_MS).toISOString();
 
+/** When a proof gallery closes once sent. Default: a calendar month after it was made (Julian, 2026-12-12: "increase the
+    default closing date to a month from the day it was created"), never under a week from the send. Days Julian set
+    himself still count from the send.
+    shortcut: the default is told apart by `days === DEFAULTS.days`, because Lightroom's form sends 14 on every gallery;
+    give the plugin a "default" choice when that form changes. */
+export function proofClosesAt(p: Pick<Proof, "days" | "createdAt">, now = Date.now()): string {
+  if (p.days !== DEFAULTS.days || !p.createdAt) return closesAt(p.days, now);
+  const m = new Date(p.createdAt);
+  m.setUTCMonth(m.getUTCMonth() + 1);
+  return new Date(Math.max(m.getTime(), now + 7 * DAY_MS)).toISOString();
+}
+
 /* ── the one reminder ─────────────────────────
    Only on his tap in Leads, only in the last REMIND_DAYS before the gallery closes, once per stage, never after
    the client sent selects (proofs) or downloaded (finals). A reminder never moves the close date. */
@@ -441,8 +453,15 @@ export function shotOrder<F extends { t?: number; pos?: number }>(frames: F[]): 
 /** The Lightroom order is not capture order: look breaks (which follow capture time) would cut it up, so the gallery drops them. */
 export function placedOutOfTime(frames: { id: string; t?: number; pos?: number }[]): boolean {
   if (!frames.some((f) => f.pos)) return false;
-  const placed = shotOrder(frames).map((f) => f.id).join();
-  return placed !== shotOrder(frames.map(({ pos: _, ...f }) => f)).map((f) => f.id).join();
+  const placed = shotOrder(frames)
+    .map((f) => f.id)
+    .join();
+  return (
+    placed !==
+    shotOrder(frames.map(({ pos: _, ...f }) => f))
+      .map((f) => f.id)
+      .join()
+  );
 }
 
 /** Frames placed in the order Lightroom sent (`ids`, its published photo ids in Custom Order): each listed frame gets its place,
@@ -498,7 +517,13 @@ export function publicView(p: Proof) {
     // No file name: Lightroom names are Julian's, the client sees proof numbers.
     // With labels on (his choice per gallery), the name goes too.
     // In the order the client sees, so the gallery and the receipt number frames the same way.
-    frames: clientOrder(p.frames, p.order).map(({ id, w, h, t, file }) => ({ id, w, h, ...(t ? { t } : {}), ...(p.labels ? { file } : {}) })),
+    frames: clientOrder(p.frames, p.order).map(({ id, w, h, t, file }) => ({
+      id,
+      w,
+      h,
+      ...(t ? { t } : {}),
+      ...(p.labels ? { file } : {}),
+    })),
     subhead: p.subhead ?? null,
     labels: !!p.labels,
     /** Julian set the order, on the desk or in Lightroom: no look breaks, they follow capture time. */

@@ -40,7 +40,16 @@ import { useDeskSrc } from "@/components/proofs/desk-src";
 import { FramesTab } from "@/components/proofs/frames";
 import { DropCard, dropBusy, useProofDrop } from "@/components/proofs/drop";
 import { errorText } from "@/lib/utils";
-import { ARCHIVE_DAYS, clientOrder, extraFrames, publicId, purgeAt, remindState, type CardCrop } from "@/lib/proofs/proof-model";
+import {
+  ARCHIVE_DAYS,
+  clientOrder,
+  extraFrames,
+  proofClosesAt,
+  publicId,
+  purgeAt,
+  remindState,
+  type CardCrop,
+} from "@/lib/proofs/proof-model";
 import { DAY_MS } from "@/lib/time-zone";
 import { qflag } from "@/lib/flags/query";
 
@@ -492,7 +501,7 @@ function Gallery({
     confirm(
       p.finals?.length
         ? `Mark "${p.name}" as delivered? Nothing is mailed and the link stays the same. It closes in 60 days.`
-        : `Mark "${p.name}" as sent? Nothing is mailed and the link stays the same. It closes in ${p.days} days.`,
+        : `Mark "${p.name}" as sent? Nothing is mailed and the link stays the same. It closes ${stampPT(proofClosesAt(p))}.`,
     )
       ? act({ action: "marked" }, "POST", p.finals?.length ? "Marked delivered." : "Marked sent.")
       : undefined;
@@ -576,7 +585,7 @@ function Gallery({
         ) : null}
         <Text type="supporting">
           {p.frames.length} frames · {p.included} included · ${p.price} each extra
-          {p.sentAt ? ` · sent ${stampPT(p.sentAt)}` : ` · open ${p.days} days once sent`}
+          {p.sentAt ? ` · sent ${stampPT(p.sentAt)}` : ` · closes ${stampPT(proofClosesAt(p))} if sent now`}
           {p.closesAt ? ` · closes ${stampPT(p.closesAt)}` : ""}
           {p.finals?.length ? ` · ${p.finals.length} finals${p.deliveredAt ? ` sent ${stampPT(p.deliveredAt)}` : " ready"}` : ""}
           {p.firstDownloadAt ? ` · first download ${stampPT(p.firstDownloadAt)}` : ""}
