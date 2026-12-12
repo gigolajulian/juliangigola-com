@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.557
+
+Gallery login: the wall drifts off, then the gallery opens.
+
 ## v3.0.556
 
 Comp cards show on a delivery whose gallery name differs from the seed.
