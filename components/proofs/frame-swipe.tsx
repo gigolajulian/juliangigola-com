@@ -23,9 +23,10 @@ const GAP = 24;
 /** Before this many px the gesture has no axis; a tap stays a tap. */
 const SLOP = 8;
 
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Optional calls: jsdom (the component tests) has neither matchMedia nor Element.animate.
+const still = () => !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 const fade = (el: Element | null | undefined, ms = 200) =>
-  el?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+  el?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
 
 export function FrameSwipe({
   prev,
@@ -139,13 +140,13 @@ export function FrameSwipe({
       if (!still() && p) {
         const y = s.y + Math.max(0, vy) * 120;
         const k = s.y > 0 ? 1 - 0.25 * Math.min(1, s.y / height()) : 1;
-        p.animate([{ transform: p.style.transform || "none" }, { transform: `translate3d(0,${y}px,0) scale(${k * 0.94})` }], {
+        p.animate?.([{ transform: p.style.transform || "none" }, { transform: `translate3d(0,${y}px,0) scale(${k * 0.94})` }], {
           duration: ms,
           easing,
           fill: "forwards",
         });
       }
-      const out = r?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing, fill: "forwards" });
+      const out = r?.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing, fill: "forwards" });
       if (out) out.onfinish = () => live.current.onClose();
       else live.current.onClose();
     },
@@ -262,7 +263,13 @@ export function FrameSwipe({
       >
         {slides.map(([sl, k]) =>
           sl ? (
-            <div key={sl.key} className="pls-pane" data-k={k} aria-hidden={k ? true : undefined} style={{ translate: k ? `calc(${k} * (100% + ${GAP}px))` : undefined }}>
+            <div
+              key={sl.key}
+              className="pls-pane"
+              data-k={k}
+              aria-hidden={k ? true : undefined}
+              style={{ translate: k ? `calc(${k} * (100% + ${GAP}px))` : undefined }}
+            >
               {sl.node}
             </div>
           ) : null,
