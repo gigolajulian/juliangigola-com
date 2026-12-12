@@ -11,6 +11,8 @@
  * and an All photos view. Then the finals at
  * 800px in the grid and 2000px in the lightbox. Save gets one full-size
  * JPEG, Save for web the 2000px copy; Download all gets one zip. Same proof.css as the proof gallery.
+ * On an iPhone or iPad, Save to Photos sends the 2000px copies to the share sheet (30 a tap), whose "Save Images"
+ * reaches Photos; Select picks photos by tap and saves only those. A zip there only reaches Files.
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
@@ -104,6 +106,61 @@ const readPhone = () =>
 // Under the zip button, not in it: the long label ran off a phone screen.
 const BIG_HINT = "Full size is best on a computer.";
 const FILES_HINT = "The zip is in Files, under Downloads. Tap it, select all, then Share and Save Images.";
+/** Photos per share sheet: about 45 MB of 2000px copies held at once. */
+const BATCH = 30;
+
+/** Save to Photos and the zip, side by side on a phone. The save button widens to fit a long label ("Photos downloading…")
+ *  and the zip button gives up the room, on a spring (`.dlv-pair` in proof.css); short labels keep equal halves. */
+function PhotosPair({
+  label,
+  done,
+  disabled,
+  alt = "Full size zip",
+  onSave,
+  onZip,
+}: {
+  label: string;
+  done?: boolean;
+  disabled?: boolean;
+  /** The second button: the zip, or All / None in Select. */
+  alt?: string;
+  onSave: () => void;
+  onZip: () => void;
+}) {
+  const row = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const r = row.current;
+    if (!r) return;
+    const fit = () => {
+      // read fresh each time: the keyed label is replaced on every change, and fonts may land after it is gone
+      const t = r.querySelector<HTMLElement>(".dlv-lbl");
+      if (!t?.parentElement) return;
+      const pad = getComputedStyle(t.parentElement);
+      const room = r.clientWidth - 8; // the 8px gap
+      const want = t.offsetWidth + parseFloat(pad.paddingLeft) + parseFloat(pad.paddingRight) + 2;
+      // never under half, and the zip keeps 120px for its own label
+      r.style.setProperty("--a", `${Math.round(Math.max(room / 2, Math.min(want, room - 120)))}px`);
+    };
+    fit();
+    document.fonts?.ready.then(fit);
+    const ro = new ResizeObserver(fit);
+    ro.observe(r);
+    return () => ro.disconnect();
+  }, [label]);
+  return (
+    <div className="dlv-pair" ref={row}>
+      <button type="button" className="proof-btn" data-done={done || undefined} disabled={disabled} onClick={onSave}>
+        {/* keyed: a new label rises in */}
+        <span key={label} className="dlv-lbl">
+          {label}
+        </span>
+      </button>
+      <button type="button" className="proof-btn ghost" onClick={onZip}>
+        {alt}
+      </button>
+    </div>
+  );
+}
 const day = (s: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: TZ }).format(new Date(s));
 
 export function DeliveryGallery({
@@ -176,36 +233,58 @@ export function DeliveryGallery({
   );
   /** Logged first, then the browser takes the file: a plain link, so phones save it their own way. */
   const zipHref = (k: string) => `/delivery/${id}/zip?m=${encodeURIComponent(k)}`;
+  /** Kept in this browser per address: "Downloaded · Nov 19" on a zip, "Saved · Nov 19" on Save to Photos (`p:<key>`). */
+  const mark = (key: string) =>
+    setDone((d) => {
+      const next = { ...d, [key]: new Date().toISOString() };
+      if (doneKey) localSet(doneKey, JSON.stringify(next));
+      return next;
+    });
   const took = (what: string) => {
     if (email) track({ email, kind: "download", id: what });
-    if (doneKey && (what === "all" || models.some(([k]) => k === what))) {
-      const next = { ...done, [what]: new Date().toISOString() };
-      setDone(next);
-      localSet(doneKey, JSON.stringify(next));
-    }
+    if (what === "all" || models.some(([k]) => k === what)) mark(what);
   };
   const download = (what: string, href: string) => {
     took(what);
     window.location.assign(href);
   };
-  /* On a phone a model's 2000px copies go to the share sheet, where "Save Images" puts them in Photos; a zip only reaches Files.
-     shortcut: one sheet per model, every copy held in memory; batch it when a model passes about 50 photos. */
-  const [share, setShare] = React.useState<{ k: string; files?: File[] } | null>(null);
+  /* On a phone the 2000px copies go to the share sheet, where "Save Images" puts them in Photos; a zip only reaches Files.
+     BATCH photos per sheet, each batch its own tap (Safari shares only from a tap), so a big set never sits in memory at once.
+     `busy` while a batch loads; `files` a loaded batch Safari refused or the client closed, kept for a fresh tap; `from` the next batch. */
+  const [share, setShare] = React.useState<{ k: string; from: number; busy?: boolean; files?: File[] } | null>(null);
   // The zip a phone just took, this visit only: the Files steps show under its button.
   const [zipped, setZipped] = React.useState<string | null>(null);
   const zip = (what: string, href: string) => {
     if (phone) setZipped(what);
     download(what, href);
   };
-  // One photo from the lightbox goes in full size (its original), and falls back to that original's download.
-  const toPhotos = async (k: string, fs: Final[], url = src, fallback = zipHref(k)) => {
-    if (share && !share.files) return; // a set is on its way: a second tap must not start another, or the zip
+  // Select on a phone: tap photos to pick them, then Save N to Photos.
+  const [picking, setPicking] = React.useState(false);
+  const [picked, setPicked] = React.useState<string[]>([]);
+  const stopPicking = () => {
+    setPicking(false);
+    setPicked([]);
+    if (share?.k === "sel") setShare(null);
+  };
+  // New picks void a batch already loaded for the old ones.
+  const pick = (next: (p: string[]) => string[]) => {
+    if (share?.k === "sel" && !share.busy) setShare(null);
+    setPicked(next);
+  };
+  /** `k` keys the button's state; `beacon` is what the desk logs (a final id, "all" or a model); `fallback` downloads instead when sharing fails. */
+  const toPhotos = async (
+    k: string,
+    fs: Final[],
+    { url = src, fallback, beacon = k }: { url?: (f: Final) => string; fallback?: string; beacon?: string } = {},
+  ) => {
+    if (share?.busy) return; // a batch is on its way: a second tap must not start another, or the zip
+    const from = share?.k === k ? share.from : 0;
     let files = share?.k === k ? share.files : undefined;
     try {
       if (!files) {
-        setShare({ k });
+        setShare({ k, from, busy: true });
         files = await Promise.all(
-          fs.map(async (f) => {
+          fs.slice(from, from + BATCH).map(async (f) => {
             // once more for a copy that was still being made (503)
             const r = await fetch(url(f)).then((x) => (x.ok ? x : fetch(url(f))));
             if (!r.ok) throw new Error(String(r.status));
@@ -214,25 +293,26 @@ export function DeliveryGallery({
         );
       }
       await navigator.share({ files });
-      took(k);
+      if (from === 0) took(beacon);
+      if (from + BATCH < fs.length) return setShare({ k, from: from + BATCH });
       setShare(null);
+      if (k === "sel") stopPicking();
+      else if (fs.length > 1) mark(`p:${k}`);
     } catch (e) {
       // Safari wants a fresh tap when the photos took too long to arrive, and a closed sheet may be reopened: keep them ready.
-      if (files && ["NotAllowedError", "AbortError"].includes((e as Error).name)) return setShare({ k, files });
+      if (files && ["NotAllowedError", "AbortError"].includes((e as Error).name)) return setShare({ k, from, files });
       setShare(null);
-      download(k, fallback);
+      if (fallback) download(beacon, fallback);
     }
   };
-  const photosLabel = (k: string, n: number) =>
-    share?.k !== k
-      ? "Save to Photos"
-      : share.files
-        ? n === 1
-          ? "Tap to save"
-          : `Tap to save ${n} photos`
-        : n === 1
-          ? "Getting photo…"
-          : "Getting photos…";
+  const photosLabel = (k: string, n: number, idle = "Save to Photos") => {
+    const s = share?.k === k ? share : null;
+    const range = (from: number) => (n > BATCH ? `Save ${from + 1}–${Math.min(from + BATCH, n)} of ${n}` : null);
+    if (s?.busy) return n === 1 ? "Photo downloading…" : "Photos downloading…";
+    if (s?.files) return "Tap to save";
+    if (s) return range(s.from) ?? idle;
+    return done[`p:${k}`] ? `Saved · ${day(done[`p:${k}`])}` : (range(0) ?? idle);
+  };
   const zipLabel = (what: string, label: string) => (done[what] ? `Downloaded · ${day(done[what])}` : label);
   // The address is kept per gallery, so a client coming back is not asked again.
   const emailKey = `dlv-email:${id}`;
@@ -340,6 +420,7 @@ export function DeliveryGallery({
   }, [nextSrc, prevSrc]);
   /** A model pushes an entry; back to the list pops it when this page pushed it, else replaces. */
   const go = (v: string) => {
+    stopPicking();
     if (v === "models" && pushed()) history.back();
     else nav(v, null, v !== "all" && v !== "models");
     scrollTo({ top: 0 });
@@ -369,12 +450,32 @@ export function DeliveryGallery({
       <div inert={walling || open !== null || undefined}>
         <ProofCursor />
         <header className="proof-top dlv-top">
-          <Link className="proof-word" href="/">
-            Julian Gigola
-          </Link>
+          {picking ? (
+            <button type="button" className="dlv-sel" onClick={stopPicking}>
+              Cancel
+            </button>
+          ) : (
+            <Link className="proof-word" href="/">
+              Julian Gigola
+            </Link>
+          )}
           <span />
           {/* The tabs top right (Julian's mock comments); the count lives in the intro line only. */}
-          {models.length ? (
+          {picking ? (
+            <p className="proof-meta dlv-count" aria-live="polite">
+              {picked.length ? (
+                <>
+                  <b>{picked.length}</b> of {shown.length} picked
+                </>
+              ) : (
+                "Tap photos to pick"
+              )}
+            </p>
+          ) : phone && !models.length ? (
+            <button type="button" className="dlv-sel" onClick={() => setPicking(true)}>
+              Select
+            </button>
+          ) : models.length ? (
             <nav className="proof-tabs" aria-label="Photos">
               <button type="button" data-on={view !== "all" || undefined} onClick={() => go("models")}>
                 BY MODEL
@@ -403,14 +504,12 @@ export function DeliveryGallery({
             {/* A phone: the two side by side, equal halves, the zip's size in the line under (Julian picked B, 2026-11-30) */}
             {phone ? (
               <>
-                <div className="dlv-pair">
-                  <button type="button" className="proof-btn" onClick={() => toPhotos(one[0], one[1])}>
-                    {photosLabel(one[0], one[1].length)}
-                  </button>
-                  <button type="button" className="proof-btn ghost" onClick={() => zip(one[0], zipHref(one[0]))}>
-                    Full size zip
-                  </button>
-                </div>
+                <PhotosPair
+                  label={photosLabel(one[0], one[1].length)}
+                  done={!!done[`p:${one[0]}`] && share?.k !== one[0]}
+                  onSave={() => toPhotos(one[0], one[1], { fallback: zipHref(one[0]) })}
+                  onZip={() => zip(one[0], zipHref(one[0]))}
+                />
                 <p className="proof-mu">{zipped === one[0] ? FILES_HINT : `Zip is ${sizeOf(one[1])}. ${BIG_HINT}`}</p>
               </>
             ) : (
@@ -434,22 +533,40 @@ export function DeliveryGallery({
             <h1>{first ? `${first}, your gallery is ready.` : "Your photos."}</h1>
             {initial.subhead ? <p className="proof-sub">{initial.subhead}</p> : null}
             <p className="proof-mu" style={{ marginTop: 18 }}>
-              {models.length && phone
-                ? "Grouped by model. Save a model's photos to your camera roll here, and take the full-size files on a computer."
-                : models.length
-                  ? "Full-size JPEGs, grouped by model. Open a model to see its photos, take one model as a zip, or take everything at once."
-                  : "Full-size JPEGs. Save the ones you want, or all of them at once."}
+              {phone && !models.length
+                ? "Full-size JPEGs. Save them all to your camera roll, or tap Select to pick some. Take the full-size zip on a computer."
+                : models.length && phone
+                  ? "Grouped by model. Save a model's photos to your camera roll here, and take the full-size files on a computer."
+                  : models.length
+                    ? "Full-size JPEGs, grouped by model. Open a model to see its photos, take one model as a zip, or take everything at once."
+                    : "Full-size JPEGs. Save the ones you want, or all of them at once."}
             </p>
             <div className="dlv-dl">
-              <button
-                type="button"
-                className="proof-btn"
-                data-done={done.all ? "" : undefined}
-                onClick={() => zip("all", `/delivery/${id}/zip`)}
-              >
-                {zipLabel("all", `Download all · ${size(total)}`)}
-              </button>
-              {phone ? <p className="proof-mu">{zipped === "all" ? FILES_HINT : BIG_HINT}</p> : null}
+              {phone && !models.length ? (
+                <>
+                  <PhotosPair
+                    label={photosLabel("all", finals.length)}
+                    done={!!done["p:all"] && share?.k !== "all"}
+                    onSave={() => toPhotos("all", finals, { fallback: `/delivery/${id}/zip` })}
+                    onZip={() => zip("all", `/delivery/${id}/zip`)}
+                  />
+                  <p className="proof-mu">
+                    {zipped === "all"
+                      ? FILES_HINT
+                      : `Photos go in at phone size. The zip is ${size(total)}, full size, best on a computer.`}
+                  </p>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="proof-btn"
+                  data-done={done.all ? "" : undefined}
+                  onClick={() => zip("all", `/delivery/${id}/zip`)}
+                >
+                  {zipLabel("all", `Download all · ${size(total)}`)}
+                </button>
+              )}
+              {phone && models.length ? <p className="proof-mu">{zipped === "all" ? FILES_HINT : BIG_HINT}</p> : null}
               {closes ? (
                 <p className="proof-mu">
                   <b>Closes {closes}</b>. Keep a copy.
@@ -503,7 +620,7 @@ export function DeliveryGallery({
                       type="button"
                       className="dlv-zip"
                       data-done={done[k] && share?.k !== k ? "" : undefined}
-                      onClick={() => (phone ? toPhotos(k, fs) : download(k, zipHref(k)))}
+                      onClick={() => (phone ? toPhotos(k, fs, { fallback: zipHref(k) }) : download(k, zipHref(k)))}
                     >
                       {phone && (!done[k] || share?.k === k) ? (
                         photosLabel(k, fs.length)
@@ -521,26 +638,69 @@ export function DeliveryGallery({
             })}
           </div>
         ) : (
-          <div className="proof-grid dlv-grid" ref={grid}>
-            {shown.map((f, i) => (
-              <div key={f.id} className="proof-cell">
-                {/* eslint-disable-next-line @next/next/no-img-element -- private finals from the Worker, not the image CDN */}
-                <img
-                  src={`${src(f)}&w=800`}
-                  alt=""
-                  loading={i < 8 ? "eager" : "lazy"}
-                  width={f.w || undefined}
-                  height={f.h || undefined}
-                  draggable={false}
-                />
-                <button type="button" className="proof-open" aria-label={`Open photo ${i + 1}`} onClick={() => nav(view, i, true)} />
-                <span className="proof-no">
-                  {ordinal(i)}
-                  {initial.labels ? ` · ${f.file}` : ""}
-                </span>
+          <>
+            {/* A delivery with models keeps its tabs in the header, so Select sits over the grid. */}
+            {phone && models.length && !picking ? (
+              <div className="dlv-selrow">
+                <button type="button" className="dlv-sel" onClick={() => setPicking(true)}>
+                  Select
+                </button>
               </div>
-            ))}
-          </div>
+            ) : null}
+            <div className="proof-grid dlv-grid" ref={grid} data-picking={picking || undefined}>
+              {shown.map((f, i) => (
+                <div key={f.id} className="proof-cell" data-on={(picking && picked.includes(f.id)) || undefined}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- private finals from the Worker, not the image CDN */}
+                  <img
+                    src={`${src(f)}&w=800`}
+                    alt=""
+                    loading={i < 8 ? "eager" : "lazy"}
+                    width={f.w || undefined}
+                    height={f.h || undefined}
+                    draggable={false}
+                  />
+                  {picking ? (
+                    <button
+                      type="button"
+                      className="proof-open"
+                      aria-label={`Pick photo ${i + 1}`}
+                      aria-pressed={picked.includes(f.id)}
+                      onClick={() => pick((p) => (p.includes(f.id) ? p.filter((x) => x !== f.id) : [...p, f.id]))}
+                    />
+                  ) : (
+                    <button type="button" className="proof-open" aria-label={`Open photo ${i + 1}`} onClick={() => nav(view, i, true)} />
+                  )}
+                  <span className="proof-no">
+                    {ordinal(i)}
+                    {initial.labels ? ` · ${f.file}` : ""}
+                  </span>
+                  {picking ? (
+                    <span className="proof-mark" aria-hidden="true">
+                      <i>{picked.includes(f.id) ? picked.indexOf(f.id) + 1 : ""}</i>
+                    </span>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+            {picking ? (
+              <div className="dlv-bar">
+                <PhotosPair
+                  label={photosLabel("sel", picked.length, picked.length ? `Save ${picked.length} to Photos` : "Save to Photos")}
+                  disabled={!picked.length}
+                  alt={picked.length === shown.length ? "None" : "All"}
+                  onSave={() =>
+                    toPhotos(
+                      "sel",
+                      shown.filter((f) => picked.includes(f.id)),
+                      // the desk logs one download: everything as "all", else the first photo picked
+                      { beacon: picked.length === finals.length ? "all" : picked[0] },
+                    )
+                  }
+                  onZip={() => pick(() => (picked.length === shown.length ? [] : shown.map((f) => f.id)))}
+                />
+              </div>
+            ) : null}
+          </>
         )}
         {comp && !one ? (
           <>
@@ -647,7 +807,7 @@ export function DeliveryGallery({
                   onClick={() => {
                     const f = shown[open];
                     const dl = (x: { id: string }) => `/delivery/${id}/dl/${x.id}`;
-                    toPhotos(f.id, [f], dl, dl(f));
+                    toPhotos(f.id, [f], { url: dl, fallback: dl(f) });
                   }}
                 >
                   {photosLabel(shown[open].id, 1)}
