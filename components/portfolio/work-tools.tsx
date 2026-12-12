@@ -1,23 +1,28 @@
 import * as React from "react";
+import { Icon } from "@/components/site/icon";
 
 const VIEWS = [
   [
     "grid",
     "Grid view",
-    <svg key="g" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+    <svg key="g" className="vi" data-vi="grid" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
       <rect x="1.5" y="1.5" width="5.5" height="5.5" />
-      <rect x="9" y="1.5" width="5.5" height="5.5" />
-      <rect x="1.5" y="9" width="5.5" height="5.5" />
-      <rect x="9" y="9" width="5.5" height="5.5" />
+      <rect className="d1" x="9" y="1.5" width="5.5" height="5.5" />
+      <rect className="d1" x="1.5" y="9" width="5.5" height="5.5" />
+      <rect className="d2" x="9" y="9" width="5.5" height="5.5" />
     </svg>,
   ],
   [
     "strip",
     "Strip view",
-    <svg key="s" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-      <rect x="1.5" y="2" width="3.5" height="12" />
-      <rect x="6.25" y="2" width="3.5" height="12" />
-      <rect x="11" y="2" width="3.5" height="12" />
+    <svg key="s" className="vi" data-vi="strip" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      {/* The fourth column waits past the edge: it slides in as the strip advances one frame (icons.css). */}
+      <g>
+        <rect x="1.5" y="2" width="3.5" height="12" />
+        <rect x="6.25" y="2" width="3.5" height="12" />
+        <rect x="11" y="2" width="3.5" height="12" />
+        <rect className="n" x="15.75" y="2" width="3.5" height="12" />
+      </g>
     </svg>,
   ],
   [
@@ -33,18 +38,9 @@ const VIEWS = [
   ],
 ] as const;
 
-export const LOUPE = (
-  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-    <circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
-    <path d="M9.4 9.4L13 13" stroke="currentColor" strokeWidth="1.3" />
-  </svg>
-);
+export const LOUPE = <Icon name="search" />;
 
-export const CROSS = (
-  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-    <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.3" />
-  </svg>
-);
+export const CROSS = <Icon name="close" />;
 
 /* One field for the row and the header: "Search" fits a 390 phone, the label says
    the rest. Esc clears, a second Esc leaves. */
@@ -100,11 +96,7 @@ export function SearchField({
           e.currentTarget.parentElement?.querySelector("input")?.focus();
         }}
       >
-        <i>
-          <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true">
-            <path d="M1.5 1.5l5 5M6.5 1.5l-5 5" stroke="currentColor" strokeWidth="1.4" />
-          </svg>
-        </i>
+        <Icon name="close" />
       </button>
     </label>
   );
@@ -137,8 +129,18 @@ export function Views({
   /** ds: the pointer or the keyboard has reached the view buttons. */
   warmCanvas?: () => void;
 }) {
+  // Set on the first pick, so the view that is on does not play its icon on first paint (icons.css).
+  const [touched, setTouched] = React.useState(false);
   return (
-    <div className="wviews" role="group" aria-label="View" onPointerEnter={warmCanvas} onFocus={warmCanvas}>
+    <div
+      className="wviews"
+      role="group"
+      aria-label="View"
+      data-touched={touched || undefined}
+      onClickCapture={() => setTouched(true)}
+      onPointerEnter={warmCanvas}
+      onFocus={warmCanvas}
+    >
       {/* The vectorscope is a mode of its own: on, then off back to
           the view it came from. Then Strip, and Grid in the corner. */}
       <button
@@ -169,13 +171,17 @@ export function Views({
           data-rep={rep === "canvas" ? "" : undefined}
           onClick={() => fold(() => go("canvas"))}
         >
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <svg className="vi" data-vi="canvas" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             {/* Two columns out of step, their ends faded: the field runs past the edge (Julian's pick). */}
-            <rect x="1.5" y="1" width="5.5" height="6.5" />
-            <rect x="1.5" y="9" width="5.5" height="6" opacity=".55" />
-            <rect x="9" y="1" width="5.5" height="1" opacity=".55" />
-            <rect x="9" y="3.5" width="5.5" height="6.5" />
-            <rect x="9" y="11.5" width="5.5" height="3.5" opacity=".55" />
+            <g className="a">
+              <rect x="1.5" y="1" width="5.5" height="6.5" />
+              <rect x="1.5" y="9" width="5.5" height="6" opacity=".55" />
+            </g>
+            <g className="b">
+              <rect x="9" y="1" width="5.5" height="1" opacity=".55" />
+              <rect x="9" y="3.5" width="5.5" height="6.5" />
+              <rect x="9" y="11.5" width="5.5" height="3.5" opacity=".55" />
+            </g>
           </svg>
         </button>
         {[VIEWS[1], VIEWS[0]].map(([v, label, icon]) => (
