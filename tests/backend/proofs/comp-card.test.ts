@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LAYOUT_KEYS, LAYOUTS, cleanField, slotsOf, textOf, type Text } from "@/lib/proofs/comp-card";
 import { cleanJpeg } from "@/lib/proofs/comp-card-pdf";
+import { cleanSettings } from "@/lib/proofs/proof-model";
 import { compOf } from "@/lib/proofs/comp-card-data";
 
 /* Comp cards: Julian's picks become final ids, every slot is 3:4, and the client's switches reach the printed text. */
@@ -80,5 +81,40 @@ describe("cleanJpeg", () => {
     for (const gone of ["Exif", "xap", "c2pa", "jumb", "comment"]) expect(out).not.toContain(gone);
     for (const kept of ["JFIF", "ICC_PROFILE"]) expect(out).toContain(kept);
     expect(out.endsWith("\xff\xda\0\x02\x01\x02\x03\xff\xd9")).toBe(true);
+  });
+});
+
+describe("a digitals gallery from the desk", () => {
+  const p = (over = {}) =>
+    ({
+      token: "12072026-desk0000",
+      finals,
+      kind: "digitals",
+      email: "m@example.test",
+      createdAt: "2026-12-12T20:00:00.000Z",
+      ...over,
+    }) as never;
+  it("builds the card from the typed words, picks from the finals", () => {
+    const c = compOf(p({ comp: { name: "Ana Ruiz", stats: [["Height", "5′8″"]] } }))!;
+    expect(c.name).toBe("ANA RUIZ");
+    expect(c.role).toBe("Model");
+    expect(c.email).toBe("m@example.test");
+    expect(c.date).toBe("Dec 2026");
+    expect(c.ready).toHaveLength(6);
+    expect(c.picks.A).toEqual(finals.slice(0, 4).map((f) => f.id));
+  });
+  it("needs the kind and a name", () => {
+    expect(compOf(p({ kind: undefined, comp: { name: "Ana", stats: [] } }))).toBeNull();
+    expect(compOf(p())).toBeNull();
+  });
+  it("cleans what the desk sends", () => {
+    const s = cleanSettings({
+      kind: "digitals",
+      comp: { name: " Ana  ", role: "", ig: "@ana", stats: [["Height", "5′8″"], ["Bust", ""], "x"] },
+    });
+    expect(s.kind).toBe("digitals");
+    expect(s.comp).toEqual({ name: "Ana", role: undefined, ig: "@ana", stats: [["Height", "5′8″"]] });
+    expect(cleanSettings({ kind: "standard" })).toHaveProperty("kind", undefined);
+    expect(cleanSettings({ comp: { name: "" } }).comp).toBeUndefined();
   });
 });
