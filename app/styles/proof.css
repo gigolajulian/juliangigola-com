@@ -571,3 +571,44 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 }
 @media (max-width:299.98px){.cc-keys{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.cc-sheet,.cc-sheet::backdrop{transition:none}}
+
+/* ── `?proofswipe=1`: the viewer's swipe strip (components/proofs/frame-swipe.tsx) ──
+   The room fades with a pull down (--lbv), opens with a fade and a small rise, and the frame before and after sit a
+   gap away on the strip. Off the flag nothing here applies. */
+:root[data-proofswipe] .proof-lb{background:rgb(6 6 5/var(--lbv,1));animation:pls-in calc(var(--dur-page) * .6) var(--ease-out-strong) backwards}
+:root[data-proofswipe] .proof-lb :is(.proof-lt,.proof-lf){opacity:var(--lbv,1)}
+.proof-li[data-swipe]{padding:0;overflow-x:clip}
+.pls-track{position:absolute;inset:0;touch-action:pinch-zoom;user-select:none;-webkit-user-select:none;animation:pls-rise var(--dur-page) var(--ease-out-strong) backwards}
+.pls-pane{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 56px;transform-origin:50% 40%}
+.pls-pane img{max-width:100%;max-height:100%;object-fit:contain;-webkit-touch-callout:none}
+@container (max-width:520px){.pls-pane{padding:0}}
+@keyframes pls-in{from{opacity:0}}
+/* `scale`, not transform: the strip's own transform carries the finger */
+@keyframes pls-rise{from{scale:.96}}
+@media (prefers-reduced-motion:reduce){.pls-track{animation:none}}
+
+/* ── `?proofswipe=1`: the board's motion pass ──
+   Presses answer, busy and done states ease, and the sheets and screens that mounted in one frame fade up.
+   Reduced motion: `.proof *{transition:none!important}` above makes all of it plain cuts again. */
+:root[data-proofswipe] .proof .proof-btn{transition:opacity .2s var(--ease-out-strong),transform .12s var(--ease-out-strong)}
+:root[data-proofswipe] .proof .proof-btn:active:not(:disabled){transform:scale(.97)}
+:root[data-proofswipe] .proof .proof-opt{transition:border-color .15s,background-color .15s,opacity .2s var(--ease-out-strong)}
+:root[data-proofswipe] .proof .proof-opt:active:not(:disabled){background-color:color-mix(in oklab,var(--foreground) 4%,transparent)}
+:root[data-proofswipe] .proof :is(.proof-tabs,.proof-sort) button{transition:color .15s,border-color .15s,opacity .12s}
+:root[data-proofswipe] .proof :is(.proof-tabs,.proof-sort,.proof-lt) button:active{opacity:.6}
+:root[data-proofswipe] .proof .proof-arr:active{scale:.92}
+:root[data-proofswipe] .proof .proof-arr{opacity:.45;transition:scale .12s var(--ease-out-strong),opacity .15s var(--ease-out-strong)}
+/* quieter arrows, so the photo leads (Julian, 2026-12-12); full on hover or keyboard focus */
+:root[data-proofswipe] .proof .proof-arr:is(:hover,:focus-visible){opacity:1}
+:root[data-proofswipe] .dlv-zip{transition:background-color .15s ease-out,color .15s ease-out,border-color .15s ease-out,opacity .2s var(--ease-out-strong),transform .12s var(--ease-out-strong)}
+:root[data-proofswipe] .proof .cc-keys button:active .cc-shape{scale:.95}
+:root[data-proofswipe] .proof .cc-keys .cc-shape{transition:scale .12s var(--ease-out-strong)}
+/* the review sheet, the done screen and the Selects view: they mounted in one frame */
+:root[data-proofswipe] .proof :is(.proof-over,.proof-done,.proof-sel){transition:opacity var(--dur-page) var(--ease-out-strong),translate var(--dur-page) var(--ease-out-strong)}
+:root[data-proofswipe] .proof .cc-side{transition:opacity .2s var(--ease-out-strong)}
+:root[data-proofswipe] .proof :is(.proof-err,.proof-unsaved){transition:opacity .2s var(--ease-out-strong),translate .2s var(--ease-out-strong)}
+@starting-style{
+  :root[data-proofswipe] .proof .proof-over{opacity:0;translate:0 12px}
+  :root[data-proofswipe] .proof :is(.proof-done,.proof-sel,.cc-side){opacity:0}
+  :root[data-proofswipe] .proof :is(.proof-err,.proof-unsaved){opacity:0;translate:0 -4px}
+}

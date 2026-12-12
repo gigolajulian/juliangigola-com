@@ -19,6 +19,8 @@ import { useClock } from "@/components/proofs/use-clock";
 import { closingSoon, modelLabel, type PublicDelivery } from "@/lib/proofs/proof-model";
 import { ProofCursor } from "@/components/proofs/cursor";
 import { ProofWall, wallOn } from "@/components/proofs/wall";
+import { FrameSwipe, type Slide, type SwipeApi } from "@/components/proofs/frame-swipe";
+import { useProofSwipe } from "@/lib/flags/proofswipe";
 import { useGridwall } from "@/lib/proofs/gridwall";
 import { isEmail, noSubscribe, pad } from "@/lib/utils";
 import { TZ } from "@/lib/time-zone";
@@ -137,6 +139,9 @@ export function DeliveryGallery({
   const one = models.find(([k]) => k === view);
   const [open, setOpen] = React.useState<number | null>(null);
   const swipe = React.useRef<number | null>(null);
+  const swiping = useProofSwipe();
+  const room = React.useRef<HTMLDivElement>(null);
+  const api = React.useRef<SwipeApi>(null);
   // `v` changes when Lightroom republishes an edit, so a cached old copy is never shown.
   const src = React.useCallback((f: { id: string; v: number }) => `/delivery/${id}/f/${f.id}?v=${f.v}`, [id]);
   const total = finals.reduce((n, f) => n + f.bytes, 0);
@@ -298,6 +303,24 @@ export function DeliveryGallery({
   }, [view, defaultView]);
 
   const step = (i: number, d: number) => (i + d + shown.length) % shown.length;
+  /** One photo on the swipe's strip: the grid's 800px copy shows under the 2000px one until it arrives. */
+  const photo = (i: number): Slide => {
+    const f = shown[i];
+    return {
+      key: f.id,
+      node: (
+        // eslint-disable-next-line @next/next/no-img-element -- private final, 2000px copy
+        <img
+          src={src(f)}
+          alt={`Photo ${i + 1}`}
+          width={f.w}
+          height={f.h}
+          draggable={false}
+          style={{ background: `url("${src(f)}&w=800") center / contain no-repeat` }}
+        />
+      ),
+    };
+  };
   const show = (i: number) => nav(view, i, false);
   React.useEffect(() => {
     if (open === null) return;
@@ -548,42 +571,61 @@ export function DeliveryGallery({
       ) : null}
 
       {!walling && open !== null && shown[open] ? (
-        <div className="proof-lb" role="dialog" aria-modal="true" aria-label={`Photo ${open + 1}`}>
+        <div className="proof-lb" ref={room} role="dialog" aria-modal="true" aria-label={`Photo ${open + 1}`}>
           <div className="proof-lt">
             <span>
               {one ? `${modelLabel(one[0])} · ` : ""}
               {ordinal(open)} / {shown.length}
             </span>
-            <button type="button" className="proof-close" onClick={closePhoto}>
+            <button type="button" className="proof-close" onClick={() => (swiping ? api.current?.close() : closePhoto())}>
               Close
             </button>
           </div>
-          <div
-            className="proof-li"
-            onTouchStart={(e) => (swipe.current = e.touches[0].clientX)}
-            onTouchEnd={(e) => {
-              const dx = e.changedTouches[0].clientX - (swipe.current ?? e.changedTouches[0].clientX);
-              if (Math.abs(dx) > 50) show(step(open, dx < 0 ? 1 : -1));
-              swipe.current = null;
-            }}
-          >
-            <button type="button" className="proof-arr l" aria-label="Previous" onClick={() => show(step(open, -1))}>
-              &larr;
-            </button>
-            {/* The grid's 800px copy, already in the cache, shows under the 2000px one until it arrives. */}
-            {/* eslint-disable-next-line @next/next/no-img-element -- private final, 2000px copy */}
-            <img
-              key={shown[open].id}
-              src={src(shown[open])}
-              alt={`Photo ${open + 1}`}
-              width={shown[open].w}
-              height={shown[open].h}
-              style={{ background: `url("${src(shown[open])}&w=800") center / contain no-repeat` }}
-            />
-            <button type="button" className="proof-arr r" aria-label="Next" onClick={() => show(step(open, 1))}>
-              &rarr;
-            </button>
-          </div>
+          {swiping ? (
+            <FrameSwipe
+              prev={open > 0 ? photo(open - 1) : null}
+              cur={photo(open)}
+              next={open < shown.length - 1 ? photo(open + 1) : null}
+              onStep={(d) => show(step(open, d))}
+              onClose={closePhoto}
+              room={room}
+              api={api}
+            >
+              <button type="button" className="proof-arr l" aria-label="Previous" onClick={() => api.current?.go(-1)}>
+                &larr;
+              </button>
+              <button type="button" className="proof-arr r" aria-label="Next" onClick={() => api.current?.go(1)}>
+                &rarr;
+              </button>
+            </FrameSwipe>
+          ) : (
+            <div
+              className="proof-li"
+              onTouchStart={(e) => (swipe.current = e.touches[0].clientX)}
+              onTouchEnd={(e) => {
+                const dx = e.changedTouches[0].clientX - (swipe.current ?? e.changedTouches[0].clientX);
+                if (Math.abs(dx) > 50) show(step(open, dx < 0 ? 1 : -1));
+                swipe.current = null;
+              }}
+            >
+              <button type="button" className="proof-arr l" aria-label="Previous" onClick={() => show(step(open, -1))}>
+                &larr;
+              </button>
+              {/* The grid's 800px copy, already in the cache, shows under the 2000px one until it arrives. */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- private final, 2000px copy */}
+              <img
+                key={shown[open].id}
+                src={src(shown[open])}
+                alt={`Photo ${open + 1}`}
+                width={shown[open].w}
+                height={shown[open].h}
+                style={{ background: `url("${src(shown[open])}&w=800") center / contain no-repeat` }}
+              />
+              <button type="button" className="proof-arr r" aria-label="Next" onClick={() => show(step(open, 1))}>
+                &rarr;
+              </button>
+            </div>
+          )}
           <div className="proof-lf">
             <span>
               {shown[open].file} · {size(shown[open].bytes)}

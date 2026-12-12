@@ -10,9 +10,11 @@
 import * as React from "react";
 import Link from "next/link";
 import { postJson } from "@/lib/http";
+import { useProofSwipe } from "@/lib/flags/proofswipe";
 import { TurnstilePanel, useTurnstile } from "@/components/turnstile";
 
 export function PassGate({ id, kind }: { id: string; kind: "proofs" | "photos" }) {
+  useProofSwipe(); // stamps the motion flag for the gate's press feedback
   const [value, setValue] = React.useState("");
   const [bad, setBad] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
