@@ -38,7 +38,7 @@ const COMP_CARDS: Record<string, CompData> = {
       E: ["PLC00050", "PLC00133", "PLC00140", "PLC00064", "PLC00055"],
       F: ["PLC00052", "PLC00050", "PLC00133", "PLC00064", "PLC00055"],
     },
-    ready: ["D", "E", "F"],
+    ready: ["A", "B", "C", "D", "E", "F"],
   },
 };
 
