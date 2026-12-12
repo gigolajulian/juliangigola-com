@@ -23,6 +23,7 @@ import { useGridwall } from "@/lib/proofs/gridwall";
 import { isEmail, noSubscribe, pad } from "@/lib/utils";
 import { TZ } from "@/lib/time-zone";
 import { localGet, localSet } from "@/lib/storage";
+import { CompCards, type CompProps } from "@/components/proofs/comp-cards";
 
 const size = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
 /** A frame's place, counted from 1: index 0 is "01". */
@@ -103,7 +104,7 @@ const BIG_HINT = "Full size is best on a computer.";
 const FILES_HINT = "The zip is in Files, under Downloads. Tap it, select all, then Share and Save Images.";
 const day = (s: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: TZ }).format(new Date(s));
 
-export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDelivery }) {
+export function DeliveryGallery({ id, initial, comp }: { id: string; initial: PublicDelivery; comp?: CompProps["comp"] | null }) {
   const { finals } = initial;
   const [email, setEmail] = React.useState<string | null>(null);
   const [opened, setOpened] = React.useState(false);
@@ -507,6 +508,7 @@ export function DeliveryGallery({ id, initial }: { id: string; initial: PublicDe
             ))}
           </div>
         )}
+        {comp && !one ? <CompCards id={id} comp={comp} finals={finals} /> : null}
       </div>
 
       {walling ? (

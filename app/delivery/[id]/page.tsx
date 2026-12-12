@@ -8,6 +8,7 @@ import { PassGate, Shut } from "@/components/proofs/pass-gate";
 import { deliveryView, THUMB_W } from "@/lib/proofs/proof-model";
 import { DeliveryGallery } from "@/components/proofs/delivery";
 import { DCARD, deliveryCardOf } from "@/lib/proofs/delivery-card";
+import { compOf } from "@/lib/proofs/comp-card-data";
 
 /* ── /delivery/<id>: a client's finished photos ──────────────────
  * Unlisted like /proof: noindex, no sitemap. The link preview is the
@@ -53,5 +54,6 @@ export default async function DeliveryPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const g = await gallery(id);
   if ("shut" in g) return g.shut === "locked" ? <PassGate id={id} kind="photos" /> : <Shut offline={g.shut === "offline"} />;
-  return <DeliveryGallery id={id} initial={deliveryView(g.p)} />;
+  // The comp card data reaches the client only here, past the gate.
+  return <DeliveryGallery id={id} initial={deliveryView(g.p)} comp={compOf(g.p)} />;
 }
