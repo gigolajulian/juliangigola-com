@@ -85,26 +85,29 @@ export function FlowShell({
     <div className="flow">
       <div className="f-main">
         {steps.length ? (
-          <ol ref={rail} className="rail lbl" aria-label="Steps">
-            {lead ? (
-              <li className="done">
-                {/* full prefetch: /book renders on request (it reads ?session=), so the default prefetch carries no page and the step back waited ~1.4s */}
-                <Link href={lead.href} prefetch data-back data-step aria-label={`Step 1, ${lead.name}`}>
-                  {/* one space each side of the name: with the name hidden on phones the two collapse into one */}
-                  {pad(1)} <span className="nm">{lead.name}</span> <Icon name="check" />
-                </Link>
-              </li>
-            ) : null}
-            {steps.map((n, i) => {
-              const done = i + 1 !== at && (i + 1 < at || last);
-              return (
-                <li key={n} className={i + 1 === at ? "cur" : done ? "done" : undefined} aria-current={i + 1 === at ? "step" : undefined}>
-                  {pad(i + (lead ? 2 : 1))} <span className="nm">{n}</span>
-                  {done ? <> <Icon name="check" /></> : null}
+          <div className="rail-box">
+            {/* the box the step row measures itself against (v3.css @container rail) */}
+            <ol ref={rail} className="rail lbl" aria-label="Steps">
+              {lead ? (
+                <li className="done">
+                  {/* full prefetch: /book renders on request (it reads ?session=), so the default prefetch carries no page and the step back waited ~1.4s */}
+                  <Link href={lead.href} prefetch data-back data-step aria-label={`Step 1, ${lead.name}`}>
+                    {/* one space each side of the name: with the name hidden on phones the two collapse into one */}
+                    {pad(1)} <span className="nm">{lead.name}</span> <Icon name="check" />
+                  </Link>
                 </li>
-              );
-            })}
-          </ol>
+              ) : null}
+              {steps.map((n, i) => {
+                const done = i + 1 !== at && (i + 1 < at || last);
+                return (
+                  <li key={n} className={i + 1 === at ? "cur" : done ? "done" : undefined} aria-current={i + 1 === at ? "step" : undefined}>
+                    {pad(i + (lead ? 2 : 1))} <span className="nm">{n}</span>
+                    {done ? <> <Icon name="check" /></> : null}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
         ) : null}
         <div className="f-head">
           {ok ? (

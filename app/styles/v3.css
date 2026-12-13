@@ -485,9 +485,11 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .f-body{max-width:none}
 html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 @media (max-width:800px){.v3 .rail li.cur{flex:2.4}}
-/* Landscape tablets and small laptops: the rail sits in the narrow column beside the photo (370 to 640 wide), too narrow for
-   five names, and "04 DEPOSIT" clipped into "05 BOOKED" (QA, 810 to 1314 wide). Name the current step and the next, as on phones. */
-@media (min-width:700.02px) and (max-width:1366px) and (orientation:landscape){
+/* Wherever the step row is under 600 wide (phones, and the narrow column beside the photo on landscape tablets, 370 to 590),
+   five names do not fit: "04 DEPOSIT" clipped into "05 BOOKED" (QA, 810 to 1240). Name the current step and the next.
+   Keyed to the row's own width, so a 1280 laptop (621) keeps all five. */
+.v3 .rail-box{container:rail/inline-size}
+@container rail (max-width:599.98px){
 .v3 .rail li:not(.cur) .nm{display:none}
 .v3 .rail li.cur+li{min-width:max-content;padding-right:10px}
 .v3 .rail li.cur+li .nm{display:inline}}
