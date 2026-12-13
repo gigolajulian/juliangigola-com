@@ -1977,7 +1977,8 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .f-body .stabs-call{white-space:normal;text-align:left}
 .v3 .f-body .stabs-call .a{flex:none;white-space:nowrap}
 /* The stepper: a done step carries a drawn check; the step back is a 44 tall hit area. */
-.v3 .rail .ic{margin-left:8px;vertical-align:-4px}
+/* the tick sits on the step number's line, one space after it (Julian 2026-12-13: it read low and off to the side) */
+.v3 .rail .ic{width:1.1em;height:1.1em;margin-left:0;vertical-align:.1em}
 /* a done step with its tick never gets narrower than "01" and the tick, or the tick lands on the next step (390 wide, audit 2026-12-12) */
 .v3 .rail li:has(>a){overflow:visible;min-width:max-content;padding-right:10px}
 .v3 .rail a{position:relative}
