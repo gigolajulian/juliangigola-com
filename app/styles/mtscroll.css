@@ -18,7 +18,9 @@
 [data-mtscroll] .mt section,[data-mtscroll] .mt footer{position:relative}
 [data-mtscroll] .mt .mt-frame{position:relative;width:min(100%,calc(1440 * var(--u)));margin-inline:auto}
 [data-mtscroll] .mt .lbl{font-size:max(11px,calc(11 * var(--u)))}
-[data-mtscroll] .mt .lbl i{font-style:normal;opacity:.45}
+/* the "|" separators only: the day and sun dots are empty <i>s and keep full strength (audit 2026-12-12, 1.6 to 2.8:1) */
+[data-mtscroll] .mt .lbl i{font-style:normal}
+[data-mtscroll] .mt .lbl i:not(:empty){opacity:.45}
 [data-mtscroll] .mt button:where(:not(.mt-bin-flow *)){font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
 [data-mtscroll] .mt :is(button,a):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 [data-mtscroll] .mt .btn{justify-content:center}
@@ -582,7 +584,8 @@ html:not([data-mt-intro]) .mt-hero .mt-col.side{visibility:var(--vis,visible)}
 [data-mtscroll] .mt-bin .f-head :is(h1,h2){font:500 11px/1.2 var(--mono)!important;letter-spacing:.14em;text-transform:uppercase;margin:0}
 [data-mtscroll] .mt-bin .f-head p{font-size:12px;line-height:1.4}
 [data-mtscroll] .mt-bin .f-body{max-width:none;margin-top:14px;gap:14px}
-[data-mtscroll] .mt-bin .f-bar{position:static;margin:18px 0 0;padding:0;border:0;background:none;justify-content:space-between}
+/* Continue rides the foot of the screen while the flow is on it, as on /book; it leaves with the flow, so By quote below is never covered (audit 2026-12-12) */
+[data-mtscroll] .mt-bin .f-bar{position:sticky;bottom:0;z-index:2;margin:18px 0 0;padding:12px 0 16px;border:0;border-top:1px solid var(--hair);background:var(--bg);justify-content:space-between}
 [data-mtscroll] .mt-bin .f-bar>:only-child{margin-left:auto}
 [data-mtscroll] .mt-bin .f-bar .btn.fill{flex:none;padding:0 56px}
 [data-mtscroll] .mt-bin .cal button{min-height:42px;padding:6px 8px;gap:4px}

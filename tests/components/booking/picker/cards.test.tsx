@@ -143,7 +143,8 @@ describe("usePicker", () => {
 describe("EditorialCard", () => {
   it("shows the default pick with Continue held until a time is picked", async () => {
     stubFetch();
-    render(<Card path="julian/call" title="Pick a time" fallback={null} />);
+    // the month's Earlier arrow is what this checks; the picker opens on the week since 2026-12-13
+    render(<Card path="julian/call" title="Pick a time" fallback={null} startView="month" />);
     await screen.findByRole("region", { name: "Pick a time" });
     expect(screen.getByText("Pick a day, then a time")).toBeTruthy();
     expect(day("Thursday, November 19").getAttribute("aria-pressed")).toBe("true");
