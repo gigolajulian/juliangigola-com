@@ -5,8 +5,8 @@ import { monthCells, startOfToday, weekFrom } from "@/components/booking/picker/
 /* The day and the time picked, and the week or month on show
    (`use-picker.tsx`, which keeps the effects that set them). */
 export function usePickerDays(days: Record<string, string[]> | null, startView?: "week" | "month") {
-  // The card opens on its month, or on startView.
-  const [view, setView] = React.useState<"week" | "month">(startView ?? "month");
+  // The card opens on the week (Julian, 2026-12-13: Week for /book and the home flow), or on startView.
+  const [view, setView] = React.useState<"week" | "month">(startView ?? "week");
   // a startView that arrives after hydration (the call on a phone, book.tsx) still opens the card on it
   const [seen, setSeen] = React.useState(startView);
   if (startView !== seen) {

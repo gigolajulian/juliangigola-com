@@ -380,7 +380,7 @@ function OnRequestFlow({ slug, shell, stamp }: { slug: SessionSlug; shell: Shell
   const { state, pending, sent, st, send, ts } = useEnquiry();
   const today = React.useMemo(() => new Date(stamp), [stamp]);
   const [k, setK] = React.useState(1);
-  const [view, setView] = React.useState<"week" | "month">("month");
+  const [view, setView] = React.useState<"week" | "month">("week");
   const [day, setDay] = React.useState(() => new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
   const [anchor, setAnchor] = React.useState(day);
   const [where, setWhere] = React.useState<"studio" | "location">("studio");
