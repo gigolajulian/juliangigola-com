@@ -41,7 +41,11 @@ html:has(.proof) #main{transform:none}
 .proof-cell:has(.proof-open:focus-visible){outline-color:var(--foreground)}
 /* The photo opens, the ring in its corner picks (a 44px square around a 24px ring). */
 .proof .proof-open{position:absolute;inset:0;width:100%;outline:0}
-.proof .proof-mark{position:absolute;z-index:1;right:0;top:0;width:44px;height:44px;display:grid;place-items:center;outline:0}
+/* The heart sits left of the ring: it fills and beats on a pick (icons.css). */
+.proof .proof-mark{position:absolute;z-index:1;right:0;top:0;min-width:44px;height:44px;padding:0 8px;display:flex;align-items:center;gap:8px;outline:0}
+.proof-mark .ic{margin:0;color:#fff}
+.proof-cell[data-light-ring] .proof-mark .ic{color:#0b0a09}
+.proof .proof-btn .ic{margin-inline-end:8px}
 .proof-no{pointer-events:none}
 /* Hover gets a hairline on the photo's edge, and the arrow (cursor.tsx) tips 16deg clockwise. */
 @media (hover:hover) and (pointer:fine){
@@ -202,7 +206,7 @@ html:has(.proof) #main{transform:none}
   .proof-acts .proof-btn{flex:1;text-align:center}
   .proof-li{padding:0}
   .proof-arr{background:rgba(0,0,0,.4)!important;color:#fff!important;border-radius:50%;width:44px;height:44px;padding:0!important;display:grid;place-items:center}
-  .proof .proof-mark{width:52px;height:52px}
+  .proof .proof-mark{min-width:52px;height:52px}
   .proof-mark i{width:30px;height:30px;font-size:12px}
   .proof-lf{flex-wrap:wrap}
   .proof-wall{grid-template-columns:repeat(3,1fr);gap:4px;padding:18px;filter:blur(4px)}
