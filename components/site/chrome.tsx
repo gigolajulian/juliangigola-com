@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { PageFoot } from "@/components/site/foot";
+import { BurgerIcon } from "@/components/site/icon";
 import Link from "./intent-link";
 import { THEME_COLOR } from "@/lib/theme-color";
 import { usePathname } from "next/navigation";
@@ -320,8 +321,7 @@ function HeaderBar() {
             aria-label={menu ? "Close menu" : "Menu"}
             onClick={toggle}
           >
-            <i aria-hidden />
-            <i aria-hidden />
+            <BurgerIcon />
           </button>
           <ThemeButton />
         </nav>
