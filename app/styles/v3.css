@@ -493,6 +493,7 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .rail-box{container:rail/inline-size}
 @container rail (max-width:599.98px){
 .v3 .rail li:not(.cur) .nm{display:none}
+.v3 .rail li.cur{min-width:max-content;padding-right:10px}
 .v3 .rail li.cur+li{min-width:max-content;padding-right:10px}
 .v3 .rail li.cur+li .nm{display:inline}}
 .v3 .stabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}

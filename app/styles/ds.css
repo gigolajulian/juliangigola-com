@@ -1050,7 +1050,7 @@ html[data-ds] .fv[data-out] > :not(.fv-track) {
   transition: opacity var(--ds-press) var(--ds-out);
 }
 /* Book: the rail's labels sit closer to its line, clear of the title. */
-html[data-ds] .v3 .pk > .rail li {
+html[data-ds] .v3 .pk > .rail-box > .rail li {
   padding-top: 5px;
 }
 
