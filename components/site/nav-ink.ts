@@ -866,7 +866,9 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
     let until = 0;
     /* `data-navtop` is any page's top (scrollY <= 8): only the home's hero has moving photos, so only it is looked at
        every frame. Read as any top, every page sat at the top looking 60 times a second (audit 2026-12-02). */
-    const overHero = () => path === "/" && root.hasAttribute("data-navtop");
+    const calm = matchMedia("(prefers-reduced-motion: reduce)");
+    // reduced motion: the wall neither glides nor tilts, so the hero gets the same looks as any page
+    const overHero = () => path === "/" && !calm.matches && root.hasAttribute("data-navtop");
     const tail = () => {
       b.raf ||= requestAnimationFrame(look);
       // over the homepage hero the words sit on moving photos with no ground: every frame there, 60ms elsewhere
@@ -879,11 +881,16 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
       if (!b.raf && performance.now() - b.last > (overHero() ? 12 : homefix() ? 100 : 50)) b.raf = requestAnimationFrame(look);
     };
     poke = ask;
-    const loaded = (e: Event) => (e.target instanceof HTMLImageElement || e.target instanceof HTMLVideoElement) && ask();
+    // the wall tilts with the mouse (motion/depth.ts): look while it moves, rest 1.1s after it stops
+    const tilt = (e: PointerEvent) => e.pointerType === "mouse" && overHero() && ask();
+    // over the hero a photo landing is the idle wall's swap: one look, not the 16ms tail (that was half the idle cost)
+    const loaded = (e: Event) =>
+      (e.target instanceof HTMLImageElement || e.target instanceof HTMLVideoElement) && (overHero() ? (b.raf ||= requestAnimationFrame(look)) : ask());
     addEventListener("scroll", ask, { passive: true });
     addEventListener("scroll", masks.kick, { passive: true });
     addEventListener("resize", ask);
     addEventListener("resize", masks.rebind);
+    addEventListener("pointermove", tilt, { passive: true });
     document.addEventListener("load", loaded, true);
     document.addEventListener("loadeddata", loaded, true);
     const watch = new MutationObserver(ask);
@@ -891,18 +898,20 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
     look();
     /* Photos also move with no scroll event (the v4 hero glides on after the wheel stops, films play): look again twice a second.
        One look, not ask(): ask() pushes the 1.1s tail past the next tick, so the 60ms looks never stopped (audit 2026-12-02:
-       /portfolio 68 to 84% busy at rest). Over the home hero the words sit on moving photos, so the tail stays there. */
+       /portfolio 68 to 84% busy at rest). The home hero too: ask() here kept its 16ms tail running forever, 26% busy idle
+       (audit 2026-12-12). Scroll and the mouse tilt start that tail; an idle photo swap is caught by this look. */
     const once = () => {
       // `?homefix`: same scroll as the last look and no film playing, so the same things sit under the bar
       if (homefix() && Math.max(0, scrollY) === b.lastY && ![...document.querySelectorAll("video")].some((v) => !v.paused)) return;
       b.raf ||= requestAnimationFrame(look);
     };
-    const again = window.setInterval(() => document.hidden || (overHero() ? ask() : once(), masks.scan(), masks.kick(), copyAhead()), 500);
+    const again = window.setInterval(() => document.hidden || (once(), masks.scan(), masks.kick(), copyAhead()), 500);
     return () => {
       removeEventListener("scroll", ask);
       removeEventListener("scroll", masks.kick);
       removeEventListener("resize", ask);
       removeEventListener("resize", masks.rebind);
+      removeEventListener("pointermove", tilt);
       masks.stop();
       document.removeEventListener("load", loaded, true);
       document.removeEventListener("loadeddata", loaded, true);

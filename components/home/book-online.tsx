@@ -178,7 +178,7 @@ export function BookOnline({
                 {/* the live picker opens on Month; here it opens on the week */}
                 {/* on a slow line the slot keeps the flow's first height until it lands, so By quote below never jumps */}
                 {Flow ? (
-                  <Flow key={r.slug} slug={r.slug} tabs={false} startView="week" />
+                  <Flow key={r.slug} slug={r.slug} tabs={false} startView="week" call />
                 ) : (
                   <div className="mt-bin-wait" aria-busy="true">
                     <p className="lbl mute" role="status">
