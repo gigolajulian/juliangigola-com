@@ -150,6 +150,7 @@ export function BookFlow({
   h1 = false,
   lead = false,
   startView,
+  call = false,
 }: {
   slug: SessionSlug;
   tabs?: boolean;
@@ -157,6 +158,8 @@ export function BookFlow({
   /** /book: the package cards were step 01, first in the rail. */
   lead?: boolean;
   startView?: "week" | "month";
+  /** the home's inline flow: the free call under the times, as /book has in its ways out */
+  call?: boolean;
 }) {
   const S = SESSIONS[slug];
   const router = useRouter();
@@ -213,6 +216,16 @@ export function BookFlow({
             </ul>
             {line && p.sub ? <p className="f-studio">{p.sub}</p> : null}
             {more ? <More on={slug === "consultation"} go={(x) => (markTab(x), router.replace(`/book/${x}`, { scroll: false }))} /> : null}
+            {call && slug !== "consultation" ? (
+              <div className="f-talk">
+                <Link href="/book/consultation" prefetch={false} className="stabs-call lbl">
+                  <span className="q">Rather talk first?</span>{" "}
+                  <span className="a">
+                    Free 15 min call <Icon name="right" />
+                  </span>
+                </Link>
+              </div>
+            ) : null}
           </>
         ) : (
           p.body
