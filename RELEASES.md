@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.566
+
+On an iPad the viewer's next arrow stays on the right and the counter moves with the glide.
+
 ## v3.0.565
 
 Site icons redrawn on one grid with small motion, plus motion on the eyedropper, frame viewer arrows, booking arrows and call handset.
