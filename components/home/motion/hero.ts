@@ -333,7 +333,8 @@ export const heroDrivers: Driver[] = [
       // always: phones keep the wordmark out of the bar while the hero is on screen (mtscroll.css)
       addEventListener("scroll", past, { passive: true, signal: ac.signal });
       past();
-      const look = window.setInterval(() => toneCaptions(st), 300); // the idle wall swaps a photo with no frame running
+      // the idle wall swaps a photo with no frame running; past the hero there are no captions to tone (re-audit 2026-12-13)
+      const look = window.setInterval(() => document.documentElement.hasAttribute("data-mt-pasthero") || toneCaptions(st), 300);
       const off = () => {
         clearInterval(look);
         ac.abort();
