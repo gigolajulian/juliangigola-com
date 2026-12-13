@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.568
+
+The booking step row no longer clips names beside the photo on landscape tablets.
+
 ## v3.0.567
 
 Home rests when idle, booking fits at 300 wide, and the home booking flow keeps Continue in reach with a reason when it is off.
