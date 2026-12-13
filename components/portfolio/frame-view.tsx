@@ -267,9 +267,12 @@ export function FrameView({
   const [bk, setBk] = React.useState<string | null>(null);
   // Any step lands on a front, a step back to a flipped sleeve included.
   const [bkAt, setBkAt] = React.useState(at);
+  // The frame a glide is heading to: the counter shows it as the glide starts, not 500ms later when it lands.
+  const [toward, setToward] = React.useState<number | null>(null);
   if (bkAt !== at) {
     setBkAt(at);
     setBk(null);
+    setToward(null);
   }
   const cur = at === null ? undefined : list[at];
   const showBack = !!cur?.back && bk === cur.src;
@@ -279,6 +282,7 @@ export function FrameView({
     const el = track.current!;
     const g = G.current;
     const done = () => (by ? onGo(wrap(from + by)) : undefined);
+    setToward(by ? wrap(from + by) : null);
     if (still() || !g) {
       el.style.transform = "";
       return done();
@@ -345,6 +349,7 @@ export function FrameView({
         const el = track.current!;
         G.current?.killTweensOf(el);
         stop();
+        setToward(null);
         const ox = G.current ? Number(G.current.getProperty(el, "x")) : 0;
         drag.current = { x: e.clientX, y: e.clientY, ox, axis: null, lx: e.clientX, lt: e.timeStamp, v: 0, ly: e.clientY, vy: 0 };
       }}
@@ -397,6 +402,7 @@ export function FrameView({
           const W = el.offsetWidth;
           const x = d.ox + e.clientX - d.x;
           const by = Math.abs(d.v) > FLING ? -Math.sign(d.v) : Math.max(-1, Math.min(1, Math.round(-x / W)));
+          setToward(by ? wrap(at + by) : null);
           return spring("x", -by * W, d.v, () => (by ? onGo(wrap(at + by)) : undefined));
         }
         if (d.axis === "y") {
@@ -448,7 +454,7 @@ export function FrameView({
       </div>
       <div className="fv-bar lbl">
         <span>
-          {pad(at + 1)} / {pad(n)}
+          {pad((toward ?? at) + 1)} / {pad(n)}
         </span>
         {cur?.back ? <Sides back={showBack} onFlip={() => setBk(showBack ? null : cur.src)} /> : null}
         <button type="button" onClick={leave}>
