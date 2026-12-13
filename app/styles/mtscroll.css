@@ -607,6 +607,8 @@ html:not([data-mt-intro]) .mt-hero .mt-col.side{visibility:var(--vis,visible)}
   [data-mtscroll] .mt-book[data-open] .mt-photo{aspect-ratio:auto;height:min(240px,24svh)}
   [data-mtscroll] .mt-bin-t{font-size:40px;margin-top:6px}
   [data-mtscroll] .mt-bin .f-bar{flex-direction:column;align-items:stretch}
+  /* edge to edge, as /book's bar: Safari 26 tints its glass toolbar only from a full-width bottom bar; inset 16px, the times showed through under it (Mac probe on #2151) */
+  [data-mtscroll] .mt-bin .f-bar{margin-inline:calc(50% - 50vw);padding-inline:calc(50vw - 50%)}
   [data-mtscroll] .mt-bin .f-bar .btn.fill{width:100%}
 }
 /* By quote, held bar: the link leads, the button is only as wide as its word */
