@@ -785,6 +785,10 @@ function underBarMasks(bar: HTMLElement) {
     still = 0;
     if (live.size && !cutRaf) cutRaf = requestAnimationFrame(cut);
   };
+  // one look without restarting the count: the loop runs on only if a mask changed (kick from the 500ms tick kept it at 60fps forever, audit 2026-12-12)
+  const peek = () => {
+    if (live.size && !cutRaf) cutRaf = requestAnimationFrame(cut);
+  };
   const band = () =>
     new IntersectionObserver(
       (es) => {
@@ -838,7 +842,7 @@ function underBarMasks(bar: HTMLElement) {
     for (const el of live) mask(el, "");
   };
   scan();
-  return { kick, scan, rebind, stop };
+  return { kick, peek, scan, rebind, stop };
 }
 
 /* On a preview, where photos need a same-host copy: ask for the ones near the window before they reach the bar. */
@@ -905,7 +909,7 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
       if (homefix() && Math.max(0, scrollY) === b.lastY && ![...document.querySelectorAll("video")].some((v) => !v.paused)) return;
       b.raf ||= requestAnimationFrame(look);
     };
-    const again = window.setInterval(() => document.hidden || (once(), masks.scan(), masks.kick(), copyAhead()), 500);
+    const again = window.setInterval(() => document.hidden || (once(), masks.scan(), masks.peek(), copyAhead()), 500);
     return () => {
       removeEventListener("scroll", ask);
       removeEventListener("scroll", masks.kick);
