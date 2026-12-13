@@ -1969,9 +1969,13 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .f-body .stabs-call{display:flex;justify-content:space-between;align-items:center;gap:16px;align-self:stretch;min-height:44px;padding:0;white-space:nowrap;font-size:11px;letter-spacing:.14em;border-top:1px solid var(--line);text-decoration:none}
 .v3 .f-body .stabs-call:last-child{border-bottom:1px solid var(--line)}
 .v3 .f-body .stabs-call .a{color:var(--ink)}
+/* 320 wide and under the row no longer fits on one line: the question wraps, the answer stays whole (audit 2026-12-12, WCAG 1.4.10) */
+.v3 .f-body .stabs-call{white-space:normal;text-align:left}
+.v3 .f-body .stabs-call .a{flex:none;white-space:nowrap}
 /* The stepper: a done step carries a drawn check; the step back is a 44 tall hit area. */
 .v3 .rail .ic{margin-left:8px;vertical-align:-4px}
-.v3 .rail li:has(>a){overflow:visible}
+/* a done step with its tick never gets narrower than "01" and the tick, or the tick lands on the next step (390 wide, audit 2026-12-12) */
+.v3 .rail li:has(>a){overflow:visible;min-width:max-content}
 .v3 .rail a{position:relative}
 .v3 .rail a::after{content:"";position:absolute;inset:-4px 0 -10px}
 /* 44 tap areas (the 44 Tap Rule): the day's times and the options. */
