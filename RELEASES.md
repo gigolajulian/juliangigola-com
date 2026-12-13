@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.570
+
+The header stops animating when idle, and the Commissions heading and /book step row fit on 300 px phones.
+
 ## v3.0.569
 
 On 300 and 320 px phones the booking time picker arrows clear the time, and the home Continue bar runs edge to edge with no times under the iPhone toolbar.
