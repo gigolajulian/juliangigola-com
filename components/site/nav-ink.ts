@@ -755,6 +755,7 @@ export const underBar = (el: Element) => !el.closest("dialog");
 const EDGE = 20,
   SOFT = 28; // the line sits this far under the bar; the fade is this deep above it
 function underBarMasks(bar: HTMLElement) {
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const live = new Set<HTMLElement>(),
     watched = new WeakSet<Element>(),
     cuts = new WeakMap<HTMLElement, string>();
@@ -779,7 +780,8 @@ function underBarMasks(bar: HTMLElement) {
     }
     still = moved ? 0 : still + 1;
     // keeps going while things still move with no scroll event (a glide after the wheel stops), then rests
-    if (live.size && still < 30) cutRaf = requestAnimationFrame(cut);
+    // reduced motion: no glide to follow after the wheel stops, so it rests on the first still frame
+    if (live.size && still < (calm.matches ? 1 : 30)) cutRaf = requestAnimationFrame(cut);
   };
   const kick = () => {
     still = 0;

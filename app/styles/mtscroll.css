@@ -392,7 +392,7 @@
   [data-mtscroll] .mt-cr-acts .btn.fill{flex-basis:100%}
   [data-mtscroll] .mt-cr-acts .mt-mopause{flex-basis:100%;margin-left:0}
   [data-mtscroll] .mt-cm-head{margin-bottom:24px}
-  [data-mtscroll] .mt-cm-head h2{font-size:46px}
+  [data-mtscroll] .mt-cm-head h2{font-size:min(46px,14.5vw)} /* at 300 the word ran 13px past its column (re-audit 2026-12-13) */
   [data-mtscroll] .mt-cm-grid{grid-template-columns:1fr 1fr;gap:28px 10px}
   [data-mtscroll] .mt-cm-grid figcaption{margin-top:10px}
   /* Statement: a shorter frame (4:5 on a phone, full width always: a height, not an aspect ratio, so a tablet gets no band, QA #2013) on my head, shoulders and the laptop, me a little left; the sentence starts over
