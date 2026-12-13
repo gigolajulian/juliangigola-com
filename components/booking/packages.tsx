@@ -35,13 +35,16 @@ export function Packages() {
     <div className="v3 contents">
       <section className="v3page" id="p-pk">
         <div className="pk">
-          <ol className="rail lbl" aria-label="Steps">
-            {STEPS.map((n, i) => (
-              <li key={n} className={i ? undefined : "cur"} aria-current={i ? undefined : "step"}>
-                {pad(i + 1)} <span className="nm">{n}</span>
-              </li>
-            ))}
-          </ol>
+          {/* the same measuring box as the flow's step row (v3.css @container rail): under 600 wide only this step and the next are named */}
+          <div className="rail-box">
+            <ol className="rail lbl" aria-label="Steps">
+              {STEPS.map((n, i) => (
+                <li key={n} className={i ? undefined : "cur"} aria-current={i ? undefined : "step"}>
+                  {pad(i + 1)} <span className="nm">{n}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
           <div className="f-head">
             <h1>Book a session</h1>
           </div>
