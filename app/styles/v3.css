@@ -416,6 +416,8 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .scrub .mline{grid-column:1;padding:0}
 .v3 .scrub .arrs{grid-column:2;grid-row:1/3;display:flex;gap:6px}
 .v3 .scrub .arr{width:44px;height:44px;background:none;border:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer}
+/* under 381px "10:00 AM" (241px) no longer fits beside the arrows: the number takes the whole row, the arrows sit beside the date */
+@media (max-width:380.98px){.v3 .scrub .num{grid-column:1/-1}.v3 .scrub .arrs{grid-row:2}}
 /* under 300px: only a phone at 200% zoom or more (WCAG 1.4.10 reflow), so nothing changes at real widths */
 @media (max-width:299.98px){.v3 .fig.scrub{grid-template-columns:minmax(0,1fr)}.v3 .scrub .arrs{grid-column:1;grid-row:auto}}
 .v3 .scrub .arr:disabled{color:var(--mute);opacity:.45;cursor:default}

@@ -6,6 +6,14 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.569
+
+On 300 and 320 px phones the booking time picker arrows clear the time, and the home Continue bar runs edge to edge with no times under the iPhone toolbar.
+
+## v3.0.569
+
+On phones 300 and 320 px wide, the booking time picker arrows no longer cover the time.
+
 ## v3.0.568
 
 The booking step row no longer clips names beside the photo on landscape tablets.
