@@ -126,7 +126,8 @@ h2:not(.label) {
     a:has(> .sr-only),
     nav[aria-label="Legal"] a,
     [role="dialog"] button
-  ):not([class*="absolute"], [class*="fixed"]) {
+  ):not([class*="absolute"], [class*="fixed"], .fv-step) {
+    /* .fv-step: the viewer's arrows are placed in v3.css; relative put next half off the left edge on an iPad */
     position: relative;
   }
   :is(
