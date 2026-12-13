@@ -377,6 +377,7 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .f-bar .btn{height:48px;padding:0 24px}
 /* Held off while the times load (time-picker.tsx): there, but not yet a thing to press. */
 .v3 .f-bar .btn:disabled{opacity:.35;cursor:default;pointer-events:none}
+.v3 .f-bar .f-hint{margin:0;flex:1 1 auto}
 .v3 .f-photo{margin:0;padding:28px var(--gr) 40px 0;position:sticky;top:64px;height:calc(100svh - 64px);box-sizing:border-box}
 /* Caption A: the name and summary sit under the photo, not over it. */
 .v3 .f-photo .in{height:100%;display:flex;flex-direction:column;gap:16px}
@@ -469,6 +470,9 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .f-when{display:block}
 .v3 .f-main{padding:18px var(--gr) 0 var(--g);gap:20px;flex:1}
 .v3 .rail li:not(.cur) .nm{display:none}
+/* the step after this one keeps its name, so a phone reads where Continue goes (audit 2026-12-12) */
+.v3 .rail li.cur+li{min-width:max-content;padding-right:10px}
+.v3 .rail li.cur+li .nm{display:inline}
 .v3 .f-bar{position:sticky;bottom:0;margin:auto calc(-1 * var(--gr)) 0 calc(-1 * var(--g));padding:12px var(--gr) 16px var(--g);background:var(--bg);border-top:1px solid var(--line)}
 .v3 .f-bar .btn.fill{flex:1;justify-content:center}
 .v3 .days b{font-size:1.5rem}
@@ -1969,9 +1973,14 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .f-body .stabs-call{display:flex;justify-content:space-between;align-items:center;gap:16px;align-self:stretch;min-height:44px;padding:0;white-space:nowrap;font-size:11px;letter-spacing:.14em;border-top:1px solid var(--line);text-decoration:none}
 .v3 .f-body .stabs-call:last-child{border-bottom:1px solid var(--line)}
 .v3 .f-body .stabs-call .a{color:var(--ink)}
+/* 320 wide and under the row no longer fits on one line: the question wraps, the answer stays whole (audit 2026-12-12, WCAG 1.4.10) */
+.v3 .f-body .stabs-call{white-space:normal;text-align:left}
+.v3 .f-body .stabs-call .a{flex:none;white-space:nowrap}
 /* The stepper: a done step carries a drawn check; the step back is a 44 tall hit area. */
-.v3 .rail .ic{margin-left:8px;vertical-align:-4px}
-.v3 .rail li:has(>a){overflow:visible}
+/* the tick sits on the step number's line, one space after it (Julian 2026-12-13: it read low and off to the side) */
+.v3 .rail .ic{width:1.1em;height:1.1em;margin-left:0;vertical-align:.1em}
+/* a done step with its tick never gets narrower than "01" and the tick, or the tick lands on the next step (390 wide, audit 2026-12-12) */
+.v3 .rail li:has(>a){overflow:visible;min-width:max-content;padding-right:10px}
 .v3 .rail a{position:relative}
 .v3 .rail a::after{content:"";position:absolute;inset:-4px 0 -10px}
 /* 44 tap areas (the 44 Tap Rule): the day's times and the options. */

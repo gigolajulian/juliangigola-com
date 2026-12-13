@@ -90,8 +90,8 @@ export function FlowShell({
               <li className="done">
                 {/* full prefetch: /book renders on request (it reads ?session=), so the default prefetch carries no page and the step back waited ~1.4s */}
                 <Link href={lead.href} prefetch data-back data-step aria-label={`Step 1, ${lead.name}`}>
-                  {pad(1)} <span className="nm">{lead.name}</span>
-                  <Icon name="check" />
+                  {/* one space each side of the name: with the name hidden on phones the two collapse into one */}
+                  {pad(1)} <span className="nm">{lead.name}</span> <Icon name="check" />
                 </Link>
               </li>
             ) : null}
@@ -100,7 +100,7 @@ export function FlowShell({
               return (
                 <li key={n} className={i + 1 === at ? "cur" : done ? "done" : undefined} aria-current={i + 1 === at ? "step" : undefined}>
                   {pad(i + (lead ? 2 : 1))} <span className="nm">{n}</span>
-                  {done ? <Icon name="check" /> : null}
+                  {done ? <> <Icon name="check" /></> : null}
                 </li>
               );
             })}

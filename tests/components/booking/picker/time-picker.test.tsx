@@ -37,7 +37,7 @@ describe("TimePicker", () => {
        100: the picker stayed held and CI timed out. Frames on one clock. */
     vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 16));
     vi.stubGlobal("cancelAnimationFrame", (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
-    const { container } = render(<TimePicker path="julian/portraits-c" title="Pick a time" fallback={<p>Email me</p>} />);
+    const { container } = render(<TimePicker path="julian/portraits-c" title="Pick a time" fallback={<p>Email me</p>} startView="month" />);
     await vi.waitFor(() => expect(container.querySelector(".ed-mhead")).toBeTruthy(), { timeout: 3000 });
     expect([...container.querySelectorAll(".ed-mhead span")].map((x) => x.textContent)).toEqual([
       "MON",

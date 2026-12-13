@@ -629,9 +629,13 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       </div>
     ),
     bar: (
-      <button type="button" className="btn fill" disabled={chosen !== "time"} onClick={() => setStep("form")}>
-        Continue
-      </button>
+      <>
+        {/* the default day and clock show as picked, so say why Continue is still off (audit 2026-12-12) */}
+        {chosen === "time" ? null : <p className="lbl mute f-hint">Pick a time to continue</p>}
+        <button type="button" className="btn fill" disabled={chosen !== "time"} onClick={() => setStep("form")}>
+          Continue
+        </button>
+      </>
     ),
   });
 }
