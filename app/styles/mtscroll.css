@@ -392,7 +392,7 @@
   [data-mtscroll] .mt-cr-acts .btn.fill{flex-basis:100%}
   [data-mtscroll] .mt-cr-acts .mt-mopause{flex-basis:100%;margin-left:0}
   [data-mtscroll] .mt-cm-head{margin-bottom:24px}
-  [data-mtscroll] .mt-cm-head h2{font-size:46px}
+  [data-mtscroll] .mt-cm-head h2{font-size:min(46px,14.5vw)} /* at 300 the word ran 13px past its column (re-audit 2026-12-13) */
   [data-mtscroll] .mt-cm-grid{grid-template-columns:1fr 1fr;gap:28px 10px}
   [data-mtscroll] .mt-cm-grid figcaption{margin-top:10px}
   /* Statement: a shorter frame (4:5 on a phone, full width always: a height, not an aspect ratio, so a tablet gets no band, QA #2013) on my head, shoulders and the laptop, me a little left; the sentence starts over
@@ -580,6 +580,9 @@ html:not([data-mt-intro]) .mt-hero .mt-col.side{visibility:var(--vis,visible)}
 [data-mtscroll] .mt-bin .rail li{padding-top:9px;border-top:2px solid var(--hair);font-size:11px;color:var(--mute)}
 [data-mtscroll] .mt-bin .rail li .nm{display:inline}
 [data-mtscroll] .mt-bin .rail li:is(.cur,.done){border-top:2px solid var(--accent);color:var(--ink)}
+/* the grid sizes each step itself: no extra room on the current one (v3.css narrow rail), and under 300 wide only this step and the next are named, as on /book (QA #2158) */
+[data-mtscroll] .mt-bin .rail li.cur{min-width:0;padding-right:0}
+@container rail (max-width:299.98px){[data-mtscroll] .mt-bin .rail li:not(.cur,.cur+li) .nm{display:none}}
 [data-mtscroll] .mt-bin .f-head{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-top:16px}
 [data-mtscroll] .mt-bin .f-head :is(h1,h2){font:500 11px/1.2 var(--mono)!important;letter-spacing:.14em;text-transform:uppercase;margin:0}
 [data-mtscroll] .mt-bin .f-head p{font-size:12px;line-height:1.4}
