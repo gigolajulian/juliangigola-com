@@ -485,6 +485,12 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .f-body{max-width:none}
 html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 @media (max-width:800px){.v3 .rail li.cur{flex:2.4}}
+/* Landscape tablets and small laptops: the rail sits in the narrow column beside the photo (370 to 640 wide), too narrow for
+   five names, and "04 DEPOSIT" clipped into "05 BOOKED" (QA, 810 to 1314 wide). Name the current step and the next, as on phones. */
+@media (min-width:700.02px) and (max-width:1366px) and (orientation:landscape){
+.v3 .rail li:not(.cur) .nm{display:none}
+.v3 .rail li.cur+li{min-width:max-content;padding-right:10px}
+.v3 .rail li.cur+li .nm{display:inline}}
 .v3 .stabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 @media (max-width:700px){.v3 .stabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Wide screens: the
