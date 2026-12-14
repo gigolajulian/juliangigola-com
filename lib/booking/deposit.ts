@@ -79,7 +79,7 @@ export const refKey = (intent: string, part: string) => `dref:${intent}:${part}`
 export const isIntentId = (s: string) => /^pi_[A-Za-z0-9]{8,64}$/.test(s);
 
 /** The PaymentIntent's form, with the booking and its slot hold (`holdOwn`) in its metadata. */
-export function intentForm(b: Booking, hold?: string): { [k: string]: string } {
+export function intentForm(b: Booking, hold?: string, take?: string): { [k: string]: string } {
   const form: { [k: string]: string } = {
     amount: String(amountOf(b.slug)),
     currency: CURRENCY,
@@ -96,6 +96,7 @@ export function intentForm(b: Booking, hold?: string): { [k: string]: string } {
   // on the account (invoices, payment links) alone.
   form["metadata[kind]"] = DEPOSIT_KIND;
   if (hold) form["metadata[hold]"] = hold;
+  if (take) form["metadata[take]"] = take;
   return form;
 }
 
