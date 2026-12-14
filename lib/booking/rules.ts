@@ -97,17 +97,26 @@ export const BOOKING_FEE = 10;
 export const MOVE_HOURS = 24;
 /** The heads-up mail goes out this many hours ahead, while the early refund is still open. */
 export const HEADS_UP_HOURS = 72;
-/* The share of the deposit a cancel returns now: 0.9 (1 before the fee), 0.7 or 0. Julian
+/* The share of the deposit a cancel returns now: 0.9 (1 before the fee), 0.7 or 0; a mini 1 or 0. Julian
    (2026-11-03, "refund by first time"): judged against the time first booked,
    so moving a session out and then cancelling does not earn a better refund.
    A session moved earlier is judged by its new, earlier time. Only for a paid booking: one with no deposit
    refunds nothing, and its callers say so themselves. */
-export const refundShare = (r: { start: string; firstStart?: string; fee?: number }, now = Date.now()): number => {
+export const refundShare = (r: { start: string; firstStart?: string; fee?: number; full?: boolean }, now = Date.now()): number => {
   const hours = (Math.min(Date.parse(r.start), Date.parse(r.firstStart ?? r.start)) - now) / 36e5;
+  if (r.full) return hours >= MINI_REFUND_HOURS ? 1 : 0;
   return hours >= REFUND_HOURS ? (r.fee ? EARLY_SHARE : 1) : hours >= PART_HOURS ? PART_SHARE : 0;
 };
 /** A client may move a booking this many times; after that it stays or is cancelled. */
 export const MAX_MOVES = 2;
+/** A mini (`full`, paid in full): the whole payment back 7 days or more before it, no booking fee, nothing after.
+    It moves once at most, still not inside the last 24 hours (`MOVE_HOURS`). Julian, 2026-12-14. */
+export const MINI_REFUND_HOURS = 168;
+export const MINI_MOVES = 1;
+/** The mini's policy in one line, for the pay step and the manage page. */
+export const MINI_POLICY = "Refundable up to 7 days before. After that, move your time once or send someone in your place.";
+/** How a mini sends someone else: no name change on the site, a reply to the confirmation. */
+export const MINI_SEND = "To send someone in your place, reply to your confirmation email with their name.";
 /** The cents a cancel returns of a deposit of `usd` dollars. */
 // shortcut: the mails and screens print the dollars raw, whole only while every deposit divides by 10; format cents if one stops.
 export const refundCents = (usd: number, share: number) => Math.round(usd * 100 * share);

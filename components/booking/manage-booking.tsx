@@ -3,7 +3,18 @@
 import * as React from "react";
 import Link from "next/link";
 import { TimePicker } from "@/components/booking/picker/time-picker";
-import { EARLY_SHARE, MAX_MOVES, MOVE_HOURS, PART_HOURS, REFUND_HOURS, refundCents, refundShare } from "@/lib/booking/rules";
+import {
+  EARLY_SHARE,
+  MAX_MOVES,
+  MINI_MOVES,
+  MINI_POLICY,
+  MINI_SEND,
+  MOVE_HOURS,
+  PART_HOURS,
+  REFUND_HOURS,
+  refundCents,
+  refundShare,
+} from "@/lib/booking/rules";
 import { TZ } from "@/lib/time-zone";
 import { LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import type { clientView } from "@/lib/booking/engine";
@@ -13,7 +24,7 @@ import { postJson } from "@/lib/http";
  * Opened from the links in the "You’re in." mail (`app/booking/[id]`).
  * Reschedule reuses the picker; picking a time moves the booking. Cancel
  * says first whether the deposit comes back (48 hours or more before the
- * start), then asks to confirm.
+ * start; a mini, 7 days), then asks to confirm.
  * ─────────────────────────────────────────────────────────────── */
 
 /** What the server sends of a booking (`clientView`); a type only, so no server code reaches the bundle. */
@@ -32,9 +43,10 @@ const stampIn = (iso: string, timeZone?: string) =>
 
 export function ManageBooking({ booking, token, open }: { booking: Managed; token: string; open?: string }) {
   const [b, setB] = React.useState(booking);
-  // A booking moves twice at most, and not inside the last day: an old Reschedule link opens the plain page then.
+  // A booking moves twice at most (a mini once), and not inside the last day: an old Reschedule link opens the plain page then.
   const [now] = React.useState(() => Date.now());
-  const canMove = (booking.moves ?? 0) < MAX_MOVES && Date.parse(booking.start) - now >= MOVE_HOURS * 36e5;
+  const most = booking.full ? MINI_MOVES : MAX_MOVES;
+  const canMove = (booking.moves ?? 0) < most && Date.parse(booking.start) - now >= MOVE_HOURS * 36e5;
   const [mode, setMode] = React.useState<"" | "reschedule" | "cancel">((open === "reschedule" && canMove) || open === "cancel" ? open : "");
   const [state, setState] = React.useState<"" | "busy" | "moved" | "cancelled">(b.cancelled ? "cancelled" : "");
   const [error, setError] = React.useState("");
@@ -45,9 +57,9 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
   // A mini was paid in full: "payment", not "deposit".
   const pay = b.full ? "payment" : "deposit";
   const past = Date.parse(b.start) <= now;
-  const share = b.paid ? refundShare({ start: b.start, firstStart: b.firstStart, fee: b.fee }, now) : 0;
+  const share = b.paid ? refundShare({ start: b.start, firstStart: b.firstStart, fee: b.fee, full: b.full }, now) : 0;
   const top = b.fee ? "90% back" : "a full refund";
-  const movable = (b.moves ?? 0) < MAX_MOVES && Date.parse(b.start) - now >= MOVE_HOURS * 36e5;
+  const movable = (b.moves ?? 0) < most && Date.parse(b.start) - now >= MOVE_HOURS * 36e5;
   const part = refundCents(usd, share) / 100;
   const first = b.firstStart && b.firstStart !== b.start ? "the time you first booked" : "your session";
 
@@ -109,13 +121,17 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
           <p>
             {!b.paid
               ? "Cancel this call?"
-              : share === 1
-                ? `It’s ${REFUND_HOURS} hours or more before your session, so your $${usd} ${pay} is refunded to your card.`
-                : share === EARLY_SHARE
-                  ? `It’s ${REFUND_HOURS} hours or more before your session, so $${part} of your $${usd} ${pay} is refunded to your card. $${usd - part} is kept as the booking fee.`
-                  : share
-                    ? `It’s under ${REFUND_HOURS} hours before ${first}, so $${part} of your $${usd} ${pay} is refunded to your card and $${usd - part} is kept.${movable ? ` Moving to another date carries the whole ${pay} over.` : ""}`
-                    : `It’s under ${PART_HOURS} hours before ${first}, so the $${usd} ${pay} is not refunded.`}
+              : b.full
+                ? share
+                  ? `It’s 7 days or more before your session, so your $${usd} payment is refunded to your card.`
+                  : `It’s under 7 days before ${first}, so the $${usd} payment is not refunded.${movable ? " You can move your time once instead." : ""} ${MINI_SEND}`
+                : share === 1
+                  ? `It’s ${REFUND_HOURS} hours or more before your session, so your $${usd} ${pay} is refunded to your card.`
+                  : share === EARLY_SHARE
+                    ? `It’s ${REFUND_HOURS} hours or more before your session, so $${part} of your $${usd} ${pay} is refunded to your card. $${usd - part} is kept as the booking fee.`
+                    : share
+                      ? `It’s under ${REFUND_HOURS} hours before ${first}, so $${part} of your $${usd} ${pay} is refunded to your card and $${usd - part} is kept.${movable ? ` Moving to another date carries the whole ${pay} over.` : ""}`
+                      : `It’s under ${PART_HOURS} hours before ${first}, so the $${usd} ${pay} is not refunded.`}
           </p>
           <div className="flex gap-3">
             <button type="button" className="btn fill" disabled={state === "busy"} onClick={() => act({ action: "cancel" })}>
@@ -136,11 +152,13 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
           />
           {b.paid ? (
             <p className="mute">
-              {share >= EARLY_SHARE
-                ? `Your $${usd} ${pay} moves with it. A cancellation is judged by the time you first booked, ${stampIn(b.firstStart ?? b.start, TZ)}: ${top} ${REFUND_HOURS} hours or more before it, 70% back ${PART_HOURS} hours or more before, nothing after.`
-                : share
-                  ? `Your $${usd} ${pay} moves with it. A cancellation now refunds 70% of it: the time you first booked, ${stampIn(b.firstStart ?? b.start, TZ)}, is under ${REFUND_HOURS} hours away.`
-                  : `Your $${usd} ${pay} moves with it. It is no longer refundable: the time you first booked, ${stampIn(b.firstStart ?? b.start, TZ)}, is under ${PART_HOURS} hours away.`}
+              {b.full
+                ? `Your $${usd} payment moves with it. A mini moves once, so the time you pick stays.${share ? "" : " It is no longer refundable."}`
+                : share >= EARLY_SHARE
+                  ? `Your $${usd} ${pay} moves with it. A cancellation is judged by the time you first booked, ${stampIn(b.firstStart ?? b.start, TZ)}: ${top} ${REFUND_HOURS} hours or more before it, 70% back ${PART_HOURS} hours or more before, nothing after.`
+                  : share
+                    ? `Your $${usd} ${pay} moves with it. A cancellation now refunds 70% of it: the time you first booked, ${stampIn(b.firstStart ?? b.start, TZ)}, is under ${REFUND_HOURS} hours away.`
+                    : `Your $${usd} ${pay} moves with it. It is no longer refundable: the time you first booked, ${stampIn(b.firstStart ?? b.start, TZ)}, is under ${PART_HOURS} hours away.`}
             </p>
           ) : null}
           <button type="button" className="btn self-start" onClick={() => setMode("")}>
@@ -160,13 +178,19 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
             </button>
           </div>
           <p className="mute">
-            {(b.moves ?? 0) >= MAX_MOVES
-              ? "This booking has been moved twice, so it can no longer be moved."
-              : !movable
-                ? `Your session is less than ${MOVE_HOURS} hours away, so it can no longer be moved.`
-                : (b.moves ?? 0) === 1
-                  ? `You can move this booking one more time, until ${MOVE_HOURS} hours before it.`
-                  : `A booking can be moved twice, until ${MOVE_HOURS} hours before it.`}
+            {b.full
+              ? (b.moves ?? 0) >= MINI_MOVES
+                ? `This mini session has been moved once, so it can no longer be moved. ${MINI_SEND}`
+                : !movable
+                  ? `Your session is less than ${MOVE_HOURS} hours away, so it can no longer be moved. ${MINI_SEND}`
+                  : `${MINI_POLICY} ${MINI_SEND}`
+              : (b.moves ?? 0) >= MAX_MOVES
+                ? "This booking has been moved twice, so it can no longer be moved."
+                : !movable
+                  ? `Your session is less than ${MOVE_HOURS} hours away, so it can no longer be moved.`
+                  : (b.moves ?? 0) === 1
+                    ? `You can move this booking one more time, until ${MOVE_HOURS} hours before it.`
+                    : `A booking can be moved twice, until ${MOVE_HOURS} hours before it.`}
           </p>
         </div>
       )}

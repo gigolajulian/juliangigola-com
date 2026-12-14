@@ -155,39 +155,6 @@ describe("cancel", () => {
     expect(calls.filter((c) => c.url.endsWith("/refunds"))).toHaveLength(1);
   });
 
-  it("a mini: the cancel mail and the page's record say payment, never deposit", async () => {
-    const start = wednesday(7);
-    const mini = {
-      slug: "cancel-minis",
-      title: "Valentine's minis",
-      day: start.slice(0, 10),
-      first: 600,
-      last: 680,
-      length: 20,
-      price: 150,
-      look: "x",
-      place: "Studio in San Jose.",
-    };
-    MINIS.push(mini);
-    registerMini(mini);
-    try {
-      const meta = { kind: "deposit", slug: mini.slug, start, timeZone: "America/Los_Angeles", name: "QA Mini", email: "mini@example.com" };
-      expect(await bookDeposit(ctx.env as never, "pi_TEST9999999990", meta, 15000)).toBe("booked");
-      const link = String(client.sent.at(-1)!.text).match(/\/booking\/(\w+)\?t=([\w.-]+)&do=cancel/)!;
-      expect(String(client.sent.at(-1)!.text)).not.toMatch(/deposit|balance/i);
-      const res = await post(link[1], { t: link[2], action: "cancel" });
-      expect(await res.json()).toMatchObject({ refunded: true, back: 135, record: { cancelled: true, full: true } });
-      expect(calls.find((c) => c.url.endsWith("/refunds"))!.form).toContain("amount=13500");
-      const text = String(client.sent.at(-1)!.text);
-      expect(text).toContain("$135 of your $150 payment is refunded to your card. $15 is kept as the booking fee.");
-      expect(text).toContain("Your mini session on");
-      expect(text).not.toMatch(/deposit/i);
-    } finally {
-      MINIS.length = 0;
-      delete EVENTS[mini.slug];
-    }
-  });
-
   it("under 48 hours but 24 or more: cancelled, 70% refunded, 30% kept, both told the figure", async () => {
     const start = wednesday(7);
     const { id, t } = await paid(start);
@@ -313,6 +280,97 @@ describe("cancel", () => {
     await Promise.all(background.splice(0));
     const t = String(client.sent[0].text).match(/t=([\w.-]+)&do=cancel/)![1];
     expect(await (await post(id, { t, action: "cancel" })).json()).toMatchObject({ refunded: null, record: { paid: false } });
+  });
+});
+
+/* A mini (`lib/booking/minis.ts`), paid in full: the whole payment back 7 days (168 hours) or more before, nothing after,
+   and one move to another of its own times. */
+describe("a mini", () => {
+  const start = wednesday(8);
+  const mini = {
+    slug: "cancel-minis",
+    title: "Valentine's minis",
+    day: start.slice(0, 10),
+    first: 600,
+    last: 680,
+    length: 20,
+    price: 150,
+    look: "x",
+    place: "Studio in San Jose.",
+  };
+  beforeEach(() => {
+    MINIS.push(mini);
+    registerMini(mini);
+    return () => {
+      MINIS.length = 0;
+      delete EVENTS[mini.slug];
+      vi.setSystemTime(PIN);
+    };
+  });
+  /** Booked and paid in full; its id and token from the client's mail. */
+  async function bookMini() {
+    const meta = { kind: "deposit", slug: mini.slug, start, timeZone: "America/Los_Angeles", name: "QA Mini", email: "mini@example.com" };
+    expect(await bookDeposit(ctx.env as never, "pi_TEST9999999990", meta, 15000)).toBe("booked");
+    const text = String(client.sent.at(-1)!.text);
+    expect(text).toContain("Refundable up to 7 days before. After that, move your time once or send someone in your place.");
+    expect(text).not.toMatch(/deposit|balance|48 hours|90%|70%|booking fee/i);
+    const link = text.match(/\/booking\/(\w+)\?t=([\w.-]+)&do=cancel/)!;
+    return { id: link[1], t: link[2] };
+  }
+  const cancelAt = async (hours: number) => {
+    const { id, t } = await bookMini();
+    vi.setSystemTime(Date.parse(start) - hours * 36e5);
+    return post(id, { t, action: "cancel" });
+  };
+
+  it("8 days out: the whole payment back, no fee kept, the mail says payment", async () => {
+    const res = await cancelAt(8 * 24);
+    expect(await res.json()).toMatchObject({ refunded: true, back: 150, record: { cancelled: true, full: true } });
+    const refund = calls.find((c) => c.url.endsWith("/refunds"))!;
+    expect(refund.form).not.toContain("amount=");
+    const text = String(client.sent.at(-1)!.text);
+    expect(text).toContain("Your mini session on");
+    expect(text).toContain("Your $150 payment is refunded to your card.");
+    expect(text).not.toMatch(/deposit|booking fee/i);
+  });
+
+  it("at exactly 7 days: still the whole payment", async () => {
+    expect(await (await cancelAt(168)).json()).toMatchObject({ refunded: true, back: 150 });
+  });
+
+  it("one hour under 7 days: nothing back, both told", async () => {
+    expect(await (await cancelAt(167)).json()).toMatchObject({ refunded: null, back: 0, record: { cancelled: true } });
+    expect(calls.some((c) => c.url.endsWith("/refunds"))).toBe(false);
+    expect(String(client.sent.at(-1)!.text)).toContain(
+      "It was under 7 days before the session as first booked, so the $150 payment is not refunded.",
+    );
+    expect(String(mail.sent.at(-1)!.text)).toContain("Under 7 days: the payment is kept.");
+  });
+
+  it("6 days out: nothing back", async () => {
+    expect(await (await cancelAt(6 * 24)).json()).toMatchObject({ refunded: null, back: 0 });
+    expect(calls.some((c) => c.url.endsWith("/refunds"))).toBe(false);
+  });
+
+  it("6 days out: moves once to another of its times, and a second move is refused", async () => {
+    const { id, t } = await bookMini();
+    vi.setSystemTime(Date.parse(start) - 6 * 864e5);
+    const first = await post(id, { t, action: "reschedule", start: plus(start, 1 / 3) });
+    expect(first.status).toBe(200);
+    expect((await first.json()).record).toMatchObject({ start: plus(start, 1 / 3), moves: 1, full: true });
+    expect(String(mail.sent.at(-1)!.text)).toContain("That was its one move. The payment is no longer refundable");
+    const text = String(client.sent.at(-1)!.text);
+    expect(text).toContain("The payment moved with the new time. A mini moves once, so this time stays. It is no longer refundable.");
+    expect(text).toContain("To send someone in your place, reply to this email with their name.");
+    expect(text).not.toMatch(/deposit|48 hours|90%|70%/i);
+    const second = await post(id, { t, action: "reschedule", start: plus(start, 2 / 3) });
+    expect(second.status).toBe(403);
+    expect((await second.json()).error).toBe(
+      "A mini session moves once, and this one has. To send someone in your place, reply to your confirmation email with their name.",
+    );
+    // Still its first move's time, and it can still be cancelled.
+    expect((await post(id, { t, action: "cancel" })).status).toBe(200);
+    expect(calls.some((c) => c.url.endsWith("/refunds"))).toBe(false);
   });
 });
 

@@ -454,7 +454,9 @@ const cancelled = (r: BookingRecord, was: BookingRecord) => [r.session, whenPT(w
 /** The client's cancel. A whole refund is sent as before, with no amount; a part one names its cents and shares
     the ref Stripe's webhook logs it under (`refund-<intent>-<cents so far>`), so the log never counts it twice. */
 function clientCancel(r: BookingRecord, was: BookingRecord): CancelTerms {
-  const share = r.intent ? refundShare(was) : 0;
+  // A mini (paid in full) runs on its own rule: all of it 7 days or more ahead, none after.
+  const full = !!miniOf(r.slug);
+  const share = r.intent ? refundShare({ ...was, full }) : 0;
   const paid = depositPaid(r) ?? 0;
   const cents = refundCents(paid, share);
   const back = cents / 100;
@@ -463,8 +465,9 @@ function clientCancel(r: BookingRecord, was: BookingRecord): CancelTerms {
   return {
     refund: share ? { form: { payment_intent: r.intent ?? "", ...(share === 1 ? {} : { amount: String(cents) }) }, ref } : undefined,
     note: [r.session, whenPT(was.start)].join(", "),
-    refundNote:
-      share === 1
+    refundNote: full
+      ? "Payment, cancelled 7 days or more ahead"
+      : share === 1
         ? "Deposit, cancelled 48 hours or more ahead"
         : `${pct}% of the deposit, cancelled ${share === EARLY_SHARE ? "48 hours or more" : "24 to 48 hours"} ahead`,
     oneStamp: false,
@@ -479,7 +482,9 @@ function clientCancel(r: BookingRecord, was: BookingRecord): CancelTerms {
             : `Refunded $${back} of the $${paid} deposit (${pct}%). $${paid - back} kept.`
           : refunded === false
             ? `The refund FAILED: refund $${back} by hand in Stripe.`
-            : "Under 24 hours: the deposit is kept.",
+            : full
+              ? "Under 7 days: the payment is kept."
+              : "Under 24 hours: the deposit is kept.",
     mail: (refunded) =>
       !r.intent
         ? "none"
