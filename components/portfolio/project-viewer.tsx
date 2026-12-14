@@ -18,12 +18,17 @@ const FIGS = ".pj-big, .pj-lead .pj-r, .pj-flow .pj-r"; // document order = the 
    read at the click and matched to `dsFrames` (components/portfolio/ds-project.tsx). */
 const DS_FIGS = ".pj-big, .ds-fr";
 
-export function ProjectViewer({ frames, dsFrames }: { frames: FrameItem[]; dsFrames?: FrameItem[] }) {
+export function ProjectViewer({ frames, dsFrames, ask }: { frames: FrameItem[]; dsFrames?: FrameItem[]; ask?: { href: string; label: string } }) {
   const [list, setList] = React.useState(frames);
   const [at, setAt] = React.useState<number | null>(null);
   // work.tsx is loaded on the first open, so the project page does not carry the gallery
   const [View, setView] = React.useState<typeof FrameView | null>(null);
+  const opener = React.useRef<HTMLElement | null>(null);
   const close = React.useCallback(() => setAt(null), []);
+  // Esc, Close and a swipe all end here: after the dialog has closed (it hands focus to <body>), the frame that was opened takes it back
+  React.useEffect(() => {
+    if (at === null) opener.current?.focus({ preventScroll: true });
+  }, [at]);
 
   React.useEffect(() => {
     const st = document.querySelector<HTMLElement>("#p-project .pj-next");
@@ -91,6 +96,7 @@ export function ProjectViewer({ frames, dsFrames }: { frames: FrameItem[]; dsFra
         if (e.key !== "Enter" && e.key !== " ") return;
         e.preventDefault();
       }
+      opener.current = t.closest<HTMLElement>(DS_FIGS + ", .pj-r");
       void import("@/components/portfolio/work").then((m) => {
         setView(() => m.FrameView);
         setList(ds ?? frames);
@@ -106,5 +112,5 @@ export function ProjectViewer({ frames, dsFrames }: { frames: FrameItem[]; dsFra
     };
   }, [n, frames, dsFrames]);
 
-  return View ? <View list={list} at={at} onGo={setAt} onClose={close} /> : null;
+  return View ? <View list={list} at={at} onGo={setAt} onClose={close} ask={ask} /> : null;
 }
