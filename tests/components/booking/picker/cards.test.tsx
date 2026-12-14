@@ -222,4 +222,57 @@ describe("BookSteps", () => {
     // The phone is optional on V3.
     expect(JSON.parse(String(init?.body))).toMatchObject({ slug: "call", name: "Ana Lee", phone: "", start: "2026-11-19T19:00:00.000Z" });
   });
+
+  it("adds one history entry per step: the browser's Back steps back inside the flow and keeps what was typed", async () => {
+    stubFetch();
+    history.replaceState(null, "");
+    const base = history.length;
+    render(<Card path="julian/call" title="Pick a time" fallback={null} skin={skin} />);
+    fireEvent.click(await screen.findByRole("button", { name: "11:00 AM" }));
+    fireEvent.click(day("Continue"));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your details");
+    expect(history.length).toBe(base + 1);
+    expect(history.state).toMatchObject({ bk: "form" });
+    // the new step's heading has the focus (F15)
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+
+    const name = screen.getByLabelText(/^Name/) as HTMLInputElement;
+    fireEvent.input(name, { target: { value: "Ana Lee" } });
+    act(() => history.back());
+    await screen.findByRole("heading", { name: "Book a call" });
+    expect(day("11:00 AM").getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(day("Continue"));
+    expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe("Ana Lee");
+    // the step's own Back takes the same entry back, so the two Backs never drift apart
+    fireEvent.input(screen.getByLabelText(/^Email/), { target: { value: "ana@example.com" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]);
+    await screen.findByRole("heading", { name: "Book a call" });
+    await waitFor(() => expect(history.state?.bk).toBeUndefined());
+    fireEvent.click(day("Continue"));
+    expect((screen.getByLabelText(/^Email/) as HTMLInputElement).value).toBe("ana@example.com");
+  });
+
+  it("starts on the times on a fresh load, whatever entry the browser kept", async () => {
+    stubFetch();
+    history.replaceState({ bk: "form" }, "");
+    render(<Card path="julian/call" title="Pick a time" fallback={null} skin={skin} />);
+    await screen.findByRole("spinbutton", { name: "Time" });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Book a call");
+    // a Back from there to an entry with no step is the times again, nothing to do
+    history.replaceState(null, "");
+  });
+
+  it("lists an in-person session's times in Pacific, whatever the visitor's zone, and says so on the details", async () => {
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PK", "pk_test_x");
+    stubFetch();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ timeZone: "America/New_York" } as never);
+    render(<Card path="julian/portraits" title="Pick a time" fallback={null} skin={{ ...skin, name: "Portraits", from: 650 }} />);
+    await screen.findByRole("spinbutton", { name: "Time" });
+    expect(calls()[0][0]).toContain(`timeZone=${encodeURIComponent("America/Los_Angeles")}`);
+    fireEvent.click(day("11:00 AM"));
+    fireEvent.click(day("Continue"));
+    expect(screen.getByText(/11:00 AM PST · Portraits/)).toBeTruthy();
+  });
 });
+

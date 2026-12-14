@@ -24,7 +24,7 @@ type Stripe = {
 };
 type Element = {
   mount: (el: HTMLElement) => void;
-  on: (e: string, f: (ev: { availablePaymentMethods?: object }) => void) => void;
+  on: (e: string, f: (ev: { availablePaymentMethods?: object; complete?: boolean }) => void) => void;
   update: (o: object) => void;
   destroy: () => void;
 };
@@ -160,15 +160,28 @@ export function DepositStep({
   const [error, setError] = React.useState("");
   const [tries, setTries] = React.useState(0);
   const [wallets, setWallets] = React.useState(false);
+  /* Which of the card's three fields Stripe says are complete. Pay waits for all three: a tap on an empty card made the
+     intent and held the time for 10 minutes before Stripe checked it (review F3). */
+  const [filled, setFilled] = React.useState({ number: false, expiry: false, cvc: false });
+  const complete = filled.number && filled.expiry && filled.cvc;
   /* Development only, to see the ends without a charge: `?sim=no` (a
      decline), `ok`, `taken`, `refunded`, `failed`, `slow`, `broken`. */
   const sim =
     process.env.NODE_ENV === "production" ? null : typeof location === "undefined" ? null : new URLSearchParams(location.search).get("sim");
   /** One source for every pay button: when it takes a tap, and what it says while busy (null: its own idle words). */
-  const canPay = stage === "ready" || (!!sim && stage === "loading");
+  const canPay = (stage === "ready" && (complete || !!sim)) || (!!sim && stage === "loading");
   // The session's deposit in dollars, for the words and the wallet sheet; the server sets the charge itself.
   const usd = depositFor(body.slug);
-  const payLabel = stage === "paying" ? "Paying" : stage === "confirming" ? "Confirming" : error ? `Try again · $${usd}` : null;
+  const payLabel =
+    stage === "paying"
+      ? "Paying"
+      : stage === "confirming"
+        ? "Confirming"
+        : stage === "ready" && !complete && !sim
+          ? "Enter your card to pay"
+          : error
+            ? `Try again · $${usd}`
+            : null;
 
   /* The intent, made on Pay (409 `taken`: the time has gone). A retry with the same details confirms the one already
      made: a second intent for a payment whose answer was lost would be refused as "taken" and refunded (audit 8853ae1). */
@@ -239,6 +252,13 @@ export function DepositStep({
         const exp = fields.create("cardExpiry", { style });
         const code = fields.create("cardCvc", { style });
         card.on("ready", () => !gone && setStage("ready"));
+        // fresh fields start empty, so Pay waits again after a Try again too
+        setFilled({ number: false, expiry: false, cvc: false });
+        const fill = (k: keyof typeof filled) => (ev: { complete?: boolean }) =>
+          !gone && setFilled((f) => (f[k] === !!ev.complete ? f : { ...f, [k]: !!ev.complete }));
+        card.on("change", fill("number"));
+        exp.on("change", fill("expiry"));
+        code.on("change", fill("cvc"));
         card.mount(number.current);
         exp.mount(expiry.current);
         code.mount(cvc.current);

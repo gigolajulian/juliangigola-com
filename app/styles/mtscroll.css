@@ -598,6 +598,8 @@ html:not([data-mt-intro]) .mt-hero .mt-col.side{visibility:var(--vis,visible)}
 [data-mtscroll] .mt-bin .scrub .num>b{font-size:56px;line-height:.9}
 /* one line per session holds here too: the flow's own blurb and includes list stay on the full page */
 [data-mtscroll] .mt-bin :is(.f-head>p,.f-body .inc){display:none}
+/* the deposit step's summary (what and where) stays: it is the only place the home's flow shows it (review I3) */
+[data-mtscroll] .mt-bin .f-body .inc.pay{display:grid}
 @media (min-width:1024px) and (min-height:600px){
   [data-mtscroll] .mt-book .mt-br{padding:calc(12 * var(--u)) 0 calc(16 * var(--u))!important}
   [data-mtscroll] .mt-book .mt-br b{font-size:calc(72 * var(--u));line-height:calc(74 * var(--u));letter-spacing:-.04em}

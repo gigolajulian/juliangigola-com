@@ -1,6 +1,7 @@
 import * as React from "react";
 import { clockLabel } from "@/lib/booking/clock";
-import { clock, minutesOf } from "@/components/booking/picker/parts";
+import { clock, clockIn, minutesOf } from "@/components/booking/picker/parts";
+import { rove } from "@/components/booking/flow";
 import { PARTS, pacific, partOf, sunHint, skyColors, weatherAt, type Hourly } from "@/lib/booking/sky";
 import { useSkyTimesIn } from "@/components/booking/sky-motion";
 
@@ -14,19 +15,27 @@ export function SkyTimes({
   length,
   ruler: month,
   choose,
+  zone,
+  here = Intl.DateTimeFormat().resolvedOptions().timeZone,
 }: {
   times: string[];
   picked: number;
   length: number;
   ruler: boolean;
   choose: (min: number) => void;
+  /** The zone the times are listed in, named over the first group ("Pacific time" for a shoot in person). */
+  zone?: string;
+  /** The visitor's own zone: a row whose clock there reads otherwise shows it beside the time (review F1). */
+  here?: string;
 }) {
   /* Grouped by the light in San Jose, where the shoot is, as the colors are; a visitor on another clock is told so. */
   const pt = (x: string) => partOf(Math.round(pacific(Date.parse(x)).hour * 60));
   const away = times.some((x) => Math.round(pacific(Date.parse(x)).hour * 60) !== minutesOf(x));
-  const groups = PARTS.map((p, k) => ({ name: away ? `${p.name} in San Jose` : p.name, list: times.filter((x) => pt(x) === k) })).filter(
-    (g) => g.list.length,
-  );
+  const groups = PARTS.map((p, k) => ({ name: away ? `${p.name} in San Jose` : p.name, list: times.filter((x) => pt(x) === k) }))
+    .filter((g) => g.list.length)
+    .map((g, k) => (zone && !k ? { ...g, name: `${g.name} · ${zone}` } : g));
+  // one Tab stop for the times: the picked one, else the first (review F15)
+  const stop = times.some((x) => minutesOf(x) === picked) ? picked : minutesOf(times[0] ?? "");
   // past a dozen times (the 30 minute calls) a ruler's columns get too narrow to read or tap: rows instead
   const ruler = month && times.length <= 12;
   const box = React.useRef<HTMLDivElement>(null);
@@ -36,13 +45,15 @@ export function SkyTimes({
       ms = Date.parse(x),
       t = skyColors(ms);
     const [h, a] = clock(m);
+    const mine = ruler ? null : clockIn(x, here);
     return (
       <button
         key={x}
         type="button"
         data-slot=""
         aria-pressed={m === picked}
-        aria-label={clockLabel(m)}
+        aria-label={mine ? `${clockLabel(m)}, ${mine} your time` : clockLabel(m)}
+        tabIndex={m === stop ? 0 : -1}
         className={m > picked && m < picked + length ? "in" : undefined}
         style={{ "--tc": t.dark, "--tcl": t.light, "--i": i } as React.CSSProperties}
         onClick={() => choose(m)}
@@ -50,13 +61,14 @@ export function SkyTimes({
         <i aria-hidden="true" />
         <b>{ruler ? h.replace(":00", "") : h}</b>
         <small>{a}</small>
+        {mine ? <span className="own">{mine}</span> : null}
         {ruler ? null : <span className="hint">{sunHint(ms)}</span>}
       </button>
     );
   };
   if (ruler) {
     return (
-      <div ref={box} className="sky-ruler lbl" style={{ "--n": times.length } as React.CSSProperties}>
+      <div ref={box} className="sky-ruler lbl" onKeyDown={(e) => rove(e, "[data-slot]")} style={{ "--n": times.length } as React.CSSProperties}>
         {times.map(slot)}
         {groups.map((g) => (
           <span key={g.name} className="rl" style={{ gridColumn: `span ${g.list.length}` }}>
@@ -68,7 +80,7 @@ export function SkyTimes({
   }
   let i = 0;
   return (
-    <div ref={box} className="sky-rows lbl">
+    <div ref={box} className="sky-rows lbl" onKeyDown={(e) => rove(e, "[data-slot]")}>
       {groups.map((g) => (
         <div key={g.name} role="group" aria-label={g.name}>
           <p className="grp mute">{g.name}</p>

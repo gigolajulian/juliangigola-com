@@ -5,7 +5,7 @@ import Link from "next/link";
 import { cn, looksLikeEmail } from "@/lib/utils";
 import { DepositStep } from "@/components/booking/deposit-step";
 import { ReferencePicks } from "@/components/reference-picks";
-import { Calendar } from "@/components/booking/flow";
+import { Calendar, rove } from "@/components/booking/flow";
 import { weekdayDateLabel, localDayKey } from "@/components/booking/picker/dates";
 import { duration } from "@/lib/booking/rules";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
@@ -19,6 +19,7 @@ import {
   STEP_AT,
   WHERE,
   clock,
+  zoneAbbr,
   type PickedTime,
   type Step,
   type StepsSkin,
@@ -28,7 +29,7 @@ import { forgetTimes } from "@/components/booking/picker/use-slots";
 import { SkyTimes, SkyWeather } from "@/components/booking/picker/sky-times";
 import { skyOn } from "@/lib/flags/sky-flag";
 import { partOf, pacific, sunsetLabel, skyColors } from "@/lib/booking/sky";
-import { DAY_MS } from "@/lib/time-zone";
+import { DAY_MS, TZ } from "@/lib/time-zone";
 import { TurnstilePanel } from "@/components/turnstile";
 
 /** The quiet that ends a trackpad flick: events closer than this are still the same push. */
@@ -67,6 +68,12 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
     // Back to the taller Time step keeps You’s scroll too; FlowShell only sees forward steps.
     const rail = v3root.current?.querySelector<HTMLElement>(".rail");
     if (dir < 0 && rail && rail.getBoundingClientRect().top < 64) rail.scrollIntoView({ block: "start" });
+    // The new step's heading takes the focus, so a keyboard or a screen reader starts there, not on <body> (review F15).
+    const h = dir ? v3root.current?.querySelector<HTMLElement>(":is(h1,h2)") : null;
+    if (h) {
+      h.tabIndex = -1;
+      h.focus({ preventScroll: true });
+    }
   }, [step]);
   /* The time picked kept in view in option B's row, and the fade and hint
      only while times run past its edge. */
@@ -123,6 +130,8 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     book,
     ts,
     refill,
+    keep,
+    backTo,
     date,
   } = c;
   const { swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, what, setWhat } = l;
@@ -130,10 +139,12 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
   const end = pick.min + length;
   const usd = depositFor(slug);
   const range = `${clockLabel(pick.min)} to ${clockLabel(end)}`;
+  // the zone the times are in (Pacific for a shoot in person), on every line that states one (review F1)
+  const abbr = zoneAbbr(pick.start, tz);
   const at = step === "done" ? v3steps.length : STEP_AT[step] + 1;
   const rows: [string, React.ReactNode][] = [
     ["Day", weekdayDateLabel(date)],
-    ["Time", range],
+    ["Time", `${range} ${abbr}`],
     ["Length", duration(length)],
   ];
   const shell = (p: Omit<Parameters<Shell>[0], "steps" | "at" | "sum">) => (
@@ -147,7 +158,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       className="btn"
       onClick={() => {
         setBad({});
-        setStep(to);
+        backTo(to);
       }}
     >
       Back
@@ -155,16 +166,25 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
   );
   if (step === "pay" && deposit) {
     const price = skin.from != null ? `$${skin.from}` : "Quoted";
+    // where the shoot is and what it gets, above the bill (review I3); the place as the done step words it
+    const place = !booked.where || /studio/i.test(booked.where) ? "San Jose studio" : booked.where;
     return (
       <DepositStep
         shell={(p) => shell(p)}
         head={
-          <div className="fig">
-            <b>${usd}</b>
-            <span className="lbl mute">
-              Holds {weekdayDateLabel(date)}, {clockLabel(pick.min)}
-            </span>
-          </div>
+          <>
+            <div className="fig">
+              <b>${usd}</b>
+              <span className="lbl mute">
+                Holds {weekdayDateLabel(date)}, {clockLabel(pick.min)} {abbr}
+              </span>
+            </div>
+            <ul className="inc pay">
+              {[place, ...(skin.includes ?? []).filter((x) => !/^(one hour|\d+ minutes)\b/i.test(x)).slice(0, 2)].map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </>
         }
         body={deposit}
         refs={refs}
@@ -178,10 +198,10 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           setStep("done");
         }}
         onTaken={() => {
-          setStep("pick");
+          backTo("pick");
           void load(true);
         }}
-        onBack={() => setStep("form")}
+        onBack={() => backTo("form")}
       />
     );
   }
@@ -295,6 +315,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     return (
       <form
         ref={refill}
+        onInput={(e) => keep(e.currentTarget)}
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -316,7 +337,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
             <>
               {/* The photo's summary hides on phones: the day and time stay in view here (booking critique). */}
               <p className="f-when">
-                {weekdayDateLabel(date)} · {clockLabel(pick.min)} · {skin.name}
+                {weekdayDateLabel(date)} · {clockLabel(pick.min)} {abbr} · {skin.name}
               </p>
               {/* Two labelled groups (DESIGN.additions F1). */}
               <fieldset className="grp">
@@ -476,7 +497,14 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           }
         />
         {sky ? (
-          <SkyTimes times={times} picked={pick.min} length={length} ruler={view === "month"} choose={(m) => choose(pick.date, m, true)} />
+          <SkyTimes
+            times={times}
+            picked={pick.min}
+            length={length}
+            ruler={view === "month"}
+            choose={(m) => choose(pick.date, m, true)}
+            zone={tz === TZ ? "Pacific time" : undefined}
+          />
         ) : null}
         {/* The time big, stepped with
             the arrows, a wheel, a swipe or the arrow keys; the day's open times
@@ -598,6 +626,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
             <div
               ref={stripRef}
               className="idx lbl"
+              onKeyDown={(e) => rove(e, "[data-slot]")}
               onScroll={(e) => {
                 const el = e.currentTarget;
                 setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
@@ -613,6 +642,8 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                     data-slot=""
                     aria-pressed={m === pick.min}
                     aria-label={clockLabel(m)}
+                    // one Tab stop for the row, the arrows inside it (review F15)
+                    tabIndex={m === pick.min ? 0 : -1}
                     onClick={() => choose(pick.date, m, true)}
                   >
                     {h}

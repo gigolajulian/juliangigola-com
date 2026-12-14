@@ -79,3 +79,56 @@ it("the sky week shows the days it is given, each under its own weekday; without
   rerender(<Calendar {...props} />);
   expect(container.querySelectorAll("[data-day]")).toHaveLength(7);
 });
+
+it("times listed in Pacific name the zone, and a visitor elsewhere sees their own clock beside each row", () => {
+  render(<SkyTimes times={day.slice(0, 3)} picked={600} length={60} ruler={false} choose={() => {}} zone="Pacific time" here="America/New_York" />);
+  expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Morning · Pacific time", "Afternoon"]);
+  expect(screen.getByRole("button", { name: "10:00 AM, 1:00 PM EST your time" }).textContent).toContain("1:00 PM EST");
+});
+
+it("a visitor in Pacific sees no second clock", () => {
+  const { container } = render(
+    <SkyTimes times={day} picked={600} length={60} ruler={false} choose={() => {}} zone="Pacific time" here="America/Los_Angeles" />,
+  );
+  expect(container.querySelector(".own")).toBeNull();
+});
+
+it("the times are one Tab stop, the arrows move between them without picking", () => {
+  const choose = vi.fn();
+  const { container } = render(<SkyTimes times={day} picked={840} length={60} ruler={false} choose={choose} />);
+  const slots = [...container.querySelectorAll<HTMLButtonElement>("[data-slot]")];
+  expect(slots.map((b) => b.tabIndex)).toEqual([-1, -1, 0, -1, -1, -1]);
+  slots[2].focus();
+  fireEvent.keyDown(slots[2], { key: "ArrowDown" });
+  expect(document.activeElement).toBe(slots[3]);
+  fireEvent.keyDown(slots[3], { key: "Home" });
+  expect(document.activeElement).toBe(slots[0]);
+  fireEvent.keyDown(slots[0], { key: "ArrowUp" });
+  expect(document.activeElement).toBe(slots[0]);
+  expect(choose).not.toHaveBeenCalled();
+});
+
+it("the days are one Tab stop: the arrows skip closed days, Up and Down move a week in the month", () => {
+  const props = {
+    view: "month" as const,
+    setView: () => {},
+    anchor: new Date(2026, 10, 1),
+    shift: () => {},
+    canBack: false,
+    picked: "2026-11-30",
+    // the 30th is off the month's open days here: the first open day takes the stop
+    tag: (d: Date) => ([10, 11, 17, 24].includes(d.getDate()) ? "1 open" : null),
+    onPick: () => {},
+  };
+  const { container } = render(<Calendar {...props} />);
+  const at = (n: number) => container.querySelector<HTMLButtonElement>(`[data-day="2026-11-${String(n).padStart(2, "0")}"]`)!;
+  expect([...container.querySelectorAll<HTMLButtonElement>("[data-day]")].filter((b) => b.tabIndex === 0)).toEqual([at(10)]);
+  at(10).focus();
+  fireEvent.keyDown(at(10), { key: "ArrowRight" });
+  expect(document.activeElement).toBe(at(11));
+  fireEvent.keyDown(at(11), { key: "ArrowRight" });
+  // 12 to 16 are closed: on to the 17th
+  expect(document.activeElement).toBe(at(17));
+  fireEvent.keyDown(at(17), { key: "ArrowDown" });
+  expect(document.activeElement).toBe(at(24));
+});

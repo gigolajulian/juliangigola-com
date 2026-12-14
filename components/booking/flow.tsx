@@ -20,6 +20,23 @@ export function DotList({ items, className = "" }: { items: string[]; className?
   );
 }
 
+/** Arrow keys inside a group of buttons that is one Tab stop (`tabIndex` 0 on the picked one, -1 on the rest): Left and
+    Right move one, Up and Down `row` (a month's 7), Home and End to the ends, past any that are off. Focus only: Enter or a
+    tap picks, so an arrow never picks a time on its own (review F15). */
+export function rove(e: React.KeyboardEvent<HTMLElement>, sel: string, row = 1) {
+  const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -row, ArrowDown: row }[e.key];
+  const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>(sel)];
+  const i = all.indexOf(e.target as HTMLButtonElement);
+  if (i < 0 || (!by && e.key !== "Home" && e.key !== "End")) return;
+  const on = all.filter((b) => !b.disabled);
+  let to: HTMLButtonElement | undefined;
+  if (e.key === "Home") to = on[0];
+  else if (e.key === "End") to = on.at(-1);
+  else for (let j = i + by!; j >= 0 && j < all.length && !to; j += by!) if (!all[j].disabled) to = all[j];
+  e.preventDefault();
+  to?.focus();
+}
+
 /** The calendar block (master step 1): title, Week / Month, arrows, the days. */
 export function Calendar({
   view,
@@ -54,6 +71,9 @@ export function Calendar({
   const cal = React.useRef<HTMLDivElement>(null);
   const before = useSkyCalendar(!!parts, cal);
   const head = view === "month" ? anchor : (cells[0] as Date);
+  // the one day in the Tab order: the picked day when it is on show and open, else the first open one
+  const open = cells.filter((t): t is Date => !!t && tag(t) !== null).map(localDayKey);
+  const stop = open.includes(picked) ? picked : open[0];
   return (
     <>
       <div className="cal-top lbl">
@@ -110,7 +130,11 @@ export function Calendar({
           </button>
         </span>
       </div>
-      <div ref={cal} className={`cal lbl ${view}`} style={own ? { gridTemplateColumns: `repeat(${own.length},minmax(0,1fr))` } : undefined}>
+      <div
+        ref={cal}
+        className={`cal lbl ${view}`}
+        onKeyDown={(e) => rove(e, "[data-day]", view === "month" ? 7 : 1)}
+        style={own ? { gridTemplateColumns: `repeat(${own.length},minmax(0,1fr))` } : undefined}>
         {(own ? own.map((d) => WEEKDAYS[mondayIndex(d)]) : WEEKDAYS).map((w, k) => (
           <span key={`${w}${k}`} className="wd">
             {w}
@@ -130,6 +154,7 @@ export function Calendar({
               type="button"
               data-day={id}
               aria-pressed={id === picked}
+              tabIndex={id === stop ? 0 : -1}
               disabled={tg === null}
               aria-label={`${weekdayDateLabel(t)}${tg ? `, ${tg}` : ""}`}
               onClick={() => onPick(t)}
