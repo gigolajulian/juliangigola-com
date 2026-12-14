@@ -24,7 +24,11 @@ const mini: Mini = {
   left: 6,
   total: 12,
 };
-const answer = (r: Response | Promise<Response>) => vi.stubGlobal("fetch", vi.fn(async () => r));
+const answer = (r: Response | Promise<Response>) =>
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => r),
+  );
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -68,6 +72,26 @@ describe("MiniCards (review A4)", () => {
     );
   });
 
+  it("shows the Portraits card's photo, as /book's package card has it", async () => {
+    answer(Response.json({ minis: [mini] }));
+    const { container } = render(<MiniCards />);
+    await screen.findByRole("heading", { level: 2 });
+    const img = container.querySelector(".mn-ph img") as HTMLImageElement;
+    expect(decodeURIComponent(img.getAttribute("src")!)).toContain("/work/channel-orange/05.jpg");
+    expect(img.style.objectPosition).toBe("50% 12%");
+  });
+
+  it("reads Full and cannot be opened when no time is left", async () => {
+    answer(Response.json({ minis: [{ ...mini, left: 0 }] }));
+    render(<MiniCards />);
+    const card = (await screen.findByRole("heading", { level: 2 })).closest("article")!;
+    expect(card.querySelector(".mn-when")!.textContent).toBe("Sun, Feb 14");
+    expect(card.textContent).not.toMatch(/of 12|times left/);
+    expect((screen.getByRole("button", { name: "Valentine's minis is full" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Valentine's minis is full" }).textContent).toBe("Full");
+    expect(card.querySelector("a")).toBeNull();
+  });
+
   it("reads the day as a calendar date, never shifted a day by the zone", () => {
     expect(miniDay("2027-02-14")).toBe("Sun, Feb 14");
   });
@@ -82,6 +106,13 @@ describe("MiniBook", () => {
     expect(JSON.parse(t.dataset.full!)).toEqual({ price: 150, place: "Studio in San Jose." });
     expect(t.dataset.name).toBe("Valentine's minis");
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("goes back to /book when the mini is full", async () => {
+    answer(Response.json({ minis: [{ ...mini, left: 0 }] }));
+    render(<MiniBook slug="valentines-minis-2027" />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/book"));
+    expect(screen.queryByTestId("times")).toBeNull();
   });
 
   it("goes back to /book when the mini is not on sale", async () => {

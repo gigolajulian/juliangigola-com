@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { BookTimes } from "@/components/booking/book-times";
 import { fromIso } from "@/components/booking/picker/parts";
 import { FlowShell, type Shell } from "@/components/enquiry/flow";
+import { PK_PHOTO } from "@/components/booking/pk-photo";
 import { PageFoot } from "@/components/site/foot";
 import { getJson } from "@/lib/http";
 
@@ -34,8 +35,8 @@ export type Mini = {
   total: number;
 };
 
-/** The review mock's photo for the mini card and its stepper (the API carries none). */
-const PHOTO = "/work/vesper/01.jpg";
+/** The Portraits card's photo and crop on /book, for the mini card and its stepper: the API carries no photo yet. */
+const [PHOTO, AT] = PK_PHOTO.portraits!;
 const paidLine = (m: Mini) => `$${m.price}, paid in full`;
 /** "Sat, Feb 14": the day read as a date on the visitor's own calendar, never shifted by a zone. */
 export const miniDay = (day: string) => fromIso(day).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
@@ -65,12 +66,18 @@ export function MiniCards() {
       {minis.map((m) => (
         <article className="mn-c" key={m.slug}>
           <div className="mn-ph">
-            <Image src={PHOTO} alt="" fill sizes="45vw" />
+            <Image src={PHOTO} alt="" fill sizes="45vw" style={{ objectPosition: AT }} />
           </div>
           <div className="mn-tx">
             <p className="lbl mn-when">
-              {miniDay(m.day)} · {m.left}
-              <span className="mn-of"> of {m.total}</span> times left
+              {miniDay(m.day)}
+              {m.left > 0 ? (
+                <>
+                  {" "}
+                  · {m.left}
+                  <span className="mn-of"> of {m.total}</span> times left
+                </>
+              ) : null}
             </p>
             <h2>{m.title}</h2>
             <p className="mn-look">
@@ -78,9 +85,15 @@ export function MiniCards() {
             </p>
             <div className="mn-go">
               <span className="lbl">{paidLine(m)}</span>
-              <Link className="btn fill" href={`/book?mini=${encodeURIComponent(m.slug)}`} aria-label={`Pick a time for ${m.title}`}>
-                Pick a time
-              </Link>
+              {m.left > 0 ? (
+                <Link className="btn fill" href={`/book?mini=${encodeURIComponent(m.slug)}`} aria-label={`Pick a time for ${m.title}`}>
+                  Pick a time
+                </Link>
+              ) : (
+                <button type="button" className="btn" disabled aria-label={`${m.title} is full`}>
+                  Full
+                </button>
+              )}
             </div>
           </div>
         </article>
@@ -91,11 +104,11 @@ export function MiniCards() {
 
 const LEAD = { name: "Session", href: "/book" };
 
-/** /book?mini=<slug>: the mini's stepper, once /api/minis names it; back to /book when it does not. */
+/** /book?mini=<slug>: the mini's stepper, once /api/minis names it with a time left; back to /book when it does not. */
 export function MiniBook({ slug }: { slug: string }) {
   const minis = useMinis();
   const router = useRouter();
-  const m = minis?.find((x) => x.slug === slug);
+  const m = minis?.find((x) => x.slug === slug && x.left > 0);
   React.useEffect(() => {
     if (minis && !m) router.replace("/book");
   }, [minis, m, router]);
@@ -106,7 +119,7 @@ export function MiniBook({ slug }: { slug: string }) {
           h1
           lead={LEAD}
           sum={[["Session", paidLine(m)], ...p.sum]}
-          photo={{ d: PHOTO, l: PHOTO }}
+          photo={{ d: PHOTO, l: PHOTO, at: { d: AT, l: AT } }}
           name={m.title}
           over
           includes={p.at === 1 ? [`${miniDay(m.day)}, ${m.length} minutes`, m.look, paidLine(m)] : undefined}
