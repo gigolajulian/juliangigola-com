@@ -132,7 +132,7 @@ export function PrivacyColumn() {
         </p>
         <p>
           <strong>Local storage</strong> holds your theme choice. While a tab is open, its session storage also keeps the visit note
-          described under <em>What is collected, and when</em>: the page you arrived on, the site that linked you here, any campaign tags
+          described under <em>What is collected, and when</em>: the page you arrived on, the site that linked you here, any campaign tags,
           and the last twelve pages you opened. It is sent only with an inquiry and is gone when you close the tab. On the private editing
           pages that only I use it also holds my own credentials; those pages do nothing for anybody else.
         </p>
@@ -247,7 +247,7 @@ export function PrivacyColumn() {
         </p>
         <p>
           <strong>If you are in the EEA, the UK, or Switzerland</strong>, you have the rights of access, rectification, erasure, restriction,
-          portability and objection under the GDPR and its UK equivalent, the right to withdraw consent at any time, and the right to
+          portability, and objection under the GDPR and its UK equivalent, the right to withdraw consent at any time, and the right to
           complain to your supervisory authority. Where I rely on legitimate interest you may object, and I will stop unless there are
           compelling grounds to carry on.
         </p>

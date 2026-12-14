@@ -315,6 +315,10 @@ html[data-ds] .v3 #p-project :is(.pj-r img, .pj-bts .grid > div) {
   html[data-ds] .v3 .ds-bar[data-end] {
     translate: 0 100%;
   }
+  /* one step up from --mute: over a bright frame behind the blur it measured 4.28:1 */
+  html[data-ds] .v3 .ds-bar .lbl {
+    color: color-mix(in srgb, var(--ink) 82%, var(--bg));
+  }
   html[data-ds] .v3 .ds-bar b {
     color: var(--ink);
     font-weight: 500;

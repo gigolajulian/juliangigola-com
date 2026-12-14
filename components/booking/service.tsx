@@ -58,8 +58,13 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
         <div className="sv-hero">
           <header className="sv-top">
             {page.kicker ? <p className="lbl mute">{page.kicker}</p> : null}
-            <h1 className="pg-t">
-              {cut > 0 ? (
+            <h1 className={page.slug.endsWith("-photographer") ? "pg-t city" : "pg-t"}>
+              {page.slug.endsWith("-photographer") ? (
+                /* the city pages: two lines, "in San Francisco" never split (v3.css .city) */
+                <>
+                  <span>{h1.slice(0, h1.indexOf(" in "))}</span> <span>{h1.slice(h1.indexOf(" in ") + 1).replace(/ /g, "\u00a0")}</span>
+                </>
+              ) : cut > 0 ? (
                 <>
                   <span className="one">{h1.slice(0, cut)}</span>
                   {h1.slice(cut).replace(" in ", " in ")}
