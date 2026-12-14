@@ -260,13 +260,13 @@ export const BOOKING_PAGES: BookingPage[] = [
         link: { href: "/headshots/models", label: "their own page" },
       },
       {
-        heading: "LinkedIn and actors",
-        body: "A profile photo is judged at thumbnail size, and a casting shot has to look like you today. Each has a page that covers it.",
+        heading: "LinkedIn",
+        body: "A profile photo is judged at thumbnail size. LinkedIn headshots covers lighting, crops, and what to wear.",
         link: { href: "/headshots/linkedin", label: "LinkedIn headshots" },
       },
       {
         heading: "Actors",
-        body: "Casting headshots come with an 8x10 crop and more than one background.",
+        body: "A casting shot has to look like you today. Actor headshots come with an 8x10 crop and more than one background.",
         link: { href: "/headshots/actors", label: "Actor headshots" },
       },
     ],
