@@ -8,7 +8,7 @@ const day = ["10:00", "11:00", "14:00", "16:00", "17:00", "19:00"].map((t) => `2
 
 it("groups the times by part of the day, keeps the slot contract, and picks on tap", () => {
   const choose = vi.fn();
-  render(<SkyTimes times={day} picked={960} length={180} ruler={false} choose={choose} />);
+  render(<SkyTimes times={day} picked={960} length={180} ruler={false} here="America/Los_Angeles" choose={choose} />);
   expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Morning", "Afternoon", "Evening"]);
   const four = screen.getByRole("button", { name: "4:00 PM" });
   expect(four.getAttribute("aria-pressed")).toBe("true");
@@ -21,7 +21,7 @@ it("groups the times by part of the day, keeps the slot contract, and picks on t
 });
 
 it("the ruler puts every time on one track with the parts of the day under it", () => {
-  const { container } = render(<SkyTimes times={day} picked={600} length={60} ruler choose={() => {}} />);
+  const { container } = render(<SkyTimes times={day} picked={600} length={60} ruler here="America/Los_Angeles" choose={() => {}} />);
   expect(container.querySelectorAll("[data-slot]")).toHaveLength(6);
   expect([...container.querySelectorAll(".rl")].map((x) => [x.textContent, (x as HTMLElement).style.gridColumn])).toEqual([
     ["Morning", "span 2"],
@@ -49,7 +49,7 @@ it("past a dozen times the ruler turns into rows", () => {
     { length: 20 },
     (_, k) => `2026-11-26T${String(10 + Math.floor(k / 2)).padStart(2, "0")}:${k % 2 ? "30" : "00"}:00-08:00`,
   );
-  const { container } = render(<SkyTimes times={half} picked={600} length={30} ruler choose={() => {}} />);
+  const { container } = render(<SkyTimes times={half} picked={600} length={30} ruler here="America/Los_Angeles" choose={() => {}} />);
   expect(container.querySelector(".sky-ruler")).toBeNull();
   expect(container.querySelector(".sky-rows")).not.toBeNull();
 });
@@ -96,7 +96,7 @@ it("a visitor in Pacific sees no second clock", () => {
 
 it("the times are one Tab stop, the arrows move between them without picking", () => {
   const choose = vi.fn();
-  const { container } = render(<SkyTimes times={day} picked={840} length={60} ruler={false} choose={choose} />);
+  const { container } = render(<SkyTimes times={day} picked={840} length={60} ruler={false} here="America/Los_Angeles" choose={choose} />);
   const slots = [...container.querySelectorAll<HTMLButtonElement>("[data-slot]")];
   expect(slots.map((b) => b.tabIndex)).toEqual([-1, -1, 0, -1, -1, -1]);
   slots[2].focus();
