@@ -233,7 +233,82 @@ describe("noteContact", () => {
   });
 });
 
+describe("a sync and his edit landing together", () => {
+  /** `db`, with `meanwhile` run once just before the first write whose SQL starts with `prefix`: a write racing it. */
+  const racing = (prefix: string, meanwhile: () => Promise<unknown>) => {
+    let fired = false;
+    return {
+      prepare: (sql: string) => {
+        const st = db.prepare(sql);
+        return {
+          bind: (...v: unknown[]) => {
+            const b = st.bind(...v);
+            return {
+              ...b,
+              run: async () => {
+                if (!fired && sql.trimStart().startsWith(prefix)) {
+                  fired = true;
+                  await meanwhile();
+                }
+                return b.run();
+              },
+            };
+          },
+        };
+      },
+    } as typeof db;
+  };
+
+  it("keeps his role, notes and tags when a sync read the row before he saved them", async () => {
+    const seal = await s();
+    await upsertContact(db, seal, "p1", { at: 10, inbound: true, role: "model", body: { name: "Mia", links: ["@mia"] } });
+    const edit = () => setContact(db, seal, "p1", { role: "stylist", notes: "fast on set", tags: ["tulle"] });
+    await upsertContact(racing("UPDATE contacts SET role = ?, first", edit), seal, "p1", { at: 20, inbound: true, role: "mua", mailCount: 1, body: { links: ["mia.studio"] } });
+    const c = (await contactOf(db, seal, "p1"))!;
+    expect(c).toMatchObject({ role: "stylist", roleBy: "you", notes: "fast on set", tags: ["tulle"], last: 20, mail: 1 });
+    expect(c.links).toEqual(["@mia", "mia.studio"]);
+  });
+
+  it("keeps his reply's time when a sync read the row before it", async () => {
+    const seal = await s();
+    await upsertContact(db, seal, "p2", { at: 10, inbound: true, body: {} });
+    const { noteSent } = await import("@/lib/leads/reply/contacts-store");
+    await upsertContact(racing("UPDATE contacts SET role = ?, first", () => noteSent(db, "p2", 50)), seal, "p2", { at: 20, inbound: true, body: {} });
+    expect(row("p2")).toMatchObject({ last: 50, last_in: 0 });
+  });
+
+  it("a sync never undoes a role he set while it ran", async () => {
+    const seal = await s();
+    await upsertContact(db, seal, "p3", { at: 10, inbound: true, body: {} });
+    await upsertContact(racing("UPDATE contacts SET role = ?, first", () => setContact(db, seal, "p3", { role: "press" })), seal, "p3", { at: 20, inbound: true, role: "model", body: {} });
+    expect(row("p3")).toMatchObject({ role: "press", role_by: "you" });
+  });
+});
+
 describe("delete and export", () => {
+  it("tombstones every address on a buried lead, but not someone with a lead of their own", async () => {
+    const seal = await s();
+    const id = await seal.id("lea@example.com");
+    const ownId = await seal.id("own@example.com");
+    await writeLead(kv as never, seal, ownId, applyLeadEvent(null, "own@example.com", { event: { at: "2026-12-01T10:00:00Z", kind: "inquiry" } }));
+    await writeLead(kv as never, seal, id, {
+      ...applyLeadEvent(null, "lea@example.com", { event: { at: "2026-12-01T10:00:00Z", kind: "inquiry" } }),
+      people: [
+        { name: "Pat", email: "pat@agency.com" },
+        { name: "Own", email: "own@example.com" },
+      ],
+    });
+    const pat = await seal.id("pat@agency.com");
+    await upsertContact(db, seal, pat, { at: 1, inbound: true, body: {} });
+    await upsertContact(db, seal, ownId, { at: 1, inbound: true, body: {} });
+    await buryLead(kv as never, seal, id, db);
+    expect(await kv.get(`gone:${id}`)).not.toBeNull();
+    expect(await kv.get(`gone:${pat}`)).not.toBeNull();
+    expect(await kv.get(`gone:${ownId}`)).toBeNull();
+    expect(row(pat)).toBeUndefined();
+    expect(row(ownId)).toBeDefined();
+  });
+
   it("forgetPerson removes the contact, and a deleted lead's covers its people; the export holds it", async () => {
     const seal = await s();
     const id = await seal.id("sofia@example.com");

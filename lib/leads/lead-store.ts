@@ -151,18 +151,24 @@ export async function trashedIds(kv: KV, seal: Sealer): Promise<string[]> {
   return ids;
 }
 
-/** A lead deleted for good: its record, a `gone:` tombstone, its activity log when `seal` can open it, and, given the
-    reply desk's `mail` db, every reply desk row of theirs and of the people on their lead (read before the record goes).
-    A desk delete that fails throws before the record goes, so emptying the trash tries again rather than leaving their mail. */
+/** A lead deleted for good: its record, a `gone:` tombstone for it and for every address on it (theirs, and the
+    people's unless one has a lead of their own), so none of them comes back as a new lead, reply desk mail or
+    contact; its activity log when `seal` can open it; and, given the reply desk's `mail` db, every reply desk row
+    of those same ids (read before the record goes). A desk delete that fails throws before the record goes, so
+    emptying the trash tries again rather than leaving their mail. */
 export async function buryLead(kv: KV, seal: Sealer | undefined, id: string, mail?: MailDb) {
-  if (mail && seal) {
+  let ids = [id];
+  if (seal) {
     const lead = await readLead(kv, seal, id).catch(logged("bury people"));
     // Their own address too: a lead id made under an older key is not the id their mail and contact rows carry now.
     const emails = [...(lead && mailable(lead.email) ? [lead.email] : []), ...(lead?.people ?? []).filter((p) => p.email?.includes("@")).map((p) => p.email)];
-    const ids = [...new Set([id, ...(await Promise.all(emails.map((e) => seal.id(e))))])];
-    await Promise.all(ids.map((p) => forgetPerson(mail, p)));
+    const others = [...new Set(await Promise.all(emails.map((e) => seal.id(e))))].filter((p) => p !== id);
+    // Someone on this lead who has a lead of their own is still a client: their rows and mail stay.
+    const live = await Promise.all(others.map(async (p) => (await kv.get(leadStoreKey(p))) !== null));
+    ids = [id, ...others.filter((_, i) => !live[i])];
+    if (mail) await Promise.all(ids.map((p) => forgetPerson(mail, p)));
   }
-  await Promise.all([kv.delete(leadStoreKey(id)), kv.put(`gone:${id}`, ""), seal ? forgetLog(kv, seal, id) : null]);
+  await Promise.all([kv.delete(leadStoreKey(id)), ...ids.map((g) => kv.put(`gone:${g}`, "")), seal ? forgetLog(kv, seal, id) : null]);
 }
 
 /** A person's address on someone else's lead (`Lead.people`) points at that lead's id. The key is the

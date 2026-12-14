@@ -44,6 +44,12 @@ const open = async (s: Seal, r: Row): Promise<Contact> => ({
 
 const rowOf = (db: MailDb, person: string) => db.prepare(`SELECT ${COLS} FROM contacts WHERE person = ?`).bind(person).first<Row>();
 
+/** Every write is a compare-and-swap on `sealed` (a fresh IV each seal, so it changes on every write): a sync and his
+    edit landing together never overwrite each other. The one that lost reads the row again and redoes its change. */
+const TRIES = 4;
+const isMine = async (db: MailDb, person: string, sealed: string) =>
+  (await db.prepare("SELECT sealed FROM contacts WHERE person = ?").bind(person).first<{ sealed: string }>())?.sealed === sealed;
+
 /** One contact, opened, or null. */
 export async function contactOf(db: MailDb, s: Seal, person: string): Promise<Contact | null> {
   const r = await rowOf(db, person);
@@ -71,32 +77,43 @@ export type Seen = {
  * when empty, links join (eight at most), notes and tags are never touched here.
  */
 export async function upsertContact(db: MailDb, s: Seal, person: string, seen: Seen) {
-  const row = await rowOf(db, person);
   const b = seen.body;
   const first = seen.firstAt ?? seen.at;
-  if (!row) {
-    const body: ContactBody = { ...EMPTY, name: b.name ?? "", email: b.email ?? "", city: b.city ?? "", what: b.what ?? "", links: [...new Set(b.links ?? [])].slice(0, MAX_LINKS) };
+  for (let tries = 0; tries < TRIES; tries++) {
+    const row = await rowOf(db, person);
+    if (!row) {
+      const body: ContactBody = { ...EMPTY, name: b.name ?? "", email: b.email ?? "", city: b.city ?? "", what: b.what ?? "", links: [...new Set(b.links ?? [])].slice(0, MAX_LINKS) };
+      const mine = await s.seal(body);
+      // Two first sightings at once: the second insert is ignored and merges as an update on the next try.
+      await db
+        .prepare(`INSERT OR IGNORE INTO contacts (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`)
+        .bind(person, seen.role ?? "unknown", seen.roleBy ?? "ai", Math.min(first, seen.at), seen.at, seen.mailCount ?? 0, seen.inbound ? 1 : 0, seen.lead ?? null, mine)
+        .run();
+      if (await isMine(db, person, mine)) return;
+      continue;
+    }
+    const old = { ...EMPTY, ...(await s.open<Partial<ContactBody>>(row.sealed)) };
+    const body: ContactBody = {
+      ...old,
+      name: old.name || b.name || "",
+      email: old.email || b.email || "",
+      city: old.city || b.city || "",
+      what: old.what || b.what || "",
+      links: [...new Set([...old.links, ...(b.links ?? [])])].slice(0, MAX_LINKS),
+    };
+    const role = row.role_by === "ai" && seen.role && seen.role !== "unknown" ? seen.role : row.role;
+    const mine = await s.seal(body);
+    // Times and counts against the row as it is now (`noteSent` moves them without touching `sealed`).
     await db
-      .prepare(`INSERT INTO contacts (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`)
-      .bind(person, seen.role ?? "unknown", seen.roleBy ?? "ai", Math.min(first, seen.at), seen.at, seen.mailCount ?? 0, seen.inbound ? 1 : 0, seen.lead ?? null, await s.seal(body))
+      .prepare(
+        `UPDATE contacts SET role = ?, first = MIN(first, ?), last = MAX(last, ?), mail = mail + ?,
+         last_in = CASE WHEN ? >= last THEN ? ELSE last_in END, lead = COALESCE(lead, ?), sealed = ? WHERE person = ? AND sealed = ?`,
+      )
+      .bind(role, Math.min(first, seen.at), seen.at, seen.mailCount ?? 0, seen.at, seen.inbound ? 1 : 0, seen.lead ?? null, mine, person, row.sealed)
       .run();
-    return;
+    if (await isMine(db, person, mine)) return;
   }
-  const old = { ...EMPTY, ...(await s.open<Partial<ContactBody>>(row.sealed)) };
-  const body: ContactBody = {
-    ...old,
-    name: old.name || b.name || "",
-    email: old.email || b.email || "",
-    city: old.city || b.city || "",
-    what: old.what || b.what || "",
-    links: [...new Set([...old.links, ...(b.links ?? [])])].slice(0, MAX_LINKS),
-  };
-  const newest = seen.at >= row.last;
-  const role = row.role_by === "ai" && seen.role && seen.role !== "unknown" ? seen.role : row.role;
-  await db
-    .prepare("UPDATE contacts SET role = ?, first = ?, last = ?, mail = ?, last_in = ?, lead = ?, sealed = ? WHERE person = ?")
-    .bind(role, Math.min(row.first, first, seen.at), Math.max(row.last, seen.at), row.mail + (seen.mailCount ?? 0), newest ? (seen.inbound ? 1 : 0) : row.last_in, row.lead ?? seen.lead ?? null, await s.seal(body), person)
-    .run();
+  throw new Error("contact busy: changed under every try");
 }
 
 /** Julian answered them: the latest thing is now his. Only when they are already a contact, and only if it is newer. */
@@ -129,18 +146,22 @@ export async function setContact(db: MailDb, s: Seal, person: string, patch: Con
     (hidden !== undefined && typeof hidden !== "boolean") ||
     [role, city, notes, tags, hidden].every((v) => v === undefined);
   if (bad) return "invalid";
-  const row = await rowOf(db, person);
-  if (!row) return "unknown";
-  const old = { ...EMPTY, ...(await s.open<Partial<ContactBody>>(row.sealed)) };
-  const body: ContactBody = {
-    ...old,
-    ...(city !== undefined ? { city: (city as string).trim() } : {}),
-    ...(notes !== undefined ? { notes: notes as string } : {}),
-    ...(tags !== undefined ? { tags: [...new Set((tags as string[]).map((t) => t.trim()).filter(Boolean))] } : {}),
-  };
-  await db
-    .prepare("UPDATE contacts SET role = ?, role_by = ?, hidden = ?, sealed = ? WHERE person = ?")
-    .bind(role ?? row.role, role !== undefined ? "you" : row.role_by, hidden === undefined ? row.hidden : hidden ? 1 : 0, await s.seal(body), person)
-    .run();
-  return (await contactOf(db, s, person))!;
+  for (let tries = 0; tries < TRIES; tries++) {
+    const row = await rowOf(db, person);
+    if (!row) return "unknown";
+    const old = { ...EMPTY, ...(await s.open<Partial<ContactBody>>(row.sealed)) };
+    const body: ContactBody = {
+      ...old,
+      ...(city !== undefined ? { city: (city as string).trim() } : {}),
+      ...(notes !== undefined ? { notes: notes as string } : {}),
+      ...(tags !== undefined ? { tags: [...new Set((tags as string[]).map((t) => t.trim()).filter(Boolean))] } : {}),
+    };
+    const mine = await s.seal(body);
+    await db
+      .prepare("UPDATE contacts SET role = ?, role_by = ?, hidden = ?, sealed = ? WHERE person = ? AND sealed = ?")
+      .bind(role ?? row.role, role !== undefined ? "you" : row.role_by, hidden === undefined ? row.hidden : hidden ? 1 : 0, mine, person, row.sealed)
+      .run();
+    if (await isMine(db, person, mine)) return (await contactOf(db, s, person))!;
+  }
+  throw new Error("contact busy: changed under every try");
 }
