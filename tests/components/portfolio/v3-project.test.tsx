@@ -15,4 +15,20 @@ describe("ProjectView", () => {
     expect(container.querySelector(`a[href="/portfolio/${next.slug}"]`)).toBeTruthy();
     expect(container.querySelectorAll("img").length).toBeGreaterThanOrEqual(project.images.length);
   });
+
+  const hrefs = (slug: string) => {
+    const project = PROJECTS.find((p) => p.slug === slug)!;
+    const { container } = render(<ProjectView project={project} />);
+    return [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+  };
+
+  it("offers the session next to Inquire on a bookable set, and nowhere else", () => {
+    const portraits = PROJECTS.find((p) => p.categories.some((c) => c.slug === "portraits"))!;
+    expect(hrefs(portraits.slug)).toContain("/book/portraits");
+    expect(hrefs("nova")).not.toContain("/book/portraits");
+  });
+
+  it("pre-tags the commission form for Automotive and Places", () => {
+    for (const slug of ["automotive", "places"]) expect(hrefs(slug).some((h) => h?.includes("type=campaign"))).toBe(true);
+  });
 });

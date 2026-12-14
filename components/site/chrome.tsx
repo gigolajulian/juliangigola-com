@@ -265,8 +265,17 @@ function HeaderBar() {
     opener.current = document.activeElement as HTMLElement | null;
     const behind = [...document.querySelectorAll<HTMLElement>('#main, #main ~ .v3, a[href="#main"]')];
     behind.forEach((el) => (el.inert = true));
-    document.querySelector<HTMLElement>("#pmenu a")?.focus({ preventScroll: true });
-    return () => behind.forEach((el) => (el.inert = false));
+    /* Focus moves after the drawer's first frame: focus() has to know the page's style, and the inert write above had just
+       dirtied all of it, so on a long page (/portfolio) it forced a 200ms+ layout inside the tap on a phone. */
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => document.querySelector<HTMLElement>("#pmenu a")?.focus({ preventScroll: true }));
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      behind.forEach((el) => (el.inert = false));
+    };
   }, [menu]);
   React.useEffect(() => {
     if (menu || !opener.current) return;

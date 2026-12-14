@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.575
+
+Portfolio review fixes: keyboard frames, bookable asks, the Motion end ask, strip Back, and faster taps.
+
 ## v3.0.574
 
 Booking: Pacific times, Back inside the flow, Pay waits for the card, held times come back when a payment fails, mini session cards, tell me when a date opens, and the step row fits at 300 on later steps.
