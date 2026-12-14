@@ -19,7 +19,7 @@ import { CallDialog, SessionBook, BookFlow } from "@/components/booking/book";
 describe("SessionBook", () => {
   it("weddings is on request: the date step with the page's own heading", () => {
     render(<SessionBook slug="weddings" />);
-    expect(screen.getByRole("heading", { level: 1, name: "Book a session" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Pick a date" })).toBeTruthy();
     expect(screen.getByRole("list", { name: "Steps" }).textContent).toContain("Shoot");
   });
 
