@@ -106,6 +106,11 @@ const TEMPLATES: Record<Exclude<Category, "vendor">, string> = {
     "Thanks for reaching out. I would be glad to shoot with you.\n\nWhat kind of session do you have in mind, and do you have a few dates that work? You can see the sessions and book a time at juliangigola.com/book.",
   brand:
     "Thanks for reaching out about the project.\n\nCould you tell me a bit more: what the shoot is for, where the images will run, the dates you have in mind and the budget? Once I have that I can put together a proposal.",
+  music:
+    "Thanks for reaching out about your music.\n\nCould you send me the track or project, what you have in mind (video, cover art or promo photos), your timeline and budget? Once I have that I can tell you how I would approach it.",
+  collab:
+    "Thanks for reaching out, I appreciate it.\n\nCould you send me your portfolio or Instagram, what you do on set and where you are based? I will keep you in mind for upcoming shoots.",
+  press: "Thanks for reaching out.\n\nCould you tell me a bit more about the outlet or event, the format and the timing you have in mind?",
   client: "Thanks for the note. I will look into this and get back to you shortly.",
   other: "Thanks for reaching out. Could you tell me a bit more about what you have in mind?",
 };
