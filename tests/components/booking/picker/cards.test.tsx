@@ -278,5 +278,41 @@ describe("BookSteps", () => {
     fireEvent.click(day("Continue"));
     expect(screen.getByText(/11:00 AM PST · Portraits/)).toBeTruthy();
   });
+
+  it("books a mini session as paid in full: Pacific times, Payment in the steps, the full price on every line (review A4)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PK", "pk_test_x");
+    stubFetch();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ timeZone: "America/New_York" } as never);
+    const steps: string[][] = [];
+    const mini: StepsSkin = { ...skin, name: "Valentine's minis", from: 150, shell: (p) => (steps.push(p.steps), skin.shell(p)) };
+    render(
+      <Card
+        path="juliangigola/valentines-minis-2027"
+        title="Pick a time"
+        fallback={null}
+        skin={mini}
+        full={{ price: 150, place: "Studio in San Jose." }}
+      />,
+    );
+    await screen.findByRole("spinbutton", { name: "Time" });
+    // the client's deposit list does not know the slug: `full` makes it paid, and Pacific
+    expect(calls()[0][0]).toContain("slug=valentines-minis-2027");
+    expect(calls()[0][0]).toContain(`timeZone=${encodeURIComponent("America/Los_Angeles")}`);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Pick a time");
+    expect(steps.at(-1)).toEqual(["Time", "You", "Payment", "Booked"]);
+    fireEvent.click(day("11:00 AM"));
+    fireEvent.click(day("Continue"));
+    expect(screen.queryByText(/balance is due/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Ana Lee" } });
+    fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: "ana@example.com" } });
+    fireEvent.click(day("Continue to $150 payment"));
+    const pay = await screen.findByTestId("deposit");
+    expect(JSON.parse(pay.dataset.body!)).toMatchObject({ slug: "valentines-minis-2027", start: "2026-11-19T19:00:00.000Z" });
+    expect(screen.getByText("Paid in full: $150")).toBeTruthy();
+    expect(screen.getByText("Valentine's minis · 60 minutes · Studio in San Jose")).toBeTruthy();
+    expect(screen.queryByText(/Deposit today|Balance/)).toBeNull();
+    // no booking without the card: a mini never posts to /api/book
+    expect(calls().some(([u]) => u === "/api/book")).toBe(false);
+  });
 });
 

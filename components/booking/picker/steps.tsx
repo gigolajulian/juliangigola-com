@@ -24,7 +24,7 @@ import {
   type Step,
   type StepsSkin,
 } from "@/components/booking/picker/parts";
-import type { CardCtx } from "@/components/booking/picker/use-picker";
+import type { CardCtx, Full } from "@/components/booking/picker/use-picker";
 import { forgetTimes } from "@/components/booking/picker/use-slots";
 import { SkyTimes, SkyWeather } from "@/components/booking/picker/sky-times";
 import { skyOn } from "@/lib/flags/sky-flag";
@@ -35,14 +35,18 @@ import { TurnstilePanel } from "@/components/turnstile";
 /** The quiet that ends a trackpad flick: events closer than this are still the same push. */
 const GESTURE_GAP_MS = 120;
 
-/** The stepper's steps and subtitle, by whether the session takes a deposit. */
-export function stepsCopy(paid: boolean, slug: string) {
-  const v3paid = paid || takesDeposit(slug);
+/** The stepper's steps and subtitle, by whether the session takes a deposit. A mini (`full`) is paid in full, at its own place. */
+export function stepsCopy(paid: boolean, slug: string, full?: Full) {
+  const v3paid = paid || !!full || takesDeposit(slug);
   return {
     v3paid,
-    v3steps: v3paid ? ["Time", "You", "Deposit", "Booked"] : ["Time", "You", "Booked"],
+    v3steps: full ? ["Time", "You", "Payment", "Booked"] : v3paid ? ["Time", "You", "Deposit", "Booked"] : ["Time", "You", "Booked"],
     // The same subtitle as the picker, so nothing below it jumps when the times arrive.
-    v3sub: v3paid ? "Studio in San Jose. I travel across the Bay Area." : "Phone or video call. Bring your dates and references.",
+    v3sub: full
+      ? full.place
+      : v3paid
+        ? "Studio in San Jose. I travel across the Bay Area."
+        : "Phone or video call. Bring your dates and references.",
   };
 }
 
@@ -133,11 +137,12 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     keep,
     backTo,
     date,
+    full,
   } = c;
   const { swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, what, setWhat } = l;
-  const { v3steps, v3sub } = stepsCopy(paid, slug);
+  const { v3steps, v3sub } = stepsCopy(paid, slug, full);
   const end = pick.min + length;
-  const usd = depositFor(slug);
+  const usd = full?.price ?? depositFor(slug);
   const range = `${clockLabel(pick.min)} to ${clockLabel(end)}`;
   // the zone the times are in (Pacific for a shoot in person), on every line that states one (review F1)
   const abbr = zoneAbbr(pick.start, tz);
@@ -167,7 +172,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
   if (step === "pay" && deposit) {
     const price = skin.from != null ? `$${skin.from}` : "Quoted";
     // where the shoot is and what it gets, above the bill (review I3); the place as the done step words it
-    const place = !booked.where || /studio/i.test(booked.where) ? "San Jose studio" : booked.where;
+    const place = full ? full.place.replace(/\.$/, "") : !booked.where || /studio/i.test(booked.where) ? "San Jose studio" : booked.where;
     return (
       <DepositStep
         shell={(p) => shell(p)}
@@ -183,22 +188,32 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               <p>
                 {skin.name} · {duration(length)} · {place}
               </p>
-              <p className="mute">
-                {(skin.includes ?? [])
-                  .filter((x) => !/^(one hour|\d+ minutes)\b/i.test(x))
-                  .slice(0, 2)
-                  .join(" · ")}
-              </p>
+              {skin.includes?.length ? (
+                <p className="mute">
+                  {skin.includes
+                    .filter((x) => !/^(one hour|\d+ minutes)\b/i.test(x))
+                    .slice(0, 2)
+                    .join(" · ")}
+                </p>
+              ) : null}
             </div>
           </>
         }
         body={deposit}
         refs={refs}
-        rows={[
-          [`${skin.name}, ${duration(length)}`, price],
-          ["Deposit today", `$${usd}`],
-          ["Balance after the shoot", skin.from != null ? `$${skin.from - usd}` : "Rest of the quote"],
-        ]}
+        price={full?.price}
+        rows={
+          full
+            ? [
+                [`${skin.name}, ${duration(length)}`, `$${usd}`],
+                ["Paid in full", `$${usd}`],
+              ]
+            : [
+                [`${skin.name}, ${duration(length)}`, price],
+                ["Deposit today", `$${usd}`],
+                ["Balance after the shoot", skin.from != null ? `$${skin.from - usd}` : "Rest of the quote"],
+              ]
+        }
         onBooked={() => {
           forgetTimes(username, slug, tz);
           setStep("done");
@@ -410,8 +425,8 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 {/* The deposit terms before the commit, in deposit-step's wording. */}
                 {paid ? (
                   <p className="lbl mute">
-                    90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before. The balance is due
-                    after the shoot.
+                    90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before.
+                    {full ? null : " The balance is due after the shoot."}
                   </p>
                 ) : null}
               </fieldset>
@@ -421,7 +436,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
             <>
               {back("pick")}
               <button type="submit" className="btn fill" disabled={step === "sending" || step === "check"}>
-                {paid ? `Continue to $${usd} deposit` : "Book the call"}
+                {paid ? `Continue to $${usd} ${full ? "payment" : "deposit"}` : "Book the call"}
               </button>
               <TurnstilePanel ts={ts} />
             </>

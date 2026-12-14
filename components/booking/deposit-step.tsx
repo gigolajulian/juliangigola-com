@@ -136,6 +136,7 @@ export function DepositStep({
   shell,
   head,
   refs,
+  price,
 }: {
   /** JG V3's stepper's shell: `head` is the deposit figure, `rows` the bill, the "Deposit today" row the live one. */
   shell: (p: { head: string; sub?: string; body: React.ReactNode; bar: React.ReactNode }) => React.ReactNode;
@@ -149,6 +150,8 @@ export function DepositStep({
   onTaken: () => void;
   /** Back to the form, what was typed still in it. */
   onBack: () => void;
+  /** A mini session (`/api/minis`): paid in full, these dollars, not a deposit. */
+  price?: number;
 }) {
   const box = React.useRef<HTMLDivElement>(null);
   const number = React.useRef<HTMLDivElement>(null);
@@ -171,7 +174,7 @@ export function DepositStep({
   /** One source for every pay button: when it takes a tap, and what it says while busy (null: its own idle words). */
   const canPay = (stage === "ready" && (complete || !!sim)) || (!!sim && stage === "loading");
   // The session's deposit in dollars, for the words and the wallet sheet; the server sets the charge itself.
-  const usd = depositFor(body.slug);
+  const usd = price ?? depositFor(body.slug);
   const payLabel =
     stage === "paying"
       ? "Paying"
@@ -412,7 +415,7 @@ export function DepositStep({
     },
     refunded: {
       line: "Time taken.",
-      why: "That time was just taken. Your deposit is on its way back.",
+      why: `That time was just taken. Your ${price ? "payment" : "deposit"} is on its way back.`,
       on: ["Pick another time", onTaken],
     },
     failed: { line: "Paid.", why: "Payment received. I’ll email you to set the time." },
@@ -424,7 +427,7 @@ export function DepositStep({
   const bill = (
     <div className="bill lbl">
       {rows.map(([k, v]) => (
-        <div key={k} className={k === "Deposit today" ? "now" : undefined}>
+        <div key={k} className={k === "Deposit today" || k === "Paid in full" ? "now" : undefined}>
           <span>{k}</span>
           <span>{v}</span>
         </div>
@@ -458,7 +461,7 @@ export function DepositStep({
   }
   return shell({
     head: "Hold the date",
-    sub: `$${usd} holds your date. The balance is due after the shoot.`,
+    sub: price ? `$${usd}, paid in full.` : `$${usd} holds your date. The balance is due after the shoot.`,
     body: (
       <div ref={box} className="f-stack" role="region" aria-label="Deposit" aria-busy={stage === "loading"}>
         {head}
@@ -508,7 +511,7 @@ export function DepositStep({
           Back
         </button>
         <button type="button" className="btn fill" onClick={pay} disabled={!canPay}>
-          {payLabel ?? `Pay $${usd} deposit`}
+          {payLabel ?? (price ? `Pay $${usd}` : `Pay $${usd} deposit`)}
         </button>
       </>
     ),
