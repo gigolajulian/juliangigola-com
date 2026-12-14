@@ -233,7 +233,8 @@ describe("the email", () => {
     const { subject, text } = waitMail({ slug: "portraits", month: "2027-01" }, "https://juliangigola.com/api/waitlist?p=x&t=y");
     expect(subject).toBe("A time opened up: Portraits");
     expect(text).toContain("in January");
-    expect(text).toContain("only email I will send");
+    expect(text).toContain("This is the only email I'll send about it.");
+    expect(text).toContain("If you didn't ask, ignore this, or use this link and I'll never write again: ");
     expect(subject + text).not.toMatch(/[!\u2014]/);
     expect(waitMail({ slug: "portraits" }).text).not.toContain("never write again");
   });

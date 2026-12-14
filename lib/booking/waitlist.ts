@@ -24,8 +24,8 @@ import { isEmail } from "@/lib/utils";
  * the site's cancel path and from the booking Worker's hourly run, and mails
  * them from book@ like the other client mail.
  *
- * Sending ships OFF (`WAITLIST_SEND`): Julian approves the email's text
- * first. Off, a ready entry is only logged once (slug and a hash prefix, no
+ * Sending ships OFF (`WAITLIST_SEND`). Julian approved the email's text on
+ * 2026-12-13 and said it turns on once this is live. Off, a ready entry is only logged once (slug and a hash prefix, no
  * address) and stays waiting, so nobody who signed up is dropped; turning it
  * on mails every ready entry on the next run.
  *
@@ -33,7 +33,7 @@ import { isEmail } from "@/lib/utils";
  * its session) and a month opening in Hours; both are follow-ups.
  * ─────────────────────────────────────────────────────────────── */
 
-/** Flip to true, in its own PR, once Julian has approved the email below. */
+/** Flip to true, in its own PR, once this is live (text approved 2026-12-13). */
 export const WAITLIST_SEND = false;
 export const WAIT_DAYS = 60;
 /** One key holds the list, so it is capped well under a Durable Object value's 128 KiB. */
@@ -161,8 +161,8 @@ export function waitMail(w: { slug: string; month?: string }, off?: string) {
       "",
       "Times go fast, so it may be taken by the time you look.",
       "",
-      "This is the only email I will send about it.",
-      off && `If it was not you who asked, ignore this, or use this link to be sure I never write again: ${off}`,
+      "This is the only email I'll send about it.",
+      off && `If you didn't ask, ignore this, or use this link and I'll never write again: ${off}`,
       SIG_TEXT,
     ]
       .filter((l) => l !== undefined)
