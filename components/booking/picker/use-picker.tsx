@@ -4,7 +4,8 @@ import * as React from "react";
 import type { DepositBody } from "@/components/booking/deposit-step";
 import { ORB_ROUND } from "@/components/effects/orb";
 import { TZ } from "@/lib/time-zone";
-import { e164, fromIso, minutesOf, WHERE, type PickedTime, type Step, type StepsSkin } from "@/components/booking/picker/parts";
+import { e164, fromIso, minutesOf, STEP_AT, WHERE, type PickedTime, type Step, type StepsSkin } from "@/components/booking/picker/parts";
+import { takesDeposit } from "@/lib/leads/deposit-terms";
 import { byCodeUnit } from "@/lib/utils";
 import { clockHere } from "@/components/booking/picker/dates";
 import { forgetTimes, useSlots } from "@/components/booking/picker/use-slots";
@@ -41,7 +42,10 @@ export type Props = {
 /* The picker's state, times and motion; the cards below only draw it. */
 export function usePicker({ path, title, className, skin, onPicked, startView }: Props): Picker {
   const [username, slug] = path.split("/");
-  const [tz] = React.useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || TZ);
+  /* `own`: the visitor's zone, sent with a booking as before. `tz`: the zone the times are listed in. A shoot in
+     person happens in San Jose, so its times list in Pacific; a call lists in the visitor's own (review F1). */
+  const [own] = React.useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || TZ);
+  const tz = takesDeposit(slug) ? TZ : own;
   const [here, setHere] = React.useState(clockHere);
   React.useEffect(() => {
     const t = setInterval(() => setHere(clockHere()), 15000);
@@ -75,6 +79,8 @@ export function usePicker({ path, title, className, skin, onPicked, startView }:
   } = usePickerDays(days, startView);
   const [step, setStep] = React.useState<Step>("pick");
   const [deposit, setDeposit] = React.useState<DepositBody | null>(null);
+  // the browser's Back only lands on a step there is something for
+  const backTo = useStepHistory(step, setStep, (to) => (to === "pay" ? !!deposit : to === "form" ? chosen === "time" : true));
   /* JG V3: references picked on the details step, sent with the deposit. */
   const [refs, setRefs] = React.useState<FormData | null>(null);
   /* What was typed, put back when the deposit step goes back to the form. */
@@ -157,7 +163,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView }:
     const extra = { ...(f.notes ? { notes: f.notes } : {}), ...(needsWhere ? { where: f.where } : {}) };
     if (paid) {
       setBooked({ name: f.firstName, email: f.email.trim(), where: f.where, phone: f.phone, via: "" });
-      setDeposit({ slug, start, timeZone: tz, name: f.name, email: f.email, phone: f.phone, ...extra, session });
+      setDeposit({ slug, start, timeZone: own, name: f.name, email: f.email, phone: f.phone, ...extra, session });
       setRefs(f.refs);
       setStep("pay");
       return;
@@ -186,7 +192,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView }:
           ...(c.token ? { turnstile: c.token } : {}),
           slug,
           start,
-          timeZone: tz,
+          timeZone: own,
           name: f.name,
           email: f.email,
           phone: f.phone,
@@ -216,13 +222,18 @@ export function usePicker({ path, title, className, skin, onPicked, startView }:
   };
 
   /* What was typed, put back in a form drawn again. */
-  /* Stable, so a form drawn again for its error lines keeps what is in it. */
+  /* Stable, so a form drawn again for its error lines keeps what is in it. Hidden and file inputs are the
+     components' own (a file input refuses a typed value). */
   const refill = React.useCallback((f: HTMLFormElement | null) => {
     if (!f) return;
     for (const [k, v] of Object.entries(typed.current)) {
       const el = f.elements.namedItem(k);
-      if ((el instanceof HTMLInputElement && el.type !== "radio") || el instanceof HTMLTextAreaElement) el.value = v;
+      if ((el instanceof HTMLInputElement && !["radio", "file", "hidden"].includes(el.type)) || el instanceof HTMLTextAreaElement) el.value = v;
     }
+  }, []);
+  /* Kept as it is typed, so either Back (the step's own or the browser's) finds it again (review F2). */
+  const keep = React.useCallback((f: HTMLFormElement) => {
+    typed.current = typedOf(new FormData(f));
   }, []);
   return {
     title,
@@ -271,13 +282,85 @@ export function usePicker({ path, title, className, skin, onPicked, startView }:
     book,
     ts,
     refill,
+    keep,
+    backTo,
   };
+}
+
+/** A form's typed text, its files left out. */
+const typedOf = (form: FormData) =>
+  Object.fromEntries([...form].filter((e): e is [string, string] => typeof e[1] === "string"));
+
+/** The history entry a booking step adds: `bk` names the step, `bf` the picker that added it (state only, no URL, so a
+    reload starts on the times). An entry left by an earlier picker (before a reload, or a visit back) counts as none. */
+type Mark = { bk?: Step; bf?: string };
+const markOf = (state: unknown, id: string) => ((state as Mark | null)?.bf === id ? (state as Mark).bk : undefined);
+
+/* One history entry per step forward (You, Deposit), so the browser's Back steps back inside the flow and a phone's
+   swipe back does too (review F2). The step's own Back takes the same entries back, so the two never drift apart.
+   The entries carry the router's own state (`__NA`), as the frame viewer's do, so Next restores the same page. */
+export function useStepHistory(step: Step, setStep: (s: Step) => void, can: (to: Step) => boolean) {
+  const [id] = React.useState(() => Math.random().toString(36).slice(2));
+  const was = React.useRef(step);
+  const popped = React.useRef(false);
+  const pushed = React.useRef(false);
+  const allow = React.useRef(can);
+  const now = React.useRef(step);
+  React.useEffect(() => {
+    allow.current = can;
+  });
+  React.useEffect(() => {
+    now.current = step;
+    const from = was.current;
+    was.current = step;
+    if (popped.current) return void (popped.current = false);
+    if ((step === "form" || step === "pay") && STEP_AT[step] > STEP_AT[from]) {
+      history.pushState({ ...history.state, bk: step, bf: id }, "");
+      pushed.current = true;
+    }
+    // Booked: the steps' entries go, so Back leaves the page at once (the pops land on "done" and change nothing)
+    const bk = markOf(history.state, id);
+    if (step === "done" && bk) history.go(-STEP_AT[bk]);
+  }, [step, id]);
+  React.useEffect(() => {
+    const pop = (e: PopStateEvent) => {
+      const at = now.current;
+      // booked is final; a send or a check under way finishes first
+      if (at === "done" || at === "sending" || at === "check") return;
+      const bk = markOf(e.state, id);
+      const to: Step = bk === "form" || bk === "pay" ? bk : "pick";
+      if (to === at || !allow.current(to)) return;
+      popped.current = true;
+      setStep(to);
+    };
+    addEventListener("popstate", pop);
+    const path = location.pathname;
+    return () => {
+      removeEventListener("popstate", pop);
+      /* Gone with its entries still on top (the home's rows swap the flow, the call's dialog closes): take them back,
+         or the host page's Back would step through dead ones. After the commit, so a move to another page (its entry
+         pushed by then) is never undone. */
+      if (!pushed.current) return;
+      setTimeout(() => {
+        const bk = markOf(history.state, id);
+        if (bk && location.pathname === path) history.go(-STEP_AT[bk]);
+      });
+    };
+  }, [setStep, id]);
+  /** Back to an earlier step: through the entries this flow added when they are on top, else in place. */
+  const backTo = (to: Step) => {
+    const bk = markOf(history.state, id);
+    const n = STEP_AT[step] - STEP_AT[to];
+    if (n > 0 && bk && STEP_AT[bk] === STEP_AT[step]) history.go(-n);
+    else setStep(to);
+  };
+  return backTo;
 }
 
 /** A booking form as `book` reads it, both looks: JG V3 asks one Name, the editorial card first and last; the
     stepper's references ride along for a deposit. */
 export function readBookingForm(form: FormData, slug: string) {
-  const typed = Object.fromEntries([...form].map(([k, v]) => [k, String(v)]));
+  const typed = typedOf(form);
   const opts = WHERE[slug];
   const picked = opts?.length === 1 ? opts[0][0] : String(form.get("opt") || "");
   const asked = opts?.find(([label]) => label === picked)?.[1];
@@ -355,6 +438,8 @@ export type Picker = Pick<Props, "title" | "className" | "skin"> &
     book: (form: FormData, button?: HTMLElement | null) => Promise<void>;
     ts: ReturnType<typeof useTurnstile>;
     refill: (f: HTMLFormElement | null) => void;
+    keep: (f: HTMLFormElement) => void;
+    backTo: (to: Step) => void;
   };
 
 /** What a card draws from: the picker, with a time on show. */

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { clock, DAYS, fromIso, MONTHS } from "@/components/booking/picker/parts";
 import { usePicker, type CardCtx, type Props } from "@/components/booking/picker/use-picker";
@@ -60,6 +61,17 @@ export function TimePicker(props: Props) {
           <p className="lbl mute">
             No open times in the next few months. <a href="mailto:hello@juliangigola.com">hello@juliangigola.com</a>
           </p>,
+          // the ways on as buttons, as /book's ways out word them; the call's own page does not offer itself (review I5)
+          <>
+            {skin.name === "Consultation" ? null : (
+              <Link className="btn" href="/book/consultation" prefetch={false}>
+                Free 15 min call
+              </Link>
+            )}
+            <Link className="btn fill" href="/contact/form" prefetch={false}>
+              Inquire
+            </Link>
+          </>,
         );
   if (state === "loading" || !days || (held && !skin)) {
     return (

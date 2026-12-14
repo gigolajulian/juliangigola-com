@@ -24,7 +24,8 @@ export const MONTHS = [
 /** How far ahead times are asked for. */
 export const AHEAD = 120;
 
-export type StepsSkin = { shell: Shell; name: string; from: number | null };
+/** `includes`: what the session gets, two of them repeated on the deposit step. */
+export type StepsSkin = { shell: Shell; name: string; from: number | null; includes?: string[] };
 /** The time picked: its day, minutes after midnight, and the start as sent. */
 export type PickedTime = { date: string; min: number; start: string };
 
@@ -48,6 +49,15 @@ export const zoneAbbr = (start: string, tz: string) => {
       .formatToParts(new Date(start))
       .find((p) => p.type === "timeZoneName")?.value ?? tz.replace(/_/g, " ")
   );
+};
+/** The time `start` reads on a clock in `zone` ("1:00 PM"), or null when that clock reads the same as `start`'s own. */
+export const clockIn = (start: string, zone: string) => {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit", hourCycle: "h23" }).formatToParts(
+    new Date(start),
+  );
+  const n = (t: string) => +(parts.find((p) => p.type === t)?.value ?? 0);
+  const m = (n("hour") % 24) * 60 + n("minute");
+  return m === minutesOf(start) ? null : clockLabel(m);
 };
 /** A phone number as +E.164: a US number without its country code gets +1. */
 export const e164 = (raw: string) => {
