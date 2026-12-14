@@ -368,7 +368,7 @@ function OnRequest(props: { slug: SessionSlug; shell: Shell }) {
   return props.shell({
     steps: ["Date", "Shoot", "You", "Sent"],
     at: 1,
-    head: "Book a session",
+    head: props.slug === "weddings" ? "Pick a date" : "Book a session",
     sub: "My studio is in San Jose, and I travel across the Bay Area.",
     body: <p className="lbl mute">{SESSIONS[props.slug].name} is on request. Pick a preferred date and I’ll confirm it with a quote.</p>,
     sum: [],
@@ -383,7 +383,7 @@ function OnRequestFlow({ slug, shell, stamp }: { slug: SessionSlug; shell: Shell
   const [view, setView] = React.useState<"week" | "month">("week");
   const [day, setDay] = React.useState(() => new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
   const [anchor, setAnchor] = React.useState(day);
-  const [where, setWhere] = React.useState<"studio" | "location">("studio");
+  const [where, setWhere] = React.useState<"studio" | "location">(slug === "weddings" ? "location" : "studio");
   const [v, setV] = React.useState({ idea: "", name: "", email: "", phone: "", note: "" });
   const [err, setErr] = React.useState<Record<string, string>>({});
   const f = (key: keyof typeof v) => ({ k: key, value: v[key], err: err[key], onChange: (x: string) => setV({ ...v, [key]: x }) });
@@ -410,7 +410,7 @@ function OnRequestFlow({ slug, shell, stamp }: { slug: SessionSlug; shell: Shell
   let parts: Omit<Parameters<Shell>[0], "steps" | "at" | "sum">;
   if (at === 1) {
     parts = {
-      head: "Book a session",
+      head: slug === "weddings" ? "Pick a date" : "Book a session",
       sub: "My studio is in San Jose, and I travel across the Bay Area.",
       body: (
         <>

@@ -1,7 +1,7 @@
 /* v4 homepage (docs/mt-decisions.md): the copy and picks this
    screen owns. Client-safe: no lib/work import. Frames that need project data
    (names, ratios) are resolved on the server in `lib/home/server.ts` (`HOME_DATA`). */
-import { priceLabel, SESSIONS, type SessionSlug } from "@/lib/booking/catalog";
+import { LENGTH, priceLabel, SESSIONS, type SessionSlug } from "@/lib/booking/catalog";
 import { DEPOSIT } from "@/lib/leads/deposit-terms";
 import type { SHOOT_TYPES } from "@/lib/leads/enquiry";
 
@@ -172,11 +172,13 @@ export type BookRow = {
   /** object-position in the 3:4 frame. */
   pos: string;
 };
+/** The length checkout books, so the row cannot drift from it. */
+const mins = (s: SessionSlug) => `${LENGTH[s]} min`;
 export const BOOK_ROWS: BookRow[] = [
   {
     slug: "portraits",
     name: "Portraits",
-    len: "60 min",
+    len: mins("portraits"),
     price: priceLabel(SESSIONS["portraits"]),
     dep: `$${DEPOSIT.portraits}`,
     btn: "Book portraits",
@@ -185,7 +187,7 @@ export const BOOK_ROWS: BookRow[] = [
   {
     slug: "headshots",
     name: "Headshots",
-    len: "30 min",
+    len: mins("headshots"),
     price: priceLabel(SESSIONS["headshots"]),
     dep: `$${DEPOSIT.headshots}`,
     btn: "Book headshots",
@@ -194,7 +196,7 @@ export const BOOK_ROWS: BookRow[] = [
   {
     slug: "graduation",
     name: "Graduation",
-    len: "90 min",
+    len: mins("graduation"),
     price: priceLabel(SESSIONS["graduation"]),
     dep: `$${DEPOSIT.graduation}`,
     btn: "Book graduation",
@@ -203,7 +205,7 @@ export const BOOK_ROWS: BookRow[] = [
   {
     slug: "studio-digitals",
     name: "Studio digitals",
-    len: "45 min",
+    len: mins("studio-digitals"),
     price: priceLabel(SESSIONS["studio-digitals"]),
     dep: `$${DEPOSIT.digitals}`,
     btn: "Book digitals",

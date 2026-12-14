@@ -7,6 +7,7 @@ import { logMail, recordLead } from "@/lib/leads/lead-store";
 import { EARLY_SHARE, EVENTS, refundCents, refundShare, type Booking } from "@/lib/booking/rules";
 import { depositPaid, parseBooking, type BookingEnv, type BookingRecord } from "@/lib/booking/engine";
 import { lockOp } from "@/lib/lock/client";
+import { sendWaitlist } from "@/lib/booking/waitlist";
 import { manageLinks } from "@/lib/booking/manage-link";
 
 /* ── the deposit ──────────────────────────────────────────────────
@@ -425,6 +426,8 @@ export async function cancelBooking(
   const gone = { ...who, session: r.session, start: was.start, end: was.end, ...(miniOf(r.slug) ? { full: true } : {}) };
   if (await sendCancelled(env.CLIENT_EMAIL, gone, { refund: o.mail(refunded), usd: o.usd, back: o.back }))
     await logMail(env, r.email, cancelledSubject(gone), { to: "client", kind: "cancelled", booking: r.id });
+  // The freed time is ready for anyone waiting on it (never throws; the hourly run retries what fails).
+  await sendWaitlist(env);
   return { refunded, back: refunded ? o.back : 0 };
 }
 

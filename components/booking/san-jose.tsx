@@ -55,7 +55,7 @@ export function SanJose({ page }: { page: GuidePage }) {
           <div className="sj-copy">
             <p className="lbl mute sj-path">Julian Gigola · Bay Area</p>
             <h1 className="sj-h1">
-              <span>San&nbsp;Jose</span> <span>Photographer</span>
+              <span>Photographer</span> <span>in&nbsp;San&nbsp;Jose</span>
             </h1>
             <p className="sj-lead">{whole(page.lead)}</p>
             <div className="ctas">
