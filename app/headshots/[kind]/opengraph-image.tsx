@@ -6,7 +6,7 @@ export const contentType = CARD_TYPE;
 export const alt = "Julian Gigola";
 
 export function generateStaticParams() {
-  return [{ kind: "teams" }, { kind: "models" }];
+  return ["teams", "models", "linkedin", "actors"].map((kind) => ({ kind }));
 }
 
 export default async function Image({ params }: { params: Promise<{ kind: string }> }) {

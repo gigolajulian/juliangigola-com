@@ -9,6 +9,7 @@ import { markFor } from "@/lib/work/press";
 import { tailHole } from "@/lib/work/sheet";
 import { ProjectViewer } from "@/components/portfolio/project-viewer";
 import { DsCredits, DsSpreads } from "@/components/portfolio/ds-project";
+import { CASE_NOTES } from "@/lib/work/case-notes";
 import { creditsFold } from "@/lib/work/credits-fold";
 import { spreadFor } from "@/lib/work/spreads";
 import type { Frame, Project } from "@/lib/work/work-types";
@@ -175,6 +176,20 @@ export function ProjectView({
               </p>
             </div>
             {project.intent ? <p className="sv-lead">{project.intent}</p> : null}
+            {CASE_NOTES[project.slug] ? (
+              <dl className="pj-case">
+                <dt>Brief</dt>
+                <dd>{CASE_NOTES[project.slug].brief}</dd>
+                {CASE_NOTES[project.slug].where ? (
+                  <>
+                    <dt>Where</dt>
+                    <dd>{CASE_NOTES[project.slug].where}</dd>
+                  </>
+                ) : null}
+                <dt>Delivered</dt>
+                <dd>{CASE_NOTES[project.slug].delivered}</dd>
+              </dl>
+            ) : null}
             {/* ds: the meta row with the action pair, then the credits, on the first screen. */}
             <div className="ds-pj">
               <div className="ds-mt">
