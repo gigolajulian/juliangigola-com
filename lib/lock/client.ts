@@ -3,6 +3,7 @@ import type { Hours } from "@/lib/booking/rules";
 import type { SendRecord, SendResult } from "@/lib/leads/mail/send";
 import type { SentMail, TrackHit, TrackRecord } from "@/lib/leads/mail/track";
 import type { Claim, LedgerRow } from "@/lib/leads/mail/ledger";
+import type { WaitEntry } from "@/lib/booking/waitlist";
 import { HttpError } from "@/lib/http";
 import { outbound } from "@/lib/net";
 
@@ -32,6 +33,12 @@ export type LockOps = {
   hold: [{ id: string; slug: string; start: string }, HoldResult];
   /** The live holds, read only: the picker shows their times as taken. */
   holds: [null, { held: Hold[] }];
+  /** "Tell me when a date opens" (`lib/booking/waitlist.ts`): leave an address, claim the ready entries to mail, drop the mailed, take a person off, read what is held about an address. */
+  waitAdd: [{ email: string; slug: string; month?: string }, { ok: boolean }];
+  waitClaim: [{ send: boolean }, { entries: WaitEntry[] }];
+  waitDone: [string[], { ok: true }];
+  waitForget: [string, { removed: number }];
+  waitFor: [string, { entries: { slug: string; month?: string; askedAt: string; lapsesAt: string }[] }];
   /** Sends a Gmail draft once (`lib/leads/mail/send.ts`): the lock runs one at a time, so a repeat reads the first one's record. */
   sendDraft: [{ id: string; messageId?: string }, SendResult];
   /** A draft's send record, read only: the desk refuses to change or discard a draft that is sending or sent. */
