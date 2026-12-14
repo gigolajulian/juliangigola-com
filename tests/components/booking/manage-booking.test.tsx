@@ -24,6 +24,18 @@ const booking: Managed = {
 };
 
 describe("ManageBooking", () => {
+  it("says payment, not deposit, for a mini, in the refund line", () => {
+    render(
+      <ManageBooking
+        booking={{ ...booking, slug: "minis", session: "Valentine's minis", deposit: 150, fee: 10, full: true }}
+        token="t"
+        open="cancel"
+      />,
+    );
+    expect(document.body.textContent).toMatch(/\$135 of your \$150 payment is refunded/);
+    expect(document.body.textContent).not.toMatch(/deposit/i);
+  });
+
   it("cancels with the refund spelled out first", async () => {
     const fetch = vi.fn(() =>
       Promise.resolve(new Response(JSON.stringify({ record: { ...booking, cancelled: true }, refunded: true }), { status: 200 })),
