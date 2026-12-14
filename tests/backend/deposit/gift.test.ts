@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeKV, FakeStore, fakeLock, LEADS_KEY, reply, GOOGLE_OAUTH as OAUTH } from "../fakes";
+import { FakeKV, FakeStore, fakeLock, LEADS_KEY, leadOf, reply, GOOGLE_OAUTH as OAUTH } from "../fakes";
 import { forgetToken } from "@/lib/google";
 import { BookingLock } from "@/worker/booking-lock";
 import { giftSplit, newCode, normCode } from "@/lib/booking/gift";
@@ -189,6 +189,20 @@ describe("the webhook for a paid gift", () => {
     expect(await mint("pi_GIFT0000000002")).not.toBe(code);
   });
 
+  it("still reaches hello@ once when the lead write fails and Stripe retries", async () => {
+    const key = ctx.env.LEADS_KEY;
+    delete ctx.env.LEADS_KEY;
+    expect((await deliverGift()).status).toBe(500);
+    expect(mails).toHaveLength(1);
+    ctx.env.LEADS_KEY = key;
+    expect((await deliverGift()).status).toBe(200);
+    expect(mails).toHaveLength(1);
+    expect(mails[0].text).toMatch(/Code: JG-/);
+    // A plain payment line, never one that settles an invoice.
+    const lead = await leadOf(ctx.env.INBOX as FakeKV, ASK.buyerEmail);
+    expect(lead?.events?.some((e) => e.kind === "payment" && e.amount === 250)).toBe(true);
+  });
+
   it("mints even when gifts are switched off, so a paid gift is never lost", async () => {
     delete ctx.env.GIFTS_ON;
     expect((await deliverGift()).status).toBe(200);
@@ -242,6 +256,30 @@ describe("POST /api/deposit with a gift code", () => {
     const again = await redeem(code);
     expect(again.status).toBe(200);
     expect((await again.json()).booking.uid).toBe(first.booking.uid);
+    expect(insertedEvents()).toBe(1);
+    // Nothing is mailed or filed twice.
+    expect(mails.filter((m) => m.subject.startsWith("Booked with a gift"))).toHaveLength(1);
+    expect(clientMails).toHaveLength(1);
+  });
+
+  it("gives a spent code's booking to no one else, and not once it is cancelled", async () => {
+    const code = await mint();
+    const first = await (await redeem(code)).json();
+    expect((await redeem(code, { ...BODY, email: "other@example.com" })).status).toBe(409);
+    const { record } = await lockOp(lock(), "get", first.booking.uid);
+    await lockOp(lock(), "cancel", record!.id);
+    const again = await redeem(code);
+    expect(again.status).toBe(409);
+    expect((await again.json()).error).toBe("That gift has already been used.");
+  });
+
+  it("is not blocked by the tab's own hold from trying a card first", async () => {
+    const code = await mint();
+    const hold = crypto.randomUUID();
+    const post = (body: object) =>
+      start(new Request("https://juliangigola.com/api/deposit", { method: "POST", body: JSON.stringify(body) }));
+    expect((await post({ ...BODY, hold })).status).toBe(200);
+    expect((await post({ ...BODY, hold, gift: code })).status).toBe(200);
     expect(insertedEvents()).toBe(1);
   });
 

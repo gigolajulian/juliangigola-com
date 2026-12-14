@@ -58,8 +58,29 @@ export async function POST(request: Request) {
     gift = read.gift;
   }
 
-  // The card sends one hold id per tab (`holdId` in deposit-step.tsx), so its own hold never blocks its retry.
+  // A gift books at once, so it takes no new hold: the lock rechecks the time, books and spends the code in one step.
+  // The tab's own earlier hold (a card tried first) is passed so it does not block this booking, and is dropped with it.
   const asked = asRecord(raw).hold;
+  if (gift) {
+    try {
+      const r = await redeemGift(
+        env,
+        env.STRIPE_SECRET_KEY,
+        gift,
+        b,
+        typeof asked === "string" && HOLD_ID.test(asked) ? asked : undefined,
+        ctx && ((p) => ctx.waitUntil(p)),
+      );
+      if (r.ok)
+        return json({ gift: true, status: "booked", booking: { uid: r.record.id, start: r.record.start }, amount: 0, currency: CURRENCY });
+      if (r.reason === "taken") return taken();
+      return r.reason === "unknown" ? json({ error: "Not a paid session." }, 400) : json({ error: GIFT_SAYS[r.reason], code: "gift" }, 409);
+    } catch (e) {
+      return upstreamError("deposit gift", e, "Could not book that time. Try again.");
+    }
+  }
+
+  // The card sends one hold id per tab (`holdId` in deposit-step.tsx), so its own hold never blocks its retry.
   const hold = typeof asked === "string" && HOLD_ID.test(asked) ? asked : crypto.randomUUID();
   try {
     const held = await lockOp(env, "hold", { id: hold, slug: b.slug, start: b.start }).catch((e: unknown) => {
@@ -71,18 +92,6 @@ export async function POST(request: Request) {
     if (!held && !(await openNow(env.GCAL_OAUTH, b.slug, b.start, { kv: env.INBOX, hours: await liveHours(env) }))) return taken();
   } catch (e) {
     return upstreamError("deposit calendar", e, "Could not reach the calendar. Try again.");
-  }
-
-  if (gift) {
-    try {
-      const r = await redeemGift(env, env.STRIPE_SECRET_KEY, gift, b, hold, ctx && ((p) => ctx.waitUntil(p)));
-      if (r.ok)
-        return json({ gift: true, status: "booked", booking: { uid: r.record.id, start: r.record.start }, amount: 0, currency: CURRENCY });
-      if (r.reason === "taken") return taken();
-      return r.reason === "unknown" ? json({ error: "Not a paid session." }, 400) : json({ error: GIFT_SAYS[r.reason], code: "gift" }, 409);
-    } catch (e) {
-      return upstreamError("deposit gift", e, "Could not book that time. Try again.");
-    }
   }
 
   try {

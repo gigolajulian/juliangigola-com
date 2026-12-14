@@ -5,7 +5,8 @@ import { manageLinks } from "@/lib/booking/manage-link";
 import { GIFT_CENTS, GIFT_KIND, GIFT_MAIL_ON, giftSplit, type Gift } from "@/lib/booking/gift";
 import { CURRENCY } from "@/lib/leads/deposit-terms";
 import { alertAndLog } from "@/lib/leads/hello-log";
-import { logPayment, type PaymentIntent } from "@/lib/leads/sync/stripe-payment";
+import { recordLead } from "@/lib/leads/lead-store";
+import type { PaymentIntent } from "@/lib/leads/sync/stripe-payment";
 import { CLIENT_FROM, clientReplyTo } from "@/lib/email/client-mail";
 import { depositPaid, type BookingRecord } from "@/lib/booking/engine";
 import { whenPT } from "@/lib/time-zone";
@@ -79,27 +80,34 @@ export async function giftPaid(env: Env, key: string, pi: PaymentIntent): Promis
     return null;
   });
   if (!minted) return false;
-  // The money is on the buyer's lead like any payment; the ref keeps a retry to one line.
-  if (!(await logPayment(env, key, pi))) return false;
-  if (!minted.fresh) return true;
   const g = minted.gift;
-  const sent = await mailGift(env, g);
-  await alertAndLog(
-    env,
-    `Gift bought: $${g.cents / 100} from ${g.buyer.name}`,
-    [
-      `${g.buyer.name} <${g.buyer.email}>`,
-      g.to?.email ? `For ${g.to.name ?? "them"} <${g.to.email}>` : "For themselves, or to hand on.",
-      `Code: ${g.code}, good until ${g.expires.slice(0, 10)}.`,
-      sent ? `Emailed to ${g.mail.to}.` : `Not emailed (gift mail is off). Send it by hand to ${g.mail.to}.`,
-      `Stripe: ${dashboardLink(pi.id, key)}`,
-    ],
-    { who: g.buyer.email ? g.buyer : undefined, log: { kind: "gift-bought", booking: pi.id } },
-  ).catch(logged("gift alert", pi.id));
-  return true;
+  // The note first: if the lead write below fails and Stripe retries, the code has already reached hello@.
+  if (minted.fresh) {
+    const sent = await mailGift(env, g);
+    await alertAndLog(
+      env,
+      `Gift bought: $${g.cents / 100} from ${g.buyer.name}`,
+      [
+        `${g.buyer.name} <${g.buyer.email}>`,
+        g.to?.email ? `For ${g.to.name ?? "them"} <${g.to.email}>` : "For themselves, or to hand on.",
+        `Code: ${g.code}, good until ${g.expires.slice(0, 10)}.`,
+        sent ? `Emailed to ${g.mail.to}.` : `Not emailed (gift mail is off). Send it by hand to ${g.mail.to}.`,
+        `Stripe: ${dashboardLink(pi.id, key)}`,
+      ],
+      { who: g.buyer.email ? g.buyer : undefined, log: { kind: "gift-bought", booking: pi.id } },
+    ).catch(logged("gift alert", pi.id));
+  }
+  if (!buyer.email) return true;
+  // A plain payment line on the buyer's lead, never `settles`: a $250 gift must not close a $250 invoice. The ref keeps a retry to one line.
+  const r = await recordLead(env, buyer.email, {
+    event: { at: new Date().toISOString(), kind: "payment", ref: pi.id, note: "Gift session", amount: g.cents / 100 },
+    name: buyer.name,
+  });
+  return r.status !== "failed";
 }
 
-export type Redeemed = { ok: true; record: BookingRecord } | { ok: false; reason: "none" | "used" | "expired" | "taken" | "unknown" };
+export type Redeemed =
+  { ok: true; record: BookingRecord; repeat?: true } | { ok: false; reason: "none" | "used" | "expired" | "taken" | "unknown" };
 
 /**
  * Books `b` paid by gift `g` (read already, checked by the route), with no card. The lock books and marks the code spent
@@ -110,12 +118,14 @@ export async function redeemGift(
   key: string,
   g: Gift,
   b: Booking,
-  hold: string,
+  hold: string | undefined,
   wait?: (p: Promise<unknown>) => void,
 ): Promise<Redeemed> {
   const usd = giftSplit(amountOf(b.slug), g.cents).covered / 100;
-  const r = await lockOp(env, "giftBook", { code: g.code, booking: { ...b, deposit: usd, hold } });
+  const r = await lockOp(env, "giftBook", { code: g.code, booking: { ...b, deposit: usd, ...(hold ? { hold } : {}) } });
   if (!r.ok) return r;
+  // The same request again: its booking was made, mailed and filed the first time.
+  if ("repeat" in r) return r;
   const record = r.record;
   const after = (async () => {
     await alertAndLog(

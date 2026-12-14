@@ -1,4 +1,4 @@
-import { bookOwn, bookingByIntent, type BookInput, type BookResult } from "@/lib/booking/engine";
+import { bookOwn, bookingByIntent, type BookInput, type BookResult, type BookingRecord } from "@/lib/booking/engine";
 import type { HoursKV } from "@/lib/booking/slots";
 import type { Store } from "@/lib/lock/store";
 
@@ -160,13 +160,16 @@ export const spentWhy = (g: Gift | null, now = Date.now()) =>
   !g ? ("none" as const) : g.redeemed ? ("used" as const) : Date.parse(g.expires) <= now ? ("expired" as const) : null;
 
 export type GiftBook = { code: string; booking: BookInput };
-export type GiftBookResult = BookResult | { ok: false; reason: "none" | "used" | "expired" };
+/** `repeat`: the booking this code already made, answered again; the caller does not redo the after-work. */
+export type GiftBookResult =
+  BookResult | { ok: true; record: BookingRecord; repeat: true } | { ok: false; reason: "none" | "used" | "expired" };
 
 /**
  * Books `booking` (its `deposit` is the dollars the gift covers) and marks the code redeemed. Call it only through the lock,
  * where it runs one at a time: two tries on one code cannot both pass. The mark follows the booking, so a booking that
- * fails (time taken, Google down) leaves the code unspent; one that booked but lost its mark is found again by its
- * intent (`bookOwn`) and marked on the retry. A repeat of the booking that spent it answers with that booking.
+ * fails (time taken, Google down) leaves the code unspent. A booking this code already made is answered again to the same
+ * person, never a cancelled one, never to anyone else: the repeat of a request whose answer was lost, or the retry of a
+ * booking that lost its mark (marked now).
  */
 export async function giftBookOwn(
   store: Store,
@@ -177,15 +180,20 @@ export async function giftBookOwn(
 ): Promise<GiftBookResult> {
   const g = await readGift(store, code);
   const intent = giftIntent(code);
-  if (g?.redeemed) {
-    const r = await bookingByIntent(store, intent);
-    return r && r.email === booking.email && r.start === new Date(booking.start).toISOString() && r.slug === booking.slug
-      ? { ok: true, record: r }
+  const mark = (booked: string) =>
+    store.put(giftKey(code), { ...g, redeemed: { intent, booking: booked, at: new Date(now).toISOString() } });
+  const had = g && (await bookingByIntent(store, intent));
+  if (g && had) {
+    if (!g.redeemed) await mark(had.id);
+    return !had.cancelled && had.email === booking.email && had.slug === booking.slug
+      ? g.redeemed
+        ? { ok: true, record: had, repeat: true }
+        : { ok: true, record: had }
       : { ok: false, reason: "used" };
   }
   const why = spentWhy(g, now);
   if (why || !g) return { ok: false, reason: why ?? "none" };
   const res = await bookOwn(store, secret, { ...booking, intent }, kv);
-  if (res.ok) await store.put(giftKey(code), { ...g, redeemed: { intent, booking: res.record.id, at: new Date(now).toISOString() } });
+  if (res.ok) await mark(res.record.id);
   return res;
 }
