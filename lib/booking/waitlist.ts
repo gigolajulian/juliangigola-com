@@ -24,17 +24,18 @@ import { isEmail } from "@/lib/utils";
  * the site's cancel path and from the booking Worker's hourly run, and mails
  * them from book@ like the other client mail.
  *
- * Sending ships OFF (`WAITLIST_SEND`). Julian approved the email's text on
- * 2026-12-13 and said it turns on once this is live. Off, a ready entry is only logged once (slug and a hash prefix, no
- * address) and stays waiting, so nobody who signed up is dropped; turning it
- * on mails every ready entry on the next run.
+ * Sending is ON (`WAITLIST_SEND`): Julian approved the email's text on
+ * 2026-12-13 and said yes to turning it on on 2026-12-14. Off, a ready entry
+ * is only logged once (slug and a hash prefix, no address) and stays waiting,
+ * so nobody who signed up is dropped; on, every ready entry is mailed on the
+ * next run.
  *
  * Marked today: a cancel. Not yet: a released hold (needs the hold to know
  * its session) and a month opening in Hours; both are follow-ups.
  * ─────────────────────────────────────────────────────────────── */
 
-/** Flip to true, in its own PR, once this is live (text approved 2026-12-13). */
-export const WAITLIST_SEND = false;
+/** On since 2026-12-14 (Julian's yes); set false to hold mail without dropping anyone. */
+export const WAITLIST_SEND = true;
 export const WAIT_DAYS = 60;
 /** One key holds the list, so it is capped well under a Durable Object value's 128 KiB. */
 export const WAIT_MAX = 300;

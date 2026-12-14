@@ -169,11 +169,11 @@ const cancel = (id: string, t: string) =>
   });
 
 describe("a cancel", () => {
-  it("ships with sending off", () => {
-    expect(WAITLIST_SEND).toBe(false);
+  it("ships with sending on", () => {
+    expect(WAITLIST_SEND).toBe(true);
   });
 
-  it("readies each waiting entry for that session once, mails nobody while sending is off, and keeps them", async () => {
+  it("mails each waiting entry for that session once, right on the cancel, from book@ with the off link", async () => {
     const start = wednesday(40);
     const month = start.slice(0, 7);
     await signup({ email: "any@b.co", slug: "portraits" });
@@ -181,50 +181,43 @@ describe("a cancel", () => {
     await signup({ email: "other-month@b.co", slug: "portraits", month: "2030-01" });
     await signup({ email: "other-session@b.co", slug: "headshots" });
     const { id, t } = await paid(start);
-    const mailed = client.sent.length;
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const before = client.sent.length;
 
     expect((await cancel(id, t)).status).toBe(200);
 
-    const ready = Object.values(list()).filter((w) => w.ready);
-    expect(ready.map((w) => w.email).sort()).toEqual(["any@b.co", "this@b.co"]);
-    // One would-be notice each, logged once, and not mailed.
-    expect(log.mock.calls.filter((c) => c[0] === "waitlist would mail (send off)")).toHaveLength(2);
-    expect(Object.values(list()).filter((w) => w.noted)).toHaveLength(2);
-    expect(client.sent.slice(mailed).every((m) => String(m.subject).startsWith("Canceled"))).toBe(true);
-    expect(Object.keys(list())).toHaveLength(4);
-
-    // The next run does not log them again.
-    expect(await sendWaitlist(env())).toEqual({ sent: 0, would: 0 });
-    log.mockRestore();
-  });
-
-  it("with sending on: one email per ready entry, from book@, with the off link, then the entry is gone; a second run mails nobody", async () => {
-    const start = wednesday(40);
-    await signup({ email: "any@b.co", slug: "portraits" });
-    await signup({ email: "other-session@b.co", slug: "headshots" });
-    const { id, t } = await paid(start);
-    await cancel(id, t);
-    const before = client.sent.length;
-
-    expect(await sendWaitlist(env(), true)).toEqual({ sent: 1, would: 0 });
-    expect(await sendWaitlist(env(), true)).toEqual({ sent: 0, would: 0 });
-    const mails = client.sent.slice(before);
-    expect(mails).toHaveLength(1);
-    expect(mails[0]).toMatchObject({ to: "any@b.co", from: { email: "book@juliangigola.com" }, subject: "A time opened up: Portraits" });
+    const mails = client.sent.slice(before).filter((m) => String(m.subject).startsWith("A time opened up"));
+    expect(mails.map((m) => m.to).sort()).toEqual(["any@b.co", "this@b.co"]);
+    expect(mails[0]).toMatchObject({ from: { email: "book@juliangigola.com" }, subject: "A time opened up: Portraits" });
     expect(String(mails[0].text)).toContain("https://juliangigola.com/api/waitlist?p=");
-    expect(Object.values(list()).map((w) => w.email)).toEqual(["other-session@b.co"]);
+    expect(Object.values(list()).map((w) => w.email).sort()).toEqual(["other-month@b.co", "other-session@b.co"]);
+
+    // A second run mails nobody.
+    expect(await sendWaitlist(env())).toEqual({ sent: 0, would: 0 });
   });
 
-  it("with sending on and the mail failing: the entry stays for the next run", async () => {
+  it("with the mail failing: the entry stays; sending off only logs it once; the next run on mails it", async () => {
     await signup({ email: "any@b.co", slug: "portraits" });
     const { id, t } = await paid(wednesday(40));
-    await cancel(id, t);
     client.broken = true;
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await sendWaitlist(env(), true)).toEqual({ sent: 0, would: 0 });
+    await cancel(id, t);
     err.mockRestore();
+    client.broken = false;
+    expect(Object.values(list()).filter((w) => w.ready)).toHaveLength(1);
+
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await sendWaitlist(env(), false)).toEqual({ sent: 0, would: 1 });
+    expect(await sendWaitlist(env(), false)).toEqual({ sent: 0, would: 0 });
+    expect(log.mock.calls.filter((c) => c[0] === "waitlist would mail (send off)")).toHaveLength(1);
+    log.mockRestore();
     expect(Object.keys(list())).toHaveLength(1);
+
+    // The failed send's claim holds 10 minutes, then the next run retries it.
+    const later = Date.now() + 11 * 60e3;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(later);
+    expect(await sendWaitlist(env(), true, later)).toEqual({ sent: 1, would: 0 });
+    clock.mockRestore();
+    expect(Object.keys(list())).toHaveLength(0);
   });
 });
 
