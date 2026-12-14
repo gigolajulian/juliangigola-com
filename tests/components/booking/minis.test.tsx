@@ -67,6 +67,7 @@ describe("MiniCards (review A4)", () => {
     expect(card.querySelector(".mn-when")!.textContent).toBe("Sun, Feb 14 · 6 of 12 times left");
     expect(card.textContent).toContain("20 minutes on red gel seamless, five retouched frames. Studio in San Jose.");
     expect(card.textContent).toContain("$150, paid in full");
+    expect(card.textContent).toContain("Cancel 7 or more days ahead and I refund it in full.");
     expect(screen.getByRole("link", { name: "Pick a time for Valentine's minis" }).getAttribute("href")).toBe(
       "/book?mini=valentines-minis-2027",
     );

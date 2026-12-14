@@ -37,6 +37,8 @@ export type Mini = {
 
 /** The Portraits card's photo and crop on /book, for the mini card and its stepper: the API carries no photo yet. */
 const [PHOTO, AT] = PK_PHOTO.portraits!;
+/** Julian's mini refund policy, 2026-12-14 (BACKEND #2182). */
+export const MINI_TERMS = "Cancel 7 or more days ahead and I refund it in full. Inside 7 days there is no refund, but you can move once or send someone in your place.";
 const paidLine = (m: Mini) => `$${m.price}, paid in full`;
 /** "Sat, Feb 14": the day read as a date on the visitor's own calendar, never shifted by a zone. */
 export const miniDay = (day: string) => fromIso(day).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
@@ -83,6 +85,7 @@ export function MiniCards() {
             <p className="mn-look">
               {m.look} {m.place}
             </p>
+            <p className="mn-terms">{MINI_TERMS}</p>
             <div className="mn-go">
               <span className="lbl">{paidLine(m)}</span>
               {m.left > 0 ? (
