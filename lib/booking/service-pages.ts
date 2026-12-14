@@ -537,7 +537,7 @@ export const BOOKING_PAGES: BookingPage[] = [
       {
         q: "How much does a wedding photographer cost in San Francisco or San Jose?",
         // Weddings have no price, so the answer is its own (costAnswer would read "Quoted on request").
-        a: `I quote each wedding on its own, because the price depends on the hours of coverage, how many places I shoot, a second shooter, and travel. Full-day coverage includes an edited gallery and a print release, ready in ${weddings.turnaround}. Book a 15-minute call on this page and I send the quote after it.`,
+        a: `I quote each wedding on its own, because the price depends on the hours of coverage, how many places I shoot, a second shooter, and travel. Full-day coverage includes an edited gallery and a print release, ready in ${weddings.turnaround}. Send me your date below and I'll send a quote.`,
       },
       {
         q: "How far ahead should we book?",

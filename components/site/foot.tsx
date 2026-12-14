@@ -148,6 +148,15 @@ export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
               <Link href={`/book/${b.slug}`}>{b.name}</Link>
             </p>
           ))}
+          <p>
+            <Link href="/weddings">Wedding photos</Link>
+          </p>
+          <p>
+            <Link href="/san-jose-photographer">San Jose</Link>
+          </p>
+          <p>
+            <Link href="/san-francisco-photographer">San Francisco</Link>
+          </p>
         </div>
         <div>
           <p className="mute">Inquire</p>
