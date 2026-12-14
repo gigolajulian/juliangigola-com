@@ -61,9 +61,11 @@ export async function POST(request: Request) {
   if (event.type === "payment_intent.payment_failed" || event.type === "payment_intent.canceled") {
     const pi = event.data?.object;
     const hold = pi?.metadata?.hold;
-    // Only the site's own deposits hold a time. No lock: the hold lapses on its own, so nothing to retry.
-    if (hold && pi && isDeposit(pi))
-      await lockOp(env, "release", hold).catch((e: unknown) => console.error("stripe hold release", String(e)));
+    const take = pi?.metadata?.take;
+    // Only the site's own deposits hold a time, and only this intent's taking of it: a retry from the same tab
+    // may hold the same id again before this lands. No lock: the hold lapses on its own, so nothing to retry.
+    if (hold && take && pi && isDeposit(pi))
+      await lockOp(env, "release", { id: hold, take }).catch((e: unknown) => console.error("stripe hold release", String(e)));
     return text("ok", 200);
   }
   if (event.type !== "payment_intent.succeeded") return text("ok", 200);

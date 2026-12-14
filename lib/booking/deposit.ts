@@ -7,6 +7,7 @@ import { logMail, recordLead } from "@/lib/leads/lead-store";
 import { EARLY_SHARE, EVENTS, refundCents, refundShare, type Booking } from "@/lib/booking/rules";
 import { depositPaid, parseBooking, type BookingEnv, type BookingRecord } from "@/lib/booking/engine";
 import { lockOp } from "@/lib/lock/client";
+import { sendWaitlist } from "@/lib/booking/waitlist";
 import { manageLinks } from "@/lib/booking/manage-link";
 
 /* ── the deposit ──────────────────────────────────────────────────
@@ -75,7 +76,7 @@ export const refKey = (intent: string, part: string) => `dref:${intent}:${part}`
 export const isIntentId = (s: string) => /^pi_[A-Za-z0-9]{8,64}$/.test(s);
 
 /** The PaymentIntent's form, with the booking and its slot hold (`holdOwn`) in its metadata. */
-export function intentForm(b: Booking, hold?: string): { [k: string]: string } {
+export function intentForm(b: Booking, hold?: string, take?: string): { [k: string]: string } {
   const form: { [k: string]: string } = {
     amount: String(amountOf(b.slug)),
     currency: CURRENCY,
@@ -92,6 +93,7 @@ export function intentForm(b: Booking, hold?: string): { [k: string]: string } {
   // on the account (invoices, payment links) alone.
   form["metadata[kind]"] = DEPOSIT_KIND;
   if (hold) form["metadata[hold]"] = hold;
+  if (take) form["metadata[take]"] = take;
   return form;
 }
 
@@ -421,6 +423,8 @@ export async function cancelBooking(
   const gone = { ...who, session: r.session, start: was.start, end: was.end };
   if (await sendCancelled(env.CLIENT_EMAIL, gone, { refund: o.mail(refunded), usd: o.usd, back: o.back }))
     await logMail(env, r.email, cancelledSubject(gone), { to: "client", kind: "cancelled", booking: r.id });
+  // The freed time is ready for anyone waiting on it (never throws; the hourly run retries what fails).
+  await sendWaitlist(env);
   return { refunded, back: refunded ? o.back : 0 };
 }
 

@@ -16,7 +16,7 @@ import { getJson, postJson } from "@/lib/http";
  * the time through the lock, GET /api/deposit/<id> says how that went.
  * ─────────────────────────────────────────────────────────────────── */
 
-type StripeError = { type: string; message?: string; payment_intent?: { status?: string } };
+type StripeError = { type: string; code?: string; message?: string; payment_intent?: { status?: string } };
 type Stripe = {
   elements: (o: object) => Elements;
   confirmCardPayment: (secret: string, o: object) => Promise<{ error?: StripeError }>;
@@ -217,7 +217,8 @@ export function DepositStep({
     if (e.payment_intent?.status === "succeeded" || e.payment_intent?.status === "processing") return void paid(intentId);
     /* Declined: the webhook gave the time back, so the next Pay holds it again with a new intent. This one can no
        longer charge on its own, so a second one is safe here (unlike a lost answer, above). */
-    if (e.type === "card_error") {
+    // A failed bank check (3D Secure) is not a card_error, but it fails the intent the same way.
+    if (e.type === "card_error" || e.code === "payment_intent_authentication_failure") {
       kept.current = null;
       held.current = false;
     }

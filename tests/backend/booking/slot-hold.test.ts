@@ -147,12 +147,27 @@ describe("slot hold", () => {
 
   it("opens the time at once when the payment is declined or cancelled, for the site's own deposits only", async () => {
     await post(BODY);
-    expect((await stripeEvent("payment_intent.payment_failed", { kind: "other", hold: BODY.hold })).status).toBe(200);
+    const take = intents[0].get("metadata[take]")!;
+    expect(take).toMatch(/^[0-9a-f-]{36}$/);
+    expect((await stripeEvent("payment_intent.payment_failed", { kind: "other", hold: BODY.hold, take })).status).toBe(200);
     expect((await post(OTHER)).status).toBe(409);
-    expect((await stripeEvent("payment_intent.payment_failed", { kind: DEPOSIT_KIND, hold: BODY.hold })).status).toBe(200);
+    expect((await stripeEvent("payment_intent.payment_failed", { kind: DEPOSIT_KIND, hold: BODY.hold, take })).status).toBe(200);
     expect((await post(OTHER)).status).toBe(200);
-    expect((await stripeEvent("payment_intent.canceled", { kind: DEPOSIT_KIND, hold: OTHER.hold })).status).toBe(200);
+    const other = intents[1].get("metadata[take]")!;
+    expect((await stripeEvent("payment_intent.canceled", { kind: DEPOSIT_KIND, hold: OTHER.hold, take: other })).status).toBe(200);
     expect((await lockOp(env(), "holds", null)).held).toEqual([]);
+  });
+
+  it("never frees a retry's hold for a late failure of the tab's earlier intent", async () => {
+    await post(BODY);
+    const first = intents[0].get("metadata[take]")!;
+    await post(BODY); // declined, Pay again: same tab, same hold id, a new intent
+    expect(intents[1].get("metadata[take]")).not.toBe(first);
+    expect((await stripeEvent("payment_intent.payment_failed", { kind: DEPOSIT_KIND, hold: BODY.hold, take: first })).status).toBe(200);
+    expect((await post(OTHER)).status).toBe(409);
+    // An intent from before takes were stored names none: it is left to lapse.
+    expect((await stripeEvent("payment_intent.payment_failed", { kind: DEPOSIT_KIND, hold: BODY.hold })).status).toBe(200);
+    expect((await post(OTHER)).status).toBe(409);
   });
 
   it("falls back to the plain calendar check when the lock is not there", async () => {

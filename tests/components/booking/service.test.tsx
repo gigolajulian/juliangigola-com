@@ -8,7 +8,7 @@ vi.stubGlobal(
 );
 
 import { ServiceBook } from "@/components/booking/service";
-import { BOOKING_PAGES } from "@/lib/booking/service-pages";
+import { BOOKING_PAGES, GUIDE_PAGES } from "@/lib/booking/service-pages";
 import { PROJECTS } from "@/lib/work/work";
 
 describe("ServiceBook", () => {
@@ -28,4 +28,9 @@ describe("ServiceBook", () => {
     render(<ServiceBook page={page} frames={PROJECTS.slice(0, 6).map((p) => p.cover)} />);
     expect(screen.getByRole("link", { name: "See the gallery" }).getAttribute("href")).toBe(page.gallery.href);
   });
+});
+
+it("every block's link label sits inside its body, so linked() never glues it on (QA #2161)", () => {
+  for (const p of [...BOOKING_PAGES, ...GUIDE_PAGES])
+    for (const b of p.blocks ?? []) if (b.link) expect(b.body, `${p.slug}: ${b.heading}`).toContain(b.link.label);
 });

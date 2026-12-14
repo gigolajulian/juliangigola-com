@@ -545,6 +545,8 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .reach-send{display:flex;justify-content:flex-end}
 .v3 .reach-row{display:grid;grid-template-columns:1fr 1fr;gap:24px}
 .v3 .reach .fld input,.v3 .reach .fld textarea{font-size:16px;padding:12px 0}
+/* the message box has a full border (v3.css .fld textarea): its text keeps the side padding the underlined fields do without */
+.v3 .reach .fld textarea{padding:12px}
 .v3 .reach .fld ::placeholder{color:var(--mute)}
 .v3 .reach-out{display:flex;flex-direction:column;gap:12px}
 /* References (`reference-picks.tsx`): Upload references (pulled toward a dragged image) and Pick from my work. */
@@ -904,6 +906,10 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 /* Service page (components/booking/service.tsx): head, sequence, rows. */
 .v3 .sv-top{display:flex;flex-direction:column;align-items:flex-start;gap:20px;padding:96px var(--gr) 0 var(--g)}
 .v3 .sv-top .pg-t{max-width:12ch;text-wrap:balance}
+/* City pages: "Photographer" over "in San Francisco", never balanced (it left "in" alone), no nowrap so zoom wraps. */
+.v3 .sv-top .pg-t.city{max-width:none;text-wrap:wrap;line-height:1}
+.v3 .sv-top .pg-t.city span{display:block}
+@media (max-width:640px){.v3 .sv-top .pg-t.city{font-size:clamp(2.25rem,11.5vw,3.5rem)}}
 /* Event photography on one line, the rest of the title under it, sized to the title's column: the line is about 8.4em wide in its font. */
 .v3 .sv-top:has(.pg-t .one){container-type:inline-size}
 .v3 .sv-top .pg-t:has(.one){max-width:none;font-size:min(clamp(3rem,calc(8*var(--v3u)),7rem),calc(100cqw / 8.6))}
@@ -938,6 +944,7 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 @media (max-width:800px){.v3 .sv-top{padding-top:64px}
 .v3 .sv-row{grid-template-columns:minmax(0,1fr);gap:14px}
 .v3 .sv-row li{flex-direction:column;gap:4px}
+.v3 .sv-row li b{white-space:normal}/* a long place name ("The steam vents in the Financial District") ran past 320 */
 .v3 .sv-row li .mute{text-align:left}
 .v3 .sv-row li a{flex-direction:row}}
 @media (min-width:1200px){.v3 .sv-row .cr2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start;column-gap:48px}.v3 .sv-row .cr2 li{grid-row:var(--r);grid-column:var(--c)}}
@@ -2101,7 +2108,7 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
   .v3 .sj-hero{grid-template-columns:1fr;gap:0;min-height:0;padding-top:20px;padding-bottom:0}
   .v3 .sj-copy{display:contents}
   .v3 .sj-path{order:0;margin-bottom:14px}
-  .v3 .sj-h1{order:1;font-size:clamp(3.2rem,15.5vw,5rem)}
+  .v3 .sj-h1{order:1;font-size:clamp(2.25rem,11.5vw,3.5rem);line-height:1}
   .v3 .sj-photo{order:2;margin-top:22px}
   .v3 .sj-lead{order:3;margin-top:24px}
   .v3 .sj-copy .ctas{order:4}
@@ -2110,6 +2117,7 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
   .v3 .sj-head{flex-direction:column;align-items:flex-start;margin-bottom:28px;gap:14px}
   .v3 .sj-shoots{grid-template-columns:1fr 1fr;gap:28px 10px}
   .v3 .sj-shoot h3{font-size:1.25rem}
+  .v3 .sj-shoot{min-width:0}/* a 2-up tile was 143px in a 129px column at 300 */
   .v3 .sj-band{height:150vw;margin-top:88px}
   .v3 .sj-band img{object-position:60% 50%}
   .v3 .sj-band-copy{padding-bottom:32px}

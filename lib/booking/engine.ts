@@ -22,6 +22,7 @@ import { clashes, openNow, type Busy, type HoursKV } from "@/lib/booking/slots";
 import { statusOf } from "@/lib/http";
 import { asRecord } from "@/lib/json";
 import { lockOp, type LockEnv } from "@/lib/lock/client";
+import { markWaiting } from "@/lib/booking/waitlist";
 import type { Store } from "@/lib/lock/store";
 
 const MINUTE_MS = 6e4;
@@ -195,7 +196,8 @@ export const bookingByIntent = async (store: Store, intent: string) => {
  * ─────────────────────────────────────────────────────────────── */
 
 export const HOLD_MS = 10 * 60e3;
-export type Hold = { start: number; end: number; until: number };
+/** `take` names one taking of the hold: a fresh one each time, carried on that payment's intent (`metadata.take`). */
+export type Hold = { start: number; end: number; until: number; take?: string };
 const HOLDS = "holds";
 export type HoldResult = { ok: true; until: number } | { ok: false; reason: "taken" | "held" | "unknown" };
 
@@ -214,7 +216,7 @@ const heldOthers = async (store: Store, mine?: string): Promise<Busy[]> =>
 export async function holdOwn(
   store: Store,
   secret: string | undefined,
-  { id, slug, start }: { id: string; slug: string; start: string },
+  { id, slug, start, take }: { id: string; slug: string; start: string; take?: string },
   kv?: HoursKV,
 ): Promise<HoldResult> {
   const rule = EVENTS[slug];
@@ -232,14 +234,15 @@ export async function holdOwn(
     return { ok: false, reason: "held" };
   if (!(await openNow(secret, slug, start, { kv, hours: await readHours(store) }))) return { ok: false, reason: "taken" };
   const until = Date.now() + HOLD_MS;
-  await store.put(HOLDS, { ...holds, [id]: { start: t, end: t + rule.length * MINUTE_MS, until } });
+  await store.put(HOLDS, { ...holds, [id]: { start: t, end: t + rule.length * MINUTE_MS, until, take } });
   return { ok: true, until };
 }
 
-/** Ends hold `id`: its booking is made, its payment failed, or its card was left. Call it only through the lock. */
-export async function releaseHold(store: Store, id: string): Promise<{ released: boolean }> {
+/** Ends hold `id`: its booking is made, its payment failed, or its card was left. Call it only through the lock.
+    With `take` (a failed payment's webhook), only that taking: the tab's retry may hold the same id again by then. */
+export async function releaseHold(store: Store, id: string, take?: string): Promise<{ released: boolean }> {
   const holds = await liveHolds(store);
-  if (!(id in holds)) return { released: false };
+  if (!(id in holds) || (take !== undefined && holds[id].take !== take)) return { released: false };
   delete holds[id];
   await store.put(HOLDS, holds);
   return { released: true };
@@ -383,6 +386,8 @@ export async function cancelOwn(store: Store, secret: string | undefined, id: st
   }
   const record = { ...was, cancelled: new Date().toISOString() };
   await saveBooking(store, record);
+  // A time is free again: whoever left an address for it is marked ready (`lib/booking/waitlist.ts`). Never undoes the cancel.
+  await markWaiting(store, was.slug, was.start).catch((e: unknown) => console.error("waitlist mark", String(e)));
   return { ok: true, record, was };
 }
 
