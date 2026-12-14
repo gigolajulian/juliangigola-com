@@ -8,6 +8,8 @@ import { openNow } from "@/lib/booking/slots";
 import { PAYMENTS_DOWN, stripe } from "@/lib/stripe";
 import { SMALL_BODY, bodyOf, json, limited, limitedFor, taken, upstreamError } from "@/lib/http";
 import { sha256Hex } from "@/lib/token";
+import { giftSplit, giftsOn, normCode, spentWhy, type Gift } from "@/lib/booking/gift";
+import { GIFT_SAYS, redeemGift } from "@/lib/booking/gift-flow";
 
 /* ── a deposit starts ──────────────────────────────────────────────
  * The card posts the booking it wants; this holds the time in the lock
@@ -15,6 +17,10 @@ import { sha256Hex } from "@/lib/token";
  * and creates the session's PaymentIntent for the Payment Element, the
  * hold's id on its metadata so the webhook's booking can use the time. The amount is set here from the session, never taken from the request.
  * Off (503) until STRIPE_SECRET_KEY is set. See `lib/booking/deposit.ts`.
+ *
+ * A `gift` code (`lib/booking/gift.ts`) pays the deposit with no card: the lock books the time and spends the code in
+ * one step, and the answer is already "booked". A code that does not cover the whole deposit is refused for now
+ * (every deposit is at most the $250 gift); a part payment would need the webhook to spend the code.
  * ─────────────────────────────────────────────────────────────── */
 
 export const dynamic = "force-dynamic";
@@ -23,7 +29,7 @@ const HOLD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const HELD = "Someone is booking this time. Pick another.";
 
 export async function POST(request: Request) {
-  const { env } = await getCloudflareContext({ async: true });
+  const { env, ctx } = await getCloudflareContext({ async: true });
   if (!env.STRIPE_SECRET_KEY) return json({ error: "Deposits are off." }, 503);
 
   const slow = await limited(env.PUBLIC_WRITE_LIMIT, "deposit", request);
@@ -36,6 +42,21 @@ export async function POST(request: Request) {
   // Per address typed in too: many networks starting deposits for one address meet the same five a minute.
   const busy = await limitedFor(env.PUBLIC_WRITE_LIMIT, "deposit", (await sha256Hex(b.email.trim().toLowerCase())).slice(0, 32));
   if (busy) return busy;
+
+  // A gift code: read and checked before the time is held, spent only with the booking.
+  const asking = asRecord(raw).gift;
+  let gift: Gift | undefined;
+  if (asking != null && asking !== "") {
+    if (!giftsOn(env)) return json({ error: "Gift codes are off.", code: "gift" }, 503);
+    const code = normCode(asking);
+    const read = code ? await lockOp(env, "giftRead", code).catch(() => null) : { gift: null };
+    if (!read) return json({ error: "Could not check the code. Try again." }, 502);
+    const why = spentWhy(read.gift);
+    // "used" goes on to the lock: the booking that spent the code, repeated after a lost answer, gets that booking back.
+    if (!read.gift || why === "none" || why === "expired") return json({ error: GIFT_SAYS[why ?? "none"], code: "gift" }, 409);
+    if (giftSplit(amountOf(b.slug), read.gift.cents).card > 0) return json({ error: GIFT_SAYS.short, code: "gift_short" }, 409);
+    gift = read.gift;
+  }
 
   // The card sends one hold id per tab (`holdId` in deposit-step.tsx), so its own hold never blocks its retry.
   const asked = asRecord(raw).hold;
@@ -50,6 +71,18 @@ export async function POST(request: Request) {
     if (!held && !(await openNow(env.GCAL_OAUTH, b.slug, b.start, { kv: env.INBOX, hours: await liveHours(env) }))) return taken();
   } catch (e) {
     return upstreamError("deposit calendar", e, "Could not reach the calendar. Try again.");
+  }
+
+  if (gift) {
+    try {
+      const r = await redeemGift(env, env.STRIPE_SECRET_KEY, gift, b, hold, ctx && ((p) => ctx.waitUntil(p)));
+      if (r.ok)
+        return json({ gift: true, status: "booked", booking: { uid: r.record.id, start: r.record.start }, amount: 0, currency: CURRENCY });
+      if (r.reason === "taken") return taken();
+      return r.reason === "unknown" ? json({ error: "Not a paid session." }, 400) : json({ error: GIFT_SAYS[r.reason], code: "gift" }, 409);
+    } catch (e) {
+      return upstreamError("deposit gift", e, "Could not book that time. Try again.");
+    }
   }
 
   try {

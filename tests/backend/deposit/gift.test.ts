@@ -1,0 +1,314 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FakeKV, FakeStore, fakeLock, LEADS_KEY, reply, GOOGLE_OAUTH as OAUTH } from "../fakes";
+import { forgetToken } from "@/lib/google";
+import { BookingLock } from "@/worker/booking-lock";
+import { giftSplit, newCode, normCode } from "@/lib/booking/gift";
+import { lockOp } from "@/lib/lock/client";
+import { cancelBooking } from "@/lib/booking/deposit";
+
+// Pinned clock, as in api-deposit.test.ts.
+vi.useFakeTimers({ toFake: ["Date"] });
+vi.setSystemTime(new Date("2026-11-11T20:00:00Z"));
+
+/* "Give a session" (`lib/booking/gift.ts`): the purchase intent, the webhook minting one code per purchase, the code
+   read for the redeem field, and a deposit paid by a code with no card, once only. Test mode, off by default. */
+
+const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
+vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
+
+const { POST: buy } = await import("@/app/api/gift/route");
+const { GET: check } = await import("@/app/api/gift/[code]/route");
+const { POST: start } = await import("@/app/api/deposit/route");
+const { POST: hook } = await import("@/app/api/stripe/route");
+
+const WHSEC = "whsec_test";
+const GIFT_PI = "pi_GIFT1234567890";
+const wed = new Date(Date.now() + 7 * 864e5);
+wed.setUTCDate(wed.getUTCDate() + ((3 - wed.getUTCDay() + 7) % 7));
+const START = new Date(Date.UTC(wed.getUTCFullYear(), wed.getUTCMonth(), wed.getUTCDate(), 18)).toISOString();
+const BODY = {
+  slug: "portraits",
+  start: START,
+  timeZone: "America/Los_Angeles",
+  name: "QA Test",
+  email: "qa@example.com",
+  phone: "+14085550100",
+  where: "Studio",
+};
+const ASK = { buyerName: "Sam Buyer", buyerEmail: "sam@example.com", toName: "Ana", toEmail: "ana@example.com", note: "Happy birthday" };
+
+type Call = { url: string; init?: RequestInit };
+let calls: Call[];
+let open: boolean;
+let mails: { subject: string; text: string }[];
+let clientMails: unknown[];
+
+beforeEach(() => {
+  forgetToken();
+  calls = [];
+  open = true;
+  mails = [];
+  clientMails = [];
+  ctx.env = {
+    INBOX: new FakeKV(),
+    LEADS_KEY,
+    PUBLIC_WRITE_LIMIT: { limit: async () => ({ success: true }) },
+    STRIPE_SECRET_KEY: "sk_test_x",
+    STRIPE_WEBHOOK_SECRET: WHSEC,
+    GIFTS_ON: "1",
+    EMAIL: { send: async (m: { subject: string; text: string }) => void mails.push(m) },
+    CLIENT_EMAIL: { send: async (m: unknown) => void clientMails.push(m) },
+    GCAL_OAUTH: OAUTH,
+    BOOKING_LOCK: fakeLock(new BookingLock({ storage: new FakeStore() }, { GCAL_OAUTH: OAUTH })),
+    BOOKING_SECRET: "test-secret",
+  };
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    calls.push({ url, init });
+    if (url.includes("oauth2")) return reply({ access_token: "t", expires_in: 3600 });
+    if (url.includes("/events?q=")) return reply({ items: [] });
+    if (url.includes("/freeBusy"))
+      return reply({
+        calendars: { primary: { busy: open ? [] : [{ start: START, end: new Date(Date.parse(START) + 36e5).toISOString() }] } },
+      });
+    if (url.includes("/events")) return reply({ id: "ev1" });
+    if (url.endsWith("/payment_intents")) return reply({ id: GIFT_PI, client_secret: `${GIFT_PI}_secret_x` });
+    throw new Error(`unexpected fetch ${url}`);
+  });
+});
+
+const stripeCalls = () => calls.filter((c) => c.url.includes("stripe"));
+const json = (body: unknown) => new Request("https://juliangigola.com/api/gift", { method: "POST", body: JSON.stringify(body) });
+const lock = () => ctx.env as Parameters<typeof lockOp>[0];
+
+async function signed(body: string, at = Math.floor(Date.now() / 1000)) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(WHSEC), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${at}.${body}`));
+  return `t=${at},v1=${[...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+/** Stripe's webhook for a paid gift. */
+async function deliverGift(id = GIFT_PI) {
+  const metadata = {
+    kind: "gift",
+    buyerName: ASK.buyerName,
+    buyerEmail: ASK.buyerEmail,
+    toName: ASK.toName,
+    toEmail: ASK.toEmail,
+    note: ASK.note,
+  };
+  const body = JSON.stringify({
+    type: "payment_intent.succeeded",
+    data: { object: { id, amount: 25000, amount_received: 25000, currency: "usd", receipt_email: ASK.buyerEmail, metadata } },
+  });
+  return hook(
+    new Request("https://juliangigola.com/api/stripe", { method: "POST", body, headers: { "stripe-signature": await signed(body) } }),
+  );
+}
+/** A paid gift's code, through the webhook. */
+async function mint(id = GIFT_PI) {
+  expect((await deliverGift(id)).status).toBe(200);
+  const code = /JG-[A-Z0-9]{4}-[A-Z0-9]{4}/.exec(mails.at(-1)!.text)![0];
+  return code;
+}
+const redeem = (code: unknown, body: object = BODY) =>
+  start(new Request("https://juliangigola.com/api/deposit", { method: "POST", body: JSON.stringify({ ...body, gift: code }) }));
+const insertedEvents = () => calls.filter((c) => c.init?.method === "POST" && /\/calendars\/primary\/events\?/.test(c.url)).length;
+
+describe("the code", () => {
+  it("is JG-XXXX-XXXX from a readable alphabet, and a typed one is cleaned up", () => {
+    const c = newCode();
+    expect(c).toMatch(/^JG-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    expect(c).not.toMatch(/[01OIL]/);
+    expect(normCode(` ${c.toLowerCase()} `)).toBe(c);
+    expect(normCode("JG-0000-0000")).toBeNull();
+    expect(normCode("nope")).toBeNull();
+    expect(normCode(5)).toBeNull();
+  });
+
+  it("splits a deposit into what the gift covers and what is left for a card", () => {
+    expect(giftSplit(25000, 25000)).toEqual({ covered: 25000, card: 0 });
+    expect(giftSplit(10000, 25000)).toEqual({ covered: 10000, card: 0 });
+    expect(giftSplit(30000, 25000)).toEqual({ covered: 25000, card: 5000 });
+  });
+});
+
+describe("POST /api/gift", () => {
+  it("makes the fixed $250 intent, whatever amount was sent, tagged as a gift", async () => {
+    const res = await buy(json({ ...ASK, amount: 1 }));
+    expect(await res.json()).toEqual({ clientSecret: `${GIFT_PI}_secret_x`, intentId: GIFT_PI, amount: 25000, currency: "usd" });
+    const form = new URLSearchParams(String(stripeCalls()[0].init!.body));
+    expect(form.get("amount")).toBe("25000");
+    expect(form.get("metadata[kind]")).toBe("gift");
+    expect(form.get("receipt_email")).toBe("sam@example.com");
+    expect(form.get("metadata[toEmail]")).toBe("ana@example.com");
+  });
+
+  it("is off unless GIFTS_ON is 1", async () => {
+    delete ctx.env.GIFTS_ON;
+    expect((await buy(json(ASK))).status).toBe(503);
+    expect(calls).toEqual([]);
+  });
+
+  it("is off on a live key, even with the flag on, and never calls Stripe", async () => {
+    ctx.env.STRIPE_SECRET_KEY = "sk_live_x";
+    expect((await buy(json(ASK))).status).toBe(503);
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses a missing name and a bad email", async () => {
+    expect((await buy(json({ ...ASK, buyerName: "" }))).status).toBe(400);
+    expect((await buy(json({ ...ASK, buyerEmail: "nope" }))).status).toBe(400);
+    expect((await buy(json({ ...ASK, toEmail: "nope" }))).status).toBe(400);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("the webhook for a paid gift", () => {
+  it("mints one code per purchase, tells hello@, and sends nothing to the buyer or recipient", async () => {
+    const code = await mint();
+    expect(mails).toHaveLength(1);
+    expect(mails[0].subject).toBe("Gift bought: $250 from Sam Buyer");
+    expect(mails[0].text).toContain("Not emailed (gift mail is off). Send it by hand to ana@example.com.");
+    // Stripe delivers twice: the same code, no second note.
+    expect((await deliverGift()).status).toBe(200);
+    expect(mails).toHaveLength(1);
+    const { gift } = await lockOp(lock(), "giftRead", code);
+    expect(gift).toMatchObject({
+      code,
+      cents: 25000,
+      intent: GIFT_PI,
+      buyer: { email: "sam@example.com" },
+      to: { email: "ana@example.com" },
+    });
+    expect(Date.parse(gift!.expires) - Date.parse(gift!.at)).toBe(365 * 864e5);
+    // The email is kept, not sent.
+    expect(gift!.mail.to).toBe("ana@example.com");
+    expect(gift!.mail.text).toContain(code);
+    expect(gift!.mail.text).not.toMatch(/!|—|–/);
+    expect(clientMails).toEqual([]);
+    // A second purchase is a second code.
+    expect(await mint("pi_GIFT0000000002")).not.toBe(code);
+  });
+
+  it("mints even when gifts are switched off, so a paid gift is never lost", async () => {
+    delete ctx.env.GIFTS_ON;
+    expect((await deliverGift()).status).toBe(200);
+    expect(mails).toHaveLength(1);
+  });
+});
+
+describe("GET /api/gift/<code>", () => {
+  const ask = (code: string) => check(new Request(`https://juliangigola.com/api/gift/${code}`), { params: Promise.resolve({ code }) });
+
+  it("says a good code's size and date and nothing about who bought it", async () => {
+    const code = await mint();
+    const body = await (await ask(code.toLowerCase())).json();
+    expect(body).toEqual({ valid: true, cents: 25000, expires: new Date(Date.now() + 365 * 864e5).toISOString() });
+  });
+
+  it("says no to an unknown or malformed code, and is off with the flag", async () => {
+    expect(await (await ask("JG-AAAA-AAAA")).json()).toEqual({ valid: false, reason: "none" });
+    expect(await (await ask("nope")).json()).toEqual({ valid: false, reason: "none" });
+    delete ctx.env.GIFTS_ON;
+    expect((await ask("JG-AAAA-AAAA")).status).toBe(503);
+  });
+});
+
+describe("POST /api/deposit with a gift code", () => {
+  it("books with no card and no intent, and the code works once", async () => {
+    const code = await mint();
+    const res = await redeem(code);
+    expect(res.status).toBe(200);
+    const out = await res.json();
+    expect(out).toMatchObject({ gift: true, status: "booked", amount: 0, currency: "usd", booking: { start: START } });
+    expect(insertedEvents()).toBe(1);
+    expect(calls.some((c) => c.url.endsWith("/payment_intents"))).toBe(false);
+    // The record says a $250 deposit was paid, by the gift.
+    const { record } = await lockOp(lock(), "get", out.booking.uid);
+    expect(record).toMatchObject({ intent: `gift:${code}`, deposit: 250 });
+    expect(mails.some((m) => m.subject.startsWith("Booked with a gift"))).toBe(true);
+    // Spent: refused for anyone else, at the field and at the deposit step.
+    expect(await (await redeem(code, { ...BODY, email: "other@example.com" })).json()).toMatchObject({
+      code: "gift",
+      error: "That gift has already been used.",
+    });
+    expect(insertedEvents()).toBe(1);
+    const read = await lockOp(lock(), "giftRead", code);
+    expect(read.gift!.redeemed).toMatchObject({ intent: `gift:${code}` });
+  });
+
+  it("answers the same booking when the same request repeats, without a second event", async () => {
+    const code = await mint();
+    const first = await (await redeem(code)).json();
+    const again = await redeem(code);
+    expect(again.status).toBe(200);
+    expect((await again.json()).booking.uid).toBe(first.booking.uid);
+    expect(insertedEvents()).toBe(1);
+  });
+
+  it("covers a cheaper session's deposit with the same code", async () => {
+    const code = await mint();
+    const out = await (await redeem(code, { ...BODY, slug: "digitals" })).json();
+    const { record } = await lockOp(lock(), "get", out.booking.uid);
+    expect(record).toMatchObject({ deposit: 150 });
+  });
+
+  it("leaves the code unspent when the time is gone", async () => {
+    const code = await mint();
+    open = false;
+    const res = await redeem(code);
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe("taken");
+    expect((await lockOp(lock(), "giftRead", code)).gift!.redeemed).toBeUndefined();
+    open = true;
+    expect((await redeem(code)).status).toBe(200);
+  });
+
+  it("refuses an unknown code, a malformed one and an expired one, booking nothing", async () => {
+    const unknown = await redeem("JG-AAAA-AAAA");
+    expect(unknown.status).toBe(409);
+    expect((await unknown.json()).error).toBe("That code is not right. Check it and try again.");
+    expect((await redeem("nope")).status).toBe(409);
+    expect((await redeem(5)).status).toBe(409);
+    const old = (
+      await lockOp(lock(), "giftMint", {
+        intent: "pi_OLD123456789",
+        cents: 25000,
+        buyer: { name: "Old", email: "old@example.com" },
+        now: Date.now() - 400 * 864e5,
+      })
+    ).gift;
+    const expired = await redeem(old.code);
+    expect(expired.status).toBe(409);
+    expect((await expired.json()).error).toBe("That gift has expired.");
+    expect(insertedEvents()).toBe(0);
+  });
+
+  it("is off with the flag, and an empty gift field is an ordinary deposit", async () => {
+    const code = await mint();
+    delete ctx.env.GIFTS_ON;
+    expect((await redeem(code)).status).toBe(503);
+    expect((await redeem("")).status).toBe(200);
+    expect(calls.some((c) => c.url.endsWith("/payment_intents"))).toBe(true);
+  });
+
+  it("refuses a code that does not cover the whole deposit (a part payment is not built)", async () => {
+    const small = (
+      await lockOp(lock(), "giftMint", { intent: "pi_SMALL12345678", cents: 5000, buyer: { name: "S", email: "s@example.com" } })
+    ).gift;
+    const res = await redeem(small.code);
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe("gift_short");
+    expect(insertedEvents()).toBe(0);
+  });
+
+  it("cancels a gift-paid booking without asking Stripe for a refund, and tells hello@", async () => {
+    const code = await mint();
+    const out = await (await redeem(code)).json();
+    const { record } = await lockOp(lock(), "get", out.booking.uid);
+    calls.length = 0;
+    const r = await cancelBooking(ctx.env as never, record!, record!, "client");
+    expect(r).toEqual({ refunded: undefined, back: 0 });
+    expect(stripeCalls()).toEqual([]);
+    expect(mails.at(-1)!.text).toContain(`Paid with gift code ${code}`);
+  });
+});

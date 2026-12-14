@@ -8,6 +8,7 @@ import { EARLY_SHARE, EVENTS, refundCents, refundShare, type Booking } from "@/l
 import { depositPaid, parseBooking, type BookingEnv, type BookingRecord } from "@/lib/booking/engine";
 import { lockOp } from "@/lib/lock/client";
 import { manageLinks } from "@/lib/booking/manage-link";
+import { isGiftIntent } from "@/lib/booking/gift";
 
 /* ── the deposit ──────────────────────────────────────────────────
  * The paid sessions take a deposit on the
@@ -394,12 +395,14 @@ export async function cancelBooking(
   was: BookingRecord,
   by: "client" | "julian",
 ): Promise<{ refunded: boolean | undefined; back: number }> {
-  const o = (by === "julian" ? deskCancel : clientCancel)(r, was);
+  // A booking paid by a gift code has no card: it is cancelled as one with no deposit, nothing goes to Stripe, and hello@ is told (below).
+  const card = isGiftIntent(r.intent) ? undefined : r.intent;
+  const o = (by === "julian" ? deskCancel : clientCancel)({ ...r, intent: card }, was);
   const who = { name: r.name, email: r.email };
   const key = env.STRIPE_SECRET_KEY;
-  const refund = r.intent && key && o.refund ? { ...o.refund, key } : undefined;
+  const refund = card && key && o.refund ? { ...o.refund, key } : undefined;
   // A refund owed with no key to send it is a failed refund (by hand), never "kept".
-  let refunded: boolean | undefined = r.intent && o.refund && !key ? false : undefined;
+  let refunded: boolean | undefined = card && o.refund && !key ? false : undefined;
   if (refund)
     refunded = await stripe(refund.key, "/refunds", refund.form, refund.ref).then(
       () => true,
@@ -415,7 +418,15 @@ export async function cancelBooking(
   await alertAndLog(
     env,
     o.subject,
-    [`${r.name} <${r.email}>`, o.line, o.money(refunded), ...(r.intent && key ? [`Stripe: ${dashboardLink(r.intent, key)}`] : [])],
+    [
+      `${r.name} <${r.email}>`,
+      o.line,
+      o.money(refunded),
+      ...(card && key ? [`Stripe: ${dashboardLink(card, key)}`] : []),
+      ...(isGiftIntent(r.intent)
+        ? [`Paid with gift code ${r.intent?.slice(5)}: nothing went back to a card. Re-credit it by hand if you want to.`]
+        : []),
+    ],
     { who, log: { kind: "cancelled", booking: r.id } },
   );
   const gone = { ...who, session: r.session, start: was.start, end: was.end };

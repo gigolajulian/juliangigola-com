@@ -1,6 +1,8 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { isIntentId, bookDeposit, verifyStripe } from "@/lib/booking/deposit";
 import { isDeposit } from "@/lib/leads/deposit-terms";
+import { isGift } from "@/lib/booking/gift";
+import { giftPaid } from "@/lib/booking/gift-flow";
 import { recordLead } from "@/lib/leads/lead-store";
 import { logPayment } from "@/lib/leads/sync/stripe-payment";
 import { NO_STORE } from "@/lib/http";
@@ -57,6 +59,8 @@ export async function POST(request: Request) {
 
   const pi = event.data?.object;
   if (!pi?.id || !isIntentId(pi.id)) return text("No intent.", 400);
+  // A gift's code is minted whether or not gifts are on now: a paid gift must never be lost.
+  if (isGift(pi)) return (await giftPaid(env, env.STRIPE_SECRET_KEY, { ...pi, id: pi.id })) ? text("ok", 200) : text("Not minted.", 500);
   if (!isDeposit(pi)) {
     // Not on the lead yet: a 500 makes Stripe deliver it again.
     return (await logPayment(env, env.STRIPE_SECRET_KEY, { ...pi, id: pi.id })) ? text("ok", 200) : text("Not logged.", 500);

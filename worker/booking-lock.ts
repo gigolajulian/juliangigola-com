@@ -16,6 +16,7 @@ import {
   rescheduleOwn,
   writeHours,
 } from "../lib/booking/engine";
+import { giftBookOwn, mintGift, readGift } from "../lib/booking/gift";
 import { type LockOps } from "../lib/lock/client";
 import { takeQuota, type Store } from "../lib/lock/store";
 import { readDraft } from "../lib/leads/mail/drafts";
@@ -83,12 +84,15 @@ export class BookingLock {
       mailRead: (track) => readTrack(store, String(track)),
       mailAll: async () => ({ records: await allTracks(store) }),
       // Queued, so two batches can't both read the person as free.
-      campaignClaim: ({ campaign, to }) =>
-        this.serial(() => claimCampaign(store, String(campaign), String(to), new Date().toISOString())),
+      campaignClaim: ({ campaign, to }) => this.serial(() => claimCampaign(store, String(campaign), String(to), new Date().toISOString())),
       campaignSettle: ({ campaign, to, draftId }) =>
         this.serial(async () => (await settleCampaign(store, String(campaign), String(to), draftId && String(draftId)), { ok: true })),
       campaignLedger: (campaign) => campaignLedger(store, String(campaign)),
       noEmail: ({ to, on }) => this.serial(() => noEmailFlag(store, String(to), typeof on === "boolean" ? on : undefined)),
+      // Queued: one code is minted once per purchase and spent once, with its booking.
+      giftMint: (input) => this.serial(() => mintGift(store, input)),
+      giftRead: async (code) => ({ gift: await readGift(store, String(code)) }),
+      giftBook: (arg) => this.serial(() => giftBookOwn(store, env.GCAL_OAUTH, arg, env.INBOX)),
     };
   }
 

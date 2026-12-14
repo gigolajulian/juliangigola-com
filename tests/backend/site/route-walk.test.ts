@@ -11,9 +11,16 @@ const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
 
 /** Open to anyone: rate-limited, Stripe-signed, or read-only public data. */
-const PUBLIC = new Set(["beacon", "book", "build", "deposit", "deposit/[id]", "slots", "stripe", "weather"]);
+const PUBLIC = new Set(["beacon", "book", "build", "deposit", "deposit/[id]", "gift", "gift/[code]", "slots", "stripe", "weather"]);
 /** Opened by a signed link or a gallery or contract token, tested in their own files. */
-const BY_LINK = new Set(["booking/[id]", "contract/[id]", "proof/[token]", "proof/[token]/send", "proof/[token]/track", "proof/[token]/unlock"]);
+const BY_LINK = new Set([
+  "booking/[id]",
+  "contract/[id]",
+  "proof/[token]",
+  "proof/[token]/send",
+  "proof/[token]/track",
+  "proof/[token]/unlock",
+]);
 
 const API = join(process.cwd(), "app", "api");
 const walk = (dir: string): string[] =>
@@ -45,8 +52,13 @@ describe("every API route", () => {
       expect(verbs.length, `no handler on /api/${route}`).toBeGreaterThan(0);
       for (const m of verbs) {
         const url = `https://juliangigola.com/api/${route.replace(/\[(\w+)\]/g, "x")}`;
-        const req = new Request(url, { method: m, ...(m === "GET" || m === "DELETE" ? {} : { body: "{}", headers: { "content-type": "application/json" } }) });
-        const res = await (mod[m] as (r: Request, c: unknown) => Promise<Response>)(req, { params: Promise.resolve({ id: "x", token: "x" }) });
+        const req = new Request(url, {
+          method: m,
+          ...(m === "GET" || m === "DELETE" ? {} : { body: "{}", headers: { "content-type": "application/json" } }),
+        });
+        const res = await (mod[m] as (r: Request, c: unknown) => Promise<Response>)(req, {
+          params: Promise.resolve({ id: "x", token: "x" }),
+        });
         expect([401, 403], `${m} /api/${route} answered ${res.status}`).toContain(res.status);
       }
     });

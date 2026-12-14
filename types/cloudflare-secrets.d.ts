@@ -138,6 +138,12 @@ interface CloudflareEnv {
    */
   REPLY_DESK?: string;
 
+  /**
+   * "Give a session" (`lib/booking/gift.ts`): "1" turns gift sales and codes on, and only with a Stripe TEST key. Unset: the
+   * gift routes answer 503 and the deposit step refuses a code. Live money for gifts waits for Julian.
+   */
+  GIFTS_ON?: string;
+
   /** Turnstile's secret for the real widget (lib/turnstile.ts). Unset: Cloudflare's always-pass test secret. */
   TURNSTILE_SECRET?: string;
 }
