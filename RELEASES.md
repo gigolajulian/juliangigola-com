@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.574
+
+Booking: Pacific times, Back inside the flow, Pay waits for the card, held times come back when a payment fails, mini session cards, tell me when a date opens, and the step row fits at 300 on later steps.
+
 ## v3.0.573
 
 Mini sessions engine (ships with no minis on sale), share images for headshots and graduation, canonical cover art and events, and shorter descriptions.

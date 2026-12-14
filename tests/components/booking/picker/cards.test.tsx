@@ -29,6 +29,7 @@ import { BookSteps, useStepsLayout } from "@/components/booking/picker/steps";
 import { JgLoad } from "@/components/splash/jg-load";
 import { clock, DAYS, fromIso, MONTHS, type StepsSkin } from "@/components/booking/picker/parts";
 import { forgetAllTimes } from "@/components/booking/picker/use-slots";
+import { TimePicker } from "@/components/booking/picker/time-picker";
 
 const slots = {
   "2026-11-19": ["10:00", "11:00", "12:00"],
@@ -222,4 +223,132 @@ describe("BookSteps", () => {
     // The phone is optional on V3.
     expect(JSON.parse(String(init?.body))).toMatchObject({ slug: "call", name: "Ana Lee", phone: "", start: "2026-11-19T19:00:00.000Z" });
   });
+
+  it("adds one history entry per step: the browser's Back steps back inside the flow and keeps what was typed", async () => {
+    stubFetch();
+    history.replaceState(null, "");
+    render(<Card path="julian/call" title="Pick a time" fallback={null} skin={skin} />);
+    fireEvent.click(await screen.findByRole("button", { name: "11:00 AM" }));
+    fireEvent.click(day("Continue"));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your details");
+    expect(history.state).toMatchObject({ bk: "form" });
+    // the new step's heading has the focus (F15)
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+
+    const name = screen.getByLabelText(/^Name/) as HTMLInputElement;
+    fireEvent.input(name, { target: { value: "Ana Lee" } });
+    act(() => history.back());
+    await screen.findByRole("heading", { name: "Book a call" });
+    expect(day("11:00 AM").getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(day("Continue"));
+    expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe("Ana Lee");
+    // the step's own Back takes the same entry back, so the two Backs never drift apart
+    fireEvent.input(screen.getByLabelText(/^Email/), { target: { value: "ana@example.com" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]);
+    await screen.findByRole("heading", { name: "Book a call" });
+    await waitFor(() => expect(history.state?.bk).toBeUndefined());
+    fireEvent.click(day("Continue"));
+    expect((screen.getByLabelText(/^Email/) as HTMLInputElement).value).toBe("ana@example.com");
+  });
+
+  it("starts on the times on a fresh load, whatever entry the browser kept, and its Back still steps back", async () => {
+    stubFetch();
+    // the details entry an earlier load left (a reload there, or a visit back to it)
+    history.replaceState({ bk: "form", bf: "before" }, "");
+    render(<Card path="julian/call" title="Pick a time" fallback={null} skin={skin} />);
+    await screen.findByRole("spinbutton", { name: "Time" });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Book a call");
+    fireEvent.click(day("11:00 AM"));
+    fireEvent.click(day("Continue"));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your details");
+    fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]);
+    // one Back lands on the old entry, which is the times for this picker
+    await screen.findByRole("heading", { name: "Book a call" });
+    history.replaceState(null, "");
+  });
+
+  it("lists an in-person session's times in Pacific, whatever the visitor's zone, and says so on the details", async () => {
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PK", "pk_test_x");
+    stubFetch();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ timeZone: "America/New_York" } as never);
+    render(<Card path="julian/portraits" title="Pick a time" fallback={null} skin={{ ...skin, name: "Portraits", from: 650 }} />);
+    await screen.findByRole("spinbutton", { name: "Time" });
+    expect(calls()[0][0]).toContain(`timeZone=${encodeURIComponent("America/Los_Angeles")}`);
+    fireEvent.click(day("11:00 AM"));
+    fireEvent.click(day("Continue"));
+    expect(screen.getByText(/11:00 AM PST · Portraits/)).toBeTruthy();
+  });
+
+  it("books a mini session as paid in full: Pacific times, Payment in the steps, the full price on every line (review A4)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PK", "pk_test_x");
+    stubFetch();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ timeZone: "America/New_York" } as never);
+    const steps: string[][] = [];
+    const mini: StepsSkin = { ...skin, name: "Valentine's minis", from: 150, shell: (p) => (steps.push(p.steps), skin.shell(p)) };
+    render(
+      <Card
+        path="juliangigola/valentines-minis-2027"
+        title="Pick a time"
+        fallback={null}
+        skin={mini}
+        full={{ price: 150, place: "Studio in San Jose." }}
+      />,
+    );
+    await screen.findByRole("spinbutton", { name: "Time" });
+    // the client's deposit list does not know the slug: `full` makes it paid, and Pacific
+    expect(calls()[0][0]).toContain("slug=valentines-minis-2027");
+    expect(calls()[0][0]).toContain(`timeZone=${encodeURIComponent("America/Los_Angeles")}`);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Pick a time");
+    expect(steps.at(-1)).toEqual(["Time", "You", "Payment", "Booked"]);
+    fireEvent.click(day("11:00 AM"));
+    fireEvent.click(day("Continue"));
+    expect(screen.queryByText(/balance is due/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Ana Lee" } });
+    fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: "ana@example.com" } });
+    fireEvent.click(day("Continue to $150 payment"));
+    const pay = await screen.findByTestId("deposit");
+    expect(JSON.parse(pay.dataset.body!)).toMatchObject({ slug: "valentines-minis-2027", start: "2026-11-19T19:00:00.000Z" });
+    expect(screen.getByText("Paid in full: $150")).toBeTruthy();
+    expect(screen.getByText("Valentine's minis · 60 minutes · Studio in San Jose")).toBeTruthy();
+    expect(screen.queryByText(/Deposit today|Balance/)).toBeNull();
+    // no booking without the card: a mini never posts to /api/book
+    expect(calls().some(([u]) => u === "/api/book")).toBe(false);
+  });
+  it("offers the waitlist for a month on show with no open day, with that month (review A2)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PK", "pk_test_x");
+    stubFetch();
+    render(<Card path="julian/portraits" title="Pick a time" fallback={null} skin={{ ...skin, name: "Portraits", from: 650 }} startView="month" />);
+    await screen.findByRole("spinbutton", { name: "Time" });
+    expect(screen.queryByText("Tell me when a date opens")).toBeNull();
+    fireEvent.click(day("Later"));
+    expect(screen.getByText("No open times this month.")).toBeTruthy();
+    expect(screen.queryByRole("spinbutton", { name: "Time" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ana@example.com" } });
+    fireEvent.click(day("Notify me"));
+    await screen.findByRole("status");
+    const [, init] = calls().find(([u]) => u === "/api/waitlist")!;
+    expect(JSON.parse(String(init?.body))).toEqual({ email: "ana@example.com", slug: "portraits", month: "2026-12" });
+  });
+
+  it("never offers the waitlist for a call", async () => {
+    stubFetch();
+    render(<Card path="julian/call" title="Pick a time" fallback={null} skin={skin} startView="month" />);
+    await screen.findByRole("spinbutton", { name: "Time" });
+    fireEvent.click(day("Later"));
+    expect(screen.queryByText("Tell me when a date opens")).toBeNull();
+  });
+
+  it("offers the waitlist, with no month, when a paid session has no times at all", async () => {
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PK", "pk_test_x");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ title: "Portraits", length: 60, where: true, slots: {} })),
+    );
+    render(<TimePicker path="julian/portraits" title="Pick a time" fallback={null} skin={{ ...skin, name: "Portraits", from: 650 }} />);
+    expect(await screen.findByText("Tell me when a date opens")).toBeTruthy();
+    expect(screen.getByText(/No open times in the next few months/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Inquire" })).toBeTruthy();
+  });
 });
+
