@@ -45,12 +45,13 @@ import { manageLinks } from "@/lib/booking/manage-link";
 import { type Attachment } from "@/lib/email/hello-mail";
 import { alertAndLog } from "@/lib/leads/hello-log";
 import { stripe } from "@/lib/stripe";
-import { CURRENCY, DEPOSIT, DEPOSIT_KIND, DEPOSIT_SESSIONS, depositFor, LEGACY_DEPOSIT, takesDeposit } from "@/lib/leads/deposit-terms";
+import { CURRENCY, DEPOSIT_KIND, DEPOSIT_SESSIONS, depositFor, LEGACY_DEPOSIT, takesDeposit } from "@/lib/leads/deposit-terms";
 import { logged } from "@/lib/utils";
+import { miniOf } from "@/lib/booking/minis";
 /** The charge in cents for a session. Throws on a slug that takes no deposit: `parseBooking` lets none through. */
 export function amountOf(slug: string): number {
   if (!takesDeposit(slug)) throw new Error("Not a paid session.");
-  return DEPOSIT[slug] * 100;
+  return depositFor(slug) * 100;
 }
 /** How old a webhook's timestamp may be before it is treated as a replay. */
 const TOLERANCE_S = 300;
@@ -58,6 +59,8 @@ const TOLERANCE_S = 300;
 export const RETRY_MS = 1000;
 /** Each paid event's name, as its rule titles it. */
 export const SESSION: { [slug: string]: string } = Object.fromEntries(DEPOSIT_SESSIONS.map((s) => [s, EVENTS[s].title]));
+/** A mini's intent says "paid in full": there is no balance after it. */
+const word = (slug: string) => (miniOf(slug) ? "paid in full" : "deposit");
 
 /** The intent in Stripe's dashboard, test or live as the key is. */
 export const dashboardLink = (intent: string, key: string) =>
@@ -86,7 +89,7 @@ export function intentForm(b: Booking, hold?: string): { [k: string]: string } {
     receipt_email: b.email,
     // Who and which session, readable in Stripe's payments list. Stripe prints it on the client's receipt too.
     // "Session" is the shoot's time, "Booked" the day they paid, both Pacific.
-    description: `${SESSION[b.slug] ?? b.slug} deposit: ${b.name}. Session ${whenPT(b.start)}. Booked ${new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric", year: "numeric" }).format(new Date())}.`,
+    description: `${SESSION[b.slug] ?? EVENTS[b.slug]?.title ?? b.slug} ${word(b.slug)}: ${b.name}. Session ${whenPT(b.start)}. Booked ${new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric", year: "numeric" }).format(new Date())}.`,
   };
   for (const [k, v] of Object.entries(b)) if (v) form[`metadata[${k}]`] = v;
   // Marks the site's own intents: the webhook leaves every other payment
@@ -258,7 +261,8 @@ export async function bookDeposit(
           booking,
           async () => ({
             ...want,
-            session: SESSION[want.slug] ?? want.slug,
+            session: SESSION[want.slug] ?? EVENTS[want.slug]?.title ?? want.slug,
+            ...(miniOf(want.slug) ? { full: true } : {}),
             start: booking.start,
             end: booking.end,
             uid: booking.id,
@@ -419,7 +423,7 @@ export async function cancelBooking(
     [`${r.name} <${r.email}>`, o.line, o.money(refunded), ...(r.intent && key ? [`Stripe: ${dashboardLink(r.intent, key)}`] : [])],
     { who, log: { kind: "cancelled", booking: r.id } },
   );
-  const gone = { ...who, session: r.session, start: was.start, end: was.end };
+  const gone = { ...who, session: r.session, start: was.start, end: was.end, ...(miniOf(r.slug) ? { full: true } : {}) };
   if (await sendCancelled(env.CLIENT_EMAIL, gone, { refund: o.mail(refunded), usd: o.usd, back: o.back }))
     await logMail(env, r.email, cancelledSubject(gone), { to: "client", kind: "cancelled", booking: r.id });
   // The freed time is ready for anyone waiting on it (never throws; the hourly run retries what fails).

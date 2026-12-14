@@ -64,6 +64,20 @@ describe("confirmMail", () => {
     );
   });
 
+  it("words a mini's heads-up and moved-booking notes as a payment, a mini session", () => {
+    const deposit = { ref: "pi_1234567890abc", at: "2026-11-01T18:00:00Z" };
+    const full = { ...base, full: true, deposit: { ...deposit, fee: 10 } };
+    const soon = confirmMail({ ...full, kind: "headsup" }).text;
+    expect(soon).toContain("your mini session is on");
+    expect(confirmMail({ ...full, firstStart: "2026-11-20T18:00:00Z" }).text).toContain("The payment moved with the new date.");
+    expect(confirmMail(full).text).toContain("and the payment moves with it.");
+    for (const t of [soon, confirmMail(full).text, confirmMail({ ...full, kind: "reminder" }).text])
+      expect(t).not.toMatch(/deposit|balance/i);
+    // A normal session keeps its words.
+    expect(confirmMail({ ...base, kind: "headsup", deposit }).text).toContain("your");
+    expect(confirmMail({ ...base, deposit }).text).toContain("the deposit moves with it.");
+  });
+
   it("writes the reminder and the deposit receipt", () => {
     const m = confirmMail({
       ...base,
@@ -128,6 +142,19 @@ describe("sendCancelled", () => {
     expect(mail.sent[0].subject).toBe(cancelledSubject(base));
     expect(mail.sent[0].text).toContain("Hi Ana,");
     expect(mail.sent[0].text).toContain("is not refunded");
+  });
+
+  it("says payment, not deposit, for a mini on every refund line, and keeps deposit for a session", async () => {
+    for (const refund of ["refunded", "early", "mine", "part", "kept"] as const) {
+      const mini = new FakeEmail();
+      await sendCancelled(mini as never, { ...base, full: true }, { refund, usd: 150, back: 105 });
+      expect(mini.sent[0].text, refund).toContain("$150 payment");
+      expect(mini.sent[0].text, refund).not.toMatch(/deposit/i);
+      expect(mini.sent[0].text, refund).toContain("Your mini session on");
+      const plain = new FakeEmail();
+      await sendCancelled(plain as never, base, { refund, usd: 150, back: 105 });
+      expect(plain.sent[0].text, refund).toContain("$150 deposit");
+    }
   });
 
   it("leaves no empty line pairs when there is no deposit", async () => {

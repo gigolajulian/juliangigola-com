@@ -71,9 +71,9 @@ describe("project titles", () => {
     expect(projectTitle("PLACES", "Places")).toBe("PLACES");
   });
   it("adds who made it only while it fits", () => {
-    expect(projectDescription("Editorial by Julian Gigola.")).toBe("Editorial by Julian Gigola. Photographer and creative director in the San Francisco Bay Area.");
+    expect(projectDescription("SAGO", "Editorial by Julian Gigola.")).toBe("SAGO: Editorial by Julian Gigola. Photographer and creative director in the San Francisco Bay Area.");
     const long = "x".repeat(120);
-    expect(projectDescription(long)).toBe(long);
+    expect(projectDescription("SAGO", long)).toBe(`SAGO: ${long}`);
   });
 });
 

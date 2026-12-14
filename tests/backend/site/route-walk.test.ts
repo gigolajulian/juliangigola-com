@@ -11,7 +11,7 @@ const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
 
 /** Open to anyone: rate-limited, Stripe-signed, or read-only public data. */
-const PUBLIC = new Set(["beacon", "book", "build", "deposit", "deposit/[id]", "slots", "stripe", "waitlist", "weather"]);
+const PUBLIC = new Set(["beacon", "book", "build", "deposit", "deposit/[id]", "minis", "slots", "stripe", "waitlist", "weather"]);
 /** Opened by a signed link or a gallery or contract token, tested in their own files. */
 const BY_LINK = new Set(["booking/[id]", "contract/[id]", "proof/[token]", "proof/[token]/send", "proof/[token]/track", "proof/[token]/unlock"]);
 

@@ -1,3 +1,5 @@
+import { MINIS, miniRule, type Mini } from "@/lib/booking/minis";
+
 /* ── when Julian can be booked, for the site's own engine ──────────
  * Wednesday to Sunday from 10 AM Pacific, nothing
  * Monday or Tuesday. The last start is 7 PM. These are the defaults: Julian changes the week and
@@ -54,6 +56,8 @@ export type Rule = {
   ahead?: number;
   /** A call (Meet or phone), not a shoot. */
   call?: boolean;
+  /** One date and its window only, whatever the week says: a mini session (`lib/booking/minis.ts`). */
+  only?: { day: string; window: Window };
 };
 
 /* An hour each side of a shoot, to travel between locations on the same day. */
@@ -74,6 +78,10 @@ export const EVENTS: Record<string, Rule> = Object.assign(Object.create(null) as
   "music-call": { title: "Music call", notice: 120, ...CALL },
   "wedding-call": { title: "Wedding call", notice: 120, ...CALL },
 });
+
+/** Adds a mini (`lib/booking/minis.ts`) to EVENTS under its slug. */
+export const registerMini = (m: Mini) => (EVENTS[m.slug] = miniRule(m));
+MINIS.forEach(registerMini);
 
 /** A cancel 48 hours or more before the start refunds 90% of the deposit
     (10% is the booking fee: no refund is free, and it covers Stripe's own fee, which a refund does
