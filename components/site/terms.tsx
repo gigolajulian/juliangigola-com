@@ -253,6 +253,12 @@ export function TermsColumn() {
           has been moved, the hours are counted from the time you first booked, or the new time if that is earlier.
         </p>
         <p>
+          <strong>Mini sessions.</strong> A mini session is paid in full when you book. If you cancel 7 days or more before it, the whole
+          payment is refunded. Under 7 days it is not refunded. Instead you can move it once, to another open time of the same mini and
+          until 24 hours before, or send someone in your place by replying to your confirmation email with their name. If you do not show
+          up, the payment is not refunded.
+        </p>
+        <p>
           <strong>If I cancel.</strong> If I have to cancel a session, the deposit is refunded in full.
         </p>
         <p>

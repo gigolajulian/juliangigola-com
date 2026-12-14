@@ -4,7 +4,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { depositFor } from "@/lib/leads/deposit-terms";
 import type { Status } from "@/lib/booking/deposit";
-import type { Booking } from "@/lib/booking/rules";
+import { MINI_POLICY, type Booking } from "@/lib/booking/rules";
 import { getJson, postJson } from "@/lib/http";
 
 /* ── the deposit ─────────────────────────────────────────────────────
@@ -482,8 +482,8 @@ export function DepositStep({
         </div>
         <div ref={wallet} className={cn(!wallets && "hidden")} />
         <p className="lbl mute">
-          90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before. Card payment through Stripe. By
-          paying you agree to the{" "}
+          {price ? MINI_POLICY : "90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before."} Card
+          payment through Stripe. By paying you agree to the{" "}
           <a
             href="/legal#terms"
             target="_blank"

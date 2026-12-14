@@ -13,7 +13,8 @@ import { SMALL_BODY, bodyOf, json, limited, upstreamError } from "@/lib/http";
  * token from their mail opens it (`lib/booking/manage-link.ts`); the lock does
  * the change (`lib/booking/engine.ts`). A cancel 48 hours or more before
  * the start refunds the deposit through Stripe, 24 hours or more refunds 70%
- * of it, under that it keeps it (`refundShare`). hello@ hears about every change.
+ * of it, under that it keeps it (`refundShare`). A mini refunds all of it 7 days or more
+ * before and nothing after, and moves once. hello@ hears about every change.
  * The lead desk's own changes have their route, `app/api/booking/[id]/desk`.
  * ─────────────────────────────────────────────────────────────── */
 

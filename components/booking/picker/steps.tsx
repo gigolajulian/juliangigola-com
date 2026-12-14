@@ -8,7 +8,7 @@ import { ReferencePicks } from "@/components/reference-picks";
 import { Calendar, rove } from "@/components/booking/flow";
 import { weekdayDateLabel, localDayKey, weekCells } from "@/components/booking/picker/dates";
 import { Waitlist, waitsFor } from "@/components/booking/waitlist";
-import { duration } from "@/lib/booking/rules";
+import { duration, MINI_POLICY } from "@/lib/booking/rules";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
 import { clockLabel } from "@/lib/booking/clock";
 import { type Shell } from "@/components/enquiry/flow";
@@ -233,7 +233,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       ? [
           `${weekdayDateLabel(date)}, ${range}, ${duration(length)}.`,
           studio ? "San Jose studio. I send the address the day before." : `${booked.where}.`,
-          "Need to move it? Use the link in the confirmation, up to 24 hours before.",
+          full
+            ? "Need to move it? Use the link in the confirmation, once, up to 24 hours before."
+            : "Need to move it? Use the link in the confirmation, up to 24 hours before.",
         ]
       : [
           `${weekdayDateLabel(date)}, ${range}, ${duration(length)}.`,
@@ -426,8 +428,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 {/* The deposit terms before the commit, in deposit-step's wording. */}
                 {paid ? (
                   <p className="lbl mute">
-                    90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before.
-                    {full ? null : " The balance is due after the shoot."}
+                    {full
+                      ? MINI_POLICY
+                      : "90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before. The balance is due after the shoot."}
                   </p>
                 ) : null}
               </fieldset>
