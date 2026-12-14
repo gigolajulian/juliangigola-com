@@ -1847,9 +1847,16 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .sky-rows [data-slot] b{font-size:15px;font-weight:500;letter-spacing:.04em;font-variant-numeric:tabular-nums}
 .v3 .sky-rows [data-slot] small{font-size:12px;letter-spacing:.08em}
 .v3 .sky-rows [data-slot] .hint{margin-left:auto;font-size:11px;letter-spacing:.1em;color:var(--mute)}
-/* the visitor's own clock beside a time listed in Pacific (review F1); the sun hint gives way first on a narrow row */
+/* Times listed in Pacific (review F1 mock): the zone at the right of the first group's head, the visitor's own clock
+   beside each time. On a phone the own clock takes the sun hint's place at the right. */
+.v3 .sky-rows .grp:has(.zn){display:flex;justify-content:space-between;gap:12px}
+.v3 .sky-rows .grp .zn{color:var(--ink)}
 .v3 .sky-rows [data-slot] .own{flex:none;font-size:11px;letter-spacing:.1em;color:var(--mute)}
 .v3 .sky-rows [data-slot]:has(.own) .hint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:700px){.v3 .sky-rows [data-slot] .own{margin-left:auto}.v3 .sky-rows [data-slot]:has(.own) .hint{display:none}}
+/* the deposit step's summary above the bill: the session, the place, two includes (review I3 mock) */
+.v3 .paysum{display:grid;gap:4px}
+.v3 .paysum p{margin:0}
 .v3 .sky-rows [data-slot]::before{content:"";position:absolute;left:0;right:0;top:-1px;height:2px;background:var(--tone);transform:scaleX(0);transform-origin:0 50%;transition:transform var(--oc-400,400ms) var(--ease-out-strong)}
 .v3 .sky-rows [data-slot]:is([aria-pressed="true"],.in){color:var(--tone)}
 .v3 .sky-rows [data-slot][aria-pressed="true"]::before{transform:none}

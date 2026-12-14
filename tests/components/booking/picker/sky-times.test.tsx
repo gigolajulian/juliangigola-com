@@ -82,8 +82,9 @@ it("the sky week shows the days it is given, each under its own weekday; without
 
 it("times listed in Pacific name the zone, and a visitor elsewhere sees their own clock beside each row", () => {
   render(<SkyTimes times={day.slice(0, 3)} picked={600} length={60} ruler={false} choose={() => {}} zone="Pacific time" here="America/New_York" />);
-  expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Morning · Pacific time", "Afternoon"]);
-  expect(screen.getByRole("button", { name: "10:00 AM, 1:00 PM EST your time" }).textContent).toContain("1:00 PM EST");
+  expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Morning, Pacific time", "Afternoon"]);
+  expect(screen.getByText("Pacific time").className).toBe("zn");
+  expect(screen.getByRole("button", { name: "10:00 AM, 1:00 PM your time" }).textContent).toContain("1:00 PM your time");
 });
 
 it("a visitor in Pacific sees no second clock", () => {

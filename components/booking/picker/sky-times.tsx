@@ -33,10 +33,9 @@ export function SkyTimes({
   const away = times.some((x) => Math.round(pacific(Date.parse(x)).hour * 60) !== minutesOf(x));
   // past a dozen times (the 30 minute calls) a ruler's columns get too narrow to read or tap: rows instead
   const ruler = month && times.length <= 12;
-  // the zone over the rows' first group; a ruler's labels are a few columns wide, and the readout under it names the zone
-  const groups = PARTS.map((p, k) => ({ name: away ? `${p.name} in San Jose` : p.name, list: times.filter((x) => pt(x) === k) }))
-    .filter((g) => g.list.length)
-    .map((g, k) => (zone && !k && !ruler ? { ...g, name: `${g.name} · ${zone}` } : g));
+  const groups = PARTS.map((p, k) => ({ name: away ? `${p.name} in San Jose` : p.name, list: times.filter((x) => pt(x) === k) })).filter(
+    (g) => g.list.length,
+  );
   // one Tab stop for the times: the picked one, else the first (review F15)
   const stop = times.some((x) => minutesOf(x) === picked) ? picked : minutesOf(times[0] ?? "");
   const box = React.useRef<HTMLDivElement>(null);
@@ -62,7 +61,7 @@ export function SkyTimes({
         <i aria-hidden="true" />
         <b>{ruler ? h.replace(":00", "") : h}</b>
         <small>{a}</small>
-        {mine ? <span className="own">{mine}</span> : null}
+        {mine ? <span className="own">{mine} your time</span> : null}
         {ruler ? null : <span className="hint">{sunHint(ms)}</span>}
       </button>
     );
@@ -82,9 +81,13 @@ export function SkyTimes({
   let i = 0;
   return (
     <div ref={box} className="sky-rows lbl" onKeyDown={(e) => rove(e, "[data-slot]")}>
-      {groups.map((g) => (
-        <div key={g.name} role="group" aria-label={g.name}>
-          <p className="grp mute">{g.name}</p>
+      {groups.map((g, k) => (
+        <div key={g.name} role="group" aria-label={zone && !k ? `${g.name}, ${zone}` : g.name}>
+          {/* the zone at the right of the first group's head; the ruler's readout names it there (review F1 mock) */}
+          <p className="grp mute">
+            {g.name}
+            {zone && !k ? <span className="zn">{zone}</span> : null}
+          </p>
           {g.list.map((x) => slot(x, i++))}
         </div>
       ))}

@@ -179,11 +179,17 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 Holds {weekdayDateLabel(date)}, {clockLabel(pick.min)} {abbr}
               </span>
             </div>
-            <ul className="inc pay">
-              {[place, ...(skin.includes ?? []).filter((x) => !/^(one hour|\d+ minutes)\b/i.test(x)).slice(0, 2)].map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-            </ul>
+            <div className="paysum lbl">
+              <p>
+                {skin.name} · {duration(length)} · {place}
+              </p>
+              <p className="mute">
+                {(skin.includes ?? [])
+                  .filter((x) => !/^(one hour|\d+ minutes)\b/i.test(x))
+                  .slice(0, 2)
+                  .join(" · ")}
+              </p>
+            </div>
           </>
         }
         body={deposit}

@@ -48,9 +48,9 @@ describe("localDayKey and minutesOf", () => {
 describe("clockIn", () => {
   it("gives the time on another clock, and nothing where that clock reads the same", () => {
     // 10 AM Pacific in December: 1 PM in New York, still 10 AM in Los Angeles
-    expect(clockIn("2026-12-18T10:00:00-08:00", "America/New_York")).toBe("1:00 PM EST");
+    expect(clockIn("2026-12-18T10:00:00-08:00", "America/New_York")).toBe("1:00 PM");
     expect(clockIn("2026-12-18T10:00:00-08:00", "America/Los_Angeles")).toBeNull();
     // across midnight: 10 PM Pacific is 3 PM the next day in Tokyo
-    expect(clockIn("2026-12-18T22:00:00-08:00", "Asia/Tokyo")).toMatch(/^3:00 PM /);
+    expect(clockIn("2026-12-18T22:00:00-08:00", "Asia/Tokyo")).toBe("3:00 PM");
   });
 });
