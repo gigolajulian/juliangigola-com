@@ -2,6 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { liveHours } from "@/lib/booking/engine";
 import { lockOp } from "@/lib/lock/client";
 import { EVENTS } from "@/lib/booking/rules";
+import { miniOf } from "@/lib/booking/minis";
 import { localIso, openStarts, type SlotsAnswer } from "@/lib/booking/slots";
 import { TZ, DAY_MS } from "@/lib/time-zone";
 import { json, limited, upstreamError } from "@/lib/http";
@@ -72,7 +73,7 @@ export async function GET(request: Request) {
     if (day < start || day > end) continue;
     (slots[day] ??= []).push(at);
   }
-  const answer: SlotsAnswer = { title: rule.title, length: rule.length, where: !rule.call, slots };
+  const answer: SlotsAnswer = { title: rule.title, length: rule.length, where: !rule.call && !miniOf(slug), slots };
   await cache?.put(key, Response.json(answer, { headers: { "cache-control": `max-age=${KEEP_S}` } })).catch(() => {});
   return json(answer);
 }
