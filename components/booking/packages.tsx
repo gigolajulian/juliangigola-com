@@ -4,6 +4,8 @@ import { Icon } from "@/components/site/icon";
 import { PkDots } from "@/components/booking/pk-dots";
 import { MiniCards } from "@/components/booking/minis";
 import { PK_PHOTO } from "@/components/booking/pk-photo";
+import { GIFT_PHOTO } from "@/components/booking/gift";
+import { giftsUi } from "@/lib/flags/gifts";
 import { PageFoot } from "@/components/site/foot";
 import { LENGTH, SESSIONS, TAB_ORDER, priceLabel, type SessionSlug } from "@/lib/booking/catalog";
 import { depositFor } from "@/lib/leads/deposit-terms";
@@ -27,6 +29,7 @@ const MORE: [string, string, string][] = [
 ];
 
 export function Packages() {
+  const gift = giftsUi();
   return (
     <div className="v3 contents">
       <section className="v3page" id="p-pk">
@@ -92,8 +95,30 @@ export function Packages() {
                 </li>
               );
             })}
+            {/* Give a session (review A3): no figure on the card, the amount is the API's once the buyer starts */}
+            {gift ? (
+              <li className="pk-c">
+                <Link className="pk-ph" href="/book/gift" tabIndex={-1} aria-hidden="true">
+                  <Image
+                    src={GIFT_PHOTO}
+                    alt=""
+                    fill
+                    sizes="(max-width: 1023px) min(84vw, 340px), (min-width: 1700px) 16vw, 33vw"
+                    loading="lazy"
+                  />
+                </Link>
+                <h2>Give a session</h2>
+                <ul className="pk-in">
+                  <li>A gift card for any session</li>
+                  <li>Sent by email</li>
+                </ul>
+                <Link className="btn" href="/book/gift">
+                  Give a session
+                </Link>
+              </li>
+            ) : null}
           </ul>
-          <PkDots count={CARDS.length} />
+          <PkDots count={CARDS.length + (gift ? 1 : 0)} />
           <p className="pk-more lbl">
             {MORE.map(([q, a, href]) => (
               <Link key={href} href={href} prefetch={false} data-step={href.startsWith("/book/") ? "" : undefined}>

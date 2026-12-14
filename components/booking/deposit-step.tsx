@@ -6,6 +6,8 @@ import { depositFor } from "@/lib/leads/deposit-terms";
 import type { Status } from "@/lib/booking/deposit";
 import type { Booking } from "@/lib/booking/rules";
 import { getJson, postJson } from "@/lib/http";
+import { GiftCode, type Applied } from "@/components/booking/gift-code";
+import { giftsUi } from "@/lib/flags/gifts";
 
 /* ── the deposit ─────────────────────────────────────────────────────
  * Behind `?deposit`: a paid session's deposit
@@ -16,19 +18,19 @@ import { getJson, postJson } from "@/lib/http";
  * the time through the lock, GET /api/deposit/<id> says how that went.
  * ─────────────────────────────────────────────────────────────────── */
 
-type StripeError = { type: string; message?: string; payment_intent?: { status?: string } };
-type Stripe = {
+export type StripeError = { type: string; message?: string; payment_intent?: { status?: string } };
+export type Stripe = {
   elements: (o: object) => Elements;
   confirmCardPayment: (secret: string, o: object) => Promise<{ error?: StripeError }>;
   confirmPayment: (o: object) => Promise<{ error?: StripeError }>;
 };
-type Element = {
+export type Element = {
   mount: (el: HTMLElement) => void;
   on: (e: string, f: (ev: { availablePaymentMethods?: object; complete?: boolean }) => void) => void;
   update: (o: object) => void;
   destroy: () => void;
 };
-type Elements = { create: (t: "cardNumber" | "cardExpiry" | "cardCvc" | "expressCheckout", o?: object) => Element };
+export type Elements = { create: (t: "cardNumber" | "cardExpiry" | "cardCvc" | "expressCheckout", o?: object) => Element };
 declare global {
   interface Window {
     Stripe?: (key: string) => Stripe;
@@ -37,7 +39,7 @@ declare global {
 
 let stripe: Promise<Stripe> | null = null;
 /** Stripe.js from Stripe, once, as it asks to be loaded. */
-function loadStripe() {
+export function loadStripe() {
   stripe ??= new Promise<Stripe>((ok, no) => {
     const go = () => {
       try {
@@ -79,7 +81,7 @@ function ink(el: HTMLElement) {
 
 /** The card fields' type and color; their hairlines are the page's own
     (the boxes they mount in). One-color brand icon. */
-function fieldStyle(el: HTMLElement) {
+export function fieldStyle(el: HTMLElement) {
   const { fg, muted, accent } = ink(el);
   return {
     base: {
@@ -103,7 +105,7 @@ function walletTheme(el: HTMLElement) {
   return dark ? { applePay: "black", googlePay: "black" } : { applePay: "white-outline", googlePay: "white" };
 }
 
-const PAY_FAILED = "That did not go through. Try again, or write to hello@juliangigola.com.";
+export const PAY_FAILED = "That did not go through. Try again, or write to hello@juliangigola.com.";
 
 /* The slot hold's id, one per tab and sent with every deposit: the server holds the time under it while the card is
    paid (`holdOwn`), so my own hold never blocks my retry, an edit, or a reload. */
@@ -167,16 +169,23 @@ export function DepositStep({
      intent and held the time for 10 minutes before Stripe checked it (review F3). */
   const [filled, setFilled] = React.useState({ number: false, expiry: false, cvc: false });
   const complete = filled.number && filled.expiry && filled.cvc;
+  /* A gift code that checked out (review A3): it books with no card, no poll and no references. */
+  const [gift, setGift] = React.useState<Applied | null>(null);
   /* Development only, to see the ends without a charge: `?sim=no` (a
      decline), `ok`, `taken`, `refunded`, `failed`, `slow`, `broken`. */
   const sim =
     process.env.NODE_ENV === "production" ? null : typeof location === "undefined" ? null : new URLSearchParams(location.search).get("sim");
   /** One source for every pay button: when it takes a tap, and what it says while busy (null: its own idle words). */
-  const canPay = (stage === "ready" && (complete || !!sim)) || (!!sim && stage === "loading");
+  const canPay = gift
+    ? stage === "ready" || stage === "loading"
+    : (stage === "ready" && (complete || !!sim)) || (!!sim && stage === "loading");
   // The session's deposit in dollars, for the words and the wallet sheet; the server sets the charge itself.
   const usd = price ?? depositFor(body.slug);
-  const payLabel =
-    stage === "paying"
+  const payLabel = gift
+    ? stage === "paying"
+      ? "Booking"
+      : "Book with gift code"
+    : stage === "paying"
       ? "Paying"
       : stage === "confirming"
         ? "Confirming"
@@ -330,9 +339,19 @@ export function DepositStep({
     };
   }, [tries, body.name, body.email, usd]);
 
+  /* The gift path: POST /api/deposit with the code books at once ({ gift: true, status: "booked" }). */
+  const redeem = async (code: string) => {
+    setStage("paying");
+    setError("");
+    const r = await postJson<{ gift?: boolean; status?: string }>("/api/deposit", { ...body, hold: holdId(), gift: code });
+    if (r.ok && r.data?.gift && r.data.status === "booked") return onBooked();
+    if (!r.ok && r.code === "taken") return setStage("taken");
+    back(!r.ok && (r.code === "gift" || r.code === "gift_short") && r.error ? r.error : PAY_FAILED);
+  };
   const pay = async () => {
     const e = els.current;
     if (stage === "paying") return;
+    if (gift) return redeem(gift.code);
     if (sim) {
       setStage("paying");
       setError("");
@@ -434,21 +453,25 @@ export function DepositStep({
       <div ref={box} className="f-stack" role="region" aria-label="Deposit" aria-busy={stage === "loading"}>
         {head}
         {bill}
-        <label className="fld">
-          <span className="lbl mute">Card</span>
-          <div ref={number} className="f-card" />
-        </label>
-        <div className="f-two">
+        {giftsUi() ? <GiftCode gift={gift} onGift={setGift} /> : null}
+        {/* kept mounted under a gift, so taking the code off brings the card back as it was */}
+        <div className={gift ? "hidden" : "contents"}>
           <label className="fld">
-            <span className="lbl mute">Expiry</span>
-            <div ref={expiry} className="f-card" />
+            <span className="lbl mute">Card</span>
+            <div ref={number} className="f-card" />
           </label>
-          <label className="fld">
-            <span className="lbl mute">CVC</span>
-            <div ref={cvc} className="f-card" />
-          </label>
+          <div className="f-two">
+            <label className="fld">
+              <span className="lbl mute">Expiry</span>
+              <div ref={expiry} className="f-card" />
+            </label>
+            <label className="fld">
+              <span className="lbl mute">CVC</span>
+              <div ref={cvc} className="f-card" />
+            </label>
+          </div>
+          <div ref={wallet} className={cn(!wallets && "hidden")} />
         </div>
-        <div ref={wallet} className={cn(!wallets && "hidden")} />
         <p className="lbl mute">
           90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before. Card payment through Stripe. By
           paying you agree to the{" "}
