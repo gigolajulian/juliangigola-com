@@ -180,8 +180,12 @@ export function ProjectView({
               <dl className="pj-case">
                 <dt>Brief</dt>
                 <dd>{CASE_NOTES[project.slug].brief}</dd>
-                <dt>Where</dt>
-                <dd>{CASE_NOTES[project.slug].where}</dd>
+                {CASE_NOTES[project.slug].where ? (
+                  <>
+                    <dt>Where</dt>
+                    <dd>{CASE_NOTES[project.slug].where}</dd>
+                  </>
+                ) : null}
                 <dt>Delivered</dt>
                 <dd>{CASE_NOTES[project.slug].delivered}</dd>
               </dl>
