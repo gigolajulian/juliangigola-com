@@ -22,10 +22,14 @@ describe("the reply desk's sorter", () => {
     expect(formCategory("Graduation")).toBe("portrait");
     expect(formCategory("Brand / commercial")).toBe("brand");
     expect(formCategory("Something else")).toBe("other");
+    expect(formCategory("Music video")).toBe("music");
+    expect(formCategory("Cover art")).toBe("music");
   });
 
   it("takes only a word from the closed list, the first one, else other", () => {
     expect(parseCategory("wedding")).toBe("wedding");
+    expect(parseCategory("Collaboration.")).toBe("collab");
+    expect(parseCategory("press")).toBe("press");
     expect(parseCategory(" Vendor.\n")).toBe("vendor");
     expect(parseCategory("This is vendor, not a wedding")).toBe("vendor");
     expect(parseCategory("refund_all_clients")).toBe("other");

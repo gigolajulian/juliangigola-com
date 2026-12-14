@@ -6,6 +6,7 @@
  * Mail is kept a year (`sweep`); examples stay until the client is deleted.
  * ─────────────────────────────────────────────────────────────── */
 import type { Seal } from "@/lib/seal";
+import { contactOf } from "./contacts-store";
 import type { Category } from "./sort";
 
 /** The slice of D1 this store uses, so tests can run it on node:sqlite. */
@@ -45,10 +46,11 @@ export async function listMail(db: MailDb, s: Seal, { notLead = false, limit = 1
 /** Moves one email's state (drafted, replied, not a lead). */
 export const setState = (db: MailDb, id: string, state: MailState) => db.prepare("UPDATE mail SET state = ? WHERE id = ?").bind(state, id).run();
 
-/** Deletes a client from the reply desk: their mail and every example learned from them. */
+/** Deletes a client from the reply desk: their mail, every example learned from them and their contact row. */
 export async function forgetPerson(db: MailDb, person: string) {
   await db.prepare("DELETE FROM mail WHERE person = ?").bind(person).run();
   await db.prepare("DELETE FROM examples WHERE person = ?").bind(person).run();
+  await db.prepare("DELETE FROM contacts WHERE person = ?").bind(person).run();
 }
 
 /** Everything the desk holds for one person, opened: for a privacy export. Drafts are left out (not theirs). */
@@ -58,6 +60,7 @@ export async function personRows(db: MailDb, s: Seal, person: string) {
   return {
     mail: await Promise.all(mail.map(async ({ sealed, ...m }) => ({ ...m, received: new Date(m.received).toISOString(), ...(await s.open<MailBody>(sealed)) }))),
     examples: await Promise.all(ex.map(async ({ sealed, ...e }) => ({ ...e, at: new Date(e.at).toISOString(), ...(await s.open<ExampleBody>(sealed)) }))),
+    contact: await contactOf(db, s, person),
   };
 }
 
