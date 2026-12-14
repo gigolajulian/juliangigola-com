@@ -496,6 +496,11 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .rail li.cur{min-width:max-content;padding-right:10px}
 .v3 .rail li.cur+li{min-width:max-content;padding-right:10px}
 .v3 .rail li.cur+li .nm{display:inline}}
+/* later steps (QA 2026-12-14): a done step keeps its number and tick whole, and once two steps are done only the current one is named, or "02" and "03" squeezed into each other at the pay step. The home flow sizes its own row (mtscroll.css). */
+@container rail (max-width:599.98px){
+.v3 .rail-box:not(.mt-bin .rail-box) .rail li.done{min-width:max-content}
+.v3 .rail-box:not(.mt-bin .rail-box) .rail li.done+li.done~li.cur+li{min-width:0;padding-right:0}
+.v3 .rail-box:not(.mt-bin .rail-box) .rail li.done+li.done~li.cur+li .nm{display:none}}
 .v3 .stabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 @media (max-width:700px){.v3 .stabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Wide screens: the
