@@ -351,7 +351,24 @@ export const heroDrivers: Driver[] = [
         }));
       // a swap's incoming photo (mt-dev) only counts once turned in: its src and load change nothing under a letter yet
       const plain = (n: EventTarget | Node | null) => n instanceof HTMLImageElement && !n.classList.contains("mt-dev");
-      const mo = new MutationObserver((rs) => rs.some((r) => r.target === document.documentElement || plain(r.target)) && retone());
+      /* The splash fades the tagline in on its own clock (intro/index.tsx fadeIn), after the last intro step: the wall is still settling
+         then, so a light theme word over a dark photo faded in dark and turned white at full (Mac QA, #2190). Tone it as the fade starts,
+         halfway and at full. */
+      const capFade = () =>
+        st.letters[0]
+          ?.closest(".mt-cap")
+          ?.getAnimations()
+          .forEach((a) => {
+            const t = a.effect?.getComputedTiming();
+            const r = a.playbackRate || 1, // a tap or key hurries the splash (intro/index.tsx arm)
+              left = (Number(t?.delay ?? 0) - Number(a.currentTime ?? 0)) / r,
+              d = Number(t?.duration ?? 0) / r;
+            if (left + d > 0) [0, d / 2, d].forEach((x) => setTimeout(() => ac.signal.aborted || retone(), Math.max(0, left + x)));
+          });
+      const mo = new MutationObserver((rs) => {
+        if (rs.some((r) => r.attributeName === "data-mt-intro")) capFade();
+        if (rs.some((r) => r.target === document.documentElement || plain(r.target))) retone();
+      });
       mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mt-intro", "data-mt-pasthero"] });
       if (st.wall) {
         const on = { capture: true, signal: ac.signal };
