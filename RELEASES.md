@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.571
+
+Case notes on five projects, new LinkedIn and actor headshot pages, and the waitlist API behind the booking Worker with sending off.
+
 ## v3.0.570
 
 The header stops animating when idle, and the Commissions heading and /book step row fit on 300 px phones.
