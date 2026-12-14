@@ -3,6 +3,7 @@ import { FakeEmail, FakeStore, fakeLock } from "../fakes";
 import { dueReminders, findBooking, saveBooking, type BookingRecord } from "@/lib/booking/engine";
 import { BookingLock } from "@/worker/booking-lock";
 import { remind } from "@/worker/index";
+import { MINIS, type Mini } from "@/lib/booking/minis";
 
 // Pinned clock: weekday hours, DST and the 48h refund window must not depend on the day the suite runs.
 vi.useFakeTimers({ toFake: ["Date"] });
@@ -76,6 +77,35 @@ describe("reminders", () => {
     // The next hour does not send it again.
     expect(await remind(env)).toBe(0);
     expect(client.sent).toHaveLength(2);
+  });
+
+  it("words a mini's reminder as a payment, never a deposit, and as a mini session", async () => {
+    const mini: Mini = {
+      slug: "reminder-minis",
+      title: "Valentine's minis",
+      day: "2026-11-12",
+      first: 600,
+      last: 680,
+      length: 20,
+      price: 150,
+      look: "x",
+      place: "Studio in San Jose.",
+    };
+    MINIS.push(mini);
+    try {
+      await saveBooking(
+        store,
+        rec("mini", 23.5, { slug: mini.slug, session: mini.title, intent: "pi_TEST1234567890", deposit: 150, fee: 10 }),
+      );
+      expect(await remind(env)).toBe(1);
+      const text = String(client.sent[0].text);
+      expect(text).toContain("your mini session is tomorrow");
+      expect(text).toContain("a cancellation keeps the payment");
+      expect(text).toContain("Paid in full: $150.00");
+      expect(text).not.toMatch(/deposit|balance/i);
+    } finally {
+      MINIS.length = 0;
+    }
   });
 
   it("retries a failed send once the next hour, and sends it only once", async () => {

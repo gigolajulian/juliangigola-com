@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.573
+
+Mini sessions engine (ships with no minis on sale), share images for headshots and graduation, canonical cover art and events, and shorter descriptions.
+
 ## v3.0.572
 
 Review copy fixes: headshots length, city titles, the weddings enquiry line, and small accessibility items.

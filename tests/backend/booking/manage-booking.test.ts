@@ -4,6 +4,8 @@ import { forgetToken } from "@/lib/google";
 import { bookingToken, manageLinks, tokenOpens } from "@/lib/booking/manage-link";
 import { BookingLock } from "@/worker/booking-lock";
 import { findBooking, saveBooking } from "@/lib/booking/engine";
+import { MINIS } from "@/lib/booking/minis";
+import { registerMini, EVENTS } from "@/lib/booking/rules";
 
 // Pinned clock: weekday hours, DST and the 48h refund window must not depend on the day the suite runs.
 vi.useFakeTimers({ toFake: ["Date"] });
@@ -151,6 +153,39 @@ describe("cancel", () => {
     // A second click does nothing more.
     expect((await post(id, { t, action: "cancel" })).status).toBe(409);
     expect(calls.filter((c) => c.url.endsWith("/refunds"))).toHaveLength(1);
+  });
+
+  it("a mini: the cancel mail and the page's record say payment, never deposit", async () => {
+    const start = wednesday(7);
+    const mini = {
+      slug: "cancel-minis",
+      title: "Valentine's minis",
+      day: start.slice(0, 10),
+      first: 600,
+      last: 680,
+      length: 20,
+      price: 150,
+      look: "x",
+      place: "Studio in San Jose.",
+    };
+    MINIS.push(mini);
+    registerMini(mini);
+    try {
+      const meta = { kind: "deposit", slug: mini.slug, start, timeZone: "America/Los_Angeles", name: "QA Mini", email: "mini@example.com" };
+      expect(await bookDeposit(ctx.env as never, "pi_TEST9999999990", meta, 15000)).toBe("booked");
+      const link = String(client.sent.at(-1)!.text).match(/\/booking\/(\w+)\?t=([\w.-]+)&do=cancel/)!;
+      expect(String(client.sent.at(-1)!.text)).not.toMatch(/deposit|balance/i);
+      const res = await post(link[1], { t: link[2], action: "cancel" });
+      expect(await res.json()).toMatchObject({ refunded: true, back: 135, record: { cancelled: true, full: true } });
+      expect(calls.find((c) => c.url.endsWith("/refunds"))!.form).toContain("amount=13500");
+      const text = String(client.sent.at(-1)!.text);
+      expect(text).toContain("$135 of your $150 payment is refunded to your card. $15 is kept as the booking fee.");
+      expect(text).toContain("Your mini session on");
+      expect(text).not.toMatch(/deposit/i);
+    } finally {
+      MINIS.length = 0;
+      delete EVENTS[mini.slug];
+    }
   });
 
   it("under 48 hours but 24 or more: cancelled, 70% refunded, 30% kept, both told the figure", async () => {
