@@ -3,6 +3,7 @@ import { shareOg } from "@/lib/og/share";
 import { MOTION_SEO } from "@/lib/og/seo";
 import { CONTENT } from "@/lib/content";
 import { VideoIndex } from "@/components/portfolio/video";
+import { nextDiscipline, titleCase } from "@/lib/work/work";
 
 /* /portfolio/video: the films, as one more filter on the work index. Its
  * own route rather than a category, because there are no project pages
@@ -18,5 +19,6 @@ export const metadata: Metadata = {
 
 /* The films as 16:9 tiles. */
 export default function VideoPage() {
-  return <VideoIndex videos={CONTENT.videos} />;
+  const next = nextDiscipline("video");
+  return <VideoIndex videos={CONTENT.videos} onwards={next && { href: next.href, name: titleCase(next.name) }} />;
 }

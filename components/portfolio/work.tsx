@@ -42,13 +42,15 @@ const seen = () =>
     return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
   });
 
-/** Writes or clears `?view=canvas` on the address in place, with no new history entry. */
-const viewUrl = (canvas: boolean) => {
+/** Writes or clears `?view=canvas` or `?view=strip` on the address in place, with no new history entry: Back from a project lands on the same view. */
+const viewUrl = (v?: "canvas" | "strip") => {
   const u = new URL(location.href);
-  if (canvas) u.searchParams.set("view", "canvas");
+  if (v) u.searchParams.set("view", v);
   else u.searchParams.delete("view");
-  if (u.href !== location.href) history.replaceState(null, "", u);
+  if (u.href !== location.href) history.replaceState(history.state, "", u);
 };
+/* The strip's place, kept for the Back from a project: its filter and how far it was scrolled. */
+const STRIP_AT = "portfolio-strip";
 
 /** Writes or clears `?d=<slug>` in place: Back from a project, or a reload, lands on the same filter. */
 const filterUrl = (slug?: string) => {
@@ -134,15 +136,18 @@ export function WorkIndex({
   const [leaving, setLeaving] = React.useState(false);
   const [cvTop, setCvTop] = React.useState(0);
   React.useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (new URLSearchParams(location.search).get("view") === "canvas") setCanvas(true);
+    const v = new URLSearchParams(location.search).get("view");
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (v === "canvas") setCanvas(true);
+    else if (v === "strip") setView("strip");
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
   const closeCanvas = React.useCallback(() => {
-    viewUrl(false);
+    viewUrl(view === "strip" ? "strip" : undefined);
     setCanvas(false);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     setLeaving(true);
-  }, []);
+  }, [view]);
   // An effect, so unmounting mid-fade clears the timer.
   React.useEffect(() => {
     if (!leaving) return;
@@ -194,7 +199,9 @@ export function WorkIndex({
       requestAnimationFrame(() => {
         if (Flip.current && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
           const els = seen();
-          flip.current = Flip.current.getState(els);
+          /* simple: the covers are plain boxes, so Flip skips its matrix pass. That pass inserts and measures a helper
+             node in the grid for every cover, a style recalculation each: 800ms on a phone at 4x with eight in view. */
+          flip.current = Flip.current.getState(els, { simple: true });
           flipAt.current = scrollY;
           const el = document.querySelector<HTMLElement>("#p-work .wgrid:not(.wghost)");
           gridWas.current = el && { el, r: el.getBoundingClientRect() };
@@ -206,12 +213,17 @@ export function WorkIndex({
   };
   const go = (v: typeof view | "canvas") => {
     if (v === "canvas") {
-      viewUrl(true);
+      viewUrl("canvas");
       setCanvas(true);
     } else if (canvas) {
       closeCanvas();
       setView(v);
-    } else flipped({ view: v }, () => setView(v));
+      viewUrl(v === "strip" ? "strip" : undefined);
+    } else
+      flipped({ view: v }, () => {
+        setView(v);
+        viewUrl(v === "strip" ? "strip" : undefined);
+      });
   };
   const {
     raw,
@@ -294,6 +306,7 @@ export function WorkIndex({
        both directions; a chip slides the tiles to their new places, page 400
        on `move`. */
     const tl = F.from(st, {
+      simple: true,
       targets: seen(),
       duration: swap ? 0.6 : 0.4,
       ease: "power3.inOut",
@@ -411,6 +424,38 @@ export function WorkIndex({
     b.style.transform = `scaleX(${m > 0 ? s.scrollLeft / m : 1})`; // a scale, not a width: no layout per scroll frame
   }, []);
   useStripScroll(view, cells, strip, stripBar);
+  /* Back from a project: the strip is where it was left. Declared after useStripScroll, which sends the rail to the start. */
+  const stripLeft = React.useRef(0);
+  const stripFor = React.useRef("");
+  const stripWas = React.useRef<{ f?: string; x?: number } | null>(null);
+  React.useEffect(() => {
+    // only a visit that opened on the strip (Back, a reload) takes the saved place; a later pick of the view starts at the left
+    if (new URLSearchParams(location.search).get("view") !== "strip") return;
+    try {
+      // `||`: development's second run of this effect finds the key already cleared by the first run's cleanup
+      stripWas.current = JSON.parse(sessionStorage.getItem(STRIP_AT) ?? "null") || stripWas.current;
+    } catch {}
+  }, []);
+  React.useEffect(() => {
+    if (view !== "strip") stripLeft.current = 0;
+    const s = strip.current;
+    if (view !== "strip" || !whole || !s) return;
+    stripFor.current = filter;
+    const at = stripWas.current;
+    if (at?.x && at.f === filter) {
+      s.scrollLeft = at.x;
+      if (s.scrollLeft >= at.x - 2) stripWas.current = null; // landed: used once
+    }
+    stripLeft.current = s.scrollLeft;
+  }, [view, whole, filter, cells]);
+  React.useEffect(
+    () => () => {
+      // the rail is gone by now: the last scroll seen stands in for it
+      if (stripLeft.current > 0) sessionStorage.setItem(STRIP_AT, JSON.stringify({ f: stripFor.current, x: stripLeft.current }));
+      else sessionStorage.removeItem(STRIP_AT);
+    },
+    [],
+  );
 
   /* Chips: one row at every width, a fade on the cut chip, and a progress
      line up to tablets. */
@@ -562,7 +607,15 @@ export function WorkIndex({
         {view === "strip" ? (
           <>
             {/* A new chip starts its own strip at the start: the frames it shares with All kept the old scroll. */}
-            <div className="wstrip" key={filter} ref={strip} onScroll={stripBar}>
+            <div
+              className="wstrip"
+              key={filter}
+              ref={strip}
+              onScroll={(e) => {
+                stripLeft.current = e.currentTarget.scrollLeft;
+                stripBar();
+              }}
+            >
               {cells.map(({ f, p }, n) => {
                 /* Name, then discipline, both on the photo, as in the grid. */
                 const cap = p ? <Cap p={p} cls="sc-n" /> : null;
