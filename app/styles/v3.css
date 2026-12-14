@@ -2117,6 +2117,7 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
   .v3 .sj-head{flex-direction:column;align-items:flex-start;margin-bottom:28px;gap:14px}
   .v3 .sj-shoots{grid-template-columns:1fr 1fr;gap:28px 10px}
   .v3 .sj-shoot h3{font-size:1.25rem}
+  .v3 .sj-shoot{min-width:0}/* a 2-up tile was 143px in a 129px column at 300 */
   .v3 .sj-band{height:150vw;margin-top:88px}
   .v3 .sj-band img{object-position:60% 50%}
   .v3 .sj-band-copy{padding-bottom:32px}
