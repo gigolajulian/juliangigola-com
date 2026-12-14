@@ -10,6 +10,7 @@ import { FlowShell, type Shell } from "@/components/enquiry/flow";
 import { PK_PHOTO } from "@/components/booking/pk-photo";
 import { PageFoot } from "@/components/site/foot";
 import { getJson } from "@/lib/http";
+import { MINI_POLICY } from "@/lib/booking/rules";
 
 /* ── mini sessions on /book (review A4) ─────────────────────────────
  * A dated card per mini from GET /api/minis (JG - BACKEND, #2165): 20-minute
@@ -37,8 +38,8 @@ export type Mini = {
 
 /** The Portraits card's photo and crop on /book, for the mini card and its stepper: the API carries no photo yet. */
 const [PHOTO, AT] = PK_PHOTO.portraits!;
-/** Julian's mini refund policy, 2026-12-14 (BACKEND #2182). */
-export const MINI_TERMS = "Cancel 7 or more days ahead and I refund it in full. Inside 7 days there is no refund, but you can move once or send someone in your place.";
+/** Julian's mini refund policy, the same line as checkout, manage and the emails (rules.ts, #2182). */
+export const MINI_TERMS = MINI_POLICY;
 const paidLine = (m: Mini) => `$${m.price}, paid in full`;
 /** "Sat, Feb 14": the day read as a date on the visitor's own calendar, never shifted by a zone. */
 export const miniDay = (day: string) => fromIso(day).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
