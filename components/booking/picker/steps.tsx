@@ -29,7 +29,7 @@ import { forgetTimes } from "@/components/booking/picker/use-slots";
 import { SkyTimes, SkyWeather } from "@/components/booking/picker/sky-times";
 import { skyOn } from "@/lib/flags/sky-flag";
 import { partOf, pacific, sunsetLabel, skyColors } from "@/lib/booking/sky";
-import { DAY_MS, TZ } from "@/lib/time-zone";
+import { DAY_MS } from "@/lib/time-zone";
 import { TurnstilePanel } from "@/components/turnstile";
 
 /** The quiet that ends a trackpad flick: events closer than this are still the same push. */
@@ -503,7 +503,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
             length={length}
             ruler={view === "month"}
             choose={(m) => choose(pick.date, m, true)}
-            zone={tz === TZ ? "Pacific time" : undefined}
+            zone={paid ? "Pacific time" : undefined}
           />
         ) : null}
         {/* The time big, stepped with

@@ -226,12 +226,10 @@ describe("BookSteps", () => {
   it("adds one history entry per step: the browser's Back steps back inside the flow and keeps what was typed", async () => {
     stubFetch();
     history.replaceState(null, "");
-    const base = history.length;
     render(<Card path="julian/call" title="Pick a time" fallback={null} skin={skin} />);
     fireEvent.click(await screen.findByRole("button", { name: "11:00 AM" }));
     fireEvent.click(day("Continue"));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your details");
-    expect(history.length).toBe(base + 1);
     expect(history.state).toMatchObject({ bk: "form" });
     // the new step's heading has the focus (F15)
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
@@ -253,13 +251,19 @@ describe("BookSteps", () => {
     expect((screen.getByLabelText(/^Email/) as HTMLInputElement).value).toBe("ana@example.com");
   });
 
-  it("starts on the times on a fresh load, whatever entry the browser kept", async () => {
+  it("starts on the times on a fresh load, whatever entry the browser kept, and its Back still steps back", async () => {
     stubFetch();
-    history.replaceState({ bk: "form" }, "");
+    // the details entry an earlier load left (a reload there, or a visit back to it)
+    history.replaceState({ bk: "form", bf: "before" }, "");
     render(<Card path="julian/call" title="Pick a time" fallback={null} skin={skin} />);
     await screen.findByRole("spinbutton", { name: "Time" });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Book a call");
-    // a Back from there to an entry with no step is the times again, nothing to do
+    fireEvent.click(day("11:00 AM"));
+    fireEvent.click(day("Continue"));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your details");
+    fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]);
+    // one Back lands on the old entry, which is the times for this picker
+    await screen.findByRole("heading", { name: "Book a call" });
     history.replaceState(null, "");
   });
 

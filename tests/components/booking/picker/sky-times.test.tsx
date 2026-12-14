@@ -105,6 +105,9 @@ it("the times are one Tab stop, the arrows move between them without picking", (
   expect(document.activeElement).toBe(slots[0]);
   fireEvent.keyDown(slots[0], { key: "ArrowUp" });
   expect(document.activeElement).toBe(slots[0]);
+  // Tab leaves from the group's stop, so the picked time is not a second stop on the way out
+  fireEvent.keyDown(slots[0], { key: "Tab" });
+  expect(document.activeElement).toBe(slots[2]);
   expect(choose).not.toHaveBeenCalled();
 });
 

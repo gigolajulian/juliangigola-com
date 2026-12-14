@@ -291,14 +291,16 @@ export function usePicker({ path, title, className, skin, onPicked, startView }:
 const typedOf = (form: FormData) =>
   Object.fromEntries([...form].filter((e): e is [string, string] => typeof e[1] === "string"));
 
-/** The history entry a booking step adds: `bk` names the step (state only, no URL, so a reload starts on the times). */
-type Mark = { bk?: Step };
-const markOf = () => (history.state as Mark | null)?.bk;
+/** The history entry a booking step adds: `bk` names the step, `bf` the picker that added it (state only, no URL, so a
+    reload starts on the times). An entry left by an earlier picker (before a reload, or a visit back) counts as none. */
+type Mark = { bk?: Step; bf?: string };
+const markOf = (state: unknown, id: string) => ((state as Mark | null)?.bf === id ? (state as Mark).bk : undefined);
 
 /* One history entry per step forward (You, Deposit), so the browser's Back steps back inside the flow and a phone's
    swipe back does too (review F2). The step's own Back takes the same entries back, so the two never drift apart.
    The entries carry the router's own state (`__NA`), as the frame viewer's do, so Next restores the same page. */
 export function useStepHistory(step: Step, setStep: (s: Step) => void, can: (to: Step) => boolean) {
+  const [id] = React.useState(() => Math.random().toString(36).slice(2));
   const was = React.useRef(step);
   const popped = React.useRef(false);
   const pushed = React.useRef(false);
@@ -313,16 +315,19 @@ export function useStepHistory(step: Step, setStep: (s: Step) => void, can: (to:
     was.current = step;
     if (popped.current) return void (popped.current = false);
     if ((step === "form" || step === "pay") && STEP_AT[step] > STEP_AT[from]) {
-      history.pushState({ ...history.state, bk: step }, "");
+      history.pushState({ ...history.state, bk: step, bf: id }, "");
       pushed.current = true;
     }
-  }, [step]);
+    // Booked: the steps' entries go, so Back leaves the page at once (the pops land on "done" and change nothing)
+    const bk = markOf(history.state, id);
+    if (step === "done" && bk) history.go(-STEP_AT[bk]);
+  }, [step, id]);
   React.useEffect(() => {
     const pop = (e: PopStateEvent) => {
       const at = now.current;
       // booked is final; a send or a check under way finishes first
       if (at === "done" || at === "sending" || at === "check") return;
-      const bk = (e.state as Mark | null)?.bk;
+      const bk = markOf(e.state, id);
       const to: Step = bk === "form" || bk === "pay" ? bk : "pick";
       if (to === at || !allow.current(to)) return;
       popped.current = true;
@@ -337,14 +342,14 @@ export function useStepHistory(step: Step, setStep: (s: Step) => void, can: (to:
          pushed by then) is never undone. */
       if (!pushed.current) return;
       setTimeout(() => {
-        const bk = markOf();
+        const bk = markOf(history.state, id);
         if (bk && location.pathname === path) history.go(-STEP_AT[bk]);
       });
     };
-  }, [setStep]);
+  }, [setStep, id]);
   /** Back to an earlier step: through the entries this flow added when they are on top, else in place. */
   const backTo = (to: Step) => {
-    const bk = markOf();
+    const bk = markOf(history.state, id);
     const n = STEP_AT[step] - STEP_AT[to];
     if (n > 0 && bk && STEP_AT[bk] === STEP_AT[step]) history.go(-n);
     else setStep(to);

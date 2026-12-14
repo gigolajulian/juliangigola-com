@@ -31,13 +31,14 @@ export function SkyTimes({
   /* Grouped by the light in San Jose, where the shoot is, as the colors are; a visitor on another clock is told so. */
   const pt = (x: string) => partOf(Math.round(pacific(Date.parse(x)).hour * 60));
   const away = times.some((x) => Math.round(pacific(Date.parse(x)).hour * 60) !== minutesOf(x));
-  const groups = PARTS.map((p, k) => ({ name: away ? `${p.name} in San Jose` : p.name, list: times.filter((x) => pt(x) === k) }))
-    .filter((g) => g.list.length)
-    .map((g, k) => (zone && !k ? { ...g, name: `${g.name} · ${zone}` } : g));
-  // one Tab stop for the times: the picked one, else the first (review F15)
-  const stop = times.some((x) => minutesOf(x) === picked) ? picked : minutesOf(times[0] ?? "");
   // past a dozen times (the 30 minute calls) a ruler's columns get too narrow to read or tap: rows instead
   const ruler = month && times.length <= 12;
+  // the zone over the rows' first group; a ruler's labels are a few columns wide, and the readout under it names the zone
+  const groups = PARTS.map((p, k) => ({ name: away ? `${p.name} in San Jose` : p.name, list: times.filter((x) => pt(x) === k) }))
+    .filter((g) => g.list.length)
+    .map((g, k) => (zone && !k && !ruler ? { ...g, name: `${g.name} · ${zone}` } : g));
+  // one Tab stop for the times: the picked one, else the first (review F15)
+  const stop = times.some((x) => minutesOf(x) === picked) ? picked : minutesOf(times[0] ?? "");
   const box = React.useRef<HTMLDivElement>(null);
   useSkyTimesIn(box, times[0]?.slice(0, 10) ?? "");
   const slot = (x: string, i: number) => {

@@ -27,7 +27,10 @@ export function rove(e: React.KeyboardEvent<HTMLElement>, sel: string, row = 1) 
   const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -row, ArrowDown: row }[e.key];
   const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>(sel)];
   const i = all.indexOf(e.target as HTMLButtonElement);
-  if (i < 0 || (!by && e.key !== "Home" && e.key !== "End")) return;
+  if (i < 0) return;
+  // Tab leaves the group from its stop, wherever the arrows left the focus, so the group stays one stop either way
+  if (e.key === "Tab") return void all.find((b) => b.tabIndex === 0 && b !== e.target)?.focus();
+  if (!by && e.key !== "Home" && e.key !== "End") return;
   const on = all.filter((b) => !b.disabled);
   let to: HTMLButtonElement | undefined;
   if (e.key === "Home") to = on[0];
