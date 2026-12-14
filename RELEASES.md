@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.579
+
+The waitlist sends the 'A time opened up' email when a time frees up.
+
 ## v3.0.578
 
 The mini session card uses the same refund line as checkout.
