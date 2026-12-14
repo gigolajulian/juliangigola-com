@@ -161,57 +161,62 @@ function toneCaptions(st: Pick<State, "letters" | "wall" | "toned" | "tonedY">) 
   /* The photo a visitor sees at this point: a hit test, top first. Scanning the photo boxes took the first box in the document that held the point, and on an
      iPhone that was a photo lying under another one. The name block takes no pointer events, so it is not in the way.
      While a swap develops, the incoming photo counts once it has cut in. Off screen there is nothing to hit: bare page. */
-  const hit = (r: DOMRect) =>
-    document
-      .elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-      .find(
-        (n): n is HTMLImageElement =>
-          n instanceof HTMLImageElement &&
-          wallEl.contains(n) &&
-          n.complete &&
-          !!n.naturalWidth &&
-          (!n.classList.contains("mt-dev") || n.hasAttribute("data-on")),
-      ) ?? null;
-  let wd: Element | null = null;
-  let same: HTMLImageElement | null | undefined;
+  const seen = (n: Element | null): n is HTMLImageElement =>
+    n instanceof HTMLImageElement &&
+    wallEl.contains(n) &&
+    n.complete &&
+    !!n.naturalWidth &&
+    (!n.classList.contains("mt-dev") || n.hasAttribute("data-on"));
+  const hit = (r: DOMRect) => document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).find(seen) ?? null;
+  /* The splash makes #main inert (intro/index.tsx) and an inert page takes no hit tests: the tagline fading in found bare page and turned only
+     once the splash ended (Mac QA, #2203). Lifted for this pass only and set back before anything else runs, so no tap or key can land in between.
+     Photo boxes cannot stand in: hidden photos lie under the seen ones there. */
+  const lid = wallEl.closest<HTMLElement>("[inert]");
+  if (lid) lid.inert = false;
   const ts: string[] = [];
-  for (let n = 0; n < st.letters.length; n++) {
-    const w = st.letters[n],
-      r = rs[n];
-    ts[n] = "";
-    if (!r.width) continue;
-    const cy = r.top + r.height / 2;
-    const word = w.parentElement?.classList.contains("wd") ? w.parentElement : null;
-    if (!word) same = undefined;
-    else if (word !== wd) {
-      let z = n;
-      while (st.letters[z + 1]?.parentElement === word) z++;
-      const a = hit(r);
-      same = z === n || a === hit(rs[z]) ? a : undefined;
-    }
-    wd = word;
-    const im = same !== undefined ? same : hit(r);
-    let t = "p"; // bare page
-    if (im) {
-      const g = grid(im);
-      if (!g) t = BAKING.has(im) ? (w.dataset.tone ?? "") : "";
-      else {
-        // object-fit: cover, centred: where the letter falls in the whole picture
-        const b = im.getBoundingClientRect();
-        const k = Math.max(b.width / im.naturalWidth, b.height / im.naturalHeight),
-          dw = im.naturalWidth * k,
-          dh = im.naturalHeight * k;
-        const at = (x: number) => Math.floor(clamp((x - b.left + (dw - b.width) / 2) / dw, 0, 0.999) * GW);
-        const row = Math.floor(clamp((cy - b.top + (dh - b.height) / 2) / dh, 0, 0.999) * GH) * GW;
-        const c0 = at(Math.max(r.left, b.left)),
-          c1 = at(Math.min(r.right, b.right));
-        let sum = 0;
-        for (let c = c0; c <= c1; c++) sum += g[row + c];
-        // a letter across the photo's edge belongs to whichever side holds most of it: the hit test alone is off by a pixel there
-        t = Math.min(r.right, b.right) - Math.max(r.left, b.left) < r.width / 2 ? "p" : sum / (c1 - c0 + 1) >= LIGHT ? "k" : "w";
+  try {
+    let wd: Element | null = null;
+    let same: HTMLImageElement | null | undefined;
+    for (let n = 0; n < st.letters.length; n++) {
+      const w = st.letters[n],
+        r = rs[n];
+      ts[n] = "";
+      if (!r.width) continue;
+      const cy = r.top + r.height / 2;
+      const word = w.parentElement?.classList.contains("wd") ? w.parentElement : null;
+      if (!word) same = undefined;
+      else if (word !== wd) {
+        let z = n;
+        while (st.letters[z + 1]?.parentElement === word) z++;
+        const a = hit(r);
+        same = z === n || a === hit(rs[z]) ? a : undefined;
       }
+      wd = word;
+      const im = same !== undefined ? same : hit(r);
+      let t = "p"; // bare page
+      if (im) {
+        const g = grid(im);
+        if (!g) t = BAKING.has(im) ? (w.dataset.tone ?? "") : "";
+        else {
+          // object-fit: cover, centred: where the letter falls in the whole picture
+          const b = im.getBoundingClientRect();
+          const k = Math.max(b.width / im.naturalWidth, b.height / im.naturalHeight),
+            dw = im.naturalWidth * k,
+            dh = im.naturalHeight * k;
+          const at = (x: number) => Math.floor(clamp((x - b.left + (dw - b.width) / 2) / dw, 0, 0.999) * GW);
+          const row = Math.floor(clamp((cy - b.top + (dh - b.height) / 2) / dh, 0, 0.999) * GH) * GW;
+          const c0 = at(Math.max(r.left, b.left)),
+            c1 = at(Math.min(r.right, b.right));
+          let sum = 0;
+          for (let c = c0; c <= c1; c++) sum += g[row + c];
+          // a letter across the photo's edge belongs to whichever side holds most of it: the hit test alone is off by a pixel there
+          t = Math.min(r.right, b.right) - Math.max(r.left, b.left) < r.width / 2 ? "p" : sum / (c1 - c0 + 1) >= LIGHT ? "k" : "w";
+        }
+      }
+      ts[n] = t;
     }
-    ts[n] = t;
+  } finally {
+    if (lid) lid.inert = true;
   }
   // one tone per word: a word takes what most of its letters sit on, so it turns whole and never splits black and white.
   // A letter over the bare page, where a word hangs past its photo, keeps the page tone: the photo's white is lost on the light page (QA, #1203).
@@ -351,22 +356,22 @@ export const heroDrivers: Driver[] = [
         }));
       // a swap's incoming photo (mt-dev) only counts once turned in: its src and load change nothing under a letter yet
       const plain = (n: EventTarget | Node | null) => n instanceof HTMLImageElement && !n.classList.contains("mt-dev");
-      /* The splash fades the tagline in on its own clock (intro/index.tsx fadeIn), after the last intro step: the wall is still settling
-         then, so a light theme word over a dark photo faded in dark and turned white at full (Mac QA, #2190). Tone it as the fade starts,
-         halfway and at full. */
-      const capFade = () =>
-        st.letters[0]
-          ?.closest(".mt-cap")
-          ?.getAnimations()
-          .forEach((a) => {
-            const t = a.effect?.getComputedTiming();
-            const r = a.playbackRate || 1, // a tap or key hurries the splash (intro/index.tsx arm)
-              left = (Number(t?.delay ?? 0) - Number(a.currentTime ?? 0)) / r,
-              d = Number(t?.duration ?? 0) / r;
-            if (left + d > 0) [0, d / 2, d].forEach((x) => setTimeout(() => ac.signal.aborted || retone(), Math.max(0, left + x)));
-          });
+      /* The last intro step comes while the splash's columns still rise (intro/index.tsx): toned then, a light theme word over a dark photo
+         faded in dark and turned white once the splash ended (Mac QA, #2190). Each splash move retones as it lands, so the tagline's fade
+         starts on the settled wall. A tap or key hurries the splash and the wall still moves as the tagline fades in: then it is followed
+         frame by frame until it lands. */
+      const settle = () => {
+        const as = st.wall?.getAnimations({ subtree: true }) ?? [];
+        as.forEach((a) => a.finished.then(() => ac.signal.aborted || retone(), () => {}));
+        const follow = () => {
+          if (ac.signal.aborted || !as.some((a) => a.playState === "running")) return;
+          if (as.some((a) => a.playbackRate > 1)) retone();
+          requestAnimationFrame(follow);
+        };
+        follow();
+      };
       const mo = new MutationObserver((rs) => {
-        if (rs.some((r) => r.attributeName === "data-mt-intro")) capFade();
+        if (rs.some((r) => r.attributeName === "data-mt-intro")) settle();
         if (rs.some((r) => r.target === document.documentElement || plain(r.target))) retone();
       });
       mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mt-intro", "data-mt-pasthero"] });
