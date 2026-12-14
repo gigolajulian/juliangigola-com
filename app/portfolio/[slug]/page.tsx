@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CoverPage } from "@/components/cover/cover-page";
+import { CANONICAL_TO } from "@/lib/work/project-href";
 import { DISCIPLINE_SEO, SESSION_SEO, projectDescription, projectTitle } from "@/lib/og/seo";
 import { projectFacts, shareMeta } from "@/lib/og/share";
 import { ProjectView } from "@/components/portfolio/project";
@@ -47,13 +48,13 @@ export async function generateMetadata(props: PageProps<"/portfolio/[slug]">): P
   const gallery = isDisciplineGallery(project) ? DISCIPLINE_SEO[project.slug] : undefined;
   const count = project === COVER_ART ? COVER_RELEASES.length : project.images.length;
   const title = session?.title ?? gallery?.title ?? projectTitle(project.name, facts.discipline);
-  const description = session?.description ?? gallery?.description(count) ?? projectDescription(facts.description);
+  const description = session?.description ?? gallery?.description(count) ?? projectDescription(project.name, facts.description);
 
   return {
     title,
     description,
-    // the weddings gallery is the same subject as /weddings, which is the page to rank (audit R1)
-    alternates: { canonical: project.slug === "weddings" ? "/weddings" : `/portfolio/${project.slug}` },
+    // weddings, cover art and events are the same subject as a service page, which is the page to rank (audit R1, F10)
+    alternates: { canonical: CANONICAL_TO[project.slug] ?? `/portfolio/${project.slug}` },
     /* Unlisted means unlisted. The sitemap already leaves it out, but a
        page off every index that Google still holds is a page Julian took
        off the site and can be found on it anyway - by the one listing he

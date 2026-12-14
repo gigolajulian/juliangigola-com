@@ -744,7 +744,7 @@ export const BOOKING_PAGES: BookingPage[] = [
     name: "Events",
     title: "Event Photographer, San Jose & San Francisco",
     description:
-      "Event photography in San Francisco and San Jose. I shoot concerts, club nights, DJ sets, launches, and brand events in the light the room already has, and deliver an edited gallery. Quoted on request.",
+      "Event photography in San Francisco and San Jose. I shoot concerts, club nights, launches, and brand events in the light the room has. Quoted on request.",
     h1: "Event photography in San Jose & San Francisco",
     h1One: true,
     kicker: "Concerts · Club nights · Launches",
@@ -1049,7 +1049,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     slug: "san-francisco-photographer",
     name: "San Francisco",
     area: ["San Francisco"],
-    title: "Photographer in San Francisco | Portraits, Headshots, Events",
+    title: "Photographer in San Francisco | Portraits and Headshots",
     description:
       "Photographer in San Francisco for portraits, headshots, events, and editorial work, at City Hall, Embarcadero station, the Financial District, the Bay Bridge, and Twin Peaks.",
     h1: "Photographer in San Francisco",
@@ -1091,7 +1091,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     slug: "san-jose-photographer",
     name: "San Jose",
     area: ["San Jose"],
-    title: "San Jose Photographer | Portraits, Headshots and Editorial",
+    title: "San Jose Photographer | Portraits and Headshots",
     description:
       "Photographer in San Jose with a studio in the city: portraits, headshots, editorial and brand work, and travel to San Francisco, Oakland, and Santa Cruz.",
     h1: "San Jose Photographer",
