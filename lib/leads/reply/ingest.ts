@@ -5,6 +5,7 @@
  *   sealed (`store.ts`). A vendor pitch is stored as not a lead.
  * - His reply out: the mail it answers (same Gmail thread) moves to replied,
  *   and the pair becomes an example the drafts learn from (step 3).
+ * - Contacts: each human sender also becomes a contact with a role (`noteContact`).
  * - Backfill: his sent replies from the last 3 years, a few per run, under the cap.
  * - Tone: his older iCloud replies, imported once, as examples with no incoming side.
  * A model failure or the daily cap never drops mail: it is stored as "other".
@@ -13,6 +14,8 @@
 import type { Seal } from "@/lib/seal";
 import { realFrom } from "@/lib/email/client-mail";
 import { fromB64url, logged } from "@/lib/utils";
+import { keywordRole, linksFrom, parseRole, rolePrompt, type Role } from "./contacts";
+import { noteSent, upsertContact } from "./contacts-store";
 import { parseCategory, skipMail, sortPrompt, type Category } from "./sort";
 import { addExample, addMail, canSpend, setState, spend, type MailDb } from "./store";
 
@@ -23,6 +26,8 @@ export const EMBED_MODEL = "@cf/baai/bge-m3";
 /** Neurons per call, rounded well up from the models' per-token prices for a 3,000-character email. */
 export const SORT_COST = 10;
 export const EMBED_COST = 5;
+/** The role call is one word and a city back: the same price as a sort. */
+export const ROLE_COST = 10;
 /** How much of a text is embedded: the start carries what the email is about. */
 const EMBED_CHARS = 2000;
 
@@ -130,6 +135,45 @@ export async function ingestMail(d: Desk, s: Seal & { id(email: string): Promise
   const category = await sortMail(d, body, await isClient(from).catch(() => false));
   const person = await s.id(from);
   await addMail(d.db, s, { id: m.id, thread: m.threadId ?? null, person, category, state: category === "vendor" ? "not_lead" : "new", received: at }, body);
+  // The mail is stored: a contact that fails to save must not undo it or stall the sync.
+  if (category !== "vendor") await noteContact(d, s, body, person, at).catch(logged("reply contact"));
+}
+
+/**
+ * Files the sender as a contact. The role comes from the words first, the model only when they say nothing, and
+ * only for someone with no role yet: a person who already has one is never asked about again. A model failure or
+ * the daily cap files them as "unknown" (asked again on their next mail). The email is data: only a word from the
+ * closed list comes back out of it (`parseRole`). `more` is for the backfill, which sees a person's whole history at once.
+ * shortcut: someone the model calls "unknown" is asked again on each new mail; a "tried" flag would need a column.
+ */
+export async function noteContact(
+  d: Desk,
+  s: Seal,
+  m: { from: string; name?: string; subject: string; text: string },
+  person: string,
+  at: number,
+  more: { firstAt?: number; mailCount?: number; inbound?: boolean } = {},
+  now = Date.now(),
+) {
+  const row = await d.db.prepare("SELECT role, role_by FROM contacts WHERE person = ?").bind(person).first<{ role: string; role_by: string }>();
+  let role: Role | undefined;
+  let city = "";
+  if (!row || (row.role === "unknown" && row.role_by === "ai")) {
+    role = keywordRole(`${m.subject} ${m.text}`) ?? undefined;
+    if (!role && (await canSpend(d.db, ROLE_COST, now))) {
+      const r = (await d.ai.run(SORT_MODEL, { messages: rolePrompt(m), max_tokens: 16 }).catch(logged("reply role"))) as { response?: string } | undefined;
+      await spend(d.db, ROLE_COST, now);
+      ({ role, city } = parseRole(r?.response ?? ""));
+    }
+  }
+  await upsertContact(d.db, s, person, {
+    at,
+    firstAt: more.firstAt,
+    inbound: more.inbound ?? true,
+    mailCount: more.mailCount ?? 1,
+    role,
+    body: { name: m.name?.includes("@") ? "" : m.name, email: m.from, city, what: m.subject.trim().slice(0, 140), links: linksFrom(m.text) },
+  });
 }
 
 /** His reply: the newest mail in its thread still waiting on him moves to replied, and the pair becomes an example. */
@@ -141,6 +185,7 @@ async function learnReply(d: Desk, s: Seal, m: FullMsg, at: number) {
     .first<{ id: string; person: string; category: Category; sealed: string }>();
   if (!row) return;
   await setState(d.db, row.id, "replied");
+  await noteSent(d.db, row.person, at).catch(logged("reply contact"));
   const reply = mailText(m.payload);
   const incoming = await s.open<{ subject: string; text: string }>(row.sealed);
   const vec = reply && (await embed(d, incoming.text || incoming.subject));

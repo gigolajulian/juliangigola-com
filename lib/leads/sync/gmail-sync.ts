@@ -118,14 +118,24 @@ async function newLead(env: SyncEnv, kv: KV, s: Sealer, m: Msg, email: string, c
   if (c.event.kind !== "wrote" || !labels.includes("INBOX") || labels.some((l) => NOT_A_PERSON.includes(l))) return false;
   const headers = m.payload?.headers ?? [];
   if (skipMail(headers) || BOUNCER.test(email) || OWN.test(email) || isAdminEmail(email, env)) return false;
-  // Every key generation, as `importNotion` checks: `s.id` alone misses a tombstone from before a key change.
-  return !(await Promise.all((await s.ids(email)).map((i) => kv.get(`gone:${i}`)))).some((v: unknown) => v !== null);
+  return !(await isGone(kv, s, email));
 }
 
-/** Hands one message to the reply desk. Never throws: the desk failing must not stall the cursor or the leads. */
+/** Whether someone was deleted for good. Every key generation, as `importNotion` checks: `s.id` alone misses a tombstone from before a key change. */
+const isGone = async (kv: KV, s: Sealer, email: string) =>
+  (await Promise.all((await s.ids(email)).map((i) => kv.get(`gone:${i}`)))).some((v: unknown) => v !== null);
+
+/** Hands one message to the reply desk, unless a sender deleted for good wrote it: they stay out of the desk and
+    the Contacts list too. Never throws: the desk failing must not stall the cursor or the leads. */
 async function noteDesk(d: Desk | null, s: Sealer, kv: KV, m: Msg) {
   if (!d) return;
-  await ingestMail(d, s, m as FullMsg, async (email) => !!(await findLead(kv, s, email)).lead).catch(logged("reply desk"));
+  try {
+    const [from] = m.labelIds?.includes("SENT") ? [] : mailChanges(m);
+    if (from && (await isGone(kv, s, from.email))) return;
+    await ingestMail(d, s, m as FullMsg, async (email) => !!(await findLead(kv, s, email)).lead);
+  } catch (e) {
+    logged("reply desk")(e);
+  }
 }
 
 /** Hands a sent copy or a bounce to the tracker. Never throws: the lock failing must not stall the cursor. */
