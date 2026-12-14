@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.578
+
+The mini session card uses the same refund line as checkout.
+
 ## v3.0.577
 
 The mini session card shows the refund policy.
