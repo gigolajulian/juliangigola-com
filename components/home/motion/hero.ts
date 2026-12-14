@@ -100,6 +100,8 @@ const GW = 12,
   LIGHT = 120; // LIGHT: a cell this bright (0 to 255) takes black text
 /** `?homefix`: photos being shrunk; a letter over one keeps the tone it has until the grid lands. */
 const BAKING = new WeakSet<HTMLImageElement>();
+/** The mounted hero's retone: a grid that lands after its pass gets one more pass. */
+let baked: (() => void) | null = null;
 const LUM = new WeakMap<HTMLImageElement, { src: string; g: Uint8ClampedArray | null }>();
 function grid(im: HTMLImageElement) {
   if (!im.complete || !im.naturalWidth) return null;
@@ -118,6 +120,7 @@ function grid(im: HTMLImageElement) {
       const g = new Uint8ClampedArray(GW * GH);
       for (let i = 0; i < g.length; i++) g[i] = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
       LUM.set(im, { src, g });
+      baked?.();
     });
     return null;
   }
@@ -333,10 +336,38 @@ export const heroDrivers: Driver[] = [
       // always: phones keep the wordmark out of the bar while the hero is on screen (mtscroll.css)
       addEventListener("scroll", past, { passive: true, signal: ac.signal });
       past();
-      // the idle wall swaps a photo with no frame running; past the hero there are no captions to tone (re-audit 2026-12-13)
-      const look = window.setInterval(() => document.documentElement.hasAttribute("data-mt-pasthero") || toneCaptions(st), 300);
+      /* The idle wall swaps a photo with no frame running. Retone on the change itself, not on a timer: a card turn passing edge-on (the
+         photo seen changes there) and ending, a photo's src or load, the splash landing, a resize. A 300ms timer kept the page 4 to 5% busy at
+         rest (audit 2026-12-13). Scroll goes through heroFrame. */
+      let soon = 0;
+      const retone = () =>
+        soon ||
+        (soon = requestAnimationFrame(() => {
+          soon = 0;
+          // past the hero there are no captions to tone, and a phone's tagline is one ink (heroFrame)
+          if (st.mode === "p" || document.documentElement.hasAttribute("data-mt-pasthero")) return;
+          st.toned = 0; // a change, not a frame: past the throttle
+          toneCaptions(st);
+        }));
+      // a swap's incoming photo (mt-dev) only counts once turned in: its src and load change nothing under a letter yet
+      const plain = (n: EventTarget | Node | null) => n instanceof HTMLImageElement && !n.classList.contains("mt-dev");
+      const mo = new MutationObserver((rs) => rs.some((r) => r.target === document.documentElement || plain(r.target)) && retone());
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mt-intro", "data-mt-pasthero"] });
+      if (st.wall) {
+        const on = { capture: true, signal: ac.signal };
+        mo.observe(st.wall, { subtree: true, attributes: true, attributeFilter: ["src", "srcset"] });
+        st.wall.addEventListener("load", (e) => plain(e.target) && retone(), on);
+        // just past edge-on (hero.tsx EDGE, 0.479 of the turn) the new photo faces out; the turn's end and the old photo's drop follow
+        st.wall.addEventListener("animationstart", (e) => e.animationName === "mt-flip-in" && setTimeout(() => ac.signal.aborted || retone(), FLIP * 0.55), on);
+        st.wall.addEventListener("animationend", (e) => e.target instanceof HTMLImageElement && retone(), on);
+      }
+      addEventListener("resize", retone, { signal: ac.signal });
+      baked = retone;
+      retone();
       const off = () => {
-        clearInterval(look);
+        baked = null;
+        mo.disconnect();
+        cancelAnimationFrame(soon);
         ac.abort();
         document.documentElement.removeAttribute("data-mt-flip");
         document.documentElement.style.removeProperty("--mt-flip");
