@@ -6,7 +6,8 @@ import { cn, looksLikeEmail } from "@/lib/utils";
 import { DepositStep } from "@/components/booking/deposit-step";
 import { ReferencePicks } from "@/components/reference-picks";
 import { Calendar, rove } from "@/components/booking/flow";
-import { weekdayDateLabel, localDayKey } from "@/components/booking/picker/dates";
+import { weekdayDateLabel, localDayKey, weekCells } from "@/components/booking/picker/dates";
+import { Waitlist, waitsFor } from "@/components/booking/waitlist";
 import { duration } from "@/lib/booking/rules";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
 import { clockLabel } from "@/lib/booking/clock";
@@ -464,6 +465,16 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       ? page + 5 < open.length
       : +(view === "week" ? monday(anchor) : new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0)) < +today + AHEAD * DAY_MS;
   const times = days[pick.date] ?? [];
+  /* A month (or the old picker's week) on show with no open day: in place of the time, the line and "Tell me when a
+     date opens" for that month (review A2). Paid sessions only: the route refuses a call or a mini. */
+  const ym = localDayKey(anchor).slice(0, 7);
+  const shown =
+    view === "month"
+      ? open.filter((k) => k.startsWith(ym))
+      : page >= 0
+        ? open
+        : weekCells(anchor).filter((d): d is Date => !!d && !!days[localDayKey(d)]?.length);
+  const wait = !shown.length && !full && waitsFor(slug);
   const [hh, mm] = clock(pick.min)[0].split(":");
   const at0 = times.findIndex((x) => minutesOf(x) === pick.min);
   const stepTime = (dir: number) => {
@@ -517,166 +528,175 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               : undefined
           }
         />
-        {sky ? (
-          <SkyTimes
-            times={times}
-            picked={pick.min}
-            length={length}
-            ruler={view === "month"}
-            choose={(m) => choose(pick.date, m, true)}
-            zone={paid ? "Pacific time" : undefined}
-          />
-        ) : null}
-        {/* The time big, stepped with
-            the arrows, a wheel, a swipe or the arrow keys; the day's open times
-            in one row under it, faded with a hint when they run past the edge. */}
-        <div
-          className="fig scrub"
-          style={
-            sky
-              ? (({ dark, light }) => ({ "--tc": dark, "--tcl": light }) as React.CSSProperties)(skyColors(Date.parse(pick.start)))
-              : undefined
-          }
-        >
-          <div className="num">
-            <b
-              ref={(el) => {
-                if (!el) return;
-                /* A wheel over the number steps the time: a mouse once a notch, a
-                 trackpad once a flick (its stream of events, until a gap of
-                 GESTURE_GAP_MS, read as one). A flick that starts at
-                 the first or last time is the page's. React's onWheel is passive. */
-                const wheel = (e: WheelEvent) => {
-                  if (e.ctrlKey || !e.deltaY) return;
-                  const g = wheelGate.current;
-                  const fresh = e.timeStamp - g.at > GESTURE_GAP_MS;
-                  g.at = e.timeStamp;
-                  // Any pixel stream is one gesture: fast trackpad events pass NOTCH_PX on 2x screens.
-                  const pad = e.deltaMode === 0;
-                  const dir = e.deltaY > 0 ? 1 : -1;
-                  if (fresh || !pad) g.owned = !!times[at0 + dir];
-                  if (!g.owned) return;
-                  e.preventDefault();
-                  if (fresh || !pad) stepTime(dir);
-                };
-                el.addEventListener("wheel", wheel, { passive: false });
-                return () => el.removeEventListener("wheel", wheel);
-              }}
-              data-lenis-prevent
-              tabIndex={0}
-              role="spinbutton"
-              aria-label="Time"
-              aria-valuetext={clockLabel(pick.min)}
-              data-scrub=""
-              /* A spinbutton: Up and Right go later, Down and Left earlier, Home and End to the day's first and last time. */
-              onKeyDown={(e) => {
-                const dir =
-                  e.key === "ArrowRight" || e.key === "ArrowUp"
-                    ? 1
-                    : e.key === "ArrowLeft" || e.key === "ArrowDown"
-                      ? -1
-                      : e.key === "Home"
-                        ? -at0
-                        : e.key === "End"
-                          ? times.length - 1 - at0
-                          : null;
-                if (dir === null) return;
-                e.preventDefault();
-                if (dir) stepTime(dir);
-              }}
-              onPointerDown={(e) => {
-                swipeXRef.current = e.clientX;
-              }}
-              /* One step per swipe, however long: the start clears until the finger lifts. */
-              onPointerMove={(e) => {
-                const x0 = swipeXRef.current;
-                if (x0 != null && Math.abs(e.clientX - x0) > 36) {
-                  stepTime(e.clientX < x0 ? 1 : -1);
-                  swipeXRef.current = null;
-                }
-              }}
-              onPointerUp={() => {
-                swipeXRef.current = null;
-              }}
-              onPointerCancel={() => {
-                swipeXRef.current = null;
-              }}
-            >
-              {hh}
-              <span className="cn">:</span>
-              {mm}
-            </b>
-            <span className="lbl mute ap">{pick.min < 720 ? "AM" : "PM"}</span>
+        {wait ? (
+          <div className="wl-box">
+            <p className="wl-none">No open times this {view === "month" ? "month" : "week"}.</p>
+            <Waitlist key={ym} slug={slug} month={ym} call />
           </div>
-          <div className="arrs">
-            <button type="button" className="arr" aria-label="Earlier time" disabled={at0 <= 0} onClick={() => stepTime(-1)}>
-              <Icon name="left" />
-            </button>
-            <button
-              type="button"
-              className="arr"
-              aria-label="Later time"
-              disabled={at0 < 0 || at0 >= times.length - 1}
-              onClick={() => stepTime(1)}
-            >
-              <Icon name="right" />
-            </button>
-          </div>
-          <span className="lbl mute mline">
-            {weekdayDateLabel(date)}
-            {chosen === "time" ? ` | until ${clockLabel(end)}` : ""}
-          </span>
-          {sky ? (
-            <dl className="sky-meta lbl">
-              <div>
-                <dt className="mute">Time zone</dt>
-                <dd>{zone}</dd>
-              </div>
-              {paid ? (
-                <div>
-                  <dt className="mute">Sunset, San Jose</dt>
-                  <dd>{sunsetLabel(pacific(Date.parse(pick.start)).ymd)}</dd>
-                </div>
-              ) : null}
-              <SkyWeather ms={Date.parse(pick.start)} />
-            </dl>
-          ) : null}
-        </div>
-        {sky ? null : (
-          <div className={cn("strip", more && "more")}>
+        ) : (
+          <>
+            {sky ? (
+              <SkyTimes
+                times={times}
+                picked={pick.min}
+                length={length}
+                ruler={view === "month"}
+                choose={(m) => choose(pick.date, m, true)}
+                zone={paid ? "Pacific time" : undefined}
+              />
+            ) : null}
+            {/* The time big, stepped with
+              the arrows, a wheel, a swipe or the arrow keys; the day's open times
+              in one row under it, faded with a hint when they run past the edge. */}
             <div
-              ref={stripRef}
-              className="idx lbl"
-              onKeyDown={(e) => rove(e, "[data-slot]")}
-              onScroll={(e) => {
-                const el = e.currentTarget;
-                setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-              }}
+              className="fig scrub"
+              style={
+                sky
+                  ? (({ dark, light }) => ({ "--tc": dark, "--tcl": light }) as React.CSSProperties)(skyColors(Date.parse(pick.start)))
+                  : undefined
+              }
             >
-              {times.map((x) => {
-                const m = minutesOf(x);
-                const [h, a] = clock(m);
-                return (
-                  <button
-                    key={x}
-                    type="button"
-                    data-slot=""
-                    aria-pressed={m === pick.min}
-                    aria-label={clockLabel(m)}
-                    // one Tab stop for the row, the arrows inside it (review F15)
-                    tabIndex={m === pick.min ? 0 : -1}
-                    onClick={() => choose(pick.date, m, true)}
-                  >
-                    {h}
-                    <small>{a}</small>
-                  </button>
-                );
-              })}
+              <div className="num">
+                <b
+                  ref={(el) => {
+                    if (!el) return;
+                    /* A wheel over the number steps the time: a mouse once a notch, a
+                   trackpad once a flick (its stream of events, until a gap of
+                   GESTURE_GAP_MS, read as one). A flick that starts at
+                   the first or last time is the page's. React's onWheel is passive. */
+                    const wheel = (e: WheelEvent) => {
+                      if (e.ctrlKey || !e.deltaY) return;
+                      const g = wheelGate.current;
+                      const fresh = e.timeStamp - g.at > GESTURE_GAP_MS;
+                      g.at = e.timeStamp;
+                      // Any pixel stream is one gesture: fast trackpad events pass NOTCH_PX on 2x screens.
+                      const pad = e.deltaMode === 0;
+                      const dir = e.deltaY > 0 ? 1 : -1;
+                      if (fresh || !pad) g.owned = !!times[at0 + dir];
+                      if (!g.owned) return;
+                      e.preventDefault();
+                      if (fresh || !pad) stepTime(dir);
+                    };
+                    el.addEventListener("wheel", wheel, { passive: false });
+                    return () => el.removeEventListener("wheel", wheel);
+                  }}
+                  data-lenis-prevent
+                  tabIndex={0}
+                  role="spinbutton"
+                  aria-label="Time"
+                  aria-valuetext={clockLabel(pick.min)}
+                  data-scrub=""
+                  /* A spinbutton: Up and Right go later, Down and Left earlier, Home and End to the day's first and last time. */
+                  onKeyDown={(e) => {
+                    const dir =
+                      e.key === "ArrowRight" || e.key === "ArrowUp"
+                        ? 1
+                        : e.key === "ArrowLeft" || e.key === "ArrowDown"
+                          ? -1
+                          : e.key === "Home"
+                            ? -at0
+                            : e.key === "End"
+                              ? times.length - 1 - at0
+                              : null;
+                    if (dir === null) return;
+                    e.preventDefault();
+                    if (dir) stepTime(dir);
+                  }}
+                  onPointerDown={(e) => {
+                    swipeXRef.current = e.clientX;
+                  }}
+                  /* One step per swipe, however long: the start clears until the finger lifts. */
+                  onPointerMove={(e) => {
+                    const x0 = swipeXRef.current;
+                    if (x0 != null && Math.abs(e.clientX - x0) > 36) {
+                      stepTime(e.clientX < x0 ? 1 : -1);
+                      swipeXRef.current = null;
+                    }
+                  }}
+                  onPointerUp={() => {
+                    swipeXRef.current = null;
+                  }}
+                  onPointerCancel={() => {
+                    swipeXRef.current = null;
+                  }}
+                >
+                  {hh}
+                  <span className="cn">:</span>
+                  {mm}
+                </b>
+                <span className="lbl mute ap">{pick.min < 720 ? "AM" : "PM"}</span>
+              </div>
+              <div className="arrs">
+                <button type="button" className="arr" aria-label="Earlier time" disabled={at0 <= 0} onClick={() => stepTime(-1)}>
+                  <Icon name="left" />
+                </button>
+                <button
+                  type="button"
+                  className="arr"
+                  aria-label="Later time"
+                  disabled={at0 < 0 || at0 >= times.length - 1}
+                  onClick={() => stepTime(1)}
+                >
+                  <Icon name="right" />
+                </button>
+              </div>
+              <span className="lbl mute mline">
+                {weekdayDateLabel(date)}
+                {chosen === "time" ? ` | until ${clockLabel(end)}` : ""}
+              </span>
+              {sky ? (
+                <dl className="sky-meta lbl">
+                  <div>
+                    <dt className="mute">Time zone</dt>
+                    <dd>{zone}</dd>
+                  </div>
+                  {paid ? (
+                    <div>
+                      <dt className="mute">Sunset, San Jose</dt>
+                      <dd>{sunsetLabel(pacific(Date.parse(pick.start)).ymd)}</dd>
+                    </div>
+                  ) : null}
+                  <SkyWeather ms={Date.parse(pick.start)} />
+                </dl>
+              ) : null}
             </div>
-            <p className="lbl mute swipe" aria-hidden>
-              Swipe for more times <Icon name="right" />
-            </p>
-          </div>
+            {sky ? null : (
+              <div className={cn("strip", more && "more")}>
+                <div
+                  ref={stripRef}
+                  className="idx lbl"
+                  onKeyDown={(e) => rove(e, "[data-slot]")}
+                  onScroll={(e) => {
+                    const el = e.currentTarget;
+                    setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+                  }}
+                >
+                  {times.map((x) => {
+                    const m = minutesOf(x);
+                    const [h, a] = clock(m);
+                    return (
+                      <button
+                        key={x}
+                        type="button"
+                        data-slot=""
+                        aria-pressed={m === pick.min}
+                        aria-label={clockLabel(m)}
+                        // one Tab stop for the row, the arrows inside it (review F15)
+                        tabIndex={m === pick.min ? 0 : -1}
+                        onClick={() => choose(pick.date, m, true)}
+                      >
+                        {h}
+                        <small>{a}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="lbl mute swipe" aria-hidden>
+                  Swipe for more times <Icon name="right" />
+                </p>
+              </div>
+            )}
+          </>
         )}
       </div>
     ),

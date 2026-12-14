@@ -1961,6 +1961,14 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .mn-look{font-size:12px}
 .v3 .mn-go{flex-direction:row;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .v3 .mn-go .btn{height:36px}}
+/* "Tell me when a date opens" where the picker has no times (components/booking/waitlist.tsx, review A2 mock). */
+.v3 .wl-box{display:flex;flex-direction:column;gap:18px}
+.v3 .wl-none{margin:0;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.6;color:var(--mute)}
+.v3 .wl{display:flex;flex-direction:column;gap:14px;max-width:34rem}
+.v3 .wl h3{margin:0;font:900 clamp(1.5rem,2.8vw,2.5rem)/.95 var(--display);letter-spacing:-.05em}
+.v3 .wl-sub,.v3 .wl-ok{margin:0;font-size:13px;line-height:1.6;color:var(--mute)}
+.v3 .wl-ok{color:var(--ink)}
+.v3 .wl-go{display:flex;flex-wrap:wrap;gap:10px}
 /* A phone at 200% zoom (DESIGN.md): the cards stack, nothing is held on one line or left off screen. */
 @media (max-width:299.98px){
 .v3 .pk-row{flex-direction:column;overflow:visible;gap:32px}
