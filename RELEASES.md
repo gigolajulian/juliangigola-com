@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.581
+
+The hero tagline retones as the splash fades it in, with no jump on landing.
+
 ## v3.0.580
 
 Inbox drafts a reply to a stranger's first email, the Leads desk gets a Contacts tab, the reply desk sorts Music, Collab and Press, and the hero tagline retones when the wall changes.
