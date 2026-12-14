@@ -18,10 +18,12 @@ import { looksLikeEmail } from "@/lib/utils";
 import { takesDeposit, LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import { recordLead, type LeadStore } from "@/lib/leads/lead-store";
 import { priceOfEvent } from "@/lib/booking/catalog";
+import { miniOf } from "@/lib/booking/minis";
 import { clashes, openNow, type Busy, type HoursKV } from "@/lib/booking/slots";
 import { statusOf } from "@/lib/http";
 import { asRecord } from "@/lib/json";
 import { lockOp, type LockEnv } from "@/lib/lock/client";
+import { markWaiting } from "@/lib/booking/waitlist";
 import type { Store } from "@/lib/lock/store";
 
 const MINUTE_MS = 6e4;
@@ -108,7 +110,8 @@ export function parseBooking(raw: unknown, call = false): Parsed {
     name,
     email,
     phone: line(b.phone, 20) || undefined,
-    where: cap(b.where) || undefined,
+    // A mini is at its own studio: the place is fixed, never typed.
+    where: miniOf(slug)?.place ?? (cap(b.where) || undefined),
     notes: cap(b.notes) || undefined,
   };
   // A free call also says how it is held; anything else there is no choice. It has no place (the picker never asks,
@@ -144,6 +147,8 @@ export const clientView = (r: BookingRecord) => ({
   fee: r.fee,
   paid: !!r.intent,
   deposit: depositPaid(r),
+  // A mini was paid in full: the screens say "payment", not "deposit".
+  ...(miniOf(r.slug) ? { full: true } : {}),
   cancelled: !!r.cancelled,
 });
 
@@ -380,6 +385,8 @@ export async function cancelOwn(store: Store, secret: string | undefined, id: st
   }
   const record = { ...was, cancelled: new Date().toISOString() };
   await saveBooking(store, record);
+  // A time is free again: whoever left an address for it is marked ready (`lib/booking/waitlist.ts`). Never undoes the cancel.
+  await markWaiting(store, was.slug, was.start).catch((e: unknown) => console.error("waitlist mark", String(e)));
   return { ok: true, record, was };
 }
 

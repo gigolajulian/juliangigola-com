@@ -5,3 +5,10 @@ export const MOVED: Record<string, string> = { headshots: "/headshots#work", gra
 
 /** Where a project or gallery opens. */
 export const projectHref = (slug?: string) => (slug && MOVED[slug]) || `/portfolio/${slug}`;
+
+/** Galleries that stay up but are the same subject as a service page: canonical there, out of the sitemap. */
+export const CANONICAL_TO: Record<string, string> = {
+  weddings: "/weddings",
+  coverart: "/music-photography/cover-art",
+  events: "/event-photography",
+};

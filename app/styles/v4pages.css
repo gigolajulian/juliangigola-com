@@ -45,7 +45,7 @@ html[data-theme="light"]:root:root #p-service{--sv-dim:color-mix(in srgb,var(--i
 :root .v3 .ab-logos .lg .mk{transform:none;color:var(--band-mk)}
 /* the page's own black behind the marks, no charcoal ground */
 :root:root:not([data-theme="light"]) .v3 .ab-logos{--band-mk:rgb(217 217 214 / .86)}
-:root:root:not([data-theme="light"]) .v3 .ab-logos h2{color:rgb(217 217 214 / .62)}
+:root:root:not([data-theme="light"]) .v3 .ab-logos h2{color:var(--mute)}
 :root:root[data-theme="light"] .v3 .ab-logos{background:none;--band-mk:var(--mute);border-block:1px solid var(--line)}
 :root:root[data-theme="light"] .v3 .ab-logos h2{color:var(--mute)}
 @media (max-width:700px){

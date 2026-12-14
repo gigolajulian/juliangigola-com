@@ -1,9 +1,9 @@
 import { GuideView, guideMetadata } from "@/components/booking/guide";
 
-/* /headshots/teams and /headshots/models, under the headshots booking page (`GUIDE_PAGES`). */
+/* /headshots/teams, models, linkedin and actors, under the headshots booking page (`GUIDE_PAGES`). */
 
 export function generateStaticParams() {
-  return [{ kind: "teams" }, { kind: "models" }];
+  return ["teams", "models", "linkedin", "actors"].map((kind) => ({ kind }));
 }
 
 export async function generateMetadata(props: PageProps<"/headshots/[kind]">) {

@@ -315,6 +315,10 @@ html[data-ds] .v3 #p-project :is(.pj-r img, .pj-bts .grid > div) {
   html[data-ds] .v3 .ds-bar[data-end] {
     translate: 0 100%;
   }
+  /* one step up from --mute: over a bright frame behind the blur it measured 4.28:1 */
+  html[data-ds] .v3 .ds-bar .lbl {
+    color: color-mix(in srgb, var(--ink) 82%, var(--bg));
+  }
   html[data-ds] .v3 .ds-bar b {
     color: var(--ink);
     font-weight: 500;
@@ -1219,4 +1223,24 @@ html[data-ds]:not([data-theme="light"]) .mt-wall .w-l { display: none; }
    /contact and the inquiry kinds were 800. The package price and the figures face keep 800. */
 html[data-ds] .v3 :is(.lg-clause h3, .nf-list .row .t, .ab-steps b, .kind b) {
   font-weight: 900;
+}
+
+/* case notes under a project's title: Brief, Where, Delivered, one line each */
+html[data-ds] .v3 .pj-case {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 18px;
+  margin: 18px 0 0;
+  max-width: 60ch;
+}
+html[data-ds] .v3 .pj-case dt {
+  font: 400 var(--ds-t-label) / 1.5 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+html[data-ds] .v3 .pj-case dd {
+  margin: 0;
+  line-height: 1.55;
+  text-wrap: pretty;
 }

@@ -21,6 +21,7 @@ import { type BookingEnv } from "../lib/booking/engine";
 import { lockOp } from "../lib/lock/client";
 import { logged } from "../lib/utils";
 import { manageLinks } from "../lib/booking/manage-link";
+import { sendWaitlist } from "../lib/booking/waitlist";
 import { confirmOf, sendConfirm } from "../lib/booking/confirm";
 import { TZ } from "../lib/time-zone";
 import { scrubConsole } from "../lib/scrub";
@@ -202,7 +203,7 @@ const worker = {
   scheduled: (event: { cron: string }, env: Env, ctx: Ctx) =>
     ctx.waitUntil(
       event.cron === HOURLY
-        ? Promise.all([remind(env), daily(env), health(env), googleCheck(env)])
+        ? Promise.all([remind(env), sendWaitlist(env), daily(env), health(env), googleCheck(env)])
         : event.cron === WEEKLY
           ? weekly(env)
           : syncMail(env).then(() => Promise.all([copySheet(env), replyBackfill(env)])),

@@ -167,7 +167,10 @@ export const projectTitle = (name: string, discipline: string) =>
 
 const WHO = "Photographer and creative director in the San Francisco Bay Area.";
 /** The credits line, then who made it while there is room for it under ~160. */
-export const projectDescription = (facts: string) => (facts.length + WHO.length < 160 ? `${facts} ${WHO}` : facts);
+export const projectDescription = (name: string, facts: string) => {
+  const lead = `${name}: ${facts}`; // the name first: 35 projects shared one sentence
+  return lead.length + WHO.length < 160 ? `${lead} ${WHO}` : lead;
+};
 
 /* ── the sessions, at /portfolio/<slug> ───────────────────────────
  * Headshots, Graduation and Weddings are each one gallery under the

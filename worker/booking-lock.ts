@@ -16,6 +16,7 @@ import {
   rescheduleOwn,
   writeHours,
 } from "../lib/booking/engine";
+import { addWait, claimWaits, dropWaits, forgetWaits, waitsFor } from "../lib/booking/waitlist";
 import { type LockOps } from "../lib/lock/client";
 import { takeQuota, type Store } from "../lib/lock/store";
 import { readDraft } from "../lib/leads/mail/drafts";
@@ -71,6 +72,13 @@ export class BookingLock {
       hold: ({ id, slug, start }) =>
         this.serial(() => holdOwn(store, env.GCAL_OAUTH, { id: String(id), slug: String(slug), start: String(start) }, env.INBOX)),
       holds: async () => ({ held: Object.values(await liveHolds(store)) }),
+      // The waitlist (`lib/booking/waitlist.ts`) is one key, so every write is queued.
+      waitAdd: (a) =>
+        this.serial(() => addWait(store, { email: String(a.email), slug: String(a.slug), month: a.month ? String(a.month) : undefined })),
+      waitClaim: ({ send }) => this.serial(() => claimWaits(store, send === true)),
+      waitDone: (keys) => this.serial(async () => (await dropWaits(store, keys.map(String)), { ok: true })),
+      waitForget: (person) => this.serial(async () => ({ removed: await forgetWaits(store, String(person)) })),
+      waitFor: async (email) => ({ entries: await waitsFor(store, String(email)) }),
       // Queued with the bookings: Gmail's send happens inside, so a second tap waits and reads the first one's record.
       sendDraft: ({ id, messageId }) =>
         this.serial(() => sendDraft(store, env.GCAL_OAUTH, { id: String(id), messageId: messageId && String(messageId) })),
