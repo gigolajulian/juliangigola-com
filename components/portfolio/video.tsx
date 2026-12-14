@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { IndexRow } from "@/components/site/index-row";
 import { DsEye, DsMeta } from "@/components/site/ds-head";
 import { dsOn, useDs } from "@/lib/flags/ds";
@@ -57,6 +58,8 @@ const rank = (v: Video) => ORDER.indexOf(v.id) + 1 || 99;
 const markOf = (client: string) =>
   client === "Sammy Shiblaq" ? "empire" : client === "Imanemun" ? "paydar" : client.toLowerCase().replace(/\s+/g, "-");
 const subOf = (v: Video) => (v.id === "reel" ? "Reel" : [creditOf(v), v.year ?? sectionName(v.section)].filter(Boolean).join(" · "));
+/* What the film is, in one line: "Music video · Artist" or "Brand film · Client". The reel is the reel. */
+const tagOf = (v: Video) => (v.id === "reel" ? "Reel" : [v.section === "music" ? "Music video" : "Brand film", creditOf(v)].filter(Boolean).join(" · "));
 const still = () => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* A muted preview. YouTube draws its own controls while a film loads, is
@@ -424,7 +427,7 @@ function Row({ v, i, onOpen, bare = false }: { v: Video; i: number; onOpen: (v: 
       <span className="mo-frame">
         {poster ? <Image src={poster} alt="" fill sizes="100vw" priority={i === 0} style={{ objectFit: "cover" }} /> : null}
       </span>
-      <IndexRow n={i + 1} title={v.title} right={subOf(v).split(" · ").pop()} />
+      <IndexRow n={i + 1} title={v.title} right={tagOf(v)} />
       <span className="ds-off">
         <span className="mo-row-cap">
           <span className="lbl mute">{bare ? subOf(v).split(" · ")[0] : subOf(v)}</span>
@@ -563,7 +566,7 @@ function Stack({ films }: { films: Video[] }) {
   );
 }
 
-export function VideoIndex({ videos }: { videos: Video[] }) {
+export function VideoIndex({ videos, onwards }: { videos: Video[]; onwards?: { href: string; name: string } }) {
   const sorted = React.useMemo(() => [...videos].sort((a, b) => rank(a) - rank(b)), [videos]);
   const all = React.useMemo(() => [reel, ...sorted], [sorted]);
   const [playing, setPlaying] = React.useState<Video | null>(null);
@@ -591,6 +594,25 @@ export function VideoIndex({ videos }: { videos: Video[] }) {
         </div>
         <Desk films={all} onPlay={setPlaying} />
         <Stack films={all} />
+        {/* The page ends on an ask, as a project page does: the job it is for (music video) and the next discipline. */}
+        <div className="mo-end">
+          <div className="pj-ask">
+            <div>
+              <h2>Make a film with me</h2>
+              <p className="mute">Music videos, brand films and BTS. Tell me the song or the brief.</p>
+            </div>
+            <div className="pj-ask-b">
+              <Link className="btn fill" href="/contact/form?type=video&ref=Motion">
+                Inquire
+              </Link>
+              {onwards ? (
+                <Link className="btn" href={onwards.href}>
+                  Next · {onwards.name}
+                </Link>
+              ) : null}
+            </div>
+          </div>
+        </div>
         <PageFoot />
       </section>
       <Player v={playing} list={all} onGo={setPlaying} onClose={close} />

@@ -9,6 +9,7 @@ import { markFor } from "@/lib/work/press";
 import { tailHole } from "@/lib/work/sheet";
 import { ProjectViewer } from "@/components/portfolio/project-viewer";
 import { DsCredits, DsSpreads } from "@/components/portfolio/ds-project";
+import { SESSIONS } from "@/lib/booking/catalog";
 import { creditsFold } from "@/lib/work/credits-fold";
 import { spreadFor } from "@/lib/work/spreads";
 import type { Frame, Project } from "@/lib/work/work-types";
@@ -46,8 +47,19 @@ const KIND: Record<string, string> = {
   "artist-presskit": "presskit",
   "music-video": "video",
   events: "event",
+  // the two galleries filed under no category: a visitor here is briefing a campaign, not booking a session
+  automotive: "campaign",
+  places: "campaign",
 };
-const kindOf = (p: Project) => p.categories.map((c) => KIND[c.slug]).find(Boolean);
+const kindOf = (p: Project) => p.categories.map((c) => KIND[c.slug]).find(Boolean) ?? KIND[p.slug];
+/* A set in a bookable discipline also offers the session itself (to /book/<session>); editorial and campaign sets keep Inquire alone.
+   No price here: portraits show no "From $" (PRODUCT.md). */
+const BOOKABLE = ["portraits", "headshots", "studio-digitals"] as const;
+const bookOf = (p: Project) => {
+  const s = BOOKABLE.find((b) => p.categories.some((c) => c.slug === b));
+  // "Book digitals", not the session's "Studio digitals": the phone's bar holds the counter, this and Inquire at 300px
+  return s ? { href: `/book/${s}`, label: `Book ${SESSIONS[s].name.toLowerCase().replace("studio ", "")}` } : undefined;
+};
 
 /* The Next band sizes its name by the longer of its two lines (ds.css): a short name holds one line,
    a long one breaks into two balanced lines and stays large. */
@@ -145,6 +157,7 @@ export function ProjectView({
   /* Design system preview (`?ds`): the frames after the hero as edited spreads, the credits and the
      action pair on the first screen. All of it is hidden, or not rendered, without the flag (ds.css). */
   const blocks = spreadFor(project.slug, imgs.length, spread);
+  const book = bookOf(project);
   const ask = `/contact/form?${new URLSearchParams({ ...(kindOf(project) ? { type: kindOf(project)! } : {}), ref: name })}`;
   const fold = creditsFold(project.credits);
   const row = (c: Credit) => (
@@ -183,7 +196,12 @@ export function ProjectView({
                   {imgs.length} frames
                 </p>
                 <div className="ds-acts">
-                  <Link className="btn fill" href={ask}>
+                  {book ? (
+                    <Link className="btn fill" href={book.href}>
+                      {book.label}
+                    </Link>
+                  ) : null}
+                  <Link className={book ? "btn" : "btn fill"} href={ask}>
                     Inquire
                   </Link>
                   {next ? (
@@ -265,6 +283,7 @@ export function ProjectView({
             frames={imgs.map((f) => ({ src: f.src, width: f.width, height: f.height, color: f.color, alt: alt(f.alt) }))}
             blocks={blocks}
             ask={ask}
+            book={book}
           />
         ) : null}
         <div className="sv-info">
@@ -286,9 +305,16 @@ export function ProjectView({
               <h2>Want something like this?</h2>
               <p className="mute">Tell me what you have in mind and I’ll reply with an approach and a quote.</p>
             </div>
-            <Link className="btn fill" href={ask}>
-              Inquire
-            </Link>
+            <div className="pj-ask-b">
+              {book ? (
+                <Link className="btn fill" href={book.href}>
+                  {book.label}
+                </Link>
+              ) : null}
+              <Link className={book ? "btn" : "btn fill"} href={ask}>
+                Inquire
+              </Link>
+            </div>
           </div>
           {next ? (
             <Link
@@ -346,6 +372,7 @@ export function ProjectView({
       </section>
       {/* The page's frames in the order they are laid out, for the viewer (`?v4pages=view`). */}
       <ProjectViewer
+        ask={book ? { href: book.href, label: "Book this look" } : { href: ask, label: "Inquire" }}
         dsFrames={
           blocks ? imgs.map((f) => ({ s: project.slug, src: f.src, alt: alt(f.alt), wide: wide(f), sq: f.width === f.height })) : undefined
         }

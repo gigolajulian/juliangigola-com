@@ -321,6 +321,19 @@ html[data-ds] .v3 #p-project :is(.pj-r img, .pj-bts .grid > div) {
   }
   html[data-ds] .v3 .ds-bar .btn {
     height: 40px;
+    white-space: nowrap;
+  }
+  html[data-ds] .v3 .ds-bar .lbl {
+    white-space: nowrap;
+  }
+  /* A bookable set's bar holds two buttons: on the narrowest phones the counter gives way to them. */
+  @media (max-width: 340px) {
+    html[data-ds] .v3 .ds-bar[data-book] .lbl {
+      display: none;
+    }
+    html[data-ds] .v3 .ds-bar[data-book] {
+      justify-content: flex-end;
+    }
   }
 }
 
@@ -941,6 +954,11 @@ html[data-ds] .v3 .mo-row > .ds-ir {
 }
 html[data-ds] .v3 .mo-pair .ds-ir .r {
   display: none;
+}
+/* The film's tag ("Music video · Artist") is a line under the title: at the right it would squeeze a long title. */
+html[data-ds] .v3 .mo-row .ds-ir .r {
+  grid-column: 2 / -1;
+  white-space: normal;
 }
 html[data-ds] .v3 .lg-toc a {
   padding: 14px 0;

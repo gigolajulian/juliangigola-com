@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
 import { useDs } from "@/lib/flags/ds";
-import { v4pages } from "@/lib/flags/v4pages";
+import { useV4pages } from "@/lib/flags/v4pages";
 import { noSubscribe } from "@/lib/utils";
 import type { SpreadBlock } from "@/lib/work/spreads";
 
@@ -22,8 +22,19 @@ const SIZES: Record<SpreadBlock["kind"], string> = {
 };
 
 /** The frames after the hero as edited spreads (pair, row of three, full), and the phone's counter bar. */
-export function DsSpreads({ frames, blocks, ask }: { frames: DsFrame[]; blocks: SpreadBlock[]; ask: string }) {
+export function DsSpreads({
+  frames,
+  blocks,
+  ask,
+  book,
+}: {
+  frames: DsFrame[];
+  blocks: SpreadBlock[];
+  ask: string;
+  book?: { href: string; label: string };
+}) {
   const on = useDs();
+  const opens = useV4pages("view"); // a hook: the server render has no flag, and hydration does not patch attributes
   const here = React.useSyncExternalStore(
     noSubscribe,
     () => true,
@@ -52,7 +63,6 @@ export function DsSpreads({ frames, blocks, ask }: { frames: DsFrame[]; blocks: 
   }, [on]);
 
   if (!on) return null;
-  const opens = v4pages("view");
   return (
     <>
       <div className="ds-sp">
@@ -87,11 +97,16 @@ export function DsSpreads({ frames, blocks, ask }: { frames: DsFrame[]; blocks: 
       {here &&
         createPortal(
           <div className="v3 contents">
-            <div className="ds-bar" role="region" aria-label="Frame count and inquire" data-end={end ? "" : undefined} inert={end}>
+            <div className="ds-bar" role="region" aria-label="Frame count and inquire" data-end={end ? "" : undefined} inert={end} data-book={book ? "" : undefined}>
               <span className="lbl mute">
                 <b>{nn(at)}</b> / {nn(n)}
               </span>
-              <Link className="btn fill" href={ask}>
+              {book ? (
+                <Link className="btn fill" href={book.href}>
+                  {book.label}
+                </Link>
+              ) : null}
+              <Link className={book ? "btn" : "btn fill"} href={ask}>
                 Inquire
               </Link>
             </div>

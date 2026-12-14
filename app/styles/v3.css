@@ -1541,6 +1541,9 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .fv-ph{position:absolute;inset:0}
 .fv-ph>img{object-fit:contain;padding:64px var(--gr) 32px var(--g);pointer-events:none}
 .fv-bar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:20px var(--gr) 0 var(--g)}
+/* Beside the counter (project pages): the ask, so the visitor need not close the viewer to act. */
+.fv .fv-ask{height:36px;min-height:36px;margin:0 auto 0 16px;padding:0 14px;position:relative}
+.fv .fv-ask::after{content:"";position:absolute;inset:-4px 0}
 .fv button{min-height:44px;min-width:44px;padding:0 4px;background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
 /* Julian: the arrows were too small. */
 .fv-step{position:absolute;top:50%;translate:0 -50%}
@@ -1582,6 +1585,10 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .pj-ask{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px 40px;padding:40px 0;border-bottom:1px solid var(--line)}
 .v3 .pj-ask h2{margin:0;font:900 clamp(2rem,calc(4*var(--v3u)),3.75rem)/.95 var(--display);letter-spacing:-.045em}
 .v3 .pj-ask p{margin:12px 0 0;max-width:44ch}
+.v3 .pj-ask-b{display:flex;flex-wrap:wrap;gap:10px}
+/* /portfolio/video: the same closing ask under the films. */
+.v3 .mo-end{padding:0 var(--gr) 72px var(--g);border-top:1px solid var(--line)}
+.v3 .mo-end .pj-ask{border-bottom:0}
 /* The form's quiet way out to a call or an email (critique). */
 .v3 .in-alt{margin:20px 0 0;display:flex;flex-wrap:wrap;gap:6px 10px}
 /* Taller to the finger, the line unmoved (audit). On a phone the email wraps 6px under the call
@@ -1592,7 +1599,7 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 @media (max-width:700px){.v3 .in-alt a:first-of-type{padding:31px 0 0;margin:-31px 0 0}.v3 .in-alt a:last-of-type{padding:6px 0 19px;margin:-6px 0 -19px}}
 /* Desktop: the ask a little in from the left, the button halfway out (Julian). */
 @media (min-width:701px){.v3 .pj-ask{padding-left:clamp(16px,2vw,32px);justify-content:flex-start;gap:20px 48px}
-.v3 .pj-ask>.btn{margin:0 clamp(40px,7vw,140px) 0 auto} /* toward the right edge, a little in (Julian) */}
+.v3 .pj-ask>:is(.btn,.pj-ask-b){margin:0 clamp(40px,7vw,140px) 0 auto} /* toward the right edge, a little in (Julian) */}
 /* Phone: the Next name keeps each word whole, shrinking to fit its longest word (Julian). */
 @media (max-width:700px){.v3 .pj-next b{overflow-wrap:normal;font-size:min(2.5rem,calc((100vw - 2 * var(--g) - 88px) / (var(--lw,8) * .6)))}}
 /* /book: the call as a quiet link under the session grid (critique). */
