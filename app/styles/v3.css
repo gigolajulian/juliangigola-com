@@ -1964,6 +1964,7 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .mn-when{margin:0;color:var(--accent)}
 .v3 .mn-c h2{margin:10px 0;font:900 clamp(2.5rem,5vw,4.5rem)/.9 var(--display);letter-spacing:-.05em;overflow-wrap:anywhere}
 .v3 .mn-look{margin:0;font-size:14px;line-height:1.6;color:var(--mute)}
+.v3 .mn-pol{margin-top:8px}
 .v3 .mn-go{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:12px;margin-top:18px}
 .v3 .mn-go .btn:disabled{opacity:.35;cursor:default}
 @media (max-width:1023px){

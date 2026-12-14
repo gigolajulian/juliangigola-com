@@ -10,6 +10,7 @@ import { FlowShell, type Shell } from "@/components/enquiry/flow";
 import { PK_PHOTO } from "@/components/booking/pk-photo";
 import { PageFoot } from "@/components/site/foot";
 import { getJson } from "@/lib/http";
+import { MINI_POLICY } from "@/lib/booking/rules";
 
 /* ── mini sessions on /book (review A4) ─────────────────────────────
  * A dated card per mini from GET /api/minis (JG - BACKEND, #2165): 20-minute
@@ -83,6 +84,7 @@ export function MiniCards() {
             <p className="mn-look">
               {m.look} {m.place}
             </p>
+            <p className="mn-look mn-pol">{MINI_POLICY}</p>
             <div className="mn-go">
               <span className="lbl">{paidLine(m)}</span>
               {m.left > 0 ? (
