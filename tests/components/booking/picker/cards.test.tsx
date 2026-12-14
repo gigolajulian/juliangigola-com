@@ -29,6 +29,7 @@ import { BookSteps, useStepsLayout } from "@/components/booking/picker/steps";
 import { JgLoad } from "@/components/splash/jg-load";
 import { clock, DAYS, fromIso, MONTHS, type StepsSkin } from "@/components/booking/picker/parts";
 import { forgetAllTimes } from "@/components/booking/picker/use-slots";
+import { TimePicker } from "@/components/booking/picker/time-picker";
 
 const slots = {
   "2026-11-19": ["10:00", "11:00", "12:00"],
@@ -313,6 +314,41 @@ describe("BookSteps", () => {
     expect(screen.queryByText(/Deposit today|Balance/)).toBeNull();
     // no booking without the card: a mini never posts to /api/book
     expect(calls().some(([u]) => u === "/api/book")).toBe(false);
+  });
+  it("offers the waitlist for a month on show with no open day, with that month (review A2)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PK", "pk_test_x");
+    stubFetch();
+    render(<Card path="julian/portraits" title="Pick a time" fallback={null} skin={{ ...skin, name: "Portraits", from: 650 }} startView="month" />);
+    await screen.findByRole("spinbutton", { name: "Time" });
+    expect(screen.queryByText("Tell me when a date opens")).toBeNull();
+    fireEvent.click(day("Later"));
+    expect(screen.getByText("No open times this month.")).toBeTruthy();
+    expect(screen.queryByRole("spinbutton", { name: "Time" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ana@example.com" } });
+    fireEvent.click(day("Notify me"));
+    await screen.findByRole("status");
+    const [, init] = calls().find(([u]) => u === "/api/waitlist")!;
+    expect(JSON.parse(String(init?.body))).toEqual({ email: "ana@example.com", slug: "portraits", month: "2026-12" });
+  });
+
+  it("never offers the waitlist for a call", async () => {
+    stubFetch();
+    render(<Card path="julian/call" title="Pick a time" fallback={null} skin={skin} startView="month" />);
+    await screen.findByRole("spinbutton", { name: "Time" });
+    fireEvent.click(day("Later"));
+    expect(screen.queryByText("Tell me when a date opens")).toBeNull();
+  });
+
+  it("offers the waitlist, with no month, when a paid session has no times at all", async () => {
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PK", "pk_test_x");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ title: "Portraits", length: 60, where: true, slots: {} })),
+    );
+    render(<TimePicker path="julian/portraits" title="Pick a time" fallback={null} skin={{ ...skin, name: "Portraits", from: 650 }} />);
+    expect(await screen.findByText("Tell me when a date opens")).toBeTruthy();
+    expect(screen.getByText(/No open times in the next few months/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Inquire" })).toBeTruthy();
   });
 });
 

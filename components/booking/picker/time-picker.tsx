@@ -8,6 +8,7 @@ import { usePicker, type CardCtx, type Props } from "@/components/booking/picker
 import { BookSteps, stepsCopy, useStepsLayout } from "@/components/booking/picker/steps";
 import { EditorialCard } from "@/components/booking/picker/editorial";
 import { JgLoad } from "@/components/splash/jg-load";
+import { Waitlist, waitsFor } from "@/components/booking/waitlist";
 
 export function TimePicker(props: Props) {
   const c = usePicker(props);
@@ -58,9 +59,13 @@ export function TimePicker(props: Props) {
     return Object.values(days ?? {}).some((l) => l.length)
       ? v3plain(waiting, heldBar)
       : v3plain(
-          <p className="lbl mute">
-            No open times in the next few months. <a href="mailto:hello@juliangigola.com">hello@juliangigola.com</a>
-          </p>,
+          <>
+            <p className="lbl mute">
+              No open times in the next few months. <a href="mailto:hello@juliangigola.com">hello@juliangigola.com</a>
+            </p>
+            {/* any time, no month (review A2); the bar below has the call and Inquire */}
+            {waitsFor(c.slug) && !c.full ? <Waitlist slug={c.slug} /> : null}
+          </>,
           // the ways on as buttons, as /book's ways out word them; the call's own page does not offer itself (review I5)
           <>
             {skin.name === "Consultation" ? null : (
