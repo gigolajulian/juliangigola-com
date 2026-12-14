@@ -102,6 +102,9 @@ function sessionWord(name: string): string {
 
 export function confirmMail(c: Confirm) {
   const at = timeRange(c.start, c.end);
+  // A mini reads "your mini session", not "your valentine's minis session"; it is paid in full, so "payment", not "deposit".
+  const kind = c.full ? "mini" : sessionWord(c.session);
+  const pay = c.full ? "payment" : "deposit";
   const remind = c.kind === "reminder";
   const soon = c.kind === "headsup";
   // What an early cancel returns: 90% since the booking fee, the whole deposit on a booking made before it.
@@ -110,11 +113,11 @@ export function confirmMail(c: Confirm) {
   const hour = pacificFormat({ hour: "numeric", minute: "2-digit" }).format(new Date(c.start));
   const head = remind ? (c.call ? "Talk tomorrow." : "See you tomorrow.") : soon ? "Coming up." : "You’re in.";
   const lead = soon
-    ? `${first(c.name)}, your ${sessionWord(c.session)} session is on ${at}.`
+    ? `${first(c.name)}, your ${kind} session is on ${at}.`
     : remind
       ? c.call
         ? `${first(c.name)}, your ${c.session.toLowerCase()} is tomorrow at ${hour}.${c.where?.startsWith("http") ? " The Meet link is below." : ""}`
-        : `${first(c.name)}, your ${sessionWord(c.session)} session is tomorrow at ${hour}. Give yourself time to get there.`
+        : `${first(c.name)}, your ${kind} session is tomorrow at ${hour}. Give yourself time to get there.`
       : c.call
         ? `Thanks, ${first(c.name)}. Your ${c.session.toLowerCase()} is booked. ${c.where?.startsWith("http") ? "Join with the Meet link below at that time." : "I’ll call you then."}`
         : c.full
@@ -139,11 +142,11 @@ export function confirmMail(c: Confirm) {
     ] as [string, string][],
     // The site's own engine refunds by Julian's rule (`refundShare`, `lib/booking/rules.ts`).
     note: remind
-      ? "It is under 24 hours now, so the session can no longer be moved and a cancellation keeps the deposit."
+      ? `It is under 24 hours now, so the session can no longer be moved and a cancellation keeps the ${pay}.`
       : soon
         ? `Until ${timeRange(judged)} you can cancel for ${top}. After that a cancellation returns 70%, and nothing in the last 24 hours.`
         : c.firstStart && c.firstStart !== c.start
-          ? `${balance}The deposit moved with the new date. ${(() => {
+          ? `${balance}The ${pay} moved with the new date. ${(() => {
               const share = refundShare({ start: c.start, firstStart: c.firstStart, fee: c.deposit?.fee });
               return share >= EARLY_SHARE
                 ? `A cancellation is judged by the time you first booked, ${timeRange(c.firstStart)}: ${top} 48 hours or more before it, 70% back 24 hours or more before, nothing after.`
@@ -151,7 +154,7 @@ export function confirmMail(c: Confirm) {
                   ? `A cancellation now refunds 70% of it: the time you first booked, ${timeRange(c.firstStart)}, was under 48 hours away.`
                   : `It is no longer refundable: the time you first booked, ${timeRange(c.firstStart)}, was under 24 hours away.`;
             })()}`
-          : `${balance}Cancel 48 hours or more before for ${top}, or 24 hours or more before for 70% back. Under 24 hours it is not refunded. You can move it up to two times, until 24 hours before, and the deposit moves with it.`,
+          : `${balance}Cancel 48 hours or more before for ${top}, or 24 hours or more before for 70% back. Under 24 hours it is not refunded. You can move it up to two times, until 24 hours before, and the ${pay} moves with it.`,
   };
   const links = c.manage;
   const preheader = `${c.session}, ${pacificFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(c.start)).replace(/ /g, " ")}.${c.deposit ? (c.full ? ` Paid in full, $${usd}.` : ` Deposit of $${usd} received.`) : ""}`;
@@ -258,24 +261,26 @@ export type CancelMoney = {
 /** The client's note that a booking is cancelled, plain, from book@. A failed send is logged, never a failed cancel. Whether it went out. */
 export async function sendCancelled(
   mailer: CloudflareEnv["CLIENT_EMAIL"] | undefined,
-  c: { name: string; email: string; session: string; start: string; end?: string },
+  c: { name: string; email: string; session: string; start: string; end?: string; full?: boolean },
   { refund, usd, back }: CancelMoney,
 ): Promise<boolean> {
   if (!mailer || !c.email) return false;
+  // A mini was paid in full: "payment", not "deposit".
+  const pay = c.full ? "payment" : "deposit";
   const money = {
-    refunded: `Your $${usd} deposit is refunded to your card. Banks take 5 to 10 days to show it.`,
+    refunded: `Your $${usd} ${pay} is refunded to your card. Banks take 5 to 10 days to show it.`,
     late: "The refund did not go through on its own. I’ll send it by hand and email you.",
-    early: `$${back} of your $${usd} deposit is refunded to your card. $${usd - back} is kept as the booking fee. Banks take 5 to 10 days to show it.`,
-    mine: `I had to cancel this one, and I’m sorry for the change. Your $${usd} deposit is refunded in full to your card. Banks take 5 to 10 days to show it.`,
+    early: `$${back} of your $${usd} ${pay} is refunded to your card. $${usd - back} is kept as the booking fee. Banks take 5 to 10 days to show it.`,
+    mine: `I had to cancel this one, and I’m sorry for the change. Your $${usd} ${pay} is refunded in full to your card. Banks take 5 to 10 days to show it.`,
     mineFree: "I had to cancel this one, and I’m sorry for the change.",
-    part: `It was under 48 hours before the session as first booked, so $${back} of your $${usd} deposit is refunded to your card and $${usd - back} is kept. Banks take 5 to 10 days to show it.`,
-    kept: `It was under 24 hours before the session as first booked, so the $${usd} deposit is not refunded.`,
+    part: `It was under 48 hours before the session as first booked, so $${back} of your $${usd} ${pay} is refunded to your card and $${usd - back} is kept. Banks take 5 to 10 days to show it.`,
+    kept: `It was under 24 hours before the session as first booked, so the $${usd} ${pay} is not refunded.`,
     none: "",
   }[refund];
   const text = [
     `Hi ${first(c.name)},`,
     "",
-    `Your ${c.session.toLowerCase()} on ${timeRange(c.start, c.end)} is canceled.`,
+    `Your ${c.full ? "mini session" : c.session.toLowerCase()} on ${timeRange(c.start, c.end)} is canceled.`,
     money,
     "",
     `Book another time: ${SITE}/book`,

@@ -422,7 +422,7 @@ export async function cancelBooking(
     [`${r.name} <${r.email}>`, o.line, o.money(refunded), ...(r.intent && key ? [`Stripe: ${dashboardLink(r.intent, key)}`] : [])],
     { who, log: { kind: "cancelled", booking: r.id } },
   );
-  const gone = { ...who, session: r.session, start: was.start, end: was.end };
+  const gone = { ...who, session: r.session, start: was.start, end: was.end, ...(miniOf(r.slug) ? { full: true } : {}) };
   if (await sendCancelled(env.CLIENT_EMAIL, gone, { refund: o.mail(refunded), usd: o.usd, back: o.back }))
     await logMail(env, r.email, cancelledSubject(gone), { to: "client", kind: "cancelled", booking: r.id });
   return { refunded, back: refunded ? o.back : 0 };

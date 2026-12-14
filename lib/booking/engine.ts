@@ -146,6 +146,8 @@ export const clientView = (r: BookingRecord) => ({
   fee: r.fee,
   paid: !!r.intent,
   deposit: depositPaid(r),
+  // A mini was paid in full: the screens say "payment", not "deposit".
+  ...(miniOf(r.slug) ? { full: true } : {}),
   cancelled: !!r.cancelled,
 });
 
