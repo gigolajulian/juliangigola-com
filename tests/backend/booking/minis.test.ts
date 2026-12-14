@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeKV, FakeStore, fakeLock, reply } from "../fakes";
+import { FakeEmail, FakeKV, FakeStore, fakeLock, reply } from "../fakes";
 import { forgetToken } from "@/lib/google";
 import { MINIS, miniTotal, type Mini } from "@/lib/booking/minis";
-import { EVENTS, registerMini } from "@/lib/booking/rules";
+import { EVENTS, refundShare, registerMini } from "@/lib/booking/rules";
 import { amountOf } from "@/lib/booking/deposit";
-import { confirmMail } from "@/lib/booking/confirm";
+import { confirmMail, sendCancelled } from "@/lib/booking/confirm";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
 import { parseBooking } from "@/lib/booking/engine";
 import { BookingLock } from "@/worker/booking-lock";
@@ -157,5 +157,94 @@ describe("mini sessions", () => {
     const { text } = confirmMail(c);
     expect(text).toContain("Paid in full: $150.00");
     expect(text).not.toContain("balance");
+  });
+
+  describe("the refund rule: all of it 7 days or more before, nothing after, no fee", () => {
+    const at = (hours: number) => new Date(Date.now() + hours * 36e5).toISOString();
+    const mini = (hours: number) => ({ start: at(hours), fee: 10, full: true });
+
+    it("refunds 100% at 8 days and at exactly 7, and nothing at 6 days or one hour under 7", () => {
+      expect(refundShare(mini(8 * 24))).toBe(1);
+      expect(refundShare(mini(168))).toBe(1);
+      expect(refundShare(mini(167))).toBe(0);
+      expect(refundShare(mini(6 * 24))).toBe(0);
+      expect(refundShare(mini(1))).toBe(0);
+    });
+
+    it("judges a moved mini by the earlier of its two times", () => {
+      expect(refundShare({ ...mini(8 * 24), firstStart: at(6 * 24) })).toBe(0);
+    });
+
+    it("leaves a normal session at 90% and 70% exactly, and a full refund before the fee", () => {
+      expect(refundShare({ start: at(8 * 24), fee: 10 })).toBe(0.9);
+      expect(refundShare({ start: at(48), fee: 10 })).toBe(0.9);
+      expect(refundShare({ start: at(47), fee: 10 })).toBe(0.7);
+      expect(refundShare({ start: at(24), fee: 10 })).toBe(0.7);
+      expect(refundShare({ start: at(23), fee: 10 })).toBe(0);
+      expect(refundShare({ start: at(8 * 24) })).toBe(1);
+      expect(refundShare({ start: at(6 * 24), fee: 10, full: false })).toBe(0.9);
+    });
+  });
+
+  describe("the mails", () => {
+    const c = {
+      name: "QA One",
+      email: "one@example.com",
+      session: MINI.title,
+      start: TEN,
+      end: "2026-11-23T18:20:00.000Z",
+      uid: "abcdef1234567890",
+      full: true,
+      deposit: { ref: "pi_TEST10000000", at: "2026-11-11T20:00:00Z", amount: 150, fee: 10 },
+      manage: null,
+    };
+    const DEPOSIT_RULES = /deposit|balance|48 hours|90%|70%|booking fee/i;
+
+    it("the confirmation states the mini's policy line and how to send someone", () => {
+      const { text } = confirmMail(c);
+      expect(text).toContain(
+        "Refundable up to 7 days before. After that, move your time once or send someone in your place. To send someone in your place, reply to this email with their name.",
+      );
+      expect(text).not.toMatch(DEPOSIT_RULES);
+    });
+
+    it("the heads-up and the reminder say no refund now, never a 90% or 70% one", () => {
+      const soon = confirmMail({ ...c, kind: "headsup" }).text;
+      expect(soon).toContain("It is under 7 days now, so a cancellation keeps the payment. You can still move your time once");
+      const remind = confirmMail({ ...c, kind: "reminder" }).text;
+      expect(remind).toContain("It is under 24 hours now, so the session can no longer be moved and a cancellation keeps the payment.");
+      for (const t of [soon, remind]) expect(t).not.toMatch(DEPOSIT_RULES);
+      // Moved once already: no second move is offered.
+      const moved = confirmMail({ ...c, kind: "headsup", moves: 1, firstStart: TEN }).text;
+      expect(moved).toContain("The payment moved with the new time. A mini moves once, so this time stays.");
+      expect(moved).not.toContain("move your time once");
+    });
+
+    it("the cancel mail: the whole payment back, or none under 7 days", async () => {
+      const mailer = new FakeEmail();
+      const gone = { name: "QA One", email: "one@example.com", session: MINI.title, start: TEN, full: true };
+      await sendCancelled(mailer as never, gone, { refund: "refunded", usd: 150, back: 150 });
+      await sendCancelled(mailer as never, gone, { refund: "kept", usd: 150, back: 0 });
+      expect(String(mailer.sent[0].text)).toContain("Your $150 payment is refunded to your card.");
+      expect(String(mailer.sent[1].text)).toContain(
+        "It was under 7 days before the session as first booked, so the $150 payment is not refunded.",
+      );
+      for (const m of mailer.sent) expect(String(m.text)).not.toMatch(DEPOSIT_RULES);
+    });
+
+    it("leaves a normal session's mails word for word", async () => {
+      const normal = { ...c, session: "Portraits", full: undefined, deposit: { ...c.deposit, amount: 250 } };
+      expect(confirmMail(normal).text).toContain(
+        "The balance is due after the shoot. Cancel 48 hours or more before for 90% back, or 24 hours or more before for 70% back. Under 24 hours it is not refunded. You can move it up to two times, until 24 hours before, and the deposit moves with it.",
+      );
+      expect(confirmMail({ ...normal, kind: "headsup" }).text).toContain(
+        "you can cancel for 90% back. After that a cancellation returns 70%, and nothing in the last 24 hours.",
+      );
+      const mailer = new FakeEmail();
+      await sendCancelled(mailer as never, { ...normal, full: undefined }, { refund: "kept", usd: 250, back: 0 });
+      expect(String(mailer.sent[0].text)).toContain(
+        "It was under 24 hours before the session as first booked, so the $250 deposit is not refunded.",
+      );
+    });
   });
 });

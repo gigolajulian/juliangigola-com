@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.576
+
+Mini sessions are refundable up to 7 days before, then allow one move.
+
 ## v3.0.575
 
 Portfolio review fixes: keyboard frames, bookable asks, the Motion end ask, strip Back, and faster taps.

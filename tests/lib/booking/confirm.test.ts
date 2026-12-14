@@ -69,8 +69,8 @@ describe("confirmMail", () => {
     const full = { ...base, full: true, deposit: { ...deposit, fee: 10 } };
     const soon = confirmMail({ ...full, kind: "headsup" }).text;
     expect(soon).toContain("your mini session is on");
-    expect(confirmMail({ ...full, firstStart: "2026-11-20T18:00:00Z" }).text).toContain("The payment moved with the new date.");
-    expect(confirmMail(full).text).toContain("and the payment moves with it.");
+    expect(confirmMail({ ...full, firstStart: "2026-11-20T18:00:00Z", moves: 1 }).text).toContain("The payment moved with the new time.");
+    expect(confirmMail(full).text).toContain("Refundable up to 7 days before. After that, move your time once or send someone in your place.");
     for (const t of [soon, confirmMail(full).text, confirmMail({ ...full, kind: "reminder" }).text])
       expect(t).not.toMatch(/deposit|balance/i);
     // A normal session keeps its words.

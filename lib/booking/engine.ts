@@ -4,6 +4,7 @@ import {
   EVENTS,
   HEADS_UP_HOURS,
   MAX_MOVES,
+  MINI_MOVES,
   MOVE_HOURS,
   REFUND_HOURS,
   type Booking,
@@ -373,7 +374,7 @@ export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?:
 
 export type ChangeResult =
   | { ok: true; record: BookingRecord; was: BookingRecord }
-  | { ok: false; reason: "missing" | "past" | "cancelled" | "taken" | "moves" | "late" };
+  | { ok: false; reason: "missing" | "past" | "cancelled" | "taken" | "moves" | "movedOnce" | "late" };
 
 /** Cancels booking `id`: the event leaves hello@'s calendar, the record is marked. Call it only through the lock. */
 export async function cancelOwn(store: Store, secret: string | undefined, id: string): Promise<ChangeResult> {
@@ -408,6 +409,8 @@ export async function rescheduleOwn(
   if (was.cancelled) return { ok: false, reason: "cancelled" };
   if (Date.parse(was.start) <= Date.now()) return { ok: false, reason: "past" };
   if ((was.moves ?? 0) >= MAX_MOVES) return { ok: false, reason: "moves" };
+  // A mini moves once.
+  if (miniOf(was.slug) && (was.moves ?? 0) >= MINI_MOVES) return { ok: false, reason: "movedOnce" };
   // Inside the last day a slot cannot be sold again, so it no longer moves.
   if (Date.parse(was.start) - Date.now() < MOVE_HOURS * HOUR_MS) return { ok: false, reason: "late" };
   const rule = EVENTS[was.slug];

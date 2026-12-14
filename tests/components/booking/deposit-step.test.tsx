@@ -59,6 +59,23 @@ describe("DepositStep", () => {
     expect(onBack).toHaveBeenCalled();
   });
 
+  it("states the deposit terms for a session, and the mini's own line for a mini", () => {
+    const { container, unmount } = render(
+      <DepositStep shell={shell} body={body} rows={rows} onBooked={() => {}} onTaken={() => {}} onBack={() => {}} />,
+    );
+    expect(container.textContent).toContain(
+      "90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before. Card payment through Stripe.",
+    );
+    unmount();
+    const mini = render(
+      <DepositStep shell={shell} body={body} rows={rows} price={150} onBooked={() => {}} onTaken={() => {}} onBack={() => {}} />,
+    );
+    expect(mini.container.textContent).toContain(
+      "Refundable up to 7 days before. After that, move your time once or send someone in your place. Card payment through Stripe.",
+    );
+    expect(mini.container.textContent).not.toMatch(/90%|48 hours/);
+  });
+
   it("confirms the same intent again on Try again, never a second one", async () => {
     // jsdom has no canvas: the colour probe (`rgb`) reads one black pixel.
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
