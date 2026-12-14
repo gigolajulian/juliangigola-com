@@ -22,6 +22,7 @@ import { clashes, openNow, type Busy, type HoursKV } from "@/lib/booking/slots";
 import { statusOf } from "@/lib/http";
 import { asRecord } from "@/lib/json";
 import { lockOp, type LockEnv } from "@/lib/lock/client";
+import { markWaiting } from "@/lib/booking/waitlist";
 import type { Store } from "@/lib/lock/store";
 
 const MINUTE_MS = 6e4;
@@ -380,6 +381,8 @@ export async function cancelOwn(store: Store, secret: string | undefined, id: st
   }
   const record = { ...was, cancelled: new Date().toISOString() };
   await saveBooking(store, record);
+  // A time is free again: whoever left an address for it is marked ready (`lib/booking/waitlist.ts`). Never undoes the cancel.
+  await markWaiting(store, was.slug, was.start).catch((e: unknown) => console.error("waitlist mark", String(e)));
   return { ok: true, record, was };
 }
 
