@@ -32,6 +32,8 @@ export type LockOps = {
   hold: [{ id: string; slug: string; start: string }, HoldResult];
   /** The live holds, read only: the picker shows their times as taken. */
   holds: [null, { held: Hold[] }];
+  /** Ends a hold before it lapses (`releaseHold`): its payment failed, or its card was left unpaid. */
+  release: [string, { released: boolean }];
   /** Sends a Gmail draft once (`lib/leads/mail/send.ts`): the lock runs one at a time, so a repeat reads the first one's record. */
   sendDraft: [{ id: string; messageId?: string }, SendResult];
   /** A draft's send record, read only: the desk refuses to change or discard a draft that is sending or sent. */

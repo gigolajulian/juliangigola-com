@@ -4,6 +4,7 @@ import { isDeposit } from "@/lib/leads/deposit-terms";
 import { recordLead } from "@/lib/leads/lead-store";
 import { logPayment } from "@/lib/leads/sync/stripe-payment";
 import { NO_STORE } from "@/lib/http";
+import { lockOp } from "@/lib/lock/client";
 
 /* ── Stripe's webhook ──────────────────────────────────────────────
  * The source of truth for a deposit: the card saying it paid proves
@@ -12,7 +13,11 @@ import { NO_STORE } from "@/lib/http";
  * the site's own intents (`isDeposit`); anything else is left alone.
  *
  * Signed with STRIPE_WEBHOOK_SECRET; anything else is refused. Refuses
- * everything while either secret is unset. A 500 makes Stripe retry,
+ * everything while either secret is unset.
+ *
+ * A deposit that is declined (`payment_intent.payment_failed`) or cancelled
+ * gives its time back at once (`releaseHold`), instead of holding it for
+ * HOLD_MS. A retry on the card makes a new hold. A 500 makes Stripe retry,
  * and a retry of a settled intent does nothing.
  * ─────────────────────────────────────────────────────────────── */
 
@@ -53,6 +58,14 @@ export async function POST(request: Request) {
     return text("Not JSON.", 400);
   }
   if (event.type === "charge.refunded") return refunded(env, event.data?.object as Charge | undefined, event.data?.previous_attributes);
+  if (event.type === "payment_intent.payment_failed" || event.type === "payment_intent.canceled") {
+    const pi = event.data?.object;
+    const hold = pi?.metadata?.hold;
+    // Only the site's own deposits hold a time. No lock: the hold lapses on its own, so nothing to retry.
+    if (hold && pi && isDeposit(pi))
+      await lockOp(env, "release", hold).catch((e: unknown) => console.error("stripe hold release", String(e)));
+    return text("ok", 200);
+  }
   if (event.type !== "payment_intent.succeeded") return text("ok", 200);
 
   const pi = event.data?.object;

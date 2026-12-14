@@ -188,7 +188,9 @@ export const bookingByIntent = async (store: Store, intent: string) => {
  * rides on the intent's metadata (`hold`). While it lasts every other
  * booking, deposit, move and the picker see the time as busy; the webhook's
  * booking passes the id, so that one payment still books it and the hold
- * ends there. Nothing else ends a hold: it lapses after HOLD_MS. All holds
+ * ends there. A declined or cancelled payment (the webhook) and a card left
+ * unpaid (POST /api/deposit/release) end it too (`releaseHold`); otherwise
+ * it lapses after HOLD_MS. All holds
  * sit under one key, rewritten without the lapsed ones on each new hold.
  * ─────────────────────────────────────────────────────────────── */
 
@@ -234,12 +236,13 @@ export async function holdOwn(
   return { ok: true, until };
 }
 
-/** Ends hold `id`: its booking is made. */
-async function dropHold(store: Store, id: string) {
+/** Ends hold `id`: its booking is made, its payment failed, or its card was left. Call it only through the lock. */
+export async function releaseHold(store: Store, id: string): Promise<{ released: boolean }> {
   const holds = await liveHolds(store);
-  if (!(id in holds)) return;
+  if (!(id in holds)) return { released: false };
   delete holds[id];
   await store.put(HOLDS, holds);
+  return { released: true };
 }
 
 /** Books `b` if its time is still open. Call it only through the lock. Throws when Google fails. */
@@ -309,7 +312,7 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
     throw e;
   }
   // The event holds the time now. A hold left behind only lapses early, so a failed write is logged, never thrown.
-  if (b.hold) await dropHold(store, b.hold).catch((e: unknown) => console.error("booking hold left", String(e)));
+  if (b.hold) await releaseHold(store, b.hold).catch((e: unknown) => console.error("booking hold left", String(e)));
   return { ok: true, record };
 }
 

@@ -17,6 +17,9 @@ const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
 const { POST: deposit } = await import("@/app/api/deposit/route");
 const { GET: slots } = await import("@/app/api/slots/route");
+const { POST: release } = await import("@/app/api/deposit/release/route");
+const { POST: webhook } = await import("@/app/api/stripe/route");
+import { DEPOSIT_KIND, CURRENCY } from "@/lib/leads/deposit-terms";
 
 const OAUTH = JSON.stringify({ client_id: "a", client_secret: "b", refresh_token: "c" });
 // Wednesday 2026-11-18, 10 AM Pacific.
@@ -31,6 +34,19 @@ const BODY = {
   hold: "11111111-1111-4111-8111-111111111111",
 };
 const OTHER = { ...BODY, name: "QA Two", email: "two@example.com", hold: "22222222-2222-4222-8222-222222222222" };
+const WHSEC = "whsec_test";
+async function stripeEvent(type: string, metadata: Record<string, string>) {
+  const body = JSON.stringify({ type, data: { object: { id: "pi_TEST10000000", currency: CURRENCY, metadata } } });
+  const at = Math.floor(Date.now() / 1000);
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(WHSEC), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${at}.${body}`));
+  const hex = [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return webhook(
+    new Request("https://juliangigola.com/api/stripe", { method: "POST", body, headers: { "stripe-signature": `t=${at},v1=${hex}` } }),
+  );
+}
+const giveBack = (hold: unknown) =>
+  release(new Request("https://juliangigola.com/api/deposit/release", { method: "POST", body: JSON.stringify({ hold }) }));
 const post = (body: unknown) =>
   deposit(new Request("https://juliangigola.com/api/deposit", { method: "POST", body: JSON.stringify(body) }));
 
@@ -49,6 +65,7 @@ beforeEach(() => {
     PUBLIC_WRITE_LIMIT: { limit: async () => ({ success: true }) },
     DOWNLOAD_LIMIT: { limit: async () => ({ success: true }) },
     STRIPE_SECRET_KEY: "sk_test_x",
+    STRIPE_WEBHOOK_SECRET: WHSEC,
     GCAL_OAUTH: OAUTH,
     BOOKING_LOCK: fakeLock(new BookingLock({ storage: store }, { GCAL_OAUTH: OAUTH })),
   };
@@ -117,6 +134,25 @@ describe("slot hold", () => {
     vi.setSystemTime(Date.now() + HOLD_MS + 1);
     expect((await post(OTHER)).status).toBe(200);
     vi.setSystemTime(new Date("2026-11-11T20:00:00Z"));
+  });
+
+  it("opens the time at once when the card is left unpaid, and only for the hold's own id", async () => {
+    await post(BODY);
+    expect(await (await giveBack(OTHER.hold)).json()).toEqual({ released: false });
+    expect((await post(OTHER)).status).toBe(409);
+    expect((await giveBack("../nope")).status).toBe(400);
+    expect(await (await giveBack(BODY.hold)).json()).toEqual({ released: true });
+    expect((await post(OTHER)).status).toBe(200);
+  });
+
+  it("opens the time at once when the payment is declined or cancelled, for the site's own deposits only", async () => {
+    await post(BODY);
+    expect((await stripeEvent("payment_intent.payment_failed", { kind: "other", hold: BODY.hold })).status).toBe(200);
+    expect((await post(OTHER)).status).toBe(409);
+    expect((await stripeEvent("payment_intent.payment_failed", { kind: DEPOSIT_KIND, hold: BODY.hold })).status).toBe(200);
+    expect((await post(OTHER)).status).toBe(200);
+    expect((await stripeEvent("payment_intent.canceled", { kind: DEPOSIT_KIND, hold: OTHER.hold })).status).toBe(200);
+    expect((await lockOp(env(), "holds", null)).held).toEqual([]);
   });
 
   it("falls back to the plain calendar check when the lock is not there", async () => {
