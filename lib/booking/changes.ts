@@ -4,6 +4,7 @@ import { recordLead } from "@/lib/leads/lead-store";
 import { cancelBooking } from "@/lib/booking/deposit";
 import { alertAndLog } from "@/lib/leads/hello-log";
 import { whenPT } from "@/lib/time-zone";
+import { MINI_SEND } from "@/lib/booking/rules";
 import { json, taken, upstreamError } from "@/lib/http";
 
 /* ── what a booking change answers ────────────────────────────────
@@ -17,6 +18,7 @@ const SAY = {
   cancelled: [409, "This booking is already canceled."],
   past: [409, "This session has started."],
   moves: [403, "This booking has been moved twice already. It can still be canceled."],
+  movedOnce: [403, `A mini session moves once, and this one has. ${MINI_SEND}`],
   late: [403, "Your session is less than 24 hours away, so it can no longer be moved."],
 } as const;
 
