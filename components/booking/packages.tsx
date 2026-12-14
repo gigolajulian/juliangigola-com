@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Icon } from "@/components/site/icon";
 import { PkDots } from "@/components/booking/pk-dots";
+import { MiniCards } from "@/components/booking/minis";
 import { PageFoot } from "@/components/site/foot";
 import { LENGTH, SESSIONS, TAB_ORDER, priceLabel, type SessionSlug } from "@/lib/booking/catalog";
 import { depositFor } from "@/lib/leads/deposit-terms";
@@ -48,6 +49,7 @@ export function Packages() {
           <div className="f-head">
             <h1>Book a session</h1>
           </div>
+          <MiniCards />
           <ul className="pk-row">
             {CARDS.map((s, k) => {
               const href = `/book/${s.slug}`;

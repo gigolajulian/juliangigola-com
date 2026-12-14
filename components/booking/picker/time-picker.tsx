@@ -14,7 +14,7 @@ export function TimePicker(props: Props) {
   const steps = useStepsLayout(c);
   const { fallback } = props;
   const { title, className, skin, length, days, state, held, unhold, pick } = c;
-  const { v3paid, v3steps, v3sub } = stepsCopy(c.paid, c.slug);
+  const { v3paid, v3steps, v3sub } = stepsCopy(c.paid, c.slug, c.full);
   /* J and G fill while the times load (jg-load.tsx) and let go of the picker themselves. */
   const jg = <JgLoad done={state === "ready" && !!days} onDone={unhold} className="f-wait min-h-[16rem] w-full" />;
   /* While the times load the bar is already there, held off, so it does not

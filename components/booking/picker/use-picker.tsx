@@ -37,21 +37,25 @@ export type Props = {
   onPicked?: (start: string) => void;
   /** The days the card opens on: the month unless asked (the home opens on the week). */
   startView?: "week" | "month";
+  /** A mini session (`/api/minis`): paid in full at `price` dollars, at its fixed `place`. */
+  full?: Full;
 };
+/** A mini session's terms, as `/api/minis` answers them. */
+export type Full = { price: number; place: string };
 
 /* The picker's state, times and motion; the cards below only draw it. */
-export function usePicker({ path, title, className, skin, onPicked, startView }: Props): Picker {
+export function usePicker({ path, title, className, skin, onPicked, startView, full }: Props): Picker {
   const [username, slug] = path.split("/");
   /* `own`: the visitor's zone, sent with a booking as before. `tz`: the zone the times are listed in. A shoot in
      person happens in San Jose, so its times list in Pacific; a call lists in the visitor's own (review F1). */
   const [own] = React.useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || TZ);
-  const tz = takesDeposit(slug) ? TZ : own;
+  const tz = full || takesDeposit(slug) ? TZ : own;
   const [here, setHere] = React.useState(clockHere);
   React.useEffect(() => {
     const t = setInterval(() => setHere(clockHere()), 15000);
     return () => clearInterval(t);
   }, []);
-  const { length, needsWhere, session, days, state, paid, load } = useSlots(username, slug, tz);
+  const { length, needsWhere, session, days, state, paid, load } = useSlots(username, slug, tz, !!full);
   const [opt, setOpt] = React.useState("");
   /* Who booked, for the page that follows; `via` is video (its Meet link) or phone. */
   const [booked, setBooked] = React.useState({ name: "", email: "", where: "", phone: "", via: "" });
@@ -239,6 +243,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView }:
     title,
     className,
     skin,
+    full,
     username,
     slug,
     tz,
@@ -393,7 +398,7 @@ type Slots = ReturnType<typeof useSlots>;
 type Days = ReturnType<typeof usePickerDays>;
 /** What the picker hands its cards: the booking's data and actions. Each card keeps its own layout (`usePickerLayout`
     in the editorial card, `useStepsLayout` beside the stepper). */
-export type Picker = Pick<Props, "title" | "className" | "skin"> &
+export type Picker = Pick<Props, "title" | "className" | "skin" | "full"> &
   /* the times as loaded */
   Pick<Slots, "length" | "needsWhere" | "session" | "days" | "state" | "paid" | "load"> &
   /* the days on show and the pick */

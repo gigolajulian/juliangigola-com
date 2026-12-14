@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { TimePicker } from "@/components/booking/picker/time-picker";
 import type { StepsSkin } from "@/components/booking/picker/parts";
+import type { Full } from "@/components/booking/picker/use-picker";
 
 /* ── the booking calendar ────────────────────────────────────────
  * The site's own time picker (`time-picker.tsx`, times from
@@ -55,11 +56,14 @@ export function BookTimes({
   title,
   skin,
   startView,
+  full,
 }: {
   path: string;
   title: string;
   skin: StepsSkin;
   startView?: "week" | "month";
+  /** A mini session, paid in full (`components/booking/minis.tsx`). */
+  full?: Full;
 }) {
   // Try again mounts a fresh picker, which asks for the times anew.
   const [tries, setTries] = React.useState(0);
@@ -68,5 +72,5 @@ export function BookTimes({
      server on: a <FlowShell> swapped for a <TimePicker> remounted the whole
      shell, photo and all, at hydration (LCP on /book). */
   const down = <TimesDown title={title} retry={() => setTries((n) => n + 1)} again={tries > 0} />;
-  return <TimePicker key={tries} path={path} title={title} fallback={down} skin={skin} startView={startView} />;
+  return <TimePicker key={tries} path={path} title={title} fallback={down} skin={skin} startView={startView} full={full} />;
 }
