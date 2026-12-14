@@ -156,8 +156,10 @@ export async function trashedIds(kv: KV, seal: Sealer): Promise<string[]> {
     A desk delete that fails throws before the record goes, so emptying the trash tries again rather than leaving their mail. */
 export async function buryLead(kv: KV, seal: Sealer | undefined, id: string, mail?: MailDb) {
   if (mail && seal) {
-    const people = (await readLead(kv, seal, id).catch(logged("bury people")))?.people ?? [];
-    const ids = [id, ...(await Promise.all(people.filter((p) => p.email?.includes("@")).map((p) => seal.id(p.email))))];
+    const lead = await readLead(kv, seal, id).catch(logged("bury people"));
+    // Their own address too: a lead id made under an older key is not the id their mail and contact rows carry now.
+    const emails = [...(lead && mailable(lead.email) ? [lead.email] : []), ...(lead?.people ?? []).filter((p) => p.email?.includes("@")).map((p) => p.email)];
+    const ids = [...new Set([id, ...(await Promise.all(emails.map((e) => seal.id(e))))])];
     await Promise.all(ids.map((p) => forgetPerson(mail, p)));
   }
   await Promise.all([kv.delete(leadStoreKey(id)), kv.put(`gone:${id}`, ""), seal ? forgetLog(kv, seal, id) : null]);

@@ -49,6 +49,8 @@ import { MoneyDesk } from "@/components/leads/money";
 import { ASIDE, AsideDesk, LicencesDesk } from "@/components/leads/lists";
 import { About, joinParts, Age, Next } from "@/components/leads/row";
 import { InvoicesDesk } from "@/components/leads/invoices";
+import { ContactsDesk } from "@/components/leads/contacts";
+import type { Contact } from "@/lib/leads/reply/contacts";
 import { MailDesk, waiting, type DeskMail } from "@/components/leads/reply";
 import { PanelDesk, StatsDesk } from "@/components/leads/numbers";
 import { DeviceDesk, HoursDesk, TemplatesDesk } from "@/components/leads/setup-panels";
@@ -155,7 +157,7 @@ const groupAt =
   };
 
 /** A phone's tab roots, and the pages beside them; anything else on a phone is opened from More and pushes over it. */
-const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "mail", "new"];
+const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "mail", "contacts", "new"];
 
 export function LeadsDesk() {
   const [leads, setLeads] = React.useState<LeadSummary[] | null>(null);
@@ -247,6 +249,14 @@ export function LeadsDesk() {
     );
   }, []);
   React.useEffect(loadMail, [loadMail]);
+  // The contacts the reply desk keeps; null while it is off (404), and then Contacts is not offered.
+  const [contacts, setContacts] = React.useState<Contact[] | null>(null);
+  React.useEffect(() => {
+    deskCall<{ contacts: Contact[] }>({ path: "/contacts" }).then(
+      (o) => setContacts(o.contacts),
+      () => setContacts(null),
+    );
+  }, []);
   React.useEffect(() => {
     deskCall<{ templates: Template[] }>({ path: "/templates" })
       .then((o) => {
@@ -388,7 +398,7 @@ export function LeadsDesk() {
   const switcher = (
     <SegmentedControl
       label="Open or put aside"
-      value={screen === "aside" || screen === "mail" ? screen : "leads"}
+      value={screen === "aside" || screen === "mail" || screen === "contacts" ? screen : "leads"}
       onChange={(v) => isView(v) && show(v)}
       layout={size === "wide" ? "hug" : "fill"}
       size={size === "phone" ? "lg" : "md"}
@@ -396,6 +406,7 @@ export function LeadsDesk() {
       <SegmentedControlItem value="leads" label={`Open ${wait ? "–" : openCount}`} />
       <SegmentedControlItem value="aside" label={`Put aside ${wait ? "–" : asideCount}`} />
       {mail ? <SegmentedControlItem value="mail" label={`Mail ${mail.filter(waiting).length}`} /> : null}
+      {contacts ? <SegmentedControlItem value="contacts" label="Contacts" /> : null}
     </SegmentedControl>
   );
   const view = (
@@ -602,6 +613,7 @@ export function LeadsDesk() {
       />
     ),
     mail: mail ? <MailDesk mail={mail} reload={loadMail} top={switcher} size={size} /> : undefined,
+    contacts: contacts ? <ContactsDesk contacts={contacts} setContacts={setContacts} top={switcher} size={size} open={(id) => setOpen(id)} /> : undefined,
     stats: <StatsDesk />,
     traffic: <PanelDesk which="traffic" />,
     seo: <PanelDesk which="seo" />,

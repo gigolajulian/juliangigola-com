@@ -67,7 +67,7 @@ export type SubjectExport = {
   enquiries: Omit<Enquiry, "read">[];
   contract: Contract | null;
   galleries: GalleryCopy[];
-  /** The reply desk's copies of their email to hello@ and his replies to them (D1 `jg-mail`), when the desk holds any. */
+  /** The reply desk's copies of their email to hello@ and his replies to them, and their Contacts row (D1 `jg-mail`), when the desk holds any. */
   replyDesk?: Awaited<ReturnType<typeof personRows>>;
   /** Where else copies live, outside the site's own records. */
   elsewhere: string[];
@@ -177,7 +177,7 @@ export async function subjectExport(kv: KV, s: Sealer, email: string, now = new 
     enquiries,
     contract,
     galleries,
-    ...(desk && (desk.mail.length || desk.examples.length) ? { replyDesk: desk } : {}),
+    ...(desk && (desk.mail.length || desk.examples.length || desk.contact) ? { replyDesk: desk } : {}),
     elsewhere: ELSEWHERE,
     unreadable: [...new Set(unreadable)],
   };
