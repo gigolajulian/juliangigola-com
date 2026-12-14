@@ -1,19 +1,21 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { clock, DAYS, fromIso, MONTHS } from "@/components/booking/picker/parts";
 import { usePicker, type CardCtx, type Props } from "@/components/booking/picker/use-picker";
 import { BookSteps, stepsCopy, useStepsLayout } from "@/components/booking/picker/steps";
 import { EditorialCard } from "@/components/booking/picker/editorial";
 import { JgLoad } from "@/components/splash/jg-load";
+import { Waitlist, waitsFor } from "@/components/booking/waitlist";
 
 export function TimePicker(props: Props) {
   const c = usePicker(props);
   const steps = useStepsLayout(c);
   const { fallback } = props;
   const { title, className, skin, length, days, state, held, unhold, pick } = c;
-  const { v3paid, v3steps, v3sub } = stepsCopy(c.paid, c.slug);
+  const { v3paid, v3steps, v3sub } = stepsCopy(c.paid, c.slug, c.full);
   /* J and G fill while the times load (jg-load.tsx) and let go of the picker themselves. */
   const jg = <JgLoad done={state === "ready" && !!days} onDone={unhold} className="f-wait min-h-[16rem] w-full" />;
   /* While the times load the bar is already there, held off, so it does not
@@ -57,9 +59,24 @@ export function TimePicker(props: Props) {
     return Object.values(days ?? {}).some((l) => l.length)
       ? v3plain(waiting, heldBar)
       : v3plain(
-          <p className="lbl mute">
-            No open times in the next few months. <a href="mailto:hello@juliangigola.com">hello@juliangigola.com</a>
-          </p>,
+          <>
+            <p className="lbl mute">
+              No open times in the next few months. <a href="mailto:hello@juliangigola.com">hello@juliangigola.com</a>
+            </p>
+            {/* any time, no month (review A2); the bar below has the call and Inquire */}
+            {waitsFor(c.slug) && !c.full ? <Waitlist slug={c.slug} /> : null}
+          </>,
+          // the ways on as buttons, as /book's ways out word them; the call's own page does not offer itself (review I5)
+          <>
+            {skin.name === "Consultation" ? null : (
+              <Link className="btn" href="/book/consultation" prefetch={false}>
+                Free 15 min call
+              </Link>
+            )}
+            <Link className="btn fill" href="/contact/form" prefetch={false}>
+              Inquire
+            </Link>
+          </>,
         );
   if (state === "loading" || !days || (held && !skin)) {
     return (

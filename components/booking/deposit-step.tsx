@@ -16,7 +16,7 @@ import { getJson, postJson } from "@/lib/http";
  * the time through the lock, GET /api/deposit/<id> says how that went.
  * ─────────────────────────────────────────────────────────────────── */
 
-type StripeError = { type: string; message?: string; payment_intent?: { status?: string } };
+type StripeError = { type: string; code?: string; message?: string; payment_intent?: { status?: string } };
 type Stripe = {
   elements: (o: object) => Elements;
   confirmCardPayment: (secret: string, o: object) => Promise<{ error?: StripeError }>;
@@ -24,7 +24,7 @@ type Stripe = {
 };
 type Element = {
   mount: (el: HTMLElement) => void;
-  on: (e: string, f: (ev: { availablePaymentMethods?: object }) => void) => void;
+  on: (e: string, f: (ev: { availablePaymentMethods?: object; complete?: boolean }) => void) => void;
   update: (o: object) => void;
   destroy: () => void;
 };
@@ -136,6 +136,7 @@ export function DepositStep({
   shell,
   head,
   refs,
+  price,
 }: {
   /** JG V3's stepper's shell: `head` is the deposit figure, `rows` the bill, the "Deposit today" row the live one. */
   shell: (p: { head: string; sub?: string; body: React.ReactNode; bar: React.ReactNode }) => React.ReactNode;
@@ -149,6 +150,8 @@ export function DepositStep({
   onTaken: () => void;
   /** Back to the form, what was typed still in it. */
   onBack: () => void;
+  /** A mini session (`/api/minis`): paid in full, these dollars, not a deposit. */
+  price?: number;
 }) {
   const box = React.useRef<HTMLDivElement>(null);
   const number = React.useRef<HTMLDivElement>(null);
@@ -160,19 +163,34 @@ export function DepositStep({
   const [error, setError] = React.useState("");
   const [tries, setTries] = React.useState(0);
   const [wallets, setWallets] = React.useState(false);
+  /* Which of the card's three fields Stripe says are complete. Pay waits for all three: a tap on an empty card made the
+     intent and held the time for 10 minutes before Stripe checked it (review F3). */
+  const [filled, setFilled] = React.useState({ number: false, expiry: false, cvc: false });
+  const complete = filled.number && filled.expiry && filled.cvc;
   /* Development only, to see the ends without a charge: `?sim=no` (a
      decline), `ok`, `taken`, `refunded`, `failed`, `slow`, `broken`. */
   const sim =
     process.env.NODE_ENV === "production" ? null : typeof location === "undefined" ? null : new URLSearchParams(location.search).get("sim");
   /** One source for every pay button: when it takes a tap, and what it says while busy (null: its own idle words). */
-  const canPay = stage === "ready" || (!!sim && stage === "loading");
+  const canPay = (stage === "ready" && (complete || !!sim)) || (!!sim && stage === "loading");
   // The session's deposit in dollars, for the words and the wallet sheet; the server sets the charge itself.
-  const usd = depositFor(body.slug);
-  const payLabel = stage === "paying" ? "Paying" : stage === "confirming" ? "Confirming" : error ? `Try again · $${usd}` : null;
+  const usd = price ?? depositFor(body.slug);
+  const payLabel =
+    stage === "paying"
+      ? "Paying"
+      : stage === "confirming"
+        ? "Confirming"
+        : stage === "ready" && !complete && !sim
+          ? "Enter your card to pay"
+          : error
+            ? `Try again · $${usd}`
+            : null;
 
   /* The intent, made on Pay (409 `taken`: the time has gone). A retry with the same details confirms the one already
      made: a second intent for a payment whose answer was lost would be refused as "taken" and refunded (audit 8853ae1). */
   const kept = React.useRef<{ key: string; made: { clientSecret: string; intentId: string } } | null>(null);
+  // Whether this card holds its time unpaid: left without paying, it gives the time back (`giveBack`).
+  const held = React.useRef(false);
   const make = async (): Promise<{ clientSecret: string; intentId: string } | null> => {
     const key = JSON.stringify(body);
     if (kept.current?.key === key) return kept.current.made;
@@ -182,6 +200,7 @@ export function DepositStep({
       return null;
     }
     if (!r.ok) throw new Error(r.error ?? String(r.status));
+    held.current = true;
     const made = r.data;
     // References ride beside the intent before the charge, so the "Deposit paid" mail finds them. Never in the way of paying.
     if (refs) await fetch(`/api/deposit/${encodeURIComponent(made.intentId)}`, { method: "PUT", body: refs }).catch(() => {});
@@ -197,6 +216,7 @@ export function DepositStep({
     no.type === "card_error" || no.type === "validation_error" ? no.message || "Your card was declined." : PAY_FAILED;
   /* Paid: the booking is the webhook's. Asked once a second for 20. */
   const paid = async (intentId: string) => {
+    held.current = false;
     setStage("confirming");
     for (let n = 0; n < 20; n++) {
       await new Promise((go) => setTimeout(go, 1000));
@@ -209,9 +229,37 @@ export function DepositStep({
   };
   // The wallet's handler is set once; it calls these as they are now.
   // Confirmed again after a lost answer, Stripe refuses an intent that already went through: that one is paid.
-  const no = (e: StripeError, intentId: string) =>
-    e.payment_intent?.status === "succeeded" || e.payment_intent?.status === "processing" ? void paid(intentId) : back(words(e));
+  const no = (e: StripeError, intentId: string) => {
+    if (e.payment_intent?.status === "succeeded" || e.payment_intent?.status === "processing") return void paid(intentId);
+    /* Declined: the webhook gave the time back, so the next Pay holds it again with a new intent. This one can no
+       longer charge on its own, so a second one is safe here (unlike a lost answer, above). */
+    // A failed bank check (3D Secure) is not a card_error, but it fails the intent the same way.
+    if (e.type === "card_error" || e.code === "payment_intent_authentication_failure") {
+      kept.current = null;
+      held.current = false;
+    }
+    back(words(e));
+  };
   const now = React.useRef({ make, back, words, paid, no });
+  /* Left unpaid (back to the times or the form, or the tab closed): the time opens again now, not when the hold lapses.
+     Not while a payment is in flight: a wallet or a bank check may still pay it. */
+  const busy = React.useRef(false);
+  React.useEffect(() => {
+    busy.current = stage === "paying" || stage === "confirming";
+  }, [stage]);
+  React.useEffect(() => {
+    const giveBack = () => {
+      if (!held.current || busy.current) return;
+      held.current = false;
+      kept.current = null;
+      navigator.sendBeacon?.("/api/deposit/release", JSON.stringify({ hold: holdId() }));
+    };
+    addEventListener("pagehide", giveBack);
+    return () => {
+      removeEventListener("pagehide", giveBack);
+      giveBack();
+    };
+  }, []);
   React.useEffect(() => {
     now.current = { make, back, words, paid, no };
   });
@@ -239,6 +287,13 @@ export function DepositStep({
         const exp = fields.create("cardExpiry", { style });
         const code = fields.create("cardCvc", { style });
         card.on("ready", () => !gone && setStage("ready"));
+        // fresh fields start empty, so Pay waits again after a Try again too
+        setFilled({ number: false, expiry: false, cvc: false });
+        const fill = (k: keyof typeof filled) => (ev: { complete?: boolean }) =>
+          !gone && setFilled((f) => (f[k] === !!ev.complete ? f : { ...f, [k]: !!ev.complete }));
+        card.on("change", fill("number"));
+        exp.on("change", fill("expiry"));
+        code.on("change", fill("cvc"));
         card.mount(number.current);
         exp.mount(expiry.current);
         code.mount(cvc.current);
@@ -360,7 +415,7 @@ export function DepositStep({
     },
     refunded: {
       line: "Time taken.",
-      why: "That time was just taken. Your deposit is on its way back.",
+      why: `That time was just taken. Your ${price ? "payment" : "deposit"} is on its way back.`,
       on: ["Pick another time", onTaken],
     },
     failed: { line: "Paid.", why: "Payment received. I’ll email you to set the time." },
@@ -372,7 +427,7 @@ export function DepositStep({
   const bill = (
     <div className="bill lbl">
       {rows.map(([k, v]) => (
-        <div key={k} className={k === "Deposit today" ? "now" : undefined}>
+        <div key={k} className={k === "Deposit today" || k === "Paid in full" ? "now" : undefined}>
           <span>{k}</span>
           <span>{v}</span>
         </div>
@@ -406,7 +461,7 @@ export function DepositStep({
   }
   return shell({
     head: "Hold the date",
-    sub: `$${usd} holds your date. The balance is due after the shoot.`,
+    sub: price ? `$${usd}, paid in full.` : `$${usd} holds your date. The balance is due after the shoot.`,
     body: (
       <div ref={box} className="f-stack" role="region" aria-label="Deposit" aria-busy={stage === "loading"}>
         {head}
@@ -456,7 +511,7 @@ export function DepositStep({
           Back
         </button>
         <button type="button" className="btn fill" onClick={pay} disabled={!canPay}>
-          {payLabel ?? `Pay $${usd} deposit`}
+          {payLabel ?? (price ? `Pay $${usd}` : `Pay $${usd} deposit`)}
         </button>
       </>
     ),

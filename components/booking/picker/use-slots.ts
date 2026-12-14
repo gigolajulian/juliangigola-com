@@ -25,7 +25,8 @@ const peek = (key: string) => {
 
 /* The picker's open times and its event, fetched from `/api/slots`
    (`use-picker.tsx` loads them once it mounts). */
-export function useSlots(username: string, slug: string, tz: string) {
+/** `full`: a mini session (`/api/minis`), paid in full here though the client's deposit list does not name it. */
+export function useSlots(username: string, slug: string, tz: string, full = false) {
   const [length, setLength] = React.useState(30);
   /** The event takes its place from the visitor (a studio session or their own address). */
   const [needsWhere, setNeedsWhere] = React.useState(false);
@@ -62,7 +63,7 @@ export function useSlots(username: string, slug: string, tz: string) {
         // A paid event's deposit is taken here (deposit-step.tsx) where the
         // build has Stripe's key; without it, the fallback.
         // Paid by the site's list (lib/leads/deposit-terms.ts).
-        const owes = takesDeposit(slug);
+        const owes = full || takesDeposit(slug);
         if (owes && !process.env.NEXT_PUBLIC_STRIPE_PK) {
           setState("fallback");
           return;
@@ -80,7 +81,7 @@ export function useSlots(username: string, slug: string, tz: string) {
         setState((s) => (s === "ready" ? s : "fallback"));
       }
     },
-    [username, slug, tz],
+    [username, slug, tz, full],
   );
 
   return { length, setLength, needsWhere, setNeedsWhere, session, setSession, days, setDays, state, setState, paid, setPaid, load };
