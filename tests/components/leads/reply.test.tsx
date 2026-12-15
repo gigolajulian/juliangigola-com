@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { MailDesk, splitMarks, type DeskMail } from "@/components/leads/reply";
+import { draftFor, MailDesk, splitMarks, type DeskMail } from "@/components/leads/reply";
 import { UNDO_S } from "@/components/leads/compose";
 import { deskCall } from "@/lib/leads/lead-desk";
 
@@ -23,6 +23,16 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   call.mockReset();
+});
+
+describe("draftFor", () => {
+  const m = (state: DeskMail["state"], from: string) => ({ ...MAIL[0], id: `${state}${from}`, state, body: { ...MAIL[0].body, from } });
+  it("finds the newest drafted mail from the lead's address, else null", () => {
+    const list = [m("new", "sam@example.com"), m("drafted", "Sam@Example.com"), m("drafted", "other@example.com")];
+    expect(draftFor(list, "sam@example.com")?.id).toBe("draftedSam@Example.com");
+    expect(draftFor([m("new", "sam@example.com")], "sam@example.com")).toBeNull();
+    expect(draftFor(null, "sam@example.com")).toBeNull();
+  });
 });
 
 describe("splitMarks", () => {

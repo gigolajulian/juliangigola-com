@@ -85,6 +85,28 @@ export function feed(rows: Pick<Proof, "token" | "name" | "viewers" | "finals">[
   return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, n);
 }
 
+export type FeedGroup = { email: string; who: string; at: string; summary: string };
+
+/** The feed as one line per client, newest client first: "opened 12, picked 4, downloaded 3", with the latest time. Counts add across galleries. */
+export function groupFeed(items: FeedItem[]): FeedGroup[] {
+  const by = new Map<string, FeedGroup & { n: [number, number, number, number] }>();
+  for (const i of items) {
+    const g = by.get(i.email) ?? { email: i.email, who: i.who, at: i.at, summary: "", n: [0, 0, 0, 0] };
+    if (i.at > g.at) g.at = i.at;
+    if (i.what === "opened") g.n[0]++;
+    else if (i.what.startsWith("picked ")) g.n[1] += Number(i.what.slice(7)) || 1;
+    else if (i.what === "sent selects") g.n[3]++;
+    else g.n[2]++; // "saved <file>" and "downloaded all"
+    by.set(i.email, g);
+  }
+  return [...by.values()]
+    .map(({ n, ...g }) => ({
+      ...g,
+      summary: [n[0] && `opened ${n[0]}`, n[1] && `picked ${n[1]}`, n[2] && `downloaded ${n[2]}`, n[3] && "sent selects"].filter(Boolean).join(", "),
+    }))
+    .sort((a, b) => b.at.localeCompare(a.at));
+}
+
 /**
  * The picks contact sheet (`/admin/proofs/picks`): the selected frames in shot order, each with the number the client
  * saw (the gallery's order, as the receipt numbers them) and its Lightroom file name. Selects whose frame is gone are left out.
