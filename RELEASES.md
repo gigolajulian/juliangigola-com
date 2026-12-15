@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.602
+
+Booked screen buttons stack at 300 and 320 (#2277)
+
 ## v3.0.601
 
 Logo band and footer drift on the compositor (#2270)
