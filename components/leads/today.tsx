@@ -1,26 +1,28 @@
 "use client";
 
 /* ── Today on Astryx ──────────────────────────────────────────────
- * Greeting and one line, tiles (On you, tasks, This week, Owed with the Stripe
- * balance under it, Visits), then Your move as one queue (mail in, follow-ups,
- * money, shoot steps; a row opens its lead, its button is the quick action), gallery activity, and the week Mon to Sun in the rail. Read from the lead summaries,
- * /api/money, /api/traffic, the invoices, tasks and the proofs list.
+ * A glance: four cards (replies owed, late, new, next up today), one quiet line (owed, visits, tasks due),
+ * then Your move as one queue (mail in, follow-ups, money, shoot steps; a row opens its lead, its button is
+ * the quick action), and the week Mon to Sun with Waiting on them in the rail. Read from the lead summaries,
+ * /stats, /api/traffic, the invoices and tasks.
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
 import { Layout, LayoutContent, LayoutPanel, HStack, VStack, Stack, StackItem, Card } from "@astryxdesign/core/Layout";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { MailDot } from "@/components/leads/mail-state";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { List, ListItem } from "@astryxdesign/core/List";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Badge } from "@astryxdesign/core/Badge";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Divider } from "@astryxdesign/core/Divider";
 import { About, joinParts, Age } from "@/components/leads/row";
 import { LeadRow } from "@/components/leads/lead-row";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
-import { SkeletonRows, SkeletonText } from "@/components/leads/skeletons";
+import { SkeletonRows } from "@/components/leads/skeletons";
 import { Meta, PageHead } from "@/components/leads/page-head";
 import { RefreshButton, RefreshNote } from "@/components/leads/pull-refresh";
 import { dueTasks, HIT_UP, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
@@ -28,7 +30,6 @@ import { dayShort } from "@/components/leads/plan";
 import {
   ago,
   isSetAside,
-  centsLabel,
   isFinishedStage,
   deskCall,
   needsMe,
@@ -45,8 +46,6 @@ import { adminCall } from "@/lib/admin/admin-call";
 import { balance, shortDate, dueOf, overdue, usd } from "@/lib/leads/invoice";
 import type { InvoiceRow } from "@/components/leads/invoices";
 import { TZ, DAY_MS } from "@/lib/time-zone";
-import { proofApi, feed, groupFeed, type FeedGroup, type ProofRow } from "@/lib/proofs/proof-desk";
-import type { MoneyAnswer } from "@/lib/leads/money";
 
 /* Today's helpers: times, where a move comes from, the week in the rail. */
 const clock = (ms: number) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(ms);
@@ -114,25 +113,70 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** One number of the strip: the figure, then what it counts. Four share one row, phone included. */
-function Stat({ v, sub }: { v: React.ReactNode; sub: React.ReactNode }) {
-  return (
-    <VStack gap={0.5}>
-      {/* undefined: the list has not landed (the skeleton, desk motion) */}
-      {v === undefined ? (
-        <SkeletonText type="large" weight="bold" width={44} />
-      ) : (
-        <Text type="large" weight="bold" hasTabularNumbers textWrap="nowrap">
-          {v}
+/** One card of the glance: a small mono label, the figure big, a small line under. The first three open the Leads list. */
+function Glance({
+  label,
+  name,
+  big,
+  sub,
+  phone,
+  onClick,
+  dot,
+  late,
+  small,
+  loading,
+}: {
+  label: string;
+  /** The accessible name, "4 replies owed". */
+  name: string;
+  big: React.ReactNode;
+  sub: React.ReactNode;
+  phone: boolean;
+  onClick?: () => void;
+  dot?: boolean;
+  late?: boolean;
+  /** The next-up card sets its time smaller than a count. */
+  small?: boolean;
+  loading?: boolean;
+}) {
+  const fs = small ? (phone ? 26 : 34) : phone ? 40 : 60;
+  const body = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, height: "100%", minHeight: phone ? 112 : 150, minWidth: 0 }}>
+      <HStack gap={2} vAlign="center">
+        {dot ? <StatusDot variant="accent" label="" /> : null}
+        <Text type="code" size="xsm" weight="medium" color="secondary" style={late ? { color: "var(--color-text-error)" } : undefined}>
+          {label}
         </Text>
-      )}
-      {/* two lines: on iPad five tiles share the row, and one line cut "visits, 7 d" to "visits, 7…" */}
-      <Text type="supporting" size="sm" maxLines={2}>
-        {sub}
-      </Text>
-    </VStack>
+      </HStack>
+      <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+        {loading ? (
+          <div style={{ height: fs, display: "flex", alignItems: "center" }}>
+            <Skeleton width={fs * 1.2} height={fs * 0.7} radius={1} />
+          </div>
+        ) : (
+          <Text type="display-1" weight="bold" hasTabularNumbers style={{ fontSize: fs, lineHeight: 1, letterSpacing: "-0.04em" }}>
+            {big}
+          </Text>
+        )}
+        <Text type="supporting" size="sm" maxLines={2}>
+          {sub}
+        </Text>
+      </div>
+    </div>
+  );
+  const pad = phone ? 2 : 3;
+  return onClick ? (
+    <ClickableCard label={name} onClick={onClick} padding={pad} height="100%">
+      {body}
+    </ClickableCard>
+  ) : (
+    <Card padding={pad} height="100%">
+      {body}
+    </Card>
   );
 }
+/** "4:30 PM" as "4:30 pm", and on the hour "6 pm". */
+const timeOf = (ms: number) => clock(ms).replace(/\s/g, " ").toLowerCase().replace(":00", "");
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const Title = ({ children, count }: { children: React.ReactNode; count?: React.ReactNode }) => (
   <HStack gap={2} vAlign="center">
@@ -166,21 +210,21 @@ export function TodayDesk({
   const moves = leads.filter(needsMe).sort((a, b) => b.lastAt.localeCompare(a.lastAt));
   const late = moves.filter((l) => isLate(l, now())).length;
   // the whole week, days already past included: the card under it lists them, and a call done on Saturday is still this week's call
-  const booked = week.flatMap((x) => x.evs.filter((e) => !e.due && e.small !== "Reminder" && !e.small.startsWith("Delivery")));
+  const isBooked = (e: DayEv) => !e.due && e.small !== "Reminder" && !e.small.startsWith("Delivery");
+  const booked = week.flatMap((x) => x.evs.filter(isBooked));
   const calls = booked.filter((e) => isCall(e.l)).length;
   const shoots = booked.length - calls;
-  const coming = leads.filter((l) => inFilter(l, "upcoming")).sort((a, b) => a.when!.localeCompare(b.when!));
-  const nextShoot = coming.find((l) => l.stage !== "Call booked");
-  const nextCall = coming.find((l) => l.stage === "Call booked");
-  const weekday = (iso: string) =>
-    ymdPT(Date.parse(iso)) === today ? "today" : new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long" }).format(new Date(iso));
-  const line = [
-    moves.length ? `${moves.length} ${moves.length === 1 ? "lead" : "leads"} on you${late ? `, ${late} late` : ""}` : null,
-    nextShoot ? `a shoot ${weekday(nextShoot.when!)}` : null,
-    nextCall ? `a call ${weekday(nextCall.when!)}` : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  // the glance: mail they sent last, unread, and the next booking still to come today
+  const owedReplies = moves.filter((l) => l.mail?.in);
+  const oldest = [...owedReplies].sort((a, b) => a.mail!.at.localeCompare(b.mail!.at))[0];
+  const unread = leads.filter((l) => l.unread && inFilter(l, "open")).length;
+  const todayLeft = (week.find((x) => x.today)?.evs ?? [])
+    .filter(isBooked)
+    .map((e) => ({ e, ms: Date.parse(e.l.when!) }))
+    .filter((x) => x.ms >= now())
+    .sort((a, b) => a.ms - b.ms);
+  const nextDay = week.find((x) => x.d > today && x.evs.some(isBooked));
+  const nextDayEv = nextDay?.evs.find(isBooked);
   const headLine = [
     new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric" }).format(now()).replace(",", ""),
     !loading && moves.length ? `${moves.length} on you` : null,
@@ -189,12 +233,6 @@ export function TodayDesk({
     .filter(Boolean)
     .join(" · ");
 
-  const [money, setMoney] = React.useState<MoneyAnswer | string | null>((kept.money as MoneyAnswer) ?? null);
-  React.useEffect(() => {
-    adminCall<MoneyAnswer>("/api/money")
-      .then((o) => setMoney(keep("money", o)))
-      .catch(() => setMoney("Not connected"));
-  }, []);
   // What is owed to him, from the same ledger the Money tab reads (/stats), not the Stripe balance.
   const [owed, setOwed] = React.useState<number | string | null>((kept.owed as number) ?? null);
   React.useEffect(() => {
@@ -216,13 +254,6 @@ export function TodayDesk({
       .then((o) => setPastDue(keep("pastDue", o.invoices.filter((i) => overdue(i, today)).sort((a, b) => dueOf(a).localeCompare(dueOf(b))))))
       .catch(() => setPastDue("Overdue invoices did not load."));
   }, [today]);
-  // Gallery activity across every gallery, from the proofs list (never `?token=`, which marks selects as pulled).
-  const [acts, setActs] = React.useState<FeedGroup[] | string | null>((kept.acts as FeedGroup[]) ?? null);
-  React.useEffect(() => {
-    proofApi<{ proofs: ProofRow[] }>({ path: "/list" })
-      .then((o) => setActs(keep("acts", groupFeed(feed(o.proofs, 500)).slice(0, 12))))
-      .catch(() => setActs("Gallery activity did not load."));
-  }, []);
   // Every lead's open tasks (`?tasks`), due within a week or late; leads put aside are left out, as Your move leaves them.
   const [taskRows, setTaskRows] = React.useState<TaskRow[] | string | null>((kept.tasks as TaskRow[]) ?? null);
   React.useEffect(() => {
@@ -241,7 +272,6 @@ export function TodayDesk({
       : d === plusDays(today, 1)
         ? "Tomorrow"
         : new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
-  const m = typeof money === "object" ? money : null;
   const t = typeof traffic === "object" ? traffic : null;
 
   const queued = moves.length + (Array.isArray(pastDue) ? pastDue.length : 0) + due.length;
@@ -378,30 +408,6 @@ export function TodayDesk({
     </VStack>
   );
 
-  const gallery = (
-  <VStack gap={1}>
-    <Eyebrow>GALLERY ACTIVITY</Eyebrow>
-    {Array.isArray(acts) && acts.length ? (
-      <List hasDividers>
-        {acts.map((a) => {
-          const l = leads.find((x) => x.email.toLowerCase() === a.email);
-          return (
-            <ListItem
-              key={a.email}
-              onClick={l ? () => open(l) : undefined}
-              label={a.who}
-              description={`${a.summary} · ${ago(a.at)}`}
-            />
-          );
-        })}
-      </List>
-    ) : (
-      <Text type="supporting" color="secondary">
-        {typeof acts === "string" ? acts : acts ? "No gallery activity yet." : "Loading galleries"}
-      </Text>
-    )}
-  </VStack>
-  );
   // Waiting on them: the Leads list's own "waiting" group, newest first.
   const waiting = leads.filter((l) => !l.trashedAt && groupAt(now())(l) === "waiting").sort((a, b) => b.lastAt.localeCompare(a.lastAt));
   const side = (
@@ -418,7 +424,6 @@ export function TodayDesk({
           {waiting.length > 5 ? <Button label="All leads" variant="ghost" onClick={() => show()} /> : null}
         </VStack>
       ) : null}
-      {gallery}
     </VStack>
   );
 
@@ -441,53 +446,81 @@ export function TodayDesk({
       content={
         <LayoutContent role="main" label="Today" padding={4}>
           <VStack gap={6}>
-            {loading ? (
-              <SkeletonText type="large" width="62%" />
-            ) : (
-              <Text type="large" color="secondary">
-                {line ? `${line[0].toUpperCase()}${line.slice(1)}.` : "Nothing on the books this week."}
-              </Text>
-            )}
-            <Card padding={3}>
-              <Grid columns={size === "phone" ? 2 : 5} gap={2}>
-                <Stat v={loading ? undefined : queued} sub="on you" />
-                <Stat
-                  v={Array.isArray(taskRows) ? due.length : "–"}
+            {/* Three equal cards and a wider fourth; on a phone three across and the fourth under them. Astryx's Grid
+                only does equal tracks, so this one row is a plain CSS grid. */}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: size === "phone" ? "repeat(3, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr)",
+                gap: size === "phone" ? 8 : 12,
+              }}
+            >
+              <Glance
+                label="Replies owed"
+                name={`${owedReplies.length} ${owedReplies.length === 1 ? "reply" : "replies"} owed`}
+                phone={size === "phone"}
+                loading={loading}
+                onClick={() => show()}
+                big={owedReplies.length}
+                sub={oldest ? `oldest ${ago(oldest.mail!.at)}, ${(oldest.name || oldest.email).split(/\s+/)[0]}` : "all answered"}
+              />
+              <Glance
+                label="Late"
+                late
+                name={`${late} late`}
+                phone={size === "phone"}
+                loading={loading}
+                onClick={() => show()}
+                big={late}
+                sub="past the reply time"
+              />
+              <Glance
+                label="New"
+                dot
+                name={`${unread} new`}
+                phone={size === "phone"}
+                loading={loading}
+                onClick={() => show()}
+                big={unread}
+                sub="unread since last visit"
+              />
+              <div style={{ gridColumn: size === "phone" ? "1 / -1" : undefined, minWidth: 0 }}>
+                <Glance
+                  label="Next up today"
+                  name="Next up today"
+                  small
+                  phone={size === "phone"}
+                  loading={loading}
+                  big={todayLeft[0] ? timeOf(todayLeft[0].ms) : "Nothing booked"}
                   sub={
-                    typeof taskRows === "string"
-                      ? taskRows
-                      : !taskRows
-                        ? "Asking for tasks"
-                        : due.some((x) => x.late)
-                          ? `tasks due, ${due.filter((x) => x.late).length} late`
-                          : "tasks due"
+                    todayLeft[0] ? (
+                      <>
+                        {todayLeft[0].e.text} · {callOrShoot(todayLeft[0].e.l)}
+                        {todayLeft[1] ? (
+                          <>
+                            <br />
+                            then a {callOrShoot(todayLeft[1].e.l).toLowerCase()} at {timeOf(todayLeft[1].ms)}
+                          </>
+                        ) : null}
+                      </>
+                    ) : nextDayEv ? (
+                      `${dayName(nextDay!.d)}: ${nextDayEv.text} · ${callOrShoot(nextDayEv.l)}`
+                    ) : (
+                      "Nothing else this week"
+                    )
                   }
                 />
-                <Stat
-                  v={loading ? undefined : shoots || !calls ? many(shoots, "shoot") : many(calls, "call")}
-                  sub={shoots && calls ? `and ${many(calls, "call")}` : "this week"}
-                />
-                <Stat
-                  v={typeof owed === "number" ? usd(owed).replace(/\.00$/, "") : "–"}
-                  sub={
-                    typeof owed === "string"
-                      ? owed
-                      : owed === null
-                        ? "Asking the desk"
-                        : m
-                          ? `owed · ${centsLabel(m.available ?? 0)} in Stripe`
-                          : "owed"
-                  }
-                />
-                {/* a phone keeps four tiles, two by two; visits stay on Numbers > Traffic there */}
-                {size === "phone" ? null : (
-                  <Stat
-                    v={t ? t.visits.toLocaleString("en-US") : "–"}
-                    sub={t ? "visits, 7 d" : typeof traffic === "string" ? traffic : "Asking Cloudflare"}
-                  />
-                )}
-              </Grid>
-            </Card>
+              </div>
+            </div>
+            <Text type="code" size="sm" color="secondary">
+              {[
+                typeof owed === "number" ? `Owed ${usd(owed).replace(/\.00$/, "")}` : typeof owed === "string" ? owed : "Asking the desk",
+                t ? `Visits, 7 d ${t.visits.toLocaleString("en-US")}` : typeof traffic === "string" ? traffic : "Asking Cloudflare",
+                due.length ? `Tasks due ${due.length}` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
             {size === "phone" ? rail : null}
             {/* Loading: Your move's header and grey rows, nothing under them. The real sections then mount as new
                 elements, so however many rows land, nothing that was on screen moves (a layout shift counts only
@@ -575,7 +608,6 @@ export function TodayDesk({
                     </Text>
                   )}
                 </VStack>
-                {size === "phone" ? gallery : null}
               </React.Fragment>
             )}
           </VStack>
