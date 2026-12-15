@@ -116,7 +116,15 @@ export function AdminProjects({
   React.useEffect(() => {
     if (!opened) return;
     const id = requestAnimationFrame(() => {
-      document.getElementById(`admin-row-${opened}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      const row = document.getElementById(`admin-row-${opened}`);
+      if (!row) return;
+      // Only the nearest scroller moves: scrollIntoView also scrolled the Desk's outer box and hid its back row.
+      let box = row.parentElement;
+      while (box && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement;
+      const r = row.getBoundingClientRect();
+      const top = box ? box.getBoundingClientRect().top : 0;
+      const height = box ? box.clientHeight : window.innerHeight;
+      (box ?? window).scrollBy?.({ top: r.top - top - (height - r.height) / 2, behavior: "smooth" });
     });
     return () => cancelAnimationFrame(id);
   }, [opened]);
