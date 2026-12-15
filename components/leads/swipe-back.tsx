@@ -258,6 +258,14 @@ export function EdgeBack({
     };
   }, [live, shown, pop, put, go]);
 
+  // The page below keeps the push's shift and dim as inline styles. Back and the edge drag clear them by sliding the top
+  // page off (f = 1), but a tab or the browser's back just unmounts the top page, so with nothing pushed they are cleared here.
+  React.useLayoutEffect(() => {
+    if (shown) return;
+    for (const el of [below.current, shade.current]) if (el) el.style.transition = el.style.transform = "";
+    if (shade.current) shade.current.style.opacity = "0";
+  }, [shown]);
+
   // The top page covers the one below with the desk's own ground: in dark glass that is the desk's gradient, since
   // the panels themselves are see-through there.
   React.useLayoutEffect(() => {
