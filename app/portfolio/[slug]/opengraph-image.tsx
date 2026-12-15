@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { CARD_SIZE, CARD_TYPE, clientMark, renderCard } from "@/lib/og/card";
 import { projectFacts } from "@/lib/og/share";
-import { projectTitle } from "@/lib/og/seo";
 import { LINKABLE, getProject } from "@/lib/work/work";
 import { markFor } from "@/lib/work/press";
 import { readdir } from "node:fs/promises";
@@ -9,13 +8,7 @@ import { join } from "node:path";
 
 export const size = CARD_SIZE;
 export const contentType = CARD_TYPE;
-
-export async function generateImageMetadata({ params }: { params: Promise<{ slug: string }> }) {
-  const p = getProject((await params).slug);
-  // Unknown slug: the card itself 404s.
-  const alt = p ? `${projectTitle(p.name, projectFacts(p).discipline)}, photographed by Julian Gigola` : "Julian Gigola";
-  return [{ id: "card", alt, size: CARD_SIZE, contentType: CARD_TYPE }];
-}
+export const alt = "Julian Gigola";
 
 /* A project names a frame to sit beside its cover when the next in order is not the one. */
 const SECOND: Record<string, string> = { ukiyosunknown: "/work/ukiyosunknown/03.jpg" };
