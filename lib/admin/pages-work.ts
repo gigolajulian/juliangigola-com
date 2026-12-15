@@ -1,6 +1,6 @@
 import type { AdminEditorProps } from "@/components/admin/editor/props";
 
-/** What the Pages and work list draws: small, so the desk page carries it, not the editor's whole props. */
+/** What the Pages and work list draws. */
 export type PagesWorkList = {
   projects: { slug: string; name: string; cover: string; color: string; frames: number; hidden: boolean }[];
   pages: { id: "home" | "clients" | "sessions" | "testimonials" | "contact"; label: string; meta: string }[];

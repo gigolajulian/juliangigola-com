@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { AdminEditor } from "@/components/admin/editor";
 import { CONTENT } from "@/lib/content";
 
 /* lib/flags/deskpages.ts, flipped per test. */
@@ -13,11 +12,27 @@ vi.mock("@/lib/flags/deskpages", () => ({
 
 import { LeadsDesk } from "@/components/leads/desk";
 
+/* The editor itself is tested in tests/components/admin; here it is a stand-in that keeps the props the desk gave it. */
+const editor = vi.hoisted(() => ({ props: null as null | (Record<string, (...a: unknown[]) => void> & Record<string, unknown>) }));
+vi.mock("@/components/admin/editor", () => ({
+  AdminEditor: (p: NonNullable<typeof editor.props>) => {
+    editor.props = p;
+    return <nav aria-label="Editor sections" />;
+  },
+}));
+
 const editorProps = {
-  initial: CONTENT,
+  initial: { ...CONTENT, featured: Array(10).fill("x") },
   slugs: ["ghostlight"],
-  categories: [{ slug: "editorial", name: "Editorial", group: "Work" }],
-  projects: [],
+  categories: [],
+  projects: [
+    {
+      slug: "ghostlight",
+      name: "GHOSTLIGHT",
+      images: Array(12).fill("/work/g.jpg"),
+      cover: { src: "/work/ghostlight.jpg", color: "#080808", width: 4, height: 5 },
+    },
+  ],
   categoryLinks: [],
   initialTrash: [],
   published: {
@@ -38,12 +53,9 @@ const editorProps = {
   releaseLimit: 10,
   heroChoices: [],
   clients: [],
-};
-const pagesWork = {
-  projects: [{ slug: "ghostlight", name: "GHOSTLIGHT", cover: "/work/ghostlight.jpg", color: "#080808", frames: 12, hidden: false }],
-  pages: [{ id: "home" as const, label: "Home", meta: "10 selected projects" }],
-  editor: <AdminEditor {...editorProps} />,
-};
+} as never;
+const pagesWork = { editorProps };
+const call = (name: string, ...args: unknown[]) => act(() => editor.props![name](...args));
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -61,6 +73,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  editor.props = null;
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   flag.on = false;
 });
@@ -85,7 +99,68 @@ describe("LeadsDesk, Pages and work", () => {
     expect(within(list).getByText("12 frames · Live")).toBeTruthy();
     fireEvent.click(within(list).getByText("Pages"));
     expect(within(list).getByText("10 selected projects")).toBeTruthy();
-    expect(screen.getByRole("navigation", { name: "Editor sections" })).toBeTruthy();
+    expect(await screen.findByRole("navigation", { name: "Editor sections" })).toBeTruthy();
+    expect(editor.props!.layout).toBe("desk");
+  });
+
+  describe("the editor's API", () => {
+    async function openPage() {
+      flag.on = true;
+      render(<LeadsDesk pagesWork={pagesWork} />);
+      fireEvent.click(await screen.findByText("Pages and work"));
+      await screen.findByRole("navigation", { name: "Editor sections" });
+      return screen.getByLabelText("Projects and pages");
+    }
+
+    it("a row opens that project in the editor, and a page row opens that tab", async () => {
+      const list = await openPage();
+      fireEvent.click(within(list).getByText("GHOSTLIGHT"));
+      expect(editor.props!.nav).toEqual({ view: "projects", opened: "ghostlight" });
+      fireEvent.click(within(list).getByText("Pages"));
+      fireEvent.click(within(list).getByText("Home"));
+      expect(editor.props!.nav).toEqual({ view: "home" });
+    });
+
+    it("the selected row follows the editor's own moves", async () => {
+      const list = await openPage();
+      const row = () => within(list).getByText("GHOSTLIGHT").closest("li")!;
+      const before = row().outerHTML;
+      call("onNav", { view: "projects", opened: "ghostlight" });
+      expect(row().outerHTML).not.toBe(before);
+      expect(editor.props!.nav).toEqual({ view: "projects", opened: "ghostlight" });
+    });
+
+    it("marks a project with unpublished edits as a draft", async () => {
+      const list = await openPage();
+      expect(within(list).queryByText("Draft")).toBeNull();
+      call("onDraft", { edited: ["ghostlight"] });
+      expect(within(list).getByText("Draft")).toBeTruthy();
+      call("onDraft", { edited: [] });
+      expect(within(list).queryByText("Draft")).toBeNull();
+    });
+
+    it("asks before leaving with unpublished edits: cancel stays, OK leaves", async () => {
+      const list = await openPage();
+      const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+      call("onDirty", true);
+      fireEvent.click(screen.getAllByText("Today")[0]);
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(String(ask.mock.calls[0][0])).toContain("Leave without publishing?");
+      expect(screen.getByLabelText("Projects and pages")).toBe(list);
+      ask.mockReturnValue(true);
+      fireEvent.click(screen.getAllByText("Today")[0]);
+      await waitFor(() => expect(screen.queryByLabelText("Projects and pages")).toBeNull());
+    });
+
+    it("leaves without asking when nothing is unpublished", async () => {
+      await openPage();
+      const ask = vi.spyOn(window, "confirm");
+      call("onDirty", true);
+      call("onDirty", false);
+      fireEvent.click(screen.getAllByText("Today")[0]);
+      expect(ask).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByLabelText("Projects and pages")).toBeNull());
+    });
   });
 
   describe("on a phone", () => {
@@ -120,7 +195,7 @@ describe("LeadsDesk, Pages and work", () => {
       await openEditor();
       // pushed: the editor is up and the list page is covered
       await waitFor(() => expect(screen.queryByText("GHOSTLIGHT")).toBeNull());
-      const nav = editorNav();
+      const nav = await screen.findByRole("navigation", { name: "Editor sections", hidden: true });
       expect(hidden(nav)).toBe(false);
       fireEvent.click(screen.getByRole("button", { name: "Pages and work" }));
       // back: the list returns, the editor is hidden, not gone
@@ -146,6 +221,44 @@ describe("LeadsDesk, Pages and work", () => {
       await waitFor(() => expect(dirty(container)).toHaveLength(0));
       // depth 0: no page below is hidden behind a push
       expect(layers(container).filter((el) => el.hasAttribute("aria-hidden"))).toHaveLength(0);
+    });
+
+    it("a tab tap from the pushed editor with unpublished edits asks first, and cancel keeps the editor", async () => {
+      const { tabs } = await openEditor();
+      await screen.findByRole("navigation", { name: "Editor sections", hidden: true });
+      const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+      call("onDirty", true);
+      fireEvent.click(within(tabs).getByRole("button", { name: /Today$/ }));
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(hidden(editorNav())).toBe(false);
+      ask.mockReturnValue(true);
+      fireEvent.click(within(tabs).getByRole("button", { name: /Today$/ }));
+      await waitFor(() => expect(screen.queryByRole("navigation", { name: "Editor sections", hidden: true })).toBeNull());
+    });
+
+    it("a browser Back from the list past unpublished edits asks first, and cancel stays on the list", async () => {
+      render(<LeadsDesk pagesWork={pagesWork} />);
+      const tabs = await screen.findByRole("navigation", { name: "Desk" });
+      fireEvent.click(within(tabs).getByRole("button", { name: /More$/ }));
+      fireEvent.click(await screen.findByText("Pages and work"));
+      await screen.findByRole("navigation", { name: "Editor sections", hidden: true });
+      const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+      call("onDirty", true);
+      act(() => {
+        dispatchEvent(new PopStateEvent("popstate"));
+      });
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("heading", { level: 1, name: "Pages and work" })).toBeTruthy();
+      // the cancelled Back put its history step back, so the next one asks again
+      act(() => {
+        dispatchEvent(new PopStateEvent("popstate"));
+      });
+      expect(ask).toHaveBeenCalledTimes(2);
+      ask.mockReturnValue(true);
+      act(() => {
+        dispatchEvent(new PopStateEvent("popstate"));
+      });
+      await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "More" })).toBeTruthy());
     });
 
     it("a tab tap from the pushed list leaves no transform or dim on any layer", async () => {

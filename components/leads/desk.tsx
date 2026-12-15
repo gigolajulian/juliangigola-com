@@ -187,6 +187,10 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const [proofPick, setProofPick] = React.useState<string | null>(null);
   // Pages and work on a phone: the editor is pushed over the list.
   const [pagesEditing, setPagesEditing] = React.useState(false);
+  // The editor there holds edits that are only in memory until published; leaving the page asks first.
+  const pagesDirty = React.useRef(false);
+  // A cancelled Back has used up its history step: a new key puts one back (useLeadHistory)
+  const [rearm, setRearm] = React.useState(0);
   const [mailPick, setMailPick] = React.useState<string | null>(null);
   const [templates, setTemplates] = React.useState<Template[]>([]);
   const [templatesError, setTemplatesError] = React.useState<string | null>(null);
@@ -205,16 +209,23 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const swipe = swipeBackOn();
   const sub = isPhone && !ROOTS.includes(screen);
   const closeLead = React.useCallback(() => setOpen(null), []);
+  /** Leaving Pages and work: true when nothing unpublished is there, or when asked and told to go. */
+  const leavePages = React.useCallback(() => {
+    if (pagesDirty.current && !window.confirm("Leave without publishing? Edits on Pages and work are not saved and will be lost.")) return false;
+    pagesDirty.current = false;
+    return true;
+  }, []);
   const stepBack = React.useCallback(() => {
     if (open) setOpen(null);
     else if (pagesEditing) setPagesEditing(false);
+    else if (screen === "pages" && !leavePages()) setRearm((n) => n + 1);
     else {
       setScreen("more");
       setProofPick(null);
     }
-  }, [open, pagesEditing]);
+  }, [open, pagesEditing, screen, leavePages]);
   // the editor on Pages and work is a step of its own, so Back returns to the list, then to More
-  useLeadHistory(swipe, open ?? (sub ? (screen === "pages" && pagesEditing ? "pages:edit" : screen) : null), stepBack);
+  useLeadHistory(swipe, open ?? (sub ? (screen === "pages" ? `pages${pagesEditing ? ":edit" : ""}:${rearm}` : screen) : null), stepBack);
   // the animated back a lead's own back button runs, set by EdgeBack
   const edgePop = React.useRef<(() => void) | null>(null);
   const size: Size = isPhone ? "phone" : isMid ? "mid" : "wide";
@@ -366,6 +377,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   }, [leads, at, words]);
 
   const show = (v: View) => {
+    if (screen === "pages" && v !== "pages" && !leavePages()) return;
     setScreen(v);
     setPagesEditing(false);
     setOpen(null);
@@ -646,7 +658,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     more: <More go={show} find={() => setFinding(true)} />,
     proofs: <ProofsDesk embedded key={proofPick ?? ""} initial={proofPick ?? undefined} />,
     pages: pagesWork ? (
-      <PagesDesk data={pagesWork} size={size} editing={pagesEditing} setEditing={setPagesEditing} animated={swipe} live={isStandalone()} />
+      <PagesDesk data={pagesWork} size={size} editing={pagesEditing} setEditing={setPagesEditing} animated={swipe} live={isStandalone()} onDirty={(d) => (pagesDirty.current = d)} />
     ) : undefined,
     money: <MoneyDesk />,
     calendar: <CalendarDesk leads={live.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
@@ -786,7 +798,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               else if (id.startsWith("go:")) {
                 if (isView(page)) show(page);
               } else if (id.startsWith("do:")) setAsk({ do: id.slice(3) as LeadAsk["do"], n: Date.now() });
-              else setOpen(leadIdOf(id));
+              else if (screen !== "pages" || leavePages()) setOpen(leadIdOf(id));
             }}
           />
           {size === "phone" ? (

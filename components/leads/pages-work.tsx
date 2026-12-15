@@ -2,16 +2,18 @@
 
 /* ── Pages and work: the site editor inside the desk ──────────────
  * A list column (Projects | Pages, filter, a row per project or page), then the editor that /admin renders
- * (components/admin/editor.tsx), whole. Behind lib/flags/deskpages.ts.
+ * (components/admin/editor.tsx), whole, in its compact "desk" layout. Behind lib/flags/deskpages.ts.
  *
- * The editor owns its own tab, open project and draft, and takes no prop to select anything, so a row cannot
- * point it at a project yet (see "Needs UI" in the PR). On a phone a row pushes the editor over the list with the
- * desk's EdgeBack (slide, edge drag, browser Back); the editor stays mounted, hidden, once opened, so an unpublished
- * draft survives going back. Publishing is the editor's own, to the same API.
+ * A row opens that project or page in the editor (`nav`), and the editor's own moves come back (`onNav`) so the
+ * selected row follows the tab or project open there. `onDraft` marks the projects with unpublished edits and
+ * `onDirty` goes up to the desk, which asks before leaving the page with edits that are not published (drafts live
+ * in the editor's memory only). On a phone a row pushes the editor over the list with the desk's EdgeBack (slide,
+ * edge drag, browser Back); the editor stays mounted, hidden, once opened, so a draft survives going back.
+ * Publishing is the editor's own, to the same API.
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
-import { Layout, LayoutContent, LayoutHeader, LayoutPanel, VStack } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, LayoutHeader, LayoutPanel, HStack, VStack } from "@astryxdesign/core/Layout";
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { List, ListItem } from "@astryxdesign/core/List";
@@ -21,10 +23,15 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { glyph } from "@/components/desk/chrome";
 import { Eyebrow } from "@/components/leads/desk-nav";
 import { EdgeBack } from "@/components/leads/swipe-back";
-import type { PagesWorkList } from "@/lib/admin/pages-work";
+import { pagesWorkList } from "@/lib/admin/pages-work";
+import type { AdminEditorEmbed, AdminEditorProps, EditorNav } from "@/components/admin/editor/props";
 import type { Size } from "@/lib/leads/lead-desk";
 
-export type PagesWorkData = PagesWorkList & { editor: React.ReactNode };
+/** What the desk page is handed: the editor's props, as /admin builds them (lib/admin/editor-props.ts). */
+export type PagesWorkData = { editorProps: AdminEditorProps };
+
+// Loaded when the page opens, so the desk itself carries none of the editor.
+const AdminEditor = React.lazy(() => import("@/components/admin/editor").then((m) => ({ default: m.AdminEditor })));
 
 const PAGE_GLYPH = {
   home: glyph(<path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z" />),
@@ -61,6 +68,17 @@ const thumb: React.CSSProperties = {
 
 const BackGlyph = glyph(<path d="M15 5l-7 7 7 7" />);
 
+/** A project with unpublished edits, next to Live or Hidden. */
+function DraftChip() {
+  return (
+    <span style={{ background: "var(--color-background-teal)", color: "var(--color-text-teal)", borderRadius: 4, padding: "0 5px" }}>
+      <Text type="code" size="xsm">
+        Draft
+      </Text>
+    </span>
+  );
+}
+
 export function PagesDesk({
   data,
   size,
@@ -68,6 +86,7 @@ export function PagesDesk({
   setEditing,
   animated,
   live,
+  onDirty,
 }: {
   data: PagesWorkData;
   size: Size;
@@ -78,16 +97,31 @@ export function PagesDesk({
   animated: boolean;
   /** The installed app: the editor can be dragged off from the left edge. */
   live: boolean;
+  /** Whether the editor holds anything unpublished; the desk asks before leaving the page then. */
+  onDirty: (dirty: boolean) => void;
 }) {
   const [mode, setMode] = React.useState<"projects" | "pages">("projects");
   const [q, setQ] = React.useState("");
+  // Where the editor is, mirrored back into `nav` so asking for the same row again after it moved still moves it.
+  const [nav, setNav] = React.useState<AdminEditorEmbed["nav"]>(undefined);
+  const [at, setAt] = React.useState<EditorNav>({ view: "home", opened: null });
+  const [edited, setEdited] = React.useState<ReadonlySet<string>>(new Set());
   const edgePop = React.useRef<(() => void) | null>(null);
   const phone = size === "phone";
+  const list = React.useMemo(() => pagesWorkList(data.editorProps), [data.editorProps]);
   const words = q.trim().toLowerCase();
-  const projects = data.projects.filter((p) => !words || `${p.name} ${p.slug}`.toLowerCase().includes(words));
-  const pages = data.pages.filter((p) => !words || p.label.toLowerCase().includes(words));
-  const open = phone ? () => setEditing(true) : undefined;
+  const projects = list.projects.filter((p) => !words || `${p.name} ${p.slug}`.toLowerCase().includes(words));
+  const pages = list.pages.filter((p) => !words || p.label.toLowerCase().includes(words));
   const back = () => (animated && edgePop.current ? edgePop.current() : setEditing(false));
+  const pick = (to: NonNullable<AdminEditorEmbed["nav"]>) => {
+    setNav(to);
+    if (phone) setEditing(true);
+  };
+  const onNav = React.useCallback((s: EditorNav) => {
+    setAt(s);
+    setNav(s);
+  }, []);
+  const onDraft = React.useCallback(({ edited: slugs }: { edited: string[] }) => setEdited(new Set(slugs)), []);
 
   const rows =
     mode === "projects" ? (
@@ -97,7 +131,8 @@ export function PagesDesk({
             <ListItem
               key={p.slug}
               align="center"
-              onClick={open}
+              isSelected={at.view === "projects" && at.opened === p.slug}
+              onClick={() => pick({ view: "projects", opened: p.slug })}
               startContent={
                 <span style={{ ...thumb, background: p.color }}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- a 44px thumb of a path the editor also draws */}
@@ -110,9 +145,12 @@ export function PagesDesk({
                 </Text>
               }
               description={
-                <Text type="code" size="xsm" color="secondary">
-                  {`${p.frames} ${p.frames === 1 ? "frame" : "frames"} · ${p.hidden ? "Hidden" : "Live"}`}
-                </Text>
+                <HStack gap={2} vAlign="center">
+                  <Text type="code" size="xsm" color="secondary">
+                    {`${p.frames} ${p.frames === 1 ? "frame" : "frames"} · ${p.hidden ? "Hidden" : "Live"}`}
+                  </Text>
+                  {edited.has(p.slug) ? <DraftChip /> : null}
+                </HStack>
               }
             />
           ))}
@@ -126,7 +164,8 @@ export function PagesDesk({
           <ListItem
             key={p.id}
             align="center"
-            onClick={open}
+            isSelected={at.view === p.id}
+            onClick={() => pick({ view: p.id })}
             startContent={
               <span style={thumb}>
                 <Icon icon={PAGE_GLYPH[p.id]} color="secondary" />
@@ -168,20 +207,18 @@ export function PagesDesk({
     </VStack>
   );
 
-  // The editor's own columns are `xl:` and one screen tall from there; below that the box scrolls. `--editor-top`
-  // is the site header's height in /admin; the desk has no such header.
+  // The editor in its compact layout (tabs, Site map and Preview as sheets) whatever the window; the box scrolls.
   const editor = (
-    <div
-      className="flex h-full min-h-0 flex-col overflow-y-auto px-4 pb-4 xl:overflow-hidden"
-      style={{ ["--editor-top" as string]: "0px" }}
-    >
-      {data.editor}
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto px-4 pb-4">
+      <React.Suspense fallback={null}>
+        <AdminEditor {...data.editorProps} layout="desk" nav={nav} onNav={onNav} onDraft={onDraft} onDirty={onDirty} />
+      </React.Suspense>
     </div>
   );
 
   const title = (
     <VStack gap={0}>
-      <Eyebrow>{`${data.projects.length} PROJECTS · ${data.pages.length} PAGES`}</Eyebrow>
+      <Eyebrow>{`${list.projects.length} PROJECTS · ${list.pages.length} PAGES`}</Eyebrow>
       <Heading level={1} weight="bold">
         Pages and work
       </Heading>
