@@ -14,7 +14,7 @@ import { ListItem } from "@astryxdesign/core/List";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { cutWords, WordFit } from "@/components/leads/word-fit";
-import { PeekCtx, usePeek } from "@/components/leads/peek";
+import { PeekCtx, useHoverPeek, usePeek } from "@/components/leads/peek";
 import { MailDot } from "@/components/leads/mail-state";
 import { About, Age, joinParts } from "@/components/leads/row";
 import { date } from "@/components/leads/lead-panel";
@@ -66,12 +66,14 @@ export function LeadRow({
   const onPeek = React.useContext(PeekCtx);
   const swipeOf = React.useContext(SwipeCtx);
   const peek = usePeek(l, (a, x) => (onPeek ? onPeek(a, x) : open(x)));
+  // with a mouse the same card shows on a rest (lib/flags/deskhover.ts); the phone's hold owns the row where there is a PeekCtx
+  const hover = useHoverPeek(l, open, !onPeek);
   return (
     <>
     <ListItem
       {...rest}
       {...(swipeOf && !rest.swipe ? { swipe: swipeOf(l) } : null)}
-      {...(onPeek ? peek.row : null)}
+      {...(onPeek ? peek.row : hover.row)}
       align="first-line"
       onClick={() => !peek.clicked() && open(l)}
       startContent={<StatusDot variant={l.unread ? "accent" : "neutral"} label={l.unread ? "New" : "Read"} />}
@@ -103,7 +105,7 @@ export function LeadRow({
         </VStack>
       }
     />
-    {onPeek ? peek.layer : null}
+    {onPeek ? peek.layer : hover.layer}
     </>
   );
 }
