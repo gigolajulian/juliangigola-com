@@ -25,6 +25,7 @@ import { TZ, DAY_MS } from "@/lib/time-zone";
 import { startsFor, instantIn } from "@/lib/booking/slots";
 import type { LeadSummary } from "@/lib/leads/leads";
 import { type Size } from "@/lib/leads/lead-desk";
+import { iosPhone, LeadRow } from "@/components/leads/lead-row";
 import { adminCall } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 
@@ -207,7 +208,19 @@ function Bookings({ leads, size, open, today }: { leads: LeadSummary[]; size: Si
             {its.length ? (
               <List hasDividers>
                 {its.map((it, i) =>
-                  it.lead ? (
+                  it.lead && iosPhone(size) ? (
+                    <LeadRow
+                      key={`l${it.lead.id}`}
+                      l={it.lead}
+                      open={open}
+                      right={
+                        <Text type="code" size="sm" color="accent">
+                          {time(it.at)}
+                        </Text>
+                      }
+                      meta={`${it.lead.stage === "Call booked" ? "Call" : (it.lead.kind ?? "Session")} · ${it.lead.stage}`}
+                    />
+                  ) : it.lead ? (
                     <ListItem
                       key={`l${it.lead.id}`}
                       onClick={() => open(it.lead!)}

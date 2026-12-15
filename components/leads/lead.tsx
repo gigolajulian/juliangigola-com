@@ -70,6 +70,7 @@ import { glyph } from "@/components/desk/chrome";
 import { compose, eventSentence, frostBar, isIosDevice, mailto } from "@/components/leads/shared";
 import { People } from "@/components/leads/people";
 import { ComposeSheet } from "@/components/leads/compose";
+import { LEADS_IOS } from "@/lib/flags/leadsios";
 import type { DeskMail } from "@/components/leads/reply";
 import { MailLine, refreshMail } from "@/components/leads/mail-state";
 import { Galleries } from "@/components/leads/galleries";
@@ -718,6 +719,7 @@ export function LeadDesk({
         templates={templates}
         start={writing}
         replyTo={replyTo}
+        sheet={LEADS_IOS && phoneSize}
         onSent={(say) => {
           setAsked(true);
           setNote(say);

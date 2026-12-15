@@ -14,6 +14,7 @@
 
 import * as React from "react";
 import { qflag } from "@/lib/flags/query";
+import { LEADS_IOS } from "@/lib/flags/leadsios";
 
 // on for everyone since Julian's "on by default" (2026-12-02); ?swipeback=0 turns it off
 export const swipeBackOn = () => !qflag("swipeback", "0");
@@ -65,6 +66,8 @@ const MS = 500;
 /** The page below: how far left it sits under a pushed page, and how dark. */
 const SHIFT = 0.28;
 const DIM = 0.32;
+/** The Leads on iPhone mock's dim (lib/flags/leadsios.ts); the shift and the spring were already its own. */
+const DIM_IOS = 0.22;
 // A critically damped spring (no overshoot, as iOS pushes a page), sampled for CSS linear().
 const SPRING = `linear(${Array.from({ length: 21 }, (_, i) => {
   const t = (i / 20) * 9.5;
@@ -122,7 +125,7 @@ export function EdgeBack({
     }
     if (shade.current) {
       shade.current.style.transition = `opacity ${t}`;
-      shade.current.style.opacity = String((1 - f) * DIM);
+      shade.current.style.opacity = String((1 - f) * (LEADS_IOS ? DIM_IOS : DIM));
     }
   }, []);
   const at = () => {
