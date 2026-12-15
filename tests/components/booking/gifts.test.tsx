@@ -3,10 +3,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DepositStep, type DepositBody } from "@/components/booking/deposit-step";
 import { GiftCard } from "@/components/booking/gift-card";
+import { ManageBooking, type Managed } from "@/components/booking/manage-booking";
 import { PageFoot } from "@/components/site/foot";
+import { SESSIONS } from "@/lib/booking/catalog";
 import { giftsOn } from "@/lib/flags/gifts";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/book", useRouter: () => ({ push() {}, back() {} }), useSearchParams: () => new URLSearchParams() }));
+// The picker fetches times on its own; it is not what is under test here.
+vi.mock("@/components/booking/picker/time-picker", () => ({ TimePicker: () => <p>picker</p> }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/book",
+  useRouter: () => ({ push() {}, back() {} }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 afterEach(() => {
   cleanup();
@@ -42,7 +50,10 @@ const field = () => ({ mount() {}, on() {}, update() {}, destroy() {} });
 /** Stripe.js stands in (jsdom loads no scripts); `confirm` is what a card payment would call. */
 const stripe = (confirm = vi.fn()) => {
   // jsdom has no canvas: the colour probe reads one black pixel.
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ fillRect() {}, getImageData: () => ({ data: [0, 0, 0, 255] }) } as never);
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    fillRect() {},
+    getImageData: () => ({ data: [0, 0, 0, 255] }),
+  } as never);
   window.Stripe = (() => ({ elements: () => ({ create: field }), confirmCardPayment: confirm, confirmPayment: confirm })) as never;
   return confirm;
 };
@@ -83,26 +94,87 @@ describe("Give a session card and footer link (on)", () => {
     expect(screen.getByRole("link", { name: "Give a session" }).getAttribute("href")).toBe("/book#gift");
   });
 
-  it("posts the buyer's details to /api/gift", async () => {
-    vi.stubEnv("NEXT_PUBLIC_GIFTS", "1");
-    const sent = vi.fn<typeof fetch>(async () => Response.json({ clientSecret: "pi_1_secret_x", intentId: "pi_1", amount: 25000, currency: "usd" }));
+  const buy = (amount = 25000) => {
+    const sent = vi.fn<typeof fetch>(async () =>
+      Response.json({
+        clientSecret: "pi_1_secret_x",
+        intentId: "pi_1",
+        amount,
+        currency: "usd",
+        sessionType: "portraits",
+        kind: "deposit",
+      }),
+    );
     vi.stubGlobal("fetch", sent);
-    render(<GiftCard />);
-    fireEvent.click(screen.getByRole("button", { name: "Give a session" }));
+    return sent;
+  };
+  const fill = () => {
     fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Sam" } });
     fireEvent.change(screen.getByLabelText("Your email"), { target: { value: "sam@example.com" } });
+  };
+
+  it("posts the picked session, kind and buyer's details to /api/gift", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GIFTS", "1");
+    const sent = buy();
+    render(<GiftCard />);
+    fireEvent.click(screen.getByRole("button", { name: "Give a session" }));
+    fill();
     fireEvent.change(screen.getByLabelText("A note (optional)"), { target: { value: "For you" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue to pay $250" }));
     await waitFor(() => expect(sent).toHaveBeenCalled());
     const [url, init] = sent.mock.calls[0];
     expect(url).toBe("/api/gift");
-    expect(JSON.parse(String(init?.body))).toEqual({ buyerName: "Sam", buyerEmail: "sam@example.com", note: "For you" });
+    expect(JSON.parse(String(init?.body))).toEqual({
+      sessionType: "portraits",
+      kind: "deposit",
+      buyerName: "Sam",
+      buyerEmail: "sam@example.com",
+      note: "For you",
+    });
     expect(await screen.findByRole("button", { name: "Pay $250" })).toBeTruthy();
+  });
+
+  it("lets the buyer pick the session and a full gift, with the price line read from the catalog", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GIFTS", "1");
+    const sent = buy(30000);
+    render(<GiftCard />);
+    fireEvent.click(screen.getByRole("button", { name: "Give a session" }));
+    // no weddings, no calls
+    expect(
+      ["Portraits", "Headshots", "Graduation", "Studio digitals", "Model test"].every((n) => screen.getByRole("button", { name: n })),
+    ).toBe(true);
+    expect(screen.queryByRole("button", { name: /wedding|consultation/i })).toBeNull();
+    expect(screen.getByText(`Portraits, deposit only: $250`)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Full session" }));
+    expect(screen.getByText(`Portraits, full session: $${SESSIONS.portraits.from}`)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Studio digitals" }));
+    expect(screen.getByText(`Studio digitals, full session: $${SESSIONS["studio-digitals"].from}`)).toBeTruthy();
+    fill();
+    fireEvent.click(screen.getByRole("button", { name: `Continue to pay $${SESSIONS["studio-digitals"].from}` }));
+    await waitFor(() => expect(sent).toHaveBeenCalled());
+    expect(JSON.parse(String(sent.mock.calls[0][1]?.body))).toMatchObject({ sessionType: "digitals", kind: "full" });
+    // the Pay button reads the amount the server priced
+    expect(await screen.findByRole("button", { name: "Pay $300" })).toBeTruthy();
+  });
+
+  it("offers a model test as a deposit only", () => {
+    vi.stubEnv("NEXT_PUBLIC_GIFTS", "1");
+    render(<GiftCard />);
+    fireEvent.click(screen.getByRole("button", { name: "Give a session" }));
+    fireEvent.click(screen.getByRole("button", { name: "Full session" }));
+    fireEvent.click(screen.getByRole("button", { name: "Model test" }));
+    const full = screen.getByRole("button", { name: "Full session" }) as HTMLButtonElement;
+    expect(full.disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Deposit only" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("Model test, deposit only: $100")).toBeTruthy();
   });
 
   it("shows the server's words when the gift cannot start", async () => {
     vi.stubEnv("NEXT_PUBLIC_GIFTS", "1");
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Gifts are off." }, { status: 503 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ error: "Gifts are off." }, { status: 503 })),
+    );
     render(<GiftCard />);
     fireEvent.click(screen.getByRole("button", { name: "Give a session" }));
     fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Sam" } });
@@ -118,7 +190,14 @@ describe("a gift code at the deposit step (on)", () => {
     const confirm = stripe();
     const fetched = vi.fn<typeof fetch>(async (u) =>
       String(u).startsWith("/api/gift/")
-        ? Response.json({ valid: true, cents: 25000, expires: "2027-12-01T00:00:00Z" })
+        ? Response.json({
+            valid: true,
+            cents: 25000,
+            expires: "2027-12-01T00:00:00Z",
+            sessionType: "portraits",
+            kind: "deposit",
+            label: "Portraits",
+          })
         : Response.json({ gift: true, status: "booked", booking: { uid: "b1", start: body.start }, amount: 0, currency: "usd" }),
     );
     vi.stubGlobal("fetch", fetched);
@@ -127,10 +206,10 @@ describe("a gift code at the deposit step (on)", () => {
     fireEvent.click(screen.getByText("Have a gift code?"));
     fireEvent.change(screen.getByLabelText("Gift code"), { target: { value: "jg-abcd-efgh" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-    expect(await screen.findByText("Gift code JG-ABCD-EFGH covers the deposit.")).toBeTruthy();
+    expect(await screen.findByText("Gift code JG-ABCD-EFGH: Portraits, deposit covered.")).toBeTruthy();
     expect(String(fetched.mock.calls[0][0])).toBe("/api/gift/JG-ABCD-EFGH");
     fireEvent.click(screen.getByRole("button", { name: "Book with gift code" }));
-    await waitFor(() => expect(onBooked).toHaveBeenCalledWith({ gift: true }));
+    await waitFor(() => expect(onBooked).toHaveBeenCalledWith({ gift: "deposit" }));
     const [url, init] = fetched.mock.calls[1];
     expect(url).toBe("/api/deposit");
     expect(JSON.parse(String(init?.body))).toMatchObject({ slug: "portraits", gift: "JG-ABCD-EFGH" });
@@ -142,7 +221,10 @@ describe("a gift code at the deposit step (on)", () => {
   it("says why a code does not work", async () => {
     vi.stubEnv("NEXT_PUBLIC_GIFTS", "1");
     stripe();
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ valid: false, reason: "used" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ valid: false, reason: "used" })),
+    );
     step();
     fireEvent.click(screen.getByText("Have a gift code?"));
     fireEvent.change(screen.getByLabelText("Gift code"), { target: { value: "JG-ABCD-EFGH" } });
@@ -170,5 +252,83 @@ describe("a gift code at the deposit step (on)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Book with gift code" }));
     expect((await screen.findByRole("alert")).textContent).toBe("That gift has expired.");
     expect(onBooked).not.toHaveBeenCalled();
+  });
+
+  it("says what a full gift covers and tells the booked screen it was full", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GIFTS", "1");
+    stripe();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (u: string) =>
+        String(u).startsWith("/api/gift/")
+          ? Response.json({ valid: true, cents: 65000, expires: "x", sessionType: "portraits", kind: "full", label: "Portraits" })
+          : Response.json({ gift: true, status: "booked", booking: { uid: "b1", start: body.start }, amount: 0, currency: "usd" }),
+      ),
+    );
+    const onBooked = vi.fn();
+    step(onBooked);
+    fireEvent.click(screen.getByText("Have a gift code?"));
+    fireEvent.change(screen.getByLabelText("Gift code"), { target: { value: "JG-ABCD-EFGH" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(await screen.findByText("Gift code JG-ABCD-EFGH: Portraits, full session, nothing to pay.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Book with gift code" }));
+    await waitFor(() => expect(onBooked).toHaveBeenCalledWith({ gift: "full" }));
+  });
+
+  it("shows the gift_session text as the server gave it", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GIFTS", "1");
+    stripe();
+    const says = "That gift is for a portrait session. Pick that session to use it.";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (u: string) =>
+        String(u).startsWith("/api/gift/")
+          ? Response.json({ valid: true, cents: 25000, expires: "x", sessionType: "portraits", kind: "deposit", label: "Portraits" })
+          : Response.json({ error: says, code: "gift_session" }, { status: 409 }),
+      ),
+    );
+    const onBooked = vi.fn();
+    step(onBooked);
+    fireEvent.click(screen.getByText("Have a gift code?"));
+    fireEvent.change(screen.getByLabelText("Gift code"), { target: { value: "JG-ABCD-EFGH" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Book with gift code" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(says);
+    expect(onBooked).not.toHaveBeenCalled();
+  });
+});
+
+describe("cancelling a gift booking", () => {
+  it("says the code works again instead of a card refund", async () => {
+    const start = new Date(Date.now() + 5 * 864e5).toISOString();
+    const booking: Managed = {
+      id: "b1",
+      slug: "portraits",
+      session: "Portraits",
+      start,
+      end: start,
+      firstStart: undefined,
+      where: undefined,
+      fee: undefined,
+      moves: 0,
+      paid: true,
+      deposit: 250,
+      cancelled: false,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          record: { id: "b1", session: "Portraits", start, cancelled: true },
+          refunded: null,
+          back: 0,
+          restored: { code: "JG-ABCD-EFGH", cents: 25000 },
+        }),
+      ),
+    );
+    render(<ManageBooking booking={booking} token="t" open="cancel" />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel booking" }));
+    expect(await screen.findByText(/Your gift code JG-ABCD-EFGH works again\./)).toBeTruthy();
+    expect(screen.queryByText(/back to your card/)).toBeNull();
   });
 });

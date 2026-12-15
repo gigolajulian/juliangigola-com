@@ -176,7 +176,7 @@ export function DepositStep({
   const giftsShown = useGifts();
   const [giftOpen, setGiftOpen] = React.useState(false);
   const [giftCode, setGiftCode] = React.useState("");
-  const [gift, setGift] = React.useState<string | null>(null);
+  const [gift, setGift] = React.useState<{ code: string; kind: "deposit" | "full"; label: string } | null>(null);
   const [giftSays, setGiftSays] = React.useState("");
   const [checking, setChecking] = React.useState(false);
   /* Which of the card's three fields Stripe says are complete. Pay waits for all three: a tap on an empty card made the
@@ -414,20 +414,22 @@ export function DepositStep({
     if (!code || checking) return;
     setChecking(true);
     setGiftSays("");
-    const r = await getJson<{ valid: boolean; cents?: number; reason?: string }>(`/api/gift/${encodeURIComponent(code)}`);
+    const r = await getJson<{ valid: boolean; cents?: number; reason?: string; kind?: "deposit" | "full"; label?: string }>(
+      `/api/gift/${encodeURIComponent(code)}`,
+    );
     setChecking(false);
     if (!r.ok) return setGiftSays(r.status === 0 ? GIFT_OFFLINE : (r.error ?? GIFT_OFFLINE));
     if (!r.data.valid) return setGiftSays(GIFT_REASON[r.data.reason ?? "none"] ?? GIFT_REASON.none);
     if ((r.data.cents ?? 0) < usd * 100) return setGiftSays(GIFT_SHORT);
-    setGift(code);
+    setGift({ code, kind: r.data.kind === "full" ? "full" : "deposit", label: r.data.label ?? "Session" });
   };
   /* The gift path: no card and no intent. The server books the time and spends the code in one step, and answers booked. */
   const bookWithGift = async () => {
     if (!gift || stage === "paying") return;
     setStage("paying");
     setError("");
-    const r = await postJson<{ status: string }>("/api/deposit", { ...body, hold: holdId(), gift });
-    if (r.ok) return onBooked({ gift: "deposit" });
+    const r = await postJson<{ status: string }>("/api/deposit", { ...body, hold: holdId(), gift: gift.code });
+    if (r.ok) return onBooked({ gift: gift.kind });
     if (r.code === "taken" || r.code === "held") return setStage(r.code);
     back(r.error ?? PAY_FAILED);
   };
@@ -509,7 +511,7 @@ export function DepositStep({
             {gift ? (
               <>
                 <p role="status" aria-live="polite">
-                  Gift code {gift} covers the deposit.
+                  Gift code {gift.code}: {gift.label}, {gift.kind === "full" ? "full session, nothing to pay" : "deposit covered"}.
                 </p>
                 <button type="button" className="gift-ask lbl" onClick={() => setGift(null)}>
                   Pay with a card instead
