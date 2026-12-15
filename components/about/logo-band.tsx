@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { cssDrift, driftLoop } from "@/lib/motion/drift";
 
 /* About's client marks (a2): one line on the charcoal band that drifts
    and that scroll pushes, the numbers V4's band uses (mt/motion/commissions.ts).
@@ -34,34 +35,73 @@ export function LogoBand({ children }: { children: React.ReactNode }) {
     const ro = new ResizeObserver(fill);
     ro.observe(row);
     const max = matchMedia("(pointer:coarse)").matches ? MAX_PHONE : MAX;
-    let x = 0,
-      v = IDLE,
+    let v = IDLE,
       kick = 0,
       last = 0,
       y = scrollY,
       hover = false,
-      raf = 0;
-    const tick = (t: number) => {
-      raf = requestAnimationFrame(tick);
+      raf = 0,
+      seen = false;
+    // the push from scroll, eased into the speed: the same numbers either way
+    const step = (t: number) => {
       const dt = Math.min(t - (last || t), 50);
       last = t;
       const dy = scrollY - y;
       y = scrollY;
       kick = Math.max(-max, Math.min(max, kick * 0.94 ** (dt / 16.7) + dy * GAIN));
       v += ((hover ? 0 : IDLE) + kick - v) * (1 - Math.exp(-dt / 180));
+      return dt;
+    };
+    let x = 0;
+    let tick = (t: number) => {
+      raf = requestAnimationFrame(tick);
+      const dt = step(t);
       x = (((x + v * dt) % w) + w) % w;
       track.style.transform = `translate3d(${-x}px,0,0)`;
     };
+    let wake = () => {};
+    let drift: Animation | null = null;
+    if (cssDrift()) {
+      // The drift runs on the compositor; script only while a push or a hover change is settling.
+      const a = (drift = driftLoop(track, w, IDLE));
+      tick = (t: number) => {
+        step(t);
+        const to = hover ? 0 : IDLE;
+        if (Math.abs(kick) < 0.0005) kick = 0;
+        if (!kick && Math.abs(to - v) < 0.0005) v = to;
+        a.playbackRate = v / IDLE;
+        raf = kick || v !== to ? requestAnimationFrame(tick) : 0;
+      };
+      wake = () => {
+        if (seen && !raf) {
+          last = 0;
+          raf = requestAnimationFrame(tick);
+        }
+      };
+      addEventListener("scroll", wake, { passive: true });
+    }
     // only while the band is on screen
     const see = new IntersectionObserver(([e]) => {
       cancelAnimationFrame(raf);
+      raf = 0;
       last = 0;
       y = scrollY;
-      if (e.isIntersecting) raf = requestAnimationFrame(tick);
+      seen = e.isIntersecting;
+      if (drift) {
+        if (seen) drift.play();
+        else drift.pause();
+        wake();
+      } else if (seen) raf = requestAnimationFrame(tick);
     });
     see.observe(row);
-    const enter = () => (hover = true);
-    const leave = () => (hover = false);
+    const enter = () => {
+      hover = true;
+      wake();
+    };
+    const leave = () => {
+      hover = false;
+      wake();
+    };
     // Keyboard focus holds it too, so the arrow keys scroll a still row (WCAG 2.2.2).
     row.addEventListener("pointerenter", enter);
     row.addEventListener("pointerleave", leave);
@@ -69,6 +109,8 @@ export function LogoBand({ children }: { children: React.ReactNode }) {
     row.addEventListener("blur", leave);
     return () => {
       cancelAnimationFrame(raf);
+      drift?.cancel();
+      removeEventListener("scroll", wake);
       ro.disconnect();
       see.disconnect();
       row.removeEventListener("pointerenter", enter);
