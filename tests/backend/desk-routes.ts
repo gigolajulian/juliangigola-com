@@ -7,6 +7,7 @@ const ROUTES = {
   "": () => import("@/app/api/leads/route"),
   "/push": () => import("@/app/api/leads/push/route"),
   "/templates": () => import("@/app/api/leads/templates/route"),
+  "/waitlist-test": () => import("@/app/api/leads/waitlist-test/route"),
   "/invoices": () => import("@/app/api/leads/invoices/route"),
   "/invoice-from": () => import("@/app/api/leads/invoice-from/route"),
   "/invoice-photo": () => import("@/app/api/leads/invoice-photo/route"),

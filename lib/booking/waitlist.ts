@@ -1,7 +1,7 @@
 import { EVENTS } from "@/lib/booking/rules";
 import { takesDeposit } from "@/lib/leads/deposit-terms";
 import { bookingToken } from "@/lib/booking/manage-link";
-import { CLIENT_FROM, clientReplyTo } from "@/lib/email/client-mail";
+import { CLIENT_FROM, HELLO, clientReplyTo } from "@/lib/email/client-mail";
 import { SIG_TEXT } from "@/lib/email/email-signature";
 import { asRecord } from "@/lib/json";
 import { lockOp, type LockEnv } from "@/lib/lock/client";
@@ -169,6 +169,19 @@ export function waitMail(w: { slug: string; month?: string }, off?: string) {
       .filter((l) => l !== undefined)
       .join("\n"),
   };
+}
+
+/**
+ * The Leads desk's "Send test": the real email with sample values, to hello@ only, "TEST: " on the subject. The address is
+ * fixed here; it reads and writes no waitlist entry. `now` picks the sample month (the next one, UTC).
+ */
+export async function sendWaitTest(mailer: CloudflareEnv["CLIENT_EMAIL"] | undefined, now = Date.now()) {
+  if (!mailer) return false;
+  const d = new Date(now);
+  const month = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString().slice(0, 7);
+  const m = waitMail({ slug: "portraits", month }, `${SITE}/api/waitlist?p=test&t=test`);
+  await mailer.send({ to: HELLO, from: CLIENT_FROM, replyTo: clientReplyTo(), ...m, subject: `TEST: ${m.subject}` });
+  return true;
 }
 
 /* ── sending ──────────────────────────────────────────────────── */
