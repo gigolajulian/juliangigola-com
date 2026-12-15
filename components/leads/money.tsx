@@ -17,10 +17,10 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Table, proportional } from "@astryxdesign/core/Table";
 import { centsLabel, dayLabel, deskCall } from "@/lib/leads/lead-desk";
+import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
 import { usd } from "@/lib/leads/invoice";
 import type { Ledger, LedgerRow, OwedRow } from "@/lib/leads/lead-crm";
 import { adminCall } from "@/lib/admin/admin-call";
-import { errorText } from "@/lib/utils";
 import { StatTile } from "@/components/leads/numbers";
 import { howPaid, type MoneyAnswer, type Payout, type Txn } from "@/lib/leads/money";
 
@@ -315,18 +315,18 @@ function Payments({ l }: { l: Ledger }) {
 
 export function MoneyDesk() {
   const [l, setL] = React.useState<Ledger | null>(null);
-  const [lErr, setLErr] = React.useState<string | null>(null);
+  const [lErr, setLErr] = React.useState(false);
   const [extra, setExtra] = React.useState<Pick<MoneyAnswer, "payouts" | "fees">>({});
   const loadLedger = React.useCallback(() => {
     deskCall<{ ledger: Ledger }>({ path: "/stats" })
       .then((o) => setL(o.ledger))
-      .catch((e: unknown) => setLErr(errorText(e)));
+      .catch(() => setLErr(true));
   }, []);
   React.useEffect(() => loadLedger(), [loadLedger]);
   const [top, setTop] = React.useState<{ available: number; pending: number; test: boolean } | null>(null);
   const [txns, setTxns] = React.useState<Txn[]>([]);
   const [more, setMore] = React.useState(false);
-  const [err, setErr] = React.useState<string | null>(null);
+  const [err, setErr] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const page = React.useCallback((after?: string) => {
     adminCall<MoneyAnswer>(`/api/money${after ? `?after=${after}` : ""}`)
@@ -336,7 +336,7 @@ export function MoneyDesk() {
         setTxns((t) => (after ? [...t, ...o.txns] : o.txns));
         setMore(o.more);
       })
-      .catch((e: unknown) => setErr(errorText(e)))
+      .catch(() => setErr(true))
       .finally(() => setBusy(false));
   }, []);
   React.useEffect(() => page(), [page]);
@@ -357,8 +357,8 @@ export function MoneyDesk() {
               isDisabled={busy}
               onClick={() => {
                 setBusy(true);
-                setErr(null);
-                setLErr(null);
+                setErr(false);
+                setLErr(false);
                 loadLedger();
                 page();
               }}
@@ -372,13 +372,29 @@ export function MoneyDesk() {
             {top?.test ? <Banner status="info" title="Stripe test mode" description="These are test payments." /> : null}
             <Tiles l={l} top={top} payouts={extra.payouts} fees={extra.fees} />
             {l ? <Overview l={l} payouts={extra.payouts} /> : null}
-            {lErr ? <Text color="secondary">{lErr}</Text> : l ? <Payments l={l} /> : null}
-            {err && !top ? <Text color="secondary">{err}</Text> : null}
-            {!top && !err ? (
-              <Text type="code" size="sm" color="secondary">
-                Asking Stripe
-              </Text>
-            ) : null}
+            {lErr ? (
+              <FailedRetry
+                what="payments"
+                rows={3}
+                onRetry={() => {
+                  setLErr(false);
+                  loadLedger();
+                }}
+              />
+            ) : l ? (
+              <Payments l={l} />
+            ) : (
+              <LoadingRows kind="agenda" rows={3} />
+            )}
+            {err && !top ? <FailedRetry
+                what="Stripe"
+                rows={3}
+                onRetry={() => {
+                  setErr(false);
+                  page();
+                }}
+              /> : null}
+            {!top && !err ? <LoadingRows kind="agenda" rows={3} /> : null}
             {top ? (
               <VStack gap={2}>
                 <Heading level={2}>Transactions</Heading>
@@ -415,9 +431,7 @@ export function MoneyDesk() {
                     ]}
                   />
                 ) : (
-                  <Text type="supporting" color="secondary">
-                    Nothing yet.
-                  </Text>
+                  <EmptyLine rows={1}>No transactions yet.</EmptyLine>
                 )}
                 {more ? (
                   <HStack>
@@ -433,11 +447,14 @@ export function MoneyDesk() {
                     />
                   </HStack>
                 ) : null}
-                {err ? (
-                  <Text color="secondary" role="alert">
-                    {err}
-                  </Text>
-                ) : null}
+                {err ? <FailedRetry
+                what="more transactions"
+                rows={1}
+                onRetry={() => {
+                  setErr(false);
+                  page(txns.at(-1)?.id);
+                }}
+              /> : null}
                 <Text type="supporting" color="secondary">
                   Net is after the Stripe fee. Payouts show as money leaving the balance.
                 </Text>

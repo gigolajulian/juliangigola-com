@@ -113,7 +113,11 @@ describe("LeadDesk", () => {
 
   it("names the parts that did not load instead of showing them empty", async () => {
     setup({ proofs: false, log: false });
-    expect(await screen.findByText("Did not load: the full timeline, galleries.")).toBeTruthy();
+    expect(await screen.findByText("Couldn't load the full timeline, galleries.")).toBeTruthy();
+    const logs = () => call.mock.calls.filter(([i]) => i?.path?.startsWith("/log")).length;
+    const before = logs();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(logs()).toBeGreaterThan(before));
   });
 
   it("Write reply opens the AI draft in the Mail composer when one exists", () => {

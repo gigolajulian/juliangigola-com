@@ -15,7 +15,7 @@ import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList"
 import { STAGES } from "@/lib/leads/leads";
 import type { Stats } from "@/lib/leads/lead-crm";
 import { deskCall, dollarsLabel } from "@/lib/leads/lead-desk";
-import { errorText } from "@/lib/utils";
+import { FailedRetry, LoadingRows } from "@/components/leads/states";
 import { Page } from "@/components/leads/lists";
 
 const AdminTraffic = React.lazy(() => import("@/components/admin/admin-traffic").then((m) => ({ default: m.AdminTraffic })));
@@ -44,21 +44,27 @@ export function StatTile({ k, v, hint }: { k: string; v: string; hint: string })
 
 export function StatsDesk() {
   const [s, setS] = React.useState<Stats | null>(null);
-  const [err, setErr] = React.useState<string | null>(null);
-  React.useEffect(() => {
+  const [failed, setFailed] = React.useState(false);
+  const load = React.useCallback(() => {
     deskCall<{ stats: Stats }>({ path: "/stats" })
       .then((o) => setS(o.stats))
-      .catch((e: unknown) => setErr(errorText(e)));
+      .catch(() => setFailed(true));
   }, []);
+  React.useEffect(load, [load]);
   const top = s ? Math.max(1, ...s.weeks.map((w) => w.inquiries)) : 1;
   return (
     <Page bare meta={s ? `${s.total} leads` : "The numbers"} title="Numbers">
-      {err ? (
-        <Text color="secondary">{err}</Text>
+      {failed ? (
+        <FailedRetry
+          what="the numbers"
+          rows={4}
+          onRetry={() => {
+            setFailed(false);
+            load();
+          }}
+        />
       ) : !s ? (
-        <Text type="code" size="sm" color="secondary">
-          Counting
-        </Text>
+        <LoadingRows kind="agenda" rows={4} />
       ) : (
         <VStack gap={6} maxWidth={760}>
           <Grid columns={{ minWidth: 160 }} gap={3}>
