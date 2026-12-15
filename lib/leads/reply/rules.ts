@@ -27,6 +27,8 @@ const SOON = new RegExp(
   `\\b(?:within (?:the next )?(?:a |an |\\d+ |a few |a couple of )?(?:business )?(?:hours?|days?|weeks?)|tomorrow|tonight|(?:next|this) (?:week|weekend|month|${DAYS})|by (?:${DAYS}|the end of (?:the )?(?:day|week|month))|in (?:a few|a couple of|\\d+) (?:days|weeks))\\b`,
   "gi",
 );
+// Only an inverted question ("Can you", "Is there"): "When you pick a date, it holds.", "How we work is simple." and "Do send them." stay statements.
+const QUESTION = /(^|[.?]\s+)((?:can|could|would|will|do|does|did|are|is)\s+(?:you|i|we|they|it|there|this|that)\b[^.?!\n]*)\.(?=\s|$)/gim;
 const SIGNOFF_NAME = /\n+\s*(?:-+\s*)?julian(?:\s+gigola)?\.?\s*$/i;
 
 /** Digits only, so "$2,000" in FACTS matches "$2000" in a draft. */
@@ -56,7 +58,13 @@ export function enforceRules(draft: string, known: string): string {
   t = t.replace(LONG_DASH, (m: string, i: number, s: string) => (/\d/.test(s[i - 1] ?? "") && /\d/.test(s[i + m.length] ?? "") ? "-" : ", "));
   t = t.replace(/!+/g, ".").replace(/\.{2,}/g, ".");
   t = t.replace(SIGNOFF_NAME, "");
+  // "Best regards" reads as a form letter; he signs "Best," (his Dec 10 mail to Koa).
+  t = t.replace(/\n\s*(?:best|kind|warm)\s+regards,?\s*$/i, "\nBest,");
+  // Two sign-offs ("Thanks," then "Best,"): keep the last.
+  t = t.replace(/\n\s*(?:thanks|best),?\s*\n+\s*((?:thanks|best),?)\s*$/i, "\n$1");
   t = t.replace(LINK, (m: string, host: string) => (OWN_HOST.test(host) || !TLD.test(host) ? m : ""));
+  // A question the model ended with a period ("Can you send your portfolio.") gets its question mark.
+  t = t.replace(QUESTION, "$1$2?");
   t = mark(t, PRICE, known, true);
   t = mark(t, DATE, known);
   t = mark(t, TIME, known);

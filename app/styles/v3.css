@@ -2064,6 +2064,10 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 #p-flow.bk .f-body ul.inc{display:grid}
 .v3 #p-flow.bk .f-body :is(.stabs-more,.f-studio){display:flex}
 .v3 #p-flow.bk .f-body .stabs-more{flex-direction:column}}
+/* What sits under the times waits for them: the picker draws 926 to 1360px tall by session and day, so no held height fits,
+   and the list jumped down when it drew (CLS 0.05 to 0.07 at 768, sweep 2026-12-14). Drawn once, it moves nothing.
+   After the block above: its #p-flow.bk rules have the same specificity (QA, #2220). */
+.v3 :is(.flow,#p-flow):has(.f-wait) .f-body :is(ul.inc,.f-studio,.stabs-more,.f-talk){display:none}
 /* The off state (G1): every disabled button in a flow (booking, contact, enquiry) reads off, as the step bar's always did. The send button keeps its own sending fill (ds.css). */
 .v3 .flow .btn:disabled:not(.ds-sb){opacity:.35;cursor:default;pointer-events:none}
 /* Continue stays in view on tablets and desktops too (900 tall check): the bar rides the foot of the column, as on phones. */
