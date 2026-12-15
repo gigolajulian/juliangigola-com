@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.598
+
+The contact form widens on large screens (#2267)
+
 ## v3.0.597
 
 Faster Leads peek and haptic (#2264)

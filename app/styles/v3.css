@@ -546,7 +546,7 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .cal button span{font-size:11px;letter-spacing:.02em}
 .v3 .cal-top{flex-wrap:wrap;gap:10px}}
 .v3 .reach{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:clamp(24px,5vw,80px);padding:72px var(--gr) 8px var(--g)}
-.v3 .reach-fields{display:flex;flex-direction:column;gap:14px;max-width:640px}
+.v3 .reach-fields{display:flex;flex-direction:column;gap:14px;max-width:clamp(640px,40vw,880px)}
 .v3 .reach-fields>p{margin:0 0 14px}
 .v3 .reach-send{display:flex;justify-content:flex-end}
 .v3 .reach-row{display:grid;grid-template-columns:1fr 1fr;gap:24px}
