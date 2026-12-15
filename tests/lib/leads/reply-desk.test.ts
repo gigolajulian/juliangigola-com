@@ -100,7 +100,7 @@ describe("the draft rules", () => {
     expect(enforceRules("Hi Maya,\n\nSee you then.\n\nBest regards", "")).toBe("Hi Maya,\n\nSee you then.\n\nBest,");
     expect(enforceRules("Hi Lena,\n\nYes.\n\nThanks,\n\nBest,", "")).toBe("Hi Lena,\n\nYes.\n\nBest,");
     expect(enforceRules("Thanks. Can you send your portfolio. I will keep you in mind.", "")).toBe("Thanks. Can you send your portfolio? I will keep you in mind.");
-    expect(enforceRules("What dates work for you.", "")).toBe("What dates work for you?");
+    for (const s of ["What I'd suggest is a two hour session.", "How long the edit takes depends on the shoot.", "How we work is simple: you pick a date."]) expect(enforceRules(s, "")).toBe(s);
     expect(enforceRules("When you pick a date, the deposit holds it.", "")).toBe("When you pick a date, the deposit holds it.");
     expect(enforceRules("Do send your references.", "")).toBe("Do send your references.");
     expect(enforceRules("Is that the 12th or the 13th.", "")).toBe("Is that the 12th or the 13th?");
