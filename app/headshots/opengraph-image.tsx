@@ -4,7 +4,7 @@ import Image from "../[service]/opengraph-image";
 // The [service] card can't answer here: a dynamic child folder claims /headshots/opengraph-image first.
 export const size = CARD_SIZE;
 export const contentType = CARD_TYPE;
-export const alt = "Julian Gigola";
+export const alt = "Headshots in San Jose and San Francisco by Julian Gigola";
 
 export default function Card() {
   return Image({ params: Promise.resolve({ service: "headshots" }) });

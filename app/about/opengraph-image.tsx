@@ -2,7 +2,7 @@ import { CARD_SIZE, CARD_TYPE, renderCard } from "@/lib/og/card";
 
 export const size = CARD_SIZE;
 export const contentType = CARD_TYPE;
-export const alt = "Julian Gigola";
+export const alt = "About Julian Gigola, photographer and creative director in the San Francisco Bay Area";
 
 /* The about page's own photograph of Julian on set (the steps photo crops badly at 1.91:1). */
 export default function Image() {
