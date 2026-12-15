@@ -18,7 +18,8 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Divider } from "@astryxdesign/core/Divider";
 import { About, joinParts, Age } from "@/components/leads/row";
-import { iosPhone, LeadRow } from "@/components/leads/lead-row";
+import { LeadRow } from "@/components/leads/lead-row";
+import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { SkeletonRows, SkeletonText } from "@/components/leads/skeletons";
 import { RefreshButton, RefreshNote } from "@/components/leads/pull-refresh";
 import { dueTasks, HIT_UP, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
@@ -233,8 +234,17 @@ export function TodayDesk({
 
   const queued = moves.length + (Array.isArray(pastDue) ? pastDue.length : 0) + due.length;
   const row = (l: LeadSummary) =>
-    iosPhone(size) ? (
-      <LeadRow key={l.id} l={l} open={open} />
+    LEADS_IOS ? (
+      <LeadRow
+        key={l.id}
+        l={l}
+        open={open}
+        note={
+          nextStep(l) === HIT_UP
+            ? `Day ${Math.floor((now() - Date.parse(l.quiet?.from ?? l.stageAt)) / DAY_MS)}, no answer · hit them up yourself (text, call or DM)`
+            : undefined
+        }
+      />
     ) : (
     <ListItem
       key={l.id}

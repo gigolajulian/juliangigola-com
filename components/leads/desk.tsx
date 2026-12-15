@@ -582,8 +582,14 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                             },
                           ],
                         };
-                        return iosPhone(size) ? (
-                          <LeadRow key={l.id} l={l} open={(x) => setOpen(x.id ?? null)} waiting={g === "waiting"} />
+                        return LEADS_IOS ? (
+                          <LeadRow
+                            key={l.id}
+                            l={l}
+                            open={(x) => (size === "wide" ? setPick(x.id ?? null) : setOpen(x.id ?? null))}
+                            isSelected={size === "wide" && l.id === sel?.id}
+                            waiting={g === "waiting"}
+                          />
                         ) : (
                         <ListItem
                           key={l.id}

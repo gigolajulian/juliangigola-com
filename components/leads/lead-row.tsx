@@ -30,7 +30,7 @@ export const SwipeCtx = React.createContext<((l: LeadSummary) => Swipe) | null>(
 /** The phone layout of this change: on a phone, with the flag on. Read at render, so a test can flip the flag. */
 export const iosPhone = (size: Size) => LEADS_IOS && size === "phone";
 
-/** When they last wrote, short enough to leave the name its line; a late lead keeps its badge. */
+/** When they last wrote, short enough to leave the name its line; a late lead says so in red. */
 function When({ l }: { l: LeadSummary }) {
   if (isLate(l, now())) return <Age l={l} />;
   return (
@@ -50,6 +50,7 @@ export function LeadRow({
   waiting,
   right,
   meta,
+  note,
   ...rest
 }: {
   l: LeadSummary;
@@ -57,9 +58,11 @@ export function LeadRow({
   waiting?: boolean;
   right?: React.ReactNode;
   meta?: string;
+  /** Replaces the next-step line with plain grey words (Today's hit-them-up case). */
+  note?: string;
 } & Omit<React.ComponentProps<typeof ListItem>, "label" | "onClick" | "startContent" | "description" | "align">) {
   const step = nextStep(l);
-  const line = step ?? (waiting ? "Waiting on them" : null);
+  const line = note ?? step ?? (waiting ? "Waiting on them" : null);
   const onPeek = React.useContext(PeekCtx);
   const swipeOf = React.useContext(SwipeCtx);
   const peek = usePeek(l, (a, x) => (onPeek ? onPeek(a, x) : open(x)));
@@ -92,7 +95,7 @@ export function LeadRow({
           <About>{meta ?? joinParts([l.kind ? shootTag(l.kind) : null, l.stage, l.when ? date(l.when) : null])}</About>
           {line ? (
             <div style={{ minWidth: 0, overflow: "hidden" }}>
-              <Text type="body" size="sm" color={step ? "accent" : "secondary"} weight={step ? "medium" : undefined}>
+              <Text type="body" size="sm" color={step && !note ? "accent" : "secondary"} weight={step && !note ? "medium" : undefined}>
                 <WordFit text={line} lines={1} />
               </Text>
             </div>
