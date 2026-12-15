@@ -2,7 +2,7 @@ import { CARD_SIZE, CARD_TYPE, renderCard } from "@/lib/og/card";
 
 export const size = CARD_SIZE;
 export const contentType = CARD_TYPE;
-export const alt = "Julian Gigola";
+export const alt = "Music videos and brand films directed by Julian Gigola";
 
 /* A still from Purgation (`public/films/`), Julian's swap for the drone shot (2026-12-01). */
 export default function Image() {

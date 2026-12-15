@@ -3,7 +3,7 @@ import { PROJECTS } from "@/lib/work/work";
 
 export const size = CARD_SIZE;
 export const contentType = CARD_TYPE;
-export const alt = "Julian Gigola";
+export const alt = "Julian Gigola, photographer and creative director in the San Francisco Bay Area";
 
 /* Julian's picks (mock, 2026-12-01), fixed so the featured order no longer
    decides them: I WANNA BE A HUMAN 01 in the middle, Azure Bloom and NYX beside it. */
