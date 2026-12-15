@@ -5,6 +5,7 @@ import { LINKABLE } from "@/lib/work/work";
 import { projectHref } from "@/lib/work/project-href";
 import { BOOKING_PAGES, bookingHref } from "@/lib/booking/service-pages";
 import { startupImages } from "@/lib/leads/leads-startup";
+import { DESK_PAGES } from "@/lib/flags/deskpages";
 
 /* ── the lead desk, on its own ────────────────────────────────────
  * A section of its own, hidden from search. The
@@ -47,12 +48,14 @@ const SITE: SiteLink[] = [
 ];
 
 // The Astryx desk (components/leads/desk.tsx) since the original desk retired.
-export default function LeadsPage() {
+export default async function LeadsPage() {
+  // Pages and work (flag off by default): the editor's props load only when it is on.
+  const pagesWork = DESK_PAGES ? { editorProps: (await import("@/lib/admin/editor-props")).adminEditorProps() } : undefined;
   return (
     // `data-workbench`: no site footer; `data-lead-app`: no site header. Edge to edge: the Astryx shell lays out
     // its own header, nav and tab bar; only the iPhone notch is kept clear here (the tab bar pads the home bar itself).
     <div data-workbench data-lead-app className="w-full pt-[env(safe-area-inset-top)]">
-      <LeadsDesk site={SITE} />
+      <LeadsDesk site={SITE} pagesWork={pagesWork} />
     </div>
   );
 }
