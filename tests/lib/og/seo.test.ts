@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DISCIPLINE_SEO, projectDescription, projectTitle, ldJson, serviceGraph, siteGraph, SITE } from "@/lib/og/seo";
+import { DISCIPLINE_SEO, projectDescription, projectTitle, ldJson, serviceGraph, siteGraph, breadcrumbGraph, portfolioGraph, SITE } from "@/lib/og/seo";
 import { formatPrice, SESSION_TYPES } from "@/lib/booking/catalog";
 import { projectFacts, shareMeta, shareOg } from "@/lib/og/share";
 import { BOOKING_URL, RESPONSE_TIME } from "@/lib/site";
@@ -113,5 +113,25 @@ describe("sessions and site claims", () => {
   it("keep the booking link a public https URL and the reply promise non-empty", () => {
     if (BOOKING_URL !== null) expect(BOOKING_URL).toMatch(/^https:\/\//);
     if (RESPONSE_TIME !== null) expect(RESPONSE_TIME.trim()).not.toBe("");
+  });
+});
+
+describe("breadcrumbGraph", () => {
+  it("runs home, then each page, with absolute urls and its own @id", () => {
+    const [crumbs] = breadcrumbGraph([
+      { name: "Portfolio", href: "/portfolio" },
+      { name: "Wired", href: "/portfolio/wired-magazine" },
+    ])["@graph"] as { "@id": string; itemListElement: { position: number; name: string; item: string }[] }[];
+    expect(crumbs["@id"]).toBe(`${SITE}/portfolio/wired-magazine#breadcrumb`);
+    expect(crumbs.itemListElement.map((c) => [c.position, c.name, c.item])).toEqual([
+      [1, "Julian Gigola", SITE],
+      [2, "Portfolio", `${SITE}/portfolio`],
+      [3, "Wired", `${SITE}/portfolio/wired-magazine`],
+    ]);
+  });
+  it("gives /portfolio a CollectionPage that points at its breadcrumb", () => {
+    const [page, crumbs] = portfolioGraph()["@graph"] as Record<string, unknown>[];
+    expect(page["@type"]).toBe("CollectionPage");
+    expect(page.breadcrumb).toEqual({ "@id": crumbs["@id"] });
   });
 });
