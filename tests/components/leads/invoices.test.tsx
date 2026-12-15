@@ -27,7 +27,7 @@ describe("InvoicesDesk", () => {
       quotes: [inv("Q1226", { paid: 0, sentAt: iso })],
     }));
     render(<InvoicesDesk leads={[lead("a", { name: "Ana Ruiz" })]} open={() => {}} changed={() => {}} />);
-    expect(await screen.findByText("3 INVOICES · 1 QUOTE")).toBeTruthy();
+    expect(await screen.findByText("3 invoices · 1 quote")).toBeTruthy();
     // Two open invoices at $800 each: the quote's $900 is never money owed.
     expect(screen.getAllByText("$1,600.00").length).toBeGreaterThan(0);
     expect(screen.getByText("1126-2")).toBeTruthy();

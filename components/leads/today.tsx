@@ -8,7 +8,7 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
-import { Layout, LayoutContent, LayoutHeader, LayoutPanel, HStack, VStack, Stack, StackItem, Card } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, LayoutPanel, HStack, VStack, Stack, StackItem, Card } from "@astryxdesign/core/Layout";
 import { MailDot } from "@/components/leads/mail-state";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Button } from "@astryxdesign/core/Button";
@@ -21,6 +21,7 @@ import { About, joinParts, Age } from "@/components/leads/row";
 import { LeadRow } from "@/components/leads/lead-row";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { SkeletonRows, SkeletonText } from "@/components/leads/skeletons";
+import { Meta, PageHead } from "@/components/leads/page-head";
 import { RefreshButton, RefreshNote } from "@/components/leads/pull-refresh";
 import { dueTasks, HIT_UP, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
 import { dayShort } from "@/components/leads/plan";
@@ -180,8 +181,13 @@ export function TodayDesk({
   ]
     .filter(Boolean)
     .join(", ");
-  const hour = +new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(now());
-  const hello = hour >= 5 && hour < 12 ? "Morning" : hour >= 12 && hour < 18 ? "Afternoon" : "Evening";
+  const headLine = [
+    new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric" }).format(now()).replace(",", ""),
+    !loading && moves.length ? `${moves.length} on you` : null,
+    !loading && late ? `${late} late` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const [money, setMoney] = React.useState<MoneyAnswer | string | null>((kept.money as MoneyAnswer) ?? null);
   React.useEffect(() => {
@@ -421,22 +427,16 @@ export function TodayDesk({
       height="fill"
       defaultHasDividers
       header={
-        <LayoutHeader>
-          <VStack gap={0}>
-            <Eyebrow>
-              {new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric" })
-                .format(now())
-                .toUpperCase()}
-            </Eyebrow>
-            <HStack gap={2} vAlign="center">
-              <Heading level={1} weight="bold">
-                {hello}, Julian.
-              </Heading>
-              <RefreshButton />
-            </HStack>
-            <RefreshNote />
-          </VStack>
-        </LayoutHeader>
+        <PageHead
+          title="Today"
+          meta={
+            <>
+              <Meta>{headLine}</Meta>
+              <RefreshNote />
+            </>
+          }
+          actions={<RefreshButton />}
+        />
       }
       content={
         <LayoutContent role="main" label="Today" padding={4}>

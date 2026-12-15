@@ -363,8 +363,7 @@ export function ContactsDesk({
   );
 
   return (
-    <Page eyebrow={`${visible.length} PEOPLE`} title="Contacts">
-      {top}
+    <Page meta={`${visible.length} people`} title="Leads" tabs={top}>
       {phone && current ? (
         pane
       ) : (

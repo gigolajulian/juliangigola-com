@@ -10,7 +10,8 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
-import { Layout, LayoutContent, LayoutHeader, LayoutPanel, HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, LayoutPanel, HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
+import { PageHead } from "@/components/leads/page-head";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -134,20 +135,16 @@ export function CalendarDesk({
       height="fill"
       defaultHasDividers
       header={
-        <LayoutHeader>
-          <VStack gap={3}>
-            <VStack gap={0}>
-              <Eyebrow>{tab === "bookings" ? "CALLS AND SESSIONS · PACIFIC" : "WHAT THE BOOKING PAGE OFFERS"}</Eyebrow>
-              <Heading level={1} weight="bold">
-                Calendar
-              </Heading>
-            </VStack>
+        <PageHead
+          title="Calendar"
+          meta={tab === "bookings" ? "Calls and sessions · Pacific" : "What the booking page offers"}
+          tabs={
             <TabList value={tab} onChange={(v) => setTab(v as typeof tab)} hasDivider layout="hug">
               <Tab value="bookings" label="Bookings" />
               <Tab value="availability" label="Availability" />
             </TabList>
-          </VStack>
-        </LayoutHeader>
+          }
+        />
       }
       content={
         tab === "bookings" ? (

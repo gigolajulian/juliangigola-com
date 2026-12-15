@@ -52,7 +52,7 @@ export function StatsDesk() {
   }, []);
   const top = s ? Math.max(1, ...s.weeks.map((w) => w.inquiries)) : 1;
   return (
-    <Page bare eyebrow={s ? `${s.total} LEADS` : "THE NUMBERS"} title="Stats">
+    <Page bare meta={s ? `${s.total} leads` : "The numbers"} title="Numbers">
       {err ? (
         <Text color="secondary">{err}</Text>
       ) : !s ? (
@@ -202,7 +202,7 @@ export function StatsDesk() {
 /** A shared /admin panel inside the desk. */
 export function PanelDesk({ which }: { which: "traffic" | "seo" }) {
   return (
-    <Page bare eyebrow={which === "traffic" ? "CLOUDFLARE" : "SEARCH"} title={which === "traffic" ? "Traffic" : "SEO"}>
+    <Page bare meta={which === "traffic" ? "Cloudflare" : "Search"} title="Numbers">
       <React.Suspense
         fallback={
           <Text type="code" size="sm" color="secondary">

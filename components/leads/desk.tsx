@@ -18,12 +18,13 @@ import { neutralTheme } from "@astryxdesign/theme-neutral/built";
 import { useMediaQuery } from "@astryxdesign/core/hooks";
 import { CommandPalette } from "@astryxdesign/core/CommandPalette";
 import { createStaticSource } from "@astryxdesign/core/Typeahead";
-import { Layout, LayoutContent, LayoutHeader, LayoutPanel, HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, LayoutPanel, HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
+import { Meta, PageHead, SectionTabs } from "@/components/leads/page-head";
 import { Button } from "@astryxdesign/core/Button";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
 import { List, ListItem } from "@astryxdesign/core/List";
-import { Heading, Text } from "@astryxdesign/core/Text";
+import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
@@ -108,8 +109,6 @@ const GROUPS: [Group, string][] = [
 const DONE_DAYS = 30;
 const dayOn = () => new Date(Date.now() + DAY_MS).toISOString();
 const BOARD_STORE = "jg-leads-board";
-const stamp = (t: number) =>
-  pacificFormat({ weekday: "short", month: "short", day: "numeric" }).format(new Date(t)).toUpperCase().replace(",", "");
 
 /* A phone held sideways: the app is portrait only (the manifest says so; Safari tabs ignore that), so a line over the desk asks for the phone upright. */
 const TURN_CSS =
@@ -178,7 +177,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const [screen, setScreen] = React.useState<View>("today");
   const [fresh, setFresh] = React.useState<Lead | null>(null);
   const [calTab, setCalTab] = React.useState<"bookings" | "availability">("bookings");
-  const [asideTab, setAsideTab] = React.useState<Filter>("snoozed");
+  const [asideTab, setAsideTab] = React.useState<Filter | null>(null);
   // List or Board, kept on this device. The desk draws nothing until mounted (see `mode`), so no hydration gap.
   const [board, setBoard] = useStoredFlag(BOARD_STORE);
   // The gallery a lead's Galleries section opened the Proofs desk on; the side nav opens it on the list.
@@ -432,7 +431,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const boarding = board && size !== "phone";
   // desk motion: counts read "–" until the list lands, not 0
   const wait = swipe && !leads && !error;
-  const eyebrow = `${at ? stamp(at) : ""} · ${wait ? "–" : needs} NEED YOU`;
+  const waitingOn = rows.filter(([, g]) => g === "waiting").length;
+  const meta = `${wait ? "–" : needs} on you${waitingOn ? ` · ${waitingOn} waiting on them` : ""}`;
 
   const newLead =
     size === "phone" ? (
@@ -473,57 +473,38 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       <SegmentedControlItem value="board" label="Board" />
     </SegmentedControl>
   );
-  const title = (
-    <VStack gap={0}>
-      <Eyebrow>{eyebrow}</Eyebrow>
-      <HStack gap={2} vAlign="center">
-        <Heading level={1} weight="bold">
-          Leads
-        </Heading>
-        <RefreshButton />
-      </HStack>
-      <RefreshNote />
-    </VStack>
-  );
-
   const home = (
     <Layout
       height="fill"
       defaultHasDividers
       header={
-        <LayoutHeader>
-          {size === "wide" ? (
-            <HStack gap={3} vAlign="center">
-              <StackItem size="fill">{title}</StackItem>
-              <StackItem>{switcher}</StackItem>
-              {railed ? (
-                search
-              ) : (
-                <Button
-                  label={`Search ${FIND_KEY()}`}
-                  variant="secondary"
-                  size="sm"
-                  icon={<Icon icon={FindGlyph} />}
-                  onClick={() => setFinding(true)}
-                />
-              )}
-              {view}
+        <PageHead
+          title="Leads"
+          meta={
+            <>
+              <Meta>{meta}</Meta>
+              <RefreshNote />
+            </>
+          }
+          tabs={
+            size === "wide" ? (
+              switcher
+            ) : (
+              <VStack gap={3}>
+                {switcher}
+                {search}
+              </VStack>
+            )
+          }
+          actions={
+            <>
+              <RefreshButton />
+              {size === "wide" ? (railed ? search : <Button label={`Search ${FIND_KEY()}`} variant="secondary" size="sm" icon={<Icon icon={FindGlyph} />} onClick={() => setFinding(true)} />) : null}
+              {size !== "phone" ? view : null}
               {newLead}
-            </HStack>
-          ) : (
-            <VStack gap={3}>
-              <HStack gap={2} vAlign="center">
-                <StackItem size="fill">{title}</StackItem>
-                {newLead}
-              </HStack>
-              <HStack gap={3} vAlign="center">
-                <StackItem size="fill">{search}</StackItem>
-                {size === "mid" ? view : null}
-              </HStack>
-              {switcher}
-            </VStack>
-          )}
-        </LayoutHeader>
+            </>
+          }
+        />
       }
       content={
         <LayoutContent role="main" label="Leads" padding={4}>
@@ -715,24 +696,22 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         />
       ) : undefined,
   };
-  // Leads carries its own Open / Put aside switch under the title; the other groups keep the tab row.
+  // Leads carries its own Open / Put aside switch in its head; the other groups put their tab row in the page head (SectionTabs).
   const framed = (v: View) => {
     const page = pages[v] ?? home;
     const section = sectionOf(v);
     return section && section[2].length > 1 && section[0] !== "leads" ? (
-      <Layout
-        height="fill"
-        header={
-          <LayoutHeader>
-            <TabList value={v} onChange={(to) => isView(to) && show(to)} hasDivider layout="hug">
-              {section[2].map(([label, to]) => (
-                <Tab key={to} value={to} label={label} />
-              ))}
-            </TabList>
-          </LayoutHeader>
+      <SectionTabs.Provider
+        value={
+          <TabList value={v} onChange={(to) => isView(to) && show(to)} hasDivider layout="hug">
+            {section[2].map(([label, to]) => (
+              <Tab key={to} value={to} label={label} />
+            ))}
+          </TabList>
         }
-        content={page}
-      />
+      >
+        {page}
+      </SectionTabs.Provider>
     ) : (
       page
     );

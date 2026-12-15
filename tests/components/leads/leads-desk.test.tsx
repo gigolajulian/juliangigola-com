@@ -44,7 +44,7 @@ describe("LeadsDesk", () => {
       ),
     );
     render(<LeadsDesk />);
-    expect(await screen.findByRole("heading", { level: 1, name: /, Julian\./ })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Today" })).toBeTruthy();
     expect((await screen.findAllByText("Ana")).length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByText("Leads")[0]);
     expect(await screen.findByRole("heading", { level: 1, name: "Leads" })).toBeTruthy();
