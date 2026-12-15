@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.585
+
+The admin editor opens inside the desk, and desk pages for work are in place behind a flag that stays off.
+
 ## v3.0.584
 
 The desk palette finds projects and site pages.

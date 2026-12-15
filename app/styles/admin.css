@@ -79,6 +79,11 @@ html:has([data-workbench]) #main {
     --editor-top: calc(3.2rem + max(0.375rem, env(safe-area-inset-top, 0px)));
   }
 }
+/* Embedded in the Leads desk the site's header is not over it: the bar sticks
+   to the top of its own column at any width. */
+[data-editor-desk] {
+  --editor-top: 0px;
+}
 
 /* ── the field you asked for ──────────────────────────────────────
  * A jump from the sitemap or the section index scrolls the editor, and a
