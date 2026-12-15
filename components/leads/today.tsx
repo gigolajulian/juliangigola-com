@@ -120,7 +120,8 @@ function Stat({ v, sub }: { v: React.ReactNode; sub: React.ReactNode }) {
           {v}
         </Text>
       )}
-      <Text type="supporting" size="sm" maxLines={1}>
+      {/* two lines: on iPad five tiles share the row, and one line cut "visits, 7 d" to "visits, 7…" */}
+      <Text type="supporting" size="sm" maxLines={2}>
         {sub}
       </Text>
     </VStack>
