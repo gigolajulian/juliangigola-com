@@ -162,8 +162,11 @@ const PROJECT_KIND: Record<string, string> = {
   "Artist Presskit": "Artist Press Photos",
 };
 
-export const projectTitle = (name: string, discipline: string) =>
-  name.toLowerCase() === discipline.toLowerCase() ? name : `${name}, ${PROJECT_KIND[discipline] ?? discipline}`;
+export const projectTitle = (name: string, discipline: string) => {
+  const full = `${name}, ${PROJECT_KIND[discipline] ?? discipline}`;
+  // Over 44 characters the " | Julian Gigola" suffix pushes it past the ~60 a results page shows.
+  return name.toLowerCase() === discipline.toLowerCase() || full.length > 44 ? name : full;
+};
 
 const WHO = "Photographer and creative director in the San Francisco Bay Area.";
 /** The credits line, then who made it while there is room for it under ~160. */
@@ -387,6 +390,28 @@ export function breadcrumbGraph(trail: { name: string; href: string }[]) {
   };
 }
 
+/** A project page: the gallery it is, by Julian, beside its breadcrumb. */
+export function projectGraph(p: { slug: string; name: string; description: string; image: string; kind: string }) {
+  const url = `${SITE}/portfolio/${p.slug}`;
+  const g = breadcrumbGraph([
+    { name: "Portfolio", href: "/portfolio" },
+    { name: p.name, href: `/portfolio/${p.slug}` },
+  ]);
+  g["@graph"].unshift({
+    "@type": "ImageGallery",
+    "@id": `${url}#gallery`,
+    url,
+    name: p.name,
+    description: p.description,
+    genre: p.kind,
+    image: p.image.startsWith("http") ? p.image : `${SITE}${p.image}`,
+    creator: { "@id": `${SITE}/#julian` },
+    isPartOf: { "@id": `${SITE}/#website` },
+    breadcrumb: { "@id": `${url}#breadcrumb` },
+  } as never);
+  return g;
+}
+
 /** /portfolio as a CollectionPage of the work, beside its breadcrumb. */
 export function portfolioGraph() {
   const g = breadcrumbGraph([{ name: "Portfolio", href: "/portfolio" }]);
@@ -425,6 +450,7 @@ type ServiceLd = {
 
 export function serviceGraph(p: ServiceLd) {
   const url = `${SITE}${p.url}`;
+  const places = p.places.filter((name) => name !== "Anywhere else").map((name) => ({ "@type": "City", name }));
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -436,7 +462,7 @@ export function serviceGraph(p: ServiceLd) {
         description: p.description,
         url,
         provider: { "@id": `${SITE}/#business` },
-        areaServed: p.places.filter((name) => name !== "Anywhere else").map((name) => ({ "@type": "City", name })),
+        ...(places.length ? { areaServed: places } : {}),
         ...(p.price !== null
           ? {
               offers: {

@@ -9,7 +9,7 @@ import { pad } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Behind the scenes",
-  description: "Behind the scenes of my shoots across San Francisco and the Bay Area.",
+  description: "Behind the scenes of my shoots across San Francisco and the Bay Area: the crew, the lights, and the sets.",
   alternates: { canonical: "/bts" },
 };
 

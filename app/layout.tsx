@@ -107,7 +107,7 @@ export const metadata: Metadata = {
   title: {
     /* The region only: the cities are in JSON-LD `areaServed` (lib/og/seo.ts), and San Jose has its own
        pages now, which own that search. */
-    default: "Julian Gigola | Photographer & Creative Director, SF Bay Area",
+    default: "Julian Gigola | Photographer, Creative Director, SF Bay Area",
     // Project and section pages set only their own name; this frames it.
     template: "%s | Julian Gigola",
   },

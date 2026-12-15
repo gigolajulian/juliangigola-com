@@ -3,7 +3,7 @@ import { FEATURED } from "@/lib/work/work";
 
 export const size = CARD_SIZE;
 export const contentType = CARD_TYPE;
-export const alt = "Julian Gigola";
+export const alt = "Selected work by Julian Gigola: fashion, brand, portrait, and music photography";
 
 export default function Image() {
   const pool = FEATURED.map((p) => p.images[0]);

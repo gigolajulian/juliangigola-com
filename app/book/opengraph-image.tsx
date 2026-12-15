@@ -3,7 +3,7 @@ import { pageForSession } from "@/lib/booking/service-pages";
 
 export const size = CARD_SIZE;
 export const contentType = CARD_TYPE;
-export const alt = "Julian Gigola";
+export const alt = "Book a photo session with Julian Gigola, with sample frames from each session";
 
 /* The Portraits session: its first pick in the middle, the next two beside it. */
 export default async function Image() {

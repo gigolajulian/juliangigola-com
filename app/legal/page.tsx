@@ -5,7 +5,7 @@ import { TermsColumn } from "@/components/site/terms";
 import { PrivacyColumn } from "@/components/site/privacy";
 
 export const metadata: Metadata = {
-  title: "Legal",
+  title: "Terms and privacy",
   description:
     "The terms on which juliangigola.com and the photographs on it may be used, none of it as AI training data, and what the site knows about you.",
   alternates: { canonical: "/legal" },
