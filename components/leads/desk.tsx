@@ -687,7 +687,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     pages: pagesWork ? (
       <PagesDesk data={pagesWork} size={size} editing={pagesEditing} setEditing={setPagesEditing} animated={swipe} live={isStandalone()} onDirty={(d) => (pagesDirty.current = d)} />
     ) : undefined,
-    money: <MoneyDesk />,
+    money: <MoneyDesk size={size} />,
     calendar: <CalendarDesk leads={live.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
     new: <NewLeadDesk leads={live} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
     // Today waits for the first list; until then the screen is home.

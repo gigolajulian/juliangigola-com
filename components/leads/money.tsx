@@ -16,7 +16,7 @@ import { Heading, Text } from "@astryxdesign/core/Text";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Table, proportional } from "@astryxdesign/core/Table";
-import { centsLabel, dayLabel, deskCall } from "@/lib/leads/lead-desk";
+import { centsLabel, dayLabel, deskCall, type Size } from "@/lib/leads/lead-desk";
 import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
 import { usd } from "@/lib/leads/invoice";
 import type { Ledger, LedgerRow, OwedRow } from "@/lib/leads/lead-crm";
@@ -60,7 +60,10 @@ function Tiles({
   top,
   payouts,
   fees,
+  roomy,
 }: {
+  /** Off the phone the hints wrap in narrow tiles: each keeps two lines. On a phone a tile is full width and one line. */
+  roomy?: boolean;
   l: Ledger | null;
   top: { available: number; pending: number } | null;
   payouts?: Payout[];
@@ -77,7 +80,7 @@ function Tiles({
   return (
     <Grid columns={{ minWidth: 200 }} gap={3}>
       <StatTile
-        twoLines
+        twoLines={roomy}
         k="Owed to me"
         v={l ? whole(l.outstanding) : "..."}
         hint={
@@ -89,7 +92,7 @@ function Tiles({
         }
       />
       <StatTile
-        twoLines
+        twoLines={roomy}
         k="Paid this month"
         v={l ? whole(l.paidMonth) : "..."}
         hint={
@@ -99,7 +102,7 @@ function Tiles({
         }
       />
       <StatTile
-        twoLines
+        twoLines={roomy}
         k="Next payout"
         v={next ? centsLabel(next.amount) : onWay ? centsLabel(onWay) : payouts ? "None" : "..."}
         hint={
@@ -107,9 +110,9 @@ function Tiles({
         }
       />
       {/* Always in the grid: arriving late it pushed everything under it down on a phone (QA #2292). */}
-      <StatTile twoLines k="Stripe balance" v={top ? centsLabel(top.available) : "..."} hint={top ? "Ready to pay out" : "Asking Stripe"} />
+      <StatTile twoLines={roomy} k="Stripe balance" v={top ? centsLabel(top.available) : "..."} hint={top ? "Ready to pay out" : "Asking Stripe"} />
       <StatTile
-        twoLines
+        twoLines={roomy}
         k="Stripe fees"
         v={fees ? centsLabel(fees.month) : "..."}
         hint={fees ? `This month${fees.card ? `, ${((fees.month / fees.card) * 100).toFixed(1)}% of card payments` : ""}` : "Asking Stripe"}
@@ -318,7 +321,8 @@ function Payments({ l }: { l: Ledger }) {
   );
 }
 
-export function MoneyDesk() {
+/** `size`: the desk's own, so the loading blocks match what lands at that width (QA #2292). */
+export function MoneyDesk({ size = "wide" }: { size?: Size }) {
   const [l, setL] = React.useState<Ledger | null>(null);
   const [lErr, setLErr] = React.useState(false);
   const [extra, setExtra] = React.useState<Pick<MoneyAnswer, "payouts" | "fees">>({});
@@ -375,7 +379,7 @@ export function MoneyDesk() {
         <LayoutContent role="main" label="Money" padding={4}>
           <VStack gap={6}>
             {top?.test ? <Banner status="info" title="Stripe test mode" description="These are test payments." /> : null}
-            <Tiles l={l} top={top} payouts={extra.payouts} fees={extra.fees} />
+            <Tiles l={l} top={top} payouts={extra.payouts} fees={extra.fees} roomy={size !== "phone"} />
             {l ? <Overview l={l} payouts={extra.payouts} /> : null}
             {lErr ? (
               <FailedRetry
@@ -389,9 +393,8 @@ export function MoneyDesk() {
             ) : l ? (
               <Payments l={l} />
             ) : (
-              // Stands in for the overview and the payments list together: about 430 px at 1440, 530 on a phone (QA #2292).
-              <div className="jg-money-wait">
-                <style>{".jg-money-wait{min-height:448px}@media (max-width:600px){.jg-money-wait{min-height:530px}}"}</style>
+              // Stands in for the overview and the payments list together, measured at 1440 and 390 (QA #2292).
+              <div style={{ minHeight: size === "phone" ? 528 : 448 }}>
                 <LoadingRows kind="agenda" rows={7} />
               </div>
             )}
