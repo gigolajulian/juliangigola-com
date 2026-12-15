@@ -5,8 +5,9 @@
  * (components/admin/editor.tsx), whole. Behind lib/flags/deskpages.ts.
  *
  * The editor owns its own tab, open project and draft, and takes no prop to select anything, so a row cannot
- * point it at a project yet (see "Needs UI" in the PR). On a phone a row opens the editor, which stays mounted
- * under the list so an unpublished draft survives going back. Publishing is the editor's own, to the same API.
+ * point it at a project yet (see "Needs UI" in the PR). On a phone a row pushes the editor over the list with the
+ * desk's EdgeBack (slide, edge drag, browser Back); the editor stays mounted, hidden, once opened, so an unpublished
+ * draft survives going back. Publishing is the editor's own, to the same API.
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
@@ -19,6 +20,7 @@ import { Heading, Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { glyph } from "@/components/desk/chrome";
 import { Eyebrow } from "@/components/leads/desk-nav";
+import { EdgeBack } from "@/components/leads/swipe-back";
 import type { PagesWorkList } from "@/lib/admin/pages-work";
 import type { Size } from "@/lib/leads/lead-desk";
 
@@ -59,16 +61,33 @@ const thumb: React.CSSProperties = {
 
 const BackGlyph = glyph(<path d="M15 5l-7 7 7 7" />);
 
-export function PagesDesk({ data, size }: { data: PagesWorkData; size: Size }) {
+export function PagesDesk({
+  data,
+  size,
+  editing,
+  setEditing,
+  animated,
+  live,
+}: {
+  data: PagesWorkData;
+  size: Size;
+  /** Phone only: the editor is pushed over the list. Held by the desk, which makes it a history step. */
+  editing: boolean;
+  setEditing: (on: boolean) => void;
+  /** The desk's push motion is on (not `?swipeback=0`). */
+  animated: boolean;
+  /** The installed app: the editor can be dragged off from the left edge. */
+  live: boolean;
+}) {
   const [mode, setMode] = React.useState<"projects" | "pages">("projects");
   const [q, setQ] = React.useState("");
-  // Phone only: the editor is up over the list.
-  const [editing, setEditing] = React.useState(false);
+  const edgePop = React.useRef<(() => void) | null>(null);
   const phone = size === "phone";
   const words = q.trim().toLowerCase();
   const projects = data.projects.filter((p) => !words || `${p.name} ${p.slug}`.toLowerCase().includes(words));
   const pages = data.pages.filter((p) => !words || p.label.toLowerCase().includes(words));
   const open = phone ? () => setEditing(true) : undefined;
+  const back = () => (animated && edgePop.current ? edgePop.current() : setEditing(false));
 
   const rows =
     mode === "projects" ? (
@@ -154,7 +173,7 @@ export function PagesDesk({ data, size }: { data: PagesWorkData; size: Size }) {
   const editor = (
     <div
       className="flex h-full min-h-0 flex-col overflow-y-auto px-4 pb-4 xl:overflow-hidden"
-      style={{ ["--editor-top" as string]: "0px", display: phone && !editing ? "none" : undefined }}
+      style={{ ["--editor-top" as string]: "0px" }}
     >
       {data.editor}
     </div>
@@ -169,27 +188,53 @@ export function PagesDesk({ data, size }: { data: PagesWorkData; size: Size }) {
     </VStack>
   );
 
-  if (phone)
-    return (
+  if (phone) {
+    const listPage = (
+      <Layout
+        height="fill"
+        header={<LayoutHeader>{title}</LayoutHeader>}
+        content={
+          <LayoutContent role="main" label="Pages and work" padding={0}>
+            {listColumn}
+          </LayoutContent>
+        }
+      />
+    );
+    const editorPage = (
       <Layout
         height="fill"
         header={
           <LayoutHeader>
-            {editing ? (
-              <Button label="Pages and work" variant="ghost" size="lg" icon={<Icon icon={BackGlyph} />} onClick={() => setEditing(false)} />
-            ) : (
-              title
-            )}
+            <Button label="Pages and work" variant="ghost" size="lg" icon={<Icon icon={BackGlyph} />} onClick={back} />
           </LayoutHeader>
         }
         content={
-          <LayoutContent role="main" label="Pages and work" padding={0}>
-            {editing ? null : listColumn}
+          <LayoutContent role="main" label="Editor" padding={0}>
             {editor}
           </LayoutContent>
         }
       />
     );
+    if (animated)
+      return (
+        <EdgeBack
+          under={listPage}
+          top={editorPage}
+          pushed={editing}
+          depth={editing ? 1 : 0}
+          pop={() => setEditing(false)}
+          popRef={edgePop}
+          live={live}
+        />
+      );
+    // No motion: both stay mounted and one is hidden, so the editor keeps its draft here too.
+    return (
+      <>
+        <div style={{ height: "100%", display: editing ? "none" : undefined }}>{listPage}</div>
+        <div style={{ height: "100%", display: editing ? undefined : "none" }}>{editorPage}</div>
+      </>
+    );
+  }
   return (
     <Layout
       height="fill"

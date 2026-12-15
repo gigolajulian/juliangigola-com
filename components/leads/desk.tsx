@@ -180,6 +180,8 @@ export function LeadsDesk({ pagesWork }: { pagesWork?: PagesWorkData } = {}) {
   const [board, setBoard] = useStoredFlag(BOARD_STORE);
   // The gallery a lead's Galleries section opened the Proofs desk on; the side nav opens it on the list.
   const [proofPick, setProofPick] = React.useState<string | null>(null);
+  // Pages and work on a phone: the editor is pushed over the list.
+  const [pagesEditing, setPagesEditing] = React.useState(false);
   const [mailPick, setMailPick] = React.useState<string | null>(null);
   const [templates, setTemplates] = React.useState<Template[]>([]);
   const [templatesError, setTemplatesError] = React.useState<string | null>(null);
@@ -200,12 +202,14 @@ export function LeadsDesk({ pagesWork }: { pagesWork?: PagesWorkData } = {}) {
   const closeLead = React.useCallback(() => setOpen(null), []);
   const stepBack = React.useCallback(() => {
     if (open) setOpen(null);
+    else if (pagesEditing) setPagesEditing(false);
     else {
       setScreen("more");
       setProofPick(null);
     }
-  }, [open]);
-  useLeadHistory(swipe, open ?? (sub ? screen : null), stepBack);
+  }, [open, pagesEditing]);
+  // the editor on Pages and work is a step of its own, so Back returns to the list, then to More
+  useLeadHistory(swipe, open ?? (sub ? (screen === "pages" && pagesEditing ? "pages:edit" : screen) : null), stepBack);
   // the animated back a lead's own back button runs, set by EdgeBack
   const edgePop = React.useRef<(() => void) | null>(null);
   const size: Size = isPhone ? "phone" : isMid ? "mid" : "wide";
@@ -358,6 +362,7 @@ export function LeadsDesk({ pagesWork }: { pagesWork?: PagesWorkData } = {}) {
 
   const show = (v: View) => {
     setScreen(v);
+    setPagesEditing(false);
     setOpen(null);
     setProofPick(null);
     setMailPick(null);
@@ -635,7 +640,9 @@ export function LeadsDesk({ pagesWork }: { pagesWork?: PagesWorkData } = {}) {
     device: <DeviceDesk reload={load} signOut={signOut} />,
     more: <More go={show} find={() => setFinding(true)} />,
     proofs: <ProofsDesk embedded key={proofPick ?? ""} initial={proofPick ?? undefined} />,
-    pages: pagesWork ? <PagesDesk data={pagesWork} size={size} /> : undefined,
+    pages: pagesWork ? (
+      <PagesDesk data={pagesWork} size={size} editing={pagesEditing} setEditing={setPagesEditing} animated={swipe} live={isStandalone()} />
+    ) : undefined,
     money: <MoneyDesk />,
     calendar: <CalendarDesk leads={live.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
     new: <NewLeadDesk leads={live} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
