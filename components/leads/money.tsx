@@ -106,7 +106,8 @@ function Tiles({
           next ? `${arrival(next.arrives)}, to your bank` : onWay ? "On the way, no date yet" : payouts ? "Nothing on the way" : "Asking Stripe"
         }
       />
-      {top ? <StatTile k="Stripe balance" v={centsLabel(top.available)} hint="Ready to pay out" /> : null}
+      {/* Always in the grid: arriving late it pushed everything under it down on a phone (QA #2292). */}
+      <StatTile twoLines k="Stripe balance" v={top ? centsLabel(top.available) : "..."} hint={top ? "Ready to pay out" : "Asking Stripe"} />
       <StatTile
         twoLines
         k="Stripe fees"
@@ -388,8 +389,11 @@ export function MoneyDesk() {
             ) : l ? (
               <Payments l={l} />
             ) : (
-              // Stands in for the overview and the payments list together (about 430 px at 1440, QA #2292).
-              <LoadingRows kind="agenda" rows={7} />
+              // Stands in for the overview and the payments list together: about 430 px at 1440, 530 on a phone (QA #2292).
+              <div className="jg-money-wait">
+                <style>{".jg-money-wait{min-height:448px}@media (max-width:600px){.jg-money-wait{min-height:530px}}"}</style>
+                <LoadingRows kind="agenda" rows={7} />
+              </div>
             )}
             {err && !top ? <FailedRetry
                 what="Stripe"
