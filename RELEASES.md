@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.606
+
+Fix 404 share images on project, booking and headshot pages (#2297)
+
 ## v3.0.605
 
 Phone portfolio grid sizes (#2290)
