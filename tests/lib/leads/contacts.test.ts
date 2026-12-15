@@ -9,7 +9,7 @@ import { contactOf, listContacts, setContact, upsertContact } from "@/lib/leads/
 import { backfillContacts, CONTACTS_LEADS } from "@/lib/leads/reply/contacts-sync";
 import { BACKFILL_RESERVE, ingestMail, noteContact, ROLE_COST, type FullMsg } from "@/lib/leads/reply/ingest";
 import { addMail, forgetPerson, NEURON_CAP, personRows, spend } from "@/lib/leads/reply/store";
-import { buryLead, writeLead } from "@/lib/leads/lead-store";
+import { buryLead, linkPeople, writeLead } from "@/lib/leads/lead-store";
 import { applyLeadEvent } from "@/lib/leads/leads";
 import { sealer } from "@/lib/seal";
 import { FakeKV, LEADS_KEY, TEST_ACCESS } from "../../backend/fakes";
@@ -307,6 +307,23 @@ describe("delete and export", () => {
     expect(await kv.get(`gone:${ownId}`)).toBeNull();
     expect(row(pat)).toBeUndefined();
     expect(row(ownId)).toBeDefined();
+  });
+
+  it("someone on another live lead stays when this one is buried", async () => {
+    const seal = await s();
+    const stylist = { name: "Sam", email: "sam@gmail.com" };
+    const a = await seal.id("a@example.com");
+    const b = await seal.id("b@example.com");
+    for (const [id, email] of [[a, "a@example.com"], [b, "b@example.com"]]) {
+      await writeLead(kv as never, seal, id, { ...applyLeadEvent(null, email, { event: { at: "2026-12-01T10:00:00Z", kind: "inquiry" } }), people: [stylist] });
+      await linkPeople(kv as never, seal, id, [stylist]);
+    }
+    const sam = await seal.id(stylist.email);
+    await upsertContact(db, seal, sam, { at: 1, inbound: true, body: {} });
+    await buryLead(kv as never, seal, a, db);
+    expect(await kv.get(`gone:${a}`)).not.toBeNull();
+    expect(await kv.get(`gone:${sam}`)).toBeNull();
+    expect(row(sam)).toBeDefined();
   });
 
   it("forgetPerson removes the contact, and a deleted lead's covers its people; the export holds it", async () => {

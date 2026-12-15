@@ -45,10 +45,11 @@ const open = async (s: Seal, r: Row): Promise<Contact> => ({
 const rowOf = (db: MailDb, person: string) => db.prepare(`SELECT ${COLS} FROM contacts WHERE person = ?`).bind(person).first<Row>();
 
 /** Every write is a compare-and-swap on `sealed` (a fresh IV each seal, so it changes on every write): a sync and his
-    edit landing together never overwrite each other. The one that lost reads the row again and redoes its change. */
+    edit landing together never overwrite each other. The one that lost reads the row again and redoes its change.
+    Whether a write landed is D1's own count of changed rows, never a re-read: a write between ours and the read would
+    look like a loss and add the mail count twice. */
 const TRIES = 4;
-const isMine = async (db: MailDb, person: string, sealed: string) =>
-  (await db.prepare("SELECT sealed FROM contacts WHERE person = ?").bind(person).first<{ sealed: string }>())?.sealed === sealed;
+const landed = (r: unknown) => ((r as { meta?: { changes?: number } } | null)?.meta?.changes ?? 0) > 0;
 
 /** One contact, opened, or null. */
 export async function contactOf(db: MailDb, s: Seal, person: string): Promise<Contact | null> {
@@ -85,11 +86,11 @@ export async function upsertContact(db: MailDb, s: Seal, person: string, seen: S
       const body: ContactBody = { ...EMPTY, name: b.name ?? "", email: b.email ?? "", city: b.city ?? "", what: b.what ?? "", links: [...new Set(b.links ?? [])].slice(0, MAX_LINKS) };
       const mine = await s.seal(body);
       // Two first sightings at once: the second insert is ignored and merges as an update on the next try.
-      await db
+      const r = await db
         .prepare(`INSERT OR IGNORE INTO contacts (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`)
         .bind(person, seen.role ?? "unknown", seen.roleBy ?? "ai", Math.min(first, seen.at), seen.at, seen.mailCount ?? 0, seen.inbound ? 1 : 0, seen.lead ?? null, mine)
         .run();
-      if (await isMine(db, person, mine)) return;
+      if (landed(r)) return;
       continue;
     }
     const old = { ...EMPTY, ...(await s.open<Partial<ContactBody>>(row.sealed)) };
@@ -104,14 +105,14 @@ export async function upsertContact(db: MailDb, s: Seal, person: string, seen: S
     const role = row.role_by === "ai" && seen.role && seen.role !== "unknown" ? seen.role : row.role;
     const mine = await s.seal(body);
     // Times and counts against the row as it is now (`noteSent` moves them without touching `sealed`).
-    await db
+    const r = await db
       .prepare(
         `UPDATE contacts SET role = ?, first = MIN(first, ?), last = MAX(last, ?), mail = mail + ?,
          last_in = CASE WHEN ? >= last THEN ? ELSE last_in END, lead = COALESCE(lead, ?), sealed = ? WHERE person = ? AND sealed = ?`,
       )
       .bind(role, Math.min(first, seen.at), seen.at, seen.mailCount ?? 0, seen.at, seen.inbound ? 1 : 0, seen.lead ?? null, mine, person, row.sealed)
       .run();
-    if (await isMine(db, person, mine)) return;
+    if (landed(r)) return;
   }
   throw new Error("contact busy: changed under every try");
 }
@@ -157,11 +158,11 @@ export async function setContact(db: MailDb, s: Seal, person: string, patch: Con
       ...(tags !== undefined ? { tags: [...new Set((tags as string[]).map((t) => t.trim()).filter(Boolean))] } : {}),
     };
     const mine = await s.seal(body);
-    await db
+    const r = await db
       .prepare("UPDATE contacts SET role = ?, role_by = ?, hidden = ?, sealed = ? WHERE person = ? AND sealed = ?")
       .bind(role ?? row.role, role !== undefined ? "you" : row.role_by, hidden === undefined ? row.hidden : hidden ? 1 : 0, mine, person, row.sealed)
       .run();
-    if (await isMine(db, person, mine)) return (await contactOf(db, s, person))!;
+    if (landed(r)) return (await contactOf(db, s, person))!;
   }
   throw new Error("contact busy: changed under every try");
 }
