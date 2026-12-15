@@ -11,7 +11,7 @@ import { Waitlist, waitsFor } from "@/components/booking/waitlist";
 import { duration, MINI_POLICY } from "@/lib/booking/rules";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
 import { clockLabel } from "@/lib/booking/clock";
-import { type Shell } from "@/components/enquiry/flow";
+import { emailBlur, type Shell } from "@/components/enquiry/flow";
 import { Icon } from "@/components/site/icon";
 import {
   AHEAD,
@@ -323,6 +323,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               name={k}
               type={type}
               autoComplete={ac}
+              onBlur={type === "email" ? (e) => emailBlur(e.currentTarget.value, setBad)() : undefined}
               aria-invalid={!!bad[k] || undefined}
               aria-describedby={bad[k] ? `${id}-err` : undefined}
               aria-required={req || undefined}

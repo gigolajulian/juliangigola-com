@@ -279,7 +279,8 @@ export function ProjectView({
               className={wide(f) ? "pj-r w" : "pj-r"}
               style={wide(f) ? ({ "--ar": `${f.width} / ${f.height}` } as React.CSSProperties) : undefined}
             >
-              {pic(f, wide(f) ? "(max-width: 700px) 100vw, 66vw" : "(max-width: 700px) 100vw, 33vw")}
+              {/* a horizontal spans the whole row past 700 (v3.css .pj-r.w): 66vw asked an iPad for 0.74 of it (QA, #2243) */}
+              {pic(f, wide(f) ? "100vw" : "(max-width: 700px) 100vw, 33vw")}
             </figure>
           ))}
           {hole ? (
