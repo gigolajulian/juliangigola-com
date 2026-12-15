@@ -37,10 +37,10 @@ const phraseFor = (path: string) => {
 /* Slug and name only, kept here so every page does not ship the booking catalog and content/site.json
    (BOOK_ROWS / QUOTE_OPTS in lib/home/data.ts, which tests/components/site/site-v4pages.test.tsx matches these against). */
 const BOOK_ROWS = [
-  { slug: "portraits", name: "Portraits" },
-  { slug: "headshots", name: "Headshots" },
-  { slug: "graduation", name: "Graduation" },
-  { slug: "studio-digitals", name: "Studio digitals" },
+  { slug: "portraits", name: "Portraits", href: "/portraits" },
+  { slug: "headshots", name: "Headshots", href: "/headshots" },
+  { slug: "graduation", name: "Graduation", href: "/graduation-photos" },
+  { slug: "studio-digitals", name: "Studio digitals", href: "/model-digitals" },
 ];
 const QUOTE_OPTS = [
   { key: "commercial", name: "Commercial" },
@@ -145,7 +145,7 @@ export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
           <p className="mute">Book online</p>
           {BOOK_ROWS.map((b) => (
             <p key={b.slug}>
-              <Link href={`/book/${b.slug}`}>{b.name}</Link>
+              <Link href={b.href}>{b.name}</Link>
             </p>
           ))}
           <p>

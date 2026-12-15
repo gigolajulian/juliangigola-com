@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { shareOg } from "@/lib/og/share";
+import { LdJson } from "@/components/site/ld-json";
+import { portfolioGraph } from "@/lib/og/seo";
 import { WorkIndex } from "@/components/portfolio/work";
 import type { WorkPayload } from "@/components/portfolio/work-tiles";
 import type { FrameItem } from "@/components/portfolio/frame-view";
@@ -65,5 +67,10 @@ const FRAMES = Object.fromEntries(
 
 /* The old strip of disciplines is retired. */
 export default function WorkPage() {
-  return <WorkIndex work={WORK} chip={CHIP} frames={FRAMES} />;
+  return (
+    <>
+      <LdJson data={portfolioGraph()} />
+      <WorkIndex work={WORK} chip={CHIP} frames={FRAMES} />
+    </>
+  );
 }
