@@ -10,6 +10,7 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import "@astryxdesign/core/astryx.css";
+import { createSwipe } from "@astryxdesign/core/Swipe";
 import "@astryxdesign/theme-neutral/theme.css";
 import * as React from "react";
 import { defineTheme, Theme } from "@astryxdesign/core/theme";
@@ -49,7 +50,7 @@ import { CalendarDesk } from "@/components/leads/calendar";
 import { MoneyDesk } from "@/components/leads/money";
 import { ASIDE, AsideDesk, LicencesDesk } from "@/components/leads/lists";
 import { About, joinParts, Age, Next } from "@/components/leads/row";
-import { iosPhone, LeadRow } from "@/components/leads/lead-row";
+import { iosPhone, LeadRow, SwipeCtx } from "@/components/leads/lead-row";
 import { LeadSheets, type SheetReq } from "@/components/leads/sheets";
 import { PeekCtx, type PeekAct } from "@/components/leads/peek";
 import { InvoicesDesk } from "@/components/leads/invoices";
@@ -104,6 +105,8 @@ const GROUPS: [Group, string][] = [
   ["waiting", "Waiting on them"],
 ];
 /** A day from the moment of the swipe or press. */
+/** How long Done quiets a lead: my move is done, so it waits on them for a month unless they write first. */
+const DONE_DAYS = 30;
 const dayOn = () => new Date(Date.now() + DAY_MS).toISOString();
 const BOARD_STORE = "jg-leads-board";
 const stamp = (t: number) =>
@@ -208,6 +211,12 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const [ask, setAsk] = React.useState<LeadAsk | null>(null);
   // The phone's bottom sheets (lib/flags/leadsios.ts): Move stage, Reply, Call, New lead.
   const [sheet, setSheet] = React.useState<SheetReq>(null);
+  const [undo, setUndo] = React.useState<{ id: string; name: string; prev: string } | null>(null);
+  React.useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 6000);
+    return () => clearTimeout(t);
+  }, [undo]);
   const isPhone = useMediaQuery("(max-width: 760px)");
   // Wide from 1180, an iPad on its side: the rail below is what leaves room for the open lead.
   const isMid = useMediaQuery("(max-width: 1179px)");
@@ -410,6 +419,19 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         load();
       });
   const tomorrow = (l: LeadSummary) => act(l, { snoozeUntil: dayOn() });
+  // Done is my move done: snooze for 30 days, and a new message from them wakes it (applyLeadEvent clears snoozeUntil).
+  const done = (l: LeadSummary) => {
+    act(l, { snoozeUntil: new Date(Date.now() + DONE_DAYS * DAY_MS).toISOString() });
+    setUndo({ id: l.id!, name: l.name || l.email, prev: l.snoozeUntil ?? "" });
+  };
+  const rowSwipe = (l: LeadSummary) =>
+    createSwipe({
+      leading: [{ id: "reply", label: "Reply", variant: "accent", onActivate: () => setSheet({ kind: "reply", lead: l }) }],
+      trailing: [
+        { id: "snooze", label: "Snooze", variant: "neutral", hasRemoval: true, onActivate: () => tomorrow(l) },
+        { id: "done", label: "Done", variant: "accent", hasRemoval: true, onActivate: () => done(l) },
+      ],
+    });
   // The board is for a laptop: a phone keeps the list.
   const boarding = board && size !== "phone";
   // desk motion: counts read "–" until the list lands, not 0
@@ -554,7 +576,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                           ],
                         };
                         return iosPhone(size) ? (
-                          <LeadRow key={l.id} l={l} open={(x) => setOpen(x.id ?? null)} waiting={g === "waiting"} swipeActions={swipeActions} />
+                          <LeadRow key={l.id} l={l} open={(x) => setOpen(x.id ?? null)} waiting={g === "waiting"} />
                         ) : (
                         <ListItem
                           key={l.id}
@@ -832,8 +854,43 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               openLead={openLead}
             />
           ) : null}
+          {iosPhone(size) && undo ? (
+            <div
+              role="status"
+              style={{
+                position: "fixed",
+                left: "50%",
+                transform: "translateX(-50%)",
+                bottom: "calc(80px + env(safe-area-inset-bottom))",
+                zIndex: 30,
+                width: "min(420px, calc(100vw - 32px))",
+                padding: "10px 10px 10px 16px",
+                borderRadius: 16,
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                background: "var(--color-background-popover)",
+                boxShadow: "0 12px 30px -10px rgb(0 0 0 / 0.6), inset 0 0 0 1px var(--color-border)",
+              }}
+            >
+              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <Text type="body">{undo.name} is done</Text>
+              </span>
+              <Button
+                label="Undo"
+                variant="primary"
+                onClick={() => {
+                  const now = leads?.find((r) => r.id === undo.id);
+                  if (now) act(now, { snoozeUntil: undo.prev });
+                  setUndo(null);
+                }}
+              />
+            </div>
+          ) : null}
           {size === "phone" ? (
-            <PeekCtx.Provider value={iosPhone(size) ? peekAct : null}>{phoneShell}</PeekCtx.Provider>
+            <PeekCtx.Provider value={iosPhone(size) ? peekAct : null}>
+              <SwipeCtx.Provider value={iosPhone(size) ? rowSwipe : null}>{phoneShell}</SwipeCtx.Provider>
+            </PeekCtx.Provider>
           ) : (
             <Layout
               height="fill"

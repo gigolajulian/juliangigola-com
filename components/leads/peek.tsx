@@ -341,6 +341,7 @@ export function usePeek(l: LeadSummary, act: (a: PeekAct, l: LeadSummary) => voi
   const [open, setOpen] = React.useState<{ src: DOMRect; held: boolean } | null>(null);
   const [hold, setHold] = React.useState(false);
   const holdT = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const from = React.useRef<[number, number]>([0, 0]);
   const stopHold = () => {
     if (holdT.current) clearTimeout(holdT.current);
     holdT.current = null;
@@ -385,12 +386,13 @@ export function usePeek(l: LeadSummary, act: (a: PeekAct, l: LeadSummary) => voi
     ref: rowRef,
     onPointerDown: (e: React.PointerEvent<HTMLLIElement>) => {
       if (e.pointerType === "mouse") return;
+      from.current = [e.clientX, e.clientY];
       holdT.current = setTimeout(() => setHold(true), 130);
       press.triggerProps.onPointerDown(e as React.PointerEvent<HTMLElement>);
     },
     onPointerMove: (e: React.PointerEvent<HTMLLIElement>) => {
       // a drag is a swipe or a scroll, not a hold
-      if (holdT.current || hold) if (Math.abs(e.movementX) + Math.abs(e.movementY) > 8) stopHold();
+      if ((holdT.current || hold) && Math.abs(e.clientX - from.current[0]) + Math.abs(e.clientY - from.current[1]) > 8) stopHold();
     },
     onPointerUp: stopHold,
     onPointerCancel: stopHold,
