@@ -9,7 +9,7 @@ import { contactOf, listContacts, setContact, upsertContact } from "@/lib/leads/
 import { backfillContacts, CONTACTS_LEADS } from "@/lib/leads/reply/contacts-sync";
 import { BACKFILL_RESERVE, ingestMail, noteContact, ROLE_COST, type FullMsg } from "@/lib/leads/reply/ingest";
 import { addMail, forgetPerson, NEURON_CAP, personRows, spend } from "@/lib/leads/reply/store";
-import { buryLead, writeLead } from "@/lib/leads/lead-store";
+import { buryLead, linkPeople, writeLead } from "@/lib/leads/lead-store";
 import { applyLeadEvent } from "@/lib/leads/leads";
 import { sealer } from "@/lib/seal";
 import { FakeKV, LEADS_KEY, TEST_ACCESS } from "../../backend/fakes";
@@ -233,7 +233,118 @@ describe("noteContact", () => {
   });
 });
 
+describe("a sync and his edit landing together", () => {
+  /** `db`, with `meanwhile` run once just before the first write whose SQL starts with `prefix`: a write racing it. */
+  const racing = (prefix: string, meanwhile: () => Promise<unknown>) => {
+    let fired = false;
+    return {
+      prepare: (sql: string) => {
+        const st = db.prepare(sql);
+        return {
+          bind: (...v: unknown[]) => {
+            const b = st.bind(...v);
+            return {
+              ...b,
+              run: async () => {
+                if (!fired && sql.trimStart().startsWith(prefix)) {
+                  fired = true;
+                  await meanwhile();
+                }
+                return b.run();
+              },
+            };
+          },
+        };
+      },
+    } as typeof db;
+  };
+
+  it("keeps his role, notes and tags when a sync read the row before he saved them", async () => {
+    const seal = await s();
+    await upsertContact(db, seal, "p1", { at: 10, inbound: true, role: "model", body: { name: "Mia", links: ["@mia"] } });
+    const edit = () => setContact(db, seal, "p1", { role: "stylist", notes: "fast on set", tags: ["tulle"] });
+    await upsertContact(racing("UPDATE contacts SET role = ?, first", edit), seal, "p1", { at: 20, inbound: true, role: "mua", mailCount: 1, body: { links: ["mia.studio"] } });
+    const c = (await contactOf(db, seal, "p1"))!;
+    expect(c).toMatchObject({ role: "stylist", roleBy: "you", notes: "fast on set", tags: ["tulle"], last: 20, mail: 1 });
+    expect(c.links).toEqual(["@mia", "mia.studio"]);
+  });
+
+  it("keeps his reply's time when a sync read the row before it", async () => {
+    const seal = await s();
+    await upsertContact(db, seal, "p2", { at: 10, inbound: true, body: {} });
+    const { noteSent } = await import("@/lib/leads/reply/contacts-store");
+    await upsertContact(racing("UPDATE contacts SET role = ?, first", () => noteSent(db, "p2", 50)), seal, "p2", { at: 20, inbound: true, body: {} });
+    expect(row("p2")).toMatchObject({ last: 50, last_in: 0 });
+  });
+
+  it("a sync never undoes a role he set while it ran", async () => {
+    const seal = await s();
+    await upsertContact(db, seal, "p3", { at: 10, inbound: true, body: {} });
+    await upsertContact(racing("UPDATE contacts SET role = ?, first", () => setContact(db, seal, "p3", { role: "press" })), seal, "p3", { at: 20, inbound: true, role: "model", body: {} });
+    expect(row("p3")).toMatchObject({ role: "press", role_by: "you" });
+  });
+});
+
 describe("delete and export", () => {
+  it("tombstones every address on a buried lead, but not someone with a lead of their own", async () => {
+    const seal = await s();
+    const id = await seal.id("lea@example.com");
+    const ownId = await seal.id("own@example.com");
+    await writeLead(kv as never, seal, ownId, applyLeadEvent(null, "own@example.com", { event: { at: "2026-12-01T10:00:00Z", kind: "inquiry" } }));
+    await writeLead(kv as never, seal, id, {
+      ...applyLeadEvent(null, "lea@example.com", { event: { at: "2026-12-01T10:00:00Z", kind: "inquiry" } }),
+      people: [
+        { name: "Pat", email: "pat@agency.com" },
+        { name: "Own", email: "own@example.com" },
+      ],
+    });
+    const pat = await seal.id("pat@agency.com");
+    await upsertContact(db, seal, pat, { at: 1, inbound: true, body: {} });
+    await upsertContact(db, seal, ownId, { at: 1, inbound: true, body: {} });
+    await buryLead(kv as never, seal, id, db);
+    expect(await kv.get(`gone:${id}`)).not.toBeNull();
+    expect(await kv.get(`gone:${pat}`)).not.toBeNull();
+    expect(await kv.get(`gone:${ownId}`)).toBeNull();
+    expect(row(pat)).toBeUndefined();
+    expect(row(ownId)).toBeDefined();
+  });
+
+  it("someone on another live lead stays when this one is buried", async () => {
+    const seal = await s();
+    const stylist = { name: "Sam", email: "sam@gmail.com" };
+    const a = await seal.id("a@example.com");
+    const b = await seal.id("b@example.com");
+    for (const [id, email] of [[a, "a@example.com"], [b, "b@example.com"]]) {
+      await writeLead(kv as never, seal, id, { ...applyLeadEvent(null, email, { event: { at: "2026-12-01T10:00:00Z", kind: "inquiry" } }), people: [stylist] });
+      await linkPeople(kv as never, seal, id, [stylist]);
+    }
+    const sam = await seal.id(stylist.email);
+    await upsertContact(db, seal, sam, { at: 1, inbound: true, body: {} });
+    await buryLead(kv as never, seal, a, db);
+    expect(await kv.get(`gone:${a}`)).not.toBeNull();
+    expect(await kv.get(`gone:${sam}`)).toBeNull();
+    expect(row(sam)).toBeDefined();
+  });
+
+  it("someone whose link points at the buried lead moves to their other live lead", async () => {
+    const seal = await s();
+    const stylist = { name: "Sam", email: "sam@gmail.com" };
+    const a = await seal.id("a@example.com");
+    const b = await seal.id("b@example.com");
+    // B first, then A: the alias ends on A, the lead being buried.
+    for (const [id, email] of [[b, "b@example.com"], [a, "a@example.com"]]) {
+      await writeLead(kv as never, seal, id, { ...applyLeadEvent(null, email, { event: { at: "2026-12-01T10:00:00Z", kind: "inquiry" } }), people: [stylist] });
+      await linkPeople(kv as never, seal, id, [stylist]);
+    }
+    const sam = await seal.id(stylist.email);
+    expect(await kv.get(`person:${sam}`)).toBe(a);
+    await upsertContact(db, seal, sam, { at: 1, inbound: true, body: {} });
+    await buryLead(kv as never, seal, a, db);
+    expect(await kv.get(`gone:${sam}`)).toBeNull();
+    expect(await kv.get(`person:${sam}`)).toBe(b);
+    expect(row(sam)).toBeDefined();
+  });
+
   it("forgetPerson removes the contact, and a deleted lead's covers its people; the export holds it", async () => {
     const seal = await s();
     const id = await seal.id("sofia@example.com");
