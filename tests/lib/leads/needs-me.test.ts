@@ -66,3 +66,18 @@ it("fills the name of a lead first made from a mixed-case address with no name",
   expect(bare.name).toBe("Maya@Example.com");
   expect(applyLeadEvent(bare, "Maya@Example.com", { event: { at, kind: "inquiry", ref: "msg:1" }, name: "Maya" }).name).toBe("Maya");
 });
+
+it("keeps tests out of every list but Tests: TEST names, his own name, hello@", async () => {
+  const { inFilter, isTest } = await import("@/lib/leads/lead-desk");
+  const t = (name: string, email = "x@example.com"): LeadSummary => ({ email, name, stage: "Inquiry", stageAt: iso(0), firstAt: iso(0), lastAt: iso(0), unread: true });
+  for (const l of [t("TEST QA", "test@qa.com"), t("QA TEST, delete me"), t("Test Claude"), t("Julian Gigola"), t("Julian Test", "hello+sign@juliangigola.com")]) {
+    expect(isTest(l)).toBe(true);
+    expect(needsMe(l)).toBe(false);
+    expect(inFilter(l, "open")).toBe(false);
+    expect(inFilter(l, "tests")).toBe(true);
+  }
+  for (const l of [t("Ana Test"), t("Testa Rossi"), t("Kaelyn Abeyta")]) {
+    expect(isTest(l)).toBe(false);
+    expect(inFilter(l, "tests")).toBe(false);
+  }
+});
