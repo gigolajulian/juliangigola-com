@@ -4,7 +4,7 @@
  * small formatters. Browser only: the fetch reads the key from localStorage.
  */
 import { adminCall } from "@/lib/admin/admin-call";
-import { TZ, WEEK_MS } from "@/lib/time-zone";
+import { DAY_MS, TZ, WEEK_MS } from "@/lib/time-zone";
 import {
   isLate,
   isStage,
@@ -17,6 +17,7 @@ import {
   type LeadPatch,
   type LeadSummary,
   type Stage,
+  WON,
 } from "@/lib/leads/leads";
 
 /** The desk's own lists, beside the stages. */
@@ -80,6 +81,31 @@ export function needsMe(l: LeadSummary) {
   if (due(l)) return true;
   if (isSnoozed(l)) return false;
   return l.unread || !!l.mail?.in || isLate(l, now()) || !!l.flags?.length || !!paperDue(l, now()) || !!myMove(l, now()) || !!quietStep(l, now());
+}
+
+/** Days of silence after his last mail before a lead counts as gone quiet. */
+export const QUIET_DAYS = 3;
+/**
+ * Open leads where his mail was the last word, three days or more ago: longest silence first. Still open means not a
+ * test, archived or trashed, lost, booked (Confirmed and after), snoozed past `at`, or holding a date still to come.
+ * Their mail after his lands in `mail.in`, which ends the silence.
+ */
+export function goneQuiet(leads: LeadSummary[], at: number): LeadSummary[] {
+  const since = (l: LeadSummary) => Date.parse(l.mail!.at);
+  return leads
+    .filter(
+      (l) =>
+        !!l.mail &&
+        !l.mail.in &&
+        at - since(l) >= QUIET_DAYS * DAY_MS &&
+        !isTest(l) &&
+        !isSetAside(l) &&
+        l.stage !== "Lost" &&
+        !WON.includes(l.stage) &&
+        !(l.snoozeUntil && Date.parse(l.snoozeUntil) > at) &&
+        !(l.when && Date.parse(l.when) > at),
+    )
+    .sort((a, b) => since(a) - since(b));
 }
 
 /** What to do next, in a word or two, and whether it is late. */
