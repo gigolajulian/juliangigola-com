@@ -434,7 +434,7 @@ describe("backfillContacts: past mail", () => {
 
   it("stops short of the cap, leaving live mail its reserve", async () => {
     await add(1);
-    await spend(db, NEURON_CAP - BACKFILL_RESERVE - ROLE_COST + 1);
+    await spend(db, NEURON_CAP - BACKFILL_RESERVE - ROLE_COST + 1, NOW);
     const d = { db, ai: fakeAi() };
     expect((await backfillContacts(d, await s(), kv as never, NOW)).mail).toBe(0);
     expect(d.ai.calls).toHaveLength(0);

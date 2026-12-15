@@ -64,11 +64,25 @@ html:has([data-lead-app]) #main {
   html:has([data-workbench]) {
     overflow: hidden;
   }
-  /* And no lift to poke past it: a jump to a field scrolls into view, and
-     would take the page along by the lift too. */
-  html:has([data-workbench]) #main {
-    transform: none;
+}
+/* No lift to poke past the screen: a jump to a field scrolls into view, and
+   would take the page along by the lift too. At every width: below `xl` the
+   site map and preview are fixed sheets, and a transform on #main would make
+   it their containing block instead of the screen. */
+html:has([data-workbench]) #main {
+  transform: none;
+}
+/* Below `xl` the page scrolls and the site's header is fixed over it (57px,
+   more under a notch): the editor bar sticks just below it. */
+@media (max-width: 79.999rem) {
+  html:has([data-workbench]) {
+    --editor-top: calc(3.2rem + max(0.375rem, env(safe-area-inset-top, 0px)));
   }
+}
+/* Embedded in the Leads desk the site's header is not over it: the bar sticks
+   to the top of its own column at any width. */
+[data-editor-desk] {
+  --editor-top: 0px;
 }
 
 /* ── the field you asked for ──────────────────────────────────────

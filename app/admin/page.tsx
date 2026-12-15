@@ -79,6 +79,19 @@ export default function AdminPage() {
     <div data-workbench className="w-full px-6 pb-24 pt-20 sm:px-10 xl:flex xl:h-dvh xl:flex-col xl:overflow-hidden xl:pb-0">
       <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-border pb-3 xl:shrink-0">
         <h1 className="font-display text-xl uppercase tracking-[0]">Content</h1>
+        {/* The desks are their own pages, not tabs here. */}
+        <nav aria-label="Desks" className="flex gap-4">
+          {(
+            [
+              ["Leads", "/admin/leads"],
+              ["Proofs", "/admin/proofs"],
+            ] as const
+          ).map(([t, href]) => (
+            <a key={href} href={href} className="label text-muted-foreground hoverable:hover:text-foreground">
+              {t} <span aria-hidden="true">↗</span>
+            </a>
+          ))}
+        </nav>
         <p className="label text-muted-foreground">
           commits to <code className="text-foreground">{CONTENT_PATH}</code> &middot; live a couple of minutes after the deploy
         </p>

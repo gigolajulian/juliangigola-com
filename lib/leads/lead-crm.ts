@@ -563,6 +563,7 @@ export function ledger(all: (Lead & { id?: string })[], now: number, master: Mas
   const lastMonth = new Date(Date.UTC(y, mo - 2, 1)).toISOString().slice(0, 7);
   const byMonth = Array.from({ length: 6 }, (_, i) => ({ month: new Date(Date.UTC(y, mo - 6 + i, 1)).toISOString().slice(0, 7), paid: 0 }));
   const kindOf = new Map(all.map((l) => [l.id, kindLabel(l.kind)]));
+  const nameOf = new Map(all.map((l) => [l.id, l.name]));
   const kinds = new Map<string, number>();
   for (const m of money) {
     const at = month(m.event.at);
@@ -577,7 +578,8 @@ export function ledger(all: (Lead & { id?: string })[], now: number, master: Mas
     rows: money
       .map((m) => ({
         at: m.event.at,
-        name: m.name,
+        // The lead's name today (the log keeps the name it had then, sometimes an email), never a Stripe id.
+        name: [nameOf.get(m.lead), m.name].find((n) => n && !/^pi_/.test(n)) || m.email,
         kind: m.event.kind as LedgerRow["kind"],
         amount: m.event.kind === "refund" ? -(m.event.amount ?? 0) : (m.event.amount ?? 0),
         note: m.event.note,

@@ -1,9 +1,9 @@
 "use client";
 
 /* ── Today on Astryx ──────────────────────────────────────────────
- * Greeting and one line, four tiles (On you, This week, Stripe,
- * Visits), then Your move as one queue (mail in, follow-ups, money,
- * shoot steps, each row one button), gallery activity, and the week Mon to Sun in the rail. Read from the lead summaries,
+ * Greeting and one line, tiles (On you, tasks, This week, Owed with the Stripe
+ * balance under it, Visits), then Your move as one queue (mail in, follow-ups,
+ * money, shoot steps; a row opens its lead, its button is the quick action), gallery activity, and the week Mon to Sun in the rail. Read from the lead summaries,
  * /api/money, /api/traffic, the invoices, tasks and the proofs list.
  * ─────────────────────────────────────────────────────────────── */
 
@@ -41,7 +41,7 @@ import { adminCall } from "@/lib/admin/admin-call";
 import { balance, shortDate, dueOf, overdue, usd } from "@/lib/leads/invoice";
 import type { InvoiceRow } from "@/components/leads/invoices";
 import { TZ, DAY_MS } from "@/lib/time-zone";
-import { proofApi, feed, type FeedItem, type ProofRow } from "@/lib/proofs/proof-desk";
+import { proofApi, feed, groupFeed, type FeedGroup, type ProofRow } from "@/lib/proofs/proof-desk";
 import type { MoneyAnswer } from "@/lib/leads/money";
 
 /* Today's helpers: times, where a move comes from, the week in the rail. */
@@ -118,7 +118,7 @@ function Stat({ v, sub }: { v: React.ReactNode; sub: React.ReactNode }) {
           {v}
         </Text>
       )}
-      <Text type="supporting" size="xsm" maxLines={1}>
+      <Text type="supporting" size="sm" maxLines={1}>
         {sub}
       </Text>
     </VStack>
@@ -181,6 +181,13 @@ export function TodayDesk({
       .then(setMoney)
       .catch(() => setMoney("Not connected"));
   }, []);
+  // What is owed to him, from the same ledger the Money tab reads (/stats), not the Stripe balance.
+  const [owed, setOwed] = React.useState<number | string | null>(null);
+  React.useEffect(() => {
+    deskCall<{ ledger?: { outstanding?: number } }>({ path: "/stats" })
+      .then((o) => setOwed(typeof o.ledger?.outstanding === "number" ? o.ledger.outstanding : "Owed did not load"))
+      .catch(() => setOwed("Owed did not load"));
+  }, []);
   // Traffic is behind the /admin sign-in, like the other admin routes.
   const [traffic, setTraffic] = React.useState<Spark | string | null>(null);
   React.useEffect(() => {
@@ -196,10 +203,10 @@ export function TodayDesk({
       .catch(() => setPastDue("Overdue invoices did not load."));
   }, [today]);
   // Gallery activity across every gallery, from the proofs list (never `?token=`, which marks selects as pulled).
-  const [acts, setActs] = React.useState<FeedItem[] | string | null>(null);
+  const [acts, setActs] = React.useState<FeedGroup[] | string | null>(null);
   React.useEffect(() => {
     proofApi<{ proofs: ProofRow[] }>({ path: "/list" })
-      .then((o) => setActs(feed(o.proofs)))
+      .then((o) => setActs(groupFeed(feed(o.proofs, 500)).slice(0, 12)))
       .catch(() => setActs("Gallery activity did not load."));
   }, []);
   // Every lead's open tasks (`?tasks`), due within a week or late; leads put aside are left out, as Your move leaves them.
@@ -228,6 +235,8 @@ export function TodayDesk({
     <ListItem
       key={l.id}
       align="first-line"
+      // The whole row opens the lead; the button at its end is a nested control and keeps its own press.
+      onClick={() => open(l)}
       startContent={<StatusDot variant={l.unread ? "accent" : "neutral"} label={l.unread ? "New" : "Read"} />}
       label={
         <HStack gap={2} vAlign="center">
@@ -386,9 +395,15 @@ export function TodayDesk({
                   sub={shoots && calls ? `and ${many(calls, "call")}` : "this week"}
                 />
                 <Stat
-                  v={m ? centsLabel(m.available ?? 0) : "–"}
+                  v={typeof owed === "number" ? usd(owed).replace(/\.00$/, "") : "–"}
                   sub={
-                    m ? (m.pending ? `${centsLabel(m.pending)} on the way` : "Stripe") : typeof money === "string" ? money : "Asking Stripe"
+                    typeof owed === "string"
+                      ? owed
+                      : owed === null
+                        ? "Asking the desk"
+                        : m
+                          ? `owed · ${centsLabel(m.available ?? 0)} in Stripe`
+                          : "owed"
                   }
                 />
                 {/* a phone keeps four tiles, two by two; visits stay on Numbers > Traffic there */}
@@ -491,14 +506,14 @@ export function TodayDesk({
                   <Eyebrow>GALLERY ACTIVITY</Eyebrow>
                   {Array.isArray(acts) && acts.length ? (
                     <List hasDividers>
-                      {acts.map((a, i) => {
+                      {acts.map((a) => {
                         const l = leads.find((x) => x.email.toLowerCase() === a.email);
                         return (
                           <ListItem
-                            key={`${a.token}-${a.email}-${a.at}-${i}`}
+                            key={a.email}
                             onClick={l ? () => open(l) : undefined}
-                            label={`${a.who} ${a.what}`}
-                            description={`${a.gallery} · ${ago(a.at)}`}
+                            label={a.who}
+                            description={`${a.summary} · ${ago(a.at)}`}
                           />
                         );
                       })}
