@@ -139,7 +139,7 @@ export function EditorBar({
             </span>
           ))}
         </div>
-        <div className="mt-2 flex items-center gap-3 xl:contents">
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 xl:contents">
           {(
             [
               ["map", "Site map", true],
@@ -173,7 +173,7 @@ export function EditorBar({
            * `title` says which of the two reasons it is grey. */}
           {/* `shrink-0`, so if anything in this row has to give it is not
         the one control the row exists for. */}
-          <span className="ml-auto flex shrink-0 items-center gap-3 self-center">
+          <span className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-2 self-center">
             {/* Three states, because there are three.
              *
              * "Unpublished" and "live" are not opposites with nothing in
