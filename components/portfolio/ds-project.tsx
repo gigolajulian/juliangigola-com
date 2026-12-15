@@ -15,11 +15,15 @@ import type { SpreadBlock } from "@/lib/work/spreads";
 export type DsFrame = { src: string; width: number; height: number; color?: string; alt: string };
 
 const nn = (n: number) => String(n).padStart(2, "0");
-const SIZES: Record<SpreadBlock["kind"], string> = {
-  pair: "50vw",
-  row: "(max-width: 700px) 100vw, 34vw",
-  full: "(max-width: 700px) 100vw, 70vw",
-};
+/* Widths as ds.css lays them out: a lone portrait is 92svh tall, and a phone row is one full frame, then a pair. */
+const sizes = (kind: SpreadBlock["kind"], f: DsFrame, k: number) =>
+  f.width > f.height
+    ? "100vw"
+    : kind === "pair"
+      ? "50vw"
+      : kind === "row"
+        ? `(max-width: 700px) ${k ? 50 : 100}vw, 34vw`
+        : `(max-width: 700px) 100vw, min(70vw, ${Math.ceil((92 * f.width) / f.height)}vh)`;
 
 /** The frames after the hero as edited spreads (pair, row of three, full), and the phone's counter bar. */
 export function DsSpreads({
@@ -69,7 +73,7 @@ export function DsSpreads({
         {blocks.map((b) => (
           <div key={b.frames[0]} className={`ds-b ds-${b.kind}`}>
             <div className="ds-b-r">
-              {b.frames.map((i) => {
+              {b.frames.map((i, k) => {
                 const f = frames[i];
                 return (
                   <figure
@@ -82,7 +86,7 @@ export function DsSpreads({
                       src={f.src}
                       alt={f.alt}
                       fill
-                      sizes={f.width > f.height ? "100vw" : SIZES[b.kind]}
+                      sizes={sizes(b.kind, f, k)}
                       style={{ objectFit: "cover", background: f.color }}
                     />
                   </figure>
