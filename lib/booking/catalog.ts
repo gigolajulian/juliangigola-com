@@ -60,9 +60,13 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
     includes: ["One hour, studio or location", "Two looks", "Retouched selects", "Crops for web and print"],
     turnaround: "1 week",
     cal: "juliangigola/portraits",
-    // SIAN 01, Julian's pick for the Portraits booking card. Was ZOE 16.
-    // Desktop gets sian/01 with 200px of her own backdrop added on top, so her face sits at the panel's middle.
-    photo: { d: w("sian", "01"), l: w("sian", "01"), desk: "/v3/portraits-sian-tall.jpg", at: { d: "50% 5%", l: "50% 5%" } },
+    // FLEECE 05, Julian's pick for the Portraits booking photo (2026-12-14): it holds a face in the wide phone and tablet crop. Was SIAN 01.
+    photo: {
+      d: w("fleece", "05"),
+      l: w("fleece", "05"),
+      at: { d: "50% 20%", l: "50% 20%" },
+      alt: "Crouched on grey seamless in a shaggy fur coat, chin raised to the light",
+    },
   },
   graduation: {
     slug: "graduation",
