@@ -58,6 +58,20 @@ describe("AdminEditor", () => {
     expect(tab.getAttribute("aria-current")).toBe("true");
   });
 
+  it("has no Leads, Inbox, Traffic or SEO tabs, and opens the site map and preview as sheets", () => {
+    render(<AdminEditor {...props} />);
+    for (const gone of ["Leads", "Inbox", "Traffic", "SEO"]) expect(screen.queryByRole("button", { name: gone })).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Preview" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(screen.getByRole("complementary", { name: "Preview" }).className).toContain("max-xl:fixed");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByRole("complementary", { name: "Preview" }).className).not.toContain("max-xl:fixed");
+    // Motion has nothing on the site to show: no Preview column, no button.
+    fireEvent.click(screen.getByRole("button", { name: "Motion" }));
+    expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
+  });
+
   it("reads the repo through the site's pass-through, and says so when the Worker has no GitHub token", async () => {
     const fetch = vi.fn(async () => Response.json({ message: "This build has no GITHUB_TOKEN." }, { status: 503 }));
     vi.stubGlobal("fetch", fetch);
