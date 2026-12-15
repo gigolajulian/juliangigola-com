@@ -498,8 +498,11 @@ const watchFine = (cb: () => void) => {
   return () => m.removeEventListener("change", cb);
 };
 const finePointer = () => typeof matchMedia === "function" && matchMedia(FINE).matches;
-/** A menu or a dialog is open: the card keeps out of its way. */
-const covered = () => !!document.querySelector('dialog[open],[role="menu"],[aria-modal="true"]');
+/** A menu or a dialog is open: the card keeps out of its way. A closed <dialog> (the desk's search) still carries
+    aria-modal, so a modal counts only outside a closed dialog (QA #2285). */
+const covered = () =>
+  !!document.querySelector('dialog[open],[role="menu"]') ||
+  [...document.querySelectorAll('[aria-modal="true"]')].some((e) => !e.closest("dialog:not([open])"));
 
 /** The card's fade: opacity only, and none under reduced motion. Written over Astryx's own slide and scale. */
 const FADE = ".jg-hover-peek{animation:jg-hover-fade 150ms linear!important}@keyframes jg-hover-fade{from{opacity:0}to{opacity:1}}@media (prefers-reduced-motion:reduce){.jg-hover-peek{animation:none!important}}";

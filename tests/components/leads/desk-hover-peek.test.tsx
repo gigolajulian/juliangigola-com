@@ -132,6 +132,27 @@ describe("the desktop hover peek", () => {
     menu.remove();
   });
 
+  it("opens with a closed modal dialog in the page (the desk's search keeps aria-modal while closed)", async () => {
+    const closed = document.body.appendChild(document.createElement("dialog"));
+    closed.setAttribute("aria-modal", "true");
+    const { row } = setup();
+    fireEvent.mouseEnter(row);
+    await wait(HOVER.delayMs + 20);
+    expect(card()).not.toBeNull();
+    closed.remove();
+  });
+
+  it("does not open while a modal dialog is open", async () => {
+    const shown = document.body.appendChild(document.createElement("dialog"));
+    shown.setAttribute("aria-modal", "true");
+    shown.setAttribute("open", "");
+    const { row } = setup();
+    fireEvent.mouseEnter(row);
+    await wait(HOVER.delayMs + 20);
+    expect(card()).toBeNull();
+    shown.remove();
+  });
+
   it("focusing the row does not open it", async () => {
     const { row } = setup();
     fireEvent.focusIn(row);
