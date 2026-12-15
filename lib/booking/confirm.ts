@@ -6,7 +6,7 @@ import { depositPaid, recordBooking, type BookingEnv, type BookingRecord } from 
 import { logMail, recordLead } from "@/lib/leads/lead-store";
 import { manageLinks } from "@/lib/booking/manage-link";
 import { alertAndLog } from "@/lib/leads/hello-log";
-import { giftCodeOf, giftDate } from "@/lib/booking/gift";
+import { giftCodeOf, giftDate, giftWhat } from "@/lib/booking/gift";
 import { SIG_DARK, SIG_HTML, SIG_TEXT } from "@/lib/email/email-signature";
 /* ── the client's confirmation email ──────────────────────────────
  * Every booking gets a branded "You’re in." mail from
@@ -51,6 +51,8 @@ export type Confirm = {
     card?: string;
     /** Paid by this gift code: no card, and a cancel restores the code instead of refunding. */
     gift?: string;
+    /** A gift paid the whole session, not only the deposit: nothing is due on the day. */
+    paidInFull?: true;
     /** The booking fee percent on its record; unset: a full refund when early. */ fee?: number;
   };
   /** A mini (`lib/booking/minis.ts`): paid in full, so no balance is due after it. */
@@ -80,7 +82,7 @@ export const confirmOf = (r: BookingRecord, manage: Awaited<ReturnType<typeof ma
   moves: r.moves,
   ...(miniOf(r.slug) ? { full: true } : {}),
   ...(r.intent
-    ? { deposit: { ref: r.intent, at: r.at, amount: depositPaid(r), fee: r.fee, ...(giftCodeOf(r.intent) ? { gift: giftCodeOf(r.intent) } : {}) } }
+    ? { deposit: { ref: r.intent, at: r.at, amount: depositPaid(r), fee: r.fee, ...(giftCodeOf(r.intent) ? { gift: giftCodeOf(r.intent) } : {}), ...(r.paidInFull ? { paidInFull: true as const } : {}) } }
     : {}),
 });
 
@@ -110,7 +112,8 @@ function sessionWord(name: string): string {
 
 /** The receipt's note for a booking paid by a gift code: the code comes back instead of money (`restoredCents`). */
 function giftNote(c: Confirm, remind: boolean, soon: boolean) {
-  const code = c.deposit?.gift;
+  // A deposit gift leaves the balance for the day; a full one leaves nothing.
+  const code = `${c.deposit?.gift}${c.deposit?.paidInFull ? ", in full. Nothing is due on the day" : ". The balance is due after the shoot"}`;
   const first = c.firstStart && c.firstStart !== c.start ? c.firstStart : undefined;
   if (remind)
     return `Paid with gift code ${code}. It is under 24 hours now, so the session can no longer be moved and a cancellation does not restore the code.`;
@@ -202,7 +205,7 @@ export function confirmMail(c: Confirm) {
             : `${balance}Cancel 48 hours or more before for ${top}, or 24 hours or more before for 70% back. Under 24 hours it is not refunded. You can move it up to two times, until 24 hours before, and the ${pay} moves with it.`,
   };
   const links = c.manage;
-  const preheader = `${c.session}, ${pacificFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(c.start)).replace(/ /g, " ")}.${c.deposit ? (c.full ? ` Paid in full, $${usd}.` : ` Deposit of $${usd} ${c.deposit.gift ? "paid with a gift code" : "received"}.`) : ""}`;
+  const preheader = `${c.session}, ${pacificFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(c.start)).replace(/ /g, " ")}.${c.deposit ? (c.full || c.deposit.paidInFull ? ` Paid in full, $${usd}.` : ` Deposit of $${usd} ${c.deposit.gift ? "paid with a gift code" : "received"}.`) : ""}`;
 
   const rule = "border-top:1px solid rgba(0,0,0,0.12)";
   const muted = "color:#515354";
@@ -217,7 +220,7 @@ export function confirmMail(c: Confirm) {
     .join("");
   const receipt = paid
     ? `<tr><td class="rule" style="${rule};padding-top:28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="mono" style="font-size:13px;line-height:1.5">
-<tr><td colspan="2" class="accent" style="${label};padding-bottom:6px">${c.full ? "Paid in full" : "Deposit paid"}</td></tr>
+<tr><td colspan="2" class="accent" style="${label};padding-bottom:6px">${c.full || c.deposit?.paidInFull ? "Paid in full" : "Deposit paid"}</td></tr>
 <tr><td class="fg" style="${fg};font-size:22px;padding-bottom:10px">$${usd}.00</td><td></td></tr>
 ${paid.rows.map(([k, v]) => `<tr><td class="muted" style="${muted};padding:3px 0;width:38%">${k}</td><td class="fg" style="${fg};padding:3px 0">${esc(v)}</td></tr>`).join("")}
 <tr><td colspan="2" class="muted" style="${muted};padding:14px 0 28px;line-height:1.65">${paid.note}</td></tr>
@@ -249,7 +252,7 @@ ${links ? `<tr><td class="rule" style="${rule};padding:22px 0 0"><a href="${link
     lead,
     "",
     ...rows.map(([k, v]) => `${k}: ${v}`),
-    ...(paid ? ["", `${c.full ? "Paid in full" : "Deposit paid"}: $${usd}.00`, ...paid.rows.map(([k, v]) => `${k}: ${v}`), paid.note] : []),
+    ...(paid ? ["", `${c.full || c.deposit?.paidInFull ? "Paid in full" : "Deposit paid"}: $${usd}.00`, ...paid.rows.map(([k, v]) => `${k}: ${v}`), paid.note] : []),
     ...(links ? ["", `Reschedule: ${links.reschedule}`, `Cancel: ${links.cancel}`] : []),
     "",
     "Questions? Reply to this email.",
@@ -302,7 +305,7 @@ export type CancelMoney = {
   usd: number;
   back: number;
   /** A booking paid by a gift code: what became of the code (no card, nothing refunded). */
-  gift?: { code: string; state: "restored" | "expired" | "kept" | "late"; cents: number; expires: string; mine: boolean };
+  gift?: { code: string; state: "restored" | "expired" | "kept" | "late"; cents: number; expires: string; mine: boolean; sessionType?: string };
 };
 
 /** What the cancel note says about a gift code. The client's cancel and the desk's differ only in the opening apology. */
@@ -310,7 +313,7 @@ function giftCancelText(g: NonNullable<CancelMoney["gift"]>) {
   const sorry = g.mine ? "I had to cancel this one, and I’m sorry for the change. " : "";
   const until = giftDate(g.expires);
   return {
-    restored: `${sorry}Your gift code was restored, not refunded to a card. Code: ${g.code}, worth $${g.cents / 100}, good until ${until}. It works on any session at juliangigola.com/book.`,
+    restored: `${sorry}Your gift code was restored, not refunded to a card. Code: ${g.code}, worth $${g.cents / 100}, good until ${until}. It works for ${giftWhat(g.sessionType)} at juliangigola.com/book.`,
     expired: `${sorry}I restored your gift code ${g.code}, but it expired on ${until}, so it can no longer be used.`,
     kept: `It was under 24 hours before the session as first booked, so your gift code ${g.code} was used and is not restored.`,
     late: `${sorry}Your gift code did not restore on its own. I’ll restore it by hand and email you.`,

@@ -2,8 +2,9 @@ import { afterBooked } from "@/lib/booking/confirm";
 import { amountOf, dashboardLink, SESSION } from "@/lib/booking/deposit";
 import { lockOp } from "@/lib/lock/client";
 import { manageLinks } from "@/lib/booking/manage-link";
-import { GIFT_CENTS, GIFT_KIND, GIFT_MAIL_ON, giftSplit, isLiveKey, type Gift, type GiftMail } from "@/lib/booking/gift";
-import { CURRENCY } from "@/lib/leads/deposit-terms";
+import { GIFT_KIND, GIFT_MAIL_ON, giftSplit, giftWhat, isLiveKey, type Gift, type GiftKind, type GiftMail } from "@/lib/booking/gift";
+import { priceOfEvent } from "@/lib/booking/catalog";
+import { CURRENCY, DEPOSIT_SESSIONS, depositFor } from "@/lib/leads/deposit-terms";
 import { alertAndLog } from "@/lib/leads/hello-log";
 import { recordLead } from "@/lib/leads/lead-store";
 import type { PaymentIntent } from "@/lib/leads/sync/stripe-payment";
@@ -29,18 +30,45 @@ export const GIFT_SAYS = {
   expired: "That gift has expired.",
   short: "That gift does not cover this session's deposit.",
 } as const;
+/** What a visitor reads when a code is for another session. */
+export const giftSessionSays = (g: Pick<Gift, "sessionType">) => `That gift is for ${giftWhat(g.sessionType)}. Pick that session to use it.`;
 
-export type GiftAsk = { buyerName: string; buyerEmail: string; toName?: string; toEmail?: string; note?: string };
+/** The sessions a gift can be for: the five paid ones. Weddings and the calls are quoted by hand. */
+export const isGiftSession = (s: unknown): s is (typeof DEPOSIT_SESSIONS)[number] =>
+  typeof s === "string" && (DEPOSIT_SESSIONS as readonly string[]).includes(s);
+export const isGiftKind = (k: unknown): k is GiftKind => k === "deposit" || k === "full";
 
-/** The gift's PaymentIntent: the fixed amount, set here and never from the request. */
+/** A gift's value in cents, from the catalog and never from a request: the session's deposit (`DEPOSIT`) or its full price
+    (`priceOfEvent`, the price set in /admin). Null for a full gift of a session with no price (the model test). */
+export function giftCents(sessionType: (typeof DEPOSIT_SESSIONS)[number], kind: GiftKind): number | null {
+  if (kind === "deposit") return depositFor(sessionType) * 100;
+  const full = priceOfEvent(sessionType);
+  return full ? full * 100 : null;
+}
+
+export type GiftAsk = {
+  sessionType: (typeof DEPOSIT_SESSIONS)[number];
+  kind: GiftKind;
+  /** From `giftCents`. */
+  cents: number;
+  buyerName: string;
+  buyerEmail: string;
+  toName?: string;
+  toEmail?: string;
+  note?: string;
+};
+
+/** The gift's PaymentIntent: the amount from the catalog, set here and never from the request. */
 export function giftForm(a: GiftAsk): { [k: string]: string } {
   const form: { [k: string]: string } = {
-    amount: String(GIFT_CENTS),
+    amount: String(a.cents),
     currency: CURRENCY,
     "payment_method_types[]": "card",
     receipt_email: a.buyerEmail,
-    description: `Gift session from ${a.buyerName}`,
+    description: `Gift session from ${a.buyerName}: ${giftWhat(a.sessionType)}, ${a.kind === "full" ? "paid in full" : "deposit"}`,
     "metadata[kind]": GIFT_KIND,
+    "metadata[sessionType]": a.sessionType,
+    "metadata[giftKind]": a.kind,
     "metadata[buyerName]": a.buyerName,
     "metadata[buyerEmail]": a.buyerEmail,
   };
@@ -78,7 +106,10 @@ export async function giftPaid(env: Env, key: string, pi: PaymentIntent): Promis
   const buyer = { name: m.buyerName || "Someone", email: m.buyerEmail || pi.receipt_email || "" };
   const minted = await lockOp(env, "giftMint", {
     intent: pi.id,
-    cents: pi.amount_received ?? pi.amount ?? GIFT_CENTS,
+    cents: pi.amount_received ?? pi.amount ?? 0,
+    // `metadata.kind` already says "gift", so the gift's own kind is `giftKind`. Bad or missing: the code mints but books nothing (below).
+    sessionType: isGiftSession(m.sessionType) ? m.sessionType : "",
+    kind: isGiftKind(m.giftKind) ? m.giftKind : "deposit",
     buyer,
     ...(m.toEmail || m.toName ? { to: { name: m.toName, email: m.toEmail } } : {}),
     ...(m.note ? { note: m.note } : {}),
@@ -99,7 +130,9 @@ export async function giftPaid(env: Env, key: string, pi: PaymentIntent): Promis
       [
         `${g.buyer.name} <${g.buyer.email}>`,
         g.to?.email ? `For ${g.to.name ?? "them"} <${g.to.email}>` : "For themselves, or to hand on.",
+        `${giftWhat(g.sessionType)}, ${g.kind === "full" ? "paid in full" : "the deposit"}.`,
         `Code: ${g.code}, good until ${g.expires.slice(0, 10)}.`,
+        ...(g.sessionType ? [] : ["No session on this payment, so the code cannot be spent. Fix it by hand or refund it in Stripe."]),
         sent
           ? `Emailed to ${g.mail.to}${g.copy ? `, and a copy to ${g.copy.to}` : ""}.`
           : `Not emailed (gift mail is off). Send it by hand to ${g.mail.to}${g.copy ? `, and a copy to the buyer at ${g.copy.to}` : ""}.`,
@@ -118,7 +151,7 @@ export async function giftPaid(env: Env, key: string, pi: PaymentIntent): Promis
 }
 
 export type Redeemed =
-  { ok: true; record: BookingRecord; repeat?: true } | { ok: false; reason: "none" | "used" | "expired" | "taken" | "unknown" };
+  { ok: true; record: BookingRecord; repeat?: true } | { ok: false; reason: "none" | "used" | "expired" | "session" | "taken" | "unknown" };
 
 /**
  * Books `b` paid by gift `g` (read already, checked by the route), with no card. The lock books and marks the code spent
@@ -132,7 +165,8 @@ export async function redeemGift(
   hold: string | undefined,
   wait?: (p: Promise<unknown>) => void,
 ): Promise<Redeemed> {
-  const usd = giftSplit(amountOf(b.slug), g.cents).covered / 100;
+  // A full gift pays the whole session, so its record carries the gift's value; a deposit gift, the deposit.
+  const usd = g.kind === "full" ? g.cents / 100 : giftSplit(amountOf(b.slug), g.cents).covered / 100;
   const r = await lockOp(env, "giftBook", { code: g.code, live: isLiveKey(key), booking: { ...b, deposit: usd, ...(hold ? { hold } : {}) } });
   if (!r.ok) return r;
   // The same request again: its booking was made, mailed and filed the first time.
@@ -142,7 +176,12 @@ export async function redeemGift(
     await alertAndLog(
       env,
       `Booked with a gift: ${[SESSION[b.slug] ?? b.slug, whenPT(record.start), b.name].join(", ")}`,
-      [`${b.name} <${b.email}>`, `Paid with gift code ${g.code} ($${usd} of the $${g.cents / 100}). No card was charged.`, "Booked."],
+      [
+        `${b.name} <${b.email}>`,
+        `Paid with gift code ${g.code} ($${usd} of the $${g.cents / 100}). No card was charged.`,
+        g.kind === "full" ? "Paid in full by gift: nothing is due on the day." : "The balance is due after the shoot.",
+        "Booked.",
+      ],
       { who: b, log: { kind: "gift-booked", booking: record.id } },
     );
     await afterBooked(
@@ -154,7 +193,14 @@ export async function redeemGift(
         start: record.start,
         end: record.end,
         uid: record.id,
-        deposit: { ref: "Gift code", gift: g.code, at: new Date().toISOString(), amount: depositPaid(record), fee: record.fee },
+        deposit: {
+          ref: "Gift code",
+          gift: g.code,
+          at: new Date().toISOString(),
+          amount: depositPaid(record),
+          fee: record.fee,
+          ...(record.paidInFull ? { paidInFull: true as const } : {}),
+        },
         manage: await manageLinks(env.BOOKING_SECRET, record),
       }),
       // The lead's deposit link is the gift's own purchase in Stripe.

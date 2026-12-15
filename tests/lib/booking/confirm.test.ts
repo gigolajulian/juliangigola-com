@@ -96,7 +96,7 @@ describe("confirmMail", () => {
     const booked = confirmMail({ ...base, deposit }).text;
     expect(booked).toContain("Gift code: JG-ABCD-EFGH");
     expect(booked).toContain(
-      "Paid with gift code JG-ABCD-EFGH. Cancel 24 hours or more before and I restore the code. Under 24 hours it is used.",
+      "Paid with gift code JG-ABCD-EFGH. The balance is due after the shoot. Cancel 24 hours or more before and I restore the code. Under 24 hours it is used.",
     );
     expect(booked).toContain("the code moves with it.");
     const soon = confirmMail({ ...base, kind: "headsup", deposit }).text;
@@ -106,6 +106,19 @@ describe("confirmMail", () => {
     const moved = confirmMail({ ...base, firstStart: "2026-11-20T18:00:00Z", deposit }).text;
     expect(moved).toContain("The code moved with the new date.");
     for (const t of [booked, soon, remind, moved]) expect(t).not.toMatch(bad);
+  });
+
+  it("says a full gift paid the whole session: Paid in full, nothing due on the day", () => {
+    const deposit = { ref: "gift:JG-ABCD-EFGH:1", gift: "JG-ABCD-EFGH", at: "2026-11-01T18:00:00Z", amount: 650, fee: 10, paidInFull: true as const };
+    const m = confirmMail({ ...base, deposit });
+    expect(m.text).toContain("Paid in full: $650.00");
+    expect(m.text).toContain("Gift code: JG-ABCD-EFGH");
+    expect(m.text).toContain(
+      "Paid with gift code JG-ABCD-EFGH, in full. Nothing is due on the day. Cancel 24 hours or more before and I restore the code. Under 24 hours it is used.",
+    );
+    expect(m.text).not.toMatch(/balance is due|Deposit paid|\u2014|!|refund/i);
+    expect(m.html).toContain("Paid in full");
+    expect(confirmMail({ ...base, kind: "reminder", deposit }).text).toContain("Nothing is due on the day. It is under 24 hours now");
   });
 
   it("carries Julian's signature in both parts and its dark rules", () => {
@@ -176,7 +189,7 @@ describe("sendCancelled", () => {
   });
 
   it("says what became of a gift code, never a card refund", async () => {
-    const g = { code: "JG-ABCD-EFGH", cents: 25000, expires: "2027-11-11T20:00:00Z", mine: false };
+    const g = { code: "JG-ABCD-EFGH", cents: 25000, expires: "2027-11-11T20:00:00Z", mine: false, sessionType: "portraits" };
     const say = async (state: "restored" | "expired" | "kept" | "late", mine = false) => {
       const mail = new FakeEmail();
       await sendCancelled(mail as never, base, { refund: "gift", usd: 0, back: 0, gift: { ...g, state, mine } });
@@ -184,7 +197,7 @@ describe("sendCancelled", () => {
     };
     const restored = await say("restored");
     expect(restored).toContain(
-      "Your gift code was restored, not refunded to a card. Code: JG-ABCD-EFGH, worth $250, good until November 11, 2027. It works on any session at juliangigola.com/book.",
+      "Your gift code was restored, not refunded to a card. Code: JG-ABCD-EFGH, worth $250, good until November 11, 2027. It works for a portrait session at juliangigola.com/book.",
     );
     expect(await say("restored", true)).toContain("I had to cancel this one, and I\u2019m sorry for the change. Your gift code was restored");
     expect(await say("expired")).toContain("I restored your gift code JG-ABCD-EFGH, but it expired on November 11, 2027, so it can no longer be used.");

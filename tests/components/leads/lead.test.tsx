@@ -68,6 +68,20 @@ describe("LeadDesk", () => {
     expect((screen.getByLabelText(/Notes/) as HTMLTextAreaElement).value).toBe("Bring a stylist");
   });
 
+  it("reads the deposit row as paid in full when a gift code paid for the whole session", async () => {
+    const stripe = "https://dashboard.stripe.com/test/payments/pi_GIFT";
+    setup({ lead: { ...full, kind: "portraits", deposit: stripe, paidInFull: "gift" } as Lead });
+    expect(await screen.findByText(/^Paid in full by gift/)).toBeTruthy();
+    expect(screen.queryByText(/^\$250\.00 paid/)).toBeNull();
+  });
+
+  it("keeps a deposit row at its amount when a gift paid only the deposit", async () => {
+    const stripe = "https://dashboard.stripe.com/test/payments/pi_GIFT";
+    setup({ lead: { ...full, kind: "portraits", deposit: stripe } as Lead });
+    expect(await screen.findByText(/^\$250\.00 paid/)).toBeTruthy();
+    expect(screen.queryByText(/Paid in full by gift/)).toBeNull();
+  });
+
   it("saves notes on blur with the same PATCH as the classic desk", async () => {
     const { onChange, fetch } = setup();
     const box = (await screen.findByDisplayValue("Bring a stylist")) as HTMLTextAreaElement;

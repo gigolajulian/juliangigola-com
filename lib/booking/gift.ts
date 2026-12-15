@@ -3,9 +3,9 @@ import type { HoursKV } from "@/lib/booking/slots";
 import type { Store } from "@/lib/lock/store";
 
 /* ── "Give a session": the gift code ─────────────────────────────────
- * A gift is bought through Stripe (`app/api/gift`), $250, and the paid
+ * A gift is bought through Stripe (`app/api/gift`) for one session type, its deposit or its full price (`giftCents`), and the paid
  * webhook mints one code for it (`mintGift`). The code is spent at the deposit
- * step (`giftBookOwn`): it covers a session's whole deposit, books through the
+ * step (`giftBookOwn`): it covers the deposit (or the whole session), books through the
  * same engine as a card deposit, and is marked redeemed in the same queued step,
  * so a second try finds it used. A failed booking leaves the code unspent.
  *
@@ -16,8 +16,6 @@ import type { Store } from "@/lib/lock/store";
 
 /** What marks a gift's PaymentIntent in its metadata, as `deposit` marks a deposit's. */
 export const GIFT_KIND = "gift";
-/** The one size, in cents: it covers the deposit of any session on the site (the largest is $250). */
-export const GIFT_CENTS = 25000;
 const VALID_MS = 365 * 864e5;
 
 /** Mail to the buyer or recipient is off until Julian reads the text and says so (PR body). The draft is still kept on the gift. */
@@ -70,9 +68,25 @@ export const giftSplit = (depositCents: number, giftCents: number) => {
 };
 
 export type GiftMail = { to: string; subject: string; text: string };
+/** What a gift pays: only the deposit (the balance is due on the day as ever), or the whole session. */
+export type GiftKind = "deposit" | "full";
+/** The session a gift is for, as the noun in its mails: the booking slugs of the five paid sessions. */
+const WHAT: Record<string, string> = {
+  portraits: "portrait session",
+  headshots: "headshot session",
+  graduation: "graduation session",
+  digitals: "studio digitals session",
+  "model-test": "model test session",
+};
+export const giftWhat = (sessionType: string | undefined) => `a ${WHAT[sessionType ?? ""] ?? "photo session"}`;
 export type Gift = {
   code: string;
+  /** Its value: the session's deposit, or its full price, in cents (`giftCents`), set when it was bought. */
   cents: number;
+  /** The one session it books (a booking slug). Unset on a gift made before gifts were per session: refused at spend. */
+  sessionType?: string;
+  /** Unset: a deposit gift. */
+  kind?: GiftKind;
   /** The purchase's PaymentIntent. */
   intent: string;
   buyer: { name: string; email: string };
@@ -95,21 +109,25 @@ export type Gift = {
 const giftKey = (code: string) => `g:${code}`;
 const byIntentKey = (intent: string) => `gi:${intent}`;
 
-const termsOf = (g: Pick<Gift, "cents" | "expires">) =>
-  `It covers the $${g.cents / 100} deposit on any session I take on the site. Pick a time at juliangigola.com/book and enter the code at the deposit step. No card is needed. It is good until ${giftDate(g.expires)} and works for one booking. If that booking is canceled 24 hours or more before the session, the code comes back.`;
+const termsOf = (g: Pick<Gift, "cents" | "expires" | "sessionType" | "kind">) =>
+  `${
+    g.kind === "full"
+      ? `It pays for ${giftWhat(g.sessionType)} in full, $${g.cents / 100}. Nothing is due on the day.`
+      : `It covers the $${g.cents / 100} deposit on ${giftWhat(g.sessionType)}. The balance is due after the shoot.`
+  } Pick a time at juliangigola.com/book and enter the code at the deposit step. No card is needed. It is good until ${giftDate(g.expires)} and works for one booking. If that booking is canceled 24 hours or more before the session, the code comes back.`;
 
-type MailGift = Pick<Gift, "code" | "cents" | "buyer" | "to" | "note" | "expires">;
+type MailGift = Pick<Gift, "code" | "cents" | "buyer" | "to" | "note" | "expires" | "sessionType" | "kind">;
 
 /** The email's text, as Julian. Plain, no exclamation marks. Goes to the recipient when there is one, else the buyer. */
 export function giftMail(g: MailGift): GiftMail {
   const toEmail = g.to?.email || g.buyer.email;
   const toName = (g.to?.email ? g.to.name : g.buyer.name) || "there";
   const from = g.to?.email
-    ? `${g.buyer.name} gave you a photo session with me.`
+    ? `${g.buyer.name} gave you ${giftWhat(g.sessionType)} with me.`
     : "Thank you for the gift. Here is the code to give or use.";
   return {
     to: toEmail,
-    subject: g.to?.email ? `${g.buyer.name} gave you a photo session` : "Your gift code for a photo session",
+    subject: g.to?.email ? `${g.buyer.name} gave you ${giftWhat(g.sessionType)}` : `Your gift code for ${giftWhat(g.sessionType)}`,
     text: [
       `Hi ${toName},`,
       "",
@@ -155,6 +173,8 @@ export function giftCopy(g: MailGift): GiftMail | undefined {
 export type MintInput = {
   intent: string;
   cents: number;
+  sessionType: string;
+  kind: GiftKind;
   buyer: { name: string; email: string };
   to?: { name?: string; email?: string };
   note?: string;
@@ -180,6 +200,8 @@ export async function mintGift(store: Store, i: MintInput): Promise<{ gift: Gift
   const base = {
     code,
     cents: i.cents,
+    sessionType: i.sessionType,
+    kind: i.kind,
     intent: i.intent,
     buyer: i.buyer,
     ...(i.to?.email || i.to?.name ? { to: i.to } : {}),
@@ -208,7 +230,7 @@ export const spentWhy = (g: Gift | null, now = Date.now(), live = false) =>
 export type GiftBook = { code: string; booking: BookInput; /** The Stripe key is live (`isLiveKey`). */ live?: boolean };
 /** `repeat`: the booking this code already made, answered again; the caller does not redo the after-work. */
 export type GiftBookResult =
-  BookResult | { ok: true; record: BookingRecord; repeat: true } | { ok: false; reason: "none" | "used" | "expired" };
+  BookResult | { ok: true; record: BookingRecord; repeat: true } | { ok: false; reason: "none" | "used" | "expired" | "session" };
 
 /**
  * Books `booking` (its `deposit` is the dollars the gift covers) and marks the code redeemed. Call it only through the lock,
@@ -240,9 +262,12 @@ export async function giftBookOwn(
         : { ok: true, record: had }
       : { ok: false, reason: "used" };
   }
+  // A code books only the session it was bought for.
+  if (g.sessionType !== booking.slug) return { ok: false, reason: "session" };
   const why = spentWhy(g, now, live);
   if (why) return { ok: false, reason: why };
-  const res = await bookOwn(store, secret, { ...booking, intent }, kv);
+  // A full gift paid the whole session: the record says so (set here from the gift, never from the request).
+  const res = await bookOwn(store, secret, { ...booking, intent, ...(g.kind === "full" ? { paidInFull: "gift" as const } : {}) }, kv);
   if (res.ok) await mark(res.record.id);
   return res;
 }
@@ -253,7 +278,9 @@ export async function giftBookOwn(
 export const restoredCents = (giftCents: number, share: number) => (share > 0 ? giftCents : 0);
 
 export type GiftRestore = { code: string; booking: string; share: number };
-export type GiftRestored = { restored: { cents: number; expires: string; expired: boolean } | null };
+export type GiftRestored = {
+  restored: { cents: number; expires: string; expired: boolean; sessionType?: string; kind?: GiftKind } | null;
+};
 
 /** Clears the code's used mark when the booking that spent it (`booking`) is cancelled, at the value `restoredCents` gives.
     Only acts for that booking, so a second call finds no mark and does nothing. Keeps the code's own expiry: a code past it
@@ -266,5 +293,5 @@ export async function restoreGift(store: Store, { code, booking, share }: GiftRe
   const next: Gift = { ...g, cents };
   delete next.redeemed;
   await store.put(giftKey(code), next);
-  return { restored: { cents, expires: g.expires, expired: Date.parse(g.expires) <= now } };
+  return { restored: { cents, expires: g.expires, expired: Date.parse(g.expires) <= now, sessionType: g.sessionType, kind: g.kind } };
 }

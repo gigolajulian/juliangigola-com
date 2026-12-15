@@ -488,7 +488,7 @@ async function cancelGiftBooking(env: BookingEnv, r: BookingRecord, was: Booking
     { who, log: { kind: "cancelled", booking: r.id } },
   );
   const gone = { ...who, session: r.session, start: was.start, end: was.end };
-  const gift = { code, state, cents: got?.cents ?? 0, expires: got?.expires ?? "", mine: by === "julian" } as const;
+  const gift = { code, state, cents: got?.cents ?? 0, expires: got?.expires ?? "", mine: by === "julian", sessionType: got?.sessionType } as const;
   if (await sendCancelled(env.CLIENT_EMAIL, gone, { refund: "gift", usd: 0, back: 0, gift }))
     await logMail(env, r.email, cancelledSubject(gone), { to: "client", kind: "cancelled", booking: r.id });
   await sendWaitlist(env);

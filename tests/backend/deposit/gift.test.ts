@@ -38,6 +38,8 @@ const BODY = {
   where: "Studio",
 };
 const ASK = { buyerName: "Sam Buyer", buyerEmail: "sam@example.com", toName: "Ana", toEmail: "ana@example.com", note: "Happy birthday" };
+/** What the buy form posts: the session and the kind, never an amount. */
+const BUY = { ...ASK, sessionType: "portraits", kind: "deposit" };
 
 type Call = { url: string; init?: RequestInit };
 let calls: Call[];
@@ -87,10 +89,14 @@ async function signed(body: string, at = Math.floor(Date.now() / 1000)) {
   const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${at}.${body}`));
   return `t=${at},v1=${[...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
-/** Stripe's webhook for a paid gift. */
-async function deliverGift(id = GIFT_PI) {
+/** Stripe's webhook for a paid gift: a portraits deposit gift unless `over` says otherwise. */
+async function deliverGift(id = GIFT_PI, over: { sessionType?: string; giftKind?: string; cents?: number } = {}) {
+  const { cents = 25000, ...tags } = over;
   const metadata = {
     kind: "gift",
+    sessionType: "portraits",
+    giftKind: "deposit",
+    ...tags,
     buyerName: ASK.buyerName,
     buyerEmail: ASK.buyerEmail,
     toName: ASK.toName,
@@ -99,15 +105,15 @@ async function deliverGift(id = GIFT_PI) {
   };
   const body = JSON.stringify({
     type: "payment_intent.succeeded",
-    data: { object: { id, amount: 25000, amount_received: 25000, currency: "usd", receipt_email: ASK.buyerEmail, metadata } },
+    data: { object: { id, amount: cents, amount_received: cents, currency: "usd", receipt_email: ASK.buyerEmail, metadata } },
   });
   return hook(
     new Request("https://juliangigola.com/api/stripe", { method: "POST", body, headers: { "stripe-signature": await signed(body) } }),
   );
 }
 /** A paid gift's code, through the webhook. */
-async function mint(id = GIFT_PI) {
-  expect((await deliverGift(id)).status).toBe(200);
+async function mint(id = GIFT_PI, over: Parameters<typeof deliverGift>[1] = {}) {
+  expect((await deliverGift(id, over)).status).toBe(200);
   const code = /JG-[A-Z0-9]{4}-[A-Z0-9]{4}/.exec(mails.at(-1)!.text)![0];
   return code;
 }
@@ -134,32 +140,77 @@ describe("the code", () => {
 });
 
 describe("POST /api/gift", () => {
-  it("makes the fixed $250 intent, whatever amount was sent, tagged as a gift", async () => {
-    const res = await buy(json({ ...ASK, amount: 1 }));
-    expect(await res.json()).toEqual({ clientSecret: `${GIFT_PI}_secret_x`, intentId: GIFT_PI, amount: 25000, currency: "usd" });
+  it("makes the catalog's intent, whatever amount was sent, tagged as a gift for its session and kind", async () => {
+    const res = await buy(json({ ...BUY, amount: 1, cents: 1 }));
+    expect(await res.json()).toEqual({
+      clientSecret: `${GIFT_PI}_secret_x`,
+      intentId: GIFT_PI,
+      amount: 25000,
+      currency: "usd",
+      sessionType: "portraits",
+      kind: "deposit",
+    });
     const form = new URLSearchParams(String(stripeCalls()[0].init!.body));
     expect(form.get("amount")).toBe("25000");
     expect(form.get("metadata[kind]")).toBe("gift");
+    expect(form.get("metadata[sessionType]")).toBe("portraits");
+    expect(form.get("metadata[giftKind]")).toBe("deposit");
     expect(form.get("receipt_email")).toBe("sam@example.com");
     expect(form.get("metadata[toEmail]")).toBe("ana@example.com");
   });
 
   it("is off unless GIFTS_ON is 1", async () => {
     delete ctx.env.GIFTS_ON;
-    expect((await buy(json(ASK))).status).toBe(503);
+    expect((await buy(json(BUY))).status).toBe(503);
     expect(calls).toEqual([]);
   });
 
   it("is off on a live key, even with the flag on, and never calls Stripe", async () => {
     ctx.env.STRIPE_SECRET_KEY = "sk_live_x";
-    expect((await buy(json(ASK))).status).toBe(503);
+    expect((await buy(json(BUY))).status).toBe(503);
     expect(calls).toEqual([]);
   });
 
   it("refuses a missing name and a bad email", async () => {
-    expect((await buy(json({ ...ASK, buyerName: "" }))).status).toBe(400);
-    expect((await buy(json({ ...ASK, buyerEmail: "nope" }))).status).toBe(400);
-    expect((await buy(json({ ...ASK, toEmail: "nope" }))).status).toBe(400);
+    expect((await buy(json({ ...BUY, buyerName: "" }))).status).toBe(400);
+    expect((await buy(json({ ...BUY, buyerEmail: "nope" }))).status).toBe(400);
+    expect((await buy(json({ ...BUY, toEmail: "nope" }))).status).toBe(400);
+    expect(calls).toEqual([]);
+  });
+
+  it.each([
+    ["portraits", 25000, 65000],
+    ["headshots", 20000, 40000],
+    ["graduation", 20000, 40000],
+    ["digitals", 15000, 30000],
+    ["model-test", 10000, null],
+  ] as const)("prices %s at its deposit and, where the catalog has one, its full price", async (sessionType, deposit, full) => {
+    const one = async (kind: string) => {
+      calls.length = 0;
+      const res = await buy(json({ ...BUY, sessionType, kind, amount: 1 }));
+      return { res, form: new URLSearchParams(String(stripeCalls()[0]?.init?.body ?? "")) };
+    };
+    const d = await one("deposit");
+    expect((await d.res.json()).amount).toBe(deposit);
+    expect(d.form.get("amount")).toBe(String(deposit));
+    expect(d.form.get("metadata[sessionType]")).toBe(sessionType);
+    const f = await one("full");
+    if (full === null) {
+      // No full price in the catalog: refused, and Stripe is never asked.
+      expect(f.res.status).toBe(400);
+      expect(stripeCalls()).toEqual([]);
+    } else {
+      expect((await f.res.json()).amount).toBe(full);
+      expect(f.form.get("amount")).toBe(String(full));
+      expect(f.form.get("metadata[giftKind]")).toBe("full");
+    }
+  });
+
+  it("refuses a wedding, a call, an unknown session and a bad kind, and asks Stripe for nothing", async () => {
+    for (const sessionType of ["weddings", "wedding-call", "editorial", "nope", "", 5, undefined]) {
+      expect((await buy(json({ ...BUY, sessionType }))).status, String(sessionType)).toBe(400);
+    }
+    for (const kind of ["half", "", 1, undefined]) expect((await buy(json({ ...BUY, kind }))).status, String(kind)).toBe(400);
     expect(calls).toEqual([]);
   });
 });
@@ -177,6 +228,8 @@ describe("the webhook for a paid gift", () => {
     expect(gift).toMatchObject({
       code,
       cents: 25000,
+      sessionType: "portraits",
+      kind: "deposit",
       intent: GIFT_PI,
       buyer: { email: "sam@example.com" },
       to: { email: "ana@example.com" },
@@ -218,7 +271,16 @@ describe("GET /api/gift/<code>", () => {
   it("says a good code's size and date and nothing about who bought it", async () => {
     const code = await mint();
     const body = await (await ask(code.toLowerCase())).json();
-    expect(body).toEqual({ valid: true, cents: 25000, expires: new Date(Date.now() + 365 * 864e5).toISOString() });
+    expect(body).toEqual({
+      valid: true,
+      cents: 25000,
+      expires: new Date(Date.now() + 365 * 864e5).toISOString(),
+      sessionType: "portraits",
+      kind: "deposit",
+      label: "Portraits",
+    });
+    const full = await mint("pi_FULL1234567890", { sessionType: "digitals", giftKind: "full", cents: 30000 });
+    expect(await (await ask(full)).json()).toMatchObject({ valid: true, cents: 30000, sessionType: "digitals", kind: "full", label: "Studio digitals" });
   });
 
   it("says no to an unknown or malformed code, and is off with the flag", async () => {
@@ -287,11 +349,59 @@ describe("POST /api/deposit with a gift code", () => {
     expect(insertedEvents()).toBe(1);
   });
 
-  it("covers a cheaper session's deposit with the same code", async () => {
+  it("books only the session it was bought for, and says so", async () => {
     const code = await mint();
+    const res = await redeem(code, { ...BODY, slug: "digitals" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "That gift is for a portrait session. Pick that session to use it.", code: "gift_session" });
+    expect(insertedEvents()).toBe(0);
+    expect((await readCode(code)).redeemed).toBeUndefined();
+    // The lock refuses it too, whatever the route let through.
+    expect(await lockOp(lock(), "giftBook", { code, live: false, booking: { ...BODY, slug: "digitals", deposit: 150 } })).toEqual({
+      ok: false,
+      reason: "session",
+    });
+    expect((await redeem(code)).status).toBe(200);
+  });
+
+  it("covers the deposit of a digitals gift, and nothing else", async () => {
+    const code = await mint("pi_DIG1234567890", { sessionType: "digitals", cents: 15000 });
     const out = await (await redeem(code, { ...BODY, slug: "digitals" })).json();
-    const { record } = await lockOp(lock(), "get", out.booking.uid);
+    const record = (await lockOp(lock(), "get", out.booking.uid)).record!;
     expect(record).toMatchObject({ deposit: 150 });
+    expect(record.paidInFull).toBeUndefined();
+    expect((await redeem(code, { ...BODY, slug: "headshots", start: START })).status).toBe(409);
+  });
+
+  it("pays a whole session with a full gift: no card, marked paid in full, nothing due on the day", async () => {
+    const code = await mint("pi_FULLH12345678", { sessionType: "headshots", giftKind: "full", cents: 40000 });
+    const out = await (await redeem(code, { ...BODY, slug: "headshots" })).json();
+    expect(out).toMatchObject({ gift: true, status: "booked", amount: 0 });
+    const record = (await lockOp(lock(), "get", out.booking.uid)).record!;
+    expect(record).toMatchObject({ intent: `gift:${code}:1`, deposit: 400, paidInFull: "gift" });
+    expect(calls.some((c) => c.url.endsWith("/payment_intents"))).toBe(false);
+    // hello@, the booker's lead and the client's confirmation all say it.
+    const note = mails.find((m) => m.subject.startsWith("Booked with a gift"))!;
+    expect(note.text).toContain("Paid with gift code " + code + " ($400 of the $400). No card was charged.");
+    expect(note.text).toContain("Paid in full by gift: nothing is due on the day.");
+    const lead = await leadOf(ctx.env.INBOX as FakeKV, BODY.email);
+    expect(lead).toMatchObject({ paidInFull: "gift" });
+    expect(lead?.quote).toBeUndefined();
+    const mail = (clientMails[0] as { text: string }).text;
+    expect(mail).toContain("Paid in full: $400.00");
+    expect(mail).toContain("Gift code: " + code);
+    expect(mail).toContain(`Paid with gift code ${code}, in full. Nothing is due on the day. Cancel 24 hours or more before and I restore the code.`);
+    expect(mail).not.toMatch(/The balance is due|Deposit paid|\u2014|!/);
+  });
+
+  it("leaves a deposit gift's booking with its balance and quote", async () => {
+    const code = await mint();
+    await redeem(code);
+    const lead = await leadOf(ctx.env.INBOX as FakeKV, BODY.email);
+    expect(lead?.paidInFull).toBeUndefined();
+    expect(lead?.quote).toBe(650);
+    const mail = (clientMails[0] as { text: string }).text;
+    expect(mail).toContain(`Paid with gift code ${code}. The balance is due after the shoot. Cancel 24 hours or more before and I restore the code.`);
   });
 
   it("leaves the code unspent when the time is gone", async () => {
@@ -314,6 +424,8 @@ describe("POST /api/deposit with a gift code", () => {
     const old = (
       await lockOp(lock(), "giftMint", {
         intent: "pi_OLD123456789",
+        sessionType: "portraits",
+        kind: "deposit",
         cents: 25000,
         buyer: { name: "Old", email: "old@example.com" },
         now: Date.now() - 400 * 864e5,
@@ -335,7 +447,7 @@ describe("POST /api/deposit with a gift code", () => {
 
   it("refuses a code that does not cover the whole deposit (a part payment is not built)", async () => {
     const small = (
-      await lockOp(lock(), "giftMint", { intent: "pi_SMALL12345678", cents: 5000, buyer: { name: "S", email: "s@example.com" } })
+      await lockOp(lock(), "giftMint", { intent: "pi_SMALL12345678", sessionType: "portraits", kind: "deposit", cents: 5000, buyer: { name: "S", email: "s@example.com" } })
     ).gift;
     const res = await redeem(small.code);
     expect(res.status).toBe(409);
@@ -401,6 +513,21 @@ describe("cancelling a gift-paid booking restores the code", () => {
     expect((await book(code)).intent).toBe(`gift:${code}:3`);
   });
 
+  it("restores a full gift at its full value, for its own session", async () => {
+    const code = await mint("pi_FULLP12345678", { sessionType: "portraits", giftKind: "full", cents: 65000 });
+    const one = await book(code);
+    expect(one.paidInFull).toBe("gift");
+    await lockOp(lock(), "cancel", one.id);
+    const out = await cancelBooking(ctx.env as never, one, soon(one, 36), "client");
+    expect(out.restored).toEqual({ code, cents: 65000 });
+    const sent = (clientMails.at(-1) as { text: string }).text;
+    expect(sent).toContain(`Code: ${code}, worth $650, good until `);
+    expect(sent).toContain("It works for a portrait session at juliangigola.com/book.");
+    expect(await (await ask(code)).json()).toMatchObject({ valid: true, cents: 65000, kind: "full", sessionType: "portraits" });
+    // It books fresh, and again paid in full.
+    expect((await book(code)).paidInFull).toBe("gift");
+  });
+
   it("restores through the lock once: a second call finds no mark and does nothing", async () => {
     const code = await mint();
     const one = await book(code);
@@ -438,7 +565,7 @@ describe("cancelling a gift-paid booking restores the code", () => {
     expect(out.restored).toEqual({ code, cents: 25000 });
     const sent = (clientMails.at(-1) as { text: string }).text;
     expect(sent).toContain(`Your gift code was restored, not refunded to a card. Code: ${code}, worth $250, good until `);
-    expect(sent).toContain("It works on any session at juliangigola.com/book.");
+    expect(sent).toContain("It works for a portrait session at juliangigola.com/book.");
     expect(sent).not.toMatch(BAD);
     expect(sent).not.toContain("70%");
   });
@@ -514,11 +641,26 @@ describe("the buyer's copy and the test flag", () => {
     expect(clientMails).toEqual([]);
   });
 
+  it("words the gift mails by session and kind, short, first person", async () => {
+    const dep = await readCode(await mint());
+    expect(dep.mail.subject).toBe("Sam Buyer gave you a portrait session");
+    expect(dep.mail.text).toContain("Sam Buyer gave you a portrait session with me.");
+    expect(dep.mail.text).toContain(
+      "It covers the $250 deposit on a portrait session. The balance is due after the shoot. Pick a time at juliangigola.com/book and enter the code at the deposit step.",
+    );
+    const full = await readCode(await mint("pi_FULLM12345678", { sessionType: "graduation", giftKind: "full", cents: 40000 }));
+    expect(full.mail.subject).toBe("Sam Buyer gave you a graduation session");
+    expect(full.mail.text).toContain("It pays for a graduation session in full, $400. Nothing is due on the day.");
+    expect(full.copy!.text).toContain("It pays for a graduation session in full, $400. Nothing is due on the day.");
+    expect(full.copy!.text).toContain("I sent the code to ana@example.com.");
+    for (const m of [dep.mail, dep.copy!, full.mail, full.copy!]) expect(m.text + m.subject).not.toMatch(BAD);
+  });
+
   it("makes no copy when there is no recipient, or the recipient is the buyer", async () => {
     const buyer = { name: "S", email: "s@example.com" };
-    const a = (await lockOp(lock(), "giftMint", { intent: "pi_SELF123456789", cents: 25000, buyer })).gift;
+    const a = (await lockOp(lock(), "giftMint", { intent: "pi_SELF123456789", sessionType: "portraits", kind: "deposit", cents: 25000, buyer })).gift;
     expect(a.copy).toBeUndefined();
-    const b = (await lockOp(lock(), "giftMint", { intent: "pi_SELF223456789", cents: 25000, buyer, to: { email: "S@example.com" } })).gift;
+    const b = (await lockOp(lock(), "giftMint", { intent: "pi_SELF223456789", sessionType: "portraits", kind: "deposit", cents: 25000, buyer, to: { email: "S@example.com" } })).gift;
     expect(b.copy).toBeUndefined();
   });
 

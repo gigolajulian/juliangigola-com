@@ -199,6 +199,8 @@ export type Lead = {
   when?: string;
   /** Stripe dashboard link of a deposit paid for this person. */
   deposit?: string;
+  /** Their booked session was paid for whole by a gift code (the desk reads "Paid in full by gift"). */
+  paidInFull?: "gift";
   flags?: Flag[];
   snoozeUntil?: string;
   /** Set aside by Julian: out of every list but Archived. A new message brings it back. */
@@ -331,6 +333,8 @@ export type Change = {
   kind?: string;
   when?: string;
   deposit?: string;
+  /** A booking a gift code paid for whole. */
+  paidInFull?: "gift";
   /** A booked session's fixed price (`SESSIONS[slug].from`): the lead's quote, only while it has none of his own. */
   quote?: number;
   flag?: Flag;
@@ -446,6 +450,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   if (c.kind) next.kind = c.kind;
   if (c.when) next.when = c.when;
   if (c.deposit) next.deposit = c.deposit;
+  if (c.paidInFull) next.paidInFull = c.paidInFull;
   if (c.quote !== undefined && next.quote === undefined) next.quote = c.quote;
   if (c.flag && !next.flags?.includes(c.flag)) next.flags = [...(next.flags ?? []), c.flag];
   if (c.snippet !== undefined) Object.assign(next, { snippet: c.snippet.replace(/\s+/g, " ").trim().slice(0, 140), refs: c.refs });
