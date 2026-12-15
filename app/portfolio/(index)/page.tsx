@@ -9,7 +9,7 @@ import { CATEGORIES, PROJECTS, categoryLabel } from "@/lib/work/work";
 import ORDER from "@/lib/work/portfolio-order.json";
 
 export const metadata: Metadata = {
-  title: "Photography Portfolio, SF Bay Area",
+  title: "Photography Portfolio, San Francisco Bay Area",
   description:
     "Fashion editorials, brand campaigns, portraits, musician press photos, cover art, and music videos by Julian Gigola, photographer in the San Francisco Bay Area.",
   alternates: { canonical: "/portfolio" },

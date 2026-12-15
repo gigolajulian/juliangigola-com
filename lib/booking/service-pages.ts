@@ -231,7 +231,7 @@ export const BOOKING_PAGES: BookingPage[] = [
   {
     slug: "headshots",
     name: "Headshots",
-    title: "Headshot Photographer, San Jose & SF",
+    title: "Headshot Photographer, San Jose & Bay Area",
     description: `Professional headshots in San Francisco and San Jose: LinkedIn, corporate, actor, and press. Studio lighting, retouched selects, ready in ${heads.turnaround}.`,
     h1: "Headshots in San Jose & San Francisco",
     kicker: "LinkedIn · Corporate · Actors · Press",
@@ -446,7 +446,7 @@ export const BOOKING_PAGES: BookingPage[] = [
   {
     slug: "portraits",
     name: "Portraits",
-    title: "Portrait Photographer, San Jose & SF",
+    title: "Portrait Photographer, San Jose & Bay Area",
     description: `Portrait sessions in San Francisco and San Jose: one person and an hour, in the studio or somewhere that says something about you. Ready in ${portraits.turnaround}.`,
     h1: "Portraits in San Jose & San Francisco",
     kicker: "Studio · Location · Editorial",
@@ -1049,7 +1049,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     slug: "san-francisco-photographer",
     name: "San Francisco",
     area: ["San Francisco"],
-    title: "SF Photographer, Portraits, Headshots",
+    title: "San Francisco Photographer, Portraits, Headshots",
     description:
       "Photographer in San Francisco for portraits, headshots, and events, at City Hall, the Embarcadero, the Financial District, the Bay Bridge, and Twin Peaks.",
     h1: "Photographer in San Francisco",
