@@ -6,10 +6,11 @@ import * as React from "react";
 import { plainSrc } from "@/image-loader";
 import { qflag } from "@/lib/flags/query";
 
-/* `?ink=1` (or NEXT_PUBLIC_NAV_INK_LITE=1 at build): fewer looks for the same ink. Off until Julian has seen the recording.
+/* Fewer looks for the same ink. On since Julian saw the recording (2026-12-15, "Take it live. It's good."). Off switch:
+   NEXT_PUBLIC_NAV_INK_LITE=0 at build; `?ink=0` shows the old behavior for the tab.
    A photo that lands away from the bar starts no look, one that lands under it gets two looks, not the 1.1s tail;
    the tail skips a look when nothing scrolled since the last one (off the hero, where nothing glides). */
-const inkLite = () => process.env.NEXT_PUBLIC_NAV_INK_LITE === "1" || qflag("ink", "1");
+const inkLite = () => process.env.NEXT_PUBLIC_NAV_INK_LITE !== "0" && !qflag("ink", "0");
 
 /* The header (app/styles/navfx.css):
    1. `data-navtop` on the root while the bar has no ground: the top of a page, and on the homepage for as long
