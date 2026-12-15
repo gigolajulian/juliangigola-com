@@ -265,7 +265,8 @@ export function ProjectView({
             <div className="pj-lead">
               {lead.map((f) => (
                 <figure key={f.src} className="pj-r" style={{ "--arn": f.width / f.height } as React.CSSProperties}>
-                  {pic(f, "(max-width: 900px) 100vw, 30vw", true)}
+                  {/* with spreads the lead is hidden (ds.css) and the spread draws it, so it must not jump the queue */}
+                  {pic(f, "(max-width: 900px) 100vw, 30vw", !blocks)}
                 </figure>
               ))}
             </div>

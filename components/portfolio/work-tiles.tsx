@@ -32,7 +32,8 @@ export type WorkItem = {
 export const workItem = (p: WorkPayload): WorkItem => ({ slug: p.s, name: p.n, disciplines: p.d, credits: p.c, cover: p.cover });
 
 export const STRIP_SIZES = "(max-width: 767px) 82vw, 50vh";
-export const GRID_SIZES = "(max-width: 700px) 50vw, (max-width: 1000px) 33vw, 25vw";
+/* Phone: two columns less the page gutters, (100vw - 42px) / 2, measured at 320 to 700. 50vw sent a 2x phone the 640 rung for a 348px tile. */
+export const GRID_SIZES = "(max-width: 700px) calc(50vw - 21px), (max-width: 1000px) 33vw, 25vw";
 
 /** A gallery's cover says its own name in the caption: the image stays silent so it is not read twice. */
 export const altOf = (p: WorkItem) => (p.disciplines.join(", ").toLowerCase() === p.name.toLowerCase() ? "" : p.name);
