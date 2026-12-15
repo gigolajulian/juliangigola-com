@@ -1,4 +1,5 @@
 import { bake, foreign } from "@/components/site/nav-ink";
+import { heroSettleLite } from "@/lib/flags/hero-settle";
 import { homefix } from "@/lib/flags/homefix";
 import { clamp, type Ctx, type Driver } from "./engine";
 
@@ -36,6 +37,8 @@ type State = {
   out: boolean;
   toned: number;
   tonedY: number;
+  /** `?settle=1`: while the splash is up only the retone's landing and follow passes tone the captions (the engine's frames do not) */
+  lite?: boolean;
 };
 
 const ink = (n: Node) => {
@@ -142,12 +145,19 @@ function grid(im: HTMLImageElement) {
   LUM.set(im, { src, g });
   return g;
 }
+/** Calls `fn` as the given animations end. Lite: once, after the last of them (a cancelled one counts as ended); otherwise once per animation. */
+export function onSettled(as: Pick<Animation, "finished">[], fn: () => void, once: boolean) {
+  if (!once) return as.forEach((a) => a.finished.then(fn, () => {}));
+  void Promise.all(as.map((a) => a.finished.catch(() => {}))).then(fn);
+}
+
 /** The captions take the tone of the photo under each word. Throttled through `toned` and `tonedY`, the last pass and its scroll. */
-function toneCaptions(st: Pick<State, "letters" | "wall" | "toned" | "tonedY">) {
+function toneCaptions(st: Pick<State, "letters" | "wall" | "toned" | "tonedY" | "lite">, via = false) {
   const wallEl = st.wall;
   if (!st.letters.length || !wallEl) return;
   // the captions are hidden until the splash lands (mtscroll.css), and hit tests on the moving wall cost a restyle each: start at state 3
   if (/^[12]$/.test(document.documentElement.dataset.mtIntro ?? "")) return;
+  if (st.lite && !via && "mtIntro" in document.documentElement.dataset) return; // state 3: the engine's frames made ten passes here
   /* A pass cost 51 hit tests: 5 to 8ms at 1440, 52ms on a phone-speed CPU, and it ran every frame, idle included (measured on live).
      Now ten passes a second at most (the colour takes .15s to change anyway), and a word is hit tested at its two ends: the same photo under both
      is the photo under the whole word. Only a word that straddles two photos goes letter by letter. About 17 hit tests a pass.
@@ -300,6 +310,7 @@ export const heroDrivers: Driver[] = [
         more: el.querySelector<HTMLElement>(".mt-more .btn"),
         moreY: NaN,
         name: el.querySelector<HTMLElement>("[data-mt-name]"),
+        lite: heroSettleLite(),
         scroll: -1,
         mode: "",
         exit: -1,
@@ -349,27 +360,53 @@ export const heroDrivers: Driver[] = [
          photo seen changes there) and ending, a photo's src or load, the splash landing, a resize. A 300ms timer kept the page 4 to 5% busy at
          rest (audit 2026-12-13). Scroll goes through heroFrame. */
       let soon = 0;
-      const retone = () =>
-        soon ||
-        (soon = requestAnimationFrame(() => {
-          soon = 0;
-          // past the hero there are no captions to tone, and a phone's tagline is one ink (heroFrame)
-          if (st.mode === "p" || document.documentElement.hasAttribute("data-mt-pasthero")) return;
-          st.toned = 0; // a change, not a frame: past the throttle
-          toneCaptions(st);
-        }));
+      /* `?settle=1` (heroSettleLite, off until Julian has seen the recording): while the splash is up only two things retone: the landing's one
+         pass (2, past the throttle) and a hurried splash's follow (1, kept to the 100/280ms throttle). Each pass is 17 to 51 hit tests and two
+         restyles of #main for the inert flip, and the splash's own steps made about ten of them. */
+      const lite = !!st.lite;
+      let want = 0;
+      const schedule = (n: 0 | 1 | 2) => {
+        want = Math.max(want, n) as 0 | 1 | 2;
+        return (
+          soon ||
+          (soon = requestAnimationFrame(() => {
+            soon = 0;
+            const w = want;
+            want = 0;
+            // past the hero there are no captions to tone, and a phone's tagline is one ink (heroFrame)
+            if (st.mode === "p" || document.documentElement.hasAttribute("data-mt-pasthero")) return;
+            const splash = lite && "mtIntro" in document.documentElement.dataset;
+            if (splash && !w) return;
+            if (!splash || w === 2) st.toned = 0; // a change, not a frame: past the throttle
+            toneCaptions(st, true);
+          }))
+        );
+      };
+      const retone = () => schedule(0);
       // a swap's incoming photo (mt-dev) only counts once turned in: its src and load change nothing under a letter yet
       const plain = (n: EventTarget | Node | null) => n instanceof HTMLImageElement && !n.classList.contains("mt-dev");
       /* The last intro step comes while the splash's columns still rise (intro/index.tsx): toned then, a light theme word over a dark photo
          faded in dark and turned white once the splash ended (Mac QA, #2190). Each splash move retones as it lands, so the tagline's fade
          starts on the settled wall. A tap or key hurries the splash and the wall still moves as the tagline fades in: then it is followed
          frame by frame until it lands. */
+      let gen = 0;
       const settle = () => {
-        const as = st.wall?.getAnimations?.({ subtree: true }) ?? [];
-        as.forEach((a) => a.finished.then(() => ac.signal.aborted || retone(), () => {}));
+        /* lite: wait for the push, which is what moves the photos under the tagline, and not for the wall's own tail or the fades of the
+           captions and the overlay (.mt-ix): they run on to the splash's end, and the tagline starts to fade in about 350ms before it.
+           One that never ends would hold the pass back for good. */
+        const moves = (a: Animation) => {
+          const t = (a.effect as KeyframeEffect | null)?.target;
+          return !(t === st.wall || t?.tagName === "FIGCAPTION" || t?.classList.contains("mt-ix")) && a.effect?.getComputedTiming().endTime !== Infinity;
+        };
+        // lite: the grids are shrunk off the main thread, and the passes that used to run all through the splash were what primed them: do it here
+        if (lite && homefix()) st.wall?.querySelectorAll("img").forEach(grid);
+        const all = st.wall?.getAnimations?.({ subtree: true }) ?? [];
+        const as = lite ? all.filter(moves) : all;
+        const mine = ++gen; // the newest step's pass is the one that counts
+        onSettled(as, () => ac.signal.aborted || (lite ? mine === gen && schedule(2) : retone()), lite);
         const follow = () => {
-          if (ac.signal.aborted || !as.some((a) => a.playState === "running")) return;
-          if (as.some((a) => a.playbackRate > 1)) retone();
+          if (ac.signal.aborted || !all.some((a) => a.playState === "running")) return;
+          if (all.some((a) => a.playbackRate > 1)) lite ? schedule(1) : retone();
           requestAnimationFrame(follow);
         };
         follow();

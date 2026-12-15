@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.607
+
+Leads hover peek (#2285), Traffic funnel (#2291), hero settle inert (#2294), root error pages (#2296)
+
 ## v3.0.606
 
 Fix 404 share images on project, booking and headshot pages (#2297)

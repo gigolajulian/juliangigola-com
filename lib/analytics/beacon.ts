@@ -8,16 +8,23 @@
  *   blob1 path · blob2 'view' | 'click' · blob3 what was pressed · blob4 device
  *   double1 x · double2 y (in windows from the top, so > 1 is below the fold)
  *   double3 scroll depth reached, 0 to 1
+ * A funnel step is a row of its own: blob2 'event' · blob3 the step (EVENTS)
+ * · blob5 the session slug, once per page view. No name, no email, no amount.
  * ─────────────────────────────────────────────────────────────── */
 
 export const BEACON_DATASET = "jg_beacon";
 export const MAX_CLICKS = 50;
 const DEVICES = ["desktop", "tablet", "phone"] as const;
+export const MAX_EVENTS = 10;
+/** The booking and contact funnel, in order: a paid session opened, a time picked, the deposit step, paid; a note started, sent. */
+export const EVENTS = ["book", "time", "pay", "paid", "contact", "sent"] as const;
+export type FunnelEvent = (typeof EVENTS)[number];
+const SLUG = /^[a-z0-9-]{0,30}$/;
 const PATH = /^\/[\w\-/.#]{0,200}$/;
 
 // `v`: the first beacon of a page view. A tab hidden and shown again sends
 // its later clicks with `v: false`, so the view is counted once.
-export type Beacon = { p: string; v: boolean; d: number; dev: (typeof DEVICES)[number]; c: [number, number, string][] };
+export type Beacon = { p: string; v: boolean; d: number; dev: (typeof DEVICES)[number]; c: [number, number, string][]; e?: [FunnelEvent, string][] };
 
 const unit = (n: unknown, max = 1) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= max;
 
@@ -28,5 +35,15 @@ export function parseBeacon(body: unknown): Beacon | null {
   if (typeof b.v !== "boolean" || !unit(b.d) || !DEVICES.includes(b.dev as Beacon["dev"]) || !Array.isArray(b.c) || b.c.length > MAX_CLICKS)
     return null;
   const c = b.c.filter((k): k is [number, number, string] => Array.isArray(k) && unit(k[0]) && unit(k[1], 50) && typeof k[2] === "string");
-  return { p: b.p, v: b.v, d: b.d as number, dev: b.dev as Beacon["dev"], c: c.map(([x, y, l]) => [x, y, l.slice(0, 40)]) };
+  const e = (Array.isArray(b.e) ? b.e : [])
+    .filter((k): k is [FunnelEvent, string] => Array.isArray(k) && EVENTS.includes(k[0]) && typeof k[1] === "string" && SLUG.test(k[1]))
+    .slice(0, MAX_EVENTS);
+  return {
+    p: b.p,
+    v: b.v,
+    d: b.d as number,
+    dev: b.dev as Beacon["dev"],
+    c: c.map(([x, y, l]) => [x, y, l.slice(0, 40)]),
+    ...(e.length ? { e } : {}),
+  };
 }

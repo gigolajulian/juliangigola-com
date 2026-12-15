@@ -24,7 +24,10 @@ type Data = {
   topBots: Row[];
   google?: Google;
   bing?: Google;
+  funnel?: Funnel;
 };
+type Steps = { book: number; time: number; pay: number; paid: number; contact: number; sent: number };
+type Funnel = Steps | { error: string };
 type SearchRow = { key: string; clicks: number; impressions: number; position: number };
 type Google =
   { error: string } | { clicks: number; impressions: number; position: number | null; queries: SearchRow[]; pages: SearchRow[] };
@@ -145,6 +148,7 @@ export function AdminTraffic() {
             {list("Bots · 24h", data.topBots)}
           </div>
 
+          <FunnelBlock data={data.funnel} />
           <SearchBlock name="Google" source="Search Console" data={data.google} />
           <SearchBlock name="Bing" source="Bing Webmaster Tools" data={data.bing} />
         </>
@@ -207,6 +211,65 @@ function SearchBlock({ name, source, data: google }: { name: string; source: str
             {table("Pages", google.pages)}
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+/* The booking and contact funnel over the same seven days: how many page views
+   reached each step, and what share of the step before. From the site's own
+   beacon, so it counts only visitors who allow it, and only paid sessions. */
+const FUNNELS: { title: string; steps: [keyof Steps, string][] }[] = [
+  {
+    title: "Booking",
+    steps: [
+      ["book", "Book started"],
+      ["time", "Time picked"],
+      ["pay", "Deposit step"],
+      ["paid", "Paid"],
+    ],
+  },
+  {
+    title: "Contact",
+    steps: [
+      ["contact", "Contact started"],
+      ["sent", "Contact sent"],
+    ],
+  },
+];
+
+function FunnelBlock({ data }: { data?: Funnel }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <h2 className="font-display text-xl uppercase tracking-[0]">
+        Booking funnel
+        <span className="label ml-3 text-muted-foreground">last 7 days · share of the step before</span>
+      </h2>
+      {data && "error" in data ? (
+        <p className="label border border-border bg-card px-4 py-3 text-foreground">{data.error}</p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {FUNNELS.map(({ title, steps }) => (
+            <div key={title} className="border border-border p-4">
+              <h3 className="label mb-3 text-muted-foreground">{title}</h3>
+              <ul className="flex flex-col gap-1">
+                {steps.map(([k, label], i) => {
+                  const n = data?.[k] ?? 0;
+                  const before = i ? (data?.[steps[i - 1][0]] ?? 0) : 0;
+                  return (
+                    <li key={k} className="flex gap-3 text-sm">
+                      <span className="min-w-0 flex-1 truncate">{label}</span>
+                      <span className="tabular-nums text-muted-foreground">
+                        {n}
+                        {i ? ` · ${before ? `${Math.round((n / before) * 100)}%` : "–"}` : ""}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
