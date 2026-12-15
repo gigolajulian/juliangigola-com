@@ -93,14 +93,15 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
           </header>
           {/* The empty side of the title, filled with this session's own frames at their own shape. */}
           <div className="sv-pics" data-n={hero.length} aria-hidden="true">
-            {hero.map((f) => (
+            {hero.map((f, k) => (
               <Image
                 key={f.src}
                 src={f.src}
                 alt=""
                 width={f.width}
                 height={f.height}
-                sizes="(max-width: 1023px) 1px, 40vw"
+                // v3.css .sv-pics: a 42% column, 640px tall at most; two frames take 58%/80% and 38%/58% of it
+                sizes={`(max-width: 1023px) 1px, min(${hero.length > 1 ? (k ? 16 : 25) : 42}vw, ${Math.ceil(((hero.length > 1 ? (k ? 372 : 512) : 640) * f.width) / f.height)}px)`}
                 loading="eager"
                 style={{ background: f.color }}
               />
