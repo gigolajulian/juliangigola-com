@@ -25,6 +25,7 @@ import { StatTile } from "@/components/leads/numbers";
 import { CHIP, Deliver, InvoiceSheetB, makePdf } from "@/components/leads/invoice";
 import { kindOf } from "@/components/leads/shared";
 import { balance, deskTotals, isQuote, isSettled, overdue, stateChip, subtotal, usd, type Invoice } from "@/lib/leads/invoice";
+import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
 import { dayLabel, deskCall, sendLeadPatch, ymdPT, type Patch } from "@/lib/leads/lead-desk";
 import { errorText } from "@/lib/utils";
 import type { Lead, LeadSummary } from "@/lib/leads/leads";
@@ -62,10 +63,11 @@ export function InvoicesDesk({
   // null: the table. "": picking the lead. An id: that lead's sheet, once `full` is in.
   const [making, setMaking] = React.useState<string | null>(null);
   const [full, setFull] = React.useState<Lead | null>(null);
+  const [failed, setFailed] = React.useState(false);
   const load = React.useCallback(() => {
     deskCall<{ invoices: InvoiceRow[]; quotes?: InvoiceRow[] }>({ path: "/invoices" })
       .then((o) => setDocs({ invoices: o.invoices, quotes: o.quotes ?? [] }))
-      .catch((e: unknown) => setNote(errorText(e)));
+      .catch(() => setFailed(true));
   }, []);
   React.useEffect(load, [load]);
 
@@ -253,10 +255,18 @@ export function InvoicesDesk({
           ).filter((c) => !(isPhone && PHONE_HIDES.has(c.key)))}
         />
       ) : rows ? (
-        <Text color="secondary">
-          {show === "all" ? "No invoices yet. New invoice makes one from a lead." : "None here."}
-        </Text>
-      ) : null}
+        <EmptyLine>{show === "all" ? "No invoices yet. New invoice makes one from a lead." : "None here."}</EmptyLine>
+      ) : failed ? (
+        <FailedRetry
+          what="invoices"
+          onRetry={() => {
+            setFailed(false);
+            load();
+          }}
+        />
+      ) : (
+        <LoadingRows kind="agenda" rows={4} />
+      )}
     </Page>
   );
 }

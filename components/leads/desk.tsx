@@ -44,7 +44,8 @@ import { isStage, leadIdOf, leadStoreKey, leadSummary, shootTag, type Lead, type
 import { TodayDesk } from "@/components/leads/today";
 import { EdgeBack, isStandalone, STILL_CSS, swipeBackOn, useLeadHistory } from "@/components/leads/swipe-back";
 import { PullRefresh, RefreshButton, RefreshContext, RefreshNote, refreshLine, type Refresh } from "@/components/leads/pull-refresh";
-import { SkeletonRows, SkeletonText } from "@/components/leads/skeletons";
+import { SkeletonText } from "@/components/leads/skeletons";
+import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
 import { NewLeadDesk } from "@/components/leads/new-lead";
 import { BoardDesk } from "@/components/leads/board";
 import { CalendarDesk } from "@/components/leads/calendar";
@@ -64,7 +65,6 @@ import { type Filter } from "@/lib/leads/lead-desk";
 import { ProofsDesk } from "@/components/proofs/desk";
 import { PagesDesk, type PagesWorkData } from "@/components/leads/pages-work";
 import {
-  Eyebrow,
   FIND_KEY,
   FindGlyph,
   goItems,
@@ -509,17 +509,24 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       content={
         <LayoutContent role="main" label="Leads" padding={4}>
           <VStack gap={6}>
-            {error ? <Text color="secondary">{error}</Text> : null}
-            {wait && !boarding ? (
-              [3, 2].map((n, i) => (
-                <VStack key={i} gap={1}>
-                  <SkeletonText type="label" weight="semibold" width={i ? 64 : 90} />
-                  <SkeletonRows n={n} snippet={size !== "phone"} />
-                </VStack>
-              ))
-            ) : !leads && !error ? (
-              <Eyebrow>LOADING LEADS</Eyebrow>
+            {error ? (
+              <FailedRetry
+                what="leads"
+                rows={5}
+                onRetry={() => {
+                  setError(null);
+                  load();
+                }}
+              />
             ) : null}
+            {!leads && !error && !boarding
+              ? [3, 2].map((n, i) => (
+                  <VStack key={i} gap={1}>
+                    <SkeletonText type="label" weight="semibold" width={i ? 64 : 90} />
+                    <LoadingRows rows={n} snippet={size !== "phone"} />
+                  </VStack>
+                ))
+              : null}
             {boarding ? (
               <BoardDesk
                 leads={live.filter((l) => !l.archivedAt && l.stage !== "Lost" && matches(l, words))}
@@ -602,7 +609,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                 );
               })
             )}
-            {leads && !rows.length && !boarding ? <Text type="supporting">Nothing here.</Text> : null}
+            {leads && !rows.length && !boarding ? <EmptyLine rows={5}>{words ? "No leads match that." : "No leads here yet."}</EmptyLine> : null}
           </VStack>
         </LayoutContent>
       }
@@ -680,7 +687,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     pages: pagesWork ? (
       <PagesDesk data={pagesWork} size={size} editing={pagesEditing} setEditing={setPagesEditing} animated={swipe} live={isStandalone()} onDirty={(d) => (pagesDirty.current = d)} />
     ) : undefined,
-    money: <MoneyDesk />,
+    money: <MoneyDesk size={size} />,
     calendar: <CalendarDesk leads={live.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
     new: <NewLeadDesk leads={live} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
     // Today waits for the first list; until then the screen is home.

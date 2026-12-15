@@ -20,6 +20,7 @@ import { Divider } from "@astryxdesign/core/Divider";
 import { SW_URL, swScope } from "@/components/leads/setup";
 import { ContractTemplatesDesk } from "@/components/leads/contract";
 import { deskCall, ymdPT } from "@/lib/leads/lead-desk";
+import { FailedRetry, LoadingRows } from "@/components/leads/states";
 import { adminBlob, adminCall } from "@/lib/admin/admin-call";
 import { localSet } from "@/lib/storage";
 import type { Template } from "@/lib/leads/lead-crm";
@@ -77,16 +78,23 @@ export function HoursDesk() {
     if (!hours) throw new Error(lock);
     return hours;
   }, []);
-  React.useEffect(() => {
-    call().then(setHours, (e) => setNote(errorText(e)));
+  const [failed, setFailed] = React.useState(false);
+  const load = React.useCallback(() => {
+    call().then(setHours, () => setFailed(true));
   }, [call]);
+  React.useEffect(load, [load]);
 
   if (!hours)
     return (
       <Page gap={6} maxWidth={640} meta="When people can book" title="Calendar">
-        <Text type="code" size="sm" color="secondary">
-          {note || "Loading hours"}
-        </Text>
+        {failed ? <FailedRetry
+            what="your hours"
+            rows={5}
+            onRetry={() => {
+              setFailed(false);
+              load();
+            }}
+          /> : <LoadingRows rows={5} kind="agenda" />}
       </Page>
     );
   const edit = (h: Hours) => {

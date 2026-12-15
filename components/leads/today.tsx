@@ -23,6 +23,7 @@ import { About, joinParts, Age } from "@/components/leads/row";
 import { LeadRow } from "@/components/leads/lead-row";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { SkeletonRows } from "@/components/leads/skeletons";
+import { FailedRetry } from "@/components/leads/states";
 import { Meta, PageHead } from "@/components/leads/page-head";
 import { RefreshButton, RefreshNote } from "@/components/leads/pull-refresh";
 import { dueTasks, HIT_UP, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
@@ -252,11 +253,12 @@ export function TodayDesk({
   }, []);
   // Unpaid invoices past their due date, oldest due first; a line when they did not load.
   const [pastDue, setPastDue] = React.useState<InvoiceRow[] | string>((kept.pastDue as InvoiceRow[]) ?? []);
+  const [dueTry, setDueTry] = React.useState(0);
   React.useEffect(() => {
     deskCall<{ invoices: InvoiceRow[] }>({ path: "/invoices" })
       .then((o) => setPastDue(keep("pastDue", o.invoices.filter((i) => overdue(i, today)).sort((a, b) => dueOf(a).localeCompare(dueOf(b))))))
-      .catch(() => setPastDue("Overdue invoices did not load."));
-  }, [today]);
+      .catch(() => setPastDue("failed"));
+  }, [today, dueTry]);
   // Every lead's open tasks (`?tasks`), due within a week or late; leads put aside are left out, as Your move leaves them.
   const [taskRows, setTaskRows] = React.useState<TaskRow[] | string | null>((kept.tasks as TaskRow[]) ?? null);
   React.useEffect(() => {
@@ -555,9 +557,14 @@ export function TodayDesk({
                     <Button label="All leads" variant="ghost" onClick={() => show()} />
                   </HStack>
                   {typeof pastDue === "string" ? (
-                    <Text type="supporting" color="secondary">
-                      {pastDue}
-                    </Text>
+                    <FailedRetry
+                      what="overdue invoices"
+                      rows={0}
+                      onRetry={() => {
+                        setPastDue([]);
+                        setDueTry((n) => n + 1);
+                      }}
+                    />
                   ) : null}
                   {queued ? (
                     QUEUES.map(([q, name]) => {
