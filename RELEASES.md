@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.599
+
+Leads desk UX pass (#2268)
+
 ## v3.0.598
 
 The contact form widens on large screens (#2267)
