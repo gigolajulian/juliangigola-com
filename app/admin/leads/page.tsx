@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { LeadsDesk } from "@/components/leads/desk";
 import { startupImages } from "@/lib/leads/leads-startup";
+import { DESK_PAGES } from "@/lib/flags/deskpages";
+import { pagesWorkList } from "@/lib/admin/pages-work";
 
 /* ── the lead desk, on its own ────────────────────────────────────
  * A section of its own, hidden from search. The
@@ -30,12 +32,19 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 // The Astryx desk (components/leads/desk.tsx) since the original desk retired.
-export default function LeadsPage() {
+export default async function LeadsPage() {
+  // Pages and work (flag off by default): the editor's data and the editor itself load only when it is on.
+  let pagesWork;
+  if (DESK_PAGES) {
+    const [{ adminEditorProps }, { AdminEditor }] = await Promise.all([import("@/lib/admin/editor-props"), import("@/components/admin/editor")]);
+    const props = adminEditorProps();
+    pagesWork = { ...pagesWorkList(props), editor: <AdminEditor {...props} /> };
+  }
   return (
     // `data-workbench`: no site footer; `data-lead-app`: no site header. Edge to edge: the Astryx shell lays out
     // its own header, nav and tab bar; only the iPhone notch is kept clear here (the tab bar pads the home bar itself).
     <div data-workbench data-lead-app className="w-full pt-[env(safe-area-inset-top)]">
-      <LeadsDesk />
+      <LeadsDesk pagesWork={pagesWork} />
     </div>
   );
 }

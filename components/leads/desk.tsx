@@ -56,11 +56,12 @@ import { PanelDesk, StatsDesk } from "@/components/leads/numbers";
 import { DeviceDesk, HoursDesk, TemplatesDesk } from "@/components/leads/setup-panels";
 import { type Filter } from "@/lib/leads/lead-desk";
 import { ProofsDesk } from "@/components/proofs/desk";
+import { PagesDesk, type PagesWorkData } from "@/components/leads/pages-work";
 import {
   Eyebrow,
   FIND_KEY,
   FindGlyph,
-  GO,
+  goItems,
   isView,
   Nav,
   More,
@@ -146,7 +147,7 @@ function finderItems(leads: LeadSummary[] | null, openName: string | undefined):
         ]
       : []),
     { id: "go:new", label: "New lead", auxiliaryData: { group: "Do", words: ["add", "lead"] } },
-    ...GO,
+    ...goItems(),
   ];
 }
 
@@ -163,7 +164,8 @@ const groupAt =
 /** A phone's tab roots, and the pages beside them; anything else on a phone is opened from More and pushes over it. */
 const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "mail", "contacts", "new"];
 
-export function LeadsDesk() {
+/** `pagesWork`: the Pages and work page, sent by app/admin/leads/page.tsx only with lib/flags/deskpages.ts on. */
+export function LeadsDesk({ pagesWork }: { pagesWork?: PagesWorkData } = {}) {
   const [leads, setLeads] = React.useState<LeadSummary[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
@@ -633,6 +635,7 @@ export function LeadsDesk() {
     device: <DeviceDesk reload={load} signOut={signOut} />,
     more: <More go={show} find={() => setFinding(true)} />,
     proofs: <ProofsDesk embedded key={proofPick ?? ""} initial={proofPick ?? undefined} />,
+    pages: pagesWork ? <PagesDesk data={pagesWork} size={size} /> : undefined,
     money: <MoneyDesk />,
     calendar: <CalendarDesk leads={live.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
     new: <NewLeadDesk leads={live} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
@@ -673,8 +676,9 @@ export function LeadsDesk() {
   };
   const base = framed(screen);
   const shown = lead ?? base;
+  // The editor on Pages and work holds an unpublished draft: a pull would remount it.
   // eslint-disable-next-line react-hooks/refs -- only the touch handlers read it; set after the sign-in return, so no hook can
-  pullOk.current = !lead;
+  pullOk.current = !lead && screen !== "pages";
   if (!mode) return null;
   // A phone: the page, and the tab bar unless a lead brings its own action bar.
   const phoneShell = (
