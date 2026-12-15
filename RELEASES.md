@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.608
+
+Leads desk loading, empty and failed states (#2292)
+
 ## v3.0.607
 
 Leads hover peek (#2285), Traffic funnel (#2291), hero settle inert (#2294), root error pages (#2296)
