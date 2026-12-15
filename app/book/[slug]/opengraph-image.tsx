@@ -5,13 +5,7 @@ import { SESSIONS, isSession } from "@/lib/booking/catalog";
 
 export const size = CARD_SIZE;
 export const contentType = CARD_TYPE;
-
-const nameOf = (slug: string) => BOOK_MENU.find((x) => x.slug === slug)?.name ?? (isSession(slug) ? SESSIONS[slug].name : slug);
-
-export async function generateImageMetadata({ params }: { params: Promise<{ slug: string }> }) {
-  const alt = `Book ${nameOf((await params).slug).toLowerCase()} with Julian Gigola, with sample frames`;
-  return [{ id: "card", alt, size: CARD_SIZE, contentType: CARD_TYPE }];
-}
+export const alt = "Julian Gigola";
 
 export function generateStaticParams() {
   return Object.keys(SESSIONS).map((slug) => ({ slug }));
