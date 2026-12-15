@@ -223,8 +223,11 @@
 /* Julian's own line breaks: one line each at the normal headline size */
 [data-mtscroll] .mt-st-ln{display:block;white-space:nowrap}
 /* each line brightens as it rises; browsers without scroll timelines show it lit. Lit by the time the block is centred at
-   every width: the phone's later range left the last two lines under 3:1 mid-screen (audit 2026-12-12, P2) */
-@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){[data-mtscroll] .mt-st-ln{animation:mt-ln-lit linear both;animation-timeline:view();animation-range:cover 5% cover 28%}}}
+   every width: the phone's later range left the last two lines under 3:1 mid-screen (audit 2026-12-12, P2); 28% left an iPad
+   portrait's last line at 0.7 with the block centred (its line sits 81% down the screen), so 15%. Not on the wide layout:
+   there .mt-st clips with overflow hidden, a scroll box, so view() read the line's place inside it and the last line sat at 0.7 to
+   0.8 for good (QA, iPad 13 and every desktop, 2026-12-14). The other five sat lit, so the wide layout shows all six lit. */
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference) and (not ((min-width:1024px) and (min-height:600px))){[data-mtscroll] .mt-st-ln{animation:mt-ln-lit linear both;animation-timeline:view();animation-range:cover 3% cover 15%}}}
 /* colour, not opacity: WebKit could leave an opacity layer stale after a fast scroll reversal (QA, #1934) */
 @keyframes mt-ln-lit{from{color:color-mix(in srgb,currentColor 8%,transparent)}to{color:currentColor}}
 [data-mtscroll] .mt-st-facts{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:18px 32px;margin:0;padding-top:18px;border-top:1px solid var(--hair)}

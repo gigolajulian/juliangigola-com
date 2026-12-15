@@ -2020,7 +2020,9 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .fld textarea{min-height:88px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--ink) 28%,transparent)}
 .v3 .fld textarea:focus{border-color:var(--accent)}
 .v3 .fld.bad textarea{border-color:var(--err)}
-.v3 .fld textarea:focus-visible{box-shadow:none}
+/* focus: the box doubles to 2px, as an underlined field's rule does (a 1px colour change alone read as no ring, QA 2026-12-14) */
+.v3 .fld textarea:focus-visible{box-shadow:inset 0 0 0 1px var(--accent)}
+.v3 .fld.bad textarea:focus-visible{box-shadow:inset 0 0 0 1px var(--err)}
 .v3 .fld .fe{margin:0;text-align:left;font-size:14px;line-height:1.4;text-transform:none;letter-spacing:0}
 /* Two labelled groups (F1). */
 .v3 .grp{display:grid;gap:24px;margin:0;padding:0;border:0;min-width:0}
@@ -2070,8 +2072,9 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 :is(.flow,#p-flow):has(.f-wait) .f-body :is(ul.inc,.f-studio,.stabs-more,.f-talk){display:none}
 /* The off state (G1): every disabled button in a flow (booking, contact, enquiry) reads off, as the step bar's always did. The send button keeps its own sending fill (ds.css). */
 .v3 .flow .btn:disabled:not(.ds-sb){opacity:.35;cursor:default;pointer-events:none}
-/* Continue stays in view on tablets and desktops too (900 tall check): the bar rides the foot of the column, as on phones. */
-@media (min-width:700px){.v3 .f-bar{position:sticky;bottom:0;z-index:2;padding-block:16px;background:var(--bg)}
+/* Continue stays in view on tablets and desktops too (900 tall check): the bar rides the foot of the column, as on phones. Its rule,
+   as the phone's: a field under it read as the form's end (/book details at 1440x900 hid References, QA 2026-12-14). */
+@media (min-width:700px){.v3 .f-bar{position:sticky;bottom:0;z-index:2;padding-block:16px;background:var(--bg);border-top:1px solid var(--line)}
 html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 /* The call (booking mock, call picks): its label under the head; on phones the day strip's times as rows, the big number off. */
 .v3 .f-head .f-tag{color:var(--ink);font-size:11px;letter-spacing:.14em}
