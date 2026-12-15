@@ -158,7 +158,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   /* Real pages with no photo set of their own to date them by. /book sits
      with the booking pages; the rest with /portfolio. */
-  const plain = ["/about", "/contact", "/book", "/bts"].map((path) => ({
+  const plain = ["/about", "/contact", "/contact/form", "/book", "/bts"].map((path) => ({
     url: `${SITE}${path}`,
     changeFrequency: "monthly" as const,
     priority: path === "/book" ? 0.9 : 0.8,

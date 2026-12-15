@@ -10,6 +10,7 @@ crawlers allowed, training crawlers blocked.
 
 ## Done
 
+- /contact/form is in the sitemap (indexable, self-canonical) (commit "Add /contact/form to the sitemap")
 - Footer session links point at the landing pages (/portraits, /headshots, /graduation-photos, /model-digitals); the homepage Sessions screen already did (commit "Footer session links go to the landing pages")
 - Booking pages for headshots, graduation, portraits, model digitals, music, brand, with title, description, FAQ, Service and Offer data (PR #5, f70fe63)
 - Weddings booking page, /weddings (362a1b3)
@@ -46,7 +47,6 @@ crawlers allowed, training crawlers blocked.
 From the claude-seo audit, 2026-11-29 (each one measured on the live site the same day):
 
 9. Service `areaServed` on /headshots, /portraits, /weddings lists Los Angeles and New York beside the Bay Area cities. Keep if the travel line is wanted there; otherwise Bay Area only.
-10. /contact/form is indexable and self-canonical but not in the sitemap. (/book/* is done, see Done.)
 11. /portfolio, /portfolio/<slug> and /book carry only the sitewide graph: no BreadcrumbList, no CollectionPage or CreativeWork.
 12. Re-check Search Console around 2027-01-15 for /about, /portfolio/wired-magazine and /portfolio/coverart (titles changed 2026-12-02). Judge on clicks, not CTR: the whole site had 65 impressions from 2026-09-25 to 2026-11-30.
 13. /portraits title and h1 name San Francisco and San Jose, never "Bay Area".
