@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { AdminEditor } from "@/components/admin/editor";
 import { CONTENT } from "@/lib/content";
+import type { AdminProject } from "@/components/admin/editor/props";
 
 const fetchMock = vi.fn(async () => new Response(JSON.stringify({ message: "Bad credentials" }), { status: 401 }));
 
@@ -10,6 +11,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
   fetchMock.mockClear();
   window.localStorage.clear();
+});
+
+const frame = { src: "/work/x/01.jpg", width: 100, height: 150, color: "#111" };
+const project = (slug: string, name: string): AdminProject => ({
+  slug,
+  origin: slug,
+  name,
+  category: "Editorial",
+  categorySlug: "editorial",
+  images: [frame.src],
+  frames: [frame],
+  cover: frame,
+  intent: null,
+  title: name,
+  added: false,
+  credits: [],
 });
 
 const props = {
@@ -58,6 +75,20 @@ describe("AdminEditor", () => {
     expect(tab.getAttribute("aria-current")).toBe("true");
   });
 
+  it("has no Leads, Inbox, Traffic or SEO tabs, and opens the site map and preview as sheets", () => {
+    render(<AdminEditor {...props} />);
+    for (const gone of ["Leads", "Inbox", "Traffic", "SEO"]) expect(screen.queryByRole("button", { name: gone })).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Preview" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(screen.getByRole("complementary", { name: "Preview" }).className).toContain("compact:fixed");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByRole("complementary", { name: "Preview" }).className).not.toContain("compact:fixed");
+    // Motion has nothing on the site to show: no Preview column, no button.
+    fireEvent.click(screen.getByRole("button", { name: "Motion" }));
+    expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
+  });
+
   it("reads the repo through the site's pass-through, and says so when the Worker has no GitHub token", async () => {
     const fetch = vi.fn(async () => Response.json({ message: "This build has no GITHUB_TOKEN." }, { status: 503 }));
     vi.stubGlobal("fetch", fetch);
@@ -65,5 +96,55 @@ describe("AdminEditor", () => {
     expect(await screen.findByText(/no GITHUB_TOKEN/)).toBeTruthy();
     expect(fetch.mock.calls.some((c) => String((c as unknown[])[0]).includes("/api/admin/github/contents/"))).toBe(true);
     vi.unstubAllGlobals();
+  });
+
+  describe("embedded in the Leads desk", () => {
+    const withProject = { ...props, slugs: ["valgur"], projects: [project("valgur", "VALGUR")] };
+
+    it("goes where the nav prop says, and follows it when it changes", async () => {
+      // jsdom has no scrollIntoView: an opened row scrolls to itself.
+      Element.prototype.scrollIntoView = vi.fn();
+      const { rerender } = render(<AdminEditor {...withProject} nav={{ view: "projects", opened: "valgur" }} />);
+      await act(async () => {});
+      expect(screen.getByRole("button", { name: "Projects" }).getAttribute("aria-current")).toBe("true");
+      expect(document.querySelector("#admin-row-valgur [aria-expanded='true']")).toBeTruthy();
+      rerender(<AdminEditor {...withProject} nav={{ view: "contact" }} />);
+      await act(async () => {});
+      expect(screen.getByRole("button", { name: "Contact" }).getAttribute("aria-current")).toBe("true");
+    });
+
+    it("reports its own moves through onNav, not its first state", async () => {
+      const onNav = vi.fn();
+      render(<AdminEditor {...withProject} onNav={onNav} />);
+      await act(async () => {});
+      expect(onNav).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Motion" }));
+      expect(onNav).toHaveBeenLastCalledWith({ view: "video", opened: null });
+      fireEvent.click(screen.getByRole("button", { name: "Projects" }));
+      fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+      expect(onNav).toHaveBeenLastCalledWith({ view: "projects", opened: "valgur" });
+    });
+
+    it("tells the host when something is unpublished, and which project", async () => {
+      const onDirty = vi.fn();
+      const onDraft = vi.fn();
+      render(<AdminEditor {...withProject} onDirty={onDirty} onDraft={onDraft} />);
+      await act(async () => {});
+      expect(onDirty).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Contact" }));
+      fireEvent.change(screen.getByPlaceholderText("within 24 hours"), { target: { value: "same day" } });
+      expect(onDirty).toHaveBeenLastCalledWith(true);
+      expect(onDraft).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Projects" }));
+      fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+      expect(onDraft).toHaveBeenLastCalledWith({ edited: ["valgur"] });
+    });
+
+    it("takes the compact layout at any width with layout=desk", () => {
+      const { container, rerender } = render(<AdminEditor {...props} />);
+      expect(container.querySelector("[data-editor-desk]")).toBeNull();
+      rerender(<AdminEditor {...props} layout="desk" />);
+      expect(container.querySelector("[data-editor-desk]")).toBeTruthy();
+    });
   });
 });

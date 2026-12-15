@@ -395,7 +395,7 @@ export function Area({
   anchor?: string;
 }) {
   return (
-    <section id={anchor ? `field-${anchor}` : undefined} className="mt-8 flex scroll-mt-28 flex-col gap-6">
+    <section id={anchor ? `field-${anchor}` : undefined} className="mt-8 flex scroll-mt-28 flex-col compact:scroll-mt-44 gap-6">
       <h2 className="font-display border-b border-border pb-3 text-xl uppercase tracking-[0]">{title}</h2>
       {children}
     </section>
@@ -415,7 +415,7 @@ export function Field({
   anchor?: string;
 }) {
   return (
-    <label id={anchor ? `field-${anchor}` : undefined} className="flex scroll-mt-28 flex-col gap-2">
+    <label id={anchor ? `field-${anchor}` : undefined} className="flex scroll-mt-28 flex-col compact:scroll-mt-44 gap-2">
       <span className="label text-muted-foreground">{label}</span>
       {hint ? <span className="max-w-prose text-sm text-muted-foreground">{hint}</span> : null}
       {children}

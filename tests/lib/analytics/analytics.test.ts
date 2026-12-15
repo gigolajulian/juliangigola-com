@@ -46,7 +46,7 @@ describe("rumVisits", () => {
     });
     expect(await rumVisits("k", "date", "2026-11-01T00:00:00.000Z", "2026-11-08T00:00:00.000Z", 8)).toEqual(groups);
     expect(queries[0]).toBe(
-      `{viewer{accounts(filter:{accountTag:"${ACCOUNT}"}){rumPageloadEventsAdaptiveGroups(limit:8,filter:{datetime_geq:"2026-11-01T00:00:00.000Z",datetime_lt:"2026-11-08T00:00:00.000Z",userAgentBrowser_neq:"ChromeHeadless"},orderBy:[sum_visits_DESC]){sum{visits} dimensions{date}}}}}`,
+      `{viewer{accounts(filter:{accountTag:"${ACCOUNT}"}){rumPageloadEventsAdaptiveGroups(limit:8,filter:{datetime_geq:"2026-11-01T00:00:00.000Z",datetime_lt:"2026-11-08T00:00:00.000Z",userAgentBrowser_neq:"ChromeHeadless",AND:[{requestPath_notlike:"/admin%"},{requestPath_notlike:"/api%"}]},orderBy:[sum_visits_DESC]){sum{visits} dimensions{date}}}}}`,
     );
   });
 });

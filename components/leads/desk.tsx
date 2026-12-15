@@ -51,16 +51,17 @@ import { About, joinParts, Age, Next } from "@/components/leads/row";
 import { InvoicesDesk } from "@/components/leads/invoices";
 import { ContactsDesk } from "@/components/leads/contacts";
 import type { Contact } from "@/lib/leads/reply/contacts";
-import { MailDesk, waiting, type DeskMail } from "@/components/leads/reply";
+import { draftFor, MailDesk, waiting, type DeskMail } from "@/components/leads/reply";
 import { PanelDesk, StatsDesk } from "@/components/leads/numbers";
 import { DeviceDesk, HoursDesk, TemplatesDesk } from "@/components/leads/setup-panels";
 import { type Filter } from "@/lib/leads/lead-desk";
 import { ProofsDesk } from "@/components/proofs/desk";
+import { PagesDesk, type PagesWorkData } from "@/components/leads/pages-work";
 import {
   Eyebrow,
   FIND_KEY,
   FindGlyph,
-  GO,
+  goItems,
   isView,
   Nav,
   More,
@@ -104,6 +105,10 @@ const BOARD_STORE = "jg-leads-board";
 const stamp = (t: number) =>
   pacificFormat({ weekday: "short", month: "short", day: "numeric" }).format(new Date(t)).toUpperCase().replace(",", "");
 
+/* A phone held sideways: the app is portrait only (the manifest says so; Safari tabs ignore that), so a line over the desk asks for the phone upright. */
+const TURN_CSS =
+  "[data-turn]{display:none}@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){[data-astryx-desk]{visibility:hidden}[data-turn]{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:var(--color-background-body);color:var(--color-text-primary);font:400 16px/1.4 var(--font-family-body)}}";
+
 /* The palette on a phone: the whole screen, as a sheet, with the list taking what the field leaves. */
 const SHEET_CSS =
   "dialog[data-jg-sheet]{inset:0;margin:0;width:100vw!important;max-width:none!important;height:100dvh!important;max-height:none!important;border:0;border-radius:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}dialog[data-jg-sheet]>*{height:100%;max-height:none!important}";
@@ -118,8 +123,11 @@ function useStoredFlag(key: string): [boolean, (on: boolean) => void] {
   return [on, set];
 }
 
+/** A public project or page the palette can open: `group` is "Projects" or "Pages". */
+export type SiteLink = { href: string; label: string; group: "Projects" | "Pages" };
+
 /** What the Ctrl or Cmd K palette offers: every lead by name, email, shoot or stage, actions on the open lead, then every page. */
-function finderItems(leads: LeadSummary[] | null, openName: string | undefined): Found[] {
+function finderItems(leads: LeadSummary[] | null, openName: string | undefined, site: SiteLink[] = []): Found[] {
   return [
     ...(leads ?? [])
       .filter((l) => !l.trashedAt && l.id)
@@ -142,7 +150,9 @@ function finderItems(leads: LeadSummary[] | null, openName: string | undefined):
         ]
       : []),
     { id: "go:new", label: "New lead", auxiliaryData: { group: "Do", words: ["add", "lead"] } },
-    ...GO,
+    ...goItems(),
+    // Public projects and pages: picking one opens it in a new tab.
+    ...site.map((l) => ({ id: `site:${l.href}`, label: l.label, auxiliaryData: { group: l.group, words: [l.href] } })),
   ];
 }
 
@@ -159,7 +169,8 @@ const groupAt =
 /** A phone's tab roots, and the pages beside them; anything else on a phone is opened from More and pushes over it. */
 const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "mail", "contacts", "new"];
 
-export function LeadsDesk() {
+/** `pagesWork`: the Pages and work page, sent by app/admin/leads/page.tsx only with lib/flags/deskpages.ts on. */
+export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWork?: PagesWorkData }) {
   const [leads, setLeads] = React.useState<LeadSummary[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
@@ -174,6 +185,13 @@ export function LeadsDesk() {
   const [board, setBoard] = useStoredFlag(BOARD_STORE);
   // The gallery a lead's Galleries section opened the Proofs desk on; the side nav opens it on the list.
   const [proofPick, setProofPick] = React.useState<string | null>(null);
+  // Pages and work on a phone: the editor is pushed over the list.
+  const [pagesEditing, setPagesEditing] = React.useState(false);
+  // The editor there holds edits that are only in memory until published; leaving the page asks first.
+  const pagesDirty = React.useRef(false);
+  // A cancelled Back has used up its history step: a new key puts one back (useLeadHistory)
+  const [rearm, setRearm] = React.useState(0);
+  const [mailPick, setMailPick] = React.useState<string | null>(null);
   const [templates, setTemplates] = React.useState<Template[]>([]);
   const [templatesError, setTemplatesError] = React.useState<string | null>(null);
   // When the list was loaded: groups by date without reading the clock during render.
@@ -191,14 +209,23 @@ export function LeadsDesk() {
   const swipe = swipeBackOn();
   const sub = isPhone && !ROOTS.includes(screen);
   const closeLead = React.useCallback(() => setOpen(null), []);
+  /** Leaving Pages and work: true when nothing unpublished is there, or when asked and told to go. */
+  const leavePages = React.useCallback(() => {
+    if (pagesDirty.current && !window.confirm("Leave without publishing? Edits on Pages and work are not saved and will be lost.")) return false;
+    pagesDirty.current = false;
+    return true;
+  }, []);
   const stepBack = React.useCallback(() => {
     if (open) setOpen(null);
+    else if (pagesEditing) setPagesEditing(false);
+    else if (screen === "pages" && !leavePages()) setRearm((n) => n + 1);
     else {
       setScreen("more");
       setProofPick(null);
     }
-  }, [open]);
-  useLeadHistory(swipe, open ?? (sub ? screen : null), stepBack);
+  }, [open, pagesEditing, screen, leavePages]);
+  // the editor on Pages and work is a step of its own, so Back returns to the list, then to More
+  useLeadHistory(swipe, open ?? (sub ? (screen === "pages" ? `pages${pagesEditing ? ":edit" : ""}:${rearm}` : screen) : null), stepBack);
   // the animated back a lead's own back button runs, set by EdgeBack
   const edgePop = React.useRef<(() => void) | null>(null);
   const size: Size = isPhone ? "phone" : isMid ? "mid" : "wide";
@@ -276,8 +303,8 @@ export function LeadsDesk() {
   }, []);
   const openName = leads?.find((l) => l.id === open)?.name;
   const finder = React.useMemo(
-    () => createStaticSource<Found>(finderItems(leads, openName), { keywords: (i) => i.auxiliaryData?.words ?? [] }),
-    [leads, openName],
+    () => createStaticSource<Found>(finderItems(leads, openName, site), { keywords: (i) => i.auxiliaryData?.words ?? [] }),
+    [leads, openName, site],
   );
   // Astryx follows the site's own light/dark (html[data-theme], dark when unset), so the ink matches the page behind it.
   // Unknown until read: Astryx's root Theme writes data-theme onto <html> itself, so mounting it with a guess would lock that guess in.
@@ -350,9 +377,12 @@ export function LeadsDesk() {
   }, [leads, at, words]);
 
   const show = (v: View) => {
+    if (screen === "pages" && v !== "pages" && !leavePages()) return;
     setScreen(v);
+    setPagesEditing(false);
     setOpen(null);
     setProofPick(null);
+    setMailPick(null);
   };
 
   if (error === LOCKED) return <LockedGate desk="Leads" />;
@@ -576,6 +606,11 @@ export function LeadsDesk() {
       onChange={changed}
       onBack={swipe ? () => (edgePop.current ? edgePop.current() : closeLead()) : closeLead}
       reload={load}
+      draft={draftFor(mail, current.email)}
+      openDraft={(id) => {
+        show("mail");
+        setMailPick(id);
+      }}
       templates={templates}
       others={live.filter((o) => o.id !== current.id)}
       size={size}
@@ -612,7 +647,7 @@ export function LeadsDesk() {
         top={switcher}
       />
     ),
-    mail: mail ? <MailDesk mail={mail} reload={loadMail} top={switcher} size={size} /> : undefined,
+    mail: mail ? <MailDesk key={mailPick ?? ""} open={mailPick} mail={mail} reload={loadMail} top={switcher} size={size} /> : undefined,
     contacts: contacts ? <ContactsDesk contacts={contacts} setContacts={setContacts} top={switcher} size={size} open={(id) => setOpen(id)} /> : undefined,
     stats: <StatsDesk />,
     traffic: <PanelDesk which="traffic" />,
@@ -622,6 +657,9 @@ export function LeadsDesk() {
     device: <DeviceDesk reload={load} signOut={signOut} />,
     more: <More go={show} find={() => setFinding(true)} />,
     proofs: <ProofsDesk embedded key={proofPick ?? ""} initial={proofPick ?? undefined} />,
+    pages: pagesWork ? (
+      <PagesDesk data={pagesWork} size={size} editing={pagesEditing} setEditing={setPagesEditing} animated={swipe} live={isStandalone()} onDirty={(d) => (pagesDirty.current = d)} />
+    ) : undefined,
     money: <MoneyDesk />,
     calendar: <CalendarDesk leads={live.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
     new: <NewLeadDesk leads={live} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
@@ -662,8 +700,9 @@ export function LeadsDesk() {
   };
   const base = framed(screen);
   const shown = lead ?? base;
+  // The editor on Pages and work holds an unpublished draft: a pull would remount it.
   // eslint-disable-next-line react-hooks/refs -- only the touch handlers read it; set after the sign-in return, so no hook can
-  pullOk.current = !lead;
+  pullOk.current = !lead && screen !== "pages";
   if (!mode) return null;
   // A phone: the page, and the tab bar unless a lead brings its own action bar.
   const phoneShell = (
@@ -705,7 +744,7 @@ export function LeadsDesk() {
         ) : null}
         {/* The site sets mono capitals everywhere; Astryx sets its own type inside. */}
         {/* The site's capitals are unlayered element rules, so they beat Astryx's layers; this beats them inside the desk. */}
-        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${swipe ? STILL_CSS : ""}`}</style>
+        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${TURN_CSS}${swipe ? STILL_CSS : ""}`}</style>
         <div
           data-astryx-desk=""
           data-bars={size === "phone" ? "" : undefined}
@@ -755,10 +794,11 @@ export function LeadsDesk() {
             onValueChange={(id) => {
               setFinding(false);
               const page = id.slice(3);
-              if (id.startsWith("go:")) {
+              if (id.startsWith("site:")) window.open(id.slice(5), "_blank", "noopener");
+              else if (id.startsWith("go:")) {
                 if (isView(page)) show(page);
               } else if (id.startsWith("do:")) setAsk({ do: id.slice(3) as LeadAsk["do"], n: Date.now() });
-              else setOpen(leadIdOf(id));
+              else if (screen !== "pages" || leavePages()) setOpen(leadIdOf(id));
             }}
           />
           {size === "phone" ? (
@@ -788,6 +828,9 @@ export function LeadsDesk() {
               }
             />
           )}
+        </div>
+        <div data-turn="" aria-hidden="true">
+          Turn your phone upright
         </div>
       </RefreshContext.Provider>
     </Theme>

@@ -2,6 +2,7 @@ import type { SiteContent } from "@/lib/content";
 import type { Draft } from "@/lib/admin/publish";
 import type { TrashedProject } from "@/lib/work/added";
 import type { Bts, Credit } from "@/lib/work/work-types";
+import type { View } from "@/components/admin/editor/tabs";
 
 /** One thing a picker offers (`admin-picker.tsx`): callers map their own data down to it. */
 export type PickerItem = {
@@ -101,4 +102,24 @@ export type AdminEditorProps = {
   clients: PickerItem[];
   /** How many of them the homepage rack actually shows. */
   releaseLimit: number;
+};
+
+/** Where the editor is: its tab and the expanded project row. */
+export type EditorNav = { view: View; opened: string | null };
+
+/**
+ * What a host (the Leads desk) adds to embed the editor. All optional: with
+ * none of them `/admin` is the page it always was.
+ */
+export type AdminEditorEmbed = {
+  /** Sends the editor there when either value changes. A field left out is left alone. */
+  nav?: { view?: View; opened?: string | null };
+  /** The editor's own moves, from the tabs, the sitemap or a project row. Not called for the first state. */
+  onNav?: (s: EditorNav) => void;
+  /** "desk": the compact layout at any window width, for a column beside the desk's own nav. */
+  layout?: "page" | "desk";
+  /** Slugs of projects with unpublished edits, when that list changes. */
+  onDraft?: (d: { edited: string[] }) => void;
+  /** Whether anything at all is unpublished, when that changes. */
+  onDirty?: (dirty: boolean) => void;
 };

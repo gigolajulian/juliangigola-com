@@ -20,7 +20,7 @@ import {
 } from "@/lib/leads/leads";
 
 /** The desk's own lists, beside the stages. */
-const LISTS = ["needs", "open", "upcoming", "snoozed", "archived", "trash"] as const;
+const LISTS = ["needs", "open", "upcoming", "snoozed", "archived", "trash", "tests"] as const;
 /** A list of leads `inFilter` answers: a stage, or one of the desk's own lists. */
 export type Filter = (typeof LISTS)[number] | Stage;
 /** A tab or command id that names a Filter. */
@@ -62,6 +62,10 @@ export const isSnoozed = (l: LeadSummary) => !!l.snoozeUntil && Date.parse(l.sno
 export const isFinishedStage = (s: Stage) => s === "Delivered" || s === "Lost";
 /** Archived or in the trash: out of every list but its own. */
 export const isSetAside = (l: LeadSummary) => !!(l.archivedAt || l.trashedAt);
+/** A test, kept out of every list but Tests (admin UX review item 8): a name starting with TEST or QA TEST, his own
+    name, or hello@ itself (and its +tags). His other addresses are a secret (ADMIN_EMAILS), so they go by his name. */
+export const isTest = (l: Pick<LeadSummary, "name" | "email">) =>
+  /^(?:qa\W*)?test\b/i.test(l.name.trim()) || /^julian gigola$/i.test(l.name.trim()) || /^hello(?:\+[^@]*)?@juliangigola\.com$/i.test(l.email);
 /** His reminder has come round: it beats a snooze. */
 const due = (l: LeadSummary) => !!l.due && Date.parse(l.due) <= now();
 /** The desk's search: name, email, type of shoot or their message. */
@@ -70,6 +74,7 @@ export const matches = (l: LeadSummary, words: string) =>
 /** A licence ending soon brings back even a Delivered lead; a snooze holds it off. */
 export const needsRenewal = (l: LeadSummary) => !isSnoozed(l) && renewDue(l, now());
 export function needsMe(l: LeadSummary) {
+  if (isTest(l)) return false;
   if (needsRenewal(l)) return true;
   if (isSetAside(l) || isFinishedStage(l.stage)) return false;
   if (due(l)) return true;
@@ -96,6 +101,8 @@ export function nextStep(l: LeadSummary): string | null {
 export function inFilter(l: LeadSummary, f: Filter) {
   if (f === "trash") return !!l.trashedAt;
   if (f === "archived") return !!l.archivedAt && !l.trashedAt;
+  if (f === "tests") return isTest(l) && !isSetAside(l);
+  if (isTest(l)) return false;
   if (f === "needs") return needsMe(l);
   if (isSetAside(l)) return false;
   if (f === "upcoming") return !!l.when && Date.parse(l.when) > now() - 2 * 3600e3 && !isFinishedStage(l.stage);
