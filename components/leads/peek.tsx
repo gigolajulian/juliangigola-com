@@ -11,8 +11,10 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { useMenuPress } from "@astryxdesign/core/hooks";
+import { useHoverCard } from "@astryxdesign/core/HoverCard";
 import { WordFit } from "@/components/leads/word-fit";
 import { glyph } from "@/components/desk/chrome";
+import { DESK_HOVER } from "@/lib/flags/deskhover";
 import { ago, deskCall, nextStep, now } from "@/lib/leads/lead-desk";
 import { leadView } from "@/lib/leads/lead-view";
 import { usdTrim } from "@/lib/leads/invoice";
@@ -88,6 +90,104 @@ function run(from: number, to: number, zeta: number, upd: (p: number) => void, d
 const pkLabel: React.CSSProperties = { font: "400 12px var(--font-family-code)", color: "var(--color-text-secondary)", margin: "14px 0 3px" };
 const pkText: React.CSSProperties = { margin: 0, fontSize: 15, lineHeight: 1.4 };
 
+/** The lead's full record, read for the peek's money line and phone. `null` inside means the read failed. */
+function usePeekLead(l: LeadSummary) {
+  const [full, setFull] = React.useState<{ lead: Lead | null } | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    // Reading the lead marks nothing seen: the lead page does that when it opens.
+    deskCall<{ lead: Lead }>({ path: `?id=${encodeURIComponent(l.id ?? "")}` })
+      .then((o) => live && setFull({ lead: o.lead }))
+      .catch(() => live && setFull({ lead: null }));
+    return () => {
+      live = false;
+    };
+  }, [l.id]);
+  return full;
+}
+
+/** What the peek card says (name, stage road, next step, last contact, money), shared by the phone's held card and the desktop's hover card. `moreRef` is the part that fades in after the name. */
+function PeekBody({ l, full, moreRef }: { l: LeadSummary; full: { lead: Lead | null } | null; moreRef?: React.Ref<HTMLDivElement> }) {
+  const view = full?.lead ? leadView(full.lead, l, [], now()) : null;
+  const paid = view?.invoiced != null ? view.invoiced - (view.owed ?? 0) : 0;
+  const step = nextStep(l) ?? "Waiting on them";
+  const heard = l.mail ? `${l.mail.in ? "They wrote" : "You wrote"} ${ago(l.mail.at)} ago${l.mail.in && l.snippet ? `: ${l.snippet}` : ""}` : `Last heard ${ago(l.lastAt)} ago`;
+  const lost = l.stage === "Lost";
+  const at9 = ROAD.indexOf(l.stage as (typeof ROAD)[number]);
+  const money =
+    view?.invoiced != null
+      ? { a: `${usdTrim(paid)} paid`, b: `${usdTrim(view.owed ?? 0)} owed`, pct: (paid / view.invoiced) * 100 }
+      : l.paid
+        ? { a: "Deposit paid", b: l.quote ? `Quoted ${usdTrim(l.quote)}` : "", pct: 0 }
+        : { a: l.quote ? `Quoted ${usdTrim(l.quote)}` : "Nothing billed", b: "", pct: 0 };
+  return (
+    <>
+      <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+        <span
+          aria-hidden="true"
+          style={{ width: 8, height: 8, borderRadius: "50%", marginTop: 8, flex: "none", background: l.unread ? "var(--color-accent)" : "var(--color-text-secondary)", opacity: l.unread ? 1 : 0.5 }}
+        />
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 19, fontWeight: 600, lineHeight: 1.25 }}>
+            <WordFit text={l.name || l.email} lines={2} />
+          </div>
+          <div style={{ font: "400 13px var(--font-family-code)", color: "var(--color-text-secondary)", marginTop: 2 }}>
+            {[l.kind ? shootTag(l.kind) : null, l.stage].filter(Boolean).join(" · ")}
+          </div>
+        </div>
+      </div>
+      <div ref={moreRef}>
+        <div style={{ display: "flex", gap: 3, margin: "14px 0 0" }} aria-hidden="true">
+          {ROAD.map((s, i) => (
+            <i
+              key={s}
+              style={{
+                flex: 1,
+                height: 4,
+                borderRadius: 2,
+                background: lost ? "color-mix(in oklab, var(--color-text-error, #d4493f) 40%, var(--color-background-muted))" : i <= at9 ? "var(--color-accent)" : "var(--color-background-muted)",
+              }}
+            />
+          ))}
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", font: "400 12px var(--font-family-code)", color: "var(--color-text-secondary)", marginTop: 6 }}>
+          <span>{lost ? "Lost" : `Step ${at9 + 1} of ${ROAD.length}`}</span>
+          <span>{l.stage}</span>
+        </div>
+        <div style={pkLabel}>Your next step</div>
+        <p style={pkText}>
+          <WordFit text={step} lines={2} />
+        </p>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.2fr) minmax(0,1fr)", gap: 14 }}>
+          <div>
+            <div style={pkLabel}>Last contact</div>
+            <p style={{ ...pkText, fontSize: 14.5 }}>
+              <WordFit text={heard} lines={2} />
+            </p>
+          </div>
+          <div>
+            <div style={pkLabel}>Money</div>
+            <p style={{ ...pkText, fontSize: 14.5, font: "400 14.5px/1.4 var(--font-family-code)" }}>
+              {money.a}
+              {money.b ? (
+                <>
+                  <br />
+                  {money.b}
+                </>
+              ) : null}
+            </p>
+            {money.pct ? (
+              <div style={{ height: 4, borderRadius: 2, background: "var(--color-background-muted)", overflow: "hidden", marginTop: 10 }}>
+                <i style={{ display: "block", height: "100%", width: `${money.pct}%`, background: "var(--color-accent)" }} />
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
 /** The card, its backdrop and the menu, over the whole screen. `src` is the row it lifts from. */
 export function PeekLayer({
   l,
@@ -112,17 +212,7 @@ export function PeekLayer({
   const more = React.useRef<HTMLDivElement>(null);
   const set = React.useRef<(p: number) => void>(() => {});
   const at = React.useRef({ p: 0, stop: () => {} });
-  const [full, setFull] = React.useState<{ lead: Lead | null } | null>(null);
-  React.useEffect(() => {
-    let live = true;
-    // Reading the lead marks nothing seen: the lead page does that when it opens.
-    deskCall<{ lead: Lead }>({ path: `?id=${encodeURIComponent(l.id ?? "")}` })
-      .then((o) => live && setFull({ lead: o.lead }))
-      .catch(() => live && setFull({ lead: null }));
-    return () => {
-      live = false;
-    };
-  }, [l.id]);
+  const full = usePeekLead(l);
 
   // Open: the card grows out of the row (its place and width, only the row's height showing) while the rest fades in.
   React.useLayoutEffect(() => {
@@ -182,18 +272,6 @@ export function PeekLayer({
   }, [leave]);
 
   const phone = full?.lead?.phone || (l.email.startsWith("tel:") ? l.email.slice(4) : "");
-  const view = full?.lead ? leadView(full.lead, l, [], now()) : null;
-  const paid = view?.invoiced != null ? view.invoiced - (view.owed ?? 0) : 0;
-  const step = nextStep(l) ?? "Waiting on them";
-  const heard = l.mail ? `${l.mail.in ? "They wrote" : "You wrote"} ${ago(l.mail.at)} ago${l.mail.in && l.snippet ? `: ${l.snippet}` : ""}` : `Last heard ${ago(l.lastAt)} ago`;
-  const lost = l.stage === "Lost";
-  const at9 = ROAD.indexOf(l.stage as (typeof ROAD)[number]);
-  const money =
-    view?.invoiced != null
-      ? { a: `${usdTrim(paid)} paid`, b: `${usdTrim(view.owed ?? 0)} owed`, pct: (paid / view.invoiced) * 100 }
-      : l.paid
-        ? { a: "Deposit paid", b: l.quote ? `Quoted ${usdTrim(l.quote)}` : "", pct: 0 }
-        : { a: l.quote ? `Quoted ${usdTrim(l.quote)}` : "Nothing billed", b: "", pct: 0 };
 
   const item = (a: PeekAct, label: string, sub: string | undefined, Icon: ReturnType<typeof glyph>, o: { gap?: boolean; off?: boolean } = {}) => (
     <button
@@ -261,68 +339,7 @@ export function PeekLayer({
           cursor: "pointer",
         }}
       >
-        <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-          <span
-            aria-hidden="true"
-            style={{ width: 8, height: 8, borderRadius: "50%", marginTop: 8, flex: "none", background: l.unread ? "var(--color-accent)" : "var(--color-text-secondary)", opacity: l.unread ? 1 : 0.5 }}
-          />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 19, fontWeight: 600, lineHeight: 1.25 }}>
-              <WordFit text={l.name || l.email} lines={2} />
-            </div>
-            <div style={{ font: "400 13px var(--font-family-code)", color: "var(--color-text-secondary)", marginTop: 2 }}>
-              {[l.kind ? shootTag(l.kind) : null, l.stage].filter(Boolean).join(" · ")}
-            </div>
-          </div>
-        </div>
-        <div ref={more}>
-          <div style={{ display: "flex", gap: 3, margin: "14px 0 0" }} aria-hidden="true">
-            {ROAD.map((s, i) => (
-              <i
-                key={s}
-                style={{
-                  flex: 1,
-                  height: 4,
-                  borderRadius: 2,
-                  background: lost ? "color-mix(in oklab, var(--color-text-error, #d4493f) 40%, var(--color-background-muted))" : i <= at9 ? "var(--color-accent)" : "var(--color-background-muted)",
-                }}
-              />
-            ))}
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", font: "400 12px var(--font-family-code)", color: "var(--color-text-secondary)", marginTop: 6 }}>
-            <span>{lost ? "Lost" : `Step ${at9 + 1} of ${ROAD.length}`}</span>
-            <span>{l.stage}</span>
-          </div>
-          <div style={pkLabel}>Your next step</div>
-          <p style={pkText}>
-            <WordFit text={step} lines={2} />
-          </p>
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.2fr) minmax(0,1fr)", gap: 14 }}>
-            <div>
-              <div style={pkLabel}>Last contact</div>
-              <p style={{ ...pkText, fontSize: 14.5 }}>
-                <WordFit text={heard} lines={2} />
-              </p>
-            </div>
-            <div>
-              <div style={pkLabel}>Money</div>
-              <p style={{ ...pkText, fontSize: 14.5, font: "400 14.5px/1.4 var(--font-family-code)" }}>
-                {money.a}
-                {money.b ? (
-                  <>
-                    <br />
-                    {money.b}
-                  </>
-                ) : null}
-              </p>
-              {money.pct ? (
-                <div style={{ height: 4, borderRadius: 2, background: "var(--color-background-muted)", overflow: "hidden", marginTop: 10 }}>
-                  <i style={{ display: "block", height: "100%", width: `${money.pct}%`, background: "var(--color-accent)" }} />
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </div>
+        <PeekBody l={l} full={full} moreRef={more} />
       </div>
       <div
         ref={menuRef}
@@ -457,4 +474,103 @@ export function usePeek(l: LeadSummary, act: (a: PeekAct, l: LeadSummary) => voi
     />
   ) : null;
   return { row, layer, clicked: press.isTriggerClickFromPress };
+}
+
+/* ── rest the mouse on a row: the desktop peek (lib/flags/deskhover.ts) ──
+ * The same card as the phone's hold, without its menu, in Astryx's hover card beside the row. A pointer that can hover and is
+ * fine (a mouse or trackpad) resting HOVER.delayMs opens it; leaving closes it after HOVER.graceMs, so moving onto the card
+ * keeps it. Escape, a scroll or a press on the row close it. It stays shut while a button is down (a drag), while a menu or
+ * dialog is open, and for a focused row (no open on focus). The hover card runs controlled: its own hover timers are off.
+ * ─────────────────────────────────────────────────────────────── */
+
+export const HOVER = {
+  /** The pointer rests this long on a row before the card opens, ms. */
+  delayMs: 500,
+  /** The pointer may leave this long, ms, and cross to the card without it closing. */
+  graceMs: 150,
+  width: 340,
+} as const;
+
+const FINE = "(hover: hover) and (pointer: fine)";
+const watchFine = (cb: () => void) => {
+  const m = matchMedia(FINE);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+};
+const finePointer = () => typeof matchMedia === "function" && matchMedia(FINE).matches;
+/** A menu or a dialog is open: the card keeps out of its way. */
+const covered = () => !!document.querySelector('dialog[open],[role="menu"],[aria-modal="true"]');
+
+/** The card's fade: opacity only, and none under reduced motion. Written over Astryx's own slide and scale. */
+const FADE = ".jg-hover-peek{animation:jg-hover-fade 150ms linear!important}@keyframes jg-hover-fade{from{opacity:0}to{opacity:1}}@media (prefers-reduced-motion:reduce){.jg-hover-peek{animation:none!important}}";
+
+/**
+ * The hover peek for one row: spread `row` on the list item, draw `layer` beside it. `enabled` is off where the phone's hold has the row.
+ * `open` is the row's own tap, which a press on the card does too.
+ */
+export function useHoverPeek(l: LeadSummary, open: (l: LeadSummary) => void, enabled: boolean) {
+  const fine = React.useSyncExternalStore(
+    (cb) => (typeof matchMedia === "function" ? watchFine(cb) : () => {}),
+    finePointer,
+    () => false,
+  );
+  const [shown, setShown] = React.useState(false);
+  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hide = React.useCallback(() => {
+    clearTimeout(timer.current);
+    setShown(false);
+  }, []);
+  const card = useHoverCard({ placement: "end", alignment: "start", isEnabled: false, isOpen: shown, onHide: hide, label: "Lead preview" });
+  const on = DESK_HOVER && enabled && fine;
+  const after = (ms: number, fn: () => void) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(fn, ms);
+  };
+  React.useEffect(() => () => clearTimeout(timer.current), []);
+  // a scroll under the card, or Escape, closes it
+  React.useEffect(() => {
+    if (!shown) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && hide();
+    addEventListener("scroll", hide, { capture: true, passive: true });
+    addEventListener("keydown", esc);
+    return () => {
+      removeEventListener("scroll", hide, { capture: true });
+      removeEventListener("keydown", esc);
+    };
+  }, [shown, hide]);
+  const row = {
+    ref: card.ref,
+    onMouseEnter: (e: React.MouseEvent) => {
+      // a button already down is a drag coming through, not a rest
+      if (!on || e.buttons) return;
+      after(HOVER.delayMs, () => !covered() && setShown(true));
+    },
+    onMouseLeave: () => (shown ? after(HOVER.graceMs, hide) : clearTimeout(timer.current)),
+    // a press is a click or the start of a drag: the card goes
+    onPointerDown: hide,
+  };
+  const layer = on
+    ? card.renderHoverCard(
+        <div
+          className="jg-hover-peek-body"
+          role="presentation"
+          onMouseEnter={() => clearTimeout(timer.current)}
+          onMouseLeave={() => after(HOVER.graceMs, hide)}
+          onClick={() => {
+            hide();
+            open(l);
+          }}
+          style={{ width: HOVER.width, cursor: "pointer", color: "var(--color-text-primary)", font: "400 16px/1.45 var(--font-family-body)" }}
+        >
+          <style>{FADE}</style>
+          <HoverPeekBody l={l} />
+        </div>,
+        { className: "jg-hover-peek" },
+      )
+    : null;
+  return { row, layer };
+}
+
+function HoverPeekBody({ l }: { l: LeadSummary }) {
+  return <PeekBody l={l} full={usePeekLead(l)} />;
 }
