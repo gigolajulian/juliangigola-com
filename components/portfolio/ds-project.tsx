@@ -15,7 +15,8 @@ import type { SpreadBlock } from "@/lib/work/spreads";
 export type DsFrame = { src: string; width: number; height: number; color?: string; alt: string };
 
 const nn = (n: number) => String(n).padStart(2, "0");
-/* Widths as ds.css lays them out: a lone portrait is 92svh tall, and a phone row is one full frame, then a pair. */
+/* Widths as ds.css lays them out: a lone portrait is 92svh tall (capped by the screen width less the gutters, so 100vw: 70vw left an
+   iPad portrait at about 0.75 of its width, QA 2026-12-14), and a phone row is one full frame, then a pair. */
 const sizes = (kind: SpreadBlock["kind"], f: DsFrame, k: number) =>
   f.width > f.height
     ? "100vw"
@@ -23,7 +24,7 @@ const sizes = (kind: SpreadBlock["kind"], f: DsFrame, k: number) =>
       ? "50vw"
       : kind === "row"
         ? `(max-width: 700px) ${k ? 50 : 100}vw, 34vw`
-        : `(max-width: 700px) 100vw, min(70vw, ${Math.ceil((92 * f.width) / f.height)}vh)`;
+        : `(max-width: 700px) 100vw, min(100vw, ${Math.ceil((92 * f.width) / f.height)}vh)`;
 
 /** The frames after the hero as edited spreads (pair, row of three, full), and the phone's counter bar. */
 export function DsSpreads({
