@@ -3,6 +3,8 @@ import { isAdminEmail } from "@/lib/admin/access";
 import { refuseHuman } from "@/lib/admin/vouch";
 import { lockOp } from "@/lib/lock/client";
 import { bodyOf, json, statusOf, upstreamError } from "@/lib/http";
+import { leadHistory } from "@/lib/leads/lead-view";
+import { readLead } from "@/lib/leads/lead-store";
 import { saveDraft as saveGmailDraft } from "@/lib/leads/mail/drafts";
 import { examplesById, openMail, type HeldDraft, type OpenMail } from "@/lib/leads/reply/desk";
 import { draftReply, saveDraft } from "@/lib/leads/reply/draft";
@@ -17,7 +19,7 @@ import { errorText, logged } from "@/lib/utils";
  * - "open": the email, its draft and what the draft learned from. A draft is
  *   written the first time it is opened (neurons only when he looks), never
  *   for vendor mail or mail already answered or filed.
- * - "redraft": a fresh draft. "not_lead": files it.
+ * - "redraft": a fresh draft (with a few lines from the sender's lead, when they have one). "not_lead": files it.
  * - "send" `{ text }`: his edited text, marks taken out, into a Gmail draft in
  *   the email's thread with his signature (the lead desk's own path,
  *   `lib/leads/mail`), sent once through the booking lock. The Gmail draft id
@@ -55,7 +57,10 @@ const shown = async (g: Gate, m: OpenMail, draft: HeldDraft | null) =>
   json({ mail: { ...m, draft: undefined }, draft, learned: draft ? await examplesById(g.desk.db, g.s, draft.learned) : [] });
 
 async function redraft(g: Gate, m: OpenMail) {
-  const d = await draftReply(g.desk, g.s, m.body, m.category);
+  // What his records say about a returning client goes into the prompt; a failed lookup drafts without it.
+  // The sender's own lead only: a stylist listed on a client's lead must not get that client's history or amounts.
+  const history = await g.s.id(m.body.from).then((id) => readLead(g.kv, g.s, id)).then((lead) => (lead ? leadHistory(lead) : ""), logged("desk: history"));
+  const d = await draftReply(g.desk, g.s, m.body, m.category, undefined, undefined, history || undefined);
   if (!d) return null;
   // A Gmail draft already made for this email is kept, so a send after the redraft still reuses it.
   const held: HeldDraft = m.draft?.gmail ? { ...d, gmail: m.draft.gmail } : d;

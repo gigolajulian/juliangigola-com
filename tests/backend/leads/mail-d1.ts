@@ -22,7 +22,8 @@ export function d1(): MailDb & { raw: Sqlite } {
       bind: (...v) => {
         const st = raw.prepare(sql);
                 return {
-          run: async () => st.run(...v),
+          // D1 reports changed rows under `meta`.
+          run: async () => ({ meta: { changes: Number((st.run(...v) as { changes: number | bigint }).changes) } }),
           all: async <T>() => ({ results: st.all(...v) as T[] }),
           first: async <T>() => (st.get(...v) as T | undefined) ?? null,
         };

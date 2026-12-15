@@ -5,8 +5,8 @@
  */
 import { callSheet, fillTemplate, mailable, TEMPLATES, type Template } from "@/lib/leads/lead-crm";
 import { balance, depositOfLead, isSettled, subtotal } from "@/lib/leads/invoice";
-import { dateTimeLabel, needsRenewal, nextStep } from "@/lib/leads/lead-desk";
-import { handPayments, isLate, NUDGES, quoteNudge, type Lead, type LeadEvent, type LeadSummary } from "@/lib/leads/leads";
+import { dateTimeLabel, dayLabel, needsRenewal, nextStep } from "@/lib/leads/lead-desk";
+import { handPayments, isLate, NUDGES, quoteNudge, WON, type Lead, type LeadEvent, type LeadSummary } from "@/lib/leads/leads";
 
 /** A mail to write: to, subject, body. */
 export type MailParts = [to: string, subject: string, body: string];
@@ -104,4 +104,30 @@ export function leadView(lead: Lead | null, summary: LeadSummary, templates: Tem
     owed,
     paidAt,
   };
+}
+
+/** The most `leadHistory` returns: it goes into a draft prompt. */
+const HISTORY_MAX = 600;
+
+/**
+ * A few plain lines about a client for the reply desk's drafts: stage, kind of shoot, session day, what was invoiced
+ * and owed, whether the gallery is delivered, the last event. From the record only; no address, phone or notes.
+ * "" for a lead that has not got past an inquiry, so a stranger is not presented as a client.
+ */
+export function leadHistory(l: Lead): string {
+  const day = (iso: string) => `${dayLabel(iso)}, ${iso.slice(0, 4)}`;
+  const invoices = l.invoices ?? [];
+  const money = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+  const owed = invoices.filter((v) => !isSettled(v)).reduce((n, v) => n + balance(v), 0);
+  const facts = [
+    l.when && `Session: ${day(l.when)}.`,
+    invoices.length && `Invoiced ${money(subtotal(invoices.flatMap((v) => v.lines)))}${owed > 0 ? `, still owed ${money(owed)}` : ", paid in full"}.`,
+    (l.stage === "Delivered" || l.events.some((e) => e.kind === "download")) && "Gallery delivered.",
+  ].filter(Boolean);
+  if (!facts.length && !WON.includes(l.stage)) return "";
+  const last = l.events.at(-1);
+  return [`Stage: ${l.stage}.`, l.kind && `Kind of shoot: ${l.kind.slice(0, 60)}.`, ...facts, last && `Last event: ${last.kind}, ${day(last.at)}.`]
+    .filter(Boolean)
+    .join("\n")
+    .slice(0, HISTORY_MAX);
 }
