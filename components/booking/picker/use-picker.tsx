@@ -4,6 +4,7 @@ import * as React from "react";
 import type { DepositBody } from "@/components/booking/deposit-step";
 import { ORB_ROUND } from "@/components/effects/orb";
 import { TZ } from "@/lib/time-zone";
+import { track } from "@/lib/analytics/track";
 import { e164, fromIso, minutesOf, STEP_AT, WHERE, type PickedTime, type Step, type StepsSkin } from "@/components/booking/picker/parts";
 import { takesDeposit } from "@/lib/leads/deposit-terms";
 import { byCodeUnit } from "@/lib/utils";
@@ -117,6 +118,17 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
   React.useEffect(() => {
     void load();
   }, [load]);
+
+  /* The booking funnel of /admin's Traffic tab: a paid session's times shown, then the step it reaches. A reschedule
+     (`onPicked`) and the free call are not bookings; each step counts once per page view (`lib/analytics/track.ts`). */
+  const counted = paid && !onPicked;
+  React.useEffect(() => {
+    if (!counted) return;
+    if (state === "ready") track("book", slug);
+    if (step === "form") track("time", slug);
+    if (step === "pay") track("pay", slug);
+    if (step === "done") track("paid", slug);
+  }, [counted, state, step, slug]);
 
   const open = (date: string) => new Set((days?.[date] ?? []).map((s) => minutesOf(s)));
 

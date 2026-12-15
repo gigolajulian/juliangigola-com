@@ -9,6 +9,7 @@ import type { ContactState } from "@/lib/leads/enquiry";
 import type { Session } from "@/lib/booking/catalog";
 import { looksLikeEmail, pad } from "@/lib/utils";
 import { useDs } from "@/lib/flags/ds";
+import { track } from "@/lib/analytics/track";
 
 /* JG V3 stepper ("one stepper" for booking and inquiry): the
    step rail, the head, the body, the action bar, and the sticky photo with
@@ -377,6 +378,17 @@ export function useEnquiry() {
       b = setTimeout(() => setHeld(true), rest + SENT_HOLD);
     return () => (clearTimeout(a), clearTimeout(b));
   }, [real, ds]);
+  /* The contact funnel of /admin's Traffic tab: the first input in an enquiry form, then the note sent. */
+  React.useEffect(() => {
+    const typed = (e: Event) => {
+      if ((e.target as Element | null)?.closest("form")?.elements.namedItem("context")) track("contact");
+    };
+    document.addEventListener("input", typed, true);
+    return () => document.removeEventListener("input", typed, true);
+  }, []);
+  React.useEffect(() => {
+    if (state.status === "sent") track("sent");
+  }, [state.status]);
   const ts = useTurnstile();
   // the button reads Sending while Turnstile checks, so the check adds no wait of its own
   const [checking, setChecking] = React.useState(false);

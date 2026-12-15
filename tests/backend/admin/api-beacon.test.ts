@@ -21,6 +21,19 @@ describe("POST /api/beacon", () => {
     expect(writeDataPoint.mock.calls[1][0].blobs).toEqual(["/portfolio", "click", "See the work", "phone"]);
   });
 
+  it("writes each funnel step as an event row with the session slug, no more", async () => {
+    const writeDataPoint = vi.fn();
+    ctx.env = { BEACON: { writeDataPoint } };
+    await post(JSON.stringify({ ...ok, v: false, c: [], e: [["book", "portraits"], ["pay", "portraits"], ["name", "Ana"]] }));
+    expect(writeDataPoint).toHaveBeenCalledTimes(2);
+    expect(writeDataPoint.mock.calls[0][0]).toEqual({
+      indexes: ["/portfolio"],
+      blobs: ["/portfolio", "event", "book", "phone", "portraits"],
+      doubles: [0, 0, 0.4],
+    });
+    expect(writeDataPoint.mock.calls[1][0].blobs[2]).toBe("pay");
+  });
+
   it("answers 204 and writes nothing for junk, an oversize body or a refused path", async () => {
     const writeDataPoint = vi.fn();
     ctx.env = { BEACON: { writeDataPoint } };
