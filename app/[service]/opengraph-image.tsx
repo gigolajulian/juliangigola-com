@@ -5,7 +5,12 @@ import { FEATURED } from "@/lib/work/work";
 
 export const size = CARD_SIZE;
 export const contentType = CARD_TYPE;
-export const alt = "Julian Gigola";
+
+export async function generateImageMetadata({ params }: { params: Promise<{ service: string }> }) {
+  const page = bookingPage((await params).service);
+  const alt = page ? `${page.title}: sample frames by Julian Gigola` : "Julian Gigola";
+  return [{ id: "card", alt, size: CARD_SIZE, contentType: CARD_TYPE }];
+}
 
 export function generateStaticParams() {
   return BOOKING_PAGES.map((p) => ({ service: p.slug }));

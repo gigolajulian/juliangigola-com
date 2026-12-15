@@ -44,11 +44,26 @@ const CARDS = {
 };
 
 describe("opengraph images", () => {
-  it.each(Object.entries(CARDS))("%s is a 1200x630 JPEG named for the site", (_, card) => {
+  it.each(Object.entries(CARDS))("%s is a 1200x630 JPEG with its own alt", async (_, card) => {
+    expect(typeof card.default).toBe("function");
+    if ("generateImageMetadata" in card) return; // checked below, per address
     expect(card.size).toEqual({ width: 1200, height: 630 });
     expect(card.contentType).toBe("image/jpeg");
-    expect(card.alt).toBe("Julian Gigola");
-    expect(typeof card.default).toBe("function");
+    expect(card.alt).toContain("Julian Gigola");
+    expect(card.alt.length).toBeGreaterThan(20);
+  });
+
+  it("gives each dynamic card an alt that names the page", async () => {
+    const [p] = await project.generateImageMetadata({ params: Promise.resolve({ slug: "nyx" }) });
+    expect(p).toMatchObject({ size: { width: 1200, height: 630 }, contentType: "image/jpeg", alt: "NYX, Fashion Editorial, photographed by Julian Gigola" });
+    const [s] = await service.generateImageMetadata({ params: Promise.resolve({ service: "headshots" }) });
+    expect(s.alt).toContain("Headshot Photographer");
+    const [b] = await bookSlug.generateImageMetadata({ params: Promise.resolve({ slug: "portraits" }) });
+    expect(b.alt).toBe("Book portraits with Julian Gigola, with sample frames");
+    const [h] = await headshots.generateImageMetadata({ params: Promise.resolve({ kind: "teams" }) });
+    expect(h.alt).toBe("Teams headshots by Julian Gigola, sample frames");
+    const [c] = await campus.generateImageMetadata({ params: Promise.resolve({ campus: CAMPUS_GUIDES[0].slug }) });
+    expect(c.alt).toContain(CAMPUS_GUIDES[0].name);
   });
 
   it("draws a card for every page the dynamic routes prerender", () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DISCIPLINE_SEO, projectDescription, projectTitle, ldJson, serviceGraph, siteGraph, breadcrumbGraph, portfolioGraph, SITE } from "@/lib/og/seo";
+import { BOOKING_PAGES } from "@/lib/booking/service-pages";
+import { DISCIPLINE_SEO, projectGraph, projectDescription, projectTitle, ldJson, serviceGraph, siteGraph, breadcrumbGraph, portfolioGraph, SITE } from "@/lib/og/seo";
 import { formatPrice, SESSION_TYPES } from "@/lib/booking/catalog";
 import { projectFacts, shareMeta, shareOg } from "@/lib/og/share";
 import { BOOKING_URL, RESPONSE_TIME } from "@/lib/site";
@@ -74,6 +75,28 @@ describe("project titles", () => {
     expect(projectDescription("SAGO", "Editorial by Julian Gigola.")).toBe("SAGO: Editorial by Julian Gigola. Photographer and creative director in the San Francisco Bay Area.");
     const long = "x".repeat(120);
     expect(projectDescription("SAGO", long)).toBe(`SAGO: ${long}`);
+  });
+});
+
+describe("search text lengths", () => {
+  it("keeps every booking page title under the ~60 a results page shows, and its description in 70 to 160", () => {
+    for (const b of BOOKING_PAGES) {
+      expect(`${b.title} | Julian Gigola`.length, b.slug).toBeLessThanOrEqual(60);
+      expect(b.description.length, b.slug).toBeGreaterThanOrEqual(70);
+      expect(b.description.length, b.slug).toBeLessThanOrEqual(160);
+    }
+  });
+  it("drops a project's kind when the title would run long", () => {
+    expect(projectTitle("DIESEL: FOR SUCCESSFUL LIVING", "Brand Campaigns")).toBe("DIESEL: FOR SUCCESSFUL LIVING");
+  });
+});
+
+describe("projectGraph", () => {
+  it("is a gallery of Julian's, tied to the site by @id, with an absolute image and a breadcrumb", () => {
+    const g = JSON.parse(ldJson(projectGraph({ slug: "nyx", name: "NYX", kind: "Editorial", image: "/work/nyx/01.jpg", description: "d" })));
+    const [gallery, crumbs] = g["@graph"];
+    expect(gallery).toMatchObject({ "@type": "ImageGallery", image: `${SITE}/work/nyx/01.jpg`, creator: { "@id": `${SITE}/#julian` }, breadcrumb: { "@id": crumbs["@id"] } });
+    expect(crumbs["@type"]).toBe("BreadcrumbList");
   });
 });
 

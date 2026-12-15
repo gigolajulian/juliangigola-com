@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.604
+
+Slots next API (#2287), SEO titles and schema (#2286)
+
 ## v3.0.603
 
 Leads Today Gone quiet (#2284)

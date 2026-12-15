@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CoverPage } from "@/components/cover/cover-page";
 import { CANONICAL_TO } from "@/lib/work/project-href";
-import { DISCIPLINE_SEO, SESSION_SEO, breadcrumbGraph, projectDescription, projectTitle } from "@/lib/og/seo";
+import { DISCIPLINE_SEO, SESSION_SEO, projectDescription, projectGraph, projectTitle } from "@/lib/og/seo";
 import { projectFacts, shareMeta } from "@/lib/og/share";
 import { LdJson } from "@/components/site/ld-json";
 import { ProjectView } from "@/components/portfolio/project";
@@ -111,10 +111,13 @@ export default async function ProjectPage(props: PageProps<"/portfolio/[slug]">)
      else is a sequence and gets the strip. */
   const crumbs = (
     <LdJson
-      data={breadcrumbGraph([
-        { name: "Portfolio", href: "/portfolio" },
-        { name: project.name, href: `/portfolio/${project.slug}` },
-      ])}
+      data={projectGraph({
+        slug: project.slug,
+        name: project.name,
+        kind: projectFacts(project).discipline,
+        image: project.cover?.src ?? project.images[0].src,
+        description: projectFacts(project).description,
+      })}
     />
   );
   if (project.slug === COVER_ART?.slug) {
