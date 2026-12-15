@@ -32,5 +32,8 @@ export async function POST(request: Request) {
   for (const [x, y, label] of b.c) {
     env.BEACON.writeDataPoint({ indexes: [b.p], blobs: [b.p, "click", label, b.dev], doubles: [x, y, b.d] });
   }
+  for (const [name, slug] of b.e ?? []) {
+    env.BEACON.writeDataPoint({ indexes: [b.p], blobs: [b.p, "event", name, b.dev, slug], doubles: [0, 0, b.d] });
+  }
   return done();
 }

@@ -13,13 +13,19 @@ const get = (token?: string) =>
   GET(new Request("https://juliangigola.com/api/traffic", { headers: token ? { "cf-access-jwt-assertion": token } : {} }));
 
 const queries: string[] = [];
+let funnelRows: unknown[] | Error = [];
 
 beforeEach(() => {
   queries.length = 0;
+  funnelRows = [];
   ctx.env = { TEST_ACCESS: "signed-in", CF_ANALYTICS_TOKEN: "cf-analytics-secret-value" };
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (init?.body) queries.push(String(init.body));
     if (url.startsWith("https://api.github.com/")) return reply({ permissions: { push: true } }, 200, SCOPED);
+    if (url.includes("/analytics_engine/sql")) {
+      if (funnelRows instanceof Error) return reply({ error: funnelRows.message }, 422);
+      return reply({ data: funnelRows });
+    }
     if (url.endsWith("/graphql"))
       return reply({
         data: {
@@ -67,5 +73,37 @@ describe("GET /api/traffic", () => {
     const o = JSON.parse(text);
     expect(o).toMatchObject({ visits: 4, bots: 9, google: { error: expect.any(String) }, bing: { error: expect.any(String) } });
     expect(o.topBots[0]).toEqual({ n: 9, key: "Googlebot/2.1" });
+  });
+
+  it("answers the booking funnel from the beacon's events, zero for steps not seen", async () => {
+    funnelRows = [
+      { step: "book", n: 40 },
+      { step: "time", n: "20" },
+      { step: "pay", n: 8 },
+      { step: "paid", n: 4 },
+      { step: "contact", n: 6 },
+      { step: "other", n: 99 },
+    ];
+    const o = await (await get("signed-in")).json();
+    expect(o.funnel).toEqual({ book: 40, time: 20, pay: 8, paid: 4, contact: 6, sent: 0 });
+    const sql = queries.find((q) => q.includes("jg_beacon"))!;
+    expect(sql).toContain("blob2 = 'event'");
+    expect(sql).toContain("INTERVAL '7' DAY");
+  });
+
+  it("shows zeros for an empty range and for a dataset with no data yet", async () => {
+    const zeros = { book: 0, time: 0, pay: 0, paid: 0, contact: 0, sent: 0 };
+    expect((await (await get("signed-in")).json()).funnel).toEqual(zeros);
+    funnelRows = new Error("unknown table jg_beacon");
+    const res = await get("signed-in");
+    expect(res.status).toBe(200);
+    expect((await res.json()).funnel).toEqual(zeros);
+  });
+
+  it("keeps the traffic numbers when the funnel query fails", async () => {
+    funnelRows = new Error("quota exceeded");
+    const o = await (await get("signed-in")).json();
+    expect(o.visits).toBe(4);
+    expect(o.funnel.error).toMatch(/quota exceeded/);
   });
 });

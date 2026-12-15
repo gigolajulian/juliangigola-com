@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_CLICKS, parseBeacon } from "@/lib/analytics/beacon";
+import { MAX_CLICKS, MAX_EVENTS, parseBeacon } from "@/lib/analytics/beacon";
 
 /* What the click-and-scroll beacon may carry (`lib/analytics/beacon.ts`). */
 
@@ -29,5 +29,15 @@ describe("parseBeacon", () => {
   it("drops malformed clicks and cuts labels to 40 characters", () => {
     const b = parseBeacon({ ...ok, c: [[2, 0, "off the window"], [0.1, 0.1, "x".repeat(60)], "junk"] })!;
     expect(b.c).toEqual([[0.1, 0.1, "x".repeat(40)]]);
+  });
+
+  it("keeps the funnel steps it knows and drops the rest", () => {
+    const b = parseBeacon({ ...ok, e: [["book", "portraits"], ["paid", ""], ["hack", "x"], ["time", "Not A Slug"], ["pay", 3], "junk"] })!;
+    expect(b.e).toEqual([
+      ["book", "portraits"],
+      ["paid", ""],
+    ]);
+    expect(parseBeacon({ ...ok, e: "book" })!.e).toBeUndefined();
+    expect(parseBeacon({ ...ok, e: Array(30).fill(["book", ""]) })!.e).toHaveLength(MAX_EVENTS);
   });
 });
