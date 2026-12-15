@@ -10,6 +10,7 @@ crawlers allowed, training crawlers blocked.
 
 ## Done
 
+- Footer session links point at the landing pages (/portraits, /headshots, /graduation-photos, /model-digitals); the homepage Sessions screen already did (commit "Footer session links go to the landing pages")
 - Booking pages for headshots, graduation, portraits, model digitals, music, brand, with title, description, FAQ, Service and Offer data (PR #5, f70fe63)
 - Weddings booking page, /weddings (362a1b3)
 - Booking pages render on a cache miss instead of 404 on Cloudflare (c78a863)
@@ -44,7 +45,6 @@ crawlers allowed, training crawlers blocked.
 
 From the claude-seo audit, 2026-11-29 (each one measured on the live site the same day):
 
-5. The homepage links to no service page: no /headshots, /portraits, /graduation-photos, /weddings or city page, only /portfolio/*, /book and /book/brand-photography. The footer's session links go to /book/*. Point them (or the Sessions screen) at the landing pages.
 9. Service `areaServed` on /headshots, /portraits, /weddings lists Los Angeles and New York beside the Bay Area cities. Keep if the travel line is wanted there; otherwise Bay Area only.
 10. /contact/form is indexable and self-canonical but not in the sitemap. (/book/* is done, see Done.)
 11. /portfolio, /portfolio/<slug> and /book carry only the sitewide graph: no BreadcrumbList, no CollectionPage or CreativeWork.
