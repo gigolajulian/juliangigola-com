@@ -21,6 +21,7 @@ export function GET(req: Request) {
       start_url: root,
       scope: root,
       display: "standalone",
+      orientation: "portrait",
       background_color: "#000000",
       theme_color: "#000000",
       icons: ICONS,
