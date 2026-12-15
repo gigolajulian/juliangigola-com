@@ -13,6 +13,7 @@ import { leadView } from "@/lib/leads/lead-view";
 import { formDateLabel, formFacts } from "@/lib/leads/form-facts";
 import { usd } from "@/lib/leads/invoice";
 import { adminCall } from "@/lib/admin/admin-call";
+import { FailedRetry, LoadingRows } from "@/components/leads/states";
 import { proofApi, proofStatus, type ProofRow } from "@/lib/proofs/proof-desk";
 import { pacificFormat } from "@/lib/time-zone";
 import { shootTag, STAGES, type Lead, type LeadSummary, type Stage as StageName } from "@/lib/leads/leads";
@@ -34,6 +35,8 @@ type Full = { lead: Lead; said?: Said[]; message?: Enquiry | null; proofs?: Proo
 function useFull(id: string | undefined) {
   // Kept with the id it was read for, so a new pick shows nothing stale while its own read lands.
   const [full, setFull] = React.useState<(Full & { id: string }) | null>(null);
+  const [failedId, setFailedId] = React.useState<string | null>(null);
+  const [again, setAgain] = React.useState(0);
   React.useEffect(() => {
     let live = true;
     if (!id) return;
@@ -46,10 +49,10 @@ function useFull(id: string | undefined) {
         ]);
         if (live) setFull({ id, lead, said, message, proofs });
       })
-      .catch(() => {});
+      .catch(() => live && setFailedId(id));
     return () => void (live = false);
-  }, [id]);
-  return full?.id === id ? full : null;
+  }, [id, again]);
+  return { full: full?.id === id ? full : null, failed: !!id && failedId === id, retry: () => (setFailedId(null), setAgain((n) => n + 1)) };
 }
 
 /** Booking, money, deliverables, contact and tasks: the facts beside the conversation. */
@@ -112,7 +115,7 @@ export function OpenLeadPanel({
   open: () => void;
   snooze: () => void;
 }) {
-  const full = useFull(sel.id);
+  const { full, failed, retry } = useFull(sel.id);
   const lines = full ? threadOf(sel.name, full.lead.events, full.said, full.message) : [];
   return (
     <ResizablePanel id="list" width={400} label="Open lead">
@@ -158,12 +161,16 @@ export function OpenLeadPanel({
             </VStack>
             <Facts sel={sel} full={full} />
           </Grid>
+        ) : failed ? (
+          <FailedRetry what="the conversation" rows={3} onRetry={retry} />
         ) : sel.snippet ? (
           <VStack gap={2}>
             <Eyebrow>LAST MESSAGE · {ago(sel.lastAt).toUpperCase()} AGO</Eyebrow>
             <Text type="body">{sel.snippet}</Text>
           </VStack>
-        ) : null}
+        ) : (
+          <LoadingRows kind="agenda" rows={3} />
+        )}
         <Button label="Open lead" variant="secondary" onClick={open} />
       </VStack>
     </ResizablePanel>

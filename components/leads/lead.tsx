@@ -65,6 +65,7 @@ import { depositOfLead, usd } from "@/lib/leads/invoice";
 import { ago, dateTimeLabel, dayLabel, deskCall, now, needsRenewal, isSnoozed, sendLeadPatch, ymdPT } from "@/lib/leads/lead-desk";
 import { statusOf } from "@/lib/http";
 import { DAY_MS } from "@/lib/time-zone";
+import { FailedRetry } from "@/components/leads/states";
 import { adminBlob, adminCall } from "@/lib/admin/admin-call";
 import { glyph } from "@/components/desk/chrome";
 import { compose, eventSentence, frostBar, isIosDevice, mailto } from "@/components/leads/shared";
@@ -175,13 +176,11 @@ function useLeadDetail({
   initial,
   onChange,
   reload,
-  onLoadError,
 }: {
   summary: LeadSummary;
   initial?: Lead | null;
   onChange: (l: Lead) => void;
   reload: () => void;
-  onLoadError: (text: string) => void;
 }) {
   // A lead added a moment ago comes in whole: KV may not serve its key yet.
   const [lead, setLead] = React.useState<Lead | null>(initial ?? null);
@@ -193,6 +192,9 @@ function useLeadDetail({
   const id = summary.id!;
   // The parts that did not load, named on one line: a failed load never reads as an empty section.
   const [missed, setMissed] = React.useState<string[]>([]);
+  // Retry runs the reads again, the whole page's worth.
+  const [again, setAgain] = React.useState(0);
+  const retry = React.useCallback(() => (setMissed([]), setAgain((n) => n + 1)), []);
   const loaded = React.useCallback(
     (what: string, ok: boolean) => setMissed((m) => (ok ? m.filter((x) => x !== what) : m.includes(what) ? m : [...m, what])),
     [],
@@ -240,7 +242,7 @@ function useLeadDetail({
     return () => {
       live = false;
     };
-  }, [summary.id, newest, loaded]);
+  }, [summary.id, newest, loaded, again]);
 
   React.useEffect(() => {
     let live = true;
@@ -257,16 +259,16 @@ function useLeadDetail({
             .catch(() => live && loaded("their message", false));
         if (l.unread) patch({ seen: true }).catch(() => {});
       })
-      .catch((e: unknown) => live && !initial && onLoadError(errorText(e)));
+      .catch(() => live && !initial && loaded("this lead", false));
     proofApi<{ proofs: ProofRow[] }>({ path: "/list" })
       .then((o) => live && setProofs(o.proofs.filter((p) => p.email)))
       .catch(() => live && loaded("galleries", false));
     return () => void (live = false);
-    // Once per lead: `patch` is stable for the same id.
+    // Once per lead (and per Retry): `patch` is stable for the same id.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, again]);
 
-  return { lead, message, said, msgKey, proofs, log, missed, patch };
+  return { lead, message, said, msgKey, proofs, log, missed, retry, patch };
 }
 
 type Editing =
@@ -663,7 +665,7 @@ export function LeadDesk({
   const [asked, setAsked] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
   const [writing, setWriting] = React.useState<{ subject: string; text: string; n: number } | null>(null);
-  const { lead, message, said, msgKey, proofs, log, missed, patch } = useLeadDetail({ summary, initial, onChange, reload, onLoadError: setNote });
+  const { lead, message, said, msgKey, proofs, log, missed, retry, patch } = useLeadDetail({ summary, initial, onChange, reload });
   const view = leadView(lead, summary, templates, now());
   const actions = useLeadActions({
     view,
@@ -838,9 +840,7 @@ export function LeadDesk({
                   {note}
                 </Text>
               ) : null}
-              {missed.length ? (
-                <Text type="code" size="sm" color="secondary" role="status">{`Did not load: ${missed.join(", ")}.`}</Text>
-              ) : null}
+              {missed.length ? <FailedRetry what={missed.join(", ")} rows={0} onRetry={retry} /> : null}
               {l.trashedAt ? (
                 <Banner
                   status="warning"

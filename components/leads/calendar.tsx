@@ -29,6 +29,7 @@ import { type Size } from "@/lib/leads/lead-desk";
 import { iosPhone, LeadRow } from "@/components/leads/lead-row";
 import { adminCall } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
+import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
 
 /* The calendar's data and day maths. */
 export type Ev = {
@@ -96,15 +97,16 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
 /** What /api/calendar has between two days, refetched on `tick`. */
 function useRange(from: string, to: string, tick: number) {
   const [data, setData] = React.useState<Month | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState(false);
+  const [again, setAgain] = React.useState(0);
   React.useEffect(() => {
     let live = true;
     calendarCall<Month>({ path: `?from=${from}&to=${to}` }).then(
-      (o) => live && (setData(o), setError(null)),
-      (e: unknown) => live && setError(errorText(e)),
+      (o) => live && (setData(o), setError(false)),
+      () => live && setError(true),
     );
     return () => void (live = false);
-  }, [from, to, tick]);
+  }, [from, to, tick, again]);
   const byDay = React.useMemo(() => {
     const m = new Map<string, { events: Ev[]; busy: Busy[] }>();
     const at = (d: string) => m.get(d) ?? (m.set(d, { events: [], busy: [] }), m.get(d)!);
@@ -112,7 +114,7 @@ function useRange(from: string, to: string, tick: number) {
     for (const b of data?.busy ?? []) for (const d of daysOf(b.start, b.end)) at(d).busy.push(b);
     return m;
   }, [data]);
-  return { data, error, byDay };
+  return { data, error, byDay, retry: () => (setError(false), setAgain((n) => n + 1)) };
 }
 
 export function CalendarDesk({
@@ -164,7 +166,7 @@ type Item = { at: number; end: number; lead?: LeadSummary; ev?: Ev; busy?: Busy 
 function Bookings({ leads, size, open, today }: { leads: LeadSummary[]; size: Size; open: (l: LeadSummary) => void; today: string }) {
   const [pick, setPick] = React.useState(today);
   const to = plus(pick, 6);
-  const { error, data, byDay } = useRange(pick, to, 0);
+  const { error, data, byDay, retry } = useRange(pick, to, 0);
   const week = Array.from({ length: 7 }, (_, i) => plus(pick, i));
   // A booking's own calendar event is the lead's: shown once, as the lead.
   const items = (d: string): Item[] => {
@@ -192,9 +194,9 @@ function Bookings({ leads, size, open, today }: { leads: LeadSummary[]; size: Si
   );
   const list = (
     <VStack gap={5}>
-      {error ? <Text color="secondary">Could not read the calendar: {error}. Leads only.</Text> : null}
-      {!data && !error ? <Eyebrow>LOADING THE CALENDAR</Eyebrow> : null}
-      {week.map((d) => {
+      {error ? <FailedRetry what="the calendar" rows={1} onRetry={retry} /> : null}
+      {!data && !error ? <LoadingRows kind="agenda" rows={5} /> : null}
+      {(!data && !error ? [] : week).map((d) => {
         const its = items(d);
         return (
           <VStack key={d} gap={1}>
@@ -302,7 +304,7 @@ function Availability({ size, today, now }: { size: Size; today: string; now: nu
   const month = sel.start.slice(0, 7);
   const from = `${month}-01`;
   const to = plus(`${plus(`${month}-01`, 62).slice(0, 7)}-01`, -1);
-  const { data, error, byDay } = useRange(from, to, tick);
+  const { data, error, byDay, retry } = useRange(from, to, tick);
   const day = sel.start;
   const many = sel.end > sel.start;
   const past = day < today;
@@ -436,11 +438,7 @@ function Availability({ size, today, now }: { size: Size; today: string; now: nu
   const reads = <Calendars extras={data?.extras} post={post} working={working} />;
   const main = (
     <VStack gap={6}>
-      {error ? (
-        <Text color="secondary" role="alert">
-          {error}
-        </Text>
-      ) : null}
+      {error ? <FailedRetry what="the calendar" rows={1} onRetry={retry} /> : null}
       <HStack gap={6} vAlign="start" wrap="wrap">
         <Calendar
           mode="range"
@@ -473,10 +471,10 @@ function Availability({ size, today, now }: { size: Size; today: string; now: nu
               />
             ))}
           </List>
-        ) : (
-          <Text type="supporting" color="secondary">
-            Nothing blocked these two months.
-          </Text>
+        ) : !data && !error ? (
+          <LoadingRows kind="agenda" rows={1} />
+        ) : error ? null : (
+          <EmptyLine rows={1}>Nothing blocked these two months.</EmptyLine>
         )}
       </VStack>
       {size === "wide" ? null : reads}

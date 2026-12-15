@@ -87,7 +87,7 @@ describe("LeadsDesk", () => {
       ),
     );
     render(<LeadsDesk />);
-    expect(await screen.findByText("Overdue invoices did not load.")).toBeTruthy();
+    expect(await screen.findByText("Couldn't load overdue invoices.")).toBeTruthy();
     expect(await screen.findByText(/Owed did not load/)).toBeTruthy();
   });
 
