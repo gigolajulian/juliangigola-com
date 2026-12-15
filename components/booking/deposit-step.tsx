@@ -6,6 +6,7 @@ import { depositFor } from "@/lib/leads/deposit-terms";
 import type { Status } from "@/lib/booking/deposit";
 import type { Booking } from "@/lib/booking/rules";
 import { getJson, postJson } from "@/lib/http";
+import { useGifts } from "@/lib/flags/gifts";
 
 /* ── the deposit ─────────────────────────────────────────────────────
  * Behind `?deposit`: a paid session's deposit
@@ -16,19 +17,19 @@ import { getJson, postJson } from "@/lib/http";
  * the time through the lock, GET /api/deposit/<id> says how that went.
  * ─────────────────────────────────────────────────────────────────── */
 
-type StripeError = { type: string; message?: string; payment_intent?: { status?: string } };
-type Stripe = {
+export type StripeError = { type: string; message?: string; payment_intent?: { status?: string } };
+export type Stripe = {
   elements: (o: object) => Elements;
   confirmCardPayment: (secret: string, o: object) => Promise<{ error?: StripeError }>;
   confirmPayment: (o: object) => Promise<{ error?: StripeError }>;
 };
-type Element = {
+export type Element = {
   mount: (el: HTMLElement) => void;
   on: (e: string, f: (ev: { availablePaymentMethods?: object }) => void) => void;
   update: (o: object) => void;
   destroy: () => void;
 };
-type Elements = { create: (t: "cardNumber" | "cardExpiry" | "cardCvc" | "expressCheckout", o?: object) => Element };
+type Elements = { create: (t: "cardNumber" | "cardExpiry" | "cardCvc" | "expressCheckout" | "payment", o?: object) => Element };
 declare global {
   interface Window {
     Stripe?: (key: string) => Stripe;
@@ -37,7 +38,7 @@ declare global {
 
 let stripe: Promise<Stripe> | null = null;
 /** Stripe.js from Stripe, once, as it asks to be loaded. */
-function loadStripe() {
+export function loadStripe() {
   stripe ??= new Promise<Stripe>((ok, no) => {
     const go = () => {
       try {
@@ -71,7 +72,7 @@ function rgb(css: string) {
 }
 
 /** The page's ink, read off it so the fields follow light and dark. */
-function ink(el: HTMLElement) {
+export function ink(el: HTMLElement) {
   const s = getComputedStyle(el);
   const v = (n: string) => rgb(s.getPropertyValue(n).trim());
   return { fg: v("--foreground"), muted: v("--muted-foreground"), accent: v("--accent") };
@@ -103,6 +104,13 @@ function walletTheme(el: HTMLElement) {
   return dark ? { applePay: "black", googlePay: "black" } : { applePay: "white-outline", googlePay: "white" };
 }
 
+const GIFT_REASON: Record<string, string> = {
+  none: "I can’t find that code.",
+  used: "That code has been used.",
+  expired: "That code has expired.",
+};
+const GIFT_SHORT = "That code does not cover this deposit.";
+const GIFT_OFFLINE = "I could not check the code. Try again.";
 const PAY_FAILED = "That did not go through. Try again, or write to hello@juliangigola.com.";
 
 /* The slot hold's id, one per tab and sent with every deposit: the server holds the time under it while the card is
@@ -144,7 +152,8 @@ export function DepositStep({
   head?: React.ReactNode;
   body: DepositBody;
   rows: [string, string][];
-  onBooked: () => void;
+  /** `gift`: booked with a gift code, no card and no deposit charged. */
+  onBooked: (o?: { gift: true }) => void;
   /** The time went before the payment: back to the times. */
   onTaken: () => void;
   /** Back to the form, what was typed still in it. */
@@ -160,6 +169,13 @@ export function DepositStep({
   const [error, setError] = React.useState("");
   const [tries, setTries] = React.useState(0);
   const [wallets, setWallets] = React.useState(false);
+  /* A gift code (behind `?gifts`): `giftOpen` shows the field, `gift` is the code once it checked out and covers the deposit. */
+  const giftsShown = useGifts();
+  const [giftOpen, setGiftOpen] = React.useState(false);
+  const [giftCode, setGiftCode] = React.useState("");
+  const [gift, setGift] = React.useState<string | null>(null);
+  const [giftSays, setGiftSays] = React.useState("");
+  const [checking, setChecking] = React.useState(false);
   /* Development only, to see the ends without a charge: `?sim=no` (a
      decline), `ok`, `taken`, `refunded`, `failed`, `slow`, `broken`. */
   const sim =
@@ -338,6 +354,28 @@ export function DepositStep({
     if (no) return now.current.no(no, m.intentId);
     void paid(m.intentId);
   };
+  const applyGift = async () => {
+    const code = giftCode.replace(/\s+/g, "").toUpperCase();
+    if (!code || checking) return;
+    setChecking(true);
+    setGiftSays("");
+    const r = await getJson<{ valid: boolean; cents?: number; reason?: string }>(`/api/gift/${encodeURIComponent(code)}`);
+    setChecking(false);
+    if (!r.ok) return setGiftSays(r.status === 0 ? GIFT_OFFLINE : (r.error ?? GIFT_OFFLINE));
+    if (!r.data.valid) return setGiftSays(GIFT_REASON[r.data.reason ?? "none"] ?? GIFT_REASON.none);
+    if ((r.data.cents ?? 0) < usd * 100) return setGiftSays(GIFT_SHORT);
+    setGift(code);
+  };
+  /* The gift path: no card and no intent. The server books the time and spends the code in one step, and answers booked. */
+  const bookWithGift = async () => {
+    if (!gift || stage === "paying") return;
+    setStage("paying");
+    setError("");
+    const r = await postJson<{ status: string }>("/api/deposit", { ...body, hold: holdId(), gift });
+    if (r.ok) return onBooked({ gift: true });
+    if (r.code === "taken" || r.code === "held") return setStage(r.code);
+    back(r.error ?? PAY_FAILED);
+  };
   const retry = () => {
     setError("");
     setStage("loading");
@@ -411,21 +449,68 @@ export function DepositStep({
       <div ref={box} className="f-stack" role="region" aria-label="Deposit" aria-busy={stage === "loading"}>
         {head}
         {bill}
-        <label className="fld">
-          <span className="lbl mute">Card</span>
-          <div ref={number} className="f-card" />
-        </label>
-        <div className="f-two">
+        {giftsShown ? (
+          <div className="f-stack gift-code">
+            {gift ? (
+              <>
+                <p role="status" aria-live="polite">
+                  Gift code {gift} covers the deposit.
+                </p>
+                <button type="button" className="gift-ask lbl" onClick={() => setGift(null)}>
+                  Pay with a card instead
+                </button>
+              </>
+            ) : (
+              <>
+                {giftOpen ? (
+                  <div className="fld">
+                    <label className="lbl mute" htmlFor="gift-code">
+                      Gift code
+                    </label>
+                    <input
+                      id="gift-code"
+                      value={giftCode}
+                      onChange={(e) => setGiftCode(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void applyGift())}
+                      placeholder="JG-XXXX-XXXX"
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                    />
+                    <button type="button" className="btn" onClick={() => void applyGift()} disabled={checking || !giftCode.trim()}>
+                      {checking ? "Checking" : "Apply"}
+                    </button>
+                  </div>
+                ) : (
+                  <button type="button" className="gift-ask lbl" onClick={() => setGiftOpen(true)}>
+                    Have a gift code?
+                  </button>
+                )}
+                <p className={giftSays ? "err" : "sr-only"} role="status" aria-live="polite">
+                  {giftSays}
+                </p>
+              </>
+            )}
+          </div>
+        ) : null}
+        {/* Kept mounted under a gift code (Stripe's fields are mounted once); hidden, since no card is used. */}
+        <div className="f-stack" style={gift ? { display: "none" } : undefined}>
           <label className="fld">
-            <span className="lbl mute">Expiry</span>
-            <div ref={expiry} className="f-card" />
+            <span className="lbl mute">Card</span>
+            <div ref={number} className="f-card" />
           </label>
-          <label className="fld">
-            <span className="lbl mute">CVC</span>
-            <div ref={cvc} className="f-card" />
-          </label>
+          <div className="f-two">
+            <label className="fld">
+              <span className="lbl mute">Expiry</span>
+              <div ref={expiry} className="f-card" />
+            </label>
+            <label className="fld">
+              <span className="lbl mute">CVC</span>
+              <div ref={cvc} className="f-card" />
+            </label>
+          </div>
+          <div ref={wallet} className={cn(!wallets && "hidden")} />
         </div>
-        <div ref={wallet} className={cn(!wallets && "hidden")} />
         <p className="lbl mute">
           90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before. Card payment through Stripe. By
           paying you agree to the{" "}
@@ -455,9 +540,15 @@ export function DepositStep({
         <button type="button" className="btn" onClick={onBack}>
           Back
         </button>
-        <button type="button" className="btn fill" onClick={pay} disabled={!canPay}>
-          {payLabel ?? `Pay $${usd} deposit`}
-        </button>
+        {gift ? (
+          <button type="button" className="btn fill" onClick={() => void bookWithGift()} disabled={stage === "paying"}>
+            {stage === "paying" ? "Booking" : "Book with gift code"}
+          </button>
+        ) : (
+          <button type="button" className="btn fill" onClick={pay} disabled={!canPay}>
+            {payLabel ?? `Pay $${usd} deposit`}
+          </button>
+        )}
       </>
     ),
   });

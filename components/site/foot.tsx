@@ -5,6 +5,7 @@ import Link from "./intent-link";
 import { usePathname } from "next/navigation";
 import { FootLast, FootReach } from "./foot-parts";
 import { media } from "@/lib/device";
+import { useGifts } from "@/lib/flags/gifts";
 
 /* The ending of an inner page (inner-pages plan foot, g1):
    the V4 home footer without its photo wall, about half a screen tall. Four
@@ -57,6 +58,7 @@ export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
   const foot = React.useRef<HTMLElement>(null);
   const row = React.useRef<HTMLSpanElement>(null);
   const phrase = phraseFor(usePathname());
+  const gifts = useGifts();
 
   React.useEffect(() => {
     const el = foot.current,
@@ -148,6 +150,11 @@ export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
               <Link href={`/book/${b.slug}`}>{b.name}</Link>
             </p>
           ))}
+          {gifts ? (
+            <p>
+              <Link href="/book#gift">Give a session</Link>
+            </p>
+          ) : null}
         </div>
         <div>
           <p className="mute">Inquire</p>
