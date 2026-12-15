@@ -6,6 +6,26 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.586
+
+The Leads desk lists test leads under Put aside.
+
+## v3.0.585
+
+The admin editor opens inside the desk, and desk pages for work are in place behind a flag that stays off.
+
+## v3.0.584
+
+The desk palette finds projects and site pages.
+
+## v3.0.583
+
+The Leads desk shows one owed number and opens a lead from its whole Today row, Write reply opens the AI draft in the Mail composer, the admin editor's phone bar is fixed, and Traffic stops counting /admin and /api visits.
+
+## v3.0.582
+
+On the Leads desk, switching tabs from a pushed page no longer leaves the page below shifted and dim, and the app stays upright on phones.
+
 ## v3.0.581
 
 The hero tagline retones as the splash fades it in, with no jump on landing.

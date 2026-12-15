@@ -26,6 +26,7 @@ export const ASIDE: [Filter, string][] = [
   ["trash", "Trash"],
   ["Delivered", "Delivered"],
   ["Lost", "Lost"],
+  ["tests", "Tests"],
 ];
 
 /** A desk page: eyebrow and title over its content, in a stack (`gap`, `maxWidth`), or as given with `bare`. */

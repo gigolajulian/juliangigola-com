@@ -70,6 +70,7 @@ import { glyph } from "@/components/desk/chrome";
 import { compose, eventSentence, frostBar, isIosDevice, mailto } from "@/components/leads/shared";
 import { People } from "@/components/leads/people";
 import { ComposeSheet } from "@/components/leads/compose";
+import type { DeskMail } from "@/components/leads/reply";
 import { MailLine, refreshMail } from "@/components/leads/mail-state";
 import { Galleries } from "@/components/leads/galleries";
 import { PlanSection, TaskSection } from "@/components/leads/plan";
@@ -444,6 +445,8 @@ function LeadReplyBar({
   replyLink,
   onSent,
   onWrite,
+  draft,
+  openDraft,
 }: {
   view: LeadView;
   templates: Template[];
@@ -452,6 +455,9 @@ function LeadReplyBar({
   onSent: () => void;
   /** Opens the compose sheet with this subject and message. */
   onWrite: (start: { subject: string; text: string }) => void;
+  /** The Mail tab's AI draft for this lead, when one exists: Write reply opens it there, not a template. */
+  draft?: DeskMail | null;
+  openDraft?: (id: string) => void;
 }) {
   const { l, first, primary } = view;
   const replyHref = mail(l.email, `Re: your ${l.kind ?? "shoot"} inquiry`, `Hi ${first},\n\n`);
@@ -466,7 +472,9 @@ function LeadReplyBar({
           label="Write reply"
           variant="primary"
           icon={<Icon icon={PlaneGlyph} />}
-          onClick={() => onWrite({ subject: `Re: your ${l.kind ?? "shoot"} inquiry`, text: `Hi ${first},\n\n` })}
+          onClick={() =>
+            draft && openDraft ? openDraft(draft.id) : onWrite({ subject: `Re: your ${l.kind ?? "shoot"} inquiry`, text: `Hi ${first},\n\n` })
+          }
         />
       )}
       <a ref={replyLink} href={replyHref} target="_blank" rel="noreferrer" hidden aria-hidden="true" tabIndex={-1} onClick={onSent} />
@@ -618,7 +626,11 @@ export function LeadDesk({
   size,
   toProofs,
   ask,
+  draft,
+  openDraft,
 }: {
+  draft?: DeskMail | null;
+  openDraft?: (id: string) => void;
   ask?: LeadAsk | null;
   toProofs?: (token?: string) => void;
   summary: LeadSummary;
@@ -689,6 +701,8 @@ export function LeadDesk({
       message={message}
       replyLink={replyLink}
       onSent={() => setAsked(true)}
+      draft={draft}
+      openDraft={openDraft}
       onWrite={(start) => setWriting({ ...start, n: (writing?.n ?? 0) + 1 })}
     />
   ) : null;

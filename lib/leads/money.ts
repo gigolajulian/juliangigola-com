@@ -30,3 +30,9 @@ export type MoneyAnswer = {
   more: boolean;
   txns: Txn[];
 };
+
+/** A payment note in plain words: a Stripe intent id (pi_...) is dropped, a bare "Stripe" is a card payment, nothing is a plain payment. */
+export function howPaid(note?: string | null): string {
+  const s = (note ?? "").replace(/[,\s]*\bpi_\w+/g, "").trim();
+  return !s ? "Payment" : /^stripe$/i.test(s) ? "Card" : s;
+}

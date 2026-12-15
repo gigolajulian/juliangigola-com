@@ -9,9 +9,6 @@ import { AdminDisciplines } from "@/components/admin/admin-disciplines";
 import { AdminPreview } from "@/components/admin/admin-preview";
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminTrash } from "@/components/admin/admin-trash";
-import { AdminInbox } from "@/components/admin/admin-inbox";
-import { AdminTraffic } from "@/components/admin/admin-traffic";
-import { AdminSeo } from "@/components/admin/admin-seo";
 import { AdminVideos } from "@/components/admin/admin-videos";
 import type { Draft } from "@/lib/admin/publish";
 import { ClientFields, ContactFields, CoverArtFields, HomeFields, QuoteFields, SessionFields } from "@/components/admin/editor/fields";
@@ -20,7 +17,8 @@ import { CreditDesk } from "@/components/admin/admin-credits";
 import { byCodeUnit, cn } from "@/lib/utils";
 import { remapSlugs } from "@/components/admin/editor/remap-slugs";
 import { Connect, PublishStatus } from "@/components/admin/editor/connect";
-import type { AdminEditorProps } from "@/components/admin/editor/props";
+import type { AdminEditorEmbed, AdminEditorProps } from "@/components/admin/editor/props";
+import { useReport } from "@/components/admin/editor/use-report";
 import { useDeployWatch } from "@/components/admin/editor/use-deploy-watch";
 
 import {
@@ -35,8 +33,8 @@ import {
 import { useFoundField } from "@/components/admin/editor/use-found-field";
 import { useCreditDesk } from "@/components/admin/use-credit-desk";
 import { EditorBar, FullSwitch } from "@/components/admin/chrome";
-import { useUnread } from "@/components/admin/use-unread";
 import { useFullView, type FullView } from "@/components/admin/editor/use-full-view";
+import { NO_PREVIEW } from "@/components/admin/editor/tabs";
 import { useContentSession } from "@/components/admin/editor/use-content-session";
 import { EditorStagingProvider, type EditorStaging } from "@/components/admin/editor/editor-context";
 import { useManifestDraft } from "@/components/admin/use-manifest-draft";
@@ -66,11 +64,29 @@ export function AdminEditor({
   releaseLimit,
   heroChoices,
   clients,
-}: AdminEditorProps) {
+  nav,
+  onNav,
+  layout = "page",
+  onDraft,
+  onDirty,
+}: AdminEditorProps & AdminEditorEmbed) {
   const [draft, setDraft] = React.useState<SiteContent>(initial);
-  const { view, setView, opened, setOpened, filter, setFilter, wanted, go } = useEditorNav();
-  const [unread, setUnread] = useUnread();
-  const [full, setFull] = useFullView();
+  /** The project open in the page-shaped editor, which replaces the tabs
+      and the preview while it is up. */
+  const [page, setPage] = React.useState<string | null>(null);
+  // A move the host asks for closes the page-shaped editor, which would hide it.
+  const { view, setView, opened, setOpened, filter, setFilter, wanted, go } = useEditorNav({ nav, onNav }, () => setPage(null));
+  const [fullRaw, setFull] = useFullView();
+  /** Below `xl` the site map and the preview are sheets over the form: which one is up. */
+  const [sheet, setSheet] = React.useState<"map" | "preview" | null>(null);
+  React.useEffect(() => {
+    if (!sheet) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSheet(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sheet]);
   const whole = (which: FullView) => <FullSwitch which={which} full={full} setFull={setFull} />;
   /** Which discipline is expanded in the Disciplines view. */
   const [openDiscipline, setOpenDiscipline] = React.useState<string | null>(null);
@@ -87,9 +103,10 @@ export function AdminEditor({
     slugs: reslugged,
     spreads: respread,
   } = overrides;
-  /** The project open in the page-shaped editor, which replaces the tabs
-      and the preview while it is up. */
-  const [page, setPage] = React.useState<string | null>(null);
+  /** The preview column is there for the page-shaped views only. */
+  const showPreview = !page && !NO_PREVIEW.includes(view);
+  // A column that is not there cannot be the full-screen one.
+  const full = fullRaw === "preview" && !showPreview ? null : fullRaw;
   /**
    * Photographs added to a gallery, processed and waiting, by repo path.
    *
@@ -204,6 +221,9 @@ export function AdminEditor({
 
   /** The rows with unpublished edits, for the Projects filter. */
   const changed = React.useMemo(() => changedSlugs(manifest, baseline), [manifest, baseline]);
+  const edited = React.useMemo(() => [...changed].sort(byCodeUnit), [changed]);
+  useReport(edited.join("\n"), { edited }, onDraft);
+  useReport(dirty, dirty, onDirty);
 
   /* A drop in the sitemap: put `from` where `to` is, in the running order.
      The same arithmetic the Disciplines tab does, on the same list — the
@@ -236,25 +256,37 @@ export function AdminEditor({
   what the fields need before the ratio takes over, and the preview stays
   fixed because it is a picture of a page at a plausible width rather than a
   panel to fill. */
-  const leadsWide = !page && view === "leads";
+  // Under the site's header, and clear of the band just under it where nav-ink fades words out (EDGE).
+  const sheetCls = (which: "map" | "preview") =>
+    sheet === which
+      ? "compact:fixed compact:inset-x-0 compact:bottom-0 compact:top-[var(--editor-top,0px)] compact:z-[60] compact:overflow-y-auto compact:bg-background compact:px-4 compact:pb-4 compact:pt-6"
+      : "compact:hidden";
+  const closeSheet = (
+    <button
+      type="button"
+      onClick={() => setSheet(null)}
+      className="label sticky top-6 z-10 mb-4 block w-full border border-border bg-background px-3 py-2 text-left text-muted-foreground page-xl:hidden hoverable:hover:text-foreground"
+    >
+      Close
+    </button>
+  );
   return (
     <EditorStagingProvider value={staging}>
       <CreditDesk value={desk}>
         <div
+          data-editor-desk={layout === "desk" ? "" : undefined}
           className={cn(
-            "mt-10 grid gap-10 xl:min-h-0 xl:flex-1 2xl:gap-12",
+            "mt-10 grid gap-10 page-xl:min-h-0 page-xl:flex-1 page-2xl:gap-12",
             // The page editor takes the preview's column as well: it is the
             // preview, of one page, and it wants the width.
             full
               ? // Seen from above: the sitemap and the preview as many covers
                 // across as fit. Over the whole window, the site's bar and the
                 // page margins included (Julian: see everything).
-                "xl:fixed xl:inset-0 xl:z-50 xl:m-0 xl:grid-rows-[minmax(0,1fr)] xl:bg-background xl:px-10 xl:pt-6 xl:grid-cols-1 2xl:grid-cols-1 [&_[data-map-grid]]:grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] [&_[data-preview-grid]]:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]"
-              : leadsWide
-                ? "xl:grid-cols-1 2xl:grid-cols-1"
-                : page
-                  ? "xl:grid-cols-[17rem_1fr] 2xl:grid-cols-[1fr_5fr]"
-                  : "xl:grid-cols-[17rem_1fr_23rem] 2xl:grid-cols-[1fr_minmax(34rem,1.6fr)_26rem]",
+                "page-xl:fixed page-xl:inset-0 page-xl:z-50 page-xl:m-0 page-xl:grid-rows-[minmax(0,1fr)] page-xl:bg-background page-xl:px-10 page-xl:pt-6 page-xl:grid-cols-1 page-2xl:grid-cols-1 [&_[data-map-grid]]:grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] [&_[data-preview-grid]]:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]"
+              : showPreview
+                ? "page-xl:grid-cols-[17rem_1fr_23rem] page-2xl:grid-cols-[1fr_minmax(34rem,1.6fr)_26rem]"
+                : "page-xl:grid-cols-[17rem_1fr] page-2xl:grid-cols-[1fr_5fr]",
           )}
         >
           {/* Not a tab any more. The sitemap is what the site currently is, which
@@ -269,13 +301,9 @@ export function AdminEditor({
           and the whole page grows again. */}
           <aside
             aria-label="Site map"
-            className={cn(
-              "min-w-0 xl:min-h-0 xl:overflow-y-auto xl:pb-10",
-              full && full !== "map" && "xl:hidden",
-              // The lead desk wants the whole width, and the site map is no context for it.
-              leadsWide && "hidden",
-            )}
+            className={cn("min-w-0 page-xl:min-h-0 page-xl:overflow-y-auto page-xl:pb-10", full && full !== "map" && "page-xl:hidden", sheetCls("map"))}
           >
+            {closeSheet}
             {whole("map")}
             <AdminSitemap
               projects={orderedProjects.map((p) => ({
@@ -287,20 +315,21 @@ export function AdminEditor({
               hidden={hidden}
               categories={categoryLinks}
               origin={origin}
-              onGo={go}
+              onGo={(t) => {
+                go(t);
+                setSheet(null);
+              }}
               onReorder={reorderSlugs}
               compact
             />
           </aside>
 
-          <div className={cn("min-w-0 xl:min-h-0 xl:overflow-y-auto", !leadsWide && "xl:pb-10", full && full !== "work" && "xl:hidden")}>
+          <div className={cn("min-w-0 compact:order-first page-xl:min-h-0 page-xl:overflow-y-auto page-xl:pb-10", full && full !== "work" && "page-xl:hidden")}>
             {whole("work")}
             {/* Not a gate: the form works from what the last build published,
             so the sign-in matters only at the commit. Signed in, the repo
             loads on mount, so the usual visit never sees this. */}
-            {/* Not on the lead desk: it publishes nothing, and above it the box
-            pushed the desk off the screen. */}
-            {!sha && !leadsWide && (signedOut || status.kind === "error") ? <Connect status={status} /> : null}
+            {!sha && (signedOut || status.kind === "error") ? <Connect status={status} /> : null}
 
             {/* Three views over one draft, rather than three pages. Everything the
             tabs switch between edits the same object, and the preview beside
@@ -325,12 +354,13 @@ export function AdminEditor({
               awaitingDeploy={awaitingDeploy}
               view={view}
               setView={setView}
-              unread={unread}
               moved={moved}
               dirty={dirty}
               committed={committed}
               sha={sha}
               publish={publish}
+              onSheet={setSheet}
+              canPreview={showPreview}
             />
 
             {page
@@ -351,33 +381,6 @@ export function AdminEditor({
                   );
                 })()
               : null}
-            {/* The lead and proofs desks are their own pages: Astryx stays out of the editor. */}
-            {!page && view === "leads" ? (
-              <ul className="grid max-w-md gap-1 py-6">
-                {(
-                  [
-                    ["Leads", "/admin/leads"],
-                    ["Proofs", "/admin/proofs"],
-                  ] as const
-                ).map(([t, href]) => (
-                  <li key={t}>
-                    <a
-                      href={href}
-                      className="flex min-h-[52px] items-center justify-between border-b border-border text-[17px] hoverable:hover:text-accent"
-                    >
-                      {t}
-                      <span aria-hidden="true" className="font-mono text-[13px] text-muted-foreground">
-                        ↗
-                      </span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {!page && view === "inbox" ? <AdminInbox onUnread={setUnread} /> : null}
-            {!page && view === "traffic" ? <AdminTraffic /> : null}
-            {!page && view === "seo" ? <AdminSeo /> : null}
-
             {!page && view === "coverart" ? <CoverArtFields draft={draft} set={set} releases={releases} /> : null}
 
             {!page && view === "video" ? <AdminVideos videos={draft.videos} onChange={(next) => set("videos", next)} /> : null}
@@ -475,35 +478,49 @@ export function AdminEditor({
 
             {/* The token and the status line, under every tab. Publish itself is
             up in the app bar; what stays down here is the thing you set once
-            and the thing you read after pressing it. Not on the lead desk:
-            nothing there is published, and pinned it covered the open lead. */}
-            {leadsWide ? null : (
-              <div className="sticky bottom-0 mt-12 flex flex-wrap items-center gap-4 border-t border-border bg-background py-6">
-                {sha ? (
-                  <PublishStatus status={status} />
-                ) : (
-                  <p className="label max-w-prose text-muted-foreground">
-                    Arrange anything you like. Publishing needs the /admin sign-in, and nothing is committed until then.
-                  </p>
-                )}
-              </div>
-            )}
+            and the thing you read after pressing it. */}
+            <div className="sticky bottom-0 mt-12 flex flex-wrap items-center gap-4 border-t border-border bg-background py-6">
+              {sha ? (
+                <PublishStatus status={status} />
+              ) : (
+                <p className="label max-w-prose text-muted-foreground">
+                  Arrange anything you like. Publishing needs the /admin sign-in, and nothing is committed until then.
+                </p>
+              )}
+            </div>
           </div>
 
           {/* Sticky, so it stays beside the field being edited on a long form.
-          Below `xl` it drops under the form rather than squeezing both. */}
-          {page || leadsWide ? null : (
+          Below `xl` it is a sheet, opened from the bar. */}
+          {showPreview ? (
             <aside
               aria-label="Preview"
-              className={cn("min-w-0 xl:min-h-0 xl:overflow-y-auto xl:pb-10", full && full !== "preview" && "xl:hidden")}
+              className={cn(
+                "min-w-0 page-xl:min-h-0 page-xl:overflow-y-auto page-xl:pb-10",
+                full && full !== "preview" && "page-xl:hidden",
+                sheetCls("preview"),
+              )}
             >
+              {closeSheet}
               {whole("preview")}
               {/* Ordered too: the preview's whole job is to be what publishing
             would produce, and the homepage band it draws is in running
             order. */}
-              <AdminPreview draft={draft} projects={orderedProjects} hidden={hidden} />
+              <AdminPreview
+                draft={draft}
+                projects={orderedProjects}
+                hidden={hidden}
+                view={view}
+                opened={opened}
+                discipline={(() => {
+                  const d = categories.find((c) => c.slug === openDiscipline);
+                  return d ? { slug: d.slug, name: d.name } : null;
+                })()}
+                frames={reframed}
+                unlisted={unlisted}
+              />
             </aside>
-          )}
+          ) : null}
         </div>
       </CreditDesk>
     </EditorStagingProvider>
