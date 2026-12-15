@@ -3,6 +3,8 @@ import { shareOg } from "@/lib/og/share";
 import { SessionBook } from "@/components/booking/book";
 import { Packages } from "@/components/booking/packages";
 import { MiniBook } from "@/components/booking/minis";
+import { LdJson } from "@/components/site/ld-json";
+import { breadcrumbGraph } from "@/lib/og/seo";
 import { isSession } from "@/lib/booking/catalog";
 
 export const metadata: Metadata = {
@@ -20,5 +22,10 @@ export const metadata: Metadata = {
 export default async function BookPage({ searchParams }: { searchParams: Promise<{ session?: string; mini?: string }> }) {
   const { session, mini } = await searchParams;
   if (typeof mini === "string" && mini) return <MiniBook slug={mini} />;
-  return isSession(session) ? <SessionBook slug={session} /> : <Packages />;
+  return (
+    <>
+      <LdJson data={breadcrumbGraph([{ name: "Book", href: "/book" }])} />
+      {isSession(session) ? <SessionBook slug={session} /> : <Packages />}
+    </>
+  );
 }

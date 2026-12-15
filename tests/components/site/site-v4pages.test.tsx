@@ -9,6 +9,7 @@ import { PageFoot } from "@/components/site/foot";
 import { ProjectViewer } from "@/components/portfolio/project-viewer";
 import { Drift } from "@/components/portfolio/drift";
 import { BOOK_ROWS, QUOTE_OPTS } from "@/lib/home/data";
+import { ABOUT } from "@/components/home/book-online";
 import type { CoverRelease } from "@/lib/work/cover-art-types";
 
 const nav = vi.hoisted(() => ({ path: "/" }));
@@ -168,7 +169,7 @@ describe("PageFoot", () => {
   it("lists the sessions, the inquiry types, the pages and the ways to reach me", () => {
     render(<PageFoot />);
     const nav = screen.getByRole("navigation", { name: "Footer" });
-    for (const b of BOOK_ROWS) expect(screen.getByRole("link", { name: b.name }).getAttribute("href")).toBe(`/book/${b.slug}`);
+    for (const b of BOOK_ROWS) expect(screen.getByRole("link", { name: b.name }).getAttribute("href")).toBe(ABOUT[b.slug]);
     const types: Record<string, string> = {
       Music: "/contact/form?type=coverart",
       Fashion: "/contact/form?type=editorial",
@@ -177,7 +178,7 @@ describe("PageFoot", () => {
     };
     for (const o of QUOTE_OPTS) expect(screen.getByRole("link", { name: o.name }).getAttribute("href")).toBe(types[o.name]);
     // foot.tsx keeps its own copy of the names: same rows, same order.
-    expect([...nav.querySelectorAll('a[href^="/book/"]')].map((a) => a.textContent)).toEqual(BOOK_ROWS.map((b) => b.name));
+    expect(BOOK_ROWS.map((b) => nav.querySelector(`a[href="${ABOUT[b.slug]}"]`)?.textContent)).toEqual(BOOK_ROWS.map((b) => b.name));
     expect([...nav.querySelectorAll('a[href^="/contact/form"]')].map((a) => a.textContent)).toEqual(QUOTE_OPTS.map((o) => o.name));
     expect(nav.querySelector('a[href="mailto:hello@juliangigola.com"]')).toBeTruthy();
     expect(screen.getByRole("link", { name: "Legal" }).getAttribute("href")).toBe("/legal");
