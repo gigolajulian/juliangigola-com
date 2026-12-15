@@ -26,7 +26,13 @@ const hours = (h: number | null) =>
   h === null ? "None yet" : h < 1 ? `${Math.round(h * 60)} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} d`;
 
 /** One figure on the Stats and Money pages: a label, the value, a hint under it. */
-export function StatTile({ k, v, hint }: { k: string; v: string; hint: string }) {
+/** `twoLines`: the hint keeps two lines of room, so a short "Asking the desk" growing into a long hint moves nothing (QA #2292). */
+export function StatTile({ k, v, hint, twoLines }: { k: string; v: string; hint: string; twoLines?: boolean }) {
+  const line = (
+    <Text type="code" size="sm" color="secondary">
+      {hint}
+    </Text>
+  );
   return (
     <Card padding={4}>
       <VStack gap={1}>
@@ -34,9 +40,7 @@ export function StatTile({ k, v, hint }: { k: string; v: string; hint: string })
           {k.toUpperCase()}
         </Text>
         <Heading level={2}>{v}</Heading>
-        <Text type="code" size="sm" color="secondary">
-          {hint}
-        </Text>
+        {twoLines ? <div style={{ minHeight: "2lh" }}>{line}</div> : line}
       </VStack>
     </Card>
   );

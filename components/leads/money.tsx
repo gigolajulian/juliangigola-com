@@ -77,6 +77,7 @@ function Tiles({
   return (
     <Grid columns={{ minWidth: 200 }} gap={3}>
       <StatTile
+        twoLines
         k="Owed to me"
         v={l ? whole(l.outstanding) : "..."}
         hint={
@@ -88,6 +89,7 @@ function Tiles({
         }
       />
       <StatTile
+        twoLines
         k="Paid this month"
         v={l ? whole(l.paidMonth) : "..."}
         hint={
@@ -97,6 +99,7 @@ function Tiles({
         }
       />
       <StatTile
+        twoLines
         k="Next payout"
         v={next ? centsLabel(next.amount) : onWay ? centsLabel(onWay) : payouts ? "None" : "..."}
         hint={
@@ -105,6 +108,7 @@ function Tiles({
       />
       {top ? <StatTile k="Stripe balance" v={centsLabel(top.available)} hint="Ready to pay out" /> : null}
       <StatTile
+        twoLines
         k="Stripe fees"
         v={fees ? centsLabel(fees.month) : "..."}
         hint={fees ? `This month${fees.card ? `, ${((fees.month / fees.card) * 100).toFixed(1)}% of card payments` : ""}` : "Asking Stripe"}
@@ -384,7 +388,8 @@ export function MoneyDesk() {
             ) : l ? (
               <Payments l={l} />
             ) : (
-              <LoadingRows kind="agenda" rows={3} />
+              // Stands in for the overview and the payments list together (about 430 px at 1440, QA #2292).
+              <LoadingRows kind="agenda" rows={7} />
             )}
             {err && !top ? <FailedRetry
                 what="Stripe"
