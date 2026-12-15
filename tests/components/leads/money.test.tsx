@@ -17,6 +17,13 @@ const txn = (id: string, what: string) => ({
 });
 
 describe("MoneyDesk", () => {
+  it("keeps the title and the Stripe mode on one row, so the header is not three lines on a phone", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ available: 100, pending: 0, test: true, txns: [], more: false }), { status: 200 })));
+    render(<MoneyDesk />);
+    const mode = await screen.findByText(/STRIPE · TEST MODE/);
+    expect(screen.getByRole("heading", { level: 1 }).parentElement).toBe(mode.parentElement);
+  });
+
   it("shows the balance and pages the transactions with Show more", async () => {
     const fetch = vi.fn(
       async (url: string) =>

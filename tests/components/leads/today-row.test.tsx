@@ -3,6 +3,14 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TodayDesk } from "@/components/leads/today";
 import { lead } from "./leads-fixtures";
 
+/* lib/flags/leadsios.ts, flipped per test: these tests are the earlier phone layout, so it starts off. */
+const ios = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/flags/leadsios", () => ({
+  get LEADS_IOS() {
+    return ios.on;
+  },
+}));
+
 afterEach(() => vi.unstubAllGlobals());
 
 /* Today's rows and money tile (`components/leads/today.tsx`): the whole row opens the lead, its button is the quick action,
@@ -82,5 +90,19 @@ describe("TodayDesk", () => {
     fireEvent.click(summary);
     expect(open).toHaveBeenCalledTimes(1);
     expect(open.mock.calls[0][0].id).toBe("ana");
+  });
+
+  /* A phone's Your move with long content: the name clamps to two lines, the age stays one line, and a long next step
+     clips inside a capped box, so a row never grows wider than the screen (Julian, iPhone: "the UI starts breaking"). */
+  it("clamps a long name and a long next step instead of widening the row", () => {
+    stub();
+    const name = "Alexandria Montgomery-Fitzgerald-Van Der Westhuizen III";
+    const step = "Call back about the venue walkthrough, the second shooter contract and the deposit invoice before Friday noon";
+    const past = new Date(Date.now() - 3600e3).toISOString();
+    render(<TodayDesk leads={[lead("al", { name, stage: "Quoted", due: past, dueText: step })]} size="phone" open={() => {}} show={() => {}} />);
+    expect(screen.getByText(name).style.webkitLineClamp).toBe("2");
+    const btn = screen.getByRole("button", { name: new RegExp(step.slice(0, 20)) });
+    expect(btn.parentElement?.style.maxWidth).toBe("8rem");
+    expect(btn.style.minWidth).toBe("0px");
   });
 });

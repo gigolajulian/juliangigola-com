@@ -8,7 +8,7 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
-import { Layout, LayoutContent, LayoutHeader, LayoutPanel, HStack, VStack, StackItem, Card } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, LayoutHeader, LayoutPanel, HStack, VStack, Stack, StackItem, Card } from "@astryxdesign/core/Layout";
 import { MailDot } from "@/components/leads/mail-state";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Button } from "@astryxdesign/core/Button";
@@ -18,6 +18,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Divider } from "@astryxdesign/core/Divider";
 import { About, joinParts, Age } from "@/components/leads/row";
+import { iosPhone, LeadRow } from "@/components/leads/lead-row";
 import { SkeletonRows, SkeletonText } from "@/components/leads/skeletons";
 import { RefreshButton, RefreshNote } from "@/components/leads/pull-refresh";
 import { dueTasks, HIT_UP, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
@@ -231,7 +232,10 @@ export function TodayDesk({
   const t = typeof traffic === "object" ? traffic : null;
 
   const queued = moves.length + (Array.isArray(pastDue) ? pastDue.length : 0) + due.length;
-  const row = (l: LeadSummary) => (
+  const row = (l: LeadSummary) =>
+    iosPhone(size) ? (
+      <LeadRow key={l.id} l={l} open={open} />
+    ) : (
     <ListItem
       key={l.id}
       align="first-line"
@@ -240,15 +244,19 @@ export function TodayDesk({
       startContent={<StatusDot variant={l.unread ? "accent" : "neutral"} label={l.unread ? "New" : "Read"} />}
       label={
         <HStack gap={2} vAlign="center">
-          <StackItem size="fill">
-            <HStack gap={2} vAlign="center">
-              <Text type="large" weight="semibold">
+          {/* min-width 0 all the way down, so a long name or address clamps to two lines instead of pushing the row wider */}
+          <StackItem size="fill" style={{ minWidth: 0 }}>
+            <HStack gap={2} vAlign="center" style={{ minWidth: 0 }}>
+              <Text type="large" weight="semibold" maxLines={2}>
                 {l.name || l.email}
               </Text>
               <MailDot email={l.email} />
             </HStack>
           </StackItem>
-          <Age l={l} />
+          {/* one line: "they wrote · 30 min" used to wrap to three beside a long name */}
+          <span data-row-age style={{ flexShrink: 0, whiteSpace: "nowrap" }}>
+            <Age l={l} />
+          </span>
         </HStack>
       }
       description={
@@ -269,19 +277,24 @@ export function TodayDesk({
         </VStack>
       }
       endContent={
-        nextStep(l) === HIT_UP ? (
-          <HStack gap={2} vAlign="center">
-            <Button label="Open" size="sm" variant="secondary" onClick={() => open(l)} />
-            {snoozeWeek ? <Button label="Snooze a week" size="sm" variant="ghost" onClick={() => snoozeWeek(l)} /> : null}
-          </HStack>
-        ) : (
-          <Button
-            label={nextStep(l) ?? "Open"}
-            size="sm"
-            variant={queueOf(l) === "mail" ? "primary" : "secondary"}
-            onClick={() => open(l)}
-          />
-        )
+        // a long step ("New from email: reply or trash", a reminder's words) clips with an ellipsis at 8rem;
+        // the hit-them-up pair stacks inside that width instead of widening the row
+        <div style={{ display: "flex", minWidth: 0, maxWidth: "8rem" }}>
+          {nextStep(l) === HIT_UP ? (
+            <Stack direction={size === "phone" ? "vertical" : "horizontal"} gap={size === "phone" ? 1 : 2} vAlign="center">
+              <Button label="Open" size="sm" variant="secondary" onClick={() => open(l)} />
+              {snoozeWeek ? <Button label="Snooze a week" size="sm" variant="ghost" onClick={() => snoozeWeek(l)} /> : null}
+            </Stack>
+          ) : (
+            <Button
+              label={nextStep(l) ?? "Open"}
+              size="sm"
+              style={{ minWidth: 0 }}
+              variant={queueOf(l) === "mail" ? "primary" : "secondary"}
+              onClick={() => open(l)}
+            />
+          )}
+        </div>
       }
     />
   );

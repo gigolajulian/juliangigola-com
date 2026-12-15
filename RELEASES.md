@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.594
+
+Leads desk UI/UX stack (#2252-#2255) and #2241
+
 ## v3.0.593
 
 The Portraits booking photo is now FLEECE 05.

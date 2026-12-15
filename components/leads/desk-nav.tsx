@@ -10,6 +10,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { glyph } from "@/components/desk/chrome";
 import { frostBar } from "@/components/leads/shared";
 import { DESK_PAGES } from "@/lib/flags/deskpages";
+import { LEADS_IOS } from "@/lib/flags/leadsios";
 
 /** Every page of the desk. */
 const VIEWS = [
@@ -258,7 +259,7 @@ export function More({ go, find }: { go: (v: View) => void; find: () => void }) 
                   onClick={find}
                 />
                 <ListItem label="New lead" startContent={<Icon icon={PlusGlyph} color="secondary" />} onClick={() => go("new")} />
-                {SECTIONS.filter(([to]) => to !== "leads" && to !== "calendar" && to !== "pages").map(([to, label]) => (
+                {SECTIONS.filter(([to]) => to !== "leads" && to !== "calendar" && to !== "pages" && !(LEADS_IOS && to === "money")).map(([to, label]) => (
                   <ListItem key={to} label={label} startContent={<Icon icon={GLYPH[to]!} color="secondary" />} onClick={() => go(to)} />
                 ))}
                 <ListItem label="Put aside" startContent={<Icon icon={InboxGlyph} color="secondary" />} onClick={() => go("aside")} />
@@ -322,13 +323,17 @@ export function TabBar({ view, go, needs }: { view: View; go: (v: View) => void;
     ["Today", HomeGlyph, "today"],
     ["Leads", InboxGlyph, "leads"],
     ["Calendar", CalendarGlyph, "calendar"],
+    ...(LEADS_IOS ? [["Money", MoneyGlyph, "money"] as [string, React.ComponentType<React.SVGProps<SVGSVGElement>>, View]] : []),
     ["More", MoreGlyph, "more"],
   ];
   return (
     <nav aria-label="Desk" style={{ display: "flex", paddingInline: 8, paddingBlockStart: 4 }}>
       {tabs.map(([label, glyph, to]) => {
         // The Leads tab stays on for its pages (Put aside, Mail, Contacts); More for what it opens.
-        const on = to === view || (to === "leads" && (view === "aside" || view === "mail" || view === "contacts"));
+        const on =
+          to === view ||
+          (to === "leads" && (view === "aside" || view === "mail" || view === "contacts")) ||
+          (to === "money" && (view === "invoices" || view === "licences"));
         return (
           <button key={label} type="button" style={tabCell} aria-current={on ? "page" : undefined} onClick={() => go(to)}>
             <span style={tabPill(on)}>

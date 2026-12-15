@@ -347,15 +347,16 @@ export function MoneyDesk() {
       header={
         <LayoutHeader>
           <HStack gap={3} vAlign="center">
-            <StackItem size="fill">
-              <VStack gap={0}>
-                <Text type="code" size="xsm" color="secondary" weight="medium">
-                  STRIPE{top ? (top.test ? " · TEST MODE" : " · LIVE") : ""}
-                </Text>
-                <Heading level={1} weight="bold">
+            {/* One row: the title, then the mode beside it. The eyebrow above the title made a third line under the tab row on a phone. */}
+            <StackItem size="fill" style={{ minWidth: 0 }}>
+              <HStack gap={2} vAlign="center" style={{ minWidth: 0 }}>
+                <Heading level={1} weight="bold" textWrap="nowrap">
                   Money
                 </Heading>
-              </VStack>
+                <Text type="code" size="xsm" color="secondary" weight="medium" maxLines={1}>
+                  STRIPE{top ? (top.test ? " · TEST MODE" : " · LIVE") : ""}
+                </Text>
+              </HStack>
             </StackItem>
             <Button
               label="Refresh"
