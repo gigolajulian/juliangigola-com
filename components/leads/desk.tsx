@@ -56,11 +56,12 @@ import { PanelDesk, StatsDesk } from "@/components/leads/numbers";
 import { DeviceDesk, HoursDesk, TemplatesDesk } from "@/components/leads/setup-panels";
 import { type Filter } from "@/lib/leads/lead-desk";
 import { ProofsDesk } from "@/components/proofs/desk";
+import { PagesDesk, type PagesWorkData } from "@/components/leads/pages-work";
 import {
   Eyebrow,
   FIND_KEY,
   FindGlyph,
-  GO,
+  goItems,
   isView,
   Nav,
   More,
@@ -149,7 +150,7 @@ function finderItems(leads: LeadSummary[] | null, openName: string | undefined, 
         ]
       : []),
     { id: "go:new", label: "New lead", auxiliaryData: { group: "Do", words: ["add", "lead"] } },
-    ...GO,
+    ...goItems(),
     // Public projects and pages: picking one opens it in a new tab.
     ...site.map((l) => ({ id: `site:${l.href}`, label: l.label, auxiliaryData: { group: l.group, words: [l.href] } })),
   ];
@@ -168,7 +169,8 @@ const groupAt =
 /** A phone's tab roots, and the pages beside them; anything else on a phone is opened from More and pushes over it. */
 const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "mail", "contacts", "new"];
 
-export function LeadsDesk({ site = [] }: { site?: SiteLink[] }) {
+/** `pagesWork`: the Pages and work page, sent by app/admin/leads/page.tsx only with lib/flags/deskpages.ts on. */
+export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWork?: PagesWorkData }) {
   const [leads, setLeads] = React.useState<LeadSummary[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
@@ -183,6 +185,12 @@ export function LeadsDesk({ site = [] }: { site?: SiteLink[] }) {
   const [board, setBoard] = useStoredFlag(BOARD_STORE);
   // The gallery a lead's Galleries section opened the Proofs desk on; the side nav opens it on the list.
   const [proofPick, setProofPick] = React.useState<string | null>(null);
+  // Pages and work on a phone: the editor is pushed over the list.
+  const [pagesEditing, setPagesEditing] = React.useState(false);
+  // The editor there holds edits that are only in memory until published; leaving the page asks first.
+  const pagesDirty = React.useRef(false);
+  // A cancelled Back has used up its history step: a new key puts one back (useLeadHistory)
+  const [rearm, setRearm] = React.useState(0);
   const [mailPick, setMailPick] = React.useState<string | null>(null);
   const [templates, setTemplates] = React.useState<Template[]>([]);
   const [templatesError, setTemplatesError] = React.useState<string | null>(null);
@@ -201,14 +209,23 @@ export function LeadsDesk({ site = [] }: { site?: SiteLink[] }) {
   const swipe = swipeBackOn();
   const sub = isPhone && !ROOTS.includes(screen);
   const closeLead = React.useCallback(() => setOpen(null), []);
+  /** Leaving Pages and work: true when nothing unpublished is there, or when asked and told to go. */
+  const leavePages = React.useCallback(() => {
+    if (pagesDirty.current && !window.confirm("Leave without publishing? Edits on Pages and work are not saved and will be lost.")) return false;
+    pagesDirty.current = false;
+    return true;
+  }, []);
   const stepBack = React.useCallback(() => {
     if (open) setOpen(null);
+    else if (pagesEditing) setPagesEditing(false);
+    else if (screen === "pages" && !leavePages()) setRearm((n) => n + 1);
     else {
       setScreen("more");
       setProofPick(null);
     }
-  }, [open]);
-  useLeadHistory(swipe, open ?? (sub ? screen : null), stepBack);
+  }, [open, pagesEditing, screen, leavePages]);
+  // the editor on Pages and work is a step of its own, so Back returns to the list, then to More
+  useLeadHistory(swipe, open ?? (sub ? (screen === "pages" ? `pages${pagesEditing ? ":edit" : ""}:${rearm}` : screen) : null), stepBack);
   // the animated back a lead's own back button runs, set by EdgeBack
   const edgePop = React.useRef<(() => void) | null>(null);
   const size: Size = isPhone ? "phone" : isMid ? "mid" : "wide";
@@ -360,7 +377,9 @@ export function LeadsDesk({ site = [] }: { site?: SiteLink[] }) {
   }, [leads, at, words]);
 
   const show = (v: View) => {
+    if (screen === "pages" && v !== "pages" && !leavePages()) return;
     setScreen(v);
+    setPagesEditing(false);
     setOpen(null);
     setProofPick(null);
     setMailPick(null);
@@ -638,6 +657,9 @@ export function LeadsDesk({ site = [] }: { site?: SiteLink[] }) {
     device: <DeviceDesk reload={load} signOut={signOut} />,
     more: <More go={show} find={() => setFinding(true)} />,
     proofs: <ProofsDesk embedded key={proofPick ?? ""} initial={proofPick ?? undefined} />,
+    pages: pagesWork ? (
+      <PagesDesk data={pagesWork} size={size} editing={pagesEditing} setEditing={setPagesEditing} animated={swipe} live={isStandalone()} onDirty={(d) => (pagesDirty.current = d)} />
+    ) : undefined,
     money: <MoneyDesk />,
     calendar: <CalendarDesk leads={live.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
     new: <NewLeadDesk leads={live} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
@@ -678,8 +700,9 @@ export function LeadsDesk({ site = [] }: { site?: SiteLink[] }) {
   };
   const base = framed(screen);
   const shown = lead ?? base;
+  // The editor on Pages and work holds an unpublished draft: a pull would remount it.
   // eslint-disable-next-line react-hooks/refs -- only the touch handlers read it; set after the sign-in return, so no hook can
-  pullOk.current = !lead;
+  pullOk.current = !lead && screen !== "pages";
   if (!mode) return null;
   // A phone: the page, and the tab bar unless a lead brings its own action bar.
   const phoneShell = (
@@ -775,7 +798,7 @@ export function LeadsDesk({ site = [] }: { site?: SiteLink[] }) {
               else if (id.startsWith("go:")) {
                 if (isView(page)) show(page);
               } else if (id.startsWith("do:")) setAsk({ do: id.slice(3) as LeadAsk["do"], n: Date.now() });
-              else setOpen(leadIdOf(id));
+              else if (screen !== "pages" || leavePages()) setOpen(leadIdOf(id));
             }}
           />
           {size === "phone" ? (
