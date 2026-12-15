@@ -1,6 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { GIFT_CENTS, giftsOn } from "@/lib/booking/gift";
-import { giftForm } from "@/lib/booking/gift-flow";
+import { giftsOn } from "@/lib/booking/gift";
+import { giftCents, giftForm, isGiftKind, isGiftSession } from "@/lib/booking/gift-flow";
 import { CURRENCY } from "@/lib/leads/deposit-terms";
 import { PAYMENTS_DOWN, stripe } from "@/lib/stripe";
 import { SMALL_BODY, bodyOf, json, limited, limitedFor, upstreamError } from "@/lib/http";
@@ -8,8 +8,8 @@ import { sha256Hex } from "@/lib/token";
 import { isEmail } from "@/lib/utils";
 
 /* ── buying a gift ─────────────────────────────────────────────────
- * "Give a session": the buyer's details in, a $250 PaymentIntent out for the Payment Element. The amount is set
- * here, never taken from the request. Stripe's webhook mints the code once it is paid (`lib/booking/gift-flow.ts`).
+ * "Give a session": the session, the kind (its deposit or all of it) and the buyer's details in, a PaymentIntent out for the
+ * Payment Element. The amount comes from the catalog (`giftCents`), never from the request. Stripe's webhook mints the code once it is paid (`lib/booking/gift-flow.ts`).
  * Off (503) unless GIFTS_ON is "1" and the key is a test key: `giftsOn`.
  * ─────────────────────────────────────────────────────────────── */
 
@@ -26,6 +26,10 @@ export async function POST(request: Request) {
 
   const raw = await bodyOf(request, SMALL_BODY);
   if (!raw) return json({ error: "Send the gift's details." }, 400);
+  if (!isGiftSession(raw.sessionType)) return json({ error: "Pick a session to give." }, 400);
+  if (!isGiftKind(raw.kind)) return json({ error: "Pick the deposit or the full session." }, 400);
+  const cents = giftCents(raw.sessionType, raw.kind);
+  if (!cents) return json({ error: "That session is not sold in full as a gift. Give its deposit instead." }, 400);
   const buyerName = text(raw.buyerName, 120);
   const buyerEmail = text(raw.buyerEmail, 200);
   const toName = text(raw.toName, 120);
@@ -38,8 +42,8 @@ export async function POST(request: Request) {
   if (busy) return busy;
 
   try {
-    const pi = await stripe(env.STRIPE_SECRET_KEY, "/payment_intents", giftForm({ buyerName, buyerEmail, toName, toEmail, note }));
-    return json({ clientSecret: pi.client_secret, intentId: pi.id, amount: GIFT_CENTS, currency: CURRENCY });
+    const pi = await stripe(env.STRIPE_SECRET_KEY, "/payment_intents", giftForm({ sessionType: raw.sessionType, kind: raw.kind, cents, buyerName, buyerEmail, toName, toEmail, note }));
+    return json({ clientSecret: pi.client_secret, intentId: pi.id, amount: cents, currency: CURRENCY, sessionType: raw.sessionType, kind: raw.kind });
   } catch (e) {
     return upstreamError("gift intent", e, PAYMENTS_DOWN);
   }

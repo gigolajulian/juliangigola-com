@@ -8,8 +8,8 @@ import { openNow } from "@/lib/booking/slots";
 import { PAYMENTS_DOWN, stripe } from "@/lib/stripe";
 import { SMALL_BODY, bodyOf, json, limited, limitedFor, taken, upstreamError } from "@/lib/http";
 import { sha256Hex } from "@/lib/token";
-import { giftSplit, giftsOn, normCode, spentWhy, type Gift } from "@/lib/booking/gift";
-import { GIFT_SAYS, redeemGift } from "@/lib/booking/gift-flow";
+import { giftSplit, giftsOn, isLiveKey, normCode, spentWhy, type Gift } from "@/lib/booking/gift";
+import { GIFT_SAYS, giftSessionSays, redeemGift } from "@/lib/booking/gift-flow";
 
 /* ── a deposit starts ──────────────────────────────────────────────
  * The card posts the booking it wants; this holds the time in the lock
@@ -51,10 +51,13 @@ export async function POST(request: Request) {
     const code = normCode(asking);
     const read = code ? await lockOp(env, "giftRead", code).catch(() => null) : { gift: null };
     if (!read) return json({ error: "Could not check the code. Try again." }, 502);
-    const why = spentWhy(read.gift);
+    const why = spentWhy(read.gift, Date.now(), isLiveKey(env.STRIPE_SECRET_KEY));
     // "used" goes on to the lock: the booking that spent the code, repeated after a lost answer, gets that booking back.
     if (!read.gift || why === "none" || why === "expired") return json({ error: GIFT_SAYS[why ?? "none"], code: "gift" }, 409);
-    if (giftSplit(amountOf(b.slug), read.gift.cents).card > 0) return json({ error: GIFT_SAYS.short, code: "gift_short" }, 409);
+    // A code books only the session it was bought for.
+    if (read.gift.sessionType !== b.slug) return json({ error: giftSessionSays(read.gift), code: "gift_session" }, 409);
+    // A deposit gift is for "the deposit", whatever it is now; a full one must still reach it.
+    if (read.gift.kind === "full" && giftSplit(amountOf(b.slug), read.gift.cents).card > 0) return json({ error: GIFT_SAYS.short, code: "gift_short" }, 409);
     gift = read.gift;
   }
 
@@ -74,6 +77,7 @@ export async function POST(request: Request) {
       if (r.ok)
         return json({ gift: true, status: "booked", booking: { uid: r.record.id, start: r.record.start }, amount: 0, currency: CURRENCY });
       if (r.reason === "taken") return taken();
+      if (r.reason === "session") return json({ error: giftSessionSays(gift), code: "gift_session" }, 409);
       return r.reason === "unknown" ? json({ error: "Not a paid session." }, 400) : json({ error: GIFT_SAYS[r.reason], code: "gift" }, 409);
     } catch (e) {
       return upstreamError("deposit gift", e, "Could not book that time. Try again.");
