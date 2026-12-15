@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CoverPage } from "@/components/cover/cover-page";
 import { CANONICAL_TO } from "@/lib/work/project-href";
-import { DISCIPLINE_SEO, SESSION_SEO, projectDescription, projectTitle } from "@/lib/og/seo";
+import { DISCIPLINE_SEO, SESSION_SEO, breadcrumbGraph, projectDescription, projectTitle } from "@/lib/og/seo";
 import { projectFacts, shareMeta } from "@/lib/og/share";
+import { LdJson } from "@/components/site/ld-json";
 import { ProjectView } from "@/components/portfolio/project";
 import { SPREADS } from "@/lib/work/added";
 import {
@@ -108,10 +109,28 @@ export default async function ProjectPage(props: PageProps<"/portfolio/[slug]">)
   /* Cover art keeps the rack it was given: twenty-four sleeves at 1:1, two
      of them two-sided, which is a catalogue and not a sequence. Everything
      else is a sequence and gets the strip. */
+  const crumbs = (
+    <LdJson
+      data={breadcrumbGraph([
+        { name: "Portfolio", href: "/portfolio" },
+        { name: project.name, href: `/portfolio/${project.slug}` },
+      ])}
+    />
+  );
   if (project.slug === COVER_ART?.slug) {
-    return <CoverPage releases={COVER_RELEASES} onwards={onwards ? { href: onwards.href, name: onwards.name } : undefined} />;
+    return (
+      <>
+        {crumbs}
+        <CoverPage releases={COVER_RELEASES} onwards={onwards ? { href: onwards.href, name: onwards.name } : undefined} />
+      </>
+    );
   }
 
   /* A vertical page, the client's logo in the head. */
-  return <ProjectView project={project} next={onwards} spread={SPREADS[project.slug]} />;
+  return (
+    <>
+      {crumbs}
+      <ProjectView project={project} next={onwards} spread={SPREADS[project.slug]} />
+    </>
+  );
 }

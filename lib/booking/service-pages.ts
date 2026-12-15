@@ -446,8 +446,8 @@ export const BOOKING_PAGES: BookingPage[] = [
   {
     slug: "portraits",
     name: "Portraits",
-    title: "Portrait Photographer, San Jose & San Francisco",
-    description: `Portrait sessions in San Francisco and San Jose: one person and an hour, in the studio or somewhere that says something about you. Ready in ${portraits.turnaround}.`,
+    title: "Portrait Photographer, San Jose & SF Bay Area",
+    description: `Portrait sessions across the SF Bay Area, in San Francisco and San Jose: one person and an hour, in the studio or somewhere that says something about you. Ready in ${portraits.turnaround}.`,
     h1: "Portraits in San Jose & San Francisco",
     kicker: "Studio · Location · Editorial",
     lead: "One hour in the studio or on location, with direction, lighting, and retouched selects.",
