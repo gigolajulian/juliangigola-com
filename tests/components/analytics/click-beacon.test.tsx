@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render } from "@testing-library/react";
 import { ClickBeacon } from "@/components/analytics/click-beacon";
+import { track } from "@/lib/analytics/track";
 
 describe("ClickBeacon", () => {
   it("sends the presses once when the page view ends", () => {
@@ -21,5 +22,19 @@ describe("ClickBeacon", () => {
     expect(beacon.v).toBe(true);
     expect(beacon.c[0][2]).toBe("Book a session");
     btn.remove();
+  });
+
+  it("carries the funnel steps in the beacon, once, and sends a step even with no click", () => {
+    const send = vi.fn(() => true);
+    Object.defineProperty(navigator, "sendBeacon", { value: send, configurable: true });
+    const { unmount } = render(<ClickBeacon />);
+    track("book", "portraits");
+    track("book", "portraits");
+    window.dispatchEvent(new Event("pagehide"));
+    window.dispatchEvent(new Event("pagehide"));
+    unmount();
+    const bodies = (send.mock.calls as unknown as [string, string][]).map((c) => JSON.parse(c[1]));
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0].e).toEqual([["book", "portraits"]]);
   });
 });

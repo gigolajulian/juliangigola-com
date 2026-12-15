@@ -3,6 +3,7 @@
 import * as React from "react";
 import { usePathname } from "next/navigation";
 import { MAX_CLICKS, type Beacon } from "@/lib/analytics/beacon";
+import { beaconOff, endView, takeEvents } from "@/lib/analytics/track";
 
 /* ── click beacon ─────────────────────────────────────────────────
  * Feeds /admin's SEO tab its click and scroll map. Per page view it keeps
@@ -13,6 +14,9 @@ import { MAX_CLICKS, type Beacon } from "@/lib/analytics/beacon";
  * and anyone who asks not to be tracked (Global Privacy Control, DNT).
  * The homepage's screens count as pages of their own (`/#sessions`), since
  * each is its own window. Renders nothing.
+ *
+ * The booking and contact funnel steps (`lib/analytics/track.ts`) ride the
+ * same beacon, once per page view.
  * ─────────────────────────────────────────────────────────────── */
 
 const key = () => location.pathname + (location.pathname === "/" ? location.hash : "");
@@ -21,8 +25,7 @@ export function ClickBeacon() {
   const pathname = usePathname();
 
   React.useEffect(() => {
-    if (window.top !== window || navigator.webdriver || navigator.globalPrivacyControl || navigator.doNotTrack === "1") return;
-    if (/^\/(admin|api)(\/|$)/.test(location.pathname)) return;
+    if (beaconOff()) return;
 
     let page = key();
     let depth = 0;
@@ -35,9 +38,10 @@ export function ClickBeacon() {
       depth = Math.max(depth, h > innerHeight ? Math.min(1, (scrollY + innerHeight) / h) : 1);
     };
     const send = () => {
-      if (opened && !clicks.length) return;
+      const e = takeEvents();
+      if (opened && !clicks.length && !e.length) return;
       measure();
-      const body: Beacon = { p: page, v: !opened, d: Math.round(depth * 100) / 100, dev: device(), c: clicks };
+      const body: Beacon = { p: page, v: !opened, d: Math.round(depth * 100) / 100, dev: device(), c: clicks, ...(e.length ? { e } : {}) };
       navigator.sendBeacon("/api/beacon", JSON.stringify(body));
       opened = true;
       clicks = [];
@@ -56,6 +60,7 @@ export function ClickBeacon() {
     const moved = () => {
       if (key() === page) return;
       send();
+      endView();
       page = key();
       opened = false;
       depth = 0;
@@ -74,6 +79,7 @@ export function ClickBeacon() {
     return () => {
       // A client navigation: this page view ends here.
       send();
+      endView();
       removeEventListener("pointerdown", press, { capture: true });
       removeEventListener("scroll", scrolled);
       removeEventListener("hashchange", moved);

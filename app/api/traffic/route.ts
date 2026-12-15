@@ -1,7 +1,8 @@
 import { errorText } from "@/lib/utils";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { refuseAdmin } from "@/lib/admin/vouch";
-import { SITE_HOST, ZONE, cloudflare, rumVisits, searchConsole as gsc, sitePath } from "@/lib/analytics";
+import { SITE_HOST, ZONE, cloudflare, engineSql, rumVisits, searchConsole as gsc, sitePath } from "@/lib/analytics";
+import { BEACON_DATASET, EVENTS } from "@/lib/analytics/beacon";
 import { HttpError, json, upstreamError } from "@/lib/http";
 import { DAY_MS } from "@/lib/time-zone";
 import { outbound } from "@/lib/net";
@@ -47,7 +48,7 @@ export async function GET(request: Request) {
   };
 
   try {
-    const [days, sources, pages, devices, zone, google, bing] = await Promise.all([
+    const [days, sources, pages, devices, zone, google, bing, funnel] = await Promise.all([
       rum("date", 8),
       rum("refererHost"),
       rum("requestPath", 10),
@@ -57,6 +58,7 @@ export async function GET(request: Request) {
       ),
       searchConsole(env.GSC_OAUTH),
       bingWebmaster(env.BING_API_KEY),
+      bookingFunnel(key),
     ]);
 
     const botLike = /bot|crawl|spider|curl|wget|python|headless|go-http|node|axios|fetch|extended|agent|preview|scan|^$/i;
@@ -83,9 +85,29 @@ export async function GET(request: Request) {
       topBots: topBots.slice(0, 6),
       google,
       bing,
+      funnel,
     });
   } catch (e) {
     return upstreamError("traffic", e, errorText(e));
+  }
+}
+
+/* The booking and contact funnel over the tab's seven days: each step's count
+   from the beacon's events (`lib/analytics/beacon.ts`), zero for a step not
+   seen yet, and for a dataset with no data at all. Its own failure shows in its
+   own block, so Cloudflare's numbers still show. */
+async function bookingFunnel(key: string) {
+  const counts = Object.fromEntries(EVENTS.map((e) => [e, 0])) as Record<(typeof EVENTS)[number], number>;
+  try {
+    const rows = await engineSql<{ step: string; n: number | string }>(
+      key,
+      `SELECT blob3 AS step, SUM(_sample_interval) AS n FROM ${BEACON_DATASET} WHERE blob2 = 'event' AND timestamp > NOW() - INTERVAL '7' DAY GROUP BY step`,
+    );
+    for (const r of rows) if (r.step in counts) counts[r.step as keyof typeof counts] = Math.round(Number(r.n)) || 0;
+    return counts;
+  } catch (e) {
+    const message = errorText(e);
+    return /unknown|not found|does not exist/i.test(message) ? counts : { error: message };
   }
 }
 
