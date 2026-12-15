@@ -44,7 +44,9 @@ export function skipMail(headers: Headers): boolean {
   }
   if (/^auto-(generated|replied)/i.test(header(headers, "auto-submitted").trim())) return true;
   if (automatedSender(realFrom((n) => header(headers, n)))) return true;
-  return RECEIPT.test(header(headers, "subject"));
+  // A reply ("Re: receipt for my deposit") is a person writing back, never a receipt.
+  const subject = header(headers, "subject");
+  return !/^\s*(re|fwd?|aw)\s*:/i.test(subject) && RECEIPT.test(subject);
 }
 
 /** The site's contact form already knows its type: its enquiry `type` mapped onto a category. */

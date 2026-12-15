@@ -4,7 +4,7 @@ import { refuseHuman } from "@/lib/admin/vouch";
 import { lockOp } from "@/lib/lock/client";
 import { bodyOf, json, statusOf, upstreamError } from "@/lib/http";
 import { leadHistory } from "@/lib/leads/lead-view";
-import { findLead } from "@/lib/leads/lead-store";
+import { readLead } from "@/lib/leads/lead-store";
 import { saveDraft as saveGmailDraft } from "@/lib/leads/mail/drafts";
 import { examplesById, openMail, type HeldDraft, type OpenMail } from "@/lib/leads/reply/desk";
 import { draftReply, saveDraft } from "@/lib/leads/reply/draft";
@@ -58,7 +58,8 @@ const shown = async (g: Gate, m: OpenMail, draft: HeldDraft | null) =>
 
 async function redraft(g: Gate, m: OpenMail) {
   // What his records say about a returning client goes into the prompt; a failed lookup drafts without it.
-  const history = await findLead(g.kv, g.s, m.body.from).then(({ lead }) => (lead ? leadHistory(lead) : ""), logged("desk: history"));
+  // The sender's own lead only: a stylist listed on a client's lead must not get that client's history or amounts.
+  const history = await g.s.id(m.body.from).then((id) => readLead(g.kv, g.s, id)).then((lead) => (lead ? leadHistory(lead) : ""), logged("desk: history"));
   const d = await draftReply(g.desk, g.s, m.body, m.category, undefined, undefined, history || undefined);
   if (!d) return null;
   // A Gmail draft already made for this email is kept, so a send after the redraft still reuses it.

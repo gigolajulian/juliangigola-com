@@ -17,6 +17,7 @@ describe("the reply desk's sorter", () => {
     expect(skipMail(h({ From: "Stripe <no-reply@stripe.com>", Subject: "Hi" }))).toBe(true);
     expect(skipMail(h({ From: "Adobe <billing@adobe.com>", Subject: "Your receipt from Adobe" }))).toBe(true);
     expect(skipMail(h({ From: "Sofia Reyes <sofia@gmail.com>", Subject: "Wedding Sept 25, 2027, Napa" }))).toBe(false);
+    expect(skipMail(h({ From: "Ana <ana@gmail.com>", Subject: "Re: receipt for my deposit" }))).toBe(false);
   });
 
   it("skips no-reply senders with the keyword after a separator, never a real person or a domain", () => {
@@ -99,6 +100,10 @@ describe("the draft rules", () => {
     expect(enforceRules("Hi Maya,\n\nSee you then.\n\nBest regards", "")).toBe("Hi Maya,\n\nSee you then.\n\nBest,");
     expect(enforceRules("Hi Lena,\n\nYes.\n\nThanks,\n\nBest,", "")).toBe("Hi Lena,\n\nYes.\n\nBest,");
     expect(enforceRules("Thanks. Can you send your portfolio. I will keep you in mind.", "")).toBe("Thanks. Can you send your portfolio? I will keep you in mind.");
+    expect(enforceRules("What dates work for you.", "")).toBe("What dates work for you?");
+    expect(enforceRules("When you pick a date, the deposit holds it.", "")).toBe("When you pick a date, the deposit holds it.");
+    expect(enforceRules("Do send your references.", "")).toBe("Do send your references.");
+    expect(enforceRules("Is that the 12th or the 13th.", "")).toBe("Is that the 12th or the 13th?");
   });
 
   it("keeps only the first copy of a draft the model wrote twice", () => {

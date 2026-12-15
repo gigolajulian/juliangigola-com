@@ -27,7 +27,8 @@ const SOON = new RegExp(
   `\\b(?:within (?:the next )?(?:a |an |\\d+ |a few |a couple of )?(?:business )?(?:hours?|days?|weeks?)|tomorrow|tonight|(?:next|this) (?:week|weekend|month|${DAYS})|by (?:${DAYS}|the end of (?:the )?(?:day|week|month))|in (?:a few|a couple of|\\d+) (?:days|weeks))\\b`,
   "gi",
 );
-const QUESTION = /(^|[.?]\s+)((?:can|could|would|will|do|does|did|are|is|what|which|when|where|how|who)\b[^.?!\n]*)\.(?=\s|$)/gim;
+// Only an inverted question ("Can you", "Is there") or a what/which/how with no clause comma: "When you pick a date, it holds." and "Do send them." stay statements.
+const QUESTION = /(^|[.?]\s+)((?:(?:can|could|would|will|do|does|did|are|is)\s+(?:you|i|we|they|it|there|this|that)\b|(?:what|which|how)\b(?=[^.?!\n,]*\.))[^.?!\n]*)\.(?=\s|$)/gim;
 const SIGNOFF_NAME = /\n+\s*(?:-+\s*)?julian(?:\s+gigola)?\.?\s*$/i;
 
 /** Digits only, so "$2,000" in FACTS matches "$2000" in a draft. */
