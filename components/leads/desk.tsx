@@ -51,6 +51,7 @@ import { ASIDE, AsideDesk, LicencesDesk } from "@/components/leads/lists";
 import { About, joinParts, Age, Next } from "@/components/leads/row";
 import { iosPhone, LeadRow } from "@/components/leads/lead-row";
 import { LeadSheets, type SheetReq } from "@/components/leads/sheets";
+import { PeekCtx, type PeekAct } from "@/components/leads/peek";
 import { InvoicesDesk } from "@/components/leads/invoices";
 import { ContactsDesk } from "@/components/leads/contacts";
 import type { Contact } from "@/lib/leads/reply/contacts";
@@ -641,6 +642,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     setOpen(id);
   };
   const openLead = (l: LeadSummary) => setOpen(l.id ?? null);
+  /** What a held row's menu does: Open is the row's own tap, the rest open a sheet. */
+  const peekAct = (a: PeekAct, l: LeadSummary) => (a === "open" ? openLead(l) : setSheet({ kind: a, lead: l }));
   // Cloudflare Access's own sign-out: it drops the CF_Authorization cookie.
   const signOut = () => location.assign(new URL("/cdn-cgi/access/logout", location.origin).href);
   const pages: Partial<Record<View, React.ReactNode>> = {
@@ -830,7 +833,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
             />
           ) : null}
           {size === "phone" ? (
-            phoneShell
+            <PeekCtx.Provider value={iosPhone(size) ? peekAct : null}>{phoneShell}</PeekCtx.Provider>
           ) : (
             <Layout
               height="fill"
