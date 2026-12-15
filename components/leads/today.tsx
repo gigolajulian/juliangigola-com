@@ -35,6 +35,7 @@ import {
   needsMe,
   nextStep,
   now,
+  goneQuiet,
   groupAt,
   inFilter,
   plusDays,
@@ -177,6 +178,8 @@ function Glance({
 }
 /** "4:30 PM" as "4:30 pm", and on the hour "6 pm". */
 const timeOf = (ms: number) => clock(ms).replace(/\s/g, " ").toLowerCase().replace(":00", "");
+/** Rows a side list shows before "All leads". */
+const SHOWN = 5;
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const Title = ({ children, count }: { children: React.ReactNode; count?: React.ReactNode }) => (
   <HStack gap={2} vAlign="center">
@@ -410,6 +413,8 @@ export function TodayDesk({
 
   // Waiting on them: the Leads list's own "waiting" group, newest first.
   const waiting = leads.filter((l) => !l.trashedAt && groupAt(now())(l) === "waiting").sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+  // Gone quiet: his mail was the last word three days or more ago. Same row as Waiting on them, the days of silence at its end.
+  const quiet = goneQuiet(leads, now());
   const side = (
     <VStack gap={6}>
       {rail}
@@ -417,11 +422,11 @@ export function TodayDesk({
         <VStack gap={1}>
           <Title count={waiting.length}>Waiting on them</Title>
           <List hasDividers>
-            {waiting.slice(0, 5).map((l) => (
+            {waiting.slice(0, SHOWN).map((l) => (
               <LeadRow key={l.id} l={l} open={open} waiting />
             ))}
           </List>
-          {waiting.length > 5 ? <Button label="All leads" variant="ghost" onClick={() => show()} /> : null}
+          {waiting.length > SHOWN ? <Button label="All leads" variant="ghost" onClick={() => show()} /> : null}
         </VStack>
       ) : null}
     </VStack>
@@ -608,6 +613,26 @@ export function TodayDesk({
                     </Text>
                   )}
                 </VStack>
+                {quiet.length ? (
+                  <VStack gap={1}>
+                    <Title count={quiet.length}>Gone quiet</Title>
+                    <List hasDividers>
+                      {quiet.slice(0, SHOWN).map((l) => (
+                        <LeadRow
+                          key={l.id}
+                          l={l}
+                          open={open}
+                          right={
+                            <Text type="code" size="xsm" color="secondary" hasTabularNumbers>
+                              {ago(l.mail!.at)}
+                            </Text>
+                          }
+                        />
+                      ))}
+                    </List>
+                    {quiet.length > SHOWN ? <Button label="All leads" variant="ghost" onClick={() => show()} /> : null}
+                  </VStack>
+                ) : null}
               </React.Fragment>
             )}
           </VStack>

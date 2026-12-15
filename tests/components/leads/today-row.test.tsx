@@ -129,3 +129,27 @@ describe("TodayDesk numbers while refreshing", () => {
     expect(screen.getByText(/Visits, 7 d 12/)).toBeTruthy();
   });
 });
+
+describe("Gone quiet", () => {
+  const quietLead = (id: string, name: string, days: number) =>
+    lead(id, { name, stage: "Replied", stageAt: NOW_ISO, mail: { in: false, at: new Date(Date.now() - days * 86400e3).toISOString() } });
+
+  it("lists leads he wrote last 3 d ago or more, newest silence first, in the shared row with the days at its end", () => {
+    stub();
+    const open = vi.fn();
+    render(<TodayDesk leads={[quietLead("a", "Old Ana", 9), quietLead("b", "New Bo", 4), quietLead("c", "Fresh Cy", 1)]} size="phone" open={open} show={() => {}} />);
+    expect(screen.getByText("Gone quiet")).toBeTruthy();
+    const names = screen.getAllByText(/Old Ana|New Bo|Fresh Cy/).map((n) => n.textContent);
+    expect(names).toEqual(["New Bo", "Old Ana"]);
+    expect(screen.getByText("4 d")).toBeTruthy();
+    expect(screen.getByText("9 d")).toBeTruthy();
+    fireEvent.click(screen.getByText("New Bo"));
+    expect(open.mock.calls[0][0].id).toBe("b");
+  });
+
+  it("hides the section when nobody has gone quiet", () => {
+    stub();
+    render(<TodayDesk leads={[quietLead("c", "Fresh Cy", 1)]} size="phone" open={() => {}} show={() => {}} />);
+    expect(screen.queryByText("Gone quiet")).toBeNull();
+  });
+});
