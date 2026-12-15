@@ -1,7 +1,7 @@
 "use client";
 
 /* ── hold a lead row: the peek (lib/flags/leadsios.ts) ────────────
- * A finger held 500 ms on a row lifts a card out of it: the lead's name, next step and last contact in two lines each, its
+ * A finger held PEEK.holdMs on a row lifts a card out of it: the lead's name, next step and last contact in two lines each, its
  * stage out of nine, what is paid and owed, with the menu under it (Write reply, Call, Move stage, Open). The finger need
  * not lift: slide it onto an action and let go. Astryx's `useMenuPress` is that press model (hold, tracking by pointer id,
  * the row under the release acts, the click that follows is swallowed). The card itself, its backdrop and the row-to-card
@@ -17,7 +17,29 @@ import { ago, deskCall, nextStep, now } from "@/lib/leads/lead-desk";
 import { leadView } from "@/lib/leads/lead-view";
 import { usdTrim } from "@/lib/leads/invoice";
 import { STAGES, shootTag, type Lead, type LeadSummary } from "@/lib/leads/leads";
-import { frameDt, stepSpring } from "@/lib/motion/spring";
+import { tick } from "@/lib/haptic";
+import { frameDt, RESPONSE, stepSpring } from "@/lib/motion/spring";
+
+/** Every timing of the hold and the open, in one place to tune. */
+export const PEEK = {
+  /** A finger held this long on a row opens the peek (was 500). */
+  holdMs: 350,
+  /** A finger that moves further than this, px, is a scroll or a swipe: the hold is off and the row springs back. */
+  cancelPx: 10,
+  /** The row under a held finger, from touch-down: its scale (left out under reduced motion) and its opacity. */
+  pressScale: 0.97,
+  pressDim: 0.82,
+  /** The press in and the let-go, ms, and their curves. */
+  pressMs: 200,
+  releaseMs: 320,
+  pressEase: "cubic-bezier(.2,.8,.2,1)",
+  releaseEase: "cubic-bezier(.34,1.4,.64,1)",
+  /** The open spring: its response, seconds (was 0.42, the shared spring's), and its damping (unchanged). */
+  openResponse: 0.3,
+  openDamping: 0.78,
+  /** The close spring's damping (unchanged). */
+  closeDamping: 1,
+} as const;
 
 export type PeekAct = "reply" | "call" | "move" | "open";
 
@@ -38,8 +60,8 @@ const OpenGlyph = glyph(
 const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 
-/** The card's spring, progress 0 to 1, on lib/motion/spring.ts (response 0.42; the mock's open was 0.42 at damping 0.78). */
-function run(from: number, to: number, zeta: number, upd: (p: number) => void, done?: () => void) {
+/** The card's spring, progress 0 to 1, on lib/motion/spring.ts. `response` is the period in seconds: lib/motion/spring.ts's own is 0.42, a shorter one steps the same spring faster. */
+function run(from: number, to: number, zeta: number, upd: (p: number) => void, done?: () => void, response = RESPONSE) {
   if (calm() || from === to) {
     upd(to);
     done?.();
@@ -49,7 +71,7 @@ function run(from: number, to: number, zeta: number, upd: (p: number) => void, d
   let prev = 0;
   let id = 0;
   const tick = (t: number) => {
-    s = stepSpring(s, to, zeta, frameDt(t, prev));
+    s = stepSpring(s, to, zeta, (frameDt(t, prev) * RESPONSE) / response);
     prev = t;
     if (Math.abs(s.x - to) < 0.002 && Math.abs(s.v) < 0.02) {
       upd(to);
@@ -132,7 +154,7 @@ export function PeekLayer({
       menu.style.transform = `scale(${0.55 + 0.45 * p})`;
     };
     set.current(0);
-    at.current.stop = run(0, 1, 0.78, (p) => set.current(p));
+    at.current.stop = run(0, 1, PEEK.openDamping, (p) => set.current(p), undefined, PEEK.openResponse);
     return () => at.current.stop();
     // The first frame only: the card's place is measured once, as the mock did.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -145,7 +167,7 @@ export function PeekLayer({
       if (closing.current) return;
       closing.current = true;
       at.current.stop();
-      at.current.stop = run(at.current.p, 0, 1, (p) => set.current(p), () => (close(), then?.()));
+      at.current.stop = run(at.current.p, 0, PEEK.closeDamping, (p) => set.current(p), () => (close(), then?.()));
     },
     [close],
   );
@@ -333,24 +355,23 @@ export function PeekLayer({
 
 /**
  * The hold, for one row: `row` goes on the list item (its ref and pointer props), `layer` is drawn beside it.
- * A finger or pen holds 500 ms; a mouse never holds, it right-clicks. `act` gets the chosen action.
+ * A finger or pen holds PEEK.holdMs; the row presses in from touch-down. A mouse never holds, it right-clicks. `act` gets the chosen action.
  */
 export function usePeek(l: LeadSummary, act: (a: PeekAct, l: LeadSummary) => void) {
   const rowRef = React.useRef<HTMLLIElement>(null);
   const menuRef = React.useRef<HTMLDivElement>(null);
   const [open, setOpen] = React.useState<{ src: DOMRect; held: boolean } | null>(null);
+  // a finger is down on the row and has not drifted: the row is pressed in
   const [hold, setHold] = React.useState(false);
-  const holdT = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const from = React.useRef<[number, number]>([0, 0]);
+  const from = React.useRef<[number, number] | null>(null);
   const stopHold = () => {
-    if (holdT.current) clearTimeout(holdT.current);
-    holdT.current = null;
+    from.current = null;
     setHold(false);
   };
   const press = useMenuPress({
     menuRef,
     itemSelector: "[data-peek-item]",
-    longPressDelayMs: 500,
+    longPressDelayMs: PEEK.holdMs,
     // the row under the finger lights; Astryx's default would only move focus
     onHighlight: (r) => {
       menuRef.current?.querySelectorAll("[data-hi]").forEach((e) => e.removeAttribute("data-hi"));
@@ -361,6 +382,7 @@ export function usePeek(l: LeadSummary, act: (a: PeekAct, l: LeadSummary) => voi
       if (type === "mouse" || !rowRef.current) return false;
       stopHold();
       setOpen({ src: rowRef.current.getBoundingClientRect(), held: true });
+      tick();
       return true;
     },
     onActivate: (row) => {
@@ -387,12 +409,16 @@ export function usePeek(l: LeadSummary, act: (a: PeekAct, l: LeadSummary) => voi
     onPointerDown: (e: React.PointerEvent<HTMLLIElement>) => {
       if (e.pointerType === "mouse") return;
       from.current = [e.clientX, e.clientY];
-      holdT.current = setTimeout(() => setHold(true), 130);
+      setHold(true);
       press.triggerProps.onPointerDown(e as React.PointerEvent<HTMLElement>);
     },
     onPointerMove: (e: React.PointerEvent<HTMLLIElement>) => {
       // a drag is a swipe or a scroll, not a hold
-      if ((holdT.current || hold) && Math.abs(e.clientX - from.current[0]) + Math.abs(e.clientY - from.current[1]) > 8) stopHold();
+      if (from.current && Math.hypot(e.clientX - from.current[0], e.clientY - from.current[1]) > PEEK.cancelPx) {
+        // Astryx lets a finger drift 13 px; the peek lets it drift cancelPx
+        stopHold();
+        press.cancel();
+      }
     },
     onPointerUp: stopHold,
     onPointerCancel: stopHold,
@@ -408,8 +434,11 @@ export function usePeek(l: LeadSummary, act: (a: PeekAct, l: LeadSummary) => voi
       WebkitTouchCallout: "none",
       WebkitUserSelect: "none",
       userSelect: "none",
-      transform: hold ? "scale(.965)" : undefined,
-      transition: "transform .45s cubic-bezier(.2,.8,.2,1)",
+      transform: hold && !calm() ? `scale(${PEEK.pressScale})` : undefined,
+      opacity: hold ? PEEK.pressDim : undefined,
+      transition: hold
+        ? `transform ${PEEK.pressMs}ms ${PEEK.pressEase}, opacity ${PEEK.pressMs}ms ${PEEK.pressEase}`
+        : `transform ${PEEK.releaseMs}ms ${PEEK.releaseEase}, opacity ${PEEK.releaseMs}ms ${PEEK.releaseEase}`,
       visibility: open ? ("hidden" as const) : undefined,
     },
   } as const;
