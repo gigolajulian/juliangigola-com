@@ -11,7 +11,7 @@ import { PageFoot } from "@/components/site/foot";
 import { Calendar } from "@/components/booking/flow";
 import { weekdayDateLabel, localDayKey } from "@/components/booking/picker/dates";
 import { Icon } from "@/components/site/icon";
-import { Failed, Field, FlowShell, Hidden, SendButton, useEnquiry, type Shell } from "@/components/enquiry/flow";
+import { Failed, Field, FlowShell, Hidden, SendButton, emailBlur, useEnquiry, type Shell } from "@/components/enquiry/flow";
 import { duration } from "@/lib/booking/rules";
 import { LENGTH, SESSIONS, TAB_ORDER, priceLabel, type SessionSlug } from "@/lib/booking/catalog";
 import { looksLikeEmail, noSubscribe } from "@/lib/utils";
@@ -478,7 +478,7 @@ function OnRequestFlow({ slug, shell, stamp }: { slug: SessionSlug; shell: Shell
       body: (
         <>
           <Field label="Name" ac="name" req {...f("name")} />
-          <Field label="Email" type="email" ac="email" req {...f("email")} />
+          <Field label="Email" type="email" ac="email" req {...f("email")} onBlur={emailBlur(v.email, setErr)} />
           <Field label="Phone" type="tel" ac="tel" {...f("phone")} />
           <Field label="Anything I should know" {...f("note")} />
           <Failed state={state} />
