@@ -28,4 +28,10 @@ describe("row", () => {
     expect(mark.dataset.leadStage).toBe("Quoted");
     expect(mark.dataset.leadStages!.split("|")).toContain("Lost");
   });
+
+  it("shows a late lead as red text, not a badge", () => {
+    const old = new Date(Date.now() - 3 * 864e5).toISOString();
+    render(<Age l={lead("a", { stage: "Inquiry", stageAt: old, lastAt: old } as never)} />);
+    expect(screen.getByText("3 d late")).toBeTruthy();
+  });
 });

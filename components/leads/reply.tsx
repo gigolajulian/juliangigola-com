@@ -374,8 +374,7 @@ export function MailDesk({ mail, reload, top, size, open }: { mail: DeskMail[]; 
 
   const shown = mail.filter(waiting).length;
   return (
-    <Page eyebrow={`${shown} WAITING`} title="Mail">
-      {top}
+    <Page meta={`${shown} waiting`} title="Leads" tabs={top}>
       {size === "phone" ? (
         m ? pane : list
       ) : (

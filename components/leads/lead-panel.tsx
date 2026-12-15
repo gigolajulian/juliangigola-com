@@ -8,7 +8,6 @@ import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList"
 import { Eyebrow } from "@/components/leads/desk-nav";
 import { ResizablePanel } from "@/components/leads/resizable-panel";
 import { Cadence, Conversation, LeadStrip, threadOf } from "@/components/leads/conversation";
-import { Next } from "@/components/leads/row";
 import { ago, dateTimeLabel, deskCall, nextStep, now } from "@/lib/leads/lead-desk";
 import { leadView } from "@/lib/leads/lead-view";
 import { formDateLabel, formFacts } from "@/lib/leads/form-facts";
@@ -128,12 +127,17 @@ export function OpenLeadPanel({
         </VStack>
         <Card variant="muted" padding={4}>
           <VStack gap={3}>
-            <Eyebrow>NEXT</Eyebrow>
-            {/* The step itself, large; the money flag and "waiting" read as the row does. */}
-            {nextStep(sel) && !sel.flags?.length ? <Text type="large">{nextStep(sel)}</Text> : <Next l={sel} waiting={waiting} />}
+            <VStack gap={1}>
+              <Text type="supporting" color="secondary">
+                Next step
+              </Text>
+              <Text type="large" weight="bold">
+                {nextStep(sel) ?? (waiting ? "Waiting on them" : "Reply")}
+              </Text>
+            </VStack>
             {full ? <Cadence l={full.lead} /> : null}
             <HStack gap={2}>
-              <Button label={nextStep(sel) === "Reply" ? "Write reply" : (nextStep(sel) ?? "Open lead")} variant="primary" onClick={open} />
+              <Button label={nextStep(sel) === "Reply" ? "Write reply" : (nextStep(sel) ?? "Open lead")} variant="secondary" onClick={open} />
               <Button label="Snooze" variant="ghost" onClick={snooze} />
             </HStack>
           </VStack>

@@ -8,10 +8,11 @@
 
 import { SOURCES } from "@/lib/leads/source";
 import * as React from "react";
-import { Layout, LayoutContent, LayoutHeader, HStack, VStack } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, HStack, VStack } from "@astryxdesign/core/Layout";
+import { PageHead } from "@/components/leads/page-head";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Button } from "@astryxdesign/core/Button";
-import { Heading, Text } from "@astryxdesign/core/Text";
+import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -80,18 +81,7 @@ export function NewLeadDesk({
     <Layout
       height="fill"
       defaultHasDividers
-      header={
-        <LayoutHeader>
-          <VStack gap={0}>
-            <Text type="code" size="xsm" color="secondary" weight="medium">
-              BY HAND · A CALL, A DM, A REFERRAL
-            </Text>
-            <Heading level={1} weight="bold">
-              New lead
-            </Heading>
-          </VStack>
-        </LayoutHeader>
-      }
+      header={<PageHead title="New lead" meta="By hand: a call, a DM, a referral" />}
       content={
         <LayoutContent role="main" label="New lead" padding={4}>
           <form

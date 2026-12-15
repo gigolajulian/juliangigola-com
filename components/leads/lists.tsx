@@ -7,13 +7,14 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
-import { Layout, LayoutContent, LayoutHeader, HStack, VStack } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, HStack, VStack } from "@astryxdesign/core/Layout";
 import { Button } from "@astryxdesign/core/Button";
-import { Heading, Text } from "@astryxdesign/core/Text";
+import { Text } from "@astryxdesign/core/Text";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Table } from "@astryxdesign/core/Table";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
+import { PageHead } from "@/components/leads/page-head";
 import { endDay } from "@/lib/leads/lead-desk";
 import { errorText } from "@/lib/utils";
 import { renewDue, type LeadSummary } from "@/lib/leads/leads";
@@ -29,17 +30,19 @@ export const ASIDE: [Filter, string][] = [
   ["tests", "Tests"],
 ];
 
-/** A desk page: eyebrow and title over its content, in a stack (`gap`, `maxWidth`), or as given with `bare`. */
+/** A desk page: the page head (`title` is the menu word, `meta` one line under it, `tabs` under that) over its content, in a stack (`gap`, `maxWidth`), or as given with `bare`. */
 export function Page({
-  eyebrow,
+  meta,
   title,
+  tabs,
   children,
   gap = 4,
   maxWidth,
   bare,
 }: {
-  eyebrow: string;
+  meta?: string;
   title: string;
+  tabs?: React.ReactNode;
   children: React.ReactNode;
   gap?: 4 | 6;
   maxWidth?: number;
@@ -49,18 +52,7 @@ export function Page({
     <Layout
       height="fill"
       defaultHasDividers
-      header={
-        <LayoutHeader>
-          <VStack gap={0}>
-            <Text type="code" size="xsm" color="secondary" weight="medium">
-              {eyebrow}
-            </Text>
-            <Heading level={1} weight="bold">
-              {title}
-            </Heading>
-          </VStack>
-        </LayoutHeader>
-      }
+      header={<PageHead title={title} meta={meta} tabs={tabs} />}
       content={
         <LayoutContent role="main" label={title} padding={4}>
           {bare ? (
@@ -86,7 +78,7 @@ export function LicencesDesk({ leads, open }: { leads: LeadSummary[]; open: (l: 
   const [now] = React.useState(() => Date.now());
   const list = leads.filter((l) => l.licence).sort((a, b) => a.licence!.end.localeCompare(b.licence!.end)) as Row[];
   return (
-    <Page eyebrow={`${list.length} ON THE DESK`} title="Licences">
+    <Page meta={`${list.length} on the desk`} title="Money">
       {list.length ? (
         <Table<Row>
           data={list}
@@ -110,7 +102,7 @@ export function LicencesDesk({ leads, open }: { leads: LeadSummary[]; open: (l: 
   );
 }
 
-/** `top`: the desk's Open / Put aside switch, above the page's own tabs. */
+/** `top`: the desk's Open / Put aside switch, in the page head. `tab` null: the first list that has leads. */
 export function AsideDesk({
   leads,
   open,
@@ -122,14 +114,15 @@ export function AsideDesk({
   leads: LeadSummary[];
   open: (l: LeadSummary) => void;
   done: () => void;
-  tab: Filter;
+  tab: Filter | null;
   setTab: (f: Filter) => void;
   top?: React.ReactNode;
 }) {
   const [sure, setSure] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
-  const rows = leads.filter((l) => inFilter(l, tab)) as Row[];
+  const cur = tab ?? ASIDE.find(([f]) => leads.some((l) => inFilter(l, f)))?.[0] ?? ASIDE[0][0];
+  const rows = leads.filter((l) => inFilter(l, cur)) as Row[];
   const empty = () => {
     setBusy(true);
     deskCall({ method: "DELETE" })
@@ -141,10 +134,9 @@ export function AsideDesk({
       });
   };
   return (
-    <Page eyebrow="OUT OF THE WAY" title="Put aside">
-      {top}
+    <Page meta="Out of the way" title="Leads" tabs={top}>
       <TabList
-        value={tab}
+        value={cur}
         onChange={(v) => {
           if (!isFilter(v)) return;
           setTab(v);
@@ -157,7 +149,7 @@ export function AsideDesk({
           <Tab key={f} value={f} label={`${label} · ${leads.filter((l) => inFilter(l, f)).length}`} />
         ))}
       </TabList>
-      {tab === "trash" && rows.length ? (
+      {cur === "trash" && rows.length ? (
         sure ? (
           <Banner
             status="error"
@@ -192,8 +184,8 @@ export function AsideDesk({
             { key: "kind", header: "Shoot", renderCell: (l) => l.kind ?? "" },
             {
               key: "when",
-              header: tab === "snoozed" ? "Back on" : "Last heard",
-              renderCell: (l) => dayLabel(tab === "snoozed" && l.snoozeUntil ? l.snoozeUntil : l.lastAt),
+              header: cur === "snoozed" ? "Back on" : "Last heard",
+              renderCell: (l) => dayLabel(cur === "snoozed" && l.snoozeUntil ? l.snoozeUntil : l.lastAt),
             },
           ]}
         />
