@@ -581,7 +581,18 @@ function LeadTimeline({
 }
 
 /** What to do now, first on the page, with how long it has waited. `reply` sits beside it (none on a phone, where it is the bottom bar). */
-function LeadNextCard({ view, reply, lead }: { view: LeadView; reply: React.ReactNode; lead: Lead | null }) {
+function LeadNextCard({
+  view,
+  reply,
+  lead,
+  phone,
+}: {
+  view: LeadView;
+  reply: React.ReactNode;
+  lead: Lead | null;
+  /** On a phone the card carries the step's button and Snooze itself; `do` is the step, `snoozeItems` the menu. */
+  phone?: { do: (() => void) | null; label: string; snoozeItems: SnoozeItem[] };
+}) {
   const { l, step, late, nudgeStep } = view;
   return (
     <Card padding={3}>
@@ -605,6 +616,12 @@ function LeadNextCard({ view, reply, lead }: { view: LeadView; reply: React.Reac
               </HStack>
             ) : null}
             {lead ? <Cadence l={lead} /> : null}
+            {phone ? (
+              <HStack gap={2}>
+                {phone.do ? <Button label={phone.label} variant="secondary" onClick={phone.do} /> : null}
+                <DropdownMenu button={{ label: "Snooze", variant: "ghost" }} items={phone.snoozeItems} />
+              </HStack>
+            ) : null}
           </VStack>
         </StackItem>
         {reply}
@@ -734,7 +751,24 @@ export function LeadDesk({
   const [contactOpen, setContactOpen] = React.useState(false);
   // What to do now, first on the page. On a phone its buttons sit in the bar at the bottom.
   // A quote keeps the card, so its cadence shows between nudges too.
-  const nextCard = step || late || l.stage === "Quoted" ? <LeadNextCard view={view} reply={phoneSize ? null : reply} lead={lead} /> : null;
+  const { primary } = view;
+  const doStep = !mailOk
+    ? null
+    : () =>
+        primary
+          ? setWriting({ subject: primary.mail[1], text: primary.mail[2], n: (writing?.n ?? 0) + 1 })
+          : draft && openDraft
+            ? openDraft(draft.id)
+            : setWriting({ subject: `Re: your ${l.kind ?? "shoot"} inquiry`, text: `Hi ${view.first},\n\n`, n: (writing?.n ?? 0) + 1 });
+  const nextCard =
+    step || late || l.stage === "Quoted" ? (
+      <LeadNextCard
+        view={view}
+        reply={phoneSize ? null : reply}
+        lead={lead}
+        phone={phoneSize ? { do: doStep, label: primary?.label ?? "Write reply", snoozeItems } : undefined}
+      />
+    ) : null;
 
   return (
     <>
