@@ -17,7 +17,8 @@ import { CreditDesk } from "@/components/admin/admin-credits";
 import { byCodeUnit, cn } from "@/lib/utils";
 import { remapSlugs } from "@/components/admin/editor/remap-slugs";
 import { Connect, PublishStatus } from "@/components/admin/editor/connect";
-import type { AdminEditorProps } from "@/components/admin/editor/props";
+import type { AdminEditorEmbed, AdminEditorProps } from "@/components/admin/editor/props";
+import { useReport } from "@/components/admin/editor/use-report";
 import { useDeployWatch } from "@/components/admin/editor/use-deploy-watch";
 
 import {
@@ -63,9 +64,18 @@ export function AdminEditor({
   releaseLimit,
   heroChoices,
   clients,
-}: AdminEditorProps) {
+  nav,
+  onNav,
+  layout = "page",
+  onDraft,
+  onDirty,
+}: AdminEditorProps & AdminEditorEmbed) {
   const [draft, setDraft] = React.useState<SiteContent>(initial);
-  const { view, setView, opened, setOpened, filter, setFilter, wanted, go } = useEditorNav();
+  /** The project open in the page-shaped editor, which replaces the tabs
+      and the preview while it is up. */
+  const [page, setPage] = React.useState<string | null>(null);
+  // A move the host asks for closes the page-shaped editor, which would hide it.
+  const { view, setView, opened, setOpened, filter, setFilter, wanted, go } = useEditorNav({ nav, onNav }, () => setPage(null));
   const [fullRaw, setFull] = useFullView();
   /** Below `xl` the site map and the preview are sheets over the form: which one is up. */
   const [sheet, setSheet] = React.useState<"map" | "preview" | null>(null);
@@ -93,9 +103,6 @@ export function AdminEditor({
     slugs: reslugged,
     spreads: respread,
   } = overrides;
-  /** The project open in the page-shaped editor, which replaces the tabs
-      and the preview while it is up. */
-  const [page, setPage] = React.useState<string | null>(null);
   /** The preview column is there for the page-shaped views only. */
   const showPreview = !page && !NO_PREVIEW.includes(view);
   // A column that is not there cannot be the full-screen one.
@@ -214,6 +221,9 @@ export function AdminEditor({
 
   /** The rows with unpublished edits, for the Projects filter. */
   const changed = React.useMemo(() => changedSlugs(manifest, baseline), [manifest, baseline]);
+  const edited = React.useMemo(() => [...changed].sort(byCodeUnit), [changed]);
+  useReport(edited.join("\n"), { edited }, onDraft);
+  useReport(dirty, dirty, onDirty);
 
   /* A drop in the sitemap: put `from` where `to` is, in the running order.
      The same arithmetic the Disciplines tab does, on the same list — the
@@ -249,13 +259,13 @@ export function AdminEditor({
   // Under the site's header, and clear of the band just under it where nav-ink fades words out (EDGE).
   const sheetCls = (which: "map" | "preview") =>
     sheet === which
-      ? "max-xl:fixed max-xl:inset-x-0 max-xl:bottom-0 max-xl:top-[var(--editor-top,0px)] max-xl:z-[60] max-xl:overflow-y-auto max-xl:bg-background max-xl:px-4 max-xl:pb-4 max-xl:pt-6"
-      : "max-xl:hidden";
+      ? "compact:fixed compact:inset-x-0 compact:bottom-0 compact:top-[var(--editor-top,0px)] compact:z-[60] compact:overflow-y-auto compact:bg-background compact:px-4 compact:pb-4 compact:pt-6"
+      : "compact:hidden";
   const closeSheet = (
     <button
       type="button"
       onClick={() => setSheet(null)}
-      className="label sticky top-6 z-10 mb-4 block w-full border border-border bg-background px-3 py-2 text-left text-muted-foreground xl:hidden hoverable:hover:text-foreground"
+      className="label sticky top-6 z-10 mb-4 block w-full border border-border bg-background px-3 py-2 text-left text-muted-foreground page-xl:hidden hoverable:hover:text-foreground"
     >
       Close
     </button>
@@ -264,18 +274,19 @@ export function AdminEditor({
     <EditorStagingProvider value={staging}>
       <CreditDesk value={desk}>
         <div
+          data-editor-desk={layout === "desk" ? "" : undefined}
           className={cn(
-            "mt-10 grid gap-10 xl:min-h-0 xl:flex-1 2xl:gap-12",
+            "mt-10 grid gap-10 page-xl:min-h-0 page-xl:flex-1 page-2xl:gap-12",
             // The page editor takes the preview's column as well: it is the
             // preview, of one page, and it wants the width.
             full
               ? // Seen from above: the sitemap and the preview as many covers
                 // across as fit. Over the whole window, the site's bar and the
                 // page margins included (Julian: see everything).
-                "xl:fixed xl:inset-0 xl:z-50 xl:m-0 xl:grid-rows-[minmax(0,1fr)] xl:bg-background xl:px-10 xl:pt-6 xl:grid-cols-1 2xl:grid-cols-1 [&_[data-map-grid]]:grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] [&_[data-preview-grid]]:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]"
+                "page-xl:fixed page-xl:inset-0 page-xl:z-50 page-xl:m-0 page-xl:grid-rows-[minmax(0,1fr)] page-xl:bg-background page-xl:px-10 page-xl:pt-6 page-xl:grid-cols-1 page-2xl:grid-cols-1 [&_[data-map-grid]]:grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] [&_[data-preview-grid]]:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]"
               : showPreview
-                ? "xl:grid-cols-[17rem_1fr_23rem] 2xl:grid-cols-[1fr_minmax(34rem,1.6fr)_26rem]"
-                : "xl:grid-cols-[17rem_1fr] 2xl:grid-cols-[1fr_5fr]",
+                ? "page-xl:grid-cols-[17rem_1fr_23rem] page-2xl:grid-cols-[1fr_minmax(34rem,1.6fr)_26rem]"
+                : "page-xl:grid-cols-[17rem_1fr] page-2xl:grid-cols-[1fr_5fr]",
           )}
         >
           {/* Not a tab any more. The sitemap is what the site currently is, which
@@ -290,7 +301,7 @@ export function AdminEditor({
           and the whole page grows again. */}
           <aside
             aria-label="Site map"
-            className={cn("min-w-0 xl:min-h-0 xl:overflow-y-auto xl:pb-10", full && full !== "map" && "xl:hidden", sheetCls("map"))}
+            className={cn("min-w-0 page-xl:min-h-0 page-xl:overflow-y-auto page-xl:pb-10", full && full !== "map" && "page-xl:hidden", sheetCls("map"))}
           >
             {closeSheet}
             {whole("map")}
@@ -313,7 +324,7 @@ export function AdminEditor({
             />
           </aside>
 
-          <div className={cn("min-w-0 max-xl:order-first xl:min-h-0 xl:overflow-y-auto xl:pb-10", full && full !== "work" && "xl:hidden")}>
+          <div className={cn("min-w-0 compact:order-first page-xl:min-h-0 page-xl:overflow-y-auto page-xl:pb-10", full && full !== "work" && "page-xl:hidden")}>
             {whole("work")}
             {/* Not a gate: the form works from what the last build published,
             so the sign-in matters only at the commit. Signed in, the repo
@@ -485,8 +496,8 @@ export function AdminEditor({
             <aside
               aria-label="Preview"
               className={cn(
-                "min-w-0 xl:min-h-0 xl:overflow-y-auto xl:pb-10",
-                full && full !== "preview" && "xl:hidden",
+                "min-w-0 page-xl:min-h-0 page-xl:overflow-y-auto page-xl:pb-10",
+                full && full !== "preview" && "page-xl:hidden",
                 sheetCls("preview"),
               )}
             >

@@ -8,7 +8,7 @@ import type { FullView as Column } from "@/components/admin/editor/use-full-view
 /** The switch at the head of a column. Only where there are columns. */
 export function FullSwitch({ which, full, setFull }: { which: Column; full: Column | null; setFull: (c: Column | null) => void }) {
   return (
-    <div className="sticky top-0 z-10 flex justify-end bg-background pb-2 max-xl:hidden">
+    <div className="sticky top-0 z-10 flex justify-end bg-background pb-2 compact:hidden">
       <button
         type="button"
         onClick={() => setFull(full === which ? null : which)}
@@ -103,10 +103,10 @@ export function EditorBar({
        * 36px on a tool that has the room, and everything stays visible
        * and in the same place. */}
       {/* Below `xl` two short rows: the tabs in one that scrolls sideways, then
-       * the sheet buttons and Publish. `xl:contents` dissolves both wrappers so
+       * the sheet buttons and Publish. `page-xl:contents` dissolves both wrappers so
        * the wide layout is the one row it always was. */}
-      <nav className="border-b border-border py-2 xl:flex xl:flex-wrap xl:items-center xl:gap-x-3 xl:gap-y-2" aria-label="Editor sections">
-        <div className="flex items-center gap-x-3 overflow-x-auto [scrollbar-width:none] xl:contents [&::-webkit-scrollbar]:hidden">
+      <nav className="border-b border-border py-2 page-xl:flex page-xl:flex-wrap page-xl:items-center page-xl:gap-x-3 page-xl:gap-y-2" aria-label="Editor sections">
+        <div className="flex items-center gap-x-3 overflow-x-auto [scrollbar-width:none] page-xl:contents [&::-webkit-scrollbar]:hidden">
           {/* A segmented control rather than three underlined words.
            *
            * These are the three halves of the tool and the one thing you
@@ -116,7 +116,7 @@ export function EditorBar({
            * obvious from across the desk, which is the same argument the
            * hero index makes for `bg-secondary` on its current row. */}
           {TABS.map((group, g) => (
-            <span key={g} className="flex shrink-0 border border-border p-0.5 xl:max-w-full xl:shrink xl:flex-wrap">
+            <span key={g} className="flex shrink-0 border border-border p-0.5 page-xl:max-w-full page-xl:shrink page-xl:flex-wrap">
               {group.map((t) => (
                 <button
                   key={t.id}
@@ -139,7 +139,7 @@ export function EditorBar({
             </span>
           ))}
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 xl:contents">
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 page-xl:contents">
           {(
             [
               ["map", "Site map", true],
@@ -151,7 +151,7 @@ export function EditorBar({
                 key={s}
                 type="button"
                 onClick={() => onSheet(s)}
-                className="label whitespace-nowrap border border-border px-3 py-2 text-muted-foreground xl:hidden hoverable:hover:text-foreground"
+                className="label whitespace-nowrap border border-border px-3 py-2 text-muted-foreground page-xl:hidden hoverable:hover:text-foreground"
               >
                 {label}
               </button>
