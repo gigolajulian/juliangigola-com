@@ -2,7 +2,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { LeadsDesk } from "@/components/leads/desk";
 
-afterEach(() => vi.unstubAllGlobals());
+/* lib/flags/leadsios.ts, flipped per test: these tests are the earlier phone layout, so it starts off. */
+const ios = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/flags/leadsios", () => ({
+  get LEADS_IOS() {
+    return ios.on;
+  },
+}));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  ios.on = false;
+});
 
 const iso = new Date().toISOString();
 const lead = {
@@ -92,7 +103,12 @@ describe("LeadsDesk", () => {
 
 /* The phone's push: More > Money slides in over More, which shifts and dims; a tab switch from there must leave nothing of it behind. */
 describe("LeadsDesk push stack on a phone", () => {
-  it("clears the page below's shift and dim when a tab replaces a pushed page", async () => {
+  // With the iPhone layout on, Money is a tab, so the push goes through another More page.
+  it.each([
+    [false, "Money"],
+    [true, "Numbers"],
+  ])("clears the page below's shift and dim when a tab replaces a pushed page (iPhone layout %s)", async (on, page) => {
+    ios.on = on;
     const mm = window.matchMedia;
     window.matchMedia = ((q: string) => ({ ...mm(q), matches: q.includes("max-width: 760px") })) as typeof window.matchMedia;
     try {
@@ -109,12 +125,12 @@ describe("LeadsDesk push stack on a phone", () => {
       const layers = () => [...container.querySelectorAll<HTMLElement>("[style*='position: absolute'][style*='inset: 0']")];
       const dirty = () => layers().filter((el) => /translate|^[1-9.]/.test(el.style.transform + (el.style.background.includes("0, 0, 0") ? el.style.opacity : "")));
       fireEvent.click(tab("More"));
-      fireEvent.click(await screen.findByText("Money"));
+      fireEvent.click(await screen.findByText(page));
       // the push runs on two animation frames and a timer, and ends with the page below shifted and dimmed
       await waitFor(() => expect(dirty().length).toBeGreaterThan(0));
       fireEvent.click(tab("Today"));
       await waitFor(() => expect(dirty()).toHaveLength(0));
-      for (const name of ["Leads", "Calendar", "More"]) {
+      for (const name of on ? ["Leads", "Calendar", "Money", "More"] : ["Leads", "Calendar", "More"]) {
         fireEvent.click(tab(name));
         expect(dirty()).toHaveLength(0);
       }
