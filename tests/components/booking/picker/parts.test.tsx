@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, e164, minutesOf } from "@/components/booking/picker/parts";
+import { clock, clockIn, e164, minutesOf } from "@/components/booking/picker/parts";
 import { localDayKey } from "@/components/booking/picker/dates";
 
 /* The picker's pure helpers (`components/booking/picker/parts.tsx`):
@@ -42,5 +42,15 @@ describe("localDayKey and minutesOf", () => {
   it("reads a local date and a start's minutes", () => {
     expect(localDayKey(new Date(2026, 10, 4))).toBe("2026-11-04");
     expect(minutesOf("2026-11-04T19:30:00-08:00")).toBe(1170);
+  });
+});
+
+describe("clockIn", () => {
+  it("gives the time on another clock, and nothing where that clock reads the same", () => {
+    // 10 AM Pacific in December: 1 PM in New York, still 10 AM in Los Angeles
+    expect(clockIn("2026-12-18T10:00:00-08:00", "America/New_York")).toBe("1:00 PM");
+    expect(clockIn("2026-12-18T10:00:00-08:00", "America/Los_Angeles")).toBeNull();
+    // across midnight: 10 PM Pacific is 3 PM the next day in Tokyo
+    expect(clockIn("2026-12-18T22:00:00-08:00", "Asia/Tokyo")).toBe("3:00 PM");
   });
 });

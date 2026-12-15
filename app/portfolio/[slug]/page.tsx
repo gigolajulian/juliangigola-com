@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CoverPage } from "@/components/cover/cover-page";
-import { DISCIPLINE_SEO, SESSION_SEO, projectDescription, projectTitle } from "@/lib/og/seo";
+import { CANONICAL_TO } from "@/lib/work/project-href";
+import { DISCIPLINE_SEO, SESSION_SEO, projectDescription, projectGraph, projectTitle } from "@/lib/og/seo";
 import { projectFacts, shareMeta } from "@/lib/og/share";
+import { LdJson } from "@/components/site/ld-json";
 import { ProjectView } from "@/components/portfolio/project";
 import { SPREADS } from "@/lib/work/added";
 import {
@@ -47,13 +49,13 @@ export async function generateMetadata(props: PageProps<"/portfolio/[slug]">): P
   const gallery = isDisciplineGallery(project) ? DISCIPLINE_SEO[project.slug] : undefined;
   const count = project === COVER_ART ? COVER_RELEASES.length : project.images.length;
   const title = session?.title ?? gallery?.title ?? projectTitle(project.name, facts.discipline);
-  const description = session?.description ?? gallery?.description(count) ?? projectDescription(facts.description);
+  const description = session?.description ?? gallery?.description(count) ?? projectDescription(project.name, facts.description);
 
   return {
     title,
     description,
-    // the weddings gallery is the same subject as /weddings, which is the page to rank (audit R1)
-    alternates: { canonical: project.slug === "weddings" ? "/weddings" : `/portfolio/${project.slug}` },
+    // weddings, cover art and events are the same subject as a service page, which is the page to rank (audit R1, F10)
+    alternates: { canonical: CANONICAL_TO[project.slug] ?? `/portfolio/${project.slug}` },
     /* Unlisted means unlisted. The sitemap already leaves it out, but a
        page off every index that Google still holds is a page Julian took
        off the site and can be found on it anyway - by the one listing he
@@ -107,10 +109,31 @@ export default async function ProjectPage(props: PageProps<"/portfolio/[slug]">)
   /* Cover art keeps the rack it was given: twenty-four sleeves at 1:1, two
      of them two-sided, which is a catalogue and not a sequence. Everything
      else is a sequence and gets the strip. */
+  const crumbs = (
+    <LdJson
+      data={projectGraph({
+        slug: project.slug,
+        name: project.name,
+        kind: projectFacts(project).discipline,
+        image: project.cover?.src ?? project.images[0].src,
+        description: projectFacts(project).description,
+      })}
+    />
+  );
   if (project.slug === COVER_ART?.slug) {
-    return <CoverPage releases={COVER_RELEASES} onwards={onwards ? { href: onwards.href, name: onwards.name } : undefined} />;
+    return (
+      <>
+        {crumbs}
+        <CoverPage releases={COVER_RELEASES} onwards={onwards ? { href: onwards.href, name: onwards.name } : undefined} />
+      </>
+    );
   }
 
   /* A vertical page, the client's logo in the head. */
-  return <ProjectView project={project} next={onwards} spread={SPREADS[project.slug]} />;
+  return (
+    <>
+      {crumbs}
+      <ProjectView project={project} next={onwards} spread={SPREADS[project.slug]} />
+    </>
+  );
 }

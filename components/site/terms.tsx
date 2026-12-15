@@ -27,7 +27,7 @@ export function TermsColumn() {
     <LegalColumn id="terms" title="Terms of Service" effective="2026-11-16">
       <Clause title="Definitions">
         <p>
-          <strong>&ldquo;I&rdquo;, &ldquo;me&rdquo; and &ldquo;my&rdquo;</strong> mean Julian Gigola, a sole proprietor in the
+          <strong>&ldquo;I&rdquo;, &ldquo;me&rdquo;, and &ldquo;my&rdquo;</strong> mean Julian Gigola, a sole proprietor in the
           San&nbsp;Francisco Bay&nbsp;Area, California, who owns and operates {SITE}.
         </p>
         <p>
@@ -111,11 +111,11 @@ export function TermsColumn() {
             Content from which such information has been removed;
           </li>
           <li>
-            use any Content for any commercial purpose, including advertising, marketing, merchandise, stock, editorial use, mood boards or
+            use any Content for any commercial purpose, including advertising, marketing, merchandise, stock, editorial use, mood boards, or
             pitch decks shown to clients, or as a reference for work commissioned from somebody else;
           </li>
           <li>
-            access the Site by automated means, including crawlers, spiders, scrapers, bots, headless browsers, download managers and
+            access the Site by automated means, including crawlers, spiders, scrapers, bots, headless browsers, download managers, and
             scripts, except a search engine or AI search service indexing the Site in accordance with my robots.txt for the sole purpose of
             returning links to it, or citing it with a link, in its results;
           </li>
@@ -142,7 +142,7 @@ export function TermsColumn() {
             operate any artificial intelligence or machine learning system.
           </strong>{" "}
           This applies to every kind of system, including image generators, image-to-image and video models, multimodal and language models,
-          classifiers, embedding and retrieval systems, recommendation systems and style-transfer tools, and to every stage of their life:
+          classifiers, embedding and retrieval systems, recommendation systems, and style-transfer tools, and to every stage of their life:
           collecting, crawling, scraping, downloading, copying, mirroring, caching, labeling, annotating, captioning, embedding,
           vectorizing, indexing, tokenizing, compiling into a dataset or corpus, using as a reference image, or generating output that
           imitates, reproduces, or is derived from the Content or my style.
@@ -178,7 +178,7 @@ export function TermsColumn() {
           exception, limitation, or license that would otherwise permit those uses. This is an express reservation for the purposes of
           Article 4(3) of Directive (EU) 2019/790 and its implementations in the member states, of the corresponding provisions of United
           Kingdom law, and of any equivalent provision anywhere else. The reservation is repeated in machine-readable form on every response
-          from the Site (the <code>TDM-Reservation</code>, <code>TDM-Policy</code> and <code>X-Robots-Tag</code> headers), in{" "}
+          from the Site (the <code>TDM-Reservation</code>, <code>TDM-Policy</code>, and <code>X-Robots-Tag</code> headers), in{" "}
           <code>/.well-known/tdmrep.json</code>, and in <code>/robots.txt</code>. A crawler that ignores those signals is in breach of these
           terms from its first request, and cannot claim it was not on notice.
         </p>
@@ -251,6 +251,12 @@ export function TermsColumn() {
           deposit is refunded and 10% is kept as a booking fee. If you cancel under 48 hours but 24 hours or more before, 70% of the deposit
           is refunded and 30% is kept. If you cancel under 24 hours before, or do not show up, the deposit is not refunded. Where a booking
           has been moved, the hours are counted from the time you first booked, or the new time if that is earlier.
+        </p>
+        <p>
+          <strong>Mini sessions.</strong> A mini session is paid in full when you book. If you cancel 7 days or more before it, the whole
+          payment is refunded. Under 7 days it is not refunded. Instead you can move it once, to another open time of the same mini and
+          until 24 hours before, or send someone in your place by replying to your confirmation email with their name. If you do not show
+          up, the payment is not refunded.
         </p>
         <p>
           <strong>If I cancel.</strong> If I have to cancel a session, the deposit is refunded in full.

@@ -4,7 +4,7 @@
  * small formatters. Browser only: the fetch reads the key from localStorage.
  */
 import { adminCall } from "@/lib/admin/admin-call";
-import { TZ } from "@/lib/time-zone";
+import { DAY_MS, TZ, WEEK_MS } from "@/lib/time-zone";
 import {
   isLate,
   isStage,
@@ -17,10 +17,11 @@ import {
   type LeadPatch,
   type LeadSummary,
   type Stage,
+  WON,
 } from "@/lib/leads/leads";
 
 /** The desk's own lists, beside the stages. */
-const LISTS = ["needs", "open", "upcoming", "snoozed", "archived", "trash"] as const;
+const LISTS = ["needs", "open", "upcoming", "snoozed", "archived", "trash", "tests"] as const;
 /** A list of leads `inFilter` answers: a stage, or one of the desk's own lists. */
 export type Filter = (typeof LISTS)[number] | Stage;
 /** A tab or command id that names a Filter. */
@@ -62,6 +63,10 @@ export const isSnoozed = (l: LeadSummary) => !!l.snoozeUntil && Date.parse(l.sno
 export const isFinishedStage = (s: Stage) => s === "Delivered" || s === "Lost";
 /** Archived or in the trash: out of every list but its own. */
 export const isSetAside = (l: LeadSummary) => !!(l.archivedAt || l.trashedAt);
+/** A test, kept out of every list but Tests (admin UX review item 8): a name starting with TEST or QA TEST, his own
+    name, or hello@ itself (and its +tags). His other addresses are a secret (ADMIN_EMAILS), so they go by his name. */
+export const isTest = (l: Pick<LeadSummary, "name" | "email">) =>
+  /^(?:qa\W*)?test\b/i.test(l.name.trim()) || /^julian gigola$/i.test(l.name.trim()) || /^hello(?:\+[^@]*)?@juliangigola\.com$/i.test(l.email);
 /** His reminder has come round: it beats a snooze. */
 const due = (l: LeadSummary) => !!l.due && Date.parse(l.due) <= now();
 /** The desk's search: name, email, type of shoot or their message. */
@@ -70,11 +75,37 @@ export const matches = (l: LeadSummary, words: string) =>
 /** A licence ending soon brings back even a Delivered lead; a snooze holds it off. */
 export const needsRenewal = (l: LeadSummary) => !isSnoozed(l) && renewDue(l, now());
 export function needsMe(l: LeadSummary) {
+  if (isTest(l)) return false;
   if (needsRenewal(l)) return true;
   if (isSetAside(l) || isFinishedStage(l.stage)) return false;
   if (due(l)) return true;
   if (isSnoozed(l)) return false;
   return l.unread || !!l.mail?.in || isLate(l, now()) || !!l.flags?.length || !!paperDue(l, now()) || !!myMove(l, now()) || !!quietStep(l, now());
+}
+
+/** Days of silence after his last mail before a lead counts as gone quiet. */
+export const QUIET_DAYS = 3;
+/**
+ * Open leads where his mail was the last word, three days or more ago: longest silence first. Still open means not a
+ * test, archived or trashed, lost, booked (Confirmed and after), snoozed past `at`, or holding a date still to come.
+ * Their mail after his lands in `mail.in`, which ends the silence.
+ */
+export function goneQuiet(leads: LeadSummary[], at: number): LeadSummary[] {
+  const since = (l: LeadSummary) => Date.parse(l.mail!.at);
+  return leads
+    .filter(
+      (l) =>
+        !!l.mail &&
+        !l.mail.in &&
+        at - since(l) >= QUIET_DAYS * DAY_MS &&
+        !isTest(l) &&
+        !isSetAside(l) &&
+        l.stage !== "Lost" &&
+        !WON.includes(l.stage) &&
+        !(l.snoozeUntil && Date.parse(l.snoozeUntil) > at) &&
+        !(l.when && Date.parse(l.when) > at),
+    )
+    .sort((a, b) => since(a) - since(b));
 }
 
 /** What to do next, in a word or two, and whether it is late. */
@@ -96,6 +127,8 @@ export function nextStep(l: LeadSummary): string | null {
 export function inFilter(l: LeadSummary, f: Filter) {
   if (f === "trash") return !!l.trashedAt;
   if (f === "archived") return !!l.archivedAt && !l.trashedAt;
+  if (f === "tests") return isTest(l) && !isSetAside(l);
+  if (isTest(l)) return false;
   if (f === "needs") return needsMe(l);
   if (isSetAside(l)) return false;
   if (f === "upcoming") return !!l.when && Date.parse(l.when) > now() - 2 * 3600e3 && !isFinishedStage(l.stage);
@@ -126,3 +159,17 @@ export const dateTimeLabel = (iso: string) =>
 export const dollarsLabel = (n: number) => `${Math.round(n) < 0 ? "-" : ""}$${Math.abs(Math.round(n)).toLocaleString("en-US")}`;
 export const centsLabel = (cents: number) =>
   `${cents < 0 ? "−" : ""}$${(Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Where a lead sits on the home list. */
+export type Group = "now" | "week" | "waiting";
+
+/** Where a lead sits on the home list, or null when it is not open. `at` is when the list loaded. */
+export const groupAt =
+  (at: number) =>
+  (l: LeadSummary): Group | null => {
+    if (inFilter(l, "needs")) return "now";
+    if (!inFilter(l, "open")) return null;
+    if (inFilter(l, "upcoming") && Date.parse(l.when!) < at + WEEK_MS) return "week";
+    return "waiting";
+  };
+

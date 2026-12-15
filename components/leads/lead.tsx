@@ -70,6 +70,8 @@ import { glyph } from "@/components/desk/chrome";
 import { compose, eventSentence, frostBar, isIosDevice, mailto } from "@/components/leads/shared";
 import { People } from "@/components/leads/people";
 import { ComposeSheet } from "@/components/leads/compose";
+import { LEADS_IOS } from "@/lib/flags/leadsios";
+import type { DeskMail } from "@/components/leads/reply";
 import { MailLine, refreshMail } from "@/components/leads/mail-state";
 import { Galleries } from "@/components/leads/galleries";
 import { PlanSection, TaskSection } from "@/components/leads/plan";
@@ -444,6 +446,8 @@ function LeadReplyBar({
   replyLink,
   onSent,
   onWrite,
+  draft,
+  openDraft,
 }: {
   view: LeadView;
   templates: Template[];
@@ -452,6 +456,9 @@ function LeadReplyBar({
   onSent: () => void;
   /** Opens the compose sheet with this subject and message. */
   onWrite: (start: { subject: string; text: string }) => void;
+  /** The Mail tab's AI draft for this lead, when one exists: Write reply opens it there, not a template. */
+  draft?: DeskMail | null;
+  openDraft?: (id: string) => void;
 }) {
   const { l, first, primary } = view;
   const replyHref = mail(l.email, `Re: your ${l.kind ?? "shoot"} inquiry`, `Hi ${first},\n\n`);
@@ -466,7 +473,9 @@ function LeadReplyBar({
           label="Write reply"
           variant="primary"
           icon={<Icon icon={PlaneGlyph} />}
-          onClick={() => onWrite({ subject: `Re: your ${l.kind ?? "shoot"} inquiry`, text: `Hi ${first},\n\n` })}
+          onClick={() =>
+            draft && openDraft ? openDraft(draft.id) : onWrite({ subject: `Re: your ${l.kind ?? "shoot"} inquiry`, text: `Hi ${first},\n\n` })
+          }
         />
       )}
       <a ref={replyLink} href={replyHref} target="_blank" rel="noreferrer" hidden aria-hidden="true" tabIndex={-1} onClick={onSent} />
@@ -572,7 +581,18 @@ function LeadTimeline({
 }
 
 /** What to do now, first on the page, with how long it has waited. `reply` sits beside it (none on a phone, where it is the bottom bar). */
-function LeadNextCard({ view, reply, lead }: { view: LeadView; reply: React.ReactNode; lead: Lead | null }) {
+function LeadNextCard({
+  view,
+  reply,
+  lead,
+  phone,
+}: {
+  view: LeadView;
+  reply: React.ReactNode;
+  lead: Lead | null;
+  /** On a phone the card carries the step's button and Snooze itself; `do` is the step, `snoozeItems` the menu. */
+  phone?: { do: (() => void) | null; label: string; snoozeItems: SnoozeItem[] };
+}) {
   const { l, step, late, nudgeStep } = view;
   return (
     <Card padding={3}>
@@ -596,6 +616,12 @@ function LeadNextCard({ view, reply, lead }: { view: LeadView; reply: React.Reac
               </HStack>
             ) : null}
             {lead ? <Cadence l={lead} /> : null}
+            {phone ? (
+              <HStack gap={2}>
+                {phone.do ? <Button label={phone.label} variant="secondary" onClick={phone.do} /> : null}
+                <DropdownMenu button={{ label: "Snooze", variant: "ghost" }} items={phone.snoozeItems} />
+              </HStack>
+            ) : null}
           </VStack>
         </StackItem>
         {reply}
@@ -618,7 +644,11 @@ export function LeadDesk({
   size,
   toProofs,
   ask,
+  draft,
+  openDraft,
 }: {
+  draft?: DeskMail | null;
+  openDraft?: (id: string) => void;
   ask?: LeadAsk | null;
   toProofs?: (token?: string) => void;
   summary: LeadSummary;
@@ -689,6 +719,8 @@ export function LeadDesk({
       message={message}
       replyLink={replyLink}
       onSent={() => setAsked(true)}
+      draft={draft}
+      openDraft={openDraft}
       onWrite={(start) => setWriting({ ...start, n: (writing?.n ?? 0) + 1 })}
     />
   ) : null;
@@ -704,6 +736,7 @@ export function LeadDesk({
         templates={templates}
         start={writing}
         replyTo={replyTo}
+        sheet={LEADS_IOS && phoneSize}
         onSent={(say) => {
           setAsked(true);
           setNote(say);
@@ -718,7 +751,24 @@ export function LeadDesk({
   const [contactOpen, setContactOpen] = React.useState(false);
   // What to do now, first on the page. On a phone its buttons sit in the bar at the bottom.
   // A quote keeps the card, so its cadence shows between nudges too.
-  const nextCard = step || late || l.stage === "Quoted" ? <LeadNextCard view={view} reply={phoneSize ? null : reply} lead={lead} /> : null;
+  const { primary } = view;
+  const doStep = !mailOk
+    ? null
+    : () =>
+        primary
+          ? setWriting({ subject: primary.mail[1], text: primary.mail[2], n: (writing?.n ?? 0) + 1 })
+          : draft && openDraft
+            ? openDraft(draft.id)
+            : setWriting({ subject: `Re: your ${l.kind ?? "shoot"} inquiry`, text: `Hi ${view.first},\n\n`, n: (writing?.n ?? 0) + 1 });
+  const nextCard =
+    step || late || l.stage === "Quoted" ? (
+      <LeadNextCard
+        view={view}
+        reply={phoneSize ? null : reply}
+        lead={lead}
+        phone={phoneSize ? { do: doStep, label: primary?.label ?? "Write reply", snoozeItems } : undefined}
+      />
+    ) : null;
 
   return (
     <>

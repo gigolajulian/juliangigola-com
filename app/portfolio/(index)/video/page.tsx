@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { shareOg } from "@/lib/og/share";
-import { MOTION_SEO } from "@/lib/og/seo";
+import { MOTION_SEO, breadcrumbGraph } from "@/lib/og/seo";
+import { LdJson } from "@/components/site/ld-json";
 import { CONTENT } from "@/lib/content";
 import { VideoIndex } from "@/components/portfolio/video";
+import { nextDiscipline, titleCase } from "@/lib/work/work";
 
 /* /portfolio/video: the films, as one more filter on the work index. Its
  * own route rather than a category, because there are no project pages
@@ -18,5 +20,11 @@ export const metadata: Metadata = {
 
 /* The films as 16:9 tiles. */
 export default function VideoPage() {
-  return <VideoIndex videos={CONTENT.videos} />;
+  const next = nextDiscipline("video");
+  return (
+    <>
+      <LdJson data={breadcrumbGraph([{ name: "Portfolio", href: "/portfolio" }, { name: "Video", href: "/portfolio/video" }])} />
+      <VideoIndex videos={CONTENT.videos} onwards={next && { href: next.href, name: titleCase(next.name) }} />
+    </>
+  );
 }

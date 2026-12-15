@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
 import { useDs } from "@/lib/flags/ds";
-import { v4pages } from "@/lib/flags/v4pages";
+import { useV4pages } from "@/lib/flags/v4pages";
 import { noSubscribe } from "@/lib/utils";
 import type { SpreadBlock } from "@/lib/work/spreads";
 
@@ -15,15 +15,31 @@ import type { SpreadBlock } from "@/lib/work/spreads";
 export type DsFrame = { src: string; width: number; height: number; color?: string; alt: string };
 
 const nn = (n: number) => String(n).padStart(2, "0");
-const SIZES: Record<SpreadBlock["kind"], string> = {
-  pair: "50vw",
-  row: "(max-width: 700px) 100vw, 34vw",
-  full: "(max-width: 700px) 100vw, 70vw",
-};
+/* Widths as ds.css lays them out: a lone portrait is 92svh tall (capped by the screen width less the gutters, so 100vw: 70vw left an
+   iPad portrait at about 0.75 of its width, QA 2026-12-14), and a phone row is one full frame, then a pair. */
+const sizes = (kind: SpreadBlock["kind"], f: DsFrame, k: number) =>
+  f.width > f.height
+    ? "100vw"
+    : kind === "pair"
+      ? "50vw"
+      : kind === "row"
+        ? `(max-width: 700px) ${k ? 50 : 100}vw, 34vw`
+        : `(max-width: 700px) 100vw, min(100vw, ${Math.ceil((92 * f.width) / f.height)}vh)`;
 
 /** The frames after the hero as edited spreads (pair, row of three, full), and the phone's counter bar. */
-export function DsSpreads({ frames, blocks, ask }: { frames: DsFrame[]; blocks: SpreadBlock[]; ask: string }) {
+export function DsSpreads({
+  frames,
+  blocks,
+  ask,
+  book,
+}: {
+  frames: DsFrame[];
+  blocks: SpreadBlock[];
+  ask: string;
+  book?: { href: string; label: string };
+}) {
   const on = useDs();
+  const opens = useV4pages("view"); // a hook: the server render has no flag, and hydration does not patch attributes
   const here = React.useSyncExternalStore(
     noSubscribe,
     () => true,
@@ -52,14 +68,13 @@ export function DsSpreads({ frames, blocks, ask }: { frames: DsFrame[]; blocks: 
   }, [on]);
 
   if (!on) return null;
-  const opens = v4pages("view");
   return (
     <>
       <div className="ds-sp">
         {blocks.map((b) => (
           <div key={b.frames[0]} className={`ds-b ds-${b.kind}`}>
             <div className="ds-b-r">
-              {b.frames.map((i) => {
+              {b.frames.map((i, k) => {
                 const f = frames[i];
                 return (
                   <figure
@@ -72,7 +87,7 @@ export function DsSpreads({ frames, blocks, ask }: { frames: DsFrame[]; blocks: 
                       src={f.src}
                       alt={f.alt}
                       fill
-                      sizes={f.width > f.height ? "100vw" : SIZES[b.kind]}
+                      sizes={sizes(b.kind, f, k)}
                       style={{ objectFit: "cover", background: f.color }}
                     />
                   </figure>
@@ -87,11 +102,16 @@ export function DsSpreads({ frames, blocks, ask }: { frames: DsFrame[]; blocks: 
       {here &&
         createPortal(
           <div className="v3 contents">
-            <div className="ds-bar" role="region" aria-label="Frame count and inquire" data-end={end ? "" : undefined} inert={end}>
+            <div className="ds-bar" role="region" aria-label="Frame count and inquire" data-end={end ? "" : undefined} inert={end} data-book={book ? "" : undefined}>
               <span className="lbl mute">
                 <b>{nn(at)}</b> / {nn(n)}
               </span>
-              <Link className="btn fill" href={ask}>
+              {book ? (
+                <Link className="btn fill" href={book.href}>
+                  {book.label}
+                </Link>
+              ) : null}
+              <Link className={book ? "btn" : "btn fill"} href={ask}>
                 Inquire
               </Link>
             </div>

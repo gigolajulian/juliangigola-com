@@ -9,7 +9,12 @@ import { type Change } from "../leads";
 import { canonLeads, findLead, recordLead, type LeadStore } from "../lead-store";
 import { BODY_FIELDS, ingestMail, replyDesk, type Desk, type FullMsg, type ReplyEnv } from "../reply/ingest";
 import { sweep } from "../reply/store";
-import { skipMail } from "../reply/sort";
+import { CATEGORY_LABEL, skipMail } from "../reply/sort";
+import { openMail, type HeldDraft } from "../reply/desk";
+import { draftReply, saveDraft as keepDraft } from "../reply/draft";
+import { unmark } from "../reply/rules";
+import { saveDraft as saveGmailDraft } from "../mail/drafts";
+import { notify } from "../lead-push";
 import { isAdminEmail } from "@/lib/admin/access";
 
 /* ── hello@'s Gmail on the lead timeline ─────────────────────────
@@ -118,14 +123,49 @@ async function newLead(env: SyncEnv, kv: KV, s: Sealer, m: Msg, email: string, c
   if (c.event.kind !== "wrote" || !labels.includes("INBOX") || labels.some((l) => NOT_A_PERSON.includes(l))) return false;
   const headers = m.payload?.headers ?? [];
   if (skipMail(headers) || BOUNCER.test(email) || OWN.test(email) || isAdminEmail(email, env)) return false;
-  // Every key generation, as `importNotion` checks: `s.id` alone misses a tombstone from before a key change.
-  return !(await Promise.all((await s.ids(email)).map((i) => kv.get(`gone:${i}`)))).some((v: unknown) => v !== null);
+  return !(await isGone(kv, s, email));
 }
 
-/** Hands one message to the reply desk. Never throws: the desk failing must not stall the cursor or the leads. */
+/** Whether someone was deleted for good. Every key generation, as `importNotion` checks: `s.id` alone misses a tombstone from before a key change. */
+const isGone = async (kv: KV, s: Sealer, email: string) =>
+  (await Promise.all((await s.ids(email)).map((i) => kv.get(`gone:${i}`)))).some((v: unknown) => v !== null);
+
+/** Hands one message to the reply desk, unless a sender deleted for good wrote it: they stay out of the desk and
+    the Contacts list too. Never throws: the desk failing must not stall the cursor or the leads. */
 async function noteDesk(d: Desk | null, s: Sealer, kv: KV, m: Msg) {
   if (!d) return;
-  await ingestMail(d, s, m as FullMsg, async (email) => !!(await findLead(kv, s, email)).lead).catch(logged("reply desk"));
+  try {
+    const [from] = m.labelIds?.includes("SENT") ? [] : mailChanges(m);
+    if (from && (await isGone(kv, s, from.email))) return;
+    await ingestMail(d, s, m as FullMsg, async (email) => !!(await findLead(kv, s, email)).lead);
+  } catch (e) {
+    logged("reply desk")(e);
+  }
+}
+
+/** A stranger's first email: with the reply desk on, a reply is drafted into hello@'s Gmail in their thread (never
+    sent) and kept on the desk, so his Send reuses it. Then one ping, "Draft ready" or "New inquiry" (Julian,
+    2026-12-14: one ping). Never throws: a failed draft still pings, and must not stall the cursor. */
+async function draftFirst(env: SyncEnv, kv: KV, d: Desk | null, s: Sealer, m: Msg, name: string) {
+  let title = "New inquiry";
+  let what = "";
+  try {
+    const row = d && (await openMail(d.db, s, m.id));
+    if (d && row) {
+      what = CATEGORY_LABEL[row.category];
+      const draft = row.state === "new" && !row.draft ? await draftReply(d, s, row.body, row.category) : null;
+      if (draft) {
+        const mail = { to: row.body.from, subject: row.body.subject || "Your note", text: unmark(draft.text), replyTo: m.id };
+        const g = await saveGmailDraft(env.GCAL_OAUTH, mail);
+        const held: HeldDraft = { ...draft, gmail: { id: g.id, messageId: g.messageId } };
+        await keepDraft(d.db, s, m.id, held);
+        title = "Draft ready";
+      }
+    }
+  } catch (e) {
+    console.error("gmail sync draft", String(e));
+  }
+  await notify(kv, env.VAPID_KEY, { title, body: [name, what].filter(Boolean).join(", "), url: "/admin/leads" });
 }
 
 /** Hands a sent copy or a bounce to the tracker. Never throws: the lock failing must not stall the cursor. */
@@ -201,7 +241,11 @@ export async function syncGmail(env: SyncEnv): Promise<number> {
               const known = !!(await findLead(kv, s, email)).lead;
               if (!known && !(await newLead(env, kv, s, m, email, c))) continue;
               const change: Change = known ? c : { ...c, source: "Email", flag: "unsorted", snippet: m.snippet ?? "" };
-              if ((await recordLead(env, email, change)).status === "written") folded++;
+              // A stranger's first email pings once, from `draftFirst`, not as "New reply".
+              const r = await recordLead(known ? env : { ...env, VAPID_KEY: undefined }, email, change);
+              if (r.status !== "written") continue;
+              folded++;
+              if (!known) await draftFirst(env, kv, desk, s, m, r.lead.name || email);
             } catch (e) {
               console.error("gmail sync lead", String(e));
             }

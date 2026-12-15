@@ -4,6 +4,7 @@ import type { Gift, GiftBook, GiftBookResult, MintInput } from "@/lib/booking/gi
 import type { SendRecord, SendResult } from "@/lib/leads/mail/send";
 import type { SentMail, TrackHit, TrackRecord } from "@/lib/leads/mail/track";
 import type { Claim, LedgerRow } from "@/lib/leads/mail/ledger";
+import type { WaitEntry } from "@/lib/booking/waitlist";
 import { HttpError } from "@/lib/http";
 import { outbound } from "@/lib/net";
 
@@ -30,9 +31,18 @@ export type LockOps = {
   /** The booking a deposit's intent made, read only: a stuck webhook asks it before warning hello@. */
   byIntent: [string, { record: BookingRecord | null }];
   /** Holds a paid time while its client pays (`holdOwn`): queued with the bookings, so two can never hold one time. */
-  hold: [{ id: string; slug: string; start: string }, HoldResult];
+  hold: [{ id: string; slug: string; start: string; take?: string }, HoldResult];
   /** The live holds, read only: the picker shows their times as taken. */
   holds: [null, { held: Hold[] }];
+  /** Ends a hold before it lapses (`releaseHold`): its payment failed, or its card was left unpaid. */
+  /** A bare id: the card itself, left unpaid. `{ id, take }`: a failed payment, that taking only. */
+  release: [string | { id: string; take: string }, { released: boolean }];
+  /** "Tell me when a date opens" (`lib/booking/waitlist.ts`): leave an address, claim the ready entries to mail, drop the mailed, take a person off, read what is held about an address. */
+  waitAdd: [{ email: string; slug: string; month?: string }, { ok: boolean }];
+  waitClaim: [{ send: boolean }, { entries: WaitEntry[] }];
+  waitDone: [string[], { ok: true }];
+  waitForget: [string, { removed: number }];
+  waitFor: [string, { entries: { slug: string; month?: string; askedAt: string; lapsesAt: string }[] }];
   /** Sends a Gmail draft once (`lib/leads/mail/send.ts`): the lock runs one at a time, so a repeat reads the first one's record. */
   sendDraft: [{ id: string; messageId?: string }, SendResult];
   /** A draft's send record, read only: the desk refuses to change or discard a draft that is sending or sent. */

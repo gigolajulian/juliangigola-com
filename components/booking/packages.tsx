@@ -2,6 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Icon } from "@/components/site/icon";
 import { PkDots } from "@/components/booking/pk-dots";
+import { MiniCards } from "@/components/booking/minis";
+import { PK_PHOTO } from "@/components/booking/pk-photo";
 import { PageFoot } from "@/components/site/foot";
 import { GiftCard } from "@/components/booking/gift-card";
 import { LENGTH, SESSIONS, TAB_ORDER, priceLabel, type SessionSlug } from "@/lib/booking/catalog";
@@ -18,12 +20,6 @@ import { pad } from "@/lib/utils";
 const CARDS = TAB_ORDER.filter((x) => x !== "consultation")
   .map((x) => SESSIONS[x])
   .sort((a, b) => (a.from ?? Infinity) - (b.from ?? Infinity));
-/** A card's own photograph and crop (an object-position) where the calendar's is not the one (Julian's picks, mock B). */
-const PHOTO: Partial<Record<SessionSlug, [string, string]>> = {
-  portraits: ["/work/channel-orange/05.jpg", "50% 12%"],
-  graduation: ["/work/graduation/03.jpg", "50% 25%"],
-  "model-test": ["/work/sonder/05.jpg", "72% 50%"],
-};
 /** The paid flow's steps after this one (`stepsCopy`, components/booking/picker/steps.tsx). */
 const STEPS = ["Session", "Time", "You", "Deposit", "Booked"];
 const MORE: [string, string, string][] = [
@@ -49,10 +45,11 @@ export function Packages() {
           <div className="f-head">
             <h1>Book a session</h1>
           </div>
+          <MiniCards />
           <ul className="pk-row">
             {CARDS.map((s, k) => {
               const href = `/book/${s.slug}`;
-              const [src, at] = PHOTO[s.slug] ?? [s.photo.d, s.photo.at?.d];
+              const [src, at] = PK_PHOTO[s.slug] ?? [s.photo.d, s.photo.at?.d];
               return (
                 <li className="pk-c" key={s.slug}>
                   {/* the button under it is the link a keyboard and a screen reader get */}

@@ -1,14 +1,15 @@
 "use client";
 
 /* ── Money on Astryx ──────────────────────────────────────────────
- * On top: what each lead owes, this month against last, the next
- * payout, fees, paid by month and by session type (the desk ledger,
- * /api/leads/stats, and /api/money's payouts and fees). Below, unchanged:
+ * On top, one row of tiles (owed, paid this month, next payout, Stripe
+ * balance, fees), then what each lead owes, paid by month and by session type
+ * (the desk ledger, /api/leads/stats, and /api/money). Below, unchanged:
  * Payments and Transactions. Read-only, paged with Show more.
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
-import { Layout, LayoutContent, LayoutHeader, HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, HStack, VStack } from "@astryxdesign/core/Layout";
+import { PageHead } from "@/components/leads/page-head";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading, Text } from "@astryxdesign/core/Text";
@@ -21,7 +22,7 @@ import type { Ledger, LedgerRow, OwedRow } from "@/lib/leads/lead-crm";
 import { adminCall } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { StatTile } from "@/components/leads/numbers";
-import type { MoneyAnswer, Payout, Txn } from "@/lib/leads/money";
+import { howPaid, type MoneyAnswer, type Payout, type Txn } from "@/lib/leads/money";
 
 /** Stripe's types in his words. */
 export const TXN_LABEL: Record<string, string> = {
@@ -53,46 +54,72 @@ const PAYOUT_STATE: Record<string, { label: string; variant: "teal" | "neutral" 
   canceled: { label: "Canceled", variant: "error" },
 };
 
-/** The new top of the tab: tiles, owed by lead, paid by month, by session type, payouts. */
-function Overview({ l, payouts, fees }: { l: Ledger; payouts?: Payout[]; fees?: { month: number; card: number } }) {
+/** The one row of tiles on top: owed, paid this month, the payout, the Stripe balance and fees. `l` and `top` land on their own. */
+function Tiles({
+  l,
+  top,
+  payouts,
+  fees,
+}: {
+  l: Ledger | null;
+  top: { available: number; pending: number } | null;
+  payouts?: Payout[];
+  fees?: { month: number; card: number };
+}) {
   const next = payouts
     ?.filter((p) => p.status === "in_transit" || p.status === "pending")
     .sort((a, b) => a.arrives.localeCompare(b.arrives))[0];
-  const late = l.owed.filter((r) => r.state.tone === "late").length;
-  const diff = l.paidMonth - l.paidLastMonth;
-  const last = l.byMonth.at(-2)?.month;
+  // Money on the way with no payout made yet is not "None": it is the balance that settles into the next one.
+  const onWay = top?.pending ?? 0;
+  const late = l?.owed.filter((r) => r.state.tone === "late").length ?? 0;
+  const diff = l ? l.paidMonth - l.paidLastMonth : 0;
+  const last = l?.byMonth.at(-2)?.month;
+  return (
+    <Grid columns={{ minWidth: 200 }} gap={3}>
+      <StatTile
+        k="Owed to me"
+        v={l ? whole(l.outstanding) : "..."}
+        hint={
+          !l
+            ? "Asking the desk"
+            : l.owed.length
+              ? `${l.owed.length} lead${l.owed.length === 1 ? "" : "s"}${late ? `, ${late} past due` : ""}`
+              : "Nothing owed"
+        }
+      />
+      <StatTile
+        k="Paid this month"
+        v={l ? whole(l.paidMonth) : "..."}
+        hint={
+          l
+            ? `${diff === 0 ? "Even with" : `${whole(Math.abs(diff))} ${diff < 0 ? "under" : "over"}`} ${last ? monthName(last, true) : "last month"} (${whole(l.paidLastMonth)})`
+            : "Asking the desk"
+        }
+      />
+      <StatTile
+        k="Next payout"
+        v={next ? centsLabel(next.amount) : onWay ? centsLabel(onWay) : payouts ? "None" : "..."}
+        hint={
+          next ? `${arrival(next.arrives)}, to your bank` : onWay ? "On the way, no date yet" : payouts ? "Nothing on the way" : "Asking Stripe"
+        }
+      />
+      {top ? <StatTile k="Stripe balance" v={centsLabel(top.available)} hint="Ready to pay out" /> : null}
+      <StatTile
+        k="Stripe fees"
+        v={fees ? centsLabel(fees.month) : "..."}
+        hint={fees ? `This month${fees.card ? `, ${((fees.month / fees.card) * 100).toFixed(1)}% of card payments` : ""}` : "Asking Stripe"}
+      />
+    </Grid>
+  );
+}
+
+/** What is under the tiles: owed by lead, paid by month, by session type, payouts. */
+function Overview({ l, payouts }: { l: Ledger; payouts?: Payout[] }) {
   const topMonth = Math.max(1, ...l.byMonth.map((r) => r.paid));
   const topKind = Math.max(1, ...l.byKind.map((r) => r.paid));
   const year = l.byMonth.at(-1)?.month.slice(0, 4) ?? "";
   return (
     <VStack gap={6}>
-      <Grid columns={{ minWidth: 200 }} gap={3}>
-        <StatTile
-          k="Owed to me"
-          v={whole(l.outstanding)}
-          hint={
-            l.owed.length ? `${l.owed.length} lead${l.owed.length === 1 ? "" : "s"}${late ? `, ${late} past due` : ""}` : "Nothing owed"
-          }
-        />
-        <StatTile
-          k="Paid this month"
-          v={whole(l.paidMonth)}
-          hint={`${diff === 0 ? "Even with" : `${whole(Math.abs(diff))} ${diff < 0 ? "under" : "over"}`} ${last ? monthName(last, true) : "last month"} (${whole(l.paidLastMonth)})`}
-        />
-        <StatTile
-          k="Next payout"
-          v={next ? centsLabel(next.amount) : payouts ? "None" : "..."}
-          hint={next ? `${arrival(next.arrives)}, to your bank` : payouts ? "Nothing on the way" : "Asking Stripe"}
-        />
-        <StatTile
-          k="Stripe fees"
-          v={fees ? centsLabel(fees.month) : "..."}
-          hint={
-            fees ? `This month${fees.card ? `, ${((fees.month / fees.card) * 100).toFixed(1)}% of card payments` : ""}` : "Asking Stripe"
-          }
-        />
-      </Grid>
-
       <VStack gap={2}>
         <Heading level={2}>Owed, by lead</Heading>
         {l.owed.length ? (
@@ -251,11 +278,6 @@ function Payments({ l }: { l: Ledger }) {
   return (
     <VStack gap={2}>
       <Heading level={2}>Payments</Heading>
-      <Grid columns={{ minWidth: 180 }} gap={3}>
-        <StatTile k="Paid" v={usd(l.paidAll)} hint="All time, less refunds" />
-        <StatTile k="This month" v={usd(l.paidMonth)} hint="Paid since the 1st" />
-        <StatTile k="Outstanding" v={usd(l.outstanding)} hint="Quotes on booked jobs, less paid" />
-      </Grid>
       {l.rows.length ? (
         <Table<LedgerRow & Record<string, unknown>>
           data={l.rows.map((r, i) => ({ ...r, id: `${r.at}-${i}` })) as (LedgerRow & Record<string, unknown>)[]}
@@ -268,7 +290,7 @@ function Payments({ l }: { l: Ledger }) {
               key: "kind",
               header: "How",
               renderCell: (r) =>
-                r.kind === "refund" ? "Refund" : r.kind === "invoice-paid" ? `Invoice ${r.note ?? ""}`.trim() : r.note || "Payment",
+                r.kind === "refund" ? "Refund" : r.kind === "invoice-paid" ? `Invoice ${r.note ?? ""}`.trim() : howPaid(r.note),
             },
             {
               key: "amount",
@@ -324,18 +346,10 @@ export function MoneyDesk() {
       height="fill"
       defaultHasDividers
       header={
-        <LayoutHeader>
-          <HStack gap={3} vAlign="center">
-            <StackItem size="fill">
-              <VStack gap={0}>
-                <Text type="code" size="xsm" color="secondary" weight="medium">
-                  STRIPE{top ? (top.test ? " · TEST MODE" : " · LIVE") : ""}
-                </Text>
-                <Heading level={1} weight="bold">
-                  Money
-                </Heading>
-              </VStack>
-            </StackItem>
+        <PageHead
+          title="Money"
+          meta={`Stripe${top ? (top.test ? " · test mode" : " · live") : ""}`}
+          actions={
             <Button
               label="Refresh"
               variant="ghost"
@@ -349,26 +363,21 @@ export function MoneyDesk() {
                 page();
               }}
             />
-          </HStack>
-        </LayoutHeader>
+          }
+        />
       }
       content={
         <LayoutContent role="main" label="Money" padding={4}>
           <VStack gap={6}>
             {top?.test ? <Banner status="info" title="Stripe test mode" description="These are test payments." /> : null}
-            {l ? <Overview l={l} payouts={extra.payouts} fees={extra.fees} /> : null}
+            <Tiles l={l} top={top} payouts={extra.payouts} fees={extra.fees} />
+            {l ? <Overview l={l} payouts={extra.payouts} /> : null}
             {lErr ? <Text color="secondary">{lErr}</Text> : l ? <Payments l={l} /> : null}
             {err && !top ? <Text color="secondary">{err}</Text> : null}
             {!top && !err ? (
               <Text type="code" size="sm" color="secondary">
                 Asking Stripe
               </Text>
-            ) : null}
-            {top ? (
-              <Grid columns={{ minWidth: 180 }} gap={3}>
-                <StatTile k="Available" v={centsLabel(top.available)} hint="Ready to pay out" />
-                <StatTile k="On the way" v={centsLabel(top.pending)} hint="Not settled yet" />
-              </Grid>
             ) : null}
             {top ? (
               <VStack gap={2}>
@@ -390,7 +399,7 @@ export function MoneyDesk() {
                       {
                         key: "what",
                         header: "What",
-                        renderCell: (t) => `${t.what || kind(t)}${t.status === "pending" ? " · on the way" : ""}`,
+                        renderCell: (t) => `${t.what ? howPaid(t.what) : kind(t)}${t.status === "pending" ? " · on the way" : ""}`,
                       },
                       { key: "fee", header: "Stripe fee", align: "end", renderCell: (t) => (t.fee ? centsLabel(t.fee) : "") },
                       {

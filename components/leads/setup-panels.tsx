@@ -83,7 +83,7 @@ export function HoursDesk() {
 
   if (!hours)
     return (
-      <Page gap={6} maxWidth={640} eyebrow="WHEN PEOPLE CAN BOOK" title="Hours">
+      <Page gap={6} maxWidth={640} meta="When people can book" title="Calendar">
         <Text type="code" size="sm" color="secondary">
           {note || "Loading hours"}
         </Text>
@@ -109,7 +109,7 @@ export function HoursDesk() {
   };
 
   return (
-    <Page gap={6} maxWidth={640} eyebrow="WHEN PEOPLE CAN BOOK" title="Hours">
+    <Page gap={6} maxWidth={640} meta="When people can book" title="Calendar">
       <VStack gap={2}>
         <Heading level={2}>Every week, Pacific</Heading>
         {[3, 4, 5, 6, 0, 1, 2].map((i) => {
@@ -215,7 +215,7 @@ export function TemplatesDesk({
       })
       .catch((e: unknown) => setNote(errorText(e)));
   return (
-    <Page gap={6} maxWidth={640} eyebrow="SAVED REPLIES" title="Templates">
+    <Page gap={6} maxWidth={640} meta="Saved replies" title="Settings">
       <Text color="secondary">{"{first}, {name}, {kind} and {when} fill in for each lead."}</Text>
       {error ? (
         <Text type="code" size="sm" color="secondary" role="status">
@@ -249,7 +249,37 @@ export function TemplatesDesk({
       ) : null}
       <Divider />
       <ContractTemplatesDesk />
+      <Divider />
+      <WaitlistTest />
     </Page>
+  );
+}
+
+/** The waitlist email sent once to hello@ with sample values: a check of the real template, nothing else. */
+function WaitlistTest() {
+  const [note, setNote] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const send = () => {
+    setBusy(true);
+    setNote("Sending…");
+    deskCall({ path: "/waitlist-test", method: "POST" })
+      .then(() => setNote("Sent to hello@"))
+      .catch((e: unknown) => setNote(errorText(e)))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <VStack gap={2}>
+      <Heading level={2}>Waitlist email</Heading>
+      <Text color="secondary">Sends the email a waiting visitor gets, with sample details, to hello@ only. Nobody on the list is touched.</Text>
+      <HStack>
+        <Button label="Send test" variant="secondary" size="sm" isDisabled={busy} onClick={send} />
+      </HStack>
+      {note ? (
+        <Text type="code" size="sm" color="secondary" role="status">
+          {note}
+        </Text>
+      ) : null}
+    </VStack>
   );
 }
 
@@ -366,7 +396,7 @@ export function DeviceDesk({ reload, signOut }: { reload: () => void; signOut: (
     : "";
 
   return (
-    <Page gap={6} maxWidth={640} eyebrow="THIS PHONE OR LAPTOP" title="This device">
+    <Page gap={6} maxWidth={640} meta="This phone or laptop" title="Settings">
       <VStack gap={2}>
         <Heading level={2}>Notifications</Heading>
         {on === null ? null : <Switch label="A new lead pings this device" value={on} onChange={(v) => (v ? turnOn() : turnOff())} />}

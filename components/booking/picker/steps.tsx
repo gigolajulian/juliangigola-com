@@ -5,12 +5,13 @@ import Link from "next/link";
 import { cn, looksLikeEmail } from "@/lib/utils";
 import { DepositStep } from "@/components/booking/deposit-step";
 import { ReferencePicks } from "@/components/reference-picks";
-import { Calendar } from "@/components/booking/flow";
-import { weekdayDateLabel, localDayKey } from "@/components/booking/picker/dates";
-import { duration } from "@/lib/booking/rules";
+import { Calendar, rove } from "@/components/booking/flow";
+import { weekdayDateLabel, localDayKey, weekCells } from "@/components/booking/picker/dates";
+import { Waitlist, waitsFor } from "@/components/booking/waitlist";
+import { duration, MINI_POLICY } from "@/lib/booking/rules";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
 import { clockLabel } from "@/lib/booking/clock";
-import { type Shell } from "@/components/enquiry/flow";
+import { emailBlur, type Shell } from "@/components/enquiry/flow";
 import { Icon } from "@/components/site/icon";
 import {
   AHEAD,
@@ -19,11 +20,12 @@ import {
   STEP_AT,
   WHERE,
   clock,
+  zoneAbbr,
   type PickedTime,
   type Step,
   type StepsSkin,
 } from "@/components/booking/picker/parts";
-import type { CardCtx } from "@/components/booking/picker/use-picker";
+import type { CardCtx, Full } from "@/components/booking/picker/use-picker";
 import { forgetTimes } from "@/components/booking/picker/use-slots";
 import { SkyTimes, SkyWeather } from "@/components/booking/picker/sky-times";
 import { skyOn } from "@/lib/flags/sky-flag";
@@ -34,14 +36,18 @@ import { TurnstilePanel } from "@/components/turnstile";
 /** The quiet that ends a trackpad flick: events closer than this are still the same push. */
 const GESTURE_GAP_MS = 120;
 
-/** The stepper's steps and subtitle, by whether the session takes a deposit. */
-export function stepsCopy(paid: boolean, slug: string) {
-  const v3paid = paid || takesDeposit(slug);
+/** The stepper's steps and subtitle, by whether the session takes a deposit. A mini (`full`) is paid in full, at its own place. */
+export function stepsCopy(paid: boolean, slug: string, full?: Full) {
+  const v3paid = paid || !!full || takesDeposit(slug);
   return {
     v3paid,
-    v3steps: v3paid ? ["Time", "You", "Deposit", "Booked"] : ["Time", "You", "Booked"],
+    v3steps: full ? ["Time", "You", "Payment", "Booked"] : v3paid ? ["Time", "You", "Deposit", "Booked"] : ["Time", "You", "Booked"],
     // The same subtitle as the picker, so nothing below it jumps when the times arrive.
-    v3sub: v3paid ? "Studio in San Jose. I travel across the Bay Area." : "Phone or video call. Bring your dates and references.",
+    v3sub: full
+      ? full.place
+      : v3paid
+        ? "Studio in San Jose. I travel across the Bay Area."
+        : "Phone or video call. Bring your dates and references.",
   };
 }
 
@@ -67,6 +73,12 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
     // Back to the taller Time step keeps You’s scroll too; FlowShell only sees forward steps.
     const rail = v3root.current?.querySelector<HTMLElement>(".rail");
     if (dir < 0 && rail && rail.getBoundingClientRect().top < 64) rail.scrollIntoView({ block: "start" });
+    // The new step's heading takes the focus, so a keyboard or a screen reader starts there, not on <body> (review F15).
+    const h = dir ? v3root.current?.querySelector<HTMLElement>(":is(h1,h2)") : null;
+    if (h) {
+      h.tabIndex = -1;
+      h.focus({ preventScroll: true });
+    }
   }, [step]);
   /* The time picked kept in view in option B's row, and the fade and hint
      only while times run past its edge. */
@@ -89,7 +101,7 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
   /* The call's "What's it for?" pick (booking mock, Your details B): none until one is tapped. */
   const [what, setWhat] = React.useState<string | null>(null);
   // The deposit was a gift code's: the booked screen says so.
-  const [gift, setGift] = React.useState(false);
+  const [gift, setGift] = React.useState<"deposit" | "full" | null>(null);
   return { swipeX, wheelGate, bad, setBad, stripRef, more, setMore, v3root, what, setWhat, gift, setGift };
 }
 
@@ -125,17 +137,22 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     book,
     ts,
     refill,
+    keep,
+    backTo,
     date,
+    full,
   } = c;
   const { swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, what, setWhat, gift, setGift } = l;
-  const { v3steps, v3sub } = stepsCopy(paid, slug);
+  const { v3steps, v3sub } = stepsCopy(paid, slug, full);
   const end = pick.min + length;
-  const usd = depositFor(slug);
+  const usd = full?.price ?? depositFor(slug);
   const range = `${clockLabel(pick.min)} to ${clockLabel(end)}`;
+  // the zone the times are in (Pacific for a shoot in person), on every line that states one (review F1)
+  const abbr = zoneAbbr(pick.start, tz);
   const at = step === "done" ? v3steps.length : STEP_AT[step] + 1;
   const rows: [string, React.ReactNode][] = [
     ["Day", weekdayDateLabel(date)],
-    ["Time", range],
+    ["Time", `${range} ${abbr}`],
     ["Length", duration(length)],
   ];
   const shell = (p: Omit<Parameters<Shell>[0], "steps" | "at" | "sum">) => (
@@ -149,7 +166,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       className="btn"
       onClick={() => {
         setBad({});
-        setStep(to);
+        backTo(to);
       }}
     >
       Back
@@ -157,34 +174,59 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
   );
   if (step === "pay" && deposit) {
     const price = skin.from != null ? `$${skin.from}` : "Quoted";
+    // where the shoot is and what it gets, above the bill (review I3); the place as the done step words it
+    const place = full ? full.place.replace(/\.$/, "") : !booked.where || /studio/i.test(booked.where) ? "San Jose studio" : booked.where;
     return (
       <DepositStep
         shell={(p) => shell(p)}
         head={
-          <div className="fig">
-            <b>${usd}</b>
-            <span className="lbl mute">
-              Holds {weekdayDateLabel(date)}, {clockLabel(pick.min)}
-            </span>
-          </div>
+          <>
+            <div className="fig">
+              <b>${usd}</b>
+              <span className="lbl mute">
+                Holds {weekdayDateLabel(date)}, {clockLabel(pick.min)} {abbr}
+              </span>
+            </div>
+            <div className="paysum lbl">
+              <p>
+                {skin.name} · {duration(length)} · {place}
+              </p>
+              {skin.includes?.length ? (
+                <p className="mute">
+                  {skin.includes
+                    .filter((x) => !/^(one hour|\d+ minutes)\b/i.test(x))
+                    .slice(0, 2)
+                    .join(" · ")}
+                </p>
+              ) : null}
+            </div>
+          </>
         }
         body={deposit}
         refs={refs}
-        rows={[
-          [`${skin.name}, ${duration(length)}`, price],
-          ["Deposit today", `$${usd}`],
-          ["Balance after the shoot", skin.from != null ? `$${skin.from - usd}` : "Rest of the quote"],
-        ]}
+        price={full?.price}
+        rows={
+          full
+            ? [
+                [`${skin.name}, ${duration(length)}`, `$${usd}`],
+                ["Paid in full", `$${usd}`],
+              ]
+            : [
+                [`${skin.name}, ${duration(length)}`, price],
+                ["Deposit today", `$${usd}`],
+                ["Balance after the shoot", skin.from != null ? `$${skin.from - usd}` : "Rest of the quote"],
+              ]
+        }
         onBooked={(o) => {
           forgetTimes(username, slug, tz);
-          setGift(!!o?.gift);
+          setGift(o?.gift ?? null);
           setStep("done");
         }}
         onTaken={() => {
-          setStep("pick");
+          backTo("pick");
           void load(true);
         }}
-        onBack={() => setStep("form")}
+        onBack={() => backTo("form")}
       />
     );
   }
@@ -194,8 +236,14 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       ? [
           `${weekdayDateLabel(date)}, ${range}, ${duration(length)}.`,
           studio ? "San Jose studio. I send the address the day before." : `${booked.where}.`,
-          "Need to move it? Use the link in the confirmation, up to 24 hours before.",
-          ...(gift ? ["Paid with a gift code. No deposit was charged."] : []),
+          full
+            ? "Need to move it? Use the link in the confirmation, once, up to 24 hours before."
+            : "Need to move it? Use the link in the confirmation, up to 24 hours before.",
+          ...(gift === "full"
+            ? ["Paid with a gift code. Nothing to pay on the day."]
+            : gift
+              ? ["Paid with a gift code. No deposit was charged."]
+              : []),
         ]
       : [
           `${weekdayDateLabel(date)}, ${range}, ${duration(length)}.`,
@@ -283,6 +331,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               name={k}
               type={type}
               autoComplete={ac}
+              onBlur={type === "email" ? (e) => emailBlur(e.currentTarget.value, setBad)() : undefined}
               aria-invalid={!!bad[k] || undefined}
               aria-describedby={bad[k] ? `${id}-err` : undefined}
               aria-required={req || undefined}
@@ -299,6 +348,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     return (
       <form
         ref={refill}
+        onInput={(e) => keep(e.currentTarget)}
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -320,7 +370,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
             <>
               {/* The photo's summary hides on phones: the day and time stay in view here (booking critique). */}
               <p className="f-when">
-                {weekdayDateLabel(date)} · {clockLabel(pick.min)} · {skin.name}
+                {weekdayDateLabel(date)} · {clockLabel(pick.min)} {abbr} · {skin.name}
               </p>
               {/* Two labelled groups (DESIGN.additions F1). */}
               <fieldset className="grp">
@@ -387,8 +437,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 {/* The deposit terms before the commit, in deposit-step's wording. */}
                 {paid ? (
                   <p className="lbl mute">
-                    90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before. The balance is due
-                    after the shoot.
+                    {full
+                      ? MINI_POLICY
+                      : "90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before. The balance is due after the shoot."}
                   </p>
                 ) : null}
               </fieldset>
@@ -398,7 +449,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
             <>
               {back("pick")}
               <button type="submit" className="btn fill" disabled={step === "sending" || step === "check"}>
-                {paid ? `Continue to $${usd} deposit` : "Book the call"}
+                {paid ? `Continue to $${usd} ${full ? "payment" : "deposit"}` : "Book the call"}
               </button>
               <TurnstilePanel ts={ts} />
             </>
@@ -426,6 +477,16 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       ? page + 5 < open.length
       : +(view === "week" ? monday(anchor) : new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0)) < +today + AHEAD * DAY_MS;
   const times = days[pick.date] ?? [];
+  /* A month (or the old picker's week) on show with no open day: in place of the time, the line and "Tell me when a
+     date opens" for that month (review A2). Paid sessions only: the route refuses a call or a mini. */
+  const ym = localDayKey(anchor).slice(0, 7);
+  const shown =
+    view === "month"
+      ? open.filter((k) => k.startsWith(ym))
+      : page >= 0
+        ? open
+        : weekCells(anchor).filter((d): d is Date => !!d && !!days[localDayKey(d)]?.length);
+  const wait = !shown.length && !full && waitsFor(slug);
   const [hh, mm] = clock(pick.min)[0].split(":");
   const at0 = times.findIndex((x) => minutesOf(x) === pick.min);
   const stepTime = (dir: number) => {
@@ -479,156 +540,175 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               : undefined
           }
         />
-        {sky ? (
-          <SkyTimes times={times} picked={pick.min} length={length} ruler={view === "month"} choose={(m) => choose(pick.date, m, true)} />
-        ) : null}
-        {/* The time big, stepped with
-            the arrows, a wheel, a swipe or the arrow keys; the day's open times
-            in one row under it, faded with a hint when they run past the edge. */}
-        <div
-          className="fig scrub"
-          style={
-            sky
-              ? (({ dark, light }) => ({ "--tc": dark, "--tcl": light }) as React.CSSProperties)(skyColors(Date.parse(pick.start)))
-              : undefined
-          }
-        >
-          <div className="num">
-            <b
-              ref={(el) => {
-                if (!el) return;
-                /* A wheel over the number steps the time: a mouse once a notch, a
-                 trackpad once a flick (its stream of events, until a gap of
-                 GESTURE_GAP_MS, read as one). A flick that starts at
-                 the first or last time is the page's. React's onWheel is passive. */
-                const wheel = (e: WheelEvent) => {
-                  if (e.ctrlKey || !e.deltaY) return;
-                  const g = wheelGate.current;
-                  const fresh = e.timeStamp - g.at > GESTURE_GAP_MS;
-                  g.at = e.timeStamp;
-                  // Any pixel stream is one gesture: fast trackpad events pass NOTCH_PX on 2x screens.
-                  const pad = e.deltaMode === 0;
-                  const dir = e.deltaY > 0 ? 1 : -1;
-                  if (fresh || !pad) g.owned = !!times[at0 + dir];
-                  if (!g.owned) return;
-                  e.preventDefault();
-                  if (fresh || !pad) stepTime(dir);
-                };
-                el.addEventListener("wheel", wheel, { passive: false });
-                return () => el.removeEventListener("wheel", wheel);
-              }}
-              data-lenis-prevent
-              tabIndex={0}
-              role="spinbutton"
-              aria-label="Time"
-              aria-valuetext={clockLabel(pick.min)}
-              data-scrub=""
-              /* A spinbutton: Up and Right go later, Down and Left earlier, Home and End to the day's first and last time. */
-              onKeyDown={(e) => {
-                const dir =
-                  e.key === "ArrowRight" || e.key === "ArrowUp"
-                    ? 1
-                    : e.key === "ArrowLeft" || e.key === "ArrowDown"
-                      ? -1
-                      : e.key === "Home"
-                        ? -at0
-                        : e.key === "End"
-                          ? times.length - 1 - at0
-                          : null;
-                if (dir === null) return;
-                e.preventDefault();
-                if (dir) stepTime(dir);
-              }}
-              onPointerDown={(e) => {
-                swipeXRef.current = e.clientX;
-              }}
-              /* One step per swipe, however long: the start clears until the finger lifts. */
-              onPointerMove={(e) => {
-                const x0 = swipeXRef.current;
-                if (x0 != null && Math.abs(e.clientX - x0) > 36) {
-                  stepTime(e.clientX < x0 ? 1 : -1);
-                  swipeXRef.current = null;
-                }
-              }}
-              onPointerUp={() => {
-                swipeXRef.current = null;
-              }}
-              onPointerCancel={() => {
-                swipeXRef.current = null;
-              }}
-            >
-              {hh}
-              <span className="cn">:</span>
-              {mm}
-            </b>
-            <span className="lbl mute ap">{pick.min < 720 ? "AM" : "PM"}</span>
+        {wait ? (
+          <div className="wl-box">
+            <p className="wl-none">No open times this {view === "month" ? "month" : "week"}.</p>
+            <Waitlist key={ym} slug={slug} month={ym} call />
           </div>
-          <div className="arrs">
-            <button type="button" className="arr" aria-label="Earlier time" disabled={at0 <= 0} onClick={() => stepTime(-1)}>
-              <Icon name="left" />
-            </button>
-            <button
-              type="button"
-              className="arr"
-              aria-label="Later time"
-              disabled={at0 < 0 || at0 >= times.length - 1}
-              onClick={() => stepTime(1)}
-            >
-              <Icon name="right" />
-            </button>
-          </div>
-          <span className="lbl mute mline">
-            {weekdayDateLabel(date)}
-            {chosen === "time" ? ` | until ${clockLabel(end)}` : ""}
-          </span>
-          {sky ? (
-            <dl className="sky-meta lbl">
-              <div>
-                <dt className="mute">Time zone</dt>
-                <dd>{zone}</dd>
-              </div>
-              {paid ? (
-                <div>
-                  <dt className="mute">Sunset, San Jose</dt>
-                  <dd>{sunsetLabel(pacific(Date.parse(pick.start)).ymd)}</dd>
-                </div>
-              ) : null}
-              <SkyWeather ms={Date.parse(pick.start)} />
-            </dl>
-          ) : null}
-        </div>
-        {sky ? null : (
-          <div className={cn("strip", more && "more")}>
+        ) : (
+          <>
+            {sky ? (
+              <SkyTimes
+                times={times}
+                picked={pick.min}
+                length={length}
+                ruler={view === "month"}
+                choose={(m) => choose(pick.date, m, true)}
+                zone={paid ? "Pacific time" : undefined}
+              />
+            ) : null}
+            {/* The time big, stepped with
+              the arrows, a wheel, a swipe or the arrow keys; the day's open times
+              in one row under it, faded with a hint when they run past the edge. */}
             <div
-              ref={stripRef}
-              className="idx lbl"
-              onScroll={(e) => {
-                const el = e.currentTarget;
-                setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-              }}
+              className="fig scrub"
+              style={
+                sky
+                  ? (({ dark, light }) => ({ "--tc": dark, "--tcl": light }) as React.CSSProperties)(skyColors(Date.parse(pick.start)))
+                  : undefined
+              }
             >
-              {times.map((x) => {
-                const m = minutesOf(x);
-                const [h, a] = clock(m);
-                return (
-                  <button
-                    key={x}
-                    type="button"
-                    data-slot=""
-                    aria-pressed={m === pick.min}
-                    aria-label={clockLabel(m)}
-                    onClick={() => choose(pick.date, m, true)}
-                  >
-                    {h}
-                    <small>{a}</small>
-                  </button>
-                );
-              })}
+              <div className="num">
+                <b
+                  ref={(el) => {
+                    if (!el) return;
+                    /* A wheel over the number steps the time: a mouse once a notch, a
+                   trackpad once a flick (its stream of events, until a gap of
+                   GESTURE_GAP_MS, read as one). A flick that starts at
+                   the first or last time is the page's. React's onWheel is passive. */
+                    const wheel = (e: WheelEvent) => {
+                      if (e.ctrlKey || !e.deltaY) return;
+                      const g = wheelGate.current;
+                      const fresh = e.timeStamp - g.at > GESTURE_GAP_MS;
+                      g.at = e.timeStamp;
+                      // Any pixel stream is one gesture: fast trackpad events pass NOTCH_PX on 2x screens.
+                      const pad = e.deltaMode === 0;
+                      const dir = e.deltaY > 0 ? 1 : -1;
+                      if (fresh || !pad) g.owned = !!times[at0 + dir];
+                      if (!g.owned) return;
+                      e.preventDefault();
+                      if (fresh || !pad) stepTime(dir);
+                    };
+                    el.addEventListener("wheel", wheel, { passive: false });
+                    return () => el.removeEventListener("wheel", wheel);
+                  }}
+                  data-lenis-prevent
+                  tabIndex={0}
+                  role="spinbutton"
+                  aria-label="Time"
+                  aria-valuetext={clockLabel(pick.min)}
+                  data-scrub=""
+                  /* A spinbutton: Up and Right go later, Down and Left earlier, Home and End to the day's first and last time. */
+                  onKeyDown={(e) => {
+                    const dir =
+                      e.key === "ArrowRight" || e.key === "ArrowUp"
+                        ? 1
+                        : e.key === "ArrowLeft" || e.key === "ArrowDown"
+                          ? -1
+                          : e.key === "Home"
+                            ? -at0
+                            : e.key === "End"
+                              ? times.length - 1 - at0
+                              : null;
+                    if (dir === null) return;
+                    e.preventDefault();
+                    if (dir) stepTime(dir);
+                  }}
+                  onPointerDown={(e) => {
+                    swipeXRef.current = e.clientX;
+                  }}
+                  /* One step per swipe, however long: the start clears until the finger lifts. */
+                  onPointerMove={(e) => {
+                    const x0 = swipeXRef.current;
+                    if (x0 != null && Math.abs(e.clientX - x0) > 36) {
+                      stepTime(e.clientX < x0 ? 1 : -1);
+                      swipeXRef.current = null;
+                    }
+                  }}
+                  onPointerUp={() => {
+                    swipeXRef.current = null;
+                  }}
+                  onPointerCancel={() => {
+                    swipeXRef.current = null;
+                  }}
+                >
+                  {hh}
+                  <span className="cn">:</span>
+                  {mm}
+                </b>
+                <span className="lbl mute ap">{pick.min < 720 ? "AM" : "PM"}</span>
+              </div>
+              <div className="arrs">
+                <button type="button" className="arr" aria-label="Earlier time" disabled={at0 <= 0} onClick={() => stepTime(-1)}>
+                  <Icon name="left" />
+                </button>
+                <button
+                  type="button"
+                  className="arr"
+                  aria-label="Later time"
+                  disabled={at0 < 0 || at0 >= times.length - 1}
+                  onClick={() => stepTime(1)}
+                >
+                  <Icon name="right" />
+                </button>
+              </div>
+              <span className="lbl mute mline">
+                {weekdayDateLabel(date)}
+                {chosen === "time" ? ` | until ${clockLabel(end)}` : ""}
+              </span>
+              {sky ? (
+                <dl className="sky-meta lbl">
+                  <div>
+                    <dt className="mute">Time zone</dt>
+                    <dd>{zone}</dd>
+                  </div>
+                  {paid ? (
+                    <div>
+                      <dt className="mute">Sunset, San Jose</dt>
+                      <dd>{sunsetLabel(pacific(Date.parse(pick.start)).ymd)}</dd>
+                    </div>
+                  ) : null}
+                  <SkyWeather ms={Date.parse(pick.start)} />
+                </dl>
+              ) : null}
             </div>
-            <p className="lbl mute swipe" aria-hidden>
-              Swipe for more times <Icon name="right" />
-            </p>
-          </div>
+            {sky ? null : (
+              <div className={cn("strip", more && "more")}>
+                <div
+                  ref={stripRef}
+                  className="idx lbl"
+                  onKeyDown={(e) => rove(e, "[data-slot]")}
+                  onScroll={(e) => {
+                    const el = e.currentTarget;
+                    setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+                  }}
+                >
+                  {times.map((x) => {
+                    const m = minutesOf(x);
+                    const [h, a] = clock(m);
+                    return (
+                      <button
+                        key={x}
+                        type="button"
+                        data-slot=""
+                        aria-pressed={m === pick.min}
+                        aria-label={clockLabel(m)}
+                        // one Tab stop for the row, the arrows inside it (review F15)
+                        tabIndex={m === pick.min ? 0 : -1}
+                        onClick={() => choose(pick.date, m, true)}
+                      >
+                        {h}
+                        <small>{a}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="lbl mute swipe" aria-hidden>
+                  Swipe for more times <Icon name="right" />
+                </p>
+              </div>
+            )}
+          </>
         )}
       </div>
     ),

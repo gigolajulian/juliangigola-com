@@ -1,10 +1,19 @@
+import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LeadDesk } from "@/components/leads/lead";
 import { deskCall } from "@/lib/leads/lead-desk";
+import type { DeskMail } from "@/components/leads/reply";
 import type { Lead, LeadSummary } from "@/lib/leads/leads";
 
 vi.mock("@/lib/leads/lead-desk", async (actual) => ({ ...(await actual<typeof import("@/lib/leads/lead-desk")>()), deskCall: vi.fn() }));
+// jsdom has no modal dialogs (the compose sheet is one).
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.open = false;
+};
 // The desk fetch, faked per test.
 const call = deskCall as unknown as Mock;
 
@@ -27,7 +36,7 @@ const full: Lead = {
   quote: 1800,
 } as unknown as Lead;
 
-function setup({ proofs = true, log = true, lead = full } = {}) {
+function setup({ proofs = true, log = true, lead = full, ...props }: { proofs?: boolean; log?: boolean; lead?: Lead } & Partial<ComponentProps<typeof LeadDesk>> = {}) {
   // The proofs list and the PATCH go through fetch; the lead and its log through `deskCall`.
   const fetch = vi.fn(async (_: string, init?: RequestInit) => {
     if (init?.method === "PATCH") return Response.json({ lead: { ...lead, ...JSON.parse(String(init.body)) } });
@@ -43,7 +52,7 @@ function setup({ proofs = true, log = true, lead = full } = {}) {
     return { lead };
   });
   const onChange = vi.fn();
-  render(<LeadDesk summary={summary} onChange={onChange} onBack={() => {}} reload={() => {}} templates={[]} others={[]} size="wide" />);
+  render(<LeadDesk summary={summary} onChange={onChange} onBack={() => {}} reload={() => {}} templates={[]} others={[]} size="wide" {...props} />);
   return { onChange, fetch };
 }
 
@@ -105,5 +114,22 @@ describe("LeadDesk", () => {
   it("names the parts that did not load instead of showing them empty", async () => {
     setup({ proofs: false, log: false });
     expect(await screen.findByText("Did not load: the full timeline, galleries.")).toBeTruthy();
+  });
+
+  it("Write reply opens the AI draft in the Mail composer when one exists", () => {
+    const openDraft = vi.fn();
+    const draft = { id: "g1", body: { from: "ana@x.com" } } as DeskMail;
+    setup({ draft, openDraft });
+    fireEvent.click(screen.getByRole("button", { name: "Write reply" }));
+    expect(openDraft).toHaveBeenCalledWith("g1");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("Write reply opens the template sheet when there is no draft", async () => {
+    const openDraft = vi.fn();
+    setup({ draft: null, openDraft });
+    fireEvent.click(screen.getByRole("button", { name: "Write reply" }));
+    expect(openDraft).not.toHaveBeenCalled();
+    expect(await screen.findByLabelText("Subject")).toBeTruthy();
   });
 });

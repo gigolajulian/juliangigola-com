@@ -2,10 +2,9 @@
 
 /* ── a lead's row, as Today and the Leads list both draw it ───────
  * The name, one readable line in normal case, the next step in teal.
- * A late lead says so in orange.
+ * A late lead says so in red text.
  * ─────────────────────────────────────────────────────────────── */
 
-import { Badge } from "@astryxdesign/core/Badge";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { isLate, STAGES, type LeadSummary } from "@/lib/leads/leads";
@@ -39,7 +38,11 @@ export function Age({ l }: { l: LeadSummary }) {
   return (
     <LeadMark l={l}>
       {isLate(l, now()) ? (
-        <Badge label={`${ago(l.lastAt)} late`} variant="warning" />
+        <span style={{ color: "var(--color-text-error)" }}>
+          <Text type="code" size="xsm" color="inherit" hasTabularNumbers>
+            {ago(l.lastAt)} late
+          </Text>
+        </span>
       ) : (
         <Text type="code" size="xsm" color={l.mail?.in ? "accent" : "secondary"} hasTabularNumbers>
           {l.mail ? `${l.mail.in ? "they wrote" : "you wrote"} · ${ago(l.mail.at)}` : ago(l.lastAt)}

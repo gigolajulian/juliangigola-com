@@ -107,12 +107,12 @@ export const metadata: Metadata = {
   title: {
     /* The region only: the cities are in JSON-LD `areaServed` (lib/og/seo.ts), and San Jose has its own
        pages now, which own that search. */
-    default: "Julian Gigola | Photographer & Creative Director, SF Bay Area",
+    default: "Julian Gigola | Photographer, Creative Director, SF Bay Area",
     // Project and section pages set only their own name; this frames it.
     template: "%s | Julian Gigola",
   },
   description:
-    "I’m Julian Gigola, a photographer and creative director with a studio in San Jose, in the San Francisco Bay Area. I shoot fashion editorials, brand campaigns, cover art, and music videos, and I travel worldwide.",
+    "I’m Julian Gigola, a photographer and creative director in San Jose and the Bay Area. I shoot editorials, brand campaigns, cover art, and music videos.",
   openGraph: {
     type: "website",
     siteName: "Julian Gigola",

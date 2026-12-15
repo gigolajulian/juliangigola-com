@@ -3,6 +3,8 @@
 import { loadGsap } from "@/lib/motion/gsap-lazy";
 import * as React from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { pad } from "@/lib/utils";
 import { launchSpeed, stepSpring, springSettled, frameDt } from "@/lib/motion/spring";
 import { GRID_SIZES } from "@/components/portfolio/work-tiles";
@@ -159,12 +161,16 @@ export function FrameView({
   at,
   onGo,
   onClose,
+  ask,
 }: {
   list: FrameItem[];
   at: number | null;
   onGo: (n: number) => void;
   onClose: () => void;
+  /** A project page's next step (Inquire, or Book this look), in the bar so the visitor need not close the viewer to act. */
+  ask?: { href: string; label: string };
 }) {
+  const router = useRouter();
   const ref = React.useRef<HTMLDialogElement>(null);
   /* The frame and its two neighbours sit side by side on one track, the
      neighbours loading quietly behind it, so a step is the track gliding
@@ -456,6 +462,22 @@ export function FrameView({
         <span>
           {pad((toward ?? at) + 1)} / {pad(n)}
         </span>
+        {ask ? (
+          <Link
+            className="btn fill cn-light fv-ask"
+            href={ask.href}
+            onClick={(e) => {
+              /* The viewer holds a history entry of its own. Step off it first, so Back from the next page
+                 lands on the project and not on a second copy of it. */
+              if (!history.state?.frame) return;
+              e.preventDefault();
+              addEventListener("popstate", () => router.push(ask.href), { once: true });
+              history.back();
+            }}
+          >
+            {ask.label}
+          </Link>
+        ) : null}
         {cur?.back ? <Sides back={showBack} onFlip={() => setBk(showBack ? null : cur.src)} /> : null}
         <button type="button" onClick={leave}>
           Close

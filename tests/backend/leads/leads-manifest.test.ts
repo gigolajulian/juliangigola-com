@@ -16,6 +16,11 @@ describe("leads manifest", () => {
     expect(body).toMatchObject({ id: "/", start_url: "/", scope: "/", display: "standalone", name: "LEADS" });
   });
 
+  it("keeps the app upright", async () => {
+    const { body } = await manifest("leads.juliangigola.com");
+    expect(body.orientation).toBe("portrait");
+  });
+
   it("stays under /admin/leads on the main site", async () => {
     const { body } = await manifest("juliangigola.com");
     expect(body).toMatchObject({ id: "/admin/leads", start_url: "/admin/leads", scope: "/admin/leads" });

@@ -231,7 +231,7 @@ export const BOOKING_PAGES: BookingPage[] = [
   {
     slug: "headshots",
     name: "Headshots",
-    title: "Headshot Photographer, San Jose & San Francisco",
+    title: "Headshot Photographer, San Jose & Bay Area",
     description: `Professional headshots in San Francisco and San Jose: LinkedIn, corporate, actor, and press. Studio lighting, retouched selects, ready in ${heads.turnaround}.`,
     h1: "Headshots in San Jose & San Francisco",
     kicker: "LinkedIn · Corporate · Actors · Press",
@@ -258,6 +258,16 @@ export const BOOKING_PAGES: BookingPage[] = [
         heading: "Models",
         body: "Models have their own page, which covers what agencies and casting sites ask for. Model digitals are a separate session.",
         link: { href: "/headshots/models", label: "their own page" },
+      },
+      {
+        heading: "LinkedIn",
+        body: "A profile photo is judged at thumbnail size. LinkedIn headshots covers lighting, crops, and what to wear.",
+        link: { href: "/headshots/linkedin", label: "LinkedIn headshots" },
+      },
+      {
+        heading: "Actors",
+        body: "A casting shot has to look like you today. Actor headshots come with an 8x10 crop and more than one background.",
+        link: { href: "/headshots/actors", label: "Actor headshots" },
       },
     ],
     where: SESSION_WHERE,
@@ -296,7 +306,7 @@ export const BOOKING_PAGES: BookingPage[] = [
   {
     slug: "graduation-photos",
     name: "Graduation",
-    title: "Graduation Photos in San Jose & San Francisco",
+    title: "Graduation Photos, San Jose & San Francisco",
     description: `Graduation photos at SJSU, Santa Clara University, SF State, USF, and across the Bay Area. ${formatPrice(grad.from)}: 90 minutes, two outfit changes, edited gallery.`,
     h1: "Graduation photos in San Jose & San Francisco",
     kicker: "SJSU · Santa Clara · SF State · USF · Berkeley",
@@ -367,7 +377,7 @@ export const BOOKING_PAGES: BookingPage[] = [
     slug: "model-digitals",
     name: "Digitals",
     title: "Model Digitals & Polaroids, San Jose & SF",
-    description: `Agency-standard model digitals (polaroids) in San Jose, San Francisco, and the Bay Area: full length, three-quarter, and close, front and profile, unretouched. ${formatPrice(digitals.from)}.`,
+    description: `Agency-standard model digitals (polaroids) in San Jose, San Francisco, and the Bay Area: full length, three-quarter, and close, unretouched. ${formatPrice(digitals.from)}.`,
     h1: "Model digitals in San Jose & San Francisco",
     kicker: "Digitals · Polaroids · Agency submissions",
     lead: "Agency-standard digitals: clean light, no retouching, true to how you look. Everything an agency asks for, in one short session.",
@@ -436,7 +446,7 @@ export const BOOKING_PAGES: BookingPage[] = [
   {
     slug: "portraits",
     name: "Portraits",
-    title: "Portrait Photographer, San Jose & San Francisco",
+    title: "Portrait Photographer, San Jose & Bay Area",
     description: `Portrait sessions in San Francisco and San Jose: one person and an hour, in the studio or somewhere that says something about you. Ready in ${portraits.turnaround}.`,
     h1: "Portraits in San Jose & San Francisco",
     kicker: "Studio · Location · Editorial",
@@ -495,7 +505,7 @@ export const BOOKING_PAGES: BookingPage[] = [
   {
     slug: "weddings",
     name: "Weddings",
-    title: "Editorial Wedding Photographer, San Jose & SF",
+    title: "Editorial Wedding Photographer, Bay Area",
     description:
       "Editorial wedding photography in San Francisco, San Jose, and across the Bay Area: full-day coverage that reads like a magazine. Limited dates.",
     h1: "Editorial weddings in San Jose & San Francisco",
@@ -527,7 +537,7 @@ export const BOOKING_PAGES: BookingPage[] = [
       {
         q: "How much does a wedding photographer cost in San Francisco or San Jose?",
         // Weddings have no price, so the answer is its own (costAnswer would read "Quoted on request").
-        a: `I quote each wedding on its own, because the price depends on the hours of coverage, how many places I shoot, a second shooter, and travel. Full-day coverage includes an edited gallery and a print release, ready in ${weddings.turnaround}. Book a 15-minute call on this page and I send the quote after it.`,
+        a: `I quote each wedding on its own, because the price depends on the hours of coverage, how many places I shoot, a second shooter, and travel. Full-day coverage includes an edited gallery and a print release, ready in ${weddings.turnaround}. Send me your date below and I'll send a quote.`,
       },
       {
         q: "How far ahead should we book?",
@@ -563,9 +573,9 @@ export const BOOKING_PAGES: BookingPage[] = [
   {
     slug: "music-photography",
     name: "Music",
-    title: "Musician Press Photos & Music Videos, Bay Area",
+    title: "Musician Photos & Music Videos, Bay Area",
     description:
-      "Press photos, single and album cover art, and music videos for artists and bands in San Francisco, San Jose, and Oakland, shot and art-directed by Julian Gigola.",
+      "Press photos, single and album cover art, and music videos for artists and bands in San Francisco, San Jose, and Oakland, shot and art-directed by me.",
     h1: "Press photos, cover art & music videos",
     kicker: "Artists · Bands · Labels",
     lead: "Press photos, single and album covers, and music videos for artists in San Francisco, San Jose, and across the Bay Area, planned together, so a release shares one look, from the press shot to the video.",
@@ -627,7 +637,7 @@ export const BOOKING_PAGES: BookingPage[] = [
     name: "Fashion",
     title: "Fashion Editorials & Lookbooks, Bay Area",
     description:
-      "Fashion editorials, lookbooks, and campaign images for designers, stylists, and magazines in San Francisco, San Jose, and Oakland, shot and art-directed by Julian Gigola.",
+      "Fashion editorials, lookbooks, and campaign images for designers, stylists, and magazines in San Francisco, San Jose, and Oakland, shot and art-directed by me.",
     h1: "Fashion editorials & lookbooks",
     kicker: "Designers · Stylists · Magazines",
     lead: "Editorials, lookbooks, and campaign images for designers, stylists, and magazines in San Francisco, San Jose, and across the Bay Area. I shoot and art-direct, so the light, the set, and the clothes read as one story.",
@@ -682,7 +692,7 @@ export const BOOKING_PAGES: BookingPage[] = [
     name: "Brands",
     title: "Brand & Campaign Photographer, SF & San Jose",
     description:
-      "Campaign photography for consumer and tech brands in San Francisco, San Jose, and Silicon Valley: concept, art direction, shoot, and retouch. Quoted per project.",
+      "Campaign photography for consumer and tech brands in San Francisco, San Jose, and Silicon Valley: concept, art direction, and shoot. Quoted per project.",
     h1: "Brand & campaign photography",
     kicker: "Consumer · Tech · Fashion",
     lead: "Campaign imagery for consumer and technology brands in San Francisco, San Jose, and Silicon Valley, from concept and art direction to shoot and retouch.",
@@ -734,7 +744,7 @@ export const BOOKING_PAGES: BookingPage[] = [
     name: "Events",
     title: "Event Photographer, San Jose & San Francisco",
     description:
-      "Event photography in San Francisco and San Jose. I shoot concerts, club nights, DJ sets, launches, and brand events in the light the room already has, and deliver an edited gallery. Quoted on request.",
+      "Event photography in San Francisco and San Jose. I shoot concerts, club nights, launches, and brand events in the light the room has. Quoted on request.",
     h1: "Event photography in San Jose & San Francisco",
     h1One: true,
     kicker: "Concerts · Club nights · Launches",
@@ -818,7 +828,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     parent: HEADSHOTS,
     title: "Team Headshots for Companies, San Jose & SF",
     description:
-      "Team headshots in San Francisco and San Jose, at your office or in my studio. One light and one background for the whole team, and new hires matched later. Quoted on request.",
+      "Team headshots in San Francisco and San Jose, at your office or in my studio. One light and one background for the whole team. Quoted on request.",
     h1: "Team headshots in San Jose & San Francisco",
     kicker: "",
     lead: "I photograph whole teams, either at your office or in my studio in San Jose. Everyone sits in front of the same light and the same background, so the team page on your site looks like one company. When someone new joins later, I set up the same way and their headshot matches the rest.",
@@ -863,7 +873,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     parent: HEADSHOTS,
     title: "Model Headshots, San Jose & San Francisco",
     description:
-      "Model headshots in San Francisco and San Jose: a clean look and a moodier one in one session, lightly retouched, with selects ready for your agency the same week.",
+      "Model headshots in San Francisco and San Jose: a clean look and a moodier one in one session, with selects ready for your agency the same week.",
     h1: "Model headshots in San Jose & San Francisco",
     kicker: "",
     lead: "A model headshot shows an agency or a client what you look like right now. I keep the light simple and the retouching light, so your skin and your face stay yours. I shoot a clean look and a moodier one in the same session, and you can send the selects to your agency the same week. Actors who need casting headshots book the same session.",
@@ -912,10 +922,92 @@ export const GUIDE_PAGES: GuidePage[] = [
     book: { type: "session", session: heads.name, title: "Book a session", cal: "juliangigola/headshots" },
   },
   {
+    slug: "headshots/linkedin",
+    name: "LinkedIn headshots",
+    parent: HEADSHOTS,
+    title: "LinkedIn Headshots, San Jose & San Francisco",
+    description: `LinkedIn headshots in San Jose and San Francisco: studio lighting and retouched selects cropped for your profile, ready in ${heads.turnaround}.`,
+    h1: "LinkedIn headshots in San Jose & San Francisco",
+    kicker: "",
+    lead: "A LinkedIn photo is seen small, so it has to read at the size of a thumbnail. I light your face with a simple studio setup, shoot more than one background, and retouch the selects lightly so you still look like you. Every select comes cropped for your profile and for print.",
+    ...sessionFacts(heads),
+    service: "LinkedIn headshot photography",
+    back: { href: "/headshots", label: "Headshots" },
+    blocks: [],
+    where: SESSION_WHERE,
+    faqs: [
+      {
+        q: "How much does a LinkedIn headshot cost?",
+        a: costAnswer(
+          heads,
+          `A headshot session with me starts at {usd}. It includes studio lighting, more than one background, retouched selects, and crops for web and print, ready in ${heads.turnaround}.`,
+        ),
+      },
+      {
+        q: "What should I wear for a LinkedIn photo?",
+        a: "What you would wear to work, in solid mid to dark colors. Nothing with logos or fine stripes. Bring a second top for the second background.",
+      },
+      {
+        q: "Will the photo work as a profile picture?",
+        a: "Yes. Every select comes cropped for web and for print, so the same picture covers your profile, your company page, and a printed program.",
+      },
+      {
+        q: "How fast will I get my photos?",
+        a: `Retouched selects are ready in ${heads.turnaround}.`,
+      },
+      BOOK_FAQ,
+    ],
+    tiles: framesAt(["04", "01", "06", "03", "05", "02"].map((n) => `/work/headshots/${n}.jpg`)),
+    hero: "/work/headshots/04.jpg",
+    gallery: { href: "/portfolio/headshots", label: "The headshots gallery" },
+    book: { type: "session", session: heads.name, title: "Book headshots", cal: "juliangigola/headshots" },
+  },
+  {
+    slug: "headshots/actors",
+    name: "Actor headshots",
+    parent: HEADSHOTS,
+    title: "Actor Headshots, San Jose & San Francisco",
+    description: `Actor headshots in San Jose and San Francisco: casting shots in studio light, retouched selects with an 8x10 crop, ready in ${heads.turnaround}.`,
+    h1: "Actor headshots in San Jose & San Francisco",
+    kicker: "",
+    lead: "A casting headshot has to look like you walking into the room today. I keep the light simple and the retouching light, and I shoot more than one background so you have a choice for each submission. Every select comes at full size and with an 8x10 crop for print.",
+    ...sessionFacts(heads),
+    service: "Actor headshot photography",
+    back: { href: "/headshots", label: "Headshots" },
+    blocks: [],
+    where: SESSION_WHERE,
+    faqs: [
+      {
+        q: "How much do actor headshots cost?",
+        a: costAnswer(
+          heads,
+          `A headshot session with me starts at {usd}. It includes studio lighting, more than one background, retouched selects, and crops for web and print, ready in ${heads.turnaround}.`,
+        ),
+      },
+      {
+        q: "What should I wear?",
+        a: "Simple tops in solid colors that you feel good in. Bring a couple of options for each background and I’ll help you pick on the day.",
+      },
+      {
+        q: "Will the photos work for casting sites?",
+        a: "Yes. I deliver each select at full size and cropped for the common casting sites, including an 8x10 crop for print.",
+      },
+      {
+        q: "How often should I update my headshots?",
+        a: "Whenever your hair or your look changes in a way a casting director would notice. For most actors that’s every year or so.",
+      },
+      BOOK_FAQ,
+    ],
+    tiles: framesAt(["03", "05", "02", "04", "01", "06"].map((n) => `/work/headshots/${n}.jpg`)),
+    hero: "/work/headshots/03.jpg",
+    gallery: { href: "/portfolio/headshots", label: "The headshots gallery" },
+    book: { type: "session", session: heads.name, title: "Book headshots", cal: "juliangigola/headshots" },
+  },
+  {
     slug: "music-photography/cover-art",
     name: "Cover art",
     parent: { href: "/music-photography", name: "Music" },
-    title: "Album & Single Cover Art Photographer, Bay Area",
+    title: "Cover Art Photographer, SF Bay Area",
     description: `Single and album cover art, designed and art-directed in the Bay Area. Square at 3000 pixels or larger, ready for every platform. Cover design $${COVER_DESIGN}.`,
     h1: "Single & album cover art",
     kicker: "",
@@ -957,9 +1049,9 @@ export const GUIDE_PAGES: GuidePage[] = [
     slug: "san-francisco-photographer",
     name: "San Francisco",
     area: ["San Francisco"],
-    title: "Photographer in San Francisco | Portraits, Headshots, Events",
+    title: "San Francisco Photographer, Portraits, Headshots",
     description:
-      "Photographer in San Francisco for portraits, headshots, events, and editorial work, at City Hall, Embarcadero station, the Financial District, the Bay Bridge, and Twin Peaks.",
+      "Photographer in San Francisco for portraits, headshots, and events, at City Hall, the Embarcadero, the Financial District, the Bay Bridge, and Twin Peaks.",
     h1: "Photographer in San Francisco",
     kicker: "",
     lead: "I shoot in San Francisco often. These are the spots I go back to, each with a frame I made there: City Hall, the stairs at Embarcadero station, the steam vents in the Financial District, the sidewalks downtown, the Bay Bridge at night, and Twin Peaks under Sutro Tower. To plan a shoot in the city, pick a session below.",
@@ -999,7 +1091,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     slug: "san-jose-photographer",
     name: "San Jose",
     area: ["San Jose"],
-    title: "San Jose Photographer | Portraits, Headshots and Editorial",
+    title: "San Jose Photographer, Portraits, Headshots",
     description:
       "Photographer in San Jose with a studio in the city: portraits, headshots, editorial and brand work, and travel to San Francisco, Oakland, and Santa Cruz.",
     h1: "San Jose Photographer",

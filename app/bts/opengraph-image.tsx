@@ -3,7 +3,7 @@ import { WITH_BTS } from "@/lib/work/work";
 
 export const size = CARD_SIZE;
 export const contentType = CARD_TYPE;
-export const alt = "Julian Gigola";
+export const alt = "Behind the scenes on Julian Gigola's shoots, stills from set";
 
 /* The first still of each shoot's behind the scenes (clips left out). */
 export default function Image() {

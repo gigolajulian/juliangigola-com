@@ -315,12 +315,29 @@ html[data-ds] .v3 #p-project :is(.pj-r img, .pj-bts .grid > div) {
   html[data-ds] .v3 .ds-bar[data-end] {
     translate: 0 100%;
   }
+  /* one step up from --mute: over a bright frame behind the blur it measured 4.28:1 */
+  html[data-ds] .v3 .ds-bar .lbl {
+    color: color-mix(in srgb, var(--ink) 82%, var(--bg));
+  }
   html[data-ds] .v3 .ds-bar b {
     color: var(--ink);
     font-weight: 500;
   }
   html[data-ds] .v3 .ds-bar .btn {
     height: 40px;
+    white-space: nowrap;
+  }
+  html[data-ds] .v3 .ds-bar .lbl {
+    white-space: nowrap;
+  }
+  /* A bookable set's bar holds two buttons: on the narrowest phones the counter gives way to them. */
+  @media (max-width: 340px) {
+    html[data-ds] .v3 .ds-bar[data-book] .lbl {
+      display: none;
+    }
+    html[data-ds] .v3 .ds-bar[data-book] {
+      justify-content: flex-end;
+    }
   }
 }
 
@@ -477,6 +494,15 @@ html[data-ds] .mt .ds-gal-cap a::after {
   content: "";
   position: absolute;
   inset: -16px -6px;
+}
+/* /legal's two tabs: the same 45px target around the 14px line (sweep 2026-12-14) */
+html[data-ds] .v3 #p-legal .pg-head a {
+  position: relative;
+}
+html[data-ds] .v3 #p-legal .pg-head a::after {
+  content: "";
+  position: absolute;
+  inset: -16px -4px;
 }
 
 /* Over the gallery the site header sits clear on the photo in both themes: no ground, no blur, no line, light ink.
@@ -942,6 +968,11 @@ html[data-ds] .v3 .mo-row > .ds-ir {
 html[data-ds] .v3 .mo-pair .ds-ir .r {
   display: none;
 }
+/* The film's tag ("Music video · Artist") is a line under the title: at the right it would squeeze a long title. */
+html[data-ds] .v3 .mo-row .ds-ir .r {
+  grid-column: 2 / -1;
+  white-space: normal;
+}
 html[data-ds] .v3 .lg-toc a {
   padding: 14px 0;
 }
@@ -1201,4 +1232,24 @@ html[data-ds]:not([data-theme="light"]) .mt-wall .w-l { display: none; }
    /contact and the inquiry kinds were 800. The package price and the figures face keep 800. */
 html[data-ds] .v3 :is(.lg-clause h3, .nf-list .row .t, .ab-steps b, .kind b) {
   font-weight: 900;
+}
+
+/* case notes under a project's title: Brief, Where, Delivered, one line each */
+html[data-ds] .v3 .pj-case {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 18px;
+  margin: 18px 0 0;
+  max-width: 60ch;
+}
+html[data-ds] .v3 .pj-case dt {
+  font: 400 var(--ds-t-label) / 1.5 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+html[data-ds] .v3 .pj-case dd {
+  margin: 0;
+  line-height: 1.55;
+  text-wrap: pretty;
 }

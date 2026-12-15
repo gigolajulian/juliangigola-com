@@ -24,6 +24,53 @@ const booking: Managed = {
 };
 
 describe("ManageBooking", () => {
+  const mini: Managed = { ...booking, slug: "minis", session: "Valentine's minis", deposit: 150, fee: 10, full: true };
+  const noDepositRules = () => expect(document.body.textContent).not.toMatch(/deposit|48 hours|90%|70%|booking fee/i);
+
+  it("a mini 8 days out: the whole payment back, no booking fee, and the policy line", () => {
+    const { unmount } = render(<ManageBooking booking={{ ...mini, start: inDays(8) }} token="t" open="cancel" />);
+    expect(screen.getByText("It’s 7 days or more before your session, so your $150 payment is refunded to your card.")).toBeTruthy();
+    noDepositRules();
+    unmount();
+    render(<ManageBooking booking={{ ...mini, start: inDays(8) }} token="t" />);
+    expect(
+      screen.getByText(
+        "Refundable up to 7 days before. After that, move your time once or send someone in your place. To send someone in your place, reply to your confirmation email with their name.",
+      ),
+    ).toBeTruthy();
+    noDepositRules();
+  });
+
+  it("a mini 6 days out: nothing back, but one move or someone in its place", () => {
+    const { unmount } = render(<ManageBooking booking={{ ...mini, start: inDays(6) }} token="t" open="cancel" />);
+    expect(
+      screen.getByText(
+        "It’s under 7 days before your session, so the $150 payment is not refunded. You can move your time once instead. To send someone in your place, reply to your confirmation email with their name.",
+      ),
+    ).toBeTruthy();
+    noDepositRules();
+    unmount();
+    render(<ManageBooking booking={{ ...mini, start: inDays(6) }} token="t" open="reschedule" />);
+    expect(screen.getByText("picker")).toBeTruthy();
+    expect(screen.getByText("Your $150 payment moves with it. A mini moves once, so the time you pick stays. It is no longer refundable.")).toBeTruthy();
+    noDepositRules();
+  });
+
+  it("a mini moved once: no second move, from the link or the page", () => {
+    const moved: Managed = { ...mini, start: inDays(6), firstStart: inDays(6), moves: 1 };
+    render(<ManageBooking booking={moved} token="t" open="reschedule" />);
+    expect(screen.queryByText("picker")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reschedule" })).toBeNull();
+    expect(screen.getByText(/This mini session has been moved once, so it can no longer be moved\./)).toBeTruthy();
+    noDepositRules();
+  });
+
+  it("a normal session moved once can still move again", () => {
+    render(<ManageBooking booking={{ ...booking, moves: 1 }} token="t" />);
+    expect(screen.getByRole("button", { name: "Reschedule" })).toBeTruthy();
+    expect(screen.getByText("You can move this booking one more time, until 24 hours before it.")).toBeTruthy();
+  });
+
   it("cancels with the refund spelled out first", async () => {
     const fetch = vi.fn(() =>
       Promise.resolve(new Response(JSON.stringify({ record: { ...booking, cancelled: true }, refunded: true }), { status: 200 })),

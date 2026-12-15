@@ -62,7 +62,9 @@ export function useCoverPreload(
        a cold visit into Cover Art on a phone left the grid empty for good, its photos loaded and never marked. */
     const waits = new WeakSet<HTMLImageElement>();
     const reveal = () => {
-      let n = 0;
+      /* Every rect is read before any cover is marked: marking one (a data attribute) invalidates style, and the next
+         read then forced a layout of the whole page, once per cover (800ms on a phone at 4x on a chip tap). */
+      const up: HTMLElement[] = [];
       for (const f of document.querySelectorAll<HTMLElement>("#p-work :is(.wgrid .wt, .wstrip .sc):not([data-up])")) {
         const im = f.querySelector<HTMLImageElement>("img:not(.bk)");
         if (!im?.complete) {
@@ -77,6 +79,10 @@ export function useCoverPreload(
           (Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / r.height) *
           (Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) / r.width);
         if (first ? !shown : shown < 1 / 3) continue; // fades in once a third of it is on screen
+        up.push(f);
+      }
+      let n = 0;
+      for (const f of up) {
         if (first) f.dataset.up = "0";
         else {
           f.style.setProperty("--up-d", `${Math.min(n++, 5) * 70}ms`);

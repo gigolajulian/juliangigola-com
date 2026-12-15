@@ -6,6 +6,138 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.603
+
+Leads Today Gone quiet (#2284)
+
+## v3.0.602
+
+Booked screen buttons stack at 300 and 320 (#2277)
+
+## v3.0.601
+
+Logo band and footer drift on the compositor (#2270)
+
+## v3.0.600
+
+Waitlist Send test on the Leads desk (#2272)
+
+## v3.0.599
+
+Leads desk UX pass (#2268)
+
+## v3.0.598
+
+The contact form widens on large screens (#2267)
+
+## v3.0.597
+
+Faster Leads peek and haptic (#2264)
+
+## v3.0.596
+
+Home idle loops (#2239), Pages back row in view (#2258)
+
+## v3.0.595
+
+iPad Today notes wrap (#2256)
+
+## v3.0.594
+
+Leads desk UI/UX stack (#2252-#2255) and #2241
+
+## v3.0.593
+
+The Portraits booking photo is now FLEECE 05.
+
+## v3.0.592
+
+Paid bookings check your email when you leave the field, and horizontal photos size to the full width.
+
+## v3.0.591
+
+Final polish: the statement, iPad photo sizes, the flow bar, email checked when you leave the field, the text box focus ring and stepper names.
+
+## v3.0.590
+
+Dependency updates: Next.js 16.5.1, OpenNext 1.21, Radix and Wrangler patches.
+
+## v3.0.589
+
+On phones the statement lights up mid-screen, and photos load at better sizes.
+
+## v3.0.588
+
+Auto reply drafts quote the right session and deposit in Julian's voice, the reply desk keeps notices out, /book no longer jumps while it loads, Next skips moved galleries, and contacts keep edits made mid-sync.
+
+## v3.0.587
+
+SEO cleanup: the rest of the F20 fixes.
+
+## v3.0.586
+
+The Leads desk lists test leads under Put aside.
+
+## v3.0.585
+
+The admin editor opens inside the desk, and desk pages for work are in place behind a flag that stays off.
+
+## v3.0.584
+
+The desk palette finds projects and site pages.
+
+## v3.0.583
+
+The Leads desk shows one owed number and opens a lead from its whole Today row, Write reply opens the AI draft in the Mail composer, the admin editor's phone bar is fixed, and Traffic stops counting /admin and /api visits.
+
+## v3.0.582
+
+On the Leads desk, switching tabs from a pushed page no longer leaves the page below shifted and dim, and the app stays upright on phones.
+
+## v3.0.581
+
+The hero tagline retones as the splash fades it in, with no jump on landing.
+
+## v3.0.580
+
+Inbox drafts a reply to a stranger's first email, the Leads desk gets a Contacts tab, the reply desk sorts Music, Collab and Press, and the hero tagline retones when the wall changes.
+
+## v3.0.579
+
+The waitlist sends the 'A time opened up' email when a time frees up.
+
+## v3.0.578
+
+The mini session card uses the same refund line as checkout.
+
+## v3.0.577
+
+The mini session card shows the refund policy.
+
+## v3.0.576
+
+Mini sessions are refundable up to 7 days before, then allow one move.
+
+## v3.0.575
+
+Portfolio review fixes: keyboard frames, bookable asks, the Motion end ask, strip Back, and faster taps.
+
+## v3.0.574
+
+Booking: Pacific times, Back inside the flow, Pay waits for the card, held times come back when a payment fails, mini session cards, tell me when a date opens, and the step row fits at 300 on later steps.
+
+## v3.0.573
+
+Mini sessions engine (ships with no minis on sale), share images for headshots and graduation, canonical cover art and events, and shorter descriptions.
+
+## v3.0.572
+
+Review copy fixes: headshots length, city titles, the weddings enquiry line, and small accessibility items.
+
+## v3.0.571
+
+Case notes on five projects, new LinkedIn and actor headshot pages, and the waitlist API behind the booking Worker with sending off.
+
 ## v3.0.570
 
 The header stops animating when idle, and the Commissions heading and /book step row fit on 300 px phones.

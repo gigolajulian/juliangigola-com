@@ -93,7 +93,7 @@ export function FlowShell({
                   {/* full prefetch: /book renders on request (it reads ?session=), so the default prefetch carries no page and the step back waited ~1.4s */}
                   <Link href={lead.href} prefetch data-back data-step aria-label={`Step 1, ${lead.name}`}>
                     {/* one space each side of the name: with the name hidden on phones the two collapse into one */}
-                    {pad(1)} <span className="nm">{lead.name}</span> <Icon name="check" />
+                    {pad(1)} <span className="nm" aria-hidden="true">{lead.name}</span> <span className="sr-only">{lead.name}</span> <Icon name="check" />
                   </Link>
                 </li>
               ) : null}
@@ -101,7 +101,9 @@ export function FlowShell({
                 const done = i + 1 !== at && (i + 1 < at || last);
                 return (
                   <li key={n} className={i + 1 === at ? "cur" : done ? "done" : undefined} aria-current={i + 1 === at ? "step" : undefined}>
-                    {pad(i + (lead ? 2 : 1))} <span className="nm">{n}</span>
+                    {pad(i + (lead ? 2 : 1))} {/* a phone hides the names off the current step: the reader keeps them */}
+                    <span className="nm" aria-hidden="true">{n}</span>
+                    <span className="sr-only">{n}</span>
                     {done ? <> <Icon name="check" /></> : null}
                   </li>
                 );
@@ -199,6 +201,7 @@ export function Field({
   ac = "off",
   area,
   req,
+  onBlur,
 }: {
   k: string;
   label: string;
@@ -211,6 +214,7 @@ export function Field({
   area?: boolean;
   /** Required: an asterisk after the label. */
   req?: boolean;
+  onBlur?: () => void;
 }) {
   const id = `f-${k}`;
   return (
@@ -234,6 +238,7 @@ export function Field({
           rows={3}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
           aria-invalid={!!err || undefined}
           aria-describedby={err ? `${id}-err` : undefined}
           aria-required={req || undefined}
@@ -246,6 +251,7 @@ export function Field({
           autoComplete={ac}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
           aria-invalid={!!err || undefined}
           aria-describedby={err ? `${id}-err` : undefined}
           aria-required={req || undefined}
@@ -268,6 +274,14 @@ export const checkYou = (name: string, email: string) => {
   if (!looksLikeEmail(email.trim())) err.email = "That email does not look right";
   return err;
 };
+
+/** The email field on leaving it: a typed address that does not look right says so now, not at Send; a fixed one clears. Empty waits for Send. */
+export const emailBlur = (email: string, setErr: React.Dispatch<React.SetStateAction<Record<string, string>>>) => () =>
+  setErr((e) => {
+    const rest = { ...e };
+    delete rest.email;
+    return email.trim() && !looksLikeEmail(email.trim()) ? { ...rest, email: "That email does not look right" } : rest;
+  });
 
 /* ── the enquiry, shared by the note, the commission stepper and weddings ── */
 const simSent = () => process.env.NODE_ENV !== "production" && new URLSearchParams(location.search).get("sim") === "sent";

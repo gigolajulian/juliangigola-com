@@ -19,6 +19,25 @@ describe("TemplatesDesk", () => {
     expect(call.mock.calls[0][0]).toMatchObject({ path: "/templates", method: "PUT" });
   });
 
+  it("posts the waitlist test to /waitlist-test with no address, and says where it went", async () => {
+    call.mockReset();
+    call.mockResolvedValue({ ok: true });
+    render(<TemplatesDesk templates={[]} saved={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Send test" }));
+    expect(screen.getByText("Sending…")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("Sent to hello@")).toBeTruthy());
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(call.mock.calls[0][0]).toEqual({ path: "/waitlist-test", method: "POST" });
+  });
+
+  it("shows the error when the test mail fails", async () => {
+    call.mockReset();
+    call.mockRejectedValue(new Error("The mail was refused."));
+    render(<TemplatesDesk templates={[]} saved={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Send test" }));
+    await waitFor(() => expect(screen.getByText("The mail was refused.")).toBeTruthy());
+  });
+
   it("shows why the list did not load", () => {
     render(<TemplatesDesk templates={[]} saved={() => {}} error="Templates did not load. Saving now would replace them." />);
     expect(screen.getByText("Templates did not load. Saving now would replace them.")).toBeTruthy();

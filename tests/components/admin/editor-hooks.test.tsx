@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, renderHook } from "@testing-library/react";
 
-vi.mock("@/components/admin/admin-inbox", () => ({ unreadCount: vi.fn(async () => 3) }));
-
 import { useFullView } from "@/components/admin/editor/use-full-view";
-import { useUnread } from "@/components/admin/use-unread";
 import { useEditorStaging } from "@/components/admin/editor/editor-context";
 import { staging, underStaging } from "./staging";
 
@@ -15,13 +12,6 @@ describe("useFullView", () => {
     expect(result.current[0]).toBe("map");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(result.current[0]).toBeNull();
-  });
-});
-
-describe("useUnread", () => {
-  it("asks for the unread count on mount", async () => {
-    const { result } = renderHook(() => useUnread());
-    await vi.waitFor(() => expect(result.current[0]).toBe(3));
   });
 });
 

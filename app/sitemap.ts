@@ -10,7 +10,7 @@ import {
   isDisciplineGallery,
 } from "@/lib/work/work";
 import { DISCIPLINE_TILES } from "@/lib/work/disciplines";
-import { MOVED } from "@/lib/work/project-href";
+import { CANONICAL_TO, MOVED } from "@/lib/work/project-href";
 import type { Frame } from "@/lib/work/work-types";
 import { COVER_RELEASES } from "@/lib/work/cover-art-data";
 import DATES from "@/lib/sitemap-dates.json";
@@ -120,8 +120,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   });
 
   // These galleries redirect to their booking pages (`MOVED`, which next.config.ts redirects), listed below.
-  // Weddings stays up but its canonical is /weddings, listed with them.
-  const redirected = new Set([...Object.keys(MOVED), "weddings"]);
+  // Weddings, cover art and events stay up but canonical to their service pages, listed with them.
+  const redirected = new Set([...Object.keys(MOVED), ...Object.keys(CANONICAL_TO)]);
   const projects = PROJECTS.filter((p) => !redirected.has(p.slug)).map((p) => ({
     url: `${SITE}/portfolio/${p.slug}`,
     ...showing([p.cover, ...p.images]),
@@ -158,7 +158,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   /* Real pages with no photo set of their own to date them by. /book sits
      with the booking pages; the rest with /portfolio. */
-  const plain = ["/about", "/contact", "/book", "/bts"].map((path) => ({
+  const plain = ["/about", "/contact", "/contact/form", "/book", "/bts"].map((path) => ({
     url: `${SITE}${path}`,
     changeFrequency: "monthly" as const,
     priority: path === "/book" ? 0.9 : 0.8,

@@ -17,7 +17,9 @@ class Observer {
 }
 Object.assign(globalThis, { IntersectionObserver: Observer, ResizeObserver: Observer });
 
-if (!window.matchMedia) {
+// jsdom 31.2 ships a real matchMedia (light scheme, fine pointer and hover true, listener methods on the prototype). The suite assumes
+// every query is false and the list is a plain object that tests can spread, so always install the stub.
+{
   window.matchMedia = (query: string) =>
     ({
       matches: false,
