@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.596
+
+Home idle loops (#2239), Pages back row in view (#2258)
+
 ## v3.0.595
 
 iPad Today notes wrap (#2256)
