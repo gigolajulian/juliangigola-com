@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.595
+
+iPad Today notes wrap (#2256)
+
 ## v3.0.594
 
 Leads desk UI/UX stack (#2252-#2255) and #2241
