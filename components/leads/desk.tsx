@@ -27,6 +27,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
+import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { LockedGate } from "@/components/desk/sign-in";
 import { MailDot } from "@/components/leads/mail-state";
 import { LeadDesk, type LeadAsk } from "@/components/leads/lead";
@@ -48,6 +49,8 @@ import { CalendarDesk } from "@/components/leads/calendar";
 import { MoneyDesk } from "@/components/leads/money";
 import { ASIDE, AsideDesk, LicencesDesk } from "@/components/leads/lists";
 import { About, joinParts, Age, Next } from "@/components/leads/row";
+import { iosPhone, LeadRow } from "@/components/leads/lead-row";
+import { LeadSheets, type SheetReq } from "@/components/leads/sheets";
 import { InvoicesDesk } from "@/components/leads/invoices";
 import { ContactsDesk } from "@/components/leads/contacts";
 import type { Contact } from "@/lib/leads/reply/contacts";
@@ -168,6 +171,8 @@ const groupAt =
 
 /** A phone's tab roots, and the pages beside them; anything else on a phone is opened from More and pushes over it. */
 const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "mail", "contacts", "new"];
+/** With lib/flags/leadsios.ts on, Money is a tab of its own, and its Invoices and Licences are its tab row: not pushed over More. */
+const roots = () => (LEADS_IOS ? [...ROOTS, "money", "invoices", "licences"] : ROOTS);
 
 /** `pagesWork`: the Pages and work page, sent by app/admin/leads/page.tsx only with lib/flags/deskpages.ts on. */
 export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWork?: PagesWorkData }) {
@@ -200,6 +205,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const [finding, setFinding] = React.useState(false);
   // What the palette asked the open lead to do (add a task, start an invoice).
   const [ask, setAsk] = React.useState<LeadAsk | null>(null);
+  // The phone's bottom sheets (lib/flags/leadsios.ts): Move stage, Reply, Call, New lead.
+  const [sheet, setSheet] = React.useState<SheetReq>(null);
   const isPhone = useMediaQuery("(max-width: 760px)");
   // Wide from 1180, an iPad on its side: the rail below is what leaves room for the open lead.
   const isMid = useMediaQuery("(max-width: 1179px)");
@@ -207,7 +214,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // desk motion (off with ?swipeback=0): a lead, or a page opened from More on a phone, pushes in over the page below and is a history entry;
   // in the installed app it drags off from the left edge (components/leads/swipe-back.tsx)
   const swipe = swipeBackOn();
-  const sub = isPhone && !ROOTS.includes(screen);
+  const sub = isPhone && !roots().includes(screen);
   const closeLead = React.useCallback(() => setOpen(null), []);
   /** Leaving Pages and work: true when nothing unpublished is there, or when asked and told to go. */
   const leavePages = React.useCallback(() => {
@@ -377,6 +384,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   }, [leads, at, words]);
 
   const show = (v: View) => {
+    // New lead is a sheet over the page you are on, not a page of its own
+    if (v === "new" && iosPhone(size)) return setSheet({ kind: "new" });
     if (screen === "pages" && v !== "pages" && !leavePages()) return;
     setScreen(v);
     setPagesEditing(false);
@@ -529,7 +538,23 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                       <Text type="supporting">{these.length}</Text>
                     </HStack>
                     <List hasDividers>
-                      {these.map((l) => (
+                      {these.map((l) => {
+                        // Julian: swipe on the iPhone. Right: later, a day; left: archive.
+                        const swipeActions = {
+                          leading: [{ id: "later", label: "Tomorrow", variant: "neutral" as const, hasRemoval: true, onActivate: () => tomorrow(l) }],
+                          trailing: [
+                            {
+                              id: "archive",
+                              label: "Archived",
+                              variant: "accent" as const,
+                              hasRemoval: true,
+                              onActivate: () => act(l, { archive: true }),
+                            },
+                          ],
+                        };
+                        return iosPhone(size) ? (
+                          <LeadRow key={l.id} l={l} open={(x) => setOpen(x.id ?? null)} waiting={g === "waiting"} swipeActions={swipeActions} />
+                        ) : (
                         <ListItem
                           key={l.id}
                           align="first-line"
@@ -562,23 +587,10 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                               <Next l={l} waiting={g === "waiting"} />
                             </VStack>
                           }
-                          // Julian: swipe on the iPhone. Right: later, a day; left: archive.
-                          swipeActions={{
-                            leading: [
-                              { id: "later", label: "Tomorrow", variant: "neutral", hasRemoval: true, onActivate: () => tomorrow(l) },
-                            ],
-                            trailing: [
-                              {
-                                id: "archive",
-                                label: "Archived",
-                                variant: "accent",
-                                hasRemoval: true,
-                                onActivate: () => act(l, { archive: true }),
-                              },
-                            ],
-                          }}
+                          swipeActions={swipeActions}
                         />
-                      ))}
+                        );
+                      })}
                     </List>
                   </VStack>
                 );
@@ -801,6 +813,22 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               else if (screen !== "pages" || leavePages()) setOpen(leadIdOf(id));
             }}
           />
+          {iosPhone(size) ? (
+            <LeadSheets
+              req={sheet}
+              close={() => setSheet(null)}
+              leads={live}
+              templates={templates}
+              draftOf={(l) => draftFor(mail, l.email)}
+              openDraft={(id) => {
+                show("mail");
+                setMailPick(id);
+              }}
+              move={(l, stage) => act(l, { stage })}
+              added={added}
+              openLead={openLead}
+            />
+          ) : null}
           {size === "phone" ? (
             phoneShell
           ) : (

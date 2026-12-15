@@ -12,10 +12,11 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
+import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Drawer, DrawerHeader } from "@astryxdesign/core/Drawer";
-import { Layout, LayoutContent, LayoutFooter, HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, LayoutFooter, LayoutHeader, HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
 import { Button } from "@astryxdesign/core/Button";
-import { Text } from "@astryxdesign/core/Text";
+import { Heading, Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -54,6 +55,7 @@ export function ComposeSheet({
   start,
   replyTo,
   onSent,
+  sheet,
 }: {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
@@ -64,6 +66,8 @@ export function ComposeSheet({
   /** Their last Gmail message, so the reply lands in its thread. */
   replyTo?: string;
   onSent: (say: string) => void;
+  /** On an iPhone (lib/flags/leadsios.ts): a bottom sheet you pull down to close, in place of the drawer. */
+  sheet?: boolean;
 }) {
   const first = lead.name?.split(" ")[0] || "there";
   const [mail, setMail] = React.useState<Mail>({ to: lead.email, ...start });
@@ -170,10 +174,18 @@ export function ComposeSheet({
     [mail.text],
   );
 
-  return (
-    <Drawer isOpen={isOpen} onOpenChange={close} label={`Reply to ${first}`} width={560} purpose="form" experimental={{ isFullWidthOnMobile: true }}>
+  const form = (
       <Layout
-        header={<DrawerHeader title={`Reply to ${first}`} onOpenChange={close} />}
+        height={sheet ? "fill" : undefined}
+        header={
+          sheet ? (
+            <LayoutHeader>
+              <Heading level={2}>{`Reply to ${first}`}</Heading>
+            </LayoutHeader>
+          ) : (
+            <DrawerHeader title={`Reply to ${first}`} onOpenChange={close} />
+          )
+        }
         content={
           <LayoutContent>
             <VStack gap={3}>
@@ -249,6 +261,14 @@ export function ComposeSheet({
           </LayoutFooter>
         }
       />
+  );
+  return sheet ? (
+    <BottomSheet isOpen={isOpen} onOpenChange={close} label={`Reply to ${first}`} purpose="form" height="tall">
+      {form}
+    </BottomSheet>
+  ) : (
+    <Drawer isOpen={isOpen} onOpenChange={close} label={`Reply to ${first}`} width={560} purpose="form" experimental={{ isFullWidthOnMobile: true }}>
+      {form}
     </Drawer>
   );
 }

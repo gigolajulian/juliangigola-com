@@ -3,6 +3,14 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TodayDesk } from "@/components/leads/today";
 import { lead } from "./leads-fixtures";
 
+/* lib/flags/leadsios.ts, flipped per test: these tests are the earlier phone layout, so it starts off. */
+const ios = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/flags/leadsios", () => ({
+  get LEADS_IOS() {
+    return ios.on;
+  },
+}));
+
 afterEach(() => vi.unstubAllGlobals());
 
 /* Today's rows and money tile (`components/leads/today.tsx`): the whole row opens the lead, its button is the quick action,
