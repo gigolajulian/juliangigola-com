@@ -361,7 +361,7 @@ export const heroDrivers: Driver[] = [
          starts on the settled wall. A tap or key hurries the splash and the wall still moves as the tagline fades in: then it is followed
          frame by frame until it lands. */
       const settle = () => {
-        const as = st.wall?.getAnimations({ subtree: true }) ?? [];
+        const as = st.wall?.getAnimations?.({ subtree: true }) ?? [];
         as.forEach((a) => a.finished.then(() => ac.signal.aborted || retone(), () => {}));
         const follow = () => {
           if (ac.signal.aborted || !as.some((a) => a.playState === "running")) return;
