@@ -248,3 +248,27 @@ describe("cleanPatch", () => {
     expect(cleanPatch({ stage: "Quoted", contract: "Sent", snoozeUntil: "" })).toEqual({ stage: "Quoted", contract: "Sent" });
   });
 });
+
+describe("patchLead: Done and its Undo (the phone's swipe)", () => {
+  const DONE = () => ({ snoozeUntil: new Date(Date.parse("2026-12-02T10:00:00Z") + 30 * 86_400_000).toISOString() });
+  const state = (l: Lead) => ({ unread: l.unread, snoozeUntil: l.snoozeUntil, lastAt: l.lastAt, stage: l.stage, stageAt: l.stageAt });
+
+  it.each([true, false])("Undo restores the lead exactly, read or unread (was unread: %s)", async (wasUnread) => {
+    await patch({ seen: !wasUnread });
+    const before = state(await stored());
+    expect(before.unread).toBe(wasUnread);
+    await patch(DONE());
+    expect((await stored()).snoozeUntil).toBeTruthy();
+    // what the Undo button sends: clear the snooze, then put the read state back
+    await patch({ snoozeUntil: "", seen: !wasUnread });
+    expect(state(await stored())).toEqual(before);
+  });
+
+  it("clearing a snooze alone still flags the lead unread (the lead page's Unsnooze)", async () => {
+    await patch({ seen: true });
+    await patch(DONE());
+    await patch({ snoozeUntil: "" });
+    expect((await stored()).unread).toBe(true);
+  });
+});
+

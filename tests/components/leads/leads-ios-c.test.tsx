@@ -32,17 +32,19 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
 };
 
 const DAY = 86_400_000;
-let patches: { snoozeUntil?: string; rev?: number }[] = [];
+let patches: { snoozeUntil?: string; seen?: boolean; rev?: number }[] = [];
+let unread = true;
 let mm: typeof window.matchMedia;
 
 beforeEach(() => {
   patches = [];
+  unread = true;
   mm = window.matchMedia;
   window.matchMedia = ((q: string) => ({ ...mm(q), matches: q.includes("max-width: 760px") })) as typeof window.matchMedia;
-  const ana = lead("a", { name: "Ana Ruiz", unread: true, stage: "Quoted" });
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init?: RequestInit) => {
+      const ana = lead("a", { name: "Ana Ruiz", unread, stage: "Quoted" });
       if (init?.method === "PATCH") {
         const b = JSON.parse(String(init.body));
         patches.push(b);
@@ -89,8 +91,21 @@ describe("swipes on a phone row", () => {
     expect(screen.getByText("Ana Ruiz is done")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(patches).toHaveLength(2));
-    expect(patches[1].snoozeUntil).toBe("");
+    // it was unread, so it stays unread
+    expect(patches[1]).toMatchObject({ snoozeUntil: "", seen: false });
     expect(screen.queryByText(/is done/)).toBeNull();
+  });
+
+  it("Undo puts a lead that was read back as read", async () => {
+    unread = false;
+    render(<LeadsDesk />);
+    fireEvent.click(await screen.findByRole("button", { name: "Leads" }));
+    await screen.findByText("Ana Ruiz");
+    await fire(last().trailing!.at(-1)!);
+    await waitFor(() => expect(patches).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(patches).toHaveLength(2));
+    expect(patches[1]).toMatchObject({ snoozeUntil: "", seen: true });
   });
 
   it("Snooze is the existing day, with no Done toast", async () => {

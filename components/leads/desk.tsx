@@ -211,7 +211,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const [ask, setAsk] = React.useState<LeadAsk | null>(null);
   // The phone's bottom sheets (lib/flags/leadsios.ts): Move stage, Reply, Call, New lead.
   const [sheet, setSheet] = React.useState<SheetReq>(null);
-  const [undo, setUndo] = React.useState<{ id: string; name: string; prev: string } | null>(null);
+  const [undo, setUndo] = React.useState<{ id: string; name: string; prev: string; unread: boolean } | null>(null);
   React.useEffect(() => {
     if (!undo) return;
     const t = setTimeout(() => setUndo(null), 6000);
@@ -422,7 +422,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // Done is my move done: snooze for 30 days, and a new message from them wakes it (applyLeadEvent clears snoozeUntil).
   const done = (l: LeadSummary) => {
     act(l, { snoozeUntil: new Date(Date.now() + DONE_DAYS * DAY_MS).toISOString() });
-    setUndo({ id: l.id!, name: l.name || l.email, prev: l.snoozeUntil ?? "" });
+    setUndo({ id: l.id!, name: l.name || l.email, prev: l.snoozeUntil ?? "", unread: !!l.unread });
   };
   const rowSwipe = (l: LeadSummary) =>
     createSwipe({
@@ -881,7 +881,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                 variant="primary"
                 onClick={() => {
                   const now = leads?.find((r) => r.id === undo.id);
-                  if (now) act(now, { snoozeUntil: undo.prev });
+                  // Clearing a snooze flags the lead unread; `seen` after it puts the read state back as it was.
+                  if (now) act(now, { snoozeUntil: undo.prev, seen: !undo.unread });
                   setUndo(null);
                 }}
               />
