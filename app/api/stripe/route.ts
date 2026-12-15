@@ -7,6 +7,8 @@ import { recordLead } from "@/lib/leads/lead-store";
 import { logPayment } from "@/lib/leads/sync/stripe-payment";
 import { NO_STORE } from "@/lib/http";
 import { lockOp } from "@/lib/lock/client";
+import { alertAndLog } from "@/lib/leads/hello-log";
+import { logged } from "@/lib/utils";
 
 /* ── Stripe's webhook ──────────────────────────────────────────────
  * The source of truth for a deposit: the card saying it paid proves
@@ -109,6 +111,30 @@ type Charge = {
  * The amount is this refund alone: the new refunded total less the one before it (`previous_attributes`), so a second
  * refund on one charge is never logged at the running total (audit 8853ae1, should-fix 7). */
 async function refunded(env: CloudflareEnv, c: Charge | undefined, prev?: { amount_refunded?: number }) {
+  // A gift whose whole purchase went back (a refund here or by hand in the dashboard) no longer has a working code.
+  // Only a full refund: a part one leaves the gift as bought. Disputes are not handled by this route, so a chargeback
+  // arrives as the refund Stripe sends when it is lost, if at all.
+  if (c?.payment_intent && c.amount_refunded && c.amount_refunded >= (c.amount ?? Infinity) && env.BOOKING_LOCK) {
+    const v = await lockOp(env, "giftVoid", { intent: c.payment_intent }).catch((e: unknown) => {
+      console.error("gift void", String(e));
+      return null;
+    });
+    // A 500 makes Stripe deliver the refund again.
+    if (!v) return text("Not voided.", 500);
+    if (v.gift && v.fresh)
+      await alertAndLog(
+        env,
+        `Gift refunded: ${v.gift.code}`,
+        [
+          `${v.gift.buyer.name} <${v.gift.buyer.email}>`,
+          `The gift purchase (${c.payment_intent}) was refunded, so code ${v.gift.code} is void.`,
+          v.gift.redeemed
+            ? `It was already spent on booking ${v.gift.redeemed.booking}. That booking stands: cancel it by hand if it should not.`
+            : "It had not been spent.",
+        ],
+        { who: v.gift.buyer.email ? v.gift.buyer : undefined, log: { kind: "gift-refunded", booking: c.payment_intent } },
+      ).catch(logged("gift refunded alert", c.payment_intent));
+  }
   const email = c?.receipt_email || c?.billing_details?.email;
   if (!c?.payment_intent || !email || !c.amount_refunded) return text("ok", 200);
   const full = c.amount_refunded >= (c.amount ?? Infinity);

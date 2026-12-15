@@ -2,7 +2,7 @@ import { afterBooked } from "@/lib/booking/confirm";
 import { amountOf, dashboardLink, SESSION } from "@/lib/booking/deposit";
 import { lockOp } from "@/lib/lock/client";
 import { manageLinks } from "@/lib/booking/manage-link";
-import { GIFT_KIND, GIFT_MAIL_ON, giftSplit, giftWhat, isLiveKey, type Gift, type GiftKind, type GiftMail } from "@/lib/booking/gift";
+import { GIFT_KIND, GIFT_MAIL_ON, giftWhat, isLiveKey, type Gift, type GiftKind, type GiftMail } from "@/lib/booking/gift";
 import { priceOfEvent } from "@/lib/booking/catalog";
 import { CURRENCY, DEPOSIT_SESSIONS, depositFor } from "@/lib/leads/deposit-terms";
 import { alertAndLog } from "@/lib/leads/hello-log";
@@ -165,8 +165,8 @@ export async function redeemGift(
   hold: string | undefined,
   wait?: (p: Promise<unknown>) => void,
 ): Promise<Redeemed> {
-  // A full gift pays the whole session, so its record carries the gift's value; a deposit gift, the deposit.
-  const usd = g.kind === "full" ? g.cents / 100 : giftSplit(amountOf(b.slug), g.cents).covered / 100;
+  // A full gift pays the whole session, so its record carries the gift's value; a deposit gift, the deposit as it is now.
+  const usd = g.kind === "full" ? g.cents / 100 : amountOf(b.slug) / 100;
   const r = await lockOp(env, "giftBook", { code: g.code, live: isLiveKey(key), booking: { ...b, deposit: usd, ...(hold ? { hold } : {}) } });
   if (!r.ok) return r;
   // The same request again: its booking was made, mailed and filed the first time.

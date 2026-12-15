@@ -65,6 +65,8 @@ export type LockOps = {
   giftBook: [GiftBook, GiftBookResult];
   /** A gift-paid booking was cancelled: its code comes back (`restoreGift`), once. */
   giftRestore: [GiftRestore, GiftRestored];
+  /** A gift's purchase was refunded: its code is void (`voidGift`), once. */
+  giftVoid: [{ intent: string }, { gift: Gift | null; fresh: boolean }];
 };
 
 /** The longest a lock call may take: a booking inserts a Calendar event inside it. */

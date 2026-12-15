@@ -6,7 +6,8 @@ import { giftSplit, isLiveKey, newCode, normCode, restoredCents, spentWhy } from
 import { lockOp } from "@/lib/lock/client";
 import { cancelBooking } from "@/lib/booking/deposit";
 import { deskAction } from "@/lib/booking/changes";
-import type { BookingRecord } from "@/lib/booking/engine";
+import { recordBooking, type BookingRecord } from "@/lib/booking/engine";
+import { applyLeadEvent } from "@/lib/leads/leads";
 
 // Pinned clock, as in api-deposit.test.ts.
 vi.useFakeTimers({ toFake: ["Date"] });
@@ -445,9 +446,9 @@ describe("POST /api/deposit with a gift code", () => {
     expect(calls.some((c) => c.url.endsWith("/payment_intents"))).toBe(true);
   });
 
-  it("refuses a code that does not cover the whole deposit (a part payment is not built)", async () => {
+  it("refuses a full gift that does not even reach the deposit (a part payment is not built)", async () => {
     const small = (
-      await lockOp(lock(), "giftMint", { intent: "pi_SMALL12345678", sessionType: "portraits", kind: "deposit", cents: 5000, buyer: { name: "S", email: "s@example.com" } })
+      await lockOp(lock(), "giftMint", { intent: "pi_SMALL12345678", sessionType: "portraits", kind: "full", cents: 5000, buyer: { name: "S", email: "s@example.com" } })
     ).gift;
     const res = await redeem(small.code);
     expect(res.status).toBe(409);
@@ -477,6 +478,17 @@ const book = async (code: string, body: object = BODY) => {
   const out = await (await redeem(code, body)).json();
   return (await lockOp(lock(), "get", out.booking.uid)).record!;
 };
+const refund = async (pi = GIFT_PI, over: object = {}) => {
+  const body = JSON.stringify({
+    type: "charge.refunded",
+    data: {
+      object: { id: "ch_1", payment_intent: pi, amount: 25000, amount_refunded: 25000, receipt_email: ASK.buyerEmail, ...over },
+      previous_attributes: { amount_refunded: 0 },
+    },
+  });
+  return hook(new Request("https://juliangigola.com/api/stripe", { method: "POST", body, headers: { "stripe-signature": await signed(body) } }));
+};
+const refundNotes = () => mails.filter((m) => m.subject.startsWith("Gift refunded"));
 const readCode = async (code: string) => (await lockOp(lock(), "giftRead", code)).gift!;
 const PINNED = "2026-11-11T20:00:00Z";
 const BAD = /\u2014|!|back to your card/;
@@ -685,5 +697,118 @@ describe("the buyer's copy and the test flag", () => {
     const g = await readCode(code);
     expect(g.test).toBeUndefined();
     expect(spentWhy(g, Date.now(), true)).toBeNull();
+  });
+});
+
+describe("a refunded gift purchase voids its code", () => {
+  it("makes an unspent code unusable, says so once, and ignores a repeat", async () => {
+    const code = await mint();
+    expect((await refund()).status).toBe(200);
+    expect((await readCode(code)).void).toBeDefined();
+    expect(spentWhy(await readCode(code))).toBe("used");
+    expect(await (await ask(code)).json()).toEqual({ valid: false, reason: "used" });
+    const res = await redeem(code);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe("That gift has already been used.");
+    expect(insertedEvents()).toBe(0);
+    expect(refundNotes()).toHaveLength(1);
+    expect(refundNotes()[0].text).toContain("It had not been spent.");
+    expect(refundNotes()[0].text).toContain(code);
+    // Stripe says it again: still void, no second note.
+    const at = (await readCode(code)).void;
+    expect((await refund()).status).toBe(200);
+    expect((await readCode(code)).void).toBe(at);
+    expect(refundNotes()).toHaveLength(1);
+  });
+
+  it("leaves a booking the code already made, and tells hello@ it was refunded after it was spent", async () => {
+    const code = await mint();
+    const one = await book(code);
+    expect((await refund()).status).toBe(200);
+    expect((await lockOp(lock(), "get", one.id)).record!.cancelled).toBeUndefined();
+    expect(refundNotes()[0].text).toContain(`It was already spent on booking ${one.id}. That booking stands`);
+    // Cancelling it later restores nothing: the code is void.
+    await lockOp(lock(), "cancel", one.id);
+    const out = await cancelBooking(ctx.env as never, one, one, "client");
+    expect(out.restored).toBeNull();
+    expect((await readCode(code)).redeemed).toMatchObject({ booking: one.id });
+    expect((clientMails.at(-1) as { text: string }).text).toContain(`Your gift code ${code} cannot be restored, because the gift was refunded.`);
+    expect(mails.at(-1)!.text).toContain("The gift purchase was refunded, so the code is void and was not restored.");
+  });
+
+  it("voids only on a full refund, and only a gift", async () => {
+    const code = await mint();
+    expect((await refund(GIFT_PI, { amount_refunded: 5000 })).status).toBe(200);
+    expect((await readCode(code)).void).toBeUndefined();
+    // A refund of some other payment finds no gift.
+    expect((await refund("pi_NOTAGIFT123456")).status).toBe(200);
+    expect(refundNotes()).toEqual([]);
+    expect((await redeem(code)).status).toBe(200);
+  });
+});
+
+describe("the lock, and what a gift covers at spend time", () => {
+  it("lets one of two racing tries book a code, and answers the other as used", async () => {
+    const code = await mint();
+    const go = (email: string) => lockOp(lock(), "giftBook", { code, live: false, booking: { ...BODY, email, deposit: 250 } });
+    const [a, b] = await Promise.all([go("a@example.com"), go("b@example.com")]);
+    expect([a.ok, b.ok].sort()).toEqual([false, true]);
+    expect([a, b].find((r) => !r.ok)).toEqual({ ok: false, reason: "used" });
+    expect(insertedEvents()).toBe(1);
+  });
+
+  it("covers a deposit gift's session deposit whatever the deposit is now", async () => {
+    // Bought when the portraits deposit was $200; it is $250 now.
+    const code = await mint("pi_OLDDEP1234567", { cents: 20000 });
+    const res = await redeem(code);
+    expect(res.status).toBe(200);
+    const out = await res.json();
+    expect((await lockOp(lock(), "get", out.booking.uid)).record).toMatchObject({ deposit: 250 });
+    expect(await (await ask(code)).json()).toMatchObject({ valid: false, reason: "used" });
+  });
+
+  it("still holds a full gift to its own value", async () => {
+    const code = await mint("pi_FULL5000123456", { giftKind: "full", cents: 5000 });
+    expect(((await (await redeem(code)).json()) as { code: string }).code).toBe("gift_short");
+  });
+});
+
+describe("a booking's paid-in-full mark follows that booking", () => {
+  const rec = (o: Partial<BookingRecord>): BookingRecord => ({
+    id: "rec1",
+    eventId: "e",
+    slug: "portraits",
+    session: "Portraits",
+    start: START,
+    end: START,
+    timeZone: "America/Los_Angeles",
+    name: "QA Test",
+    email: BODY.email,
+    at: new Date().toISOString(),
+    ...o,
+  });
+
+  it("is dropped by a cancel and by the next booking, so a card booking never reads paid by gift", async () => {
+    const full = await mint("pi_FULLC12345678", { giftKind: "full", cents: 65000 });
+    const one = await book(full);
+    const inbox = ctx.env.INBOX as FakeKV;
+    expect((await leadOf(inbox, BODY.email))?.paidInFull).toBe("gift");
+    await lockOp(lock(), "cancel", one.id);
+    await cancelBooking(ctx.env as never, one, soon(one, 36), "client");
+    expect((await leadOf(inbox, BODY.email))?.paidInFull).toBeUndefined();
+    // Then a card-deposit booking.
+    await recordBooking(ctx.env as never, rec({ id: "card1", intent: "pi_CARD12345678", deposit: 250 }), "https://dashboard.stripe.com/test/payments/pi_CARD12345678");
+    expect((await leadOf(inbox, BODY.email))?.paidInFull).toBeUndefined();
+  });
+
+  it("is replaced by the next booking even with no cancel between", () => {
+    const at = new Date().toISOString();
+    const a = applyLeadEvent(null, "x@example.com", { event: { at, kind: "booking", ref: "1" }, paidInFull: "gift" });
+    expect(a.paidInFull).toBe("gift");
+    const b = applyLeadEvent(a, "x@example.com", { event: { at, kind: "booking", ref: "2" } });
+    expect(b.paidInFull).toBeUndefined();
+    // Other events leave it alone; a cancel clears it.
+    expect(applyLeadEvent(a, "x@example.com", { event: { at, kind: "mail", ref: "m" } }).paidInFull).toBe("gift");
+    expect(applyLeadEvent(a, "x@example.com", { event: { at, kind: "cancel", ref: "c" } }).paidInFull).toBeUndefined();
   });
 });

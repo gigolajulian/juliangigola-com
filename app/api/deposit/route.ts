@@ -56,7 +56,8 @@ export async function POST(request: Request) {
     if (!read.gift || why === "none" || why === "expired") return json({ error: GIFT_SAYS[why ?? "none"], code: "gift" }, 409);
     // A code books only the session it was bought for.
     if (read.gift.sessionType !== b.slug) return json({ error: giftSessionSays(read.gift), code: "gift_session" }, 409);
-    if (giftSplit(amountOf(b.slug), read.gift.cents).card > 0) return json({ error: GIFT_SAYS.short, code: "gift_short" }, 409);
+    // A deposit gift is for "the deposit", whatever it is now; a full one must still reach it.
+    if (read.gift.kind === "full" && giftSplit(amountOf(b.slug), read.gift.cents).card > 0) return json({ error: GIFT_SAYS.short, code: "gift_short" }, 409);
     gift = read.gift;
   }
 

@@ -433,7 +433,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
       next.invoices = next.invoices.map((v) => (v === hit ? { ...v, payments: [...(v.payments ?? []), row], unpaid: undefined } : v));
   }
   // A cancelled session is no longer booked.
-  if (event.kind === "cancel") next.when = undefined;
+  if (event.kind === "cancel") Object.assign(next, { when: undefined, paidInFull: undefined });
   if (event.kind === "archive") {
     next.archivedAt = c.on ? event.at : undefined;
     return tidy(next);
@@ -450,7 +450,8 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   if (c.kind) next.kind = c.kind;
   if (c.when) next.when = c.when;
   if (c.deposit) next.deposit = c.deposit;
-  if (c.paidInFull) next.paidInFull = c.paidInFull;
+  // Each booking says whether a gift paid for it whole, so an earlier gift booking never labels a later card one.
+  if (event.kind === "booking") next.paidInFull = c.paidInFull;
   if (c.quote !== undefined && next.quote === undefined) next.quote = c.quote;
   if (c.flag && !next.flags?.includes(c.flag)) next.flags = [...(next.flags ?? []), c.flag];
   if (c.snippet !== undefined) Object.assign(next, { snippet: c.snippet.replace(/\s+/g, " ").trim().slice(0, 140), refs: c.refs });

@@ -448,22 +448,21 @@ async function cancelGiftBooking(env: BookingEnv, r: BookingRecord, was: Booking
   const code = giftCodeOf(r.intent) ?? "";
   // The share a card booking made now would get: a gift booking carries the same `fee` stamp (`bookOwn`).
   const share = by === "julian" ? 1 : refundShare(was);
-  const got = share
-    ? await lockOp(env, "giftRestore", { code, booking: r.id, share }).then(
-        (x) => x.restored,
-        (e: unknown) => {
-          console.error("gift restore", String(e));
-          return null;
-        },
-      )
+  const out = share
+    ? await lockOp(env, "giftRestore", { code, booking: r.id, share }).catch((e: unknown) => {
+        console.error("gift restore", String(e));
+        return null;
+      })
     : null;
-  const state = !share ? "kept" : !got ? "late" : got.expired ? "expired" : "restored";
+  const got = out?.restored ?? null;
+  const state = !share ? "kept" : out?.voided ? "void" : !got ? "late" : got.expired ? "expired" : "restored";
   const usd = (got?.cents ?? 0) / 100;
   const until = got ? giftDate(got.expires) : "";
   const said = {
     restored: `Gift code restored ($${usd})`,
     expired: `Gift code restored, expired on ${until}`,
     kept: "Gift code kept (under 24 hours)",
+    void: "Gift code void (its purchase was refunded)",
     late: "Gift code NOT restored",
   }[state];
   const note = [r.session, whenPT(was.start), ...(by === "julian" ? ["by Julian"] : [])].join(", ");
@@ -473,6 +472,7 @@ async function cancelGiftBooking(env: BookingEnv, r: BookingRecord, was: Booking
     restored: `The code is restored in full ($${usd}) and works again.`,
     expired: `The code is restored, but it expired on ${until}.`,
     kept: "Under 24 hours: the code stays used.",
+    void: "The gift purchase was refunded, so the code is void and was not restored.",
     late: `Restoring it FAILED: restore ${code} by hand.`,
   }[state];
   await alertAndLog(

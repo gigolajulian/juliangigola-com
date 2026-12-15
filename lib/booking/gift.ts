@@ -103,6 +103,8 @@ export type Gift = {
   test?: true;
   /** How many times the code has been spent (restored ones too): the next spend's intent number is one more. */
   uses?: number;
+  /** When the purchase was refunded or disputed: the code is void (`voidGift`) and reads as used. */
+  void?: string;
   redeemed?: { intent: string; booking: string; at: string };
 };
 
@@ -221,7 +223,7 @@ export const readGift = (store: Store, code: string) => store.get<Gift>(giftKey(
 export const spentWhy = (g: Gift | null, now = Date.now(), live = false) =>
   !g || (g.test && live)
     ? ("none" as const)
-    : g.redeemed
+    : g.redeemed || g.void
       ? ("used" as const)
       : Date.parse(g.expires) <= now
         ? ("expired" as const)
@@ -279,6 +281,8 @@ export const restoredCents = (giftCents: number, share: number) => (share > 0 ? 
 
 export type GiftRestore = { code: string; booking: string; share: number };
 export type GiftRestored = {
+  /** The gift's purchase was refunded: it is not restored. */
+  voided?: true;
   restored: { cents: number; expires: string; expired: boolean; sessionType?: string; kind?: GiftKind } | null;
 };
 
@@ -288,10 +292,24 @@ export type GiftRestored = {
 export async function restoreGift(store: Store, { code, booking, share }: GiftRestore, now = Date.now()): Promise<GiftRestored> {
   const g = await readGift(store, code);
   if (!g?.redeemed || g.redeemed.booking !== booking) return { restored: null };
+  if (g.void) return { restored: null, voided: true };
   const cents = restoredCents(g.cents, share);
   if (cents <= 0) return { restored: null };
   const next: Gift = { ...g, cents };
   delete next.redeemed;
   await store.put(giftKey(code), next);
   return { restored: { cents, expires: g.expires, expired: Date.parse(g.expires) <= now, sessionType: g.sessionType, kind: g.kind } };
+}
+
+/** Voids the gift bought with `intent` (its purchase was refunded or disputed): once, however often Stripe says so. `fresh`:
+    voided by this call. A code already spent keeps its booking; only a restore is refused after this. None for an intent that
+    is no gift. Call it only through the lock. */
+export async function voidGift(store: Store, intent: string, now = Date.now()): Promise<{ gift: Gift | null; fresh: boolean }> {
+  const code = await store.get<string>(byIntentKey(intent));
+  const g = code ? await readGift(store, code) : null;
+  if (!g) return { gift: null, fresh: false };
+  if (g.void) return { gift: g, fresh: false };
+  const next: Gift = { ...g, void: new Date(now).toISOString() };
+  await store.put(giftKey(g.code), next);
+  return { gift: next, fresh: true };
 }

@@ -305,7 +305,7 @@ export type CancelMoney = {
   usd: number;
   back: number;
   /** A booking paid by a gift code: what became of the code (no card, nothing refunded). */
-  gift?: { code: string; state: "restored" | "expired" | "kept" | "late"; cents: number; expires: string; mine: boolean; sessionType?: string };
+  gift?: { code: string; state: "restored" | "expired" | "kept" | "late" | "void"; cents: number; expires: string; mine: boolean; sessionType?: string };
 };
 
 /** What the cancel note says about a gift code. The client's cancel and the desk's differ only in the opening apology. */
@@ -316,6 +316,7 @@ function giftCancelText(g: NonNullable<CancelMoney["gift"]>) {
     restored: `${sorry}Your gift code was restored, not refunded to a card. Code: ${g.code}, worth $${g.cents / 100}, good until ${until}. It works for ${giftWhat(g.sessionType)} at juliangigola.com/book.`,
     expired: `${sorry}I restored your gift code ${g.code}, but it expired on ${until}, so it can no longer be used.`,
     kept: `It was under 24 hours before the session as first booked, so your gift code ${g.code} was used and is not restored.`,
+    void: `${sorry}Your gift code ${g.code} cannot be restored, because the gift was refunded.`,
     late: `${sorry}Your gift code did not restore on its own. I’ll restore it by hand and email you.`,
   }[g.state];
 }
