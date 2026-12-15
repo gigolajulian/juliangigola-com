@@ -320,6 +320,19 @@ describe("ledger", () => {
     expect(l.outstanding).toBe(400);
   });
 
+  it("names a payment by its lead today, falls back to the email, and never shows a Stripe id (Money tab, 2026-12-14)", () => {
+    const leads = [lead("ana", { name: "Ana Ruiz", quote: 500 }), lead("bo", { name: "pi_3UVLFn2Bylws4J9O13zRBKgb", quote: 500 })];
+    const at = "2026-12-01T12:00:00.000Z";
+    const master = [
+      // the log kept the email the lead had then
+      { lead: "ana", email: "ana@example.com", name: "ana@example.com", event: { at, kind: "payment", amount: 100 } },
+      { lead: "bo", email: "bo@example.com", name: "pi_3UVLFn2Bylws4J9O13zRBKgb", event: { at, kind: "payment", amount: 50 } },
+      { lead: "gone-id", email: "cy@example.com", name: "", event: { at, kind: "payment", amount: 5 } },
+    ] as never;
+    // "gone-id" is not a live lead, so its payment is left out; the other two are named.
+    expect(ledger(leads, NOW, master).rows.map((r) => r.name)).toEqual(["Ana Ruiz", "bo@example.com"]);
+  });
+
   it("splits what is owed per lead with its state, and sums by month and by session type (Money tab, 2026-12-06)", () => {
     const leads = [
       lead("ana", { quote: 1700, kind: "studio-digitals", when: "2026-12-12T18:00:00Z" }),

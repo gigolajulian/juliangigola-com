@@ -10,6 +10,7 @@
 
 import { stripe } from "@/lib/stripe";
 import { isDeposit } from "@/lib/leads/deposit-terms";
+import { howPaid } from "@/lib/leads/money";
 import { readLead, recordLead, type LeadStore } from "../lead-store";
 import { readLog } from "../activity-log";
 import { sealerFor } from "@/lib/seal";
@@ -76,7 +77,7 @@ export async function importStripe(env: LeadStore, key: string, dry: boolean): P
           at: iso(pi.created),
           kind: "payment",
           ref: pi.id,
-          note: deposit ? "Deposit" : pi.description || "Stripe",
+          note: deposit ? "Deposit" : howPaid(pi.description || "Stripe"),
           amount: (pi.amount_received ?? pi.amount ?? 0) / 100,
         },
         name: pi.metadata?.name || charge(pi)?.name || undefined,
