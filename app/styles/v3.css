@@ -478,6 +478,8 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .rail li.cur+li .nm{display:inline}
 .v3 .f-bar{position:sticky;bottom:0;margin:auto calc(-1 * var(--gr)) 0 calc(-1 * var(--g));padding:12px var(--gr) 16px var(--g);background:var(--bg);border-top:1px solid var(--line)}
 .v3 .f-bar .btn.fill{flex:1;justify-content:center}
+/* the booked bar: a button too narrow for its label takes its own row, both full width, never a 3-line label (320, Mac walk 12-15) */
+.v3 .f-bar:has(a[download]) .btn{flex:1 0 auto;justify-content:center;white-space:nowrap}
 .v3 .days b{font-size:1.5rem}
 .v3 .days button{padding:12px 0 10px}
 .v3 .kinds{grid-template-columns:repeat(2,minmax(0,1fr))}
