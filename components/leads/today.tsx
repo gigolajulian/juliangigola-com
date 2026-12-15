@@ -412,10 +412,13 @@ export function TodayDesk({
   );
 
   // Waiting on them: the Leads list's own "waiting" group, newest first.
-  const waiting = leads.filter((l) => !l.trashedAt && groupAt(now())(l) === "waiting").sort((a, b) => b.lastAt.localeCompare(a.lastAt));
-  // Gone quiet: his mail was the last word three days or more ago. Same row as Waiting on them, the days of silence at its end.
-  // A lead already in Your move (its hit-them-up step, say) is not shown twice.
+  // Gone quiet: his mail was the last word three days or more ago, longest first. Same row as Waiting on them, the days of silence at its end.
+  // A lead already in Your move (its hit-them-up step, say) is not shown twice, and Waiting on them leaves out what is here.
   const quiet = goneQuiet(leads, now()).filter((l) => !needsMe(l));
+  const quietIds = new Set(quiet.map((l) => l.id));
+  const waiting = leads
+    .filter((l) => !l.trashedAt && groupAt(now())(l) === "waiting" && !quietIds.has(l.id))
+    .sort((a, b) => b.lastAt.localeCompare(a.lastAt));
   const side = (
     <VStack gap={6}>
       {rail}

@@ -51,10 +51,10 @@ it("brings back a lead whose snooze has run out", () => {
   expect(ids([lead("woke", { snoozeUntil: ago(DAY_MS) })])).toEqual(["woke"]);
 });
 
-it("lists the newest silence first", () => {
+it("lists the longest silence first", () => {
   expect(ids([lead("old", { out: 9 * DAY_MS }), lead("new", { out: 3 * DAY_MS }), lead("mid", { out: 5 * DAY_MS })])).toEqual([
-    "new",
-    "mid",
     "old",
+    "mid",
+    "new",
   ]);
 });

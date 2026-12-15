@@ -86,7 +86,7 @@ export function needsMe(l: LeadSummary) {
 /** Days of silence after his last mail before a lead counts as gone quiet. */
 export const QUIET_DAYS = 3;
 /**
- * Open leads where his mail was the last word, three days or more ago: newest silence first. Still open means not a
+ * Open leads where his mail was the last word, three days or more ago: longest silence first. Still open means not a
  * test, archived or trashed, lost, booked (Confirmed and after), snoozed past `at`, or holding a date still to come.
  * Their mail after his lands in `mail.in`, which ends the silence.
  */
@@ -105,7 +105,7 @@ export function goneQuiet(leads: LeadSummary[], at: number): LeadSummary[] {
         !(l.snoozeUntil && Date.parse(l.snoozeUntil) > at) &&
         !(l.when && Date.parse(l.when) > at),
     )
-    .sort((a, b) => since(b) - since(a));
+    .sort((a, b) => since(a) - since(b));
 }
 
 /** What to do next, in a word or two, and whether it is late. */
