@@ -33,7 +33,7 @@ import { LockedGate } from "@/components/desk/sign-in";
 import { MailDot } from "@/components/leads/mail-state";
 import { LeadDesk, type LeadAsk } from "@/components/leads/lead";
 import { FROST_ROOM, frostBar, GLASS, setUnreadBadge, WIN_CSS } from "@/components/leads/shared";
-import { deskCall, inFilter, isSetAside, matches, sendLeadPatch, type Size } from "@/lib/leads/lead-desk";
+import { deskCall, inFilter, isSetAside, isSnoozed, matches, sendLeadPatch, type Size } from "@/lib/leads/lead-desk";
 import { loadErrorText, LOCKED } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { useSiteThemeRead } from "@/lib/site-theme";
@@ -374,7 +374,12 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // The home list once per change: open leads that match, each with its group, and each group in its own order.
   const { live, groupOf, rows, grouped } = React.useMemo(() => {
     const live = (leads ?? []).filter((l) => !l.trashedAt);
-    const groupOf = groupAt(at);
+    const base = groupAt(at);
+    // iPhone (LEADS_IOS): a snoozed or Done lead leaves the list for Put aside, so its swipe's slide-out ends with the row gone and Undo brings it back.
+    const groupOf = (l: LeadSummary): Group | null => {
+      const g = base(l);
+      return iosPhone(size) && g === "waiting" && isSnoozed(l) ? null : g;
+    };
     const rows = live
       .filter((l) => matches(l, words))
       .map((l) => [l, groupOf(l)] as const)
@@ -391,7 +396,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         ] as const,
     );
     return { live, groupOf, rows, grouped };
-  }, [leads, at, words]);
+  }, [leads, at, words, size]);
 
   const show = (v: View) => {
     // New lead is a sheet over the page you are on, not a page of its own
@@ -409,7 +414,9 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const needs = rows.filter(([, g]) => g === "now").length;
   const sel = live.find((l) => l.id === pick) ?? rows[0]?.[0];
   const current = live.find((l) => l.id === open);
-  const changed = (l: Lead) => setLeads((rs) => rs?.map((r) => (r.email === l.email ? { ...r, ...leadSummary(l), id: r.id } : r)) ?? null);
+  // The row becomes the lead's summary, as the list's own rows are: a merge kept a field the write cleared (the server drops an
+  // emptied snoozeUntil), so Undo after Done left the lead snoozed here.
+  const changed = (l: Lead) => setLeads((rs) => rs?.map((r) => (r.email === l.email ? { ...leadSummary(l), id: r.id } : r)) ?? null);
   /** A swipe or a button here: the same PATCH the lead's own Snooze, Archive and stage buttons send. */
   const act = (l: LeadSummary, body: LeadPatch) =>
     sendLeadPatch(l.id!, body, l.rev)

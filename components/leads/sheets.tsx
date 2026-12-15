@@ -185,7 +185,7 @@ export function LeadSheets({
   if (req.kind === "reply")
     return <ReplySheet key={key} lead={req.lead} close={close} templates={templates} draft={draftOf(req.lead)} openDraft={openDraft} />;
   return (
-    <BottomSheet key={key} isOpen onOpenChange={(o) => !o && close()} label="New lead" purpose="form" height="tall">
+    <BottomSheet key={key} isOpen onOpenChange={(o) => !o && close()} label="New lead" height="tall">
       <NewLeadDesk
         leads={leads}
         size="phone"

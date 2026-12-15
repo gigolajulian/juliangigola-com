@@ -263,7 +263,7 @@ export function ComposeSheet({
       />
   );
   return sheet ? (
-    <BottomSheet isOpen={isOpen} onOpenChange={close} label={`Reply to ${first}`} purpose="form" height="tall">
+    <BottomSheet isOpen={isOpen} onOpenChange={close} label={`Reply to ${first}`} height="tall">
       {form}
     </BottomSheet>
   ) : (

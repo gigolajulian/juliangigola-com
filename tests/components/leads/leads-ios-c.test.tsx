@@ -108,6 +108,16 @@ describe("swipes on a phone row", () => {
     expect(patches[1]).toMatchObject({ snoozeUntil: "", seen: true });
   });
 
+  it("Done takes the row off the Leads list (Astryx holds a removed row out until it goes) and Undo brings it back", async () => {
+    render(<LeadsDesk />);
+    fireEvent.click(await screen.findByRole("button", { name: "Leads" }));
+    await screen.findByText("Ana Ruiz");
+    await fire(last().trailing!.at(-1)!);
+    await waitFor(() => expect(screen.queryAllByText("Ana Ruiz").filter((e) => !e.closest("[role=status],[role=alert]"))).toHaveLength(0));
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Ana Ruiz")).toBeTruthy();
+  });
+
   it("Snooze is the existing day, with no Done toast", async () => {
     await row();
     await fire(last().trailing![0]);
