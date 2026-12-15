@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.588
+
+Auto reply drafts quote the right session and deposit in Julian's voice, the reply desk keeps notices out, /book no longer jumps while it loads, Next skips moved galleries, and contacts keep edits made mid-sync.
+
 ## v3.0.587
 
 SEO cleanup: the rest of the F20 fixes.
