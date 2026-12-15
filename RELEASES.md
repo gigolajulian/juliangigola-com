@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.582
+
+On the Leads desk, switching tabs from a pushed page no longer leaves the page below shifted and dim, and the app stays upright on phones.
+
 ## v3.0.581
 
 The hero tagline retones as the splash fades it in, with no jump on landing.

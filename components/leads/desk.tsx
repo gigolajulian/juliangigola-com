@@ -104,6 +104,10 @@ const BOARD_STORE = "jg-leads-board";
 const stamp = (t: number) =>
   pacificFormat({ weekday: "short", month: "short", day: "numeric" }).format(new Date(t)).toUpperCase().replace(",", "");
 
+/* A phone held sideways: the app is portrait only (the manifest says so; Safari tabs ignore that), so a line over the desk asks for the phone upright. */
+const TURN_CSS =
+  "[data-turn]{display:none}@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){[data-astryx-desk]{visibility:hidden}[data-turn]{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:var(--color-background-body);color:var(--color-text-primary);font:400 16px/1.4 var(--font-family-body)}}";
+
 /* The palette on a phone: the whole screen, as a sheet, with the list taking what the field leaves. */
 const SHEET_CSS =
   "dialog[data-jg-sheet]{inset:0;margin:0;width:100vw!important;max-width:none!important;height:100dvh!important;max-height:none!important;border:0;border-radius:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}dialog[data-jg-sheet]>*{height:100%;max-height:none!important}";
@@ -705,7 +709,7 @@ export function LeadsDesk() {
         ) : null}
         {/* The site sets mono capitals everywhere; Astryx sets its own type inside. */}
         {/* The site's capitals are unlayered element rules, so they beat Astryx's layers; this beats them inside the desk. */}
-        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${swipe ? STILL_CSS : ""}`}</style>
+        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${TURN_CSS}${swipe ? STILL_CSS : ""}`}</style>
         <div
           data-astryx-desk=""
           data-bars={size === "phone" ? "" : undefined}
@@ -788,6 +792,9 @@ export function LeadsDesk() {
               }
             />
           )}
+        </div>
+        <div data-turn="" aria-hidden="true">
+          Turn your phone upright
         </div>
       </RefreshContext.Provider>
     </Theme>
