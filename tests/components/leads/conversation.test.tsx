@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { threadOf, turnOf } from "@/components/leads/conversation";
+import { foldLines, threadOf, turnOf } from "@/components/leads/conversation";
 import type { LeadEvent } from "@/lib/leads/leads";
 import type { Enquiry } from "@/lib/leads/enquiry";
 
@@ -38,5 +38,21 @@ describe("turnOf", () => {
     expect(turnOf([ev("2026-12-10T13:12:00Z", "wrote")])).toEqual({ mine: true, text: "Your move · 2 h" });
     expect(turnOf([ev("2026-12-07T15:12:00Z", "replied"), ev("2026-12-08T15:12:00Z", "stage")])).toEqual({ mine: false, text: "Waiting on them · 3 d" });
     expect(turnOf([ev("2026-12-10T15:00:00Z", "stage")])).toBeNull();
+  });
+});
+
+describe("foldLines", () => {
+  const sub = (at: string, text: string, side: "them" | "me" = "me") => ({ at, side, head: "x", text, subjectOnly: true });
+  it("folds back-to-back subject-only lines with the same subject, never lines with text", () => {
+    const lines = [
+      sub("2026-11-06T10:00:00Z", "Your wedding"),
+      sub("2026-11-07T10:00:00Z", "Re: Your wedding", "them"),
+      sub("2026-11-08T10:00:00Z", "Fwd: Your wedding"),
+      { at: "2026-11-09T10:00:00Z", side: "them" as const, head: "x", text: "Your wedding" },
+    ];
+    expect(foldLines(lines).map((r) => r.length)).toEqual([3, 1]);
+  });
+  it("keeps different subjects apart", () => {
+    expect(foldLines([sub("2026-11-06T10:00:00Z", "A"), sub("2026-11-07T10:00:00Z", "B")]).map((r) => r.length)).toEqual([1, 1]);
   });
 });
