@@ -788,7 +788,13 @@ function underBarMasks(bar: HTMLElement) {
     if (live.size && !cutRaf) cutRaf = requestAnimationFrame(cut);
   };
   // one look without restarting the count: the loop runs on only if a mask changed (kick from the 500ms tick kept it at 60fps forever, audit 2026-12-12)
+  /* Same scroll, page height and bar edge as the last peek: nothing under the bar moved, so no look (a phone at rest spent 2 rAF a second
+     here, idle audit 2026-12-14). A glide, reflow or bar slide changes one of them. */
+  let peekAt = "";
   const peek = () => {
+    const at = `${scrollY},${document.documentElement.scrollHeight},${innerWidth},${Math.round(bar.getBoundingClientRect().bottom)}`;
+    if (at === peekAt) return;
+    peekAt = at;
     if (live.size && !cutRaf) cutRaf = requestAnimationFrame(cut);
   };
   const band = () =>

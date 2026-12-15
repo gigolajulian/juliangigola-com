@@ -274,7 +274,11 @@ export function heroStill(root: HTMLElement) {
   run();
   const ac = new AbortController();
   addEventListener("resize", run, { signal: ac.signal });
-  const look = window.setInterval(run, 600); // photos still loading: the tagline words read them as they arrive
+  /* Photos still loading: the tagline words read them as they arrive. A photo landing retones, and the 600ms look stops after 12s
+     (it ran for good: a lazy photo off screen never completes, idle audit 2026-12-14). */
+  el.addEventListener("load", run, { capture: true, signal: ac.signal });
+  let n = 0;
+  const look = window.setInterval(() => (run(), ++n >= 20 && clearInterval(look)), 600);
   return () => {
     ac.abort();
     clearInterval(look);
