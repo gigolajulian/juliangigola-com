@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.591
+
+Final polish: the statement, iPad photo sizes, the flow bar, email checked when you leave the field, the text box focus ring and stepper names.
+
 ## v3.0.590
 
 Dependency updates: Next.js 16.5.1, OpenNext 1.21, Radix and Wrangler patches.

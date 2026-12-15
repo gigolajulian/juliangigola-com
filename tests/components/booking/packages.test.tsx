@@ -42,7 +42,14 @@ describe("/book package cards", () => {
       />,
     );
     const rail = screen.getByRole("list", { name: "Steps" });
-    expect([...rail.children].map((l) => l.textContent!.replace(/\s+/g, " ").trim())).toEqual(["01 Session", "02 Time", "03 You"]);
+    // the visible rail: each name is also in an sr-only copy for when a phone hides it
+    const seen = (l: Element) => {
+      const c = l.cloneNode(true) as Element;
+      c.querySelectorAll(".sr-only").forEach((n) => n.remove());
+      return c.textContent!.replace(/\s+/g, " ").trim();
+    };
+    expect([...rail.children].map(seen)).toEqual(["01 Session", "02 Time", "03 You"]);
+    expect([...rail.querySelectorAll(".sr-only")].map((n) => n.textContent)).toEqual(["Session", "Time", "You"]);
     expect(rail.querySelector("a")?.getAttribute("href")).toBe("/book");
     expect(rail.querySelector('[aria-current="step"]')?.textContent).toContain("Time");
   });
