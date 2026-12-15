@@ -9,9 +9,12 @@ vi.mock("@/lib/flags/leadsios", () => ({
   },
 }));
 
+const haptic = vi.hoisted(() => ({ tick: vi.fn() }));
+vi.mock("@/lib/haptic", () => haptic);
+
 import { LeadsDesk } from "@/components/leads/desk";
 import { LeadRow } from "@/components/leads/lead-row";
-import { PeekCtx, type PeekAct } from "@/components/leads/peek";
+import { PEEK, PeekCtx, type PeekAct } from "@/components/leads/peek";
 import type { LeadSummary } from "@/lib/leads/leads";
 import { lead } from "./leads-fixtures";
 
@@ -23,6 +26,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  haptic.tick.mockClear();
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -49,15 +53,61 @@ function setup(withDesk = true) {
 const touch = { pointerId: 7, pointerType: "touch", isPrimary: true, button: 0, clientX: 100, clientY: 100 };
 
 describe("the peek", () => {
-  it("opens when a finger holds the row for 500 ms, not before", async () => {
+  it("opens when a finger holds the row for 350 ms, not before, with one tick", async () => {
+    expect(PEEK.holdMs).toBe(350);
     const { row } = setup();
     fireEvent.pointerDown(row, touch);
-    await act(() => vi.advanceTimersByTimeAsync(480));
+    await act(() => vi.advanceTimersByTimeAsync(330));
     expect(screen.queryByRole("menu")).toBeNull();
+    expect(haptic.tick).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(40));
     expect(screen.getByRole("dialog", { name: "Lead preview" })).toBeTruthy();
+    expect(haptic.tick).toHaveBeenCalledTimes(1);
     for (const name of ["Write reply", "Call", "Move stage", "Open"]) expect(screen.getByRole("menuitem", { name: new RegExp(name) })).toBeTruthy();
     expect(screen.getByText("Step 5 of 9")).toBeTruthy();
+  });
+
+  it("presses the row in from touch-down and springs it back on release", async () => {
+    const { row } = setup();
+    fireEvent.pointerDown(row, touch);
+    expect(row.style.transform).toBe(`scale(${PEEK.pressScale})`);
+    expect(row.style.opacity).toBe(String(PEEK.pressDim));
+    fireEvent.pointerUp(row, touch);
+    expect(row.style.transform).toBe("");
+    expect(row.style.opacity).toBe("");
+  });
+
+  it("a 12 px move cancels the hold: no peek, no tick, the row is back", async () => {
+    const { row } = setup();
+    fireEvent.pointerDown(row, touch);
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    fireEvent.pointerMove(row, { ...touch, clientY: 112 });
+    expect(row.style.transform).toBe("");
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(haptic.tick).not.toHaveBeenCalled();
+  });
+
+  it("a 6 px wobble keeps the hold", async () => {
+    const { row } = setup();
+    fireEvent.pointerDown(row, touch);
+    fireEvent.pointerMove(row, { ...touch, clientY: 106 });
+    expect(row.style.transform).toBe(`scale(${PEEK.pressScale})`);
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    expect(screen.getByRole("menu")).toBeTruthy();
+  });
+
+  it("under reduced motion the row dims and does not scale", async () => {
+    const mm = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ ...mm(q), matches: q.includes("prefers-reduced-motion") })) as typeof window.matchMedia;
+    try {
+      const { row } = setup();
+      fireEvent.pointerDown(row, touch);
+      expect(row.style.transform).toBe("");
+      expect(row.style.opacity).toBe(String(PEEK.pressDim));
+    } finally {
+      window.matchMedia = mm;
+    }
   });
 
   it("does not open for a tap", async () => {
