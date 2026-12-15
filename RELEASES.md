@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.587
+
+SEO cleanup: the rest of the F20 fixes.
+
 ## v3.0.586
 
 The Leads desk lists test leads under Put aside.
