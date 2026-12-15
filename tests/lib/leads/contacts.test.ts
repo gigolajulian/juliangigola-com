@@ -326,6 +326,25 @@ describe("delete and export", () => {
     expect(row(sam)).toBeDefined();
   });
 
+  it("someone whose link points at the buried lead moves to their other live lead", async () => {
+    const seal = await s();
+    const stylist = { name: "Sam", email: "sam@gmail.com" };
+    const a = await seal.id("a@example.com");
+    const b = await seal.id("b@example.com");
+    // B first, then A: the alias ends on A, the lead being buried.
+    for (const [id, email] of [[b, "b@example.com"], [a, "a@example.com"]]) {
+      await writeLead(kv as never, seal, id, { ...applyLeadEvent(null, email, { event: { at: "2026-12-01T10:00:00Z", kind: "inquiry" } }), people: [stylist] });
+      await linkPeople(kv as never, seal, id, [stylist]);
+    }
+    const sam = await seal.id(stylist.email);
+    expect(await kv.get(`person:${sam}`)).toBe(a);
+    await upsertContact(db, seal, sam, { at: 1, inbound: true, body: {} });
+    await buryLead(kv as never, seal, a, db);
+    expect(await kv.get(`gone:${sam}`)).toBeNull();
+    expect(await kv.get(`person:${sam}`)).toBe(b);
+    expect(row(sam)).toBeDefined();
+  });
+
   it("forgetPerson removes the contact, and a deleted lead's covers its people; the export holds it", async () => {
     const seal = await s();
     const id = await seal.id("sofia@example.com");

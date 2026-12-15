@@ -163,10 +163,21 @@ export async function buryLead(kv: KV, seal: Sealer | undefined, id: string, mai
     // Their own address too: a lead id made under an older key is not the id their mail and contact rows carry now.
     const emails = [...(lead && mailable(lead.email) ? [lead.email] : []), ...(lead?.people ?? []).filter((p) => p.email?.includes("@")).map((p) => p.email)];
     // Someone with a lead of their own, or on another live lead, is still around: their rows and mail stay.
-    // shortcut: `person:` holds one lead per address (the last saved), so a person on this lead and another whose alias
-    // points here is still buried; a reverse index of every lead listing them if that shows up.
-    const seen = await Promise.all(emails.map(async (e) => ({ p: await seal.id(e), at: await findLead(kv, seal, e) })));
+    const seen = await Promise.all(emails.map(async (e) => ({ e, p: await seal.id(e), at: await findLead(kv, seal, e) })));
     const kept = new Set(seen.filter(({ at }) => at.lead && at.id !== id).map(({ p }) => p));
+    // `person:` holds one lead per address (the last saved). One pointing here may hide another lead listing them:
+    // look through the rest, and point it there.
+    const unsure = seen.filter(({ p }) => p !== id && !kept.has(p));
+    if (unsure.length) {
+      // shortcut: reads every lead, fine for a trash emptied by hand; a reverse index if buries ever run in bulk.
+      const rest = (await everyLead(kv, seal)).filter((l) => l.id !== id);
+      for (const { e, p } of unsure) {
+        const other = rest.find((l) => hasPerson(l, e));
+        if (!other) continue;
+        await kv.put(personKey(p), other.id);
+        kept.add(p);
+      }
+    }
     ids = [id, ...new Set(seen.map(({ p }) => p).filter((p) => p !== id && !kept.has(p)))];
     if (mail) await Promise.all(ids.map((p) => forgetPerson(mail, p)));
   }
