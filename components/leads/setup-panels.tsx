@@ -249,7 +249,37 @@ export function TemplatesDesk({
       ) : null}
       <Divider />
       <ContractTemplatesDesk />
+      <Divider />
+      <WaitlistTest />
     </Page>
+  );
+}
+
+/** The waitlist email sent once to hello@ with sample values: a check of the real template, nothing else. */
+function WaitlistTest() {
+  const [note, setNote] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const send = () => {
+    setBusy(true);
+    setNote("Sending…");
+    deskCall({ path: "/waitlist-test", method: "POST" })
+      .then(() => setNote("Sent to hello@"))
+      .catch((e: unknown) => setNote(errorText(e)))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <VStack gap={2}>
+      <Heading level={2}>Waitlist email</Heading>
+      <Text color="secondary">Sends the email a waiting visitor gets, with sample details, to hello@ only. Nobody on the list is touched.</Text>
+      <HStack>
+        <Button label="Send test" variant="secondary" size="sm" isDisabled={busy} onClick={send} />
+      </HStack>
+      {note ? (
+        <Text type="code" size="sm" color="secondary" role="status">
+          {note}
+        </Text>
+      ) : null}
+    </VStack>
   );
 }
 
