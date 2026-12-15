@@ -537,7 +537,7 @@ describe("the routes", () => {
       url.includes("oauth2") ? Response.json({ access_token: "t", expires_in: 3600 }) : Response.json({ messages: [] }),
     );
     const res = await backfill(new Request("https://x/api/leads/reply", { method: "POST", headers: { authorization: `Bearer ${SECRET}` } }));
-    expect(await res.json()).toEqual({ added: 0, contacts: { leads: 1, mail: 0 } });
+    expect(await res.json()).toEqual({ added: 0, contacts: { leads: 1, mail: 0 }, resorted: 0 });
     expect(count()).toBe(1);
   });
 
