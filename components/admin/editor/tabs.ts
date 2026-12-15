@@ -1,9 +1,9 @@
 /* The editor's tabs, and which tab each field lives on (`editor.tsx`). */
 
 /**
- * The tabs, in three groups: pages (a fixed set of fields, edited a few times
- * a year), the work (projects and disciplines, which change constantly), and
- * the post (Leads, Inbox, Traffic, SEO: read, with nothing to publish).
+ * The tabs, in two groups: pages (a fixed set of fields, edited a few times
+ * a year) and the work (projects and disciplines, which change constantly).
+ * The Leads desk and Proofs are their own pages, linked from the /admin header.
  */
 export const TABS = [
   [
@@ -23,18 +23,12 @@ export const TABS = [
     // a page whose copy is written.
     { id: "coverart", label: "Cover art" },
   ],
-  [
-    // One row per person, with a stage (`components/leads/desk.tsx`). The Inbox stays the raw log.
-    { id: "leads", label: "Leads" },
-    { id: "inbox", label: "Inbox" },
-    // Read-only too: who came to the site and from where.
-    { id: "traffic", label: "Traffic" },
-    // And how search and visitors use each page: `admin-seo.tsx`.
-    { id: "seo", label: "SEO" },
-  ],
 ] as const;
 
 export type View = (typeof TABS)[number][number]["id"];
+
+/** Tabs with nothing on the site to show beside them: no preview column. */
+export const NO_PREVIEW: readonly View[] = ["clients", "video", "coverart"];
 
 /**
  * Which tab a field lives on, so a sitemap row can still reach it.

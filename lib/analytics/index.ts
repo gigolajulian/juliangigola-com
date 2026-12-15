@@ -48,11 +48,11 @@ export type RumGroup = { sum: { visits: number }; dimensions: Record<string, str
 /**
  * Web Analytics visits between two ISO times, grouped by `dims` (space-separated
  * field names), most first. Headless Chrome is the automated test runs on
- * Julian's PC, so it is left out.
+ * Julian's PC, so it is left out, and so are /admin and /api (his own visits).
  */
 export async function rumVisits(key: string, dims: string, from: string, to: string, limit: number): Promise<RumGroup[]> {
   const v = await cloudflare(key)<{ accounts: { rumPageloadEventsAdaptiveGroups: RumGroup[] }[] }>(
-    `{viewer{accounts(filter:{accountTag:"${ACCOUNT}"}){rumPageloadEventsAdaptiveGroups(limit:${limit},filter:{datetime_geq:"${from}",datetime_lt:"${to}",userAgentBrowser_neq:"ChromeHeadless"},orderBy:[sum_visits_DESC]){sum{visits} dimensions{${dims}}}}}}`,
+    `{viewer{accounts(filter:{accountTag:"${ACCOUNT}"}){rumPageloadEventsAdaptiveGroups(limit:${limit},filter:{datetime_geq:"${from}",datetime_lt:"${to}",userAgentBrowser_neq:"ChromeHeadless",AND:[{requestPath_notlike:"/admin%"},{requestPath_notlike:"/api%"}]},orderBy:[sum_visits_DESC]){sum{visits} dimensions{${dims}}}}}}`,
   );
   return v.accounts[0].rumPageloadEventsAdaptiveGroups;
 }
