@@ -41,7 +41,7 @@ import { adminCall } from "@/lib/admin/admin-call";
 import { balance, shortDate, dueOf, overdue, usd } from "@/lib/leads/invoice";
 import type { InvoiceRow } from "@/components/leads/invoices";
 import { TZ, DAY_MS } from "@/lib/time-zone";
-import { proofApi, feed, type FeedItem, type ProofRow } from "@/lib/proofs/proof-desk";
+import { proofApi, feed, groupFeed, type FeedGroup, type ProofRow } from "@/lib/proofs/proof-desk";
 import type { MoneyAnswer } from "@/lib/leads/money";
 
 /* Today's helpers: times, where a move comes from, the week in the rail. */
@@ -203,10 +203,10 @@ export function TodayDesk({
       .catch(() => setPastDue("Overdue invoices did not load."));
   }, [today]);
   // Gallery activity across every gallery, from the proofs list (never `?token=`, which marks selects as pulled).
-  const [acts, setActs] = React.useState<FeedItem[] | string | null>(null);
+  const [acts, setActs] = React.useState<FeedGroup[] | string | null>(null);
   React.useEffect(() => {
     proofApi<{ proofs: ProofRow[] }>({ path: "/list" })
-      .then((o) => setActs(feed(o.proofs)))
+      .then((o) => setActs(groupFeed(feed(o.proofs, 500)).slice(0, 12)))
       .catch(() => setActs("Gallery activity did not load."));
   }, []);
   // Every lead's open tasks (`?tasks`), due within a week or late; leads put aside are left out, as Your move leaves them.
@@ -506,14 +506,14 @@ export function TodayDesk({
                   <Eyebrow>GALLERY ACTIVITY</Eyebrow>
                   {Array.isArray(acts) && acts.length ? (
                     <List hasDividers>
-                      {acts.map((a, i) => {
+                      {acts.map((a) => {
                         const l = leads.find((x) => x.email.toLowerCase() === a.email);
                         return (
                           <ListItem
-                            key={`${a.token}-${a.email}-${a.at}-${i}`}
+                            key={a.email}
                             onClick={l ? () => open(l) : undefined}
-                            label={`${a.who} ${a.what}`}
-                            description={`${a.gallery} · ${ago(a.at)}`}
+                            label={a.who}
+                            description={`${a.summary} · ${ago(a.at)}`}
                           />
                         );
                       })}
