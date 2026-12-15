@@ -10,6 +10,7 @@ crawlers allowed, training crawlers blocked.
 
 ## Done
 
+- /portraits title and description name the Bay Area; h1 unchanged (commit "Name the Bay Area in the /portraits title and description")
 - BreadcrumbList on /portfolio/<slug>, /portfolio and /book, plus a CollectionPage on /portfolio (commit "Breadcrumb and CollectionPage JSON-LD")
 - /contact/form is in the sitemap (indexable, self-canonical) (commit "Add /contact/form to the sitemap")
 - Footer session links point at the landing pages (/portraits, /headshots, /graduation-photos, /model-digitals); the homepage Sessions screen already did (commit "Footer session links go to the landing pages")
@@ -49,7 +50,6 @@ From the claude-seo audit, 2026-11-29 (each one measured on the live site the sa
 
 9. Service `areaServed` on /headshots, /portraits, /weddings lists Los Angeles and New York beside the Bay Area cities. Keep if the travel line is wanted there; otherwise Bay Area only.
 12. Re-check Search Console around 2027-01-15 for /about, /portfolio/wired-magazine and /portfolio/coverart (titles changed 2026-12-02). Judge on clicks, not CTR: the whole site had 65 impressions from 2026-09-25 to 2026-11-30.
-13. /portraits title and h1 name San Francisco and San Jose, never "Bay Area".
 14. Lab only, check on a real phone before acting: main-thread blocking on mobile /portfolio (3.7 s) and /headshots (1.6 s) under 4x CPU slowdown. LCP and CLS are fine everywhere.
 
 Checked and clean on 2026-11-29: 157 sitemap URLs all 200, redirects, canonicals, one h1 per page, security headers, server-rendered HTML, JSON-LD valid with no broken @id, /book controls all named. Optional and unproven, not planned: llms.txt, Content-Signal in robots.txt, Markdown delivery, WebMCP.
