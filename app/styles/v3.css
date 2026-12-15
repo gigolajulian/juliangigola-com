@@ -971,6 +971,9 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 .v3 .f-foot{display:none}
 /* The booking wait holds the calendar's height (608px stacked): the Continue bar jumped 470px when it drew (audit). */
 .v3 .f-wait{min-height:38rem}
+/* What sits under the times waits for them: the picker draws 926 to 1360px tall by session and day, so no held height fits,
+   and the list jumped down when it drew (CLS 0.05 to 0.07 at 768, sweep 2026-12-14). Drawn once, it moves nothing. */
+.v3 :is(.flow,#p-flow):has(.f-wait) .f-body :is(ul.inc,.f-studio,.stabs-more,.f-talk){display:none} /* :is with the id, to beat #p-flow.bk ul.inc */
 @media (min-width:801px){.v3 .f-photo.over{padding-bottom:0}
 .v3 .f-photo.over .ph{border-radius:4px 4px 0 0}
 /* The mid stop sits behind the name: 60% keeps white over the pale studio wall above 3:1 (booking critique). */

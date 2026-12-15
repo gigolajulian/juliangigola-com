@@ -495,6 +495,15 @@ html[data-ds] .mt .ds-gal-cap a::after {
   position: absolute;
   inset: -16px -6px;
 }
+/* /legal's two tabs: the same 45px target around the 14px line (sweep 2026-12-14) */
+html[data-ds] .v3 #p-legal .pg-head a {
+  position: relative;
+}
+html[data-ds] .v3 #p-legal .pg-head a::after {
+  content: "";
+  position: absolute;
+  inset: -16px -4px;
+}
 
 /* Over the gallery the site header sits clear on the photo in both themes: no ground, no blur, no line, light ink.
    A scrim at the top of the photo keeps the wordmark, the links and the ticks readable. The open menu keeps its ground. */
