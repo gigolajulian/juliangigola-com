@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.590
+
+Dependency updates: Next.js 16.5.1, OpenNext 1.21, Radix and Wrangler patches.
+
 ## v3.0.589
 
 On phones the statement lights up mid-screen, and photos load at better sizes.
