@@ -4,7 +4,7 @@
  * small formatters. Browser only: the fetch reads the key from localStorage.
  */
 import { adminCall } from "@/lib/admin/admin-call";
-import { TZ } from "@/lib/time-zone";
+import { TZ, WEEK_MS } from "@/lib/time-zone";
 import {
   isLate,
   isStage,
@@ -133,3 +133,17 @@ export const dateTimeLabel = (iso: string) =>
 export const dollarsLabel = (n: number) => `${Math.round(n) < 0 ? "-" : ""}$${Math.abs(Math.round(n)).toLocaleString("en-US")}`;
 export const centsLabel = (cents: number) =>
   `${cents < 0 ? "−" : ""}$${(Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Where a lead sits on the home list. */
+export type Group = "now" | "week" | "waiting";
+
+/** Where a lead sits on the home list, or null when it is not open. `at` is when the list loaded. */
+export const groupAt =
+  (at: number) =>
+  (l: LeadSummary): Group | null => {
+    if (inFilter(l, "needs")) return "now";
+    if (!inFilter(l, "open")) return null;
+    if (inFilter(l, "upcoming") && Date.parse(l.when!) < at + WEEK_MS) return "week";
+    return "waiting";
+  };
+

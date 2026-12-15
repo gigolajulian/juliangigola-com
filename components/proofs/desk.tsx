@@ -14,6 +14,7 @@ import * as React from "react";
 import { Theme } from "@astryxdesign/core/theme";
 import { neutralTheme } from "@astryxdesign/theme-neutral/built";
 import { Layout, LayoutContent, LayoutPanel, HStack, VStack } from "@astryxdesign/core/Layout";
+import { PageHead } from "@/components/leads/page-head";
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
 import { Button } from "@astryxdesign/core/Button";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -196,14 +197,16 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
     </SideNav>
   );
 
+  const sentence = list ? (waiting ? `${waiting} waiting on clients` : "Nothing waiting on clients") : "Loading galleries";
+  const head = <PageHead title="Proofs" meta={sentence} />;
   const galleries = (
     <VStack gap={4}>
-      <VStack gap={1}>
-        <Text type="supporting">New galleries arrive from Lightroom Publish</Text>
-        <Heading level={1}>
-          {list ? (waiting ? `${waiting} waiting on clients` : "Nothing waiting on clients") : "Loading galleries"}
-        </Heading>
-      </VStack>
+      {embedded ? null : (
+        <VStack gap={1}>
+          <Text type="supporting">New galleries arrive from Lightroom Publish</Text>
+          <Heading level={1}>{sentence}</Heading>
+        </VStack>
+      )}
       {error ? <Text color="secondary">{error}</Text> : null}
       <HStack gap={2} vAlign="center">
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -266,6 +269,8 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
   const body = wide ? (
     <Layout
       height="fill"
+      defaultHasDividers={embedded}
+      header={embedded ? head : undefined}
       start={embedded ? undefined : nav}
       content={
         <LayoutContent padding={6} label="Galleries">
@@ -287,6 +292,8 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
     ) : (
       <Layout
         height="fill"
+        defaultHasDividers
+        header={detail ? undefined : head}
         content={
           <LayoutContent padding={4} label="Proofs">
             {body}

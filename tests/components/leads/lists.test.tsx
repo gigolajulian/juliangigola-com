@@ -37,4 +37,11 @@ describe("AsideDesk", () => {
     await waitFor(() => expect(done).toHaveBeenCalled());
     expect(call.mock.calls[0][0]).toEqual({ method: "DELETE" });
   });
+
+  it("opens on the first list that has leads, under the Leads head, until one is picked", () => {
+    render(<AsideDesk leads={[lead("Gone", { trashedAt: iso })]} open={() => {}} done={() => {}} tab={null} setTab={() => {}} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Leads" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Gone" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Empty trash" })).toBeTruthy();
+  });
 });
