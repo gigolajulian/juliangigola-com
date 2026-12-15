@@ -23,8 +23,7 @@ const TOPS = [100, 290, 180];
 const XR: number[] = []; // rows five and six are off the wall; their photos turn up in the idle swaps
 const mod3 = (c: number) => ((c % 3) + 3) % 3;
 
-/* Phone: a tile is 43.9vw wide (measured at 360 to 430), not 50vw; 44vw lets a 2x phone take the 384 rung, not the 640. */
-const SIZES = "(max-width: 599px) 44vw, (min-width: 1920px) 18vw, 30vw";
+const SIZES = "(max-width: 599px) 50vw, (min-width: 1920px) 18vw, 30vw";
 
 /* The card turn (motion/hero.ts sets html[data-mt-flip] to the flip's ms): the caption changes as the card is edge-on. The move curve is not symmetric: it passes 90 degrees at 0.479 of its time. The timer starts on animationstart, which arrives a frame after the animation began (measured): hence the 16ms off. */
 const EDGE = 0.479;
