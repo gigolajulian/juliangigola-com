@@ -9,6 +9,7 @@
 
 import * as React from "react";
 import { VStack } from "@astryxdesign/core/Layout";
+import type { Swipe } from "@astryxdesign/core/Swipe";
 import { ListItem } from "@astryxdesign/core/List";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
@@ -22,6 +23,9 @@ import { ago, nextStep, now, type Size } from "@/lib/leads/lead-desk";
 import { isLate, shootTag, type LeadSummary } from "@/lib/leads/leads";
 
 export { cutWords, WordFit };
+
+/** The desk's swipes for a row, when it has any: right is Reply, left is Snooze and Done. */
+export const SwipeCtx = React.createContext<((l: LeadSummary) => Swipe) | null>(null);
 
 /** The phone layout of this change: on a phone, with the flag on. Read at render, so a test can flip the flag. */
 export const iosPhone = (size: Size) => LEADS_IOS && size === "phone";
@@ -57,11 +61,13 @@ export function LeadRow({
   const step = nextStep(l);
   const line = step ?? (waiting ? "Waiting on them" : null);
   const onPeek = React.useContext(PeekCtx);
+  const swipeOf = React.useContext(SwipeCtx);
   const peek = usePeek(l, (a, x) => (onPeek ? onPeek(a, x) : open(x)));
   return (
     <>
     <ListItem
       {...rest}
+      {...(swipeOf && !rest.swipe ? { swipe: swipeOf(l) } : null)}
       {...(onPeek ? peek.row : null)}
       align="first-line"
       onClick={() => !peek.clicked() && open(l)}
