@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.601
+
+Logo band and footer drift on the compositor (#2270)
+
 ## v3.0.600
 
 Waitlist Send test on the Leads desk (#2272)
