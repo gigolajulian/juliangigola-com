@@ -1,6 +1,6 @@
-import { describe, expect, it, vi, type Mock } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { TemplatesDesk } from "@/components/leads/setup-panels";
+import { DeviceDesk, TemplatesDesk } from "@/components/leads/setup-panels";
 import { deskCall } from "@/lib/leads/lead-desk";
 
 vi.mock("@/lib/leads/lead-desk", async (actual) => ({ ...(await actual<typeof import("@/lib/leads/lead-desk")>()), deskCall: vi.fn() }));
@@ -41,5 +41,34 @@ describe("TemplatesDesk", () => {
   it("shows why the list did not load", () => {
     render(<TemplatesDesk templates={[]} saved={() => {}} error="Templates did not load. Saving now would replace them." />);
     expect(screen.getByText("Templates did not load. Saving now would replace them.")).toBeTruthy();
+  });
+});
+
+describe("DeviceDesk haptic test", () => {
+  afterEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("sets the variant and plays the switch tick inside the tap", () => {
+    vi.stubGlobal("navigator", {});
+    const clicks = vi.spyOn(HTMLLabelElement.prototype, "click");
+    render(<DeviceDesk reload={() => {}} signOut={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "2" }));
+    expect(localStorage.getItem("jg-haptic")).toBe("2");
+    expect(clicks).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Try" }));
+    expect(clicks).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(/1 on touch, 2 on lift, 3 both/)).toBeTruthy();
+  });
+
+  it("vibrates instead where navigator.vibrate exists", () => {
+    const vibrate = vi.fn(() => true);
+    vi.stubGlobal("navigator", { vibrate });
+    render(<DeviceDesk reload={() => {}} signOut={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "1" }));
+    expect(vibrate).toHaveBeenCalledWith(10);
+    expect(localStorage.getItem("jg-haptic")).toBe("1");
   });
 });

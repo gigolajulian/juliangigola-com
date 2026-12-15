@@ -23,6 +23,7 @@ import { deskCall, ymdPT } from "@/lib/leads/lead-desk";
 import { FailedRetry, LoadingRows } from "@/components/leads/states";
 import { adminBlob, adminCall } from "@/lib/admin/admin-call";
 import { localSet } from "@/lib/storage";
+import { canVibrate, hapticVariant, setHapticVariant, switchTick, tick, type HapticVariant } from "@/lib/haptic";
 import type { Template } from "@/lib/leads/lead-crm";
 import type { Hours, Window } from "@/lib/booking/rules";
 import type { Stage } from "@/lib/leads/leads";
@@ -303,6 +304,36 @@ async function exportCsv(what: "leads" | "activity" = "leads") {
 type Count = { people: number; added: number; updated: number; stages: Partial<Record<Stage, number>> };
 type StripeCount = { payments: number; refunds: number; already: number; noEmail: number; people: number };
 
+/** Which tick the peek plays on this phone. Each press plays it inside the tap, so the tap itself shows whether the switch haptic works. */
+function HapticTest() {
+  const [v, setV] = React.useState<HapticVariant>(hapticVariant);
+  const play = () => (canVibrate() ? tick() : switchTick());
+  return (
+    <VStack gap={2}>
+      <Heading level={2}>Haptic test</Heading>
+      <HStack gap={2}>
+        {([1, 2, 3] as const).map((n) => (
+          <Button
+            key={n}
+            label={String(n)}
+            variant={v === n ? "primary" : "secondary"}
+            size="sm"
+            onClick={() => {
+              setHapticVariant(n);
+              setV(n);
+              play();
+            }}
+          />
+        ))}
+        <Button label="Try" variant="ghost" size="sm" onClick={play} />
+      </HStack>
+      <Text type="code" size="sm" color="secondary">
+        Which tick the peek plays on this phone. 1 on touch, 2 on lift, 3 both.
+      </Text>
+    </VStack>
+  );
+}
+
 export function DeviceDesk({ reload, signOut }: { reload: () => void; signOut: () => void }) {
   // The desk renders only in the browser, so these read the page directly.
   const able = typeof navigator !== "undefined" && "serviceWorker" in navigator && "PushManager" in window;
@@ -481,6 +512,8 @@ export function DeviceDesk({ reload, signOut }: { reload: () => void; signOut: (
           </Text>
         ) : null}
       </VStack>
+      <Divider />
+      <HapticTest />
       <Divider />
       <HStack gap={2}>
         <Button label="Clients CSV" variant="secondary" size="sm" onClick={() => exportCsv().catch((e: unknown) => alert(errorText(e)))} />
