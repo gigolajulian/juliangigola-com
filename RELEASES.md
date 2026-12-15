@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.593
+
+The Portraits booking photo is now FLEECE 05.
+
 ## v3.0.592
 
 Paid bookings check your email when you leave the field, and horizontal photos size to the full width.
