@@ -36,7 +36,7 @@ type Show = "all" | "unpaid" | "overdue" | "quotes";
 // The phone table keeps No., Client, Left and State, as the approved mock did, so each cell reads whole at 390.
 // The client opens the lead there and wraps rather than cut; PDF stays on the lead page.
 const PHONE_HIDES = new Set(["shoot", "date", "total", "do"]);
-const count = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "S"}`;
+const count = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 /** The rows a filter shows: invoices and quotes together for All, newest first. */
 export function shown(invoices: InvoiceRow[], quotes: InvoiceRow[], show: Show, today: string) {
@@ -101,10 +101,7 @@ export function InvoicesDesk({
   const picked = making ? byId(making) : undefined;
   const month = new Date(`${today}T12:00:00`).toLocaleDateString("en-US", { month: "short" });
   return (
-    <Page
-      eyebrow={docs ? `${count(docs.invoices.length, "INVOICE")} · ${count(docs.quotes.length, "QUOTE")}` : "LOADING"}
-      title="Invoices"
-    >
+    <Page meta={docs ? `${count(docs.invoices.length, "invoice")} · ${count(docs.quotes.length, "quote")}` : "Loading"} title="Money">
       {t ? (
         <Grid columns={{ minWidth: 180 }} gap={3}>
           <StatTile k="Left to pay" v={usd(t.left)} hint="On open invoices" />

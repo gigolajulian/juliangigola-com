@@ -14,6 +14,7 @@
 
 import * as React from "react";
 import { qflag } from "@/lib/flags/query";
+import { LEADS_IOS } from "@/lib/flags/leadsios";
 
 // on for everyone since Julian's "on by default" (2026-12-02); ?swipeback=0 turns it off
 export const swipeBackOn = () => !qflag("swipeback", "0");
@@ -65,6 +66,8 @@ const MS = 500;
 /** The page below: how far left it sits under a pushed page, and how dark. */
 const SHIFT = 0.28;
 const DIM = 0.32;
+/** The Leads on iPhone mock's dim (lib/flags/leadsios.ts); the shift and the spring were already its own. */
+const DIM_IOS = 0.22;
 // A critically damped spring (no overshoot, as iOS pushes a page), sampled for CSS linear().
 const SPRING = `linear(${Array.from({ length: 21 }, (_, i) => {
   const t = (i / 20) * 9.5;
@@ -75,7 +78,8 @@ const SPRING = `linear(${Array.from({ length: 21 }, (_, i) => {
  * A pushed page over the page it came from. `under` keeps its place in the tree whether something is pushed or
  * not, so going back never remounts the page below. `depth` rising pushes `top` in; `popRef` gets the animated back
  * (a back button calls it); `pop` is the state change when that animation ends, or an edge swipe commits. With `live`
- * (the installed app) the top page can be dragged off from the left edge.
+ * (the installed app) the top page can be dragged off from the left edge. With `pushed`, `top` stays mounted (hidden)
+ * while it is not pushed, so what it holds (an editor's draft) survives going back; `depth` still says when it pushes.
  */
 export function EdgeBack({
   under,
@@ -84,6 +88,7 @@ export function EdgeBack({
   pop,
   popRef,
   live,
+  pushed,
 }: {
   under: React.ReactNode;
   top: React.ReactNode;
@@ -91,6 +96,7 @@ export function EdgeBack({
   pop: () => void;
   popRef?: React.RefObject<(() => void) | null>;
   live: boolean;
+  pushed?: boolean;
 }) {
   const [moving, setMoving] = React.useState(false);
   const over = React.useRef<HTMLDivElement>(null);
@@ -99,7 +105,8 @@ export function EdgeBack({
   const was = React.useRef(depth);
   // what to run when the motion under way ends; a newer motion replaces it
   const after = React.useRef<(() => void) | null>(null);
-  const shown = top != null && top !== false;
+  const has = top != null && top !== false;
+  const shown = pushed ?? has;
 
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** The top page `x` px from its place (0 in, its width out), over `ms`; reduced motion fades instead of sliding. */
@@ -118,7 +125,7 @@ export function EdgeBack({
     }
     if (shade.current) {
       shade.current.style.transition = `opacity ${t}`;
-      shade.current.style.opacity = String((1 - f) * DIM);
+      shade.current.style.opacity = String((1 - f) * (LEADS_IOS ? DIM_IOS : DIM));
     }
   }, []);
   const at = () => {
@@ -196,6 +203,8 @@ export function EdgeBack({
       const now = at();
       // at rest only from the edge; moving, a touch anywhere on it catches it
       if (!now && x > EDGE) return;
+      // a pushed page inside another pushed page: this one takes the touch, the outer one must not also pan
+      e.stopPropagation();
       after.current = null;
       mode = now ? "pan" : "maybe";
       x0 = x - now;
@@ -258,6 +267,15 @@ export function EdgeBack({
     };
   }, [live, shown, pop, put, go]);
 
+  // The page below keeps the push's shift and dim as inline styles. Back and the edge drag clear them by sliding the top
+  // page off (f = 1), but a tab or the browser's back just unmounts the top page, so with nothing pushed they are cleared here.
+  React.useLayoutEffect(() => {
+    if (shown) return;
+    for (const el of [below.current, shade.current, over.current]) if (el) el.style.transition = el.style.transform = "";
+    if (shade.current) shade.current.style.opacity = "0";
+    if (over.current) over.current.style.opacity = "";
+  }, [shown]);
+
   // The top page covers the one below with the desk's own ground: in dark glass that is the desk's gradient, since
   // the panels themselves are see-through there.
   React.useLayoutEffect(() => {
@@ -274,7 +292,7 @@ export function EdgeBack({
         {!shown || moving ? under : null}
         <div ref={shade} style={{ position: "absolute", inset: 0, background: "#000", opacity: 0, pointerEvents: "none" }} />
       </div>
-      {shown ? (
+      {has ? (
         <div
           ref={over}
           style={{
@@ -282,6 +300,7 @@ export function EdgeBack({
             inset: 0,
             background: "var(--color-background-body)",
             boxShadow: moving ? "-12px 0 32px -16px rgba(0,0,0,.55)" : undefined,
+            display: shown ? undefined : "none",
           }}
         >
           {top}

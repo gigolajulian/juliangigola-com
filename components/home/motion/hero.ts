@@ -100,6 +100,8 @@ const GW = 12,
   LIGHT = 120; // LIGHT: a cell this bright (0 to 255) takes black text
 /** `?homefix`: photos being shrunk; a letter over one keeps the tone it has until the grid lands. */
 const BAKING = new WeakSet<HTMLImageElement>();
+/** The mounted hero's retone: a grid that lands after its pass gets one more pass. */
+let baked: (() => void) | null = null;
 const LUM = new WeakMap<HTMLImageElement, { src: string; g: Uint8ClampedArray | null }>();
 function grid(im: HTMLImageElement) {
   if (!im.complete || !im.naturalWidth) return null;
@@ -118,6 +120,7 @@ function grid(im: HTMLImageElement) {
       const g = new Uint8ClampedArray(GW * GH);
       for (let i = 0; i < g.length; i++) g[i] = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
       LUM.set(im, { src, g });
+      baked?.();
     });
     return null;
   }
@@ -158,57 +161,62 @@ function toneCaptions(st: Pick<State, "letters" | "wall" | "toned" | "tonedY">) 
   /* The photo a visitor sees at this point: a hit test, top first. Scanning the photo boxes took the first box in the document that held the point, and on an
      iPhone that was a photo lying under another one. The name block takes no pointer events, so it is not in the way.
      While a swap develops, the incoming photo counts once it has cut in. Off screen there is nothing to hit: bare page. */
-  const hit = (r: DOMRect) =>
-    document
-      .elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-      .find(
-        (n): n is HTMLImageElement =>
-          n instanceof HTMLImageElement &&
-          wallEl.contains(n) &&
-          n.complete &&
-          !!n.naturalWidth &&
-          (!n.classList.contains("mt-dev") || n.hasAttribute("data-on")),
-      ) ?? null;
-  let wd: Element | null = null;
-  let same: HTMLImageElement | null | undefined;
+  const seen = (n: Element | null): n is HTMLImageElement =>
+    n instanceof HTMLImageElement &&
+    wallEl.contains(n) &&
+    n.complete &&
+    !!n.naturalWidth &&
+    (!n.classList.contains("mt-dev") || n.hasAttribute("data-on"));
+  const hit = (r: DOMRect) => document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).find(seen) ?? null;
+  /* The splash makes #main inert (intro/index.tsx) and an inert page takes no hit tests: the tagline fading in found bare page and turned only
+     once the splash ended (Mac QA, #2203). Lifted for this pass only and set back before anything else runs, so no tap or key can land in between.
+     Photo boxes cannot stand in: hidden photos lie under the seen ones there. */
+  const lid = wallEl.closest<HTMLElement>("[inert]");
+  if (lid) lid.inert = false;
   const ts: string[] = [];
-  for (let n = 0; n < st.letters.length; n++) {
-    const w = st.letters[n],
-      r = rs[n];
-    ts[n] = "";
-    if (!r.width) continue;
-    const cy = r.top + r.height / 2;
-    const word = w.parentElement?.classList.contains("wd") ? w.parentElement : null;
-    if (!word) same = undefined;
-    else if (word !== wd) {
-      let z = n;
-      while (st.letters[z + 1]?.parentElement === word) z++;
-      const a = hit(r);
-      same = z === n || a === hit(rs[z]) ? a : undefined;
-    }
-    wd = word;
-    const im = same !== undefined ? same : hit(r);
-    let t = "p"; // bare page
-    if (im) {
-      const g = grid(im);
-      if (!g) t = BAKING.has(im) ? (w.dataset.tone ?? "") : "";
-      else {
-        // object-fit: cover, centred: where the letter falls in the whole picture
-        const b = im.getBoundingClientRect();
-        const k = Math.max(b.width / im.naturalWidth, b.height / im.naturalHeight),
-          dw = im.naturalWidth * k,
-          dh = im.naturalHeight * k;
-        const at = (x: number) => Math.floor(clamp((x - b.left + (dw - b.width) / 2) / dw, 0, 0.999) * GW);
-        const row = Math.floor(clamp((cy - b.top + (dh - b.height) / 2) / dh, 0, 0.999) * GH) * GW;
-        const c0 = at(Math.max(r.left, b.left)),
-          c1 = at(Math.min(r.right, b.right));
-        let sum = 0;
-        for (let c = c0; c <= c1; c++) sum += g[row + c];
-        // a letter across the photo's edge belongs to whichever side holds most of it: the hit test alone is off by a pixel there
-        t = Math.min(r.right, b.right) - Math.max(r.left, b.left) < r.width / 2 ? "p" : sum / (c1 - c0 + 1) >= LIGHT ? "k" : "w";
+  try {
+    let wd: Element | null = null;
+    let same: HTMLImageElement | null | undefined;
+    for (let n = 0; n < st.letters.length; n++) {
+      const w = st.letters[n],
+        r = rs[n];
+      ts[n] = "";
+      if (!r.width) continue;
+      const cy = r.top + r.height / 2;
+      const word = w.parentElement?.classList.contains("wd") ? w.parentElement : null;
+      if (!word) same = undefined;
+      else if (word !== wd) {
+        let z = n;
+        while (st.letters[z + 1]?.parentElement === word) z++;
+        const a = hit(r);
+        same = z === n || a === hit(rs[z]) ? a : undefined;
       }
+      wd = word;
+      const im = same !== undefined ? same : hit(r);
+      let t = "p"; // bare page
+      if (im) {
+        const g = grid(im);
+        if (!g) t = BAKING.has(im) ? (w.dataset.tone ?? "") : "";
+        else {
+          // object-fit: cover, centred: where the letter falls in the whole picture
+          const b = im.getBoundingClientRect();
+          const k = Math.max(b.width / im.naturalWidth, b.height / im.naturalHeight),
+            dw = im.naturalWidth * k,
+            dh = im.naturalHeight * k;
+          const at = (x: number) => Math.floor(clamp((x - b.left + (dw - b.width) / 2) / dw, 0, 0.999) * GW);
+          const row = Math.floor(clamp((cy - b.top + (dh - b.height) / 2) / dh, 0, 0.999) * GH) * GW;
+          const c0 = at(Math.max(r.left, b.left)),
+            c1 = at(Math.min(r.right, b.right));
+          let sum = 0;
+          for (let c = c0; c <= c1; c++) sum += g[row + c];
+          // a letter across the photo's edge belongs to whichever side holds most of it: the hit test alone is off by a pixel there
+          t = Math.min(r.right, b.right) - Math.max(r.left, b.left) < r.width / 2 ? "p" : sum / (c1 - c0 + 1) >= LIGHT ? "k" : "w";
+        }
+      }
+      ts[n] = t;
     }
-    ts[n] = t;
+  } finally {
+    if (lid) lid.inert = true;
   }
   // one tone per word: a word takes what most of its letters sit on, so it turns whole and never splits black and white.
   // A letter over the bare page, where a word hangs past its photo, keeps the page tone: the photo's white is lost on the light page (QA, #1203).
@@ -266,7 +274,11 @@ export function heroStill(root: HTMLElement) {
   run();
   const ac = new AbortController();
   addEventListener("resize", run, { signal: ac.signal });
-  const look = window.setInterval(run, 600); // photos still loading: the tagline words read them as they arrive
+  /* Photos still loading: the tagline words read them as they arrive. A photo landing retones, and the 600ms look stops after 12s
+     (it ran for good: a lazy photo off screen never completes, idle audit 2026-12-14). */
+  el.addEventListener("load", run, { capture: true, signal: ac.signal });
+  let n = 0;
+  const look = window.setInterval(() => (run(), ++n >= 20 && clearInterval(look)), 600);
   return () => {
     ac.abort();
     clearInterval(look);
@@ -333,10 +345,55 @@ export const heroDrivers: Driver[] = [
       // always: phones keep the wordmark out of the bar while the hero is on screen (mtscroll.css)
       addEventListener("scroll", past, { passive: true, signal: ac.signal });
       past();
-      // the idle wall swaps a photo with no frame running; past the hero there are no captions to tone (re-audit 2026-12-13)
-      const look = window.setInterval(() => document.documentElement.hasAttribute("data-mt-pasthero") || toneCaptions(st), 300);
+      /* The idle wall swaps a photo with no frame running. Retone on the change itself, not on a timer: a card turn passing edge-on (the
+         photo seen changes there) and ending, a photo's src or load, the splash landing, a resize. A 300ms timer kept the page 4 to 5% busy at
+         rest (audit 2026-12-13). Scroll goes through heroFrame. */
+      let soon = 0;
+      const retone = () =>
+        soon ||
+        (soon = requestAnimationFrame(() => {
+          soon = 0;
+          // past the hero there are no captions to tone, and a phone's tagline is one ink (heroFrame)
+          if (st.mode === "p" || document.documentElement.hasAttribute("data-mt-pasthero")) return;
+          st.toned = 0; // a change, not a frame: past the throttle
+          toneCaptions(st);
+        }));
+      // a swap's incoming photo (mt-dev) only counts once turned in: its src and load change nothing under a letter yet
+      const plain = (n: EventTarget | Node | null) => n instanceof HTMLImageElement && !n.classList.contains("mt-dev");
+      /* The last intro step comes while the splash's columns still rise (intro/index.tsx): toned then, a light theme word over a dark photo
+         faded in dark and turned white once the splash ended (Mac QA, #2190). Each splash move retones as it lands, so the tagline's fade
+         starts on the settled wall. A tap or key hurries the splash and the wall still moves as the tagline fades in: then it is followed
+         frame by frame until it lands. */
+      const settle = () => {
+        const as = st.wall?.getAnimations?.({ subtree: true }) ?? [];
+        as.forEach((a) => a.finished.then(() => ac.signal.aborted || retone(), () => {}));
+        const follow = () => {
+          if (ac.signal.aborted || !as.some((a) => a.playState === "running")) return;
+          if (as.some((a) => a.playbackRate > 1)) retone();
+          requestAnimationFrame(follow);
+        };
+        follow();
+      };
+      const mo = new MutationObserver((rs) => {
+        if (rs.some((r) => r.attributeName === "data-mt-intro")) settle();
+        if (rs.some((r) => r.target === document.documentElement || plain(r.target))) retone();
+      });
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mt-intro", "data-mt-pasthero"] });
+      if (st.wall) {
+        const on = { capture: true, signal: ac.signal };
+        mo.observe(st.wall, { subtree: true, attributes: true, attributeFilter: ["src", "srcset"] });
+        st.wall.addEventListener("load", (e) => plain(e.target) && retone(), on);
+        // just past edge-on (hero.tsx EDGE, 0.479 of the turn) the new photo faces out; the turn's end and the old photo's drop follow
+        st.wall.addEventListener("animationstart", (e) => e.animationName === "mt-flip-in" && setTimeout(() => ac.signal.aborted || retone(), FLIP * 0.55), on);
+        st.wall.addEventListener("animationend", (e) => e.target instanceof HTMLImageElement && retone(), on);
+      }
+      addEventListener("resize", retone, { signal: ac.signal });
+      baked = retone;
+      retone();
       const off = () => {
-        clearInterval(look);
+        baked = null;
+        mo.disconnect();
+        cancelAnimationFrame(soon);
         ac.abort();
         document.documentElement.removeAttribute("data-mt-flip");
         document.documentElement.style.removeProperty("--mt-flip");

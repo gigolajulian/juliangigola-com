@@ -10,7 +10,8 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
-import { Layout, LayoutContent, LayoutHeader, LayoutPanel, HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, LayoutPanel, HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
+import { PageHead } from "@/components/leads/page-head";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -25,6 +26,7 @@ import { TZ, DAY_MS } from "@/lib/time-zone";
 import { startsFor, instantIn } from "@/lib/booking/slots";
 import type { LeadSummary } from "@/lib/leads/leads";
 import { type Size } from "@/lib/leads/lead-desk";
+import { iosPhone, LeadRow } from "@/components/leads/lead-row";
 import { adminCall } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 
@@ -133,20 +135,16 @@ export function CalendarDesk({
       height="fill"
       defaultHasDividers
       header={
-        <LayoutHeader>
-          <VStack gap={3}>
-            <VStack gap={0}>
-              <Eyebrow>{tab === "bookings" ? "CALLS AND SESSIONS · PACIFIC" : "WHAT THE BOOKING PAGE OFFERS"}</Eyebrow>
-              <Heading level={1} weight="bold">
-                Calendar
-              </Heading>
-            </VStack>
+        <PageHead
+          title="Calendar"
+          meta={tab === "bookings" ? "Calls and sessions · Pacific" : "What the booking page offers"}
+          tabs={
             <TabList value={tab} onChange={(v) => setTab(v as typeof tab)} hasDivider layout="hug">
               <Tab value="bookings" label="Bookings" />
               <Tab value="availability" label="Availability" />
             </TabList>
-          </VStack>
-        </LayoutHeader>
+          }
+        />
       }
       content={
         tab === "bookings" ? (
@@ -207,7 +205,19 @@ function Bookings({ leads, size, open, today }: { leads: LeadSummary[]; size: Si
             {its.length ? (
               <List hasDividers>
                 {its.map((it, i) =>
-                  it.lead ? (
+                  it.lead && iosPhone(size) ? (
+                    <LeadRow
+                      key={`l${it.lead.id}`}
+                      l={it.lead}
+                      open={open}
+                      right={
+                        <Text type="code" size="sm" color="accent">
+                          {time(it.at)}
+                        </Text>
+                      }
+                      meta={`${it.lead.stage === "Call booked" ? "Call" : (it.lead.kind ?? "Session")} · ${it.lead.stage}`}
+                    />
+                  ) : it.lead ? (
                     <ListItem
                       key={`l${it.lead.id}`}
                       onClick={() => open(it.lead!)}

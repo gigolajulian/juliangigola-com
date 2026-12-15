@@ -17,6 +17,13 @@ const txn = (id: string, what: string) => ({
 });
 
 describe("MoneyDesk", () => {
+  it("puts the Stripe mode in the page head's meta line under the title", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ available: 100, pending: 0, test: true, txns: [], more: false }), { status: 200 })));
+    render(<MoneyDesk />);
+    const mode = await screen.findByText("Stripe · test mode");
+    expect(screen.getByRole("heading", { level: 1, name: "Money" }).parentElement).toBe(mode.parentElement);
+  });
+
   it("shows the balance and pages the transactions with Show more", async () => {
     const fetch = vi.fn(
       async (url: string) =>
@@ -76,5 +83,41 @@ describe("MoneyDesk", () => {
     expect(await screen.findByText("Tue, Dec 8, to your bank")).toBeTruthy();
     expect(screen.getByText("This month, 3.1% of card payments")).toBeTruthy();
     expect(screen.getByText("By session type, 2026")).toBeTruthy();
+  });
+
+  it("keeps one row of tiles with no repeats, and does not say None while money is on the way", async () => {
+    const ledger = {
+      rows: [
+        { at: "2026-12-01T12:00:00.000Z", name: "Yves Roland", kind: "payment", amount: 100, note: "Stripe" },
+        { at: "2026-11-01T12:00:00.000Z", name: "Jenin", kind: "payment", amount: 100, note: "Stripe, pi_3UVLFn2Bylws4J9O13zRBKgb" },
+      ],
+      paidAll: 200,
+      paidMonth: 100,
+      paidLastMonth: 100,
+      outstanding: 90,
+      owed: [],
+      byMonth: [{ month: "2026-12", paid: 100 }],
+      byKind: [],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        Response.json(
+          url.includes("/stats")
+            ? { ledger }
+            : { available: 24188, pending: 6087, txns: [], more: false, payouts: [], fees: { month: 678, card: 20000 } },
+        ),
+      ),
+    );
+    render(<MoneyDesk />);
+    expect(await screen.findByText("$60.87")).toBeTruthy();
+    expect(screen.getByText("On the way, no date yet")).toBeTruthy();
+    expect(screen.queryByText("None")).toBeNull();
+    expect(screen.getByText("$241.88")).toBeTruthy();
+    // owed and paid this month each show once; the old Payments and balance tiles are gone
+    for (const k of ["OWED TO ME", "PAID THIS MONTH", "OUTSTANDING", "THIS MONTH", "ON THE WAY"]) expect(screen.queryAllByText(k).length).toBe(k === "OWED TO ME" || k === "PAID THIS MONTH" ? 1 : 0);
+    // How reads in plain words, never a Stripe id
+    expect(screen.getAllByText("Card").length).toBe(2);
+    expect(screen.queryByText(/pi_/)).toBeNull();
   });
 });

@@ -3,8 +3,9 @@ import { POST as gmail } from "@/app/api/leads/gmail/route";
 import { POST as backfill } from "@/app/api/leads/reply/route";
 import { forgetToken } from "@/lib/google";
 import { CURSOR } from "@/lib/leads/sync/gmail-sync";
-import { backfillSent, BACKFILL_RESERVE, importTone, ingestMail, mailText, replyDesk, sortMail, type FullMsg } from "@/lib/leads/reply/ingest";
-import { NEURON_CAP, personRows, spend } from "@/lib/leads/reply/store";
+import { saveDraft } from "@/lib/leads/reply/draft";
+import { backfillSent, BACKFILL_RESERVE, importTone, ingestMail, mailText, replyDesk, resortOpen, sortMail, type FullMsg } from "@/lib/leads/reply/ingest";
+import { addMail, NEURON_CAP, personRows, spend } from "@/lib/leads/reply/store";
 import { buryLead, writeLead } from "@/lib/leads/lead-store";
 import { applyLeadEvent } from "@/lib/leads/leads";
 import { subjectExport } from "@/lib/admin/subject-export";
@@ -122,6 +123,7 @@ describe("ingestMail", () => {
     const d = on();
     await ingestMail(d, await s(), msg("n1", "Shop <news@shop.com>", "Sale", {}, [{ name: "List-Unsubscribe", value: "<x>" }]), never);
     await ingestMail(d, await s(), msg("o1", "book@juliangigola.com", "Reminder"), never);
+    await ingestMail(d, await s(), msg("o2", "Site <enquiries@notifications.juliangigola.com>", "New booking"), never);
     await ingestMail(d, await s(), msg("m1", "sofia@example.com", "Hi"), never);
     await ingestMail(d, await s(), msg("m1", "sofia@example.com", "Hi"), never);
     expect(db.raw.prepare("SELECT id FROM mail").all()).toEqual([{ id: "m1" }]);
@@ -163,6 +165,56 @@ describe("ingestMail", () => {
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM examples").get()).toEqual({ n: 1 });
     const { examples } = await personRows(db, await s(), await (await s()).id("sofia@example.com"));
     expect(examples[0]).toMatchObject({ incoming: "Do you shoot in Napa?", reply: "Yes, Napa works." });
+  });
+});
+
+describe("resortOpen", () => {
+  const never = async () => false;
+  const open = async (id: string, from: string, category: "brand" | "wedding", state: "new" | "replied" = "new") =>
+    addMail(db, await s(), { id, thread: `t${id}`, person: `p${id}`, category, state, received: 1000 }, { from, subject: "Hi", text: "I am a film student, can I assist?" });
+  const row = (id: string) => db.raw.prepare("SELECT category, state, draft IS NOT NULL AS has FROM mail WHERE id = ?").get(id);
+
+  async function seed() {
+    const seal = await s();
+    await open("a", "ana@example.com", "brand");
+    await saveDraft(db, seal, "a", { text: "Hi Ana, a quote is attached.", learned: [], template: false });
+    await open("b", "ben@example.com", "brand");
+    await saveDraft(db, seal, "b", { text: "Hi Ben.", learned: [], template: false, gmail: { id: "g1", messageId: "m1" } } as never);
+    await open("c", "enquiries@notifications.juliangigola.com", "wedding");
+    await open("d", "businessprofile-noreply@google.com", "wedding");
+    await open("e", "eve@example.com", "brand", "replied");
+  }
+
+  it("moves a brand row to collab and clears its unsaved draft, keeps a draft already in Gmail, files own and no-reply mail", async () => {
+    await seed();
+    const ai = fakeAi("collab");
+    expect(await resortOpen({ db, ai }, await s(), never)).toBe(4);
+    expect(row("a")).toEqual({ category: "collab", state: "new", has: 0 });
+    expect(row("b")).toEqual({ category: "collab", state: "drafted", has: 1 });
+    expect(row("c")).toMatchObject({ state: "not_lead" });
+    expect(row("d")).toMatchObject({ state: "not_lead" });
+    expect(row("e")).toEqual({ category: "brand", state: "replied", has: 0 });
+    expect(ai.calls).toHaveLength(2);
+    expect(db.raw.prepare("SELECT value FROM cursor WHERE job = 'resort:v1'").get()).toEqual({ value: "done" });
+  });
+
+  it("does nothing the second time", async () => {
+    await seed();
+    await resortOpen({ db, ai: fakeAi("collab") }, await s(), never);
+    const ai = fakeAi("wedding");
+    expect(await resortOpen({ db, ai }, await s(), never)).toBe(0);
+    expect(ai.calls).toEqual([]);
+    expect(row("a")).toMatchObject({ category: "collab" });
+  });
+
+  it("waits, not done, when the day's cap cannot cover every row", async () => {
+    await seed();
+    await spend(db, NEURON_CAP - 5);
+    const ai = fakeAi("collab");
+    expect(await resortOpen({ db, ai }, await s(), never)).toBe(0);
+    expect(ai.calls).toEqual([]);
+    expect(row("a")).toMatchObject({ category: "brand" });
+    expect(db.raw.prepare("SELECT value FROM cursor WHERE job = 'resort:v1'").get()).toBeUndefined();
   });
 });
 

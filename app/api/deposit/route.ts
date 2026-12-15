@@ -82,8 +82,10 @@ export async function POST(request: Request) {
 
   // The card sends one hold id per tab (`holdId` in deposit-step.tsx), so its own hold never blocks its retry.
   const hold = typeof asked === "string" && HOLD_ID.test(asked) ? asked : crypto.randomUUID();
+  // This taking of the hold only, so a late failure for an earlier intent never frees the retry's time.
+  const take = crypto.randomUUID();
   try {
-    const held = await lockOp(env, "hold", { id: hold, slug: b.slug, start: b.start }).catch((e: unknown) => {
+    const held = await lockOp(env, "hold", { id: hold, slug: b.slug, start: b.start, take }).catch((e: unknown) => {
       console.error("deposit hold", String(e));
       return null;
     });
@@ -95,7 +97,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const pi = await stripe(env.STRIPE_SECRET_KEY, "/payment_intents", intentForm(b, hold));
+    const pi = await stripe(env.STRIPE_SECRET_KEY, "/payment_intents", intentForm(b, hold, take));
     return json({ clientSecret: pi.client_secret, intentId: pi.id, amount: amountOf(b.slug), currency: CURRENCY });
   } catch (e) {
     return upstreamError("deposit intent", e, PAYMENTS_DOWN);

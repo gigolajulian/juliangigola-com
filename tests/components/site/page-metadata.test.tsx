@@ -4,6 +4,7 @@ import * as service from "@/app/[service]/page";
 import * as book from "@/app/book/[slug]/page";
 import * as campus from "@/app/graduation-photos/[campus]/page";
 import { LINKABLE, UNLISTED } from "@/lib/work/work";
+import { CANONICAL_TO } from "@/lib/work/project-href";
 import { BOOK_MENU, BOOKING_PAGES, pageForSession } from "@/lib/booking/service-pages";
 import { BOOK_ROWS } from "@/lib/home/data";
 import { ABOUT } from "@/components/home/book-online";
@@ -25,7 +26,7 @@ describe("/portfolio/[slug]", () => {
   it("claims its own canonical, noindexes an unlisted one, and titles an unknown slug as the 404", async () => {
     for (const p of LINKABLE) {
       const m = await project.generateMetadata(params({ slug: p.slug }));
-      expect(m.alternates?.canonical).toBe(p.slug === "weddings" ? "/weddings" : `/portfolio/${p.slug}`);
+      expect(m.alternates?.canonical).toBe(CANONICAL_TO[p.slug] ?? `/portfolio/${p.slug}`);
       const seo = SESSION_SEO[p.slug] ?? DISCIPLINE_SEO[p.slug];
       // a session or one-gallery discipline is titled for its search; a project keeps its name and says what it is
       if (seo) expect(m.title).toBe(seo.title);
@@ -38,7 +39,7 @@ describe("/portfolio/[slug]", () => {
     }
     expect(await project.generateMetadata(params({ slug: "wired-magazine" }))).toMatchObject({
       title: "WIRED MAGAZINE, Brand Campaign",
-      description: "Brand Campaigns by Julian Gigola, with client Wired. Photographer and creative director in the San Francisco Bay Area.",
+      description: "WIRED MAGAZINE: Brand Campaigns by Julian Gigola, with client Wired. Photographer and creative director in the San Francisco Bay Area.",
     });
     expect((await project.generateMetadata(params({ slug: "coverart" }))).title).toBe("Album & Single Cover Art, SF Bay Area");
     expect(await project.generateMetadata(params({ slug: "no-such-project" }))).toEqual({ title: "Frame not found", robots: { index: false, follow: true } });

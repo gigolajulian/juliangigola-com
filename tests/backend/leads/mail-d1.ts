@@ -15,14 +15,15 @@ const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as { Data
 /** D1's shape over node:sqlite, with the real migration applied. */
 export function d1(): MailDb & { raw: Sqlite } {
   const raw = new DatabaseSync(":memory:");
-  for (const f of ["0001_reply_desk.sql", "0002_reply_cursor.sql"]) raw.exec(readFileSync(`migrations/jg-mail/${f}`, "utf8"));
+  for (const f of ["0001_reply_desk.sql", "0002_reply_cursor.sql", "0003_contacts.sql"]) raw.exec(readFileSync(`migrations/jg-mail/${f}`, "utf8"));
   return {
     raw,
     prepare: (sql) => ({
       bind: (...v) => {
         const st = raw.prepare(sql);
                 return {
-          run: async () => st.run(...v),
+          // D1 reports changed rows under `meta`.
+          run: async () => ({ meta: { changes: Number((st.run(...v) as { changes: number | bigint }).changes) } }),
           all: async <T>() => ({ results: st.all(...v) as T[] }),
           first: async <T>() => (st.get(...v) as T | undefined) ?? null,
         };

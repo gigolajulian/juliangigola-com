@@ -11,7 +11,7 @@ import { PageFoot } from "@/components/site/foot";
 import { Calendar } from "@/components/booking/flow";
 import { weekdayDateLabel, localDayKey } from "@/components/booking/picker/dates";
 import { Icon } from "@/components/site/icon";
-import { Failed, Field, FlowShell, Hidden, SendButton, useEnquiry, type Shell } from "@/components/enquiry/flow";
+import { Failed, Field, FlowShell, Hidden, SendButton, emailBlur, useEnquiry, type Shell } from "@/components/enquiry/flow";
 import { duration } from "@/lib/booking/rules";
 import { LENGTH, SESSIONS, TAB_ORDER, priceLabel, type SessionSlug } from "@/lib/booking/catalog";
 import { looksLikeEmail, noSubscribe } from "@/lib/utils";
@@ -252,7 +252,7 @@ export function BookFlow({
       key={slug}
       path={S.cal}
       title={`Pick a time for ${S.name}`}
-      skin={{ shell, name: S.name, from: S.from }}
+      skin={{ shell, name: S.name, from: S.from, includes: S.includes }}
       startView={startView ?? callView}
     />
   );
@@ -368,7 +368,7 @@ function OnRequest(props: { slug: SessionSlug; shell: Shell }) {
   return props.shell({
     steps: ["Date", "Shoot", "You", "Sent"],
     at: 1,
-    head: "Book a session",
+    head: props.slug === "weddings" ? "Pick a date" : "Book a session",
     sub: "My studio is in San Jose, and I travel across the Bay Area.",
     body: <p className="lbl mute">{SESSIONS[props.slug].name} is on request. Pick a preferred date and I’ll confirm it with a quote.</p>,
     sum: [],
@@ -383,7 +383,7 @@ function OnRequestFlow({ slug, shell, stamp }: { slug: SessionSlug; shell: Shell
   const [view, setView] = React.useState<"week" | "month">("week");
   const [day, setDay] = React.useState(() => new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
   const [anchor, setAnchor] = React.useState(day);
-  const [where, setWhere] = React.useState<"studio" | "location">("studio");
+  const [where, setWhere] = React.useState<"studio" | "location">(slug === "weddings" ? "location" : "studio");
   const [v, setV] = React.useState({ idea: "", name: "", email: "", phone: "", note: "" });
   const [err, setErr] = React.useState<Record<string, string>>({});
   const f = (key: keyof typeof v) => ({ k: key, value: v[key], err: err[key], onChange: (x: string) => setV({ ...v, [key]: x }) });
@@ -410,7 +410,7 @@ function OnRequestFlow({ slug, shell, stamp }: { slug: SessionSlug; shell: Shell
   let parts: Omit<Parameters<Shell>[0], "steps" | "at" | "sum">;
   if (at === 1) {
     parts = {
-      head: "Book a session",
+      head: slug === "weddings" ? "Pick a date" : "Book a session",
       sub: "My studio is in San Jose, and I travel across the Bay Area.",
       body: (
         <>
@@ -478,7 +478,7 @@ function OnRequestFlow({ slug, shell, stamp }: { slug: SessionSlug; shell: Shell
       body: (
         <>
           <Field label="Name" ac="name" req {...f("name")} />
-          <Field label="Email" type="email" ac="email" req {...f("email")} />
+          <Field label="Email" type="email" ac="email" req {...f("email")} onBlur={emailBlur(v.email, setErr)} />
           <Field label="Phone" type="tel" ac="tel" {...f("phone")} />
           <Field label="Anything I should know" {...f("note")} />
           <Failed state={state} />

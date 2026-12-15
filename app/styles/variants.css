@@ -95,3 +95,32 @@
 /* The booking picker on a short window, where it tightens its gaps and
    boxes. */
 @custom-variant tp-short (@media (max-height: 50rem));
+
+/* The site editor (`components/admin/editor.tsx`) lays out as three columns
+   from `xl` up, or as one stack with sheets below it. Embedded in the Leads
+   desk (`data-editor-desk` on its root) it sits in a column of its own and
+   takes the stack at any window width. `page-xl` and `page-2xl` are `xl` and
+   `2xl` that stand down inside the desk; `compact` is `max-xl` plus the desk.
+   `:where` keeps the desk test at zero specificity. */
+@custom-variant page-xl {
+  @media (width >= 80rem) {
+    &:not(:where([data-editor-desk], [data-editor-desk] *)) {
+      @slot;
+    }
+  }
+}
+@custom-variant page-2xl {
+  @media (width >= 96rem) {
+    &:not(:where([data-editor-desk], [data-editor-desk] *)) {
+      @slot;
+    }
+  }
+}
+@custom-variant compact {
+  @media (width < 80rem) {
+    @slot;
+  }
+  &:where([data-editor-desk], [data-editor-desk] *) {
+    @slot;
+  }
+}

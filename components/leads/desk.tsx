@@ -10,6 +10,7 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import "@astryxdesign/core/astryx.css";
+import { createSwipe } from "@astryxdesign/core/Swipe";
 import "@astryxdesign/theme-neutral/theme.css";
 import * as React from "react";
 import { defineTheme, Theme } from "@astryxdesign/core/theme";
@@ -17,21 +18,23 @@ import { neutralTheme } from "@astryxdesign/theme-neutral/built";
 import { useMediaQuery } from "@astryxdesign/core/hooks";
 import { CommandPalette } from "@astryxdesign/core/CommandPalette";
 import { createStaticSource } from "@astryxdesign/core/Typeahead";
-import { Layout, LayoutContent, LayoutHeader, LayoutPanel, HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, LayoutPanel, HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
+import { Meta, PageHead, SectionTabs } from "@/components/leads/page-head";
 import { Button } from "@astryxdesign/core/Button";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
 import { List, ListItem } from "@astryxdesign/core/List";
-import { Heading, Text } from "@astryxdesign/core/Text";
+import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
+import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { LockedGate } from "@/components/desk/sign-in";
 import { MailDot } from "@/components/leads/mail-state";
 import { LeadDesk, type LeadAsk } from "@/components/leads/lead";
 import { FROST_ROOM, frostBar, GLASS, setUnreadBadge, WIN_CSS } from "@/components/leads/shared";
-import { deskCall, inFilter, isSetAside, matches, sendLeadPatch, type Size } from "@/lib/leads/lead-desk";
+import { deskCall, groupAt, inFilter, type Group, isSetAside, isSnoozed, matches, sendLeadPatch, type Size } from "@/lib/leads/lead-desk";
 import { loadErrorText, LOCKED } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { useSiteThemeRead } from "@/lib/site-theme";
@@ -48,17 +51,23 @@ import { CalendarDesk } from "@/components/leads/calendar";
 import { MoneyDesk } from "@/components/leads/money";
 import { ASIDE, AsideDesk, LicencesDesk } from "@/components/leads/lists";
 import { About, joinParts, Age, Next } from "@/components/leads/row";
+import { iosPhone, LeadRow, SwipeCtx } from "@/components/leads/lead-row";
+import { LeadSheets, type SheetReq } from "@/components/leads/sheets";
+import { PeekCtx, type PeekAct } from "@/components/leads/peek";
 import { InvoicesDesk } from "@/components/leads/invoices";
-import { MailDesk, waiting, type DeskMail } from "@/components/leads/reply";
+import { ContactsDesk } from "@/components/leads/contacts";
+import type { Contact } from "@/lib/leads/reply/contacts";
+import { draftFor, MailDesk, waiting, type DeskMail } from "@/components/leads/reply";
 import { PanelDesk, StatsDesk } from "@/components/leads/numbers";
 import { DeviceDesk, HoursDesk, TemplatesDesk } from "@/components/leads/setup-panels";
 import { type Filter } from "@/lib/leads/lead-desk";
 import { ProofsDesk } from "@/components/proofs/desk";
+import { PagesDesk, type PagesWorkData } from "@/components/leads/pages-work";
 import {
   Eyebrow,
   FIND_KEY,
   FindGlyph,
-  GO,
+  goItems,
   isView,
   Nav,
   More,
@@ -70,9 +79,8 @@ import {
   type View,
 } from "@/components/leads/desk-nav";
 import { date, OpenLeadPanel } from "@/components/leads/lead-panel";
-import { DAY_MS, pacificFormat, WEEK_MS } from "@/lib/time-zone";
+import { DAY_MS, pacificFormat } from "@/lib/time-zone";
 
-type Group = "now" | "week" | "waiting";
 
 /* The site's tokens (app/styles/tokens.css): warm near-black, one teal accent; the site's own Inter Tight and Plex Mono. */
 const leadsTheme = defineTheme({
@@ -97,10 +105,14 @@ const GROUPS: [Group, string][] = [
   ["waiting", "Waiting on them"],
 ];
 /** A day from the moment of the swipe or press. */
+/** How long Done quiets a lead: my move is done, so it waits on them for a month unless they write first. */
+const DONE_DAYS = 30;
 const dayOn = () => new Date(Date.now() + DAY_MS).toISOString();
 const BOARD_STORE = "jg-leads-board";
-const stamp = (t: number) =>
-  pacificFormat({ weekday: "short", month: "short", day: "numeric" }).format(new Date(t)).toUpperCase().replace(",", "");
+
+/* A phone held sideways: the app is portrait only (the manifest says so; Safari tabs ignore that), so a line over the desk asks for the phone upright. */
+const TURN_CSS =
+  "[data-turn]{display:none}@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){[data-astryx-desk]{visibility:hidden}[data-turn]{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:var(--color-background-body);color:var(--color-text-primary);font:400 16px/1.4 var(--font-family-body)}}";
 
 /* The palette on a phone: the whole screen, as a sheet, with the list taking what the field leaves. */
 const SHEET_CSS =
@@ -116,8 +128,11 @@ function useStoredFlag(key: string): [boolean, (on: boolean) => void] {
   return [on, set];
 }
 
+/** A public project or page the palette can open: `group` is "Projects" or "Pages". */
+export type SiteLink = { href: string; label: string; group: "Projects" | "Pages" };
+
 /** What the Ctrl or Cmd K palette offers: every lead by name, email, shoot or stage, actions on the open lead, then every page. */
-function finderItems(leads: LeadSummary[] | null, openName: string | undefined): Found[] {
+function finderItems(leads: LeadSummary[] | null, openName: string | undefined, site: SiteLink[] = []): Found[] {
   return [
     ...(leads ?? [])
       .filter((l) => !l.trashedAt && l.id)
@@ -140,24 +155,19 @@ function finderItems(leads: LeadSummary[] | null, openName: string | undefined):
         ]
       : []),
     { id: "go:new", label: "New lead", auxiliaryData: { group: "Do", words: ["add", "lead"] } },
-    ...GO,
+    ...goItems(),
+    // Public projects and pages: picking one opens it in a new tab.
+    ...site.map((l) => ({ id: `site:${l.href}`, label: l.label, auxiliaryData: { group: l.group, words: [l.href] } })),
   ];
 }
 
-/** Where a lead sits on the home list, or null when it is not open. `at` is when the list loaded. */
-const groupAt =
-  (at: number) =>
-  (l: LeadSummary): Group | null => {
-    if (inFilter(l, "needs")) return "now";
-    if (!inFilter(l, "open")) return null;
-    if (inFilter(l, "upcoming") && Date.parse(l.when!) < at + WEEK_MS) return "week";
-    return "waiting";
-  };
-
 /** A phone's tab roots, and the pages beside them; anything else on a phone is opened from More and pushes over it. */
-const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "mail", "new"];
+const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "mail", "contacts", "new"];
+/** With lib/flags/leadsios.ts on, Money is a tab of its own, and its Invoices and Licences are its tab row: not pushed over More. */
+const roots = () => (LEADS_IOS ? [...ROOTS, "money", "invoices", "licences"] : ROOTS);
 
-export function LeadsDesk() {
+/** `pagesWork`: the Pages and work page, sent by app/admin/leads/page.tsx only with lib/flags/deskpages.ts on. */
+export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWork?: PagesWorkData }) {
   const [leads, setLeads] = React.useState<LeadSummary[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
@@ -167,11 +177,18 @@ export function LeadsDesk() {
   const [screen, setScreen] = React.useState<View>("today");
   const [fresh, setFresh] = React.useState<Lead | null>(null);
   const [calTab, setCalTab] = React.useState<"bookings" | "availability">("bookings");
-  const [asideTab, setAsideTab] = React.useState<Filter>("snoozed");
+  const [asideTab, setAsideTab] = React.useState<Filter | null>(null);
   // List or Board, kept on this device. The desk draws nothing until mounted (see `mode`), so no hydration gap.
   const [board, setBoard] = useStoredFlag(BOARD_STORE);
   // The gallery a lead's Galleries section opened the Proofs desk on; the side nav opens it on the list.
   const [proofPick, setProofPick] = React.useState<string | null>(null);
+  // Pages and work on a phone: the editor is pushed over the list.
+  const [pagesEditing, setPagesEditing] = React.useState(false);
+  // The editor there holds edits that are only in memory until published; leaving the page asks first.
+  const pagesDirty = React.useRef(false);
+  // A cancelled Back has used up its history step: a new key puts one back (useLeadHistory)
+  const [rearm, setRearm] = React.useState(0);
+  const [mailPick, setMailPick] = React.useState<string | null>(null);
   const [templates, setTemplates] = React.useState<Template[]>([]);
   const [templatesError, setTemplatesError] = React.useState<string | null>(null);
   // When the list was loaded: groups by date without reading the clock during render.
@@ -180,6 +197,14 @@ export function LeadsDesk() {
   const [finding, setFinding] = React.useState(false);
   // What the palette asked the open lead to do (add a task, start an invoice).
   const [ask, setAsk] = React.useState<LeadAsk | null>(null);
+  // The phone's bottom sheets (lib/flags/leadsios.ts): Move stage, Reply, Call, New lead.
+  const [sheet, setSheet] = React.useState<SheetReq>(null);
+  const [undo, setUndo] = React.useState<{ id: string; name: string; prev: string; unread: boolean } | null>(null);
+  React.useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 6000);
+    return () => clearTimeout(t);
+  }, [undo]);
   const isPhone = useMediaQuery("(max-width: 760px)");
   // Wide from 1180, an iPad on its side: the rail below is what leaves room for the open lead.
   const isMid = useMediaQuery("(max-width: 1179px)");
@@ -187,16 +212,25 @@ export function LeadsDesk() {
   // desk motion (off with ?swipeback=0): a lead, or a page opened from More on a phone, pushes in over the page below and is a history entry;
   // in the installed app it drags off from the left edge (components/leads/swipe-back.tsx)
   const swipe = swipeBackOn();
-  const sub = isPhone && !ROOTS.includes(screen);
+  const sub = isPhone && !roots().includes(screen);
   const closeLead = React.useCallback(() => setOpen(null), []);
+  /** Leaving Pages and work: true when nothing unpublished is there, or when asked and told to go. */
+  const leavePages = React.useCallback(() => {
+    if (pagesDirty.current && !window.confirm("Leave without publishing? Edits on Pages and work are not saved and will be lost.")) return false;
+    pagesDirty.current = false;
+    return true;
+  }, []);
   const stepBack = React.useCallback(() => {
     if (open) setOpen(null);
+    else if (pagesEditing) setPagesEditing(false);
+    else if (screen === "pages" && !leavePages()) setRearm((n) => n + 1);
     else {
       setScreen("more");
       setProofPick(null);
     }
-  }, [open]);
-  useLeadHistory(swipe, open ?? (sub ? screen : null), stepBack);
+  }, [open, pagesEditing, screen, leavePages]);
+  // the editor on Pages and work is a step of its own, so Back returns to the list, then to More
+  useLeadHistory(swipe, open ?? (sub ? (screen === "pages" ? `pages${pagesEditing ? ":edit" : ""}:${rearm}` : screen) : null), stepBack);
   // the animated back a lead's own back button runs, set by EdgeBack
   const edgePop = React.useRef<(() => void) | null>(null);
   const size: Size = isPhone ? "phone" : isMid ? "mid" : "wide";
@@ -247,6 +281,14 @@ export function LeadsDesk() {
     );
   }, []);
   React.useEffect(loadMail, [loadMail]);
+  // The contacts the reply desk keeps; null while it is off (404), and then Contacts is not offered.
+  const [contacts, setContacts] = React.useState<Contact[] | null>(null);
+  React.useEffect(() => {
+    deskCall<{ contacts: Contact[] }>({ path: "/contacts" }).then(
+      (o) => setContacts(o.contacts),
+      () => setContacts(null),
+    );
+  }, []);
   React.useEffect(() => {
     deskCall<{ templates: Template[] }>({ path: "/templates" })
       .then((o) => {
@@ -266,8 +308,8 @@ export function LeadsDesk() {
   }, []);
   const openName = leads?.find((l) => l.id === open)?.name;
   const finder = React.useMemo(
-    () => createStaticSource<Found>(finderItems(leads, openName), { keywords: (i) => i.auxiliaryData?.words ?? [] }),
-    [leads, openName],
+    () => createStaticSource<Found>(finderItems(leads, openName, site), { keywords: (i) => i.auxiliaryData?.words ?? [] }),
+    [leads, openName, site],
   );
   // Astryx follows the site's own light/dark (html[data-theme], dark when unset), so the ink matches the page behind it.
   // Unknown until read: Astryx's root Theme writes data-theme onto <html> itself, so mounting it with a guess would lock that guess in.
@@ -320,7 +362,12 @@ export function LeadsDesk() {
   // The home list once per change: open leads that match, each with its group, and each group in its own order.
   const { live, groupOf, rows, grouped } = React.useMemo(() => {
     const live = (leads ?? []).filter((l) => !l.trashedAt);
-    const groupOf = groupAt(at);
+    const base = groupAt(at);
+    // iPhone (LEADS_IOS): a snoozed or Done lead leaves the list for Put aside, so its swipe's slide-out ends with the row gone and Undo brings it back.
+    const groupOf = (l: LeadSummary): Group | null => {
+      const g = base(l);
+      return iosPhone(size) && g === "waiting" && isSnoozed(l) ? null : g;
+    };
     const rows = live
       .filter((l) => matches(l, words))
       .map((l) => [l, groupOf(l)] as const)
@@ -337,12 +384,17 @@ export function LeadsDesk() {
         ] as const,
     );
     return { live, groupOf, rows, grouped };
-  }, [leads, at, words]);
+  }, [leads, at, words, size]);
 
   const show = (v: View) => {
+    // New lead is a sheet over the page you are on, not a page of its own
+    if (v === "new" && iosPhone(size)) return setSheet({ kind: "new" });
+    if (screen === "pages" && v !== "pages" && !leavePages()) return;
     setScreen(v);
+    setPagesEditing(false);
     setOpen(null);
     setProofPick(null);
+    setMailPick(null);
   };
 
   if (error === LOCKED) return <LockedGate desk="Leads" />;
@@ -350,7 +402,9 @@ export function LeadsDesk() {
   const needs = rows.filter(([, g]) => g === "now").length;
   const sel = live.find((l) => l.id === pick) ?? rows[0]?.[0];
   const current = live.find((l) => l.id === open);
-  const changed = (l: Lead) => setLeads((rs) => rs?.map((r) => (r.email === l.email ? { ...r, ...leadSummary(l), id: r.id } : r)) ?? null);
+  // The row becomes the lead's summary, as the list's own rows are: a merge kept a field the write cleared (the server drops an
+  // emptied snoozeUntil), so Undo after Done left the lead snoozed here.
+  const changed = (l: Lead) => setLeads((rs) => rs?.map((r) => (r.email === l.email ? { ...leadSummary(l), id: r.id } : r)) ?? null);
   /** A swipe or a button here: the same PATCH the lead's own Snooze, Archive and stage buttons send. */
   const act = (l: LeadSummary, body: LeadPatch) =>
     sendLeadPatch(l.id!, body, l.rev)
@@ -360,11 +414,25 @@ export function LeadsDesk() {
         load();
       });
   const tomorrow = (l: LeadSummary) => act(l, { snoozeUntil: dayOn() });
+  // Done is my move done: snooze for 30 days, and a new message from them wakes it (applyLeadEvent clears snoozeUntil).
+  const done = (l: LeadSummary) => {
+    act(l, { snoozeUntil: new Date(Date.now() + DONE_DAYS * DAY_MS).toISOString() });
+    setUndo({ id: l.id!, name: l.name || l.email, prev: l.snoozeUntil ?? "", unread: !!l.unread });
+  };
+  const rowSwipe = (l: LeadSummary) =>
+    createSwipe({
+      leading: [{ id: "reply", label: "Reply", variant: "accent", onActivate: () => setSheet({ kind: "reply", lead: l }) }],
+      trailing: [
+        { id: "snooze", label: "Snooze", variant: "neutral", hasRemoval: true, onActivate: () => tomorrow(l) },
+        { id: "done", label: "Done", variant: "accent", hasRemoval: true, onActivate: () => done(l) },
+      ],
+    });
   // The board is for a laptop: a phone keeps the list.
   const boarding = board && size !== "phone";
   // desk motion: counts read "–" until the list lands, not 0
   const wait = swipe && !leads && !error;
-  const eyebrow = `${at ? stamp(at) : ""} · ${wait ? "–" : needs} NEED YOU`;
+  const waitingOn = rows.filter(([, g]) => g === "waiting").length;
+  const meta = `${wait ? "–" : needs} on you${waitingOn ? ` · ${waitingOn} waiting on them` : ""}`;
 
   const newLead =
     size === "phone" ? (
@@ -388,7 +456,7 @@ export function LeadsDesk() {
   const switcher = (
     <SegmentedControl
       label="Open or put aside"
-      value={screen === "aside" || screen === "mail" ? screen : "leads"}
+      value={screen === "aside" || screen === "mail" || screen === "contacts" ? screen : "leads"}
       onChange={(v) => isView(v) && show(v)}
       layout={size === "wide" ? "hug" : "fill"}
       size={size === "phone" ? "lg" : "md"}
@@ -396,6 +464,7 @@ export function LeadsDesk() {
       <SegmentedControlItem value="leads" label={`Open ${wait ? "–" : openCount}`} />
       <SegmentedControlItem value="aside" label={`Put aside ${wait ? "–" : asideCount}`} />
       {mail ? <SegmentedControlItem value="mail" label={`Mail ${mail.filter(waiting).length}`} /> : null}
+      {contacts ? <SegmentedControlItem value="contacts" label="Contacts" /> : null}
     </SegmentedControl>
   );
   const view = (
@@ -404,57 +473,38 @@ export function LeadsDesk() {
       <SegmentedControlItem value="board" label="Board" />
     </SegmentedControl>
   );
-  const title = (
-    <VStack gap={0}>
-      <Eyebrow>{eyebrow}</Eyebrow>
-      <HStack gap={2} vAlign="center">
-        <Heading level={1} weight="bold">
-          Leads
-        </Heading>
-        <RefreshButton />
-      </HStack>
-      <RefreshNote />
-    </VStack>
-  );
-
   const home = (
     <Layout
       height="fill"
       defaultHasDividers
       header={
-        <LayoutHeader>
-          {size === "wide" ? (
-            <HStack gap={3} vAlign="center">
-              <StackItem size="fill">{title}</StackItem>
-              <StackItem>{switcher}</StackItem>
-              {railed ? (
-                search
-              ) : (
-                <Button
-                  label={`Search ${FIND_KEY()}`}
-                  variant="secondary"
-                  size="sm"
-                  icon={<Icon icon={FindGlyph} />}
-                  onClick={() => setFinding(true)}
-                />
-              )}
-              {view}
+        <PageHead
+          title="Leads"
+          meta={
+            <>
+              <Meta>{meta}</Meta>
+              <RefreshNote />
+            </>
+          }
+          tabs={
+            size === "wide" ? (
+              switcher
+            ) : (
+              <VStack gap={3}>
+                {switcher}
+                {search}
+              </VStack>
+            )
+          }
+          actions={
+            <>
+              <RefreshButton />
+              {size === "wide" ? (railed ? search : <Button label={`Search ${FIND_KEY()}`} variant="secondary" size="sm" icon={<Icon icon={FindGlyph} />} onClick={() => setFinding(true)} />) : null}
+              {size !== "phone" ? view : null}
               {newLead}
-            </HStack>
-          ) : (
-            <VStack gap={3}>
-              <HStack gap={2} vAlign="center">
-                <StackItem size="fill">{title}</StackItem>
-                {newLead}
-              </HStack>
-              <HStack gap={3} vAlign="center">
-                <StackItem size="fill">{search}</StackItem>
-                {size === "mid" ? view : null}
-              </HStack>
-              {switcher}
-            </VStack>
-          )}
-        </LayoutHeader>
+            </>
+          }
+        />
       }
       content={
         <LayoutContent role="main" label="Leads" padding={4}>
@@ -488,7 +538,29 @@ export function LeadsDesk() {
                       <Text type="supporting">{these.length}</Text>
                     </HStack>
                     <List hasDividers>
-                      {these.map((l) => (
+                      {these.map((l) => {
+                        // Julian: swipe on the iPhone. Right: later, a day; left: archive.
+                        const swipeActions = {
+                          leading: [{ id: "later", label: "Tomorrow", variant: "neutral" as const, hasRemoval: true, onActivate: () => tomorrow(l) }],
+                          trailing: [
+                            {
+                              id: "archive",
+                              label: "Archived",
+                              variant: "accent" as const,
+                              hasRemoval: true,
+                              onActivate: () => act(l, { archive: true }),
+                            },
+                          ],
+                        };
+                        return LEADS_IOS ? (
+                          <LeadRow
+                            key={l.id}
+                            l={l}
+                            open={(x) => (size === "wide" ? setPick(x.id ?? null) : setOpen(x.id ?? null))}
+                            isSelected={size === "wide" && l.id === sel?.id}
+                            waiting={g === "waiting"}
+                          />
+                        ) : (
                         <ListItem
                           key={l.id}
                           align="first-line"
@@ -521,23 +593,10 @@ export function LeadsDesk() {
                               <Next l={l} waiting={g === "waiting"} />
                             </VStack>
                           }
-                          // Julian: swipe on the iPhone. Right: later, a day; left: archive.
-                          swipeActions={{
-                            leading: [
-                              { id: "later", label: "Tomorrow", variant: "neutral", hasRemoval: true, onActivate: () => tomorrow(l) },
-                            ],
-                            trailing: [
-                              {
-                                id: "archive",
-                                label: "Archived",
-                                variant: "accent",
-                                hasRemoval: true,
-                                onActivate: () => act(l, { archive: true }),
-                              },
-                            ],
-                          }}
+                          swipeActions={swipeActions}
                         />
-                      ))}
+                        );
+                      })}
                     </List>
                   </VStack>
                 );
@@ -565,6 +624,11 @@ export function LeadsDesk() {
       onChange={changed}
       onBack={swipe ? () => (edgePop.current ? edgePop.current() : closeLead()) : closeLead}
       reload={load}
+      draft={draftFor(mail, current.email)}
+      openDraft={(id) => {
+        show("mail");
+        setMailPick(id);
+      }}
       templates={templates}
       others={live.filter((o) => o.id !== current.id)}
       size={size}
@@ -583,6 +647,8 @@ export function LeadsDesk() {
     setOpen(id);
   };
   const openLead = (l: LeadSummary) => setOpen(l.id ?? null);
+  /** What a held row's menu does: Open is the row's own tap, the rest open a sheet. */
+  const peekAct = (a: PeekAct, l: LeadSummary) => (a === "open" ? openLead(l) : setSheet({ kind: a, lead: l }));
   // Cloudflare Access's own sign-out: it drops the CF_Authorization cookie.
   const signOut = () => location.assign(new URL("/cdn-cgi/access/logout", location.origin).href);
   const pages: Partial<Record<View, React.ReactNode>> = {
@@ -601,7 +667,8 @@ export function LeadsDesk() {
         top={switcher}
       />
     ),
-    mail: mail ? <MailDesk mail={mail} reload={loadMail} top={switcher} size={size} /> : undefined,
+    mail: mail ? <MailDesk key={mailPick ?? ""} open={mailPick} mail={mail} reload={loadMail} top={switcher} size={size} /> : undefined,
+    contacts: contacts ? <ContactsDesk contacts={contacts} setContacts={setContacts} top={switcher} size={size} open={(id) => setOpen(id)} /> : undefined,
     stats: <StatsDesk />,
     traffic: <PanelDesk which="traffic" />,
     seo: <PanelDesk which="seo" />,
@@ -610,6 +677,9 @@ export function LeadsDesk() {
     device: <DeviceDesk reload={load} signOut={signOut} />,
     more: <More go={show} find={() => setFinding(true)} />,
     proofs: <ProofsDesk embedded key={proofPick ?? ""} initial={proofPick ?? undefined} />,
+    pages: pagesWork ? (
+      <PagesDesk data={pagesWork} size={size} editing={pagesEditing} setEditing={setPagesEditing} animated={swipe} live={isStandalone()} onDirty={(d) => (pagesDirty.current = d)} />
+    ) : undefined,
     money: <MoneyDesk />,
     calendar: <CalendarDesk leads={live.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
     new: <NewLeadDesk leads={live} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
@@ -626,32 +696,31 @@ export function LeadsDesk() {
         />
       ) : undefined,
   };
-  // Leads carries its own Open / Put aside switch under the title; the other groups keep the tab row.
+  // Leads carries its own Open / Put aside switch in its head; the other groups put their tab row in the page head (SectionTabs).
   const framed = (v: View) => {
     const page = pages[v] ?? home;
     const section = sectionOf(v);
     return section && section[2].length > 1 && section[0] !== "leads" ? (
-      <Layout
-        height="fill"
-        header={
-          <LayoutHeader>
-            <TabList value={v} onChange={(to) => isView(to) && show(to)} hasDivider layout="hug">
-              {section[2].map(([label, to]) => (
-                <Tab key={to} value={to} label={label} />
-              ))}
-            </TabList>
-          </LayoutHeader>
+      <SectionTabs.Provider
+        value={
+          <TabList value={v} onChange={(to) => isView(to) && show(to)} hasDivider layout="hug">
+            {section[2].map(([label, to]) => (
+              <Tab key={to} value={to} label={label} />
+            ))}
+          </TabList>
         }
-        content={page}
-      />
+      >
+        {page}
+      </SectionTabs.Provider>
     ) : (
       page
     );
   };
   const base = framed(screen);
   const shown = lead ?? base;
+  // The editor on Pages and work holds an unpublished draft: a pull would remount it.
   // eslint-disable-next-line react-hooks/refs -- only the touch handlers read it; set after the sign-in return, so no hook can
-  pullOk.current = !lead;
+  pullOk.current = !lead && screen !== "pages";
   if (!mode) return null;
   // A phone: the page, and the tab bar unless a lead brings its own action bar.
   const phoneShell = (
@@ -693,7 +762,7 @@ export function LeadsDesk() {
         ) : null}
         {/* The site sets mono capitals everywhere; Astryx sets its own type inside. */}
         {/* The site's capitals are unlayered element rules, so they beat Astryx's layers; this beats them inside the desk. */}
-        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${swipe ? STILL_CSS : ""}`}</style>
+        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${TURN_CSS}${swipe ? STILL_CSS : ""}`}</style>
         <div
           data-astryx-desk=""
           data-bars={size === "phone" ? "" : undefined}
@@ -743,14 +812,67 @@ export function LeadsDesk() {
             onValueChange={(id) => {
               setFinding(false);
               const page = id.slice(3);
-              if (id.startsWith("go:")) {
+              if (id.startsWith("site:")) window.open(id.slice(5), "_blank", "noopener");
+              else if (id.startsWith("go:")) {
                 if (isView(page)) show(page);
               } else if (id.startsWith("do:")) setAsk({ do: id.slice(3) as LeadAsk["do"], n: Date.now() });
-              else setOpen(leadIdOf(id));
+              else if (screen !== "pages" || leavePages()) setOpen(leadIdOf(id));
             }}
           />
+          {iosPhone(size) ? (
+            <LeadSheets
+              req={sheet}
+              close={() => setSheet(null)}
+              leads={live}
+              templates={templates}
+              draftOf={(l) => draftFor(mail, l.email)}
+              openDraft={(id) => {
+                show("mail");
+                setMailPick(id);
+              }}
+              move={(l, stage) => act(l, { stage })}
+              added={added}
+              openLead={openLead}
+            />
+          ) : null}
+          {iosPhone(size) && undo ? (
+            <div
+              role="status"
+              style={{
+                position: "fixed",
+                left: "50%",
+                transform: "translateX(-50%)",
+                bottom: "calc(80px + env(safe-area-inset-bottom))",
+                zIndex: 30,
+                width: "min(420px, calc(100vw - 32px))",
+                padding: "10px 10px 10px 16px",
+                borderRadius: 16,
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                background: "var(--color-background-popover)",
+                boxShadow: "0 12px 30px -10px rgb(0 0 0 / 0.6), inset 0 0 0 1px var(--color-border)",
+              }}
+            >
+              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <Text type="body">{undo.name} is done</Text>
+              </span>
+              <Button
+                label="Undo"
+                variant="primary"
+                onClick={() => {
+                  const now = leads?.find((r) => r.id === undo.id);
+                  // Clearing a snooze flags the lead unread; `seen` after it puts the read state back as it was.
+                  if (now) act(now, { snoozeUntil: undo.prev, seen: !undo.unread });
+                  setUndo(null);
+                }}
+              />
+            </div>
+          ) : null}
           {size === "phone" ? (
-            phoneShell
+            <PeekCtx.Provider value={iosPhone(size) ? peekAct : null}>
+              <SwipeCtx.Provider value={iosPhone(size) ? rowSwipe : null}>{phoneShell}</SwipeCtx.Provider>
+            </PeekCtx.Provider>
           ) : (
             <Layout
               height="fill"
@@ -776,6 +898,9 @@ export function LeadsDesk() {
               }
             />
           )}
+        </div>
+        <div data-turn="" aria-hidden="true">
+          Turn your phone upright
         </div>
       </RefreshContext.Provider>
     </Theme>

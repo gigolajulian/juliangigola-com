@@ -18,11 +18,11 @@ describe("sitemap", () => {
     for (const u of urls) expect(u).not.toMatch(/\/(admin|visit)\b/);
     expect(urls).not.toContain(`${SITE}/portfolio/headshots`);
     expect(urls).not.toContain(`${SITE}/portfolio/graduation`);
-    expect(urls).not.toContain(`${SITE}/portfolio/weddings`); // canonical /weddings
+    for (const slug of ["weddings", "coverart", "events"]) expect(urls).not.toContain(`${SITE}/portfolio/${slug}`); // canonical to a service page
   });
 
   it("lists every other project and every booking page above the projects", () => {
-    for (const p of PROJECTS.filter((p) => !["headshots", "graduation", "weddings"].includes(p.slug)))
+    for (const p of PROJECTS.filter((p) => !["headshots", "graduation", "weddings", "coverart", "events"].includes(p.slug)))
       expect(urls).toContain(`${SITE}/portfolio/${p.slug}`);
     for (const b of BOOKING_PAGES) expect(entries.find((e) => e.url === `${SITE}${bookingHref(b)}`)?.priority).toBe(0.9);
     expect(entries.find((e) => e.url === SITE)?.priority).toBe(1);

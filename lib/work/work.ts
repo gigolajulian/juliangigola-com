@@ -16,6 +16,7 @@ import type { CoverRelease } from "./cover-art-types";
 import { CONTENT } from "../content";
 import { ALT } from "./alt-text";
 import type { WallTile } from "./wall-tile";
+import { MOVED } from "./project-href";
 import {
   ADDED,
   HIDDEN,
@@ -843,9 +844,12 @@ const neighbour = (p: Project, dir: 1 | -1): Project | undefined => {
      director are not looking at the same thing, and a headshot should not
      lead into a campaign. */
   if (p.categories.some((c) => c.section === "SESSIONS")) {
-    const i = SESSIONS.findIndex((x) => x.slug === p.slug);
-    const n = SESSIONS.length;
-    return i === -1 ? SESSIONS[0] : SESSIONS[(i + dir + n) % n];
+    /* Galleries moved to their booking page are left out: through the 308 the Next link left the portfolio
+       and dropped the #work (sweep 2026-12-14). */
+    const pool = SESSIONS.filter((x) => !(x.slug in MOVED));
+    const i = pool.findIndex((x) => x.slug === p.slug);
+    const n = pool.length;
+    return i === -1 ? pool[0] : pool[(i + dir + n) % n];
   }
 
   const here = disciplineOf(p);

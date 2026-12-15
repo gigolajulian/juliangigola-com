@@ -94,6 +94,9 @@ function Ring({ spin, svg }: { spin: boolean; svg?: React.Ref<SVGSVGElement> }) 
  * The desk's page with pull to refresh around it. `enabled` is read as each touch starts (off with a lead open,
  * which may hold typing). The check itself comes from `RefreshContext`.
  */
+/** The peek or a sheet (a modal dialog) is up: a drag there is never a pull of the page under it. */
+const overlay = () => !!document.querySelector(".jg-peek, dialog[open]");
+
 export function PullRefresh({ enabled, children }: { enabled: React.RefObject<boolean>; children: React.ReactNode }) {
   const refresh = React.useContext(RefreshContext);
   const page = React.useRef<HTMLDivElement>(null);
@@ -130,11 +133,17 @@ export function PullRefresh({ enabled, children }: { enabled: React.RefObject<bo
     };
     const start = (e: TouchEvent) => {
       if (busy.current) return;
-      y0 = enabled.current && e.touches.length === 1 && atTop(e.target as Element) ? e.touches[0].clientY : -1;
+      y0 = enabled.current && e.touches.length === 1 && !overlay() && atTop(e.target as Element) ? e.touches[0].clientY : -1;
       x0 = e.touches[0].clientX;
     };
     const move = (e: TouchEvent) => {
       if (y0 < 0) return;
+      // A hold that opened the peek, or a slide onto one of its actions that opened a sheet: the finger is theirs now.
+      if (overlay()) {
+        y0 = -1;
+        if (off) draw(0, true);
+        return;
+      }
       const d = e.touches[0].clientY - y0;
       // A sideways swipe (the week strip, a tab row, the edge back) is not a pull; nor is a scroll up.
       if (Math.abs(e.touches[0].clientX - x0) > Math.max(24, d) || (d < 0 && off === 0)) {

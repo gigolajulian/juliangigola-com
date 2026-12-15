@@ -58,8 +58,13 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
         <div className="sv-hero">
           <header className="sv-top">
             {page.kicker ? <p className="lbl mute">{page.kicker}</p> : null}
-            <h1 className="pg-t">
-              {cut > 0 ? (
+            <h1 className={page.slug.endsWith("-photographer") ? "pg-t city" : "pg-t"}>
+              {page.slug.endsWith("-photographer") ? (
+                /* the city pages: two lines, "in San Francisco" never split (v3.css .city) */
+                <>
+                  <span>{h1.slice(0, h1.indexOf(" in "))}</span> <span>{h1.slice(h1.indexOf(" in ") + 1).replace(/ /g, "\u00a0")}</span>
+                </>
+              ) : cut > 0 ? (
                 <>
                   <span className="one">{h1.slice(0, cut)}</span>
                   {h1.slice(cut).replace(" in ", " in ")}
@@ -88,14 +93,15 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
           </header>
           {/* The empty side of the title, filled with this session's own frames at their own shape. */}
           <div className="sv-pics" data-n={hero.length} aria-hidden="true">
-            {hero.map((f) => (
+            {hero.map((f, k) => (
               <Image
                 key={f.src}
                 src={f.src}
                 alt=""
                 width={f.width}
                 height={f.height}
-                sizes="(max-width: 1023px) 1px, 40vw"
+                // v3.css .sv-pics: a 42% column, 640px tall at most; two frames take 58%/80% and 38%/58% of it
+                sizes={`(max-width: 1023px) 1px, min(${hero.length > 1 ? (k ? 16 : 25) : 42}vw, ${Math.ceil(((hero.length > 1 ? (k ? 372 : 512) : 640) * f.width) / f.height)}px)`}
                 loading="eager"
                 style={{ background: f.color }}
               />

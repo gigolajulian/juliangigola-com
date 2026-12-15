@@ -3,19 +3,23 @@
 import * as React from "react";
 import type { SitemapTarget } from "@/components/admin/admin-sitemap";
 import { FIELD_TAB, TABS, type View } from "@/components/admin/editor/tabs";
+import type { AdminEditorEmbed } from "@/components/admin/editor/props";
+import { useReport } from "@/components/admin/editor/use-report";
 
 /**
  * Where the editor is: the tab, the expanded project row, the project list's
  * filter and a Content field asked for. `go` sends it to anything the sitemap
  * can name.
  */
-export function useEditorNav() {
+export function useEditorNav({ nav, onNav }: Pick<AdminEditorEmbed, "nav" | "onNav"> = {}, onArrive?: () => void) {
   const [view, setView] = React.useState<View>("home");
   // `?view=projects`: the One Desk's Site links land on their tab. After hydration, so the first paint matches.
+  // A host that names the tab itself wins over the address.
+  const hosted = nav?.view !== undefined;
   React.useEffect(() => {
     const v = new URLSearchParams(location.search).get("view");
-    if (TABS.flat().some((x) => x.id === v)) queueMicrotask(() => setView(v as View));
-  }, []);
+    if (!hosted && TABS.flat().some((x) => x.id === v)) queueMicrotask(() => setView(v as View));
+  }, [hosted]);
   /**
    * The project whose row is expanded, if any.
    *
@@ -69,6 +73,28 @@ export function useEditorNav() {
     setView(FIELD_TAB[target.anchor] ?? "home");
     setWanted((w) => ({ anchor: target.anchor, nonce: (w?.nonce ?? 0) + 1 }));
   }, []);
+
+  // The host asks for a tab or a row: the same moves `go` makes for the sitemap. A microtask, as above.
+  const navView = nav?.view;
+  const navOpened = nav?.opened;
+  const arrive = React.useRef(onArrive);
+  React.useEffect(() => {
+    arrive.current = onArrive;
+  });
+  React.useEffect(() => {
+    if (navView === undefined && navOpened === undefined) return;
+    queueMicrotask(() => {
+      if (navView !== undefined) setView(navView);
+      else if (navOpened) setView("projects");
+      if (navOpened !== undefined) {
+        setOpened(navOpened);
+        if (navOpened) setFilter("");
+      }
+      arrive.current?.();
+    });
+  }, [navView, navOpened]);
+
+  useReport(`${view}|${opened ?? ""}`, { view, opened }, onNav);
 
   return { view, setView, opened, setOpened, filter, setFilter, wanted, go };
 }

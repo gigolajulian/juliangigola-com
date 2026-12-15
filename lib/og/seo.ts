@@ -167,7 +167,10 @@ export const projectTitle = (name: string, discipline: string) =>
 
 const WHO = "Photographer and creative director in the San Francisco Bay Area.";
 /** The credits line, then who made it while there is room for it under ~160. */
-export const projectDescription = (facts: string) => (facts.length + WHO.length < 160 ? `${facts} ${WHO}` : facts);
+export const projectDescription = (name: string, facts: string) => {
+  const lead = `${name}: ${facts}`; // the name first: 35 projects shared one sentence
+  return lead.length + WHO.length < 160 ? `${lead} ${WHO}` : lead;
+};
 
 /* ── the sessions, at /portfolio/<slug> ───────────────────────────
  * Headshots, Graduation and Weddings are each one gallery under the
@@ -362,6 +365,42 @@ export function siteGraph() {
 /** A JSON-LD payload, safe to inline: `<` escaped so no string in it can
     close the script element (the Next.js JSON-LD guide's advice). */
 export const ldJson = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");
+
+/** A page's place under the home page, as a BreadcrumbList. `trail` is the pages
+    between home and it, then the page itself (the last `href` is its own path). */
+export function breadcrumbGraph(trail: { name: string; href: string }[]) {
+  const url = `${SITE}${trail[trail.length - 1].href}`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${url}#breadcrumb`,
+        itemListElement: [{ name: "Julian Gigola", href: "" }, ...trail].map((c, i) => ({
+          "@type": "ListItem",
+          position: i + 1,
+          name: c.name,
+          item: `${SITE}${c.href}`,
+        })),
+      },
+    ],
+  };
+}
+
+/** /portfolio as a CollectionPage of the work, beside its breadcrumb. */
+export function portfolioGraph() {
+  const g = breadcrumbGraph([{ name: "Portfolio", href: "/portfolio" }]);
+  g["@graph"].unshift({
+    "@type": "CollectionPage",
+    "@id": `${SITE}/portfolio#page`,
+    url: `${SITE}/portfolio`,
+    name: "Photography Portfolio",
+    isPartOf: { "@id": `${SITE}/#website` },
+    about: { "@id": `${SITE}/#julian` },
+    breadcrumb: { "@id": `${SITE}/portfolio#breadcrumb` },
+  } as never);
+  return g;
+}
 
 /* ── a booking page's own graph ───────────────────────────────────
  * Beside the site's graph: the service this page sells, the places it is

@@ -9,6 +9,8 @@ import { Heading, Text } from "@astryxdesign/core/Text";
 import { Badge } from "@astryxdesign/core/Badge";
 import { glyph } from "@/components/desk/chrome";
 import { frostBar } from "@/components/leads/shared";
+import { DESK_PAGES } from "@/lib/flags/deskpages";
+import { LEADS_IOS } from "@/lib/flags/leadsios";
 
 /** Every page of the desk. */
 const VIEWS = [
@@ -21,6 +23,7 @@ const VIEWS = [
   "licences",
   "aside",
   "mail",
+  "contacts",
   "stats",
   "traffic",
   "seo",
@@ -29,6 +32,7 @@ const VIEWS = [
   "device",
   "more",
   "proofs",
+  "pages",
 ] as const;
 export type View = (typeof VIEWS)[number];
 /** A tab or command id that names a page of the desk. */
@@ -42,6 +46,7 @@ export const SECTIONS: [View, string, [string, View][]][] = [
       ["Open", "leads"],
       ["Put aside", "aside"],
       ["Mail", "mail"],
+      ["Contacts", "contacts"],
     ],
   ],
   [
@@ -79,7 +84,11 @@ export const SECTIONS: [View, string, [string, View][]][] = [
     ],
   ],
   ["proofs", "Proofs", [["Galleries", "proofs"]]],
+  // Only with lib/flags/deskpages.ts on (`sections()`).
+  ["pages", "Pages and work", [["Pages and work", "pages"]]],
 ];
+/** SECTIONS as the desk shows them: Pages and work only with its flag on. Read at render, so a test can flip the flag. */
+const sections = () => SECTIONS.filter(([to]) => to !== "pages" || DESK_PAGES);
 export const sectionOf = (v: View) => SECTIONS.find(([, , pages]) => pages.some(([, p]) => p === v));
 
 const HomeGlyph = glyph(<path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z" />);
@@ -143,9 +152,11 @@ const GLYPH: Partial<Record<View, React.ComponentType<React.SVGProps<SVGSVGEleme
   money: MoneyGlyph,
   stats: ChartGlyph,
   templates: GearGlyph,
+  pages: SiteGlyph,
 };
-/** Out of the desk: the site editor. */
+/** Out of the desk: the site editor. With the Pages and work flag on, the editor is a page of the desk instead. */
 const LINKS: [string, string, React.ComponentType<React.SVGProps<SVGSVGElement>>][] = [["Pages and work", "/admin", SiteGlyph]];
+const links = () => (DESK_PAGES ? [] : LINKS);
 
 export function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
@@ -163,11 +174,12 @@ const NAV: [string, View[]][] = [
 ];
 export const FIND_KEY = () => (/Mac|iPhone|iPad/.test(navigator.userAgent) ? "\u2318K" : "Ctrl K");
 export type Found = SearchableItem<{ group: string; words?: string[]; note?: string }>;
-export const GO: Found[] = [["today", "Today"], ...SECTIONS.map(([to, label]): [View, string] => [to, label])].map(([to, label]) => ({
-  id: `go:${to}`,
-  label,
-  auxiliaryData: { group: "Go to" },
-}));
+export const goItems = (): Found[] =>
+  [["today", "Today"], ...sections().map(([to, label]): [View, string] => [to, label])].map(([to, label]) => ({
+    id: `go:${to}`,
+    label,
+    auxiliaryData: { group: "Go to" },
+  }));
 
 export function Nav({ needs, view, go, find }: { needs: number; view: View; go: (v: View) => void; find: () => void }) {
   const [exporting, setExporting] = React.useState(false);
@@ -192,7 +204,7 @@ export function Nav({ needs, view, go, find }: { needs: number; view: View; go: 
           {title === "Work" ? (
             <SideNavItem label="Today" icon={HomeGlyph} isSelected={view === "today"} onClick={() => go("today")} />
           ) : null}
-          {SECTIONS.filter(([to]) => tos.includes(to)).map(([to, label]) => (
+          {sections().filter(([to]) => tos.includes(to)).map(([to, label]) => (
             <SideNavItem
               key={to}
               label={label}
@@ -209,8 +221,11 @@ export function Nav({ needs, view, go, find }: { needs: number; view: View; go: 
             />
           ))}
           {title === "Setup" ? <SideNavItem label="Export CSV" icon={DownloadGlyph} onClick={() => setExporting(true)} /> : null}
+          {title === "Setup" && DESK_PAGES ? (
+            <SideNavItem label="Pages and work" icon={SiteGlyph} isSelected={view === "pages"} onClick={() => go("pages")} />
+          ) : null}
           {title === "Setup"
-            ? LINKS.map(([label, href, glyph]) => <SideNavItem key={label} label={label} icon={glyph} href={href} />)
+            ? links().map(([label, href, glyph]) => <SideNavItem key={label} label={label} icon={glyph} href={href} />)
             : null}
         </SideNavSection>
       ))}
@@ -244,7 +259,7 @@ export function More({ go, find }: { go: (v: View) => void; find: () => void }) 
                   onClick={find}
                 />
                 <ListItem label="New lead" startContent={<Icon icon={PlusGlyph} color="secondary" />} onClick={() => go("new")} />
-                {SECTIONS.filter(([to]) => to !== "leads" && to !== "calendar").map(([to, label]) => (
+                {SECTIONS.filter(([to]) => to !== "leads" && to !== "calendar" && to !== "pages" && !(LEADS_IOS && to === "money")).map(([to, label]) => (
                   <ListItem key={to} label={label} startContent={<Icon icon={GLYPH[to]!} color="secondary" />} onClick={() => go(to)} />
                 ))}
                 <ListItem label="Put aside" startContent={<Icon icon={InboxGlyph} color="secondary" />} onClick={() => go("aside")} />
@@ -254,15 +269,20 @@ export function More({ go, find }: { go: (v: View) => void; find: () => void }) 
                   startContent={<Icon icon={DownloadGlyph} color="secondary" />}
                   onClick={() => setExporting(true)}
                 />
+                {DESK_PAGES ? (
+                  <ListItem label="Pages and work" startContent={<Icon icon={SiteGlyph} color="secondary" />} onClick={() => go("pages")} />
+                ) : null}
               </List>
-              <VStack gap={1}>
-                <Eyebrow>ELSEWHERE</Eyebrow>
-                <List hasDividers>
-                  {LINKS.map(([label, href, glyph]) => (
-                    <ListItem key={label} label={label} startContent={<Icon icon={glyph} color="secondary" />} href={href} />
-                  ))}
-                </List>
-              </VStack>
+              {links().length ? (
+                <VStack gap={1}>
+                  <Eyebrow>ELSEWHERE</Eyebrow>
+                  <List hasDividers>
+                    {links().map(([label, href, glyph]) => (
+                      <ListItem key={label} label={label} startContent={<Icon icon={glyph} color="secondary" />} href={href} />
+                    ))}
+                  </List>
+                </VStack>
+              ) : null}
             </VStack>
           </LayoutContent>
         }
@@ -303,13 +323,17 @@ export function TabBar({ view, go, needs }: { view: View; go: (v: View) => void;
     ["Today", HomeGlyph, "today"],
     ["Leads", InboxGlyph, "leads"],
     ["Calendar", CalendarGlyph, "calendar"],
+    ...(LEADS_IOS ? [["Money", MoneyGlyph, "money"] as [string, React.ComponentType<React.SVGProps<SVGSVGElement>>, View]] : []),
     ["More", MoreGlyph, "more"],
   ];
   return (
     <nav aria-label="Desk" style={{ display: "flex", paddingInline: 8, paddingBlockStart: 4 }}>
       {tabs.map(([label, glyph, to]) => {
-        // The Leads tab stays on for its pages (Put aside, Mail); More for what it opens.
-        const on = to === view || (to === "leads" && (view === "aside" || view === "mail"));
+        // The Leads tab stays on for its pages (Put aside, Mail, Contacts); More for what it opens.
+        const on =
+          to === view ||
+          (to === "leads" && (view === "aside" || view === "mail" || view === "contacts")) ||
+          (to === "money" && (view === "invoices" || view === "licences"));
         return (
           <button key={label} type="button" style={tabCell} aria-current={on ? "page" : undefined} onClick={() => go(to)}>
             <span style={tabPill(on)}>
@@ -352,7 +376,7 @@ export function Rail({ needs, view, go }: { needs: number; view: View; go: (v: V
   const items: [string, React.ComponentType<React.SVGProps<SVGSVGElement>>, View, boolean][] = [
     ["New", PlusGlyph, "new", view === "new"],
     ["Today", HomeGlyph, "today", view === "today"],
-    ...SECTIONS.map(([to, label]): [string, React.ComponentType<React.SVGProps<SVGSVGElement>>, View, boolean] => [
+    ...sections().map(([to, label]): [string, React.ComponentType<React.SVGProps<SVGSVGElement>>, View, boolean] => [
       label,
       GLYPH[to]!,
       to,
@@ -381,7 +405,7 @@ export function Rail({ needs, view, go }: { needs: number; view: View; go: (v: V
         </button>
       ))}
       <span style={{ flex: 1 }} />
-      {LINKS.map(([label, href, glyph]) => (
+      {links().map(([label, href, glyph]) => (
         <a key={label} href={href} style={railCell} aria-label={label}>
           {face("Site", glyph, false)}
         </a>

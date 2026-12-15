@@ -1,3 +1,4 @@
+import { MINIS, miniTotal } from "@/lib/booking/minis";
 import { DEFAULT_HOURS, EVENTS, windowOn, type Hours, type Rule } from "@/lib/booking/rules";
 import { TZ, DAY_MS } from "@/lib/time-zone";
 import { googleApi } from "@/lib/google";
@@ -69,7 +70,9 @@ export function startsFor(rule: Rule, busy: Busy[], from: number, to: number, no
   const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(earliest).split("-").map(Number);
   for (let i = 0; ; i++) {
     const day = new Date(Date.UTC(y, m - 1, d + i));
-    const open = windowOn(hours, day.toISOString().slice(0, 10), day.getUTCDay());
+    const ymd = day.toISOString().slice(0, 10);
+    // A mini opens its own day, even a closed weekday; my weekly hours do not apply.
+    const open = rule.only ? (rule.only.day === ymd ? rule.only.window : null) : windowOn(hours, ymd, day.getUTCDay());
     const midnight = instantIn(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), 0);
     if (midnight > latest) break;
     if (!open) continue;
@@ -296,4 +299,39 @@ export async function openStarts(
 export async function openNow(secret: string | undefined, slug: string, start: string, opts: SlotOpts = {}) {
   const t = Date.parse(start);
   return (await openStarts(secret, slug, t - DAY_MS, t + DAY_MS, opts)).includes(t);
+}
+
+/** What `app/api/minis` answers for each upcoming mini (`lib/booking/minis.ts`). `left`: starts still open now (not taken, not held, past the notice); `total`: every start the day has. */
+export type MiniAnswer = {
+  slug: string;
+  title: string;
+  day: string;
+  look: string;
+  place: string;
+  price: number;
+  length: number;
+  left: number;
+  total: number;
+};
+
+/** The minis whose day is today or later (Pacific), each with its open count. One calendar read per mini. */
+export async function minisOpen(secret: string | undefined, { now = Date.now(), ...opts }: SlotOpts = {}): Promise<MiniAnswer[]> {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(now);
+  return Promise.all(
+    MINIS.filter((m) => m.day >= today).map(async (m) => {
+      const [y, mo, d] = m.day.split("-").map(Number);
+      const starts = await openStarts(secret, m.slug, instantIn(y, mo, d, 0), instantIn(y, mo, d + 1, 0), { ...opts, now });
+      return {
+        slug: m.slug,
+        title: m.title,
+        day: m.day,
+        look: m.look,
+        place: m.place,
+        price: m.price,
+        length: m.length,
+        left: starts.length,
+        total: miniTotal(m),
+      };
+    }),
+  ).then((all) => all.sort((a, b) => a.day.localeCompare(b.day)));
 }

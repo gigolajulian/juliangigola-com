@@ -7,6 +7,7 @@ import { logMail, recordLead } from "@/lib/leads/lead-store";
 import { EARLY_SHARE, EVENTS, refundCents, refundShare, type Booking } from "@/lib/booking/rules";
 import { depositPaid, parseBooking, type BookingEnv, type BookingRecord } from "@/lib/booking/engine";
 import { lockOp } from "@/lib/lock/client";
+import { sendWaitlist } from "@/lib/booking/waitlist";
 import { manageLinks } from "@/lib/booking/manage-link";
 import { isGiftIntent } from "@/lib/booking/gift";
 
@@ -45,12 +46,13 @@ import { isGiftIntent } from "@/lib/booking/gift";
 import { type Attachment } from "@/lib/email/hello-mail";
 import { alertAndLog } from "@/lib/leads/hello-log";
 import { stripe } from "@/lib/stripe";
-import { CURRENCY, DEPOSIT, DEPOSIT_KIND, DEPOSIT_SESSIONS, depositFor, LEGACY_DEPOSIT, takesDeposit } from "@/lib/leads/deposit-terms";
+import { CURRENCY, DEPOSIT_KIND, DEPOSIT_SESSIONS, depositFor, LEGACY_DEPOSIT, takesDeposit } from "@/lib/leads/deposit-terms";
 import { logged } from "@/lib/utils";
+import { miniOf } from "@/lib/booking/minis";
 /** The charge in cents for a session. Throws on a slug that takes no deposit: `parseBooking` lets none through. */
 export function amountOf(slug: string): number {
   if (!takesDeposit(slug)) throw new Error("Not a paid session.");
-  return DEPOSIT[slug] * 100;
+  return depositFor(slug) * 100;
 }
 /** How old a webhook's timestamp may be before it is treated as a replay. */
 const TOLERANCE_S = 300;
@@ -58,6 +60,8 @@ const TOLERANCE_S = 300;
 export const RETRY_MS = 1000;
 /** Each paid event's name, as its rule titles it. */
 export const SESSION: { [slug: string]: string } = Object.fromEntries(DEPOSIT_SESSIONS.map((s) => [s, EVENTS[s].title]));
+/** A mini's intent says "paid in full": there is no balance after it. */
+const word = (slug: string) => (miniOf(slug) ? "paid in full" : "deposit");
 
 /** The intent in Stripe's dashboard, test or live as the key is. */
 export const dashboardLink = (intent: string, key: string) =>
@@ -76,7 +80,7 @@ export const refKey = (intent: string, part: string) => `dref:${intent}:${part}`
 export const isIntentId = (s: string) => /^pi_[A-Za-z0-9]{8,64}$/.test(s);
 
 /** The PaymentIntent's form, with the booking and its slot hold (`holdOwn`) in its metadata. */
-export function intentForm(b: Booking, hold?: string): { [k: string]: string } {
+export function intentForm(b: Booking, hold?: string, take?: string): { [k: string]: string } {
   const form: { [k: string]: string } = {
     amount: String(amountOf(b.slug)),
     currency: CURRENCY,
@@ -86,13 +90,14 @@ export function intentForm(b: Booking, hold?: string): { [k: string]: string } {
     receipt_email: b.email,
     // Who and which session, readable in Stripe's payments list. Stripe prints it on the client's receipt too.
     // "Session" is the shoot's time, "Booked" the day they paid, both Pacific.
-    description: `${SESSION[b.slug] ?? b.slug} deposit: ${b.name}. Session ${whenPT(b.start)}. Booked ${new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric", year: "numeric" }).format(new Date())}.`,
+    description: `${SESSION[b.slug] ?? EVENTS[b.slug]?.title ?? b.slug} ${word(b.slug)}: ${b.name}. Session ${whenPT(b.start)}. Booked ${new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric", year: "numeric" }).format(new Date())}.`,
   };
   for (const [k, v] of Object.entries(b)) if (v) form[`metadata[${k}]`] = v;
   // Marks the site's own intents: the webhook leaves every other payment
   // on the account (invoices, payment links) alone.
   form["metadata[kind]"] = DEPOSIT_KIND;
   if (hold) form["metadata[hold]"] = hold;
+  if (take) form["metadata[take]"] = take;
   return form;
 }
 
@@ -258,7 +263,8 @@ export async function bookDeposit(
           booking,
           async () => ({
             ...want,
-            session: SESSION[want.slug] ?? want.slug,
+            session: SESSION[want.slug] ?? EVENTS[want.slug]?.title ?? want.slug,
+            ...(miniOf(want.slug) ? { full: true } : {}),
             start: booking.start,
             end: booking.end,
             uid: booking.id,
@@ -429,9 +435,11 @@ export async function cancelBooking(
     ],
     { who, log: { kind: "cancelled", booking: r.id } },
   );
-  const gone = { ...who, session: r.session, start: was.start, end: was.end };
+  const gone = { ...who, session: r.session, start: was.start, end: was.end, ...(miniOf(r.slug) ? { full: true } : {}) };
   if (await sendCancelled(env.CLIENT_EMAIL, gone, { refund: o.mail(refunded), usd: o.usd, back: o.back }))
     await logMail(env, r.email, cancelledSubject(gone), { to: "client", kind: "cancelled", booking: r.id });
+  // The freed time is ready for anyone waiting on it (never throws; the hourly run retries what fails).
+  await sendWaitlist(env);
   return { refunded, back: refunded ? o.back : 0 };
 }
 
@@ -457,7 +465,9 @@ const cancelled = (r: BookingRecord, was: BookingRecord) => [r.session, whenPT(w
 /** The client's cancel. A whole refund is sent as before, with no amount; a part one names its cents and shares
     the ref Stripe's webhook logs it under (`refund-<intent>-<cents so far>`), so the log never counts it twice. */
 function clientCancel(r: BookingRecord, was: BookingRecord): CancelTerms {
-  const share = r.intent ? refundShare(was) : 0;
+  // A mini (paid in full) runs on its own rule: all of it 7 days or more ahead, none after.
+  const full = !!miniOf(r.slug);
+  const share = r.intent ? refundShare({ ...was, full }) : 0;
   const paid = depositPaid(r) ?? 0;
   const cents = refundCents(paid, share);
   const back = cents / 100;
@@ -466,8 +476,9 @@ function clientCancel(r: BookingRecord, was: BookingRecord): CancelTerms {
   return {
     refund: share ? { form: { payment_intent: r.intent ?? "", ...(share === 1 ? {} : { amount: String(cents) }) }, ref } : undefined,
     note: [r.session, whenPT(was.start)].join(", "),
-    refundNote:
-      share === 1
+    refundNote: full
+      ? "Payment, cancelled 7 days or more ahead"
+      : share === 1
         ? "Deposit, cancelled 48 hours or more ahead"
         : `${pct}% of the deposit, cancelled ${share === EARLY_SHARE ? "48 hours or more" : "24 to 48 hours"} ahead`,
     oneStamp: false,
@@ -482,7 +493,9 @@ function clientCancel(r: BookingRecord, was: BookingRecord): CancelTerms {
             : `Refunded $${back} of the $${paid} deposit (${pct}%). $${paid - back} kept.`
           : refunded === false
             ? `The refund FAILED: refund $${back} by hand in Stripe.`
-            : "Under 24 hours: the deposit is kept.",
+            : full
+              ? "Under 7 days: the payment is kept."
+              : "Under 24 hours: the deposit is kept.",
     mail: (refunded) =>
       !r.intent
         ? "none"

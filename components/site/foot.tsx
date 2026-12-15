@@ -5,6 +5,7 @@ import Link from "./intent-link";
 import { usePathname } from "next/navigation";
 import { FootLast, FootReach } from "./foot-parts";
 import { media } from "@/lib/device";
+import { cssDrift, driftLoop } from "@/lib/motion/drift";
 
 /* The ending of an inner page (inner-pages plan foot, g1):
    the V4 home footer without its photo wall, about half a screen tall. Four
@@ -37,10 +38,10 @@ const phraseFor = (path: string) => {
 /* Slug and name only, kept here so every page does not ship the booking catalog and content/site.json
    (BOOK_ROWS / QUOTE_OPTS in lib/home/data.ts, which tests/components/site/site-v4pages.test.tsx matches these against). */
 const BOOK_ROWS = [
-  { slug: "portraits", name: "Portraits" },
-  { slug: "headshots", name: "Headshots" },
-  { slug: "graduation", name: "Graduation" },
-  { slug: "studio-digitals", name: "Studio digitals" },
+  { slug: "portraits", name: "Portraits", href: "/portraits" },
+  { slug: "headshots", name: "Headshots", href: "/headshots" },
+  { slug: "graduation", name: "Graduation", href: "/graduation-photos" },
+  { slug: "studio-digitals", name: "Studio digitals", href: "/model-digitals" },
 ];
 const QUOTE_OPTS = [
   { key: "commercial", name: "Commercial" },
@@ -93,8 +94,9 @@ export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
         else p.style.removeProperty("--out");
       }
     };
-    const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
+    let near = false;
+    // the footer's arrival and the phrase speed, with the push from scroll eased in: the same numbers either way
+    const step = (now: number) => {
       const dt = Math.min(50, now - (t0 || now));
       t0 = now;
       const dy = scrollY - y0;
@@ -107,29 +109,73 @@ export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
       W ||= (r.firstElementChild as HTMLElement).getBoundingClientRect().width;
       pk = clamp(pk * Math.pow(0.94, dt / 16.7) + dy * 0.0012, -0.35, 0.35);
       if (Math.abs(pk) < 0.0005) pk = 0;
-      v += ((hot ? 0.054 : 0.068) * u + pk - v) * (1 - Math.exp(-dt / 180));
+      const to = (hot ? 0.054 : 0.068) * u;
+      v += (to + pk - v) * (1 - Math.exp(-dt / 180));
+      return { dt, u, to };
+    };
+    let tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const { dt } = step(now);
       x += v * dt;
       r.style.transform = `translate3d(${(-(((x % W) + W) % W || 0)).toFixed(1)}px,0,0)`;
     };
+    let wake = () => {};
+    let loop: Animation | null = null,
+      loopW = 0,
+      loopU = 0;
+    if (cssDrift()) {
+      // The phrase runs on the compositor; script only on scroll, resize or hover, until the speed has settled.
+      tick = (now: number) => {
+        const { u, to } = step(now);
+        if (!pk && Math.abs(to - v) < 0.0005) v = to;
+        if (!loop || W !== loopW || u !== loopU) {
+          loop?.cancel();
+          loop = driftLoop(r, (loopW = W), 0.068 * (loopU = u));
+        }
+        loop.playbackRate = v / (0.068 * u);
+        raf = pk || v !== to ? requestAnimationFrame(tick) : 0;
+      };
+      wake = () => {
+        if (near && !raf) {
+          t0 = 0;
+          raf = requestAnimationFrame(tick);
+        }
+      };
+      addEventListener("scroll", wake, { passive: true });
+    }
     const io = new IntersectionObserver(
       ([e]) => {
         cancelAnimationFrame(raf);
+        raf = 0;
         t0 = 0;
         y0 = scrollY;
-        if (e.isIntersecting) raf = requestAnimationFrame(tick);
-        else setOut(0);
+        near = e.isIntersecting;
+        if (!near) setOut(0);
+        if (cssDrift()) {
+          if (near) loop?.play();
+          else loop?.pause();
+          wake();
+        } else if (near) raf = requestAnimationFrame(tick);
       },
       { rootMargin: "50% 0px" },
     );
     io.observe(el);
-    const size = () => (W = 0);
-    const over = (e: PointerEvent) => (hot = e.type === "pointerenter" && e.pointerType === "mouse");
+    const size = () => {
+      W = 0;
+      wake();
+    };
+    const over = (e: PointerEvent) => {
+      hot = e.type === "pointerenter" && e.pointerType === "mouse";
+      wake();
+    };
     addEventListener("resize", size);
     const link = r.parentElement!;
     link.addEventListener("pointerenter", over);
     link.addEventListener("pointerleave", over);
     return () => {
       cancelAnimationFrame(raf);
+      loop?.cancel();
+      removeEventListener("scroll", wake);
       io.disconnect();
       removeEventListener("resize", size);
       link.removeEventListener("pointerenter", over);
@@ -145,9 +191,18 @@ export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
           <p className="mute">Book online</p>
           {BOOK_ROWS.map((b) => (
             <p key={b.slug}>
-              <Link href={`/book/${b.slug}`}>{b.name}</Link>
+              <Link href={b.href}>{b.name}</Link>
             </p>
           ))}
+          <p>
+            <Link href="/weddings">Wedding photos</Link>
+          </p>
+          <p>
+            <Link href="/san-jose-photographer">San Jose</Link>
+          </p>
+          <p>
+            <Link href="/san-francisco-photographer">San Francisco</Link>
+          </p>
         </div>
         <div>
           <p className="mute">Inquire</p>

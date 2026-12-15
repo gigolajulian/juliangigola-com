@@ -53,17 +53,75 @@ export function turnOf(events: LeadEvent[]): { mine: boolean; text: string } | n
   return last ? { mine: last.in, text: `${last.in ? "Your move" : "Waiting on them"} · ${ago(last.at)}` } : null;
 }
 
-/** Whose turn, the stage as N of 9, and the source (off where the page already names it). */
+/** The stage, whose turn and the source as one mono line: "Call booked, 3 of 9 · your move, 7 d · from email". */
 export function LeadStrip({ l, events, source = true }: { l: LeadSummary | Lead; events?: LeadEvent[]; source?: boolean }) {
   const turn = events ? turnOf(events) : null;
   const at = ROAD.indexOf(l.stage);
   const from = source && "source" in l ? l.source : undefined;
+  const parts = [
+    at >= 0 ? `${l.stage}, ${at + 1} of ${ROAD.length}` : l.stage,
+    turn ? turn.text.replace(" · ", ", ").replace(/^./, (c) => c.toLowerCase()) : null,
+    from ? `from ${from.toLowerCase()}` : null,
+  ].filter(Boolean);
   return (
-    <HStack gap={2} wrap="wrap">
-      {turn ? <Badge label={turn.text} variant={turn.mine ? "info" : "neutral"} /> : null}
-      <Badge label={at >= 0 ? `${l.stage} · ${at + 1} of ${ROAD.length}` : l.stage} variant="neutral" />
-      {from ? <Badge label={`came from ${from}`} variant="neutral" /> : null}
-    </HStack>
+    <Text type="code" size="sm" color="secondary">
+      {parts.join(" · ")}
+    </Text>
+  );
+}
+
+const subjectKey = (t: string) => t.replace(/^(\s*(re|fwd?)\s*:)+/i, "").trim().toLowerCase();
+
+/** Runs of back-to-back subject-only mails with the same subject (any side, "Re:" and "Fwd:" ignored) become one group; every other line stands alone. */
+export function foldLines(lines: Line[]): Line[][] {
+  const out: Line[][] = [];
+  for (const m of lines) {
+    const run = out[out.length - 1];
+    const prev = run?.[run.length - 1];
+    if (prev && m.subjectOnly && prev.subjectOnly && subjectKey(m.text) === subjectKey(prev.text)) run.push(m);
+    else out.push([m]);
+  }
+  return out;
+}
+
+function Mail({ m }: { m: Line }) {
+  return (
+    <Card variant={m.side === "them" ? "muted" : "default"} padding={3}>
+      <VStack gap={1}>
+        <Text type="code" size="xsm" color="secondary">
+          {m.head} · {dateTimeLabel(m.at)}
+        </Text>
+        <Text type="body" color={m.subjectOnly ? "secondary" : undefined}>
+          <span style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.subjectOnly ? `Subject: ${m.text}` : m.text}</span>
+        </Text>
+      </VStack>
+    </Card>
+  );
+}
+
+/** Repeated subject-only mails as one row: the subject, "3 mails · Nov 6", a chevron; it opens to the originals. */
+function Folded({ run }: { run: Line[] }) {
+  const [open, setOpen] = React.useState(false);
+  const day = new Date(run[0].at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" });
+  if (open) return <>{run.map((m, i) => <Mail key={i} m={m} />)}</>;
+  return (
+    <Card variant="muted" padding={3}>
+      <button
+        type="button"
+        aria-expanded={false}
+        onClick={() => setOpen(true)}
+        style={{ all: "unset", cursor: "pointer", display: "block", width: "100%", boxSizing: "border-box" }}
+      >
+        <VStack gap={1}>
+          <Text type="body" color="secondary">
+            <span style={{ overflowWrap: "anywhere" }}>{`Subject: ${run[0].text}`}</span>
+          </Text>
+          <Text type="code" size="xsm" color="secondary">
+            {run.length} mails · {day} ▸
+          </Text>
+        </VStack>
+      </button>
+    </Card>
   );
 }
 
@@ -71,18 +129,7 @@ export function Conversation({ lines }: { lines: Line[] }) {
   if (!lines.length) return <Text type="supporting">No mail with them yet.</Text>;
   return (
     <VStack gap={2}>
-      {lines.map((m, i) => (
-        <Card key={i} variant={m.side === "them" ? "muted" : "default"} padding={3}>
-          <VStack gap={1}>
-            <Text type="code" size="xsm" color="secondary">
-              {m.head} · {dateTimeLabel(m.at)}
-            </Text>
-            <Text type="body" color={m.subjectOnly ? "secondary" : undefined}>
-              <span style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.subjectOnly ? `Subject: ${m.text}` : m.text}</span>
-            </Text>
-          </VStack>
-        </Card>
-      ))}
+      {foldLines(lines).map((run, i) => (run.length > 1 ? <Folded key={i} run={run} /> : <Mail key={i} m={run[0]} />))}
     </VStack>
   );
 }

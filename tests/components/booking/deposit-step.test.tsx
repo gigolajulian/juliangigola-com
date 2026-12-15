@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { DepositStep, type DepositBody } from "@/components/booking/deposit-step";
 
 vi.stubGlobal(
@@ -59,13 +59,36 @@ describe("DepositStep", () => {
     expect(onBack).toHaveBeenCalled();
   });
 
+  it("states the deposit terms for a session, and the mini's own line for a mini", () => {
+    const { container, unmount } = render(
+      <DepositStep shell={shell} body={body} rows={rows} onBooked={() => {}} onTaken={() => {}} onBack={() => {}} />,
+    );
+    expect(container.textContent).toContain(
+      "90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before. Card payment through Stripe.",
+    );
+    unmount();
+    const mini = render(
+      <DepositStep shell={shell} body={body} rows={rows} price={150} onBooked={() => {}} onTaken={() => {}} onBack={() => {}} />,
+    );
+    expect(mini.container.textContent).toContain(
+      "Refundable up to 7 days before. After that, move your time once or send someone in your place. Card payment through Stripe.",
+    );
+    expect(mini.container.textContent).not.toMatch(/90%|48 hours/);
+  });
+
   it("confirms the same intent again on Try again, never a second one", async () => {
     // jsdom has no canvas: the colour probe (`rgb`) reads one black pixel.
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
       fillRect() {},
       getImageData: () => ({ data: [0, 0, 0, 255] }),
     } as never);
-    const field = () => ({ mount() {}, on: (e: string, f: (ev: object) => void) => e === "ready" && setTimeout(() => f({})), update() {}, destroy() {} });
+    // each card field says it is ready and, a tick later, complete
+    const field = () => ({
+      mount() {},
+      on: (e: string, f: (ev: object) => void) => (e === "ready" || e === "change") && setTimeout(() => f({ complete: true })),
+      update() {},
+      destroy() {},
+    });
     const secrets: string[] = [];
     window.Stripe = (() => ({
       elements: () => ({ create: field }),
@@ -86,5 +109,47 @@ describe("DepositStep", () => {
     await vi.waitFor(() => expect(secrets).toHaveLength(2));
     expect(made.mock.calls.filter(([u]) => String(u) === "/api/deposit")).toHaveLength(1);
     expect(secrets).toEqual(["pi_1_secret_x", "pi_1_secret_x"]);
+  });
+
+  it("holds Pay until the card number, expiry and CVC are all complete, and makes no intent before", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      fillRect() {},
+      getImageData: () => ({ data: [0, 0, 0, 255] }),
+    } as never);
+    // the three fields in Stripe's create order: number, expiry, CVC
+    const changes: ((ev: { complete: boolean }) => void)[] = [];
+    let ready: (() => void) | null = null;
+    const field = () => ({
+      mount() {},
+      on: (e: string, f: (ev: { complete: boolean }) => void) => {
+        if (e === "change") changes.push(f);
+        // the card number's, not the wallet's after it
+        if (e === "ready") ready ??= () => f({ complete: false });
+      },
+      update() {},
+      destroy() {},
+    });
+    window.Stripe = (() => ({ elements: () => ({ create: field }), confirmCardPayment: async () => ({}), confirmPayment: async () => ({}) })) as never;
+    const made = vi.fn<(url: string) => Promise<Response>>(async () => Response.json({}));
+    vi.stubGlobal("fetch", made);
+    vi.resetModules();
+    const { DepositStep: Fresh } = await import("@/components/booking/deposit-step");
+    render(<Fresh shell={shell} body={body} rows={rows} onBooked={() => {}} onTaken={() => {}} onBack={() => {}} />);
+    await vi.waitFor(() => expect(changes).toHaveLength(3));
+    act(() => ready!());
+    const pay = () => screen.getByRole("button", { name: /pay|card/i }) as HTMLButtonElement;
+    expect(pay().textContent).toBe("Enter your card to pay");
+    expect(pay().disabled).toBe(true);
+    act(() => changes[0]({ complete: true }));
+    act(() => changes[1]({ complete: true }));
+    expect(pay().disabled).toBe(true);
+    fireEvent.click(pay());
+    act(() => changes[2]({ complete: true }));
+    expect(pay().textContent).toBe("Pay $250 deposit");
+    expect(pay().disabled).toBe(false);
+    // a field emptied again holds it once more
+    act(() => changes[2]({ complete: false }));
+    expect(pay().disabled).toBe(true);
+    expect(made.mock.calls.filter(([u]) => String(u) === "/api/deposit")).toHaveLength(0);
   });
 });
