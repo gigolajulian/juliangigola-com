@@ -51,7 +51,7 @@ import { About, joinParts, Age, Next } from "@/components/leads/row";
 import { InvoicesDesk } from "@/components/leads/invoices";
 import { ContactsDesk } from "@/components/leads/contacts";
 import type { Contact } from "@/lib/leads/reply/contacts";
-import { MailDesk, waiting, type DeskMail } from "@/components/leads/reply";
+import { draftFor, MailDesk, waiting, type DeskMail } from "@/components/leads/reply";
 import { PanelDesk, StatsDesk } from "@/components/leads/numbers";
 import { DeviceDesk, HoursDesk, TemplatesDesk } from "@/components/leads/setup-panels";
 import { type Filter } from "@/lib/leads/lead-desk";
@@ -178,6 +178,7 @@ export function LeadsDesk() {
   const [board, setBoard] = useStoredFlag(BOARD_STORE);
   // The gallery a lead's Galleries section opened the Proofs desk on; the side nav opens it on the list.
   const [proofPick, setProofPick] = React.useState<string | null>(null);
+  const [mailPick, setMailPick] = React.useState<string | null>(null);
   const [templates, setTemplates] = React.useState<Template[]>([]);
   const [templatesError, setTemplatesError] = React.useState<string | null>(null);
   // When the list was loaded: groups by date without reading the clock during render.
@@ -357,6 +358,7 @@ export function LeadsDesk() {
     setScreen(v);
     setOpen(null);
     setProofPick(null);
+    setMailPick(null);
   };
 
   if (error === LOCKED) return <LockedGate desk="Leads" />;
@@ -580,6 +582,11 @@ export function LeadsDesk() {
       onChange={changed}
       onBack={swipe ? () => (edgePop.current ? edgePop.current() : closeLead()) : closeLead}
       reload={load}
+      draft={draftFor(mail, current.email)}
+      openDraft={(id) => {
+        show("mail");
+        setMailPick(id);
+      }}
       templates={templates}
       others={live.filter((o) => o.id !== current.id)}
       size={size}
@@ -616,7 +623,7 @@ export function LeadsDesk() {
         top={switcher}
       />
     ),
-    mail: mail ? <MailDesk mail={mail} reload={loadMail} top={switcher} size={size} /> : undefined,
+    mail: mail ? <MailDesk key={mailPick ?? ""} open={mailPick} mail={mail} reload={loadMail} top={switcher} size={size} /> : undefined,
     contacts: contacts ? <ContactsDesk contacts={contacts} setContacts={setContacts} top={switcher} size={size} open={(id) => setOpen(id)} /> : undefined,
     stats: <StatsDesk />,
     traffic: <PanelDesk which="traffic" />,

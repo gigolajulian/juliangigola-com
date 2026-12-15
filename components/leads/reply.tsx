@@ -24,6 +24,7 @@ import { Page } from "@/components/leads/lists";
 import { ago, deskCall, now, type Size } from "@/lib/leads/lead-desk";
 import { CATEGORY_LABEL, type Category } from "@/lib/leads/reply/sort";
 import type { MailBody, MailState } from "@/lib/leads/reply/store";
+import { canonicalEmail } from "@/lib/seal";
 import { errorText } from "@/lib/utils";
 import { LATE_MS, sendWords, UNDO_S } from "@/components/leads/compose";
 
@@ -52,6 +53,9 @@ const TONE: Record<Category, "teal" | "purple" | "blue" | "orange" | "neutral"> 
 };
 /** Waiting on him: not answered, not filed. */
 export const waiting = (m: DeskMail) => m.state === "new" || m.state === "drafted";
+/** The Mail tab's AI draft for a lead: its newest drafted email, so the lead page opens the same composer. */
+export const draftFor = (mail: DeskMail[] | null, email: string) =>
+  mail?.find((m) => m.state === "drafted" && canonicalEmail(m.body.from) === canonicalEmail(email)) ?? null;
 const since = (t: number) => ago(new Date(t).toISOString());
 const firstName = (m: DeskMail) => m.body.name?.trim().split(/\s+/)[0] || m.body.from;
 
@@ -100,8 +104,8 @@ const DraftBox = React.forwardRef<HTMLDivElement, { text: string; disabled: bool
 });
 const readBox = (el: HTMLDivElement | null) => (el ? (el.innerText ?? el.textContent ?? "") : "");
 
-export function MailDesk({ mail, reload, top, size }: { mail: DeskMail[]; reload: () => void; top?: React.ReactNode; size: Size }) {
-  const [pick, setPick] = React.useState<string | null>(null);
+export function MailDesk({ mail, reload, top, size, open }: { mail: DeskMail[]; reload: () => void; top?: React.ReactNode; size: Size; open?: string | null }) {
+  const [pick, setPick] = React.useState<string | null>(open ?? null);
   const [opened, setOpened] = React.useState<(Opened & { id: string }) | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
