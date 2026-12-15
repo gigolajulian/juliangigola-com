@@ -106,3 +106,15 @@ describe("TodayDesk", () => {
     expect(btn.style.minWidth).toBe("0px");
   });
 });
+
+describe("TodayDesk numbers while refreshing", () => {
+  it("shows the last traffic answer on a second mount before the fetch resolves", async () => {
+    stub();
+    const first = render(<TodayDesk leads={[]} size="wide" open={() => {}} show={() => {}} />);
+    await waitFor(() => expect(screen.getByText("12")).toBeTruthy());
+    first.unmount();
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    render(<TodayDesk leads={[]} size="wide" open={() => {}} show={() => {}} />);
+    expect(screen.getByText("12")).toBeTruthy();
+  });
+});

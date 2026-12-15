@@ -33,6 +33,7 @@ import {
   needsMe,
   nextStep,
   now,
+  groupAt,
   inFilter,
   plusDays,
   needsRenewal,
@@ -97,6 +98,10 @@ export function daysOf(leads: LeadSummary[], from: string, n: number) {
   }
   return Array.from({ length: n }, (_, i) => plusDays(from, i)).map((d) => ({ d, today: d === today, evs: map.get(d) ?? [] }));
 }
+
+/** The last good answer of each fetch, so a return to Today shows it at once and the new answer replaces it. */
+const kept: Record<string, unknown> = {};
+const keep = <T,>(k: string, v: T): T => ((kept[k] = v), v);
 
 export type Spark = { visits: number; days: { key: string; n: number }[] };
 
@@ -178,45 +183,45 @@ export function TodayDesk({
   const hour = +new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(now());
   const hello = hour >= 5 && hour < 12 ? "Morning" : hour >= 12 && hour < 18 ? "Afternoon" : "Evening";
 
-  const [money, setMoney] = React.useState<MoneyAnswer | string | null>(null);
+  const [money, setMoney] = React.useState<MoneyAnswer | string | null>((kept.money as MoneyAnswer) ?? null);
   React.useEffect(() => {
     adminCall<MoneyAnswer>("/api/money")
-      .then(setMoney)
+      .then((o) => setMoney(keep("money", o)))
       .catch(() => setMoney("Not connected"));
   }, []);
   // What is owed to him, from the same ledger the Money tab reads (/stats), not the Stripe balance.
-  const [owed, setOwed] = React.useState<number | string | null>(null);
+  const [owed, setOwed] = React.useState<number | string | null>((kept.owed as number) ?? null);
   React.useEffect(() => {
     deskCall<{ ledger?: { outstanding?: number } }>({ path: "/stats" })
-      .then((o) => setOwed(typeof o.ledger?.outstanding === "number" ? o.ledger.outstanding : "Owed did not load"))
+      .then((o) => setOwed(typeof o.ledger?.outstanding === "number" ? keep("owed", o.ledger.outstanding) : "Owed did not load"))
       .catch(() => setOwed("Owed did not load"));
   }, []);
   // Traffic is behind the /admin sign-in, like the other admin routes.
-  const [traffic, setTraffic] = React.useState<Spark | string | null>(null);
+  const [traffic, setTraffic] = React.useState<Spark | string | null>((kept.traffic as Spark) ?? null);
   React.useEffect(() => {
     adminCall<Spark>("/api/traffic")
-      .then(setTraffic)
+      .then((o) => setTraffic(keep("traffic", o)))
       .catch(() => setTraffic("Cloudflare did not answer"));
   }, []);
   // Unpaid invoices past their due date, oldest due first; a line when they did not load.
-  const [pastDue, setPastDue] = React.useState<InvoiceRow[] | string>([]);
+  const [pastDue, setPastDue] = React.useState<InvoiceRow[] | string>((kept.pastDue as InvoiceRow[]) ?? []);
   React.useEffect(() => {
     deskCall<{ invoices: InvoiceRow[] }>({ path: "/invoices" })
-      .then((o) => setPastDue(o.invoices.filter((i) => overdue(i, today)).sort((a, b) => dueOf(a).localeCompare(dueOf(b)))))
+      .then((o) => setPastDue(keep("pastDue", o.invoices.filter((i) => overdue(i, today)).sort((a, b) => dueOf(a).localeCompare(dueOf(b))))))
       .catch(() => setPastDue("Overdue invoices did not load."));
   }, [today]);
   // Gallery activity across every gallery, from the proofs list (never `?token=`, which marks selects as pulled).
-  const [acts, setActs] = React.useState<FeedGroup[] | string | null>(null);
+  const [acts, setActs] = React.useState<FeedGroup[] | string | null>((kept.acts as FeedGroup[]) ?? null);
   React.useEffect(() => {
     proofApi<{ proofs: ProofRow[] }>({ path: "/list" })
-      .then((o) => setActs(groupFeed(feed(o.proofs, 500)).slice(0, 12)))
+      .then((o) => setActs(keep("acts", groupFeed(feed(o.proofs, 500)).slice(0, 12))))
       .catch(() => setActs("Gallery activity did not load."));
   }, []);
   // Every lead's open tasks (`?tasks`), due within a week or late; leads put aside are left out, as Your move leaves them.
-  const [taskRows, setTaskRows] = React.useState<TaskRow[] | string | null>(null);
+  const [taskRows, setTaskRows] = React.useState<TaskRow[] | string | null>((kept.tasks as TaskRow[]) ?? null);
   React.useEffect(() => {
     deskCall<{ tasks: TaskRow[] }>({ path: "/tasks" })
-      .then((o) => setTaskRows(o.tasks ?? []))
+      .then((o) => setTaskRows(keep("tasks", o.tasks ?? [])))
       .catch(() => setTaskRows("Tasks did not load"));
   }, []);
   const due = dueTasks(
@@ -324,7 +329,7 @@ export function TodayDesk({
               const on = evs.filter((e) => !e.due).length;
               return (
                 <VStack key={d} gap={1} hAlign="center" padding={2}>
-                  <Text type="code" size="2xs" weight="medium" color={isToday ? "accent" : "secondary"}>
+                  <Text type="code" size="xsm" weight="medium" color={isToday ? "accent" : "secondary"}>
                     {isToday ? "TODAY" : dayName(d).toUpperCase()}
                   </Text>
                   <Text type="large" weight="bold" hasTabularNumbers color={isToday ? "accent" : d < today ? "disabled" : "primary"}>
@@ -333,7 +338,7 @@ export function TodayDesk({
                   {on ? (
                     <StatusDot variant="accent" label={`${on} on ${dayName(d)}`} />
                   ) : (
-                    <Text type="code" size="2xs" color="disabled">
+                    <Text type="code" size="xsm" color="disabled">
                       ·
                     </Text>
                   )}
@@ -364,6 +369,50 @@ export function TodayDesk({
           )}
         </VStack>
       </Card>
+    </VStack>
+  );
+
+  const gallery = (
+  <VStack gap={1}>
+    <Eyebrow>GALLERY ACTIVITY</Eyebrow>
+    {Array.isArray(acts) && acts.length ? (
+      <List hasDividers>
+        {acts.map((a) => {
+          const l = leads.find((x) => x.email.toLowerCase() === a.email);
+          return (
+            <ListItem
+              key={a.email}
+              onClick={l ? () => open(l) : undefined}
+              label={a.who}
+              description={`${a.summary} · ${ago(a.at)}`}
+            />
+          );
+        })}
+      </List>
+    ) : (
+      <Text type="supporting" color="secondary">
+        {typeof acts === "string" ? acts : acts ? "No gallery activity yet." : "Loading galleries"}
+      </Text>
+    )}
+  </VStack>
+  );
+  // Waiting on them: the Leads list's own "waiting" group, newest first.
+  const waiting = leads.filter((l) => !l.trashedAt && groupAt(now())(l) === "waiting").sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+  const side = (
+    <VStack gap={6}>
+      {rail}
+      {waiting.length ? (
+        <VStack gap={1}>
+          <Title count={waiting.length}>Waiting on them</Title>
+          <List hasDividers>
+            {waiting.slice(0, 5).map((l) => (
+              <LeadRow key={l.id} l={l} open={open} waiting />
+            ))}
+          </List>
+          {waiting.length > 5 ? <Button label="All leads" variant="ghost" onClick={() => show()} /> : null}
+        </VStack>
+      ) : null}
+      {gallery}
     </VStack>
   );
 
@@ -526,28 +575,7 @@ export function TodayDesk({
                     </Text>
                   )}
                 </VStack>
-                <VStack gap={1}>
-                  <Eyebrow>GALLERY ACTIVITY</Eyebrow>
-                  {Array.isArray(acts) && acts.length ? (
-                    <List hasDividers>
-                      {acts.map((a) => {
-                        const l = leads.find((x) => x.email.toLowerCase() === a.email);
-                        return (
-                          <ListItem
-                            key={a.email}
-                            onClick={l ? () => open(l) : undefined}
-                            label={a.who}
-                            description={`${a.summary} · ${ago(a.at)}`}
-                          />
-                        );
-                      })}
-                    </List>
-                  ) : (
-                    <Text type="supporting" color="secondary">
-                      {typeof acts === "string" ? acts : acts ? "No gallery activity yet." : "Loading galleries"}
-                    </Text>
-                  )}
-                </VStack>
+                {size === "phone" ? gallery : null}
               </React.Fragment>
             )}
           </VStack>
@@ -556,7 +584,7 @@ export function TodayDesk({
       end={
         size === "phone" ? undefined : (
           <LayoutPanel width={size === "wide" ? 340 : 320} hasDivider label="This week">
-            {rail}
+            {side}
           </LayoutPanel>
         )
       }

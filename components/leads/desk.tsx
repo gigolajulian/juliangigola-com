@@ -33,7 +33,7 @@ import { LockedGate } from "@/components/desk/sign-in";
 import { MailDot } from "@/components/leads/mail-state";
 import { LeadDesk, type LeadAsk } from "@/components/leads/lead";
 import { FROST_ROOM, frostBar, GLASS, setUnreadBadge, WIN_CSS } from "@/components/leads/shared";
-import { deskCall, inFilter, isSetAside, isSnoozed, matches, sendLeadPatch, type Size } from "@/lib/leads/lead-desk";
+import { deskCall, groupAt, inFilter, type Group, isSetAside, isSnoozed, matches, sendLeadPatch, type Size } from "@/lib/leads/lead-desk";
 import { loadErrorText, LOCKED } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { useSiteThemeRead } from "@/lib/site-theme";
@@ -78,9 +78,8 @@ import {
   type View,
 } from "@/components/leads/desk-nav";
 import { date, OpenLeadPanel } from "@/components/leads/lead-panel";
-import { DAY_MS, pacificFormat, WEEK_MS } from "@/lib/time-zone";
+import { DAY_MS, pacificFormat } from "@/lib/time-zone";
 
-type Group = "now" | "week" | "waiting";
 
 /* The site's tokens (app/styles/tokens.css): warm near-black, one teal accent; the site's own Inter Tight and Plex Mono. */
 const leadsTheme = defineTheme({
@@ -162,16 +161,6 @@ function finderItems(leads: LeadSummary[] | null, openName: string | undefined, 
     ...site.map((l) => ({ id: `site:${l.href}`, label: l.label, auxiliaryData: { group: l.group, words: [l.href] } })),
   ];
 }
-
-/** Where a lead sits on the home list, or null when it is not open. `at` is when the list loaded. */
-const groupAt =
-  (at: number) =>
-  (l: LeadSummary): Group | null => {
-    if (inFilter(l, "needs")) return "now";
-    if (!inFilter(l, "open")) return null;
-    if (inFilter(l, "upcoming") && Date.parse(l.when!) < at + WEEK_MS) return "week";
-    return "waiting";
-  };
 
 /** A phone's tab roots, and the pages beside them; anything else on a phone is opened from More and pushes over it. */
 const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "mail", "contacts", "new"];
