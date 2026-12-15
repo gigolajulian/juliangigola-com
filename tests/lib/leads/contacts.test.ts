@@ -359,7 +359,7 @@ describe("backfillContacts: past mail", () => {
 
   it("stops short of the cap, leaving live mail its reserve", async () => {
     await add(1);
-    await spend(db, NEURON_CAP - BACKFILL_RESERVE - ROLE_COST + 1);
+    await spend(db, NEURON_CAP - BACKFILL_RESERVE - ROLE_COST + 1, NOW);
     const d = { db, ai: fakeAi() };
     expect((await backfillContacts(d, await s(), kv as never, NOW)).mail).toBe(0);
     expect(d.ai.calls).toHaveLength(0);
@@ -426,7 +426,7 @@ describe("the routes", () => {
       url.includes("oauth2") ? Response.json({ access_token: "t", expires_in: 3600 }) : Response.json({ messages: [] }),
     );
     const res = await backfill(new Request("https://x/api/leads/reply", { method: "POST", headers: { authorization: `Bearer ${SECRET}` } }));
-    expect(await res.json()).toEqual({ added: 0, contacts: { leads: 1, mail: 0 } });
+    expect(await res.json()).toEqual({ added: 0, contacts: { leads: 1, mail: 0 }, resorted: 0 });
     expect(count()).toBe(1);
   });
 

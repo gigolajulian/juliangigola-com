@@ -16,7 +16,8 @@ import { realFrom } from "@/lib/email/client-mail";
 import { fromB64url, logged } from "@/lib/utils";
 import { keywordRole, linksFrom, parseRole, rolePrompt, type Role } from "./contacts";
 import { noteSent, upsertContact } from "./contacts-store";
-import { parseCategory, skipMail, sortPrompt, type Category } from "./sort";
+import { openMail } from "./desk";
+import { automatedSender, parseCategory, skipMail, sortPrompt, type Category } from "./sort";
 import { addExample, addMail, canSpend, setState, spend, type MailDb } from "./store";
 
 /** The sorter: small and free. One category word back. */
@@ -94,7 +95,8 @@ const ADDRESS = /[\w.+'-]+@[\w-]+(?:\.[\w-]+)+/;
 /** The sender's address, lowercased. */
 export const senderOf = (from: string) => ADDRESS.exec(from)?.[0].toLowerCase() ?? "";
 const nameOf = (from: string) => from.replace(/<[^>]*>/, "").replace(/"/g, "").trim();
-const OWN = /@juliangigola\.com$/i;
+/** His own domain and its subdomains (the site's booking notices come from notifications.juliangigola.com). */
+const OWN = /[@.]juliangigola\.com$/i;
 
 /* ── the models, metered ── */
 
@@ -244,6 +246,43 @@ async function pairOne(d: Desk, s: Seal & { id(email: string): Promise<string> }
   if (!vec) return false;
   await addExample(d.db, s, { id, person: await s.id(from), source: "hello", category, at: Number(msgs[i].internalDate) || now }, { incoming: incoming.text, reply, subject: incoming.subject }, vec);
   return true;
+}
+
+/* ── the one-time re-sort of open mail ── */
+
+export const RESORT = "resort:v1";
+
+/**
+ * Sorts the open mail again (state new or drafted) once, so labels from before a sorter fix update: own-domain and
+ * no-reply senders become not a lead, the rest are re-run through the sorter. A changed category clears a draft that
+ * is not in Gmail yet (it was written for the old one); a draft already in Gmail is left alone. Waits, without
+ * marking itself done, when the day's cap cannot cover every row. A row the model now calls "other" keeps its label:
+ * "other" is also what a model failure gives. Returns how many rows changed.
+ */
+export async function resortOpen(d: Desk, s: Seal, isClient: (email: string) => Promise<boolean>, now = Date.now()) {
+  const job = d.db.prepare("SELECT value FROM cursor WHERE job = ?").bind(RESORT);
+  if ((await job.first<{ value: string }>())?.value === "done") return 0;
+  const { results } = await d.db.prepare("SELECT id FROM mail WHERE state IN ('new', 'drafted')").bind().all<{ id: string }>();
+  if (!(await canSpend(d.db, SORT_COST * results.length, now))) return 0;
+  let changed = 0;
+  for (const { id } of results) {
+    const m = await openMail(d.db, s, id);
+    if (!m) continue;
+    const { from } = m.body;
+    if (OWN.test(from) || automatedSender(from)) {
+      await setState(d.db, id, "not_lead");
+      changed++;
+      continue;
+    }
+    const category = await sortMail(d, m.body, await isClient(from).catch(() => false), now);
+    if (category === m.category || category === "other") continue;
+    if (category === "vendor") await d.db.prepare("UPDATE mail SET category = ?, state = 'not_lead' WHERE id = ?").bind(category, id).run();
+    else if (m.draft && !m.draft.gmail) await d.db.prepare("UPDATE mail SET category = ?, draft = NULL, state = 'new' WHERE id = ?").bind(category, id).run();
+    else await d.db.prepare("UPDATE mail SET category = ? WHERE id = ?").bind(category, id).run();
+    changed++;
+  }
+  await d.db.prepare("INSERT INTO cursor (job, value) VALUES (?, 'done') ON CONFLICT(job) DO UPDATE SET value = excluded.value").bind(RESORT).run();
+  return changed;
 }
 
 /* ── tone: his older iCloud replies ── */

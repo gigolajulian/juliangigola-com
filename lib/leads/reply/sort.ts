@@ -28,8 +28,12 @@ export const CATEGORY_LABEL: Record<Category, string> = {
 type Headers = { name: string; value: string }[];
 const header = (hs: Headers, n: string) => hs.find((h) => h.name.toLowerCase() === n)?.value ?? "";
 
-const NO_REPLY = /(^|[<\s"])(no-?reply|do-?not-?reply|notifications?|mailer-daemon|postmaster|bounces?)[@+.-]/i;
+// The keyword starts the local part, or follows a `.`, `_` or `-` inside it ("businessprofile-noreply@google.com"). Never reaches the domain.
+const NO_REPLY = /(^|[<\s"])(?:[^@\s<>"]*[._-])?(no-?reply|do-?not-?reply|notifications?|mailer-daemon|postmaster|bounces?)[@+.-]/i;
 const RECEIPT = /\b(receipt|invoice #|order (confirmation|#)|your order|payment (received|confirmation)|shipped|tracking number)\b/i;
+
+/** Whether an address (or From line) is a no-reply sender. */
+export const automatedSender = (from: string) => NO_REPLY.test(from);
 
 /** Whether a message is bulk or automated mail that never gets a reply: newsletters, receipts, no-reply senders. */
 export function skipMail(headers: Headers): boolean {
@@ -39,7 +43,7 @@ export function skipMail(headers: Headers): boolean {
     if (/^(bulk|list|junk)$/i.test(header(headers, "precedence").trim())) return true;
   }
   if (/^auto-(generated|replied)/i.test(header(headers, "auto-submitted").trim())) return true;
-  if (NO_REPLY.test(realFrom((n) => header(headers, n)))) return true;
+  if (automatedSender(realFrom((n) => header(headers, n)))) return true;
   return RECEIPT.test(header(headers, "subject"));
 }
 
