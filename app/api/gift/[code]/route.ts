@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { giftsOn, normCode, spentWhy } from "@/lib/booking/gift";
+import { giftsOn, isLiveKey, normCode, spentWhy } from "@/lib/booking/gift";
 import { lockOp } from "@/lib/lock/client";
 import { json, limited } from "@/lib/http";
 
@@ -20,6 +20,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
   if (!code) return json({ valid: false, reason: "none" });
   const { gift } = await lockOp(env, "giftRead", code).catch(() => ({ gift: undefined }));
   if (gift === undefined) return json({ error: "Could not check the code. Try again." }, 502);
-  const why = spentWhy(gift);
+  const why = spentWhy(gift, Date.now(), isLiveKey(env.STRIPE_SECRET_KEY));
   return json(why || !gift ? { valid: false, reason: why ?? "none" } : { valid: true, cents: gift.cents, expires: gift.expires });
 }

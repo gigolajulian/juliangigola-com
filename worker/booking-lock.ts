@@ -17,7 +17,7 @@ import {
   rescheduleOwn,
   writeHours,
 } from "../lib/booking/engine";
-import { giftBookOwn, mintGift, readGift } from "../lib/booking/gift";
+import { giftBookOwn, mintGift, readGift, restoreGift } from "../lib/booking/gift";
 import { addWait, claimWaits, dropWaits, forgetWaits, waitsFor } from "../lib/booking/waitlist";
 import { type LockOps } from "../lib/lock/client";
 import { takeQuota, type Store } from "../lib/lock/store";
@@ -106,6 +106,7 @@ export class BookingLock {
       giftMint: (input) => this.serial(() => mintGift(store, input)),
       giftRead: async (code) => ({ gift: await readGift(store, String(code)) }),
       giftBook: (arg) => this.serial(() => giftBookOwn(store, env.GCAL_OAUTH, arg, env.INBOX)),
+      giftRestore: (arg) => this.serial(() => restoreGift(store, arg)),
     };
   }
 

@@ -45,8 +45,8 @@ async function cancelMine(env: BookingEnv, id: string) {
   }
   if (!out.ok) return refuseChange(out.reason);
   const { record: r, was } = out;
-  const { refunded, back } = await cancelBooking(env, r, was, "julian");
-  return json({ record: clientView(r), refunded: refunded ?? null, back });
+  const { refunded, back, restored } = await cancelBooking(env, r, was, "julian");
+  return json({ record: clientView(r), refunded: refunded ?? null, back, restored });
 }
 
 /** Julian marks a no-show from the desk: a line on the lead and a mail to hello@. Nothing is

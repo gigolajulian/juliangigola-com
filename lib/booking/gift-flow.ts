@@ -2,7 +2,7 @@ import { afterBooked } from "@/lib/booking/confirm";
 import { amountOf, dashboardLink, SESSION } from "@/lib/booking/deposit";
 import { lockOp } from "@/lib/lock/client";
 import { manageLinks } from "@/lib/booking/manage-link";
-import { GIFT_CENTS, GIFT_KIND, GIFT_MAIL_ON, giftSplit, type Gift } from "@/lib/booking/gift";
+import { GIFT_CENTS, GIFT_KIND, GIFT_MAIL_ON, giftSplit, isLiveKey, type Gift, type GiftMail } from "@/lib/booking/gift";
 import { CURRENCY } from "@/lib/leads/deposit-terms";
 import { alertAndLog } from "@/lib/leads/hello-log";
 import { recordLead } from "@/lib/leads/lead-store";
@@ -50,17 +50,24 @@ export function giftForm(a: GiftAsk): { [k: string]: string } {
   return form;
 }
 
-/** The code's email out through `CLIENT_EMAIL`, only when `GIFT_MAIL_ON`. Whether it went. A failed send is logged, never a failed webhook. */
-async function mailGift(env: Env, g: Gift) {
-  if (!GIFT_MAIL_ON || !env.CLIENT_EMAIL || !g.mail.to) return false;
+/** One kept email out through `CLIENT_EMAIL`, only when `GIFT_MAIL_ON`. Whether it went. A failed send is logged, never a failed webhook. */
+async function mailOne(env: Env, m: GiftMail | undefined) {
+  if (!GIFT_MAIL_ON || !env.CLIENT_EMAIL || !m?.to) return false;
   try {
-    await env.CLIENT_EMAIL.send({ to: g.mail.to, from: CLIENT_FROM, replyTo: clientReplyTo(), subject: g.mail.subject, text: g.mail.text });
+    await env.CLIENT_EMAIL.send({ to: m.to, from: CLIENT_FROM, replyTo: clientReplyTo(), subject: m.subject, text: m.text });
     return true;
   } catch (e) {
     console.error("gift mail", String(e));
     return false;
   }
 }
+
+/** The code's email, and the buyer's copy when there is one. Whether the code's own went. */
+const mailGift = async (env: Env, g: Gift) => {
+  const sent = await mailOne(env, g.mail);
+  await mailOne(env, g.copy);
+  return sent;
+};
 
 /**
  * A paid gift intent: its code, once. Stripe may deliver twice; the lock answers the same code and only the first
@@ -75,6 +82,8 @@ export async function giftPaid(env: Env, key: string, pi: PaymentIntent): Promis
     buyer,
     ...(m.toEmail || m.toName ? { to: { name: m.toName, email: m.toEmail } } : {}),
     ...(m.note ? { note: m.note } : {}),
+    // The lock has no key: it is told whether this purchase was made under a test one.
+    ...(isLiveKey(env.STRIPE_SECRET_KEY) ? {} : { test: true }),
   }).catch((e: unknown) => {
     console.error("gift mint", String(e));
     return null;
@@ -91,7 +100,9 @@ export async function giftPaid(env: Env, key: string, pi: PaymentIntent): Promis
         `${g.buyer.name} <${g.buyer.email}>`,
         g.to?.email ? `For ${g.to.name ?? "them"} <${g.to.email}>` : "For themselves, or to hand on.",
         `Code: ${g.code}, good until ${g.expires.slice(0, 10)}.`,
-        sent ? `Emailed to ${g.mail.to}.` : `Not emailed (gift mail is off). Send it by hand to ${g.mail.to}.`,
+        sent
+          ? `Emailed to ${g.mail.to}${g.copy ? `, and a copy to ${g.copy.to}` : ""}.`
+          : `Not emailed (gift mail is off). Send it by hand to ${g.mail.to}${g.copy ? `, and a copy to the buyer at ${g.copy.to}` : ""}.`,
         `Stripe: ${dashboardLink(pi.id, key)}`,
       ],
       { who: g.buyer.email ? g.buyer : undefined, log: { kind: "gift-bought", booking: pi.id } },
@@ -122,7 +133,7 @@ export async function redeemGift(
   wait?: (p: Promise<unknown>) => void,
 ): Promise<Redeemed> {
   const usd = giftSplit(amountOf(b.slug), g.cents).covered / 100;
-  const r = await lockOp(env, "giftBook", { code: g.code, booking: { ...b, deposit: usd, ...(hold ? { hold } : {}) } });
+  const r = await lockOp(env, "giftBook", { code: g.code, live: isLiveKey(key), booking: { ...b, deposit: usd, ...(hold ? { hold } : {}) } });
   if (!r.ok) return r;
   // The same request again: its booking was made, mailed and filed the first time.
   if ("repeat" in r) return r;
@@ -143,7 +154,7 @@ export async function redeemGift(
         start: record.start,
         end: record.end,
         uid: record.id,
-        deposit: { ref: "Gift code", at: new Date().toISOString(), amount: depositPaid(record), fee: record.fee },
+        deposit: { ref: "Gift code", gift: g.code, at: new Date().toISOString(), amount: depositPaid(record), fee: record.fee },
         manage: await manageLinks(env.BOOKING_SECRET, record),
       }),
       // The lead's deposit link is the gift's own purchase in Stripe.

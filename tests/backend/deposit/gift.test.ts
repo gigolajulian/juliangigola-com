@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKV, FakeStore, fakeLock, LEADS_KEY, leadOf, reply, GOOGLE_OAUTH as OAUTH } from "../fakes";
 import { forgetToken } from "@/lib/google";
 import { BookingLock } from "@/worker/booking-lock";
-import { giftSplit, newCode, normCode } from "@/lib/booking/gift";
+import { giftSplit, isLiveKey, newCode, normCode, restoredCents, spentWhy } from "@/lib/booking/gift";
 import { lockOp } from "@/lib/lock/client";
 import { cancelBooking } from "@/lib/booking/deposit";
+import { deskAction } from "@/lib/booking/changes";
+import type { BookingRecord } from "@/lib/booking/engine";
 
 // Pinned clock, as in api-deposit.test.ts.
 vi.useFakeTimers({ toFake: ["Date"] });
@@ -167,7 +169,7 @@ describe("the webhook for a paid gift", () => {
     const code = await mint();
     expect(mails).toHaveLength(1);
     expect(mails[0].subject).toBe("Gift bought: $250 from Sam Buyer");
-    expect(mails[0].text).toContain("Not emailed (gift mail is off). Send it by hand to ana@example.com.");
+    expect(mails[0].text).toContain("Not emailed (gift mail is off). Send it by hand to ana@example.com, and a copy to the buyer at sam@example.com.");
     // Stripe delivers twice: the same code, no second note.
     expect((await deliverGift()).status).toBe(200);
     expect(mails).toHaveLength(1);
@@ -210,9 +212,9 @@ describe("the webhook for a paid gift", () => {
   });
 });
 
-describe("GET /api/gift/<code>", () => {
-  const ask = (code: string) => check(new Request(`https://juliangigola.com/api/gift/${code}`), { params: Promise.resolve({ code }) });
+const ask = (code: string) => check(new Request(`https://juliangigola.com/api/gift/${code}`), { params: Promise.resolve({ code }) });
 
+describe("GET /api/gift/<code>", () => {
   it("says a good code's size and date and nothing about who bought it", async () => {
     const code = await mint();
     const body = await (await ask(code.toLowerCase())).json();
@@ -238,7 +240,7 @@ describe("POST /api/deposit with a gift code", () => {
     expect(calls.some((c) => c.url.endsWith("/payment_intents"))).toBe(false);
     // The record says a $250 deposit was paid, by the gift.
     const { record } = await lockOp(lock(), "get", out.booking.uid);
-    expect(record).toMatchObject({ intent: `gift:${code}`, deposit: 250 });
+    expect(record).toMatchObject({ intent: `gift:${code}:1`, deposit: 250 });
     expect(mails.some((m) => m.subject.startsWith("Booked with a gift"))).toBe(true);
     // Spent: refused for anyone else, at the field and at the deposit step.
     expect(await (await redeem(code, { ...BODY, email: "other@example.com" })).json()).toMatchObject({
@@ -247,7 +249,7 @@ describe("POST /api/deposit with a gift code", () => {
     });
     expect(insertedEvents()).toBe(1);
     const read = await lockOp(lock(), "giftRead", code);
-    expect(read.gift!.redeemed).toMatchObject({ intent: `gift:${code}` });
+    expect(read.gift!.redeemed).toMatchObject({ intent: `gift:${code}:1`, booking: out.booking.uid });
   });
 
   it("answers the same booking when the same request repeats, without a second event", async () => {
@@ -262,12 +264,14 @@ describe("POST /api/deposit with a gift code", () => {
     expect(clientMails).toHaveLength(1);
   });
 
-  it("gives a spent code's booking to no one else, and not once it is cancelled", async () => {
+  it("gives a spent code's booking to no one else, and a forfeited cancel keeps the code used", async () => {
     const code = await mint();
     const first = await (await redeem(code)).json();
     expect((await redeem(code, { ...BODY, email: "other@example.com" })).status).toBe(409);
     const { record } = await lockOp(lock(), "get", first.booking.uid);
     await lockOp(lock(), "cancel", record!.id);
+    // Cancelled under 24 hours: the code is used up, for the same person too.
+    await cancelBooking(ctx.env as never, record!, soon(record!, 12), "client");
     const again = await redeem(code);
     expect(again.status).toBe(409);
     expect((await again.json()).error).toBe("That gift has already been used.");
@@ -339,14 +343,205 @@ describe("POST /api/deposit with a gift code", () => {
     expect(insertedEvents()).toBe(0);
   });
 
-  it("cancels a gift-paid booking without asking Stripe for a refund, and tells hello@", async () => {
+  it("cancels a gift-paid booking without asking Stripe, restores the code and tells hello@", async () => {
     const code = await mint();
     const out = await (await redeem(code)).json();
     const { record } = await lockOp(lock(), "get", out.booking.uid);
     calls.length = 0;
     const r = await cancelBooking(ctx.env as never, record!, record!, "client");
-    expect(r).toEqual({ refunded: undefined, back: 0 });
+    expect(r).toEqual({ refunded: undefined, back: 0, restored: { code, cents: 25000 } });
     expect(stripeCalls()).toEqual([]);
-    expect(mails.at(-1)!.text).toContain(`Paid with gift code ${code}`);
+    expect(mails.at(-1)!.text).toContain(`Paid with gift code ${code}: nothing went back to a card. The code is restored in full ($250) and works again.`);
+  });
+});
+
+/** The booking as it stood `hours` before its start, for the cancel's refund rule. */
+const soon = (r: BookingRecord, hours: number): BookingRecord => ({
+  ...r,
+  start: new Date(Date.now() + hours * 36e5).toISOString(),
+  firstStart: new Date(Date.now() + hours * 36e5).toISOString(),
+});
+const book = async (code: string, body: object = BODY) => {
+  const out = await (await redeem(code, body)).json();
+  return (await lockOp(lock(), "get", out.booking.uid)).record!;
+};
+const readCode = async (code: string) => (await lockOp(lock(), "giftRead", code)).gift!;
+const PINNED = "2026-11-11T20:00:00Z";
+const BAD = /\u2014|!|back to your card/;
+
+describe("cancelling a gift-paid booking restores the code", () => {
+  it("restores the code at its value, and it books fresh, again and again", async () => {
+    const code = await mint();
+    const one = await book(code);
+    await lockOp(lock(), "cancel", one.id);
+    const out = await cancelBooking(ctx.env as never, one, one, "client");
+    expect(out).toEqual({ refunded: undefined, back: 0, restored: { code, cents: 25000 } });
+    const g = await readCode(code);
+    expect(g.redeemed).toBeUndefined();
+    expect(g.cents).toBe(25000);
+    expect(g.expires).toBe(new Date(Date.now() + 365 * 864e5).toISOString());
+    expect(await (await ask(code)).json()).toMatchObject({ valid: true, cents: 25000 });
+    // The lead's cancel line says what became of the code, with no refund line.
+    const lead = await leadOf(ctx.env.INBOX as FakeKV, BODY.email);
+    expect(lead?.events?.find((e) => e.kind === "cancel")?.note).toContain("Gift code restored ($250)");
+    expect(lead?.events?.some((e) => e.kind === "refund")).toBe(false);
+    // The next spend is a fresh booking, not the old cancelled one.
+    const two = await book(code);
+    expect(two.id).not.toBe(one.id);
+    expect(two.intent).toBe(`gift:${code}:2`);
+    expect(insertedEvents()).toBe(2);
+    expect((await readCode(code)).redeemed).toMatchObject({ booking: two.id });
+    // A repeat of that live request is still answered, not booked again.
+    const repeat = await (await redeem(code)).json();
+    expect(repeat.booking.uid).toBe(two.id);
+    expect(insertedEvents()).toBe(2);
+    // Cancel the second: restored again, and a third spend books.
+    await lockOp(lock(), "cancel", two.id);
+    expect((await cancelBooking(ctx.env as never, two, two, "client")).restored).toEqual({ code, cents: 25000 });
+    expect((await book(code)).intent).toBe(`gift:${code}:3`);
+  });
+
+  it("restores through the lock once: a second call finds no mark and does nothing", async () => {
+    const code = await mint();
+    const one = await book(code);
+    const first = { code, booking: one.id, share: 0.9 };
+    expect((await lockOp(lock(), "giftRestore", first)).restored).toMatchObject({ cents: 25000, expired: false });
+    expect((await lockOp(lock(), "giftRestore", first)).restored).toBeNull();
+    // Another booking's id never restores it, and no share restores nothing.
+    const two = await book(code);
+    expect((await lockOp(lock(), "giftRestore", { code, booking: one.id, share: 1 })).restored).toBeNull();
+    expect((await lockOp(lock(), "giftRestore", { code, booking: two.id, share: 0 })).restored).toBeNull();
+    expect((await readCode(code)).redeemed).toMatchObject({ booking: two.id });
+  });
+
+  it("keeps the code used when cancelled under 24 hours, and says so", async () => {
+    const code = await mint();
+    const one = await book(code);
+    await lockOp(lock(), "cancel", one.id);
+    const out = await cancelBooking(ctx.env as never, one, soon(one, 12), "client");
+    expect(out).toEqual({ refunded: undefined, back: 0, restored: null });
+    expect((await readCode(code)).redeemed).toMatchObject({ booking: one.id });
+    expect(mails.at(-1)!.text).toContain("Under 24 hours: the code stays used.");
+    const sent = (clientMails.at(-1) as { text: string }).text;
+    expect(sent).toContain(`so your gift code ${code} was used and is not restored.`);
+    expect(sent).not.toMatch(BAD);
+    expect((await redeem(code)).status).toBe(409);
+  });
+
+  it("restores the whole code 24 to 48 hours out too (option B), never a part", async () => {
+    expect(restoredCents(25000, 0.9)).toBe(25000);
+    expect(restoredCents(25000, 0.7)).toBe(25000);
+    expect(restoredCents(25000, 0)).toBe(0);
+    const code = await mint();
+    const one = await book(code);
+    const out = await cancelBooking(ctx.env as never, one, soon(one, 36), "client");
+    expect(out.restored).toEqual({ code, cents: 25000 });
+    const sent = (clientMails.at(-1) as { text: string }).text;
+    expect(sent).toContain(`Your gift code was restored, not refunded to a card. Code: ${code}, worth $250, good until `);
+    expect(sent).toContain("It works on any session at juliangigola.com/book.");
+    expect(sent).not.toMatch(BAD);
+    expect(sent).not.toContain("70%");
+  });
+
+  it("restores in full when Julian cancels from the desk, whatever the hour", async () => {
+    const code = await mint();
+    const one = await book(code);
+    await lockOp(lock(), "cancel", one.id);
+    const out = await cancelBooking(ctx.env as never, one, soon(one, 5), "julian");
+    expect(out.restored).toEqual({ code, cents: 25000 });
+    expect((await readCode(code)).redeemed).toBeUndefined();
+    expect((clientMails.at(-1) as { text: string }).text).toContain(
+      "I had to cancel this one, and I\u2019m sorry for the change. Your gift code was restored",
+    );
+    expect(mails.at(-1)!.subject).toMatch(/^Cancelled by you: Portraits, .*QA Test$/);
+  });
+
+  it("does not restore on a no-show", async () => {
+    const code = await mint();
+    const one = await book(code);
+    vi.setSystemTime(new Date(Date.parse(START) + 36e5));
+    try {
+      expect((await deskAction(ctx.env as never, one.id, "no-show")).status).toBe(200);
+    } finally {
+      vi.setSystemTime(new Date(PINNED));
+    }
+    expect((await readCode(code)).redeemed).toMatchObject({ booking: one.id });
+    expect(clientMails).toHaveLength(1);
+  });
+
+  it("restores a code that has since expired, and the mail says it expired", async () => {
+    const code = await mint();
+    const one = await book(code);
+    await lockOp(lock(), "cancel", one.id);
+    vi.setSystemTime(new Date(Date.now() + 366 * 864e5));
+    try {
+      expect((await cancelBooking(ctx.env as never, one, soon(one, 5), "julian")).restored).toEqual({ code, cents: 25000 });
+      expect(await (await ask(code)).json()).toEqual({ valid: false, reason: "expired" });
+    } finally {
+      vi.setSystemTime(new Date(PINNED));
+    }
+    const sent = (clientMails.at(-1) as { text: string }).text;
+    expect(sent).toContain(`I restored your gift code ${code}, but it expired on November 11, 2027, so it can no longer be used.`);
+  });
+
+  it("tells hello@ to restore by hand when the code cannot be restored", async () => {
+    const code = await mint();
+    const one = await book(code);
+    await lockOp(lock(), "cancel", one.id);
+    // A booking that does not own the mark finds nothing to restore.
+    const out = await cancelBooking(ctx.env as never, { ...one, id: "someoneelse00000" }, one, "client");
+    expect(out.restored).toBeNull();
+    expect(mails.at(-1)!.text).toContain(`Restoring it FAILED: restore ${code} by hand.`);
+    expect((clientMails.at(-1) as { text: string }).text).toContain("I\u2019ll restore it by hand and email you.");
+  });
+});
+
+describe("the buyer's copy and the test flag", () => {
+  it("stores the buyer's copy once, with the recipient's mail, and sends nothing", async () => {
+    const code = await mint();
+    const first = await readCode(code);
+    expect(first.mail.to).toBe("ana@example.com");
+    expect(first.copy).toMatchObject({ to: "sam@example.com", subject: "Copy: your gift to Ana" });
+    expect(first.copy!.text).toContain(code);
+    expect(first.copy!.text).toContain("I sent the code to ana@example.com.");
+    expect(first.copy!.text).not.toMatch(BAD);
+    expect((await deliverGift()).status).toBe(200);
+    expect(await readCode(code)).toEqual(first);
+    expect(mails).toHaveLength(1);
+    expect(mails[0].text).toContain(`Code: ${code}`);
+    expect(mails[0].text).toContain("ana@example.com");
+    expect(mails[0].text).toContain("sam@example.com");
+    expect(clientMails).toEqual([]);
+  });
+
+  it("makes no copy when there is no recipient, or the recipient is the buyer", async () => {
+    const buyer = { name: "S", email: "s@example.com" };
+    const a = (await lockOp(lock(), "giftMint", { intent: "pi_SELF123456789", cents: 25000, buyer })).gift;
+    expect(a.copy).toBeUndefined();
+    const b = (await lockOp(lock(), "giftMint", { intent: "pi_SELF223456789", cents: 25000, buyer, to: { email: "S@example.com" } })).gift;
+    expect(b.copy).toBeUndefined();
+  });
+
+  it("flags a gift bought under a test key, and refuses it whenever the key is live", async () => {
+    const code = await mint();
+    const g = await readCode(code);
+    expect(g.test).toBe(true);
+    expect(isLiveKey("sk_test_x")).toBe(false);
+    expect(isLiveKey("sk_live_x")).toBe(true);
+    expect(spentWhy(g, Date.now(), true)).toBe("none");
+    expect(spentWhy(g, Date.now(), false)).toBeNull();
+    const body = { code, booking: { ...BODY, deposit: 250 } };
+    expect(await lockOp(lock(), "giftBook", { ...body, live: true })).toEqual({ ok: false, reason: "none" });
+    expect(insertedEvents()).toBe(0);
+    expect((await readCode(code)).redeemed).toBeUndefined();
+    expect((await lockOp(lock(), "giftBook", { ...body, live: false })).ok).toBe(true);
+  });
+
+  it("does not flag a gift bought under a live key", async () => {
+    ctx.env.STRIPE_SECRET_KEY = "sk_live_x";
+    const code = await mint();
+    const g = await readCode(code);
+    expect(g.test).toBeUndefined();
+    expect(spentWhy(g, Date.now(), true)).toBeNull();
   });
 });

@@ -8,7 +8,7 @@ import { openNow } from "@/lib/booking/slots";
 import { PAYMENTS_DOWN, stripe } from "@/lib/stripe";
 import { SMALL_BODY, bodyOf, json, limited, limitedFor, taken, upstreamError } from "@/lib/http";
 import { sha256Hex } from "@/lib/token";
-import { giftSplit, giftsOn, normCode, spentWhy, type Gift } from "@/lib/booking/gift";
+import { giftSplit, giftsOn, isLiveKey, normCode, spentWhy, type Gift } from "@/lib/booking/gift";
 import { GIFT_SAYS, redeemGift } from "@/lib/booking/gift-flow";
 
 /* ── a deposit starts ──────────────────────────────────────────────
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     const code = normCode(asking);
     const read = code ? await lockOp(env, "giftRead", code).catch(() => null) : { gift: null };
     if (!read) return json({ error: "Could not check the code. Try again." }, 502);
-    const why = spentWhy(read.gift);
+    const why = spentWhy(read.gift, Date.now(), isLiveKey(env.STRIPE_SECRET_KEY));
     // "used" goes on to the lock: the booking that spent the code, repeated after a lost answer, gets that booking back.
     if (!read.gift || why === "none" || why === "expired") return json({ error: GIFT_SAYS[why ?? "none"], code: "gift" }, 409);
     if (giftSplit(amountOf(b.slug), read.gift.cents).card > 0) return json({ error: GIFT_SAYS.short, code: "gift_short" }, 409);

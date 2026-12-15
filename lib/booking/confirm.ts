@@ -6,6 +6,7 @@ import { depositPaid, recordBooking, type BookingEnv, type BookingRecord } from 
 import { logMail, recordLead } from "@/lib/leads/lead-store";
 import { manageLinks } from "@/lib/booking/manage-link";
 import { alertAndLog } from "@/lib/leads/hello-log";
+import { giftCodeOf, giftDate } from "@/lib/booking/gift";
 import { SIG_DARK, SIG_HTML, SIG_TEXT } from "@/lib/email/email-signature";
 /* ── the client's confirmation email ──────────────────────────────
  * Every booking gets a branded "You’re in." mail from
@@ -48,6 +49,8 @@ export type Confirm = {
     at: string;
     amount?: number;
     card?: string;
+    /** Paid by this gift code: no card, and a cancel restores the code instead of refunding. */
+    gift?: string;
     /** The booking fee percent on its record; unset: a full refund when early. */ fee?: number;
   };
   /** A mini (`lib/booking/minis.ts`): paid in full, so no balance is due after it. */
@@ -76,7 +79,9 @@ export const confirmOf = (r: BookingRecord, manage: Awaited<ReturnType<typeof ma
   firstStart: r.firstStart,
   moves: r.moves,
   ...(miniOf(r.slug) ? { full: true } : {}),
-  ...(r.intent ? { deposit: { ref: r.intent, at: r.at, amount: depositPaid(r), fee: r.fee } } : {}),
+  ...(r.intent
+    ? { deposit: { ref: r.intent, at: r.at, amount: depositPaid(r), fee: r.fee, ...(giftCodeOf(r.intent) ? { gift: giftCodeOf(r.intent) } : {}) } }
+    : {}),
 });
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -101,6 +106,22 @@ const SINGULAR: Record<string, string> = { portraits: "portrait", headshots: "he
 function sessionWord(name: string): string {
   const s = name.toLowerCase().replace(/ photos$/, "");
   return SINGULAR[s] ?? s;
+}
+
+/** The receipt's note for a booking paid by a gift code: the code comes back instead of money (`restoredCents`). */
+function giftNote(c: Confirm, remind: boolean, soon: boolean) {
+  const code = c.deposit?.gift;
+  const first = c.firstStart && c.firstStart !== c.start ? c.firstStart : undefined;
+  if (remind)
+    return `Paid with gift code ${code}. It is under 24 hours now, so the session can no longer be moved and a cancellation does not restore the code.`;
+  if (soon) return `Paid with gift code ${code}. Cancel 24 hours or more before and I restore the code. Under 24 hours it is used.`;
+  if (first)
+    return `Paid with gift code ${code}. The code moved with the new date. ${
+      refundShare({ start: c.start, firstStart: first, fee: c.deposit?.fee })
+        ? `A cancellation is judged by the time you first booked, ${timeRange(first)}: 24 hours or more before it, I restore the code. Under 24 hours it is used.`
+        : `The time you first booked, ${timeRange(first)}, is under 24 hours away, so a cancellation no longer restores the code.`
+    }`;
+  return `Paid with gift code ${code}. Cancel 24 hours or more before and I restore the code. Under 24 hours it is used. You can move it up to two times, until 24 hours before, and the code moves with it.`;
 }
 
 export function confirmMail(c: Confirm) {
@@ -156,11 +177,14 @@ export function confirmMail(c: Confirm) {
   const paid = c.deposit && {
     rows: [
       ["Paid", pacificFormat({ month: "short", day: "numeric", year: "numeric" }).format(new Date(c.deposit.at))],
-      ...(c.deposit.card ? [["Card", c.deposit.card]] : []),
-      ["Ref", c.deposit.ref.slice(0, 11)],
+      ...(c.deposit.gift
+        ? [["Gift code", c.deposit.gift]]
+        : [...(c.deposit.card ? [["Card", c.deposit.card]] : []), ["Ref", c.deposit.ref.slice(0, 11)]]),
     ] as [string, string][],
     // The site's own engine refunds by Julian's rule (`refundShare`, `lib/booking/rules.ts`).
-    note: c.full
+    note: c.deposit.gift
+      ? giftNote(c, remind, soon)
+      : c.full
       ? miniNote()
       : remind
         ? `It is under 24 hours now, so the session can no longer be moved and a cancellation keeps the ${pay}.`
@@ -178,7 +202,7 @@ export function confirmMail(c: Confirm) {
             : `${balance}Cancel 48 hours or more before for ${top}, or 24 hours or more before for 70% back. Under 24 hours it is not refunded. You can move it up to two times, until 24 hours before, and the ${pay} moves with it.`,
   };
   const links = c.manage;
-  const preheader = `${c.session}, ${pacificFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(c.start)).replace(/ /g, " ")}.${c.deposit ? (c.full ? ` Paid in full, $${usd}.` : ` Deposit of $${usd} received.`) : ""}`;
+  const preheader = `${c.session}, ${pacificFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(c.start)).replace(/ /g, " ")}.${c.deposit ? (c.full ? ` Paid in full, $${usd}.` : ` Deposit of $${usd} ${c.deposit.gift ? "paid with a gift code" : "received"}.`) : ""}`;
 
   const rule = "border-top:1px solid rgba(0,0,0,0.12)";
   const muted = "color:#515354";
@@ -274,16 +298,30 @@ export const cancelledSubject = (c: { session: string; start: string; end?: stri
 
 /** What the cancel note says about the money: which line, the deposit in dollars and the dollars that went back. */
 export type CancelMoney = {
-  refund: "refunded" | "early" | "part" | "kept" | "none" | "late" | "mine" | "mineFree";
+  refund: "refunded" | "early" | "part" | "kept" | "none" | "late" | "mine" | "mineFree" | "gift";
   usd: number;
   back: number;
+  /** A booking paid by a gift code: what became of the code (no card, nothing refunded). */
+  gift?: { code: string; state: "restored" | "expired" | "kept" | "late"; cents: number; expires: string; mine: boolean };
 };
+
+/** What the cancel note says about a gift code. The client's cancel and the desk's differ only in the opening apology. */
+function giftCancelText(g: NonNullable<CancelMoney["gift"]>) {
+  const sorry = g.mine ? "I had to cancel this one, and I’m sorry for the change. " : "";
+  const until = giftDate(g.expires);
+  return {
+    restored: `${sorry}Your gift code was restored, not refunded to a card. Code: ${g.code}, worth $${g.cents / 100}, good until ${until}. It works on any session at juliangigola.com/book.`,
+    expired: `${sorry}I restored your gift code ${g.code}, but it expired on ${until}, so it can no longer be used.`,
+    kept: `It was under 24 hours before the session as first booked, so your gift code ${g.code} was used and is not restored.`,
+    late: `${sorry}Your gift code did not restore on its own. I’ll restore it by hand and email you.`,
+  }[g.state];
+}
 
 /** The client's note that a booking is cancelled, plain, from book@. A failed send is logged, never a failed cancel. Whether it went out. */
 export async function sendCancelled(
   mailer: CloudflareEnv["CLIENT_EMAIL"] | undefined,
   c: { name: string; email: string; session: string; start: string; end?: string; full?: boolean },
-  { refund, usd, back }: CancelMoney,
+  { refund, usd, back, gift }: CancelMoney,
 ): Promise<boolean> {
   if (!mailer || !c.email) return false;
   // A mini was paid in full: "payment", not "deposit".
@@ -297,6 +335,7 @@ export async function sendCancelled(
     part: `It was under 48 hours before the session as first booked, so $${back} of your $${usd} ${pay} is refunded to your card and $${usd - back} is kept. Banks take 5 to 10 days to show it.`,
     kept: `It was under ${c.full ? "7 days" : "24 hours"} before the session as first booked, so the $${usd} ${pay} is not refunded.`,
     none: "",
+    gift: gift ? giftCancelText(gift) : "",
   }[refund];
   const text = [
     `Hi ${first(c.name)},`,
