@@ -66,7 +66,7 @@ describe("primeHaptic", () => {
 });
 
 describe("the haptic variant", () => {
-  it("defaults to 3", () => expect(hapticVariant()).toBe(3));
+  it("defaults to 2", () => expect(hapticVariant()).toBe(2));
 
   it("reads what setHapticVariant stored", () => {
     setHapticVariant(2);
@@ -81,11 +81,11 @@ describe("the haptic variant", () => {
     expect(hapticVariant()).toBe(1);
   });
 
-  it("ignores bad values, falling back to storage then 3", () => {
+  it("ignores bad values, falling back to storage then 2", () => {
     history.replaceState(null, "", "/?haptic=7");
-    expect(hapticVariant()).toBe(3);
+    expect(hapticVariant()).toBe(2);
     localStorage.setItem("jg-haptic", "9");
-    expect(hapticVariant()).toBe(3);
+    expect(hapticVariant()).toBe(2);
     setHapticVariant(1);
     expect(hapticVariant()).toBe(1);
   });

@@ -67,7 +67,7 @@ export function tick() {
 }
 
 /* ── which tick the peek plays on iOS, for testing on a phone ──
- * 1 on touch-down, 2 on lift after the peek opened, 3 both. `?haptic=1|2|3` sets it and is kept. */
+ * 1 on touch-down, 2 on lift after the peek opened, 3 both. `?haptic=1|2|3` sets it and is kept. Default 2: 1 and 3 tick on every touch-down, scrolls included. */
 export type HapticVariant = 1 | 2 | 3;
 const VARIANT_KEY = "jg-haptic";
 const parse = (s: string | null): HapticVariant | null => (s === "1" || s === "2" || s === "3" ? (Number(s) as HapticVariant) : null);
@@ -86,5 +86,5 @@ export function hapticVariant(): HapticVariant {
   } catch {
     /* no location */
   }
-  return parse(localGet(VARIANT_KEY)) ?? 3;
+  return parse(localGet(VARIANT_KEY)) ?? 2;
 }
