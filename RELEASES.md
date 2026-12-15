@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.597
+
+Faster Leads peek and haptic (#2264)
+
 ## v3.0.596
 
 Home idle loops (#2239), Pages back row in view (#2258)
