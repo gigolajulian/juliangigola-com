@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { LeadsDesk } from "@/components/leads/desk";
+import type { SiteLink } from "@/components/leads/desk";
+import { LINKABLE } from "@/lib/work/work";
+import { projectHref } from "@/lib/work/project-href";
+import { BOOKING_PAGES, bookingHref } from "@/lib/booking/service-pages";
 import { startupImages } from "@/lib/leads/leads-startup";
 import { DESK_PAGES } from "@/lib/flags/deskpages";
 import { pagesWorkList } from "@/lib/admin/pages-work";
@@ -31,6 +35,19 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
+// What the Ctrl K palette finds besides leads: every public project and page.
+const SITE: SiteLink[] = [
+  ...LINKABLE.map((p): SiteLink => ({ href: projectHref(p.slug), label: p.name, group: "Projects" })),
+  ...[
+    ["/", "Home"],
+    ["/portfolio", "Portfolio"],
+    ["/book", "Book a session"],
+    ["/about", "About"],
+    ["/contact", "Contact"],
+    ...BOOKING_PAGES.map((p): [string, string] => [bookingHref(p), p.name]),
+  ].map(([href, label]): SiteLink => ({ href, label, group: "Pages" })),
+];
+
 // The Astryx desk (components/leads/desk.tsx) since the original desk retired.
 export default async function LeadsPage() {
   // Pages and work (flag off by default): the editor's data and the editor itself load only when it is on.
@@ -44,7 +61,7 @@ export default async function LeadsPage() {
     // `data-workbench`: no site footer; `data-lead-app`: no site header. Edge to edge: the Astryx shell lays out
     // its own header, nav and tab bar; only the iPhone notch is kept clear here (the tab bar pads the home bar itself).
     <div data-workbench data-lead-app className="w-full pt-[env(safe-area-inset-top)]">
-      <LeadsDesk pagesWork={pagesWork} />
+      <LeadsDesk site={SITE} pagesWork={pagesWork} />
     </div>
   );
 }

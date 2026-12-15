@@ -123,8 +123,11 @@ function useStoredFlag(key: string): [boolean, (on: boolean) => void] {
   return [on, set];
 }
 
+/** A public project or page the palette can open: `group` is "Projects" or "Pages". */
+export type SiteLink = { href: string; label: string; group: "Projects" | "Pages" };
+
 /** What the Ctrl or Cmd K palette offers: every lead by name, email, shoot or stage, actions on the open lead, then every page. */
-function finderItems(leads: LeadSummary[] | null, openName: string | undefined): Found[] {
+function finderItems(leads: LeadSummary[] | null, openName: string | undefined, site: SiteLink[] = []): Found[] {
   return [
     ...(leads ?? [])
       .filter((l) => !l.trashedAt && l.id)
@@ -148,6 +151,8 @@ function finderItems(leads: LeadSummary[] | null, openName: string | undefined):
       : []),
     { id: "go:new", label: "New lead", auxiliaryData: { group: "Do", words: ["add", "lead"] } },
     ...goItems(),
+    // Public projects and pages: picking one opens it in a new tab.
+    ...site.map((l) => ({ id: `site:${l.href}`, label: l.label, auxiliaryData: { group: l.group, words: [l.href] } })),
   ];
 }
 
@@ -165,7 +170,7 @@ const groupAt =
 const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "mail", "contacts", "new"];
 
 /** `pagesWork`: the Pages and work page, sent by app/admin/leads/page.tsx only with lib/flags/deskpages.ts on. */
-export function LeadsDesk({ pagesWork }: { pagesWork?: PagesWorkData } = {}) {
+export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWork?: PagesWorkData }) {
   const [leads, setLeads] = React.useState<LeadSummary[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
@@ -287,8 +292,8 @@ export function LeadsDesk({ pagesWork }: { pagesWork?: PagesWorkData } = {}) {
   }, []);
   const openName = leads?.find((l) => l.id === open)?.name;
   const finder = React.useMemo(
-    () => createStaticSource<Found>(finderItems(leads, openName), { keywords: (i) => i.auxiliaryData?.words ?? [] }),
-    [leads, openName],
+    () => createStaticSource<Found>(finderItems(leads, openName, site), { keywords: (i) => i.auxiliaryData?.words ?? [] }),
+    [leads, openName, site],
   );
   // Astryx follows the site's own light/dark (html[data-theme], dark when unset), so the ink matches the page behind it.
   // Unknown until read: Astryx's root Theme writes data-theme onto <html> itself, so mounting it with a guess would lock that guess in.
@@ -777,7 +782,8 @@ export function LeadsDesk({ pagesWork }: { pagesWork?: PagesWorkData } = {}) {
             onValueChange={(id) => {
               setFinding(false);
               const page = id.slice(3);
-              if (id.startsWith("go:")) {
+              if (id.startsWith("site:")) window.open(id.slice(5), "_blank", "noopener");
+              else if (id.startsWith("go:")) {
                 if (isView(page)) show(page);
               } else if (id.startsWith("do:")) setAsk({ do: id.slice(3) as LeadAsk["do"], n: Date.now() });
               else setOpen(leadIdOf(id));
