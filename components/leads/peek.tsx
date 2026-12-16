@@ -36,12 +36,16 @@ export const PEEK = {
   releaseMs: 320,
   pressEase: "cubic-bezier(.2,.8,.2,1)",
   releaseEase: "cubic-bezier(.34,1.4,.64,1)",
-  /** The open spring: its response, seconds (was 0.42, the shared spring's), and its damping (unchanged). */
-  openResponse: 0.3,
-  openDamping: 0.78,
-  /** The close spring's damping (unchanged). */
+  /** The open spring: response, seconds, and damping. 0.17 / 0.9 stops in about 200 ms with no overshoot. */
+  openResponse: 0.17,
+  openDamping: 0.9,
+  /** The close spring: response and damping. 0.1 / 1 stops in about 150 ms. */
+  closeResponse: 0.1,
   closeDamping: 1,
 } as const;
+
+/** The springs before Julian's "too slow" (2026-12-15): open stopped at about 420 ms, close at about 620 ms. Swap in to compare. */
+export const PEEK_WAS = { openResponse: 0.3, openDamping: 0.78, closeResponse: 0.42, closeDamping: 1 } as const;
 
 export type PeekAct = "reply" | "call" | "move" | "open";
 
@@ -257,7 +261,7 @@ export function PeekLayer({
       if (closing.current) return;
       closing.current = true;
       at.current.stop();
-      at.current.stop = run(at.current.p, 0, PEEK.closeDamping, (p) => set.current(p), () => (close(), then?.()));
+      at.current.stop = run(at.current.p, 0, PEEK.closeDamping, (p) => set.current(p), () => (close(), then?.()), PEEK.closeResponse);
     },
     [close],
   );
