@@ -9,6 +9,7 @@ import { depositPaid, parseBooking, type BookingEnv, type BookingRecord } from "
 import { lockOp } from "@/lib/lock/client";
 import { sendWaitlist } from "@/lib/booking/waitlist";
 import { manageLinks } from "@/lib/booking/manage-link";
+import { giftCodeOf, giftDate, isGiftIntent } from "@/lib/booking/gift";
 
 /* ── the deposit ──────────────────────────────────────────────────
  * The paid sessions take a deposit on the
@@ -399,13 +400,16 @@ export async function cancelBooking(
   r: BookingRecord,
   was: BookingRecord,
   by: "client" | "julian",
-): Promise<{ refunded: boolean | undefined; back: number }> {
+): Promise<{ refunded: boolean | undefined; back: number; restored: { code: string; cents: number } | null }> {
+  // A booking paid by a gift code has no card: nothing goes to Stripe, its code is restored instead (`cancelGiftBooking`).
+  if (isGiftIntent(r.intent)) return cancelGiftBooking(env, r, was, by);
+  const card = r.intent;
   const o = (by === "julian" ? deskCancel : clientCancel)(r, was);
   const who = { name: r.name, email: r.email };
   const key = env.STRIPE_SECRET_KEY;
-  const refund = r.intent && key && o.refund ? { ...o.refund, key } : undefined;
+  const refund = card && key && o.refund ? { ...o.refund, key } : undefined;
   // A refund owed with no key to send it is a failed refund (by hand), never "kept".
-  let refunded: boolean | undefined = r.intent && o.refund && !key ? false : undefined;
+  let refunded: boolean | undefined = card && o.refund && !key ? false : undefined;
   if (refund)
     refunded = await stripe(refund.key, "/refunds", refund.form, refund.ref).then(
       () => true,
@@ -421,7 +425,12 @@ export async function cancelBooking(
   await alertAndLog(
     env,
     o.subject,
-    [`${r.name} <${r.email}>`, o.line, o.money(refunded), ...(r.intent && key ? [`Stripe: ${dashboardLink(r.intent, key)}`] : [])],
+    [
+      `${r.name} <${r.email}>`,
+      o.line,
+      o.money(refunded),
+      ...(card && key ? [`Stripe: ${dashboardLink(card, key)}`] : []),
+    ],
     { who, log: { kind: "cancelled", booking: r.id } },
   );
   const gone = { ...who, session: r.session, start: was.start, end: was.end, ...(miniOf(r.slug) ? { full: true } : {}) };
@@ -429,7 +438,61 @@ export async function cancelBooking(
     await logMail(env, r.email, cancelledSubject(gone), { to: "client", kind: "cancelled", booking: r.id });
   // The freed time is ready for anyone waiting on it (never throws; the hourly run retries what fails).
   await sendWaitlist(env);
-  return { refunded, back: refunded ? o.back : 0 };
+  return { refunded, back: refunded ? o.back : 0, restored: null };
+}
+
+/** A cancel of a booking paid by a gift code: no Stripe and no refund. Cancelled 24 hours or more before (`refundShare`),
+    or by Julian from the desk, the code comes back through the lock (`restoreGift`; `restoredCents` says how much);
+    under 24 hours it stays used. hello@, the lead and the client are told what became of the code. */
+async function cancelGiftBooking(env: BookingEnv, r: BookingRecord, was: BookingRecord, by: "client" | "julian") {
+  const code = giftCodeOf(r.intent) ?? "";
+  // The share a card booking made now would get: a gift booking carries the same `fee` stamp (`bookOwn`).
+  const share = by === "julian" ? 1 : refundShare(was);
+  const out = share
+    ? await lockOp(env, "giftRestore", { code, booking: r.id, share }).catch((e: unknown) => {
+        console.error("gift restore", String(e));
+        return null;
+      })
+    : null;
+  const got = out?.restored ?? null;
+  const state = !share ? "kept" : out?.voided ? "void" : !got ? "late" : got.expired ? "expired" : "restored";
+  const usd = (got?.cents ?? 0) / 100;
+  const until = got ? giftDate(got.expires) : "";
+  const said = {
+    restored: `Gift code restored ($${usd})`,
+    expired: `Gift code restored, expired on ${until}`,
+    kept: "Gift code kept (under 24 hours)",
+    void: "Gift code void (its purchase was refunded)",
+    late: "Gift code NOT restored",
+  }[state];
+  const note = [r.session, whenPT(was.start), ...(by === "julian" ? ["by Julian"] : [])].join(", ");
+  const who = { name: r.name, email: r.email };
+  await recordLead(env, r.email, { event: { at: new Date().toISOString(), kind: "cancel", ref: `cancel:${r.id}`, note: `${note} | ${said}` } });
+  const money = {
+    restored: `The code is restored in full ($${usd}) and works again.`,
+    expired: `The code is restored, but it expired on ${until}.`,
+    kept: "Under 24 hours: the code stays used.",
+    void: "The gift purchase was refunded, so the code is void and was not restored.",
+    late: `Restoring it FAILED: restore ${code} by hand.`,
+  }[state];
+  await alertAndLog(
+    env,
+    by === "julian" ? `Cancelled by you: ${cancelled(r, was)}` : `Cancelled: ${cancelled(r, was)}`,
+    [
+      `${r.name} <${r.email}>`,
+      by === "julian"
+        ? "Cancelled from the lead desk. The event is off the calendar and the client is told."
+        : "Cancelled by the client. The event is off the calendar.",
+      `Paid with gift code ${code}: nothing went back to a card. ${money}`,
+    ],
+    { who, log: { kind: "cancelled", booking: r.id } },
+  );
+  const gone = { ...who, session: r.session, start: was.start, end: was.end };
+  const gift = { code, state, cents: got?.cents ?? 0, expires: got?.expires ?? "", mine: by === "julian", sessionType: got?.sessionType } as const;
+  if (await sendCancelled(env.CLIENT_EMAIL, gone, { refund: "gift", usd: 0, back: 0, gift }))
+    await logMail(env, r.email, cancelledSubject(gone), { to: "client", kind: "cancelled", booking: r.id });
+  await sendWaitlist(env);
+  return { refunded: undefined, back: 0, restored: got ? { code, cents: got.cents } : null };
 }
 
 /** What a cancel refunds and says: the lead lines, hello@'s mail and the client's. */

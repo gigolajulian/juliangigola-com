@@ -100,7 +100,9 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
   }, [stripEl, pick?.date, pick?.min, days, step]);
   /* The call's "What's it for?" pick (booking mock, Your details B): none until one is tapped. */
   const [what, setWhat] = React.useState<string | null>(null);
-  return { swipeX, wheelGate, bad, setBad, stripRef, more, setMore, v3root, what, setWhat };
+  // The deposit was a gift code's: the booked screen says so.
+  const [gift, setGift] = React.useState<"deposit" | "full" | null>(null);
+  return { swipeX, wheelGate, bad, setBad, stripRef, more, setMore, v3root, what, setWhat, gift, setGift };
 }
 
 /* The V3 stepper: Time, You, (Deposit), Booked. The same
@@ -140,7 +142,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     date,
     full,
   } = c;
-  const { swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, what, setWhat } = l;
+  const { swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, what, setWhat, gift, setGift } = l;
   const { v3steps, v3sub } = stepsCopy(paid, slug, full);
   const end = pick.min + length;
   const usd = full?.price ?? depositFor(slug);
@@ -215,8 +217,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 ["Balance after the shoot", skin.from != null ? `$${skin.from - usd}` : "Rest of the quote"],
               ]
         }
-        onBooked={() => {
+        onBooked={(o) => {
           forgetTimes(username, slug, tz);
+          setGift(o?.gift ?? null);
           setStep("done");
         }}
         onTaken={() => {
@@ -236,6 +239,11 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           full
             ? "Need to move it? Use the link in the confirmation, once, up to 24 hours before."
             : "Need to move it? Use the link in the confirmation, up to 24 hours before.",
+          ...(gift === "full"
+            ? ["Paid with a gift code. Nothing to pay on the day."]
+            : gift
+              ? ["Paid with a gift code. No deposit was charged."]
+              : []),
         ]
       : [
           `${weekdayDateLabel(date)}, ${range}, ${duration(length)}.`,

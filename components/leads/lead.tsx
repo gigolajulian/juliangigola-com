@@ -683,7 +683,7 @@ export function LeadDesk({
     if (ask.do === "task") setAddingTask(true);
     else setEditing("invoice");
   }
-  const { l, mailOk, ig, late, step, paidAt, invoiced, owed } = view;
+  const { l, mailOk, ig, late, step, paidAt, invoiced, owed, giftFull } = view;
   // What their form says that his fields miss: shown as theirs, never written over what he typed.
   const form = formFacts(message);
   const phone = view.phone ?? form.phone;
@@ -995,7 +995,8 @@ export function LeadDesk({
                         <HStack gap={2} vAlign="center">
                           <StackItem size="fill">
                             <Text type="code">
-                              {usd(depositOfLead(lead))} paid{paidAt ? `, ${dayLabel(paidAt)}` : ""}
+                              {giftFull ? "Paid in full by gift" : `${usd(depositOfLead(lead))} paid`}
+                              {paidAt ? `, ${dayLabel(paidAt)}` : ""}
                             </Text>
                           </StackItem>
                           <Button label="Stripe" variant="ghost" size="sm" href={lead.deposit} target="_blank" rel="noreferrer" />
