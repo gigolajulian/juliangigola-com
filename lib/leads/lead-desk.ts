@@ -118,11 +118,17 @@ export function nextStep(l: LeadSummary): string | null {
   if (paper) return paper === "contract" ? "Sign contract" : "Sign release";
   if (needsRenewal(l)) return "Renew licence";
   if (l.flags?.includes("unsorted")) return "New from email: reply or trash";
+  // Left the booking page with nothing written: a nudge is the step, not a reply.
+  if (l.abandoned && !l.mail?.in) return "Follow up";
   // They wrote last: answering beats the stage's own step.
   if (l.stage === "Inquiry" || l.mail?.in) return "Reply";
   if (l.stage === "Quoted") return quoteNudge(l, now());
   return myMove(l, now()) ?? quietStep(l, now());
 }
+
+/** What a row says in place of the stage for someone who left the booking page: it was never an inquiry. */
+export const LEFT_BOOKING = "Left the booking";
+export const stageWord = (l: LeadSummary) => (l.abandoned ? LEFT_BOOKING : l.stage);
 
 export function inFilter(l: LeadSummary, f: Filter) {
   if (f === "trash") return !!l.trashedAt;

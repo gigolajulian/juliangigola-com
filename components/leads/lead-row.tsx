@@ -19,7 +19,7 @@ import { MailDot } from "@/components/leads/mail-state";
 import { About, Age, joinParts } from "@/components/leads/row";
 import { date } from "@/components/leads/lead-panel";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
-import { ago, nextStep, now, type Size } from "@/lib/leads/lead-desk";
+import { ago, nextStep, now, stageWord, type Size } from "@/lib/leads/lead-desk";
 import { isLate, shootTag, type LeadSummary } from "@/lib/leads/leads";
 
 export { cutWords, WordFit };
@@ -94,7 +94,7 @@ export function LeadRow({
       }
       description={
         <VStack gap={0.5}>
-          <About>{meta ?? joinParts([l.kind ? shootTag(l.kind) : null, l.stage, l.when ? date(l.when) : null])}</About>
+          <About>{meta ?? joinParts([l.kind ? shootTag(l.kind) : null, stageWord(l), l.when ? date(l.when) : null])}</About>
           {line ? (
             <div style={{ minWidth: 0, overflow: "hidden" }}>
               <Text type="body" size="sm" color={step && !note ? "accent" : "secondary"} weight={step && !note ? "medium" : undefined}>

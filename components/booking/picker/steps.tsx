@@ -377,6 +377,8 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 <legend className="lbl">You</legend>
                 {f("name", "Name", { ac: "name", req: true })}
                 {f("email", "Email", { type: "email", ac: "email", req: true })}
+                {/* What the site does with it: the beacon of `use-abandon.ts`, a paid session's details step only. */}
+                {paid && !full ? <p className="lbl mute">If you leave before paying, I keep your email to send you the link back.</p> : null}
                 {f("phone", "Phone", { type: "tel", ac: "tel" })}
               </fieldset>
               <fieldset className="grp">

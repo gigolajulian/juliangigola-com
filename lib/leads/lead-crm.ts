@@ -258,6 +258,8 @@ export function merge(into: Lead, from: Lead, at: string): Lead {
     events: [...events, { at, kind: "merge" as const, note: from.name }].slice(-50),
   };
   if (!out.flags?.length) delete out.flags;
+  // A merge is him sorting it: "left the booking" goes with "unsorted".
+  delete out.abandoned;
   if (!out.when) delete out.when;
   if (!out.invoices?.length) delete out.invoices;
   if (!out.quotes?.length) delete out.quotes;

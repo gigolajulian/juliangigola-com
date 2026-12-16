@@ -144,6 +144,9 @@ interface CloudflareEnv {
    */
   GIFTS_ON?: string;
 
+  /** "1" lets the Worker's ten-minute run send the one follow-up mail to people who left the booking page (`lib/leads/abandon.ts`). Unset: no mail. */
+  ABANDON_MAIL_ON?: string;
+
   /** Turnstile's secret for the real widget (lib/turnstile.ts). Unset: Cloudflare's always-pass test secret. */
   TURNSTILE_SECRET?: string;
 }
