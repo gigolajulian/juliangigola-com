@@ -186,7 +186,7 @@ describe("the follow-up mail", () => {
     const m = client.sent[0] as { to: { email: string }; from: { email: string }; subject: string; text: string };
     expect(m.to).toEqual({ email: "ana@example.com" });
     expect(m.from.email).toBe("book@juliangigola.com");
-    expect(m.subject).toBe("Your portraits booking");
+    expect(m.subject).toBe("Your portrait session");
     expect(m.text).toContain("https://juliangigola.com/book/portraits");
     const lead = (await leadOf(kv, "ana@example.com"))!;
     expect(lead.abandoned?.mailed).toBeTruthy();
@@ -226,16 +226,25 @@ describe("the follow-up mail", () => {
     const plain = abandonMail({ slug: "portraits", slot: SLOT }, T0);
     expect(plain.text).not.toMatch(/held/i);
     expect(plain.html).not.toMatch(/held/i);
-    expect(plain.text).toContain("I do not hold a time until the deposit is paid");
+    expect(plain.text).toContain("I can't hold a time until the deposit is paid");
     const held = abandonMail({ slug: "portraits", slot: SLOT, heldUntil: T0 + 10 * 60e3 }, T0);
     expect(held.text).toMatch(/held until/);
     // a hold already over is not claimed
     expect(abandonMail({ slug: "portraits", slot: SLOT, heldUntil: T0 - 1 }, T0).text).not.toMatch(/held/i);
   });
 
+  it("greets by a checked first name, else plain Hi", () => {
+    expect(abandonMail({ slug: "portraits", name: "ana lee" }, T0).text.split("\n")[0]).toBe("Hi Ana,");
+    expect(abandonMail({ slug: "portraits", name: "Zo\u00eb" }, T0).text.split("\n")[0]).toBe("Hi Zo\u00eb,");
+    expect(abandonMail({ slug: "portraits" }, T0).text.split("\n")[0]).toBe("Hi,");
+    for (const bad of ["<b>x</b>", "http://x.co", "a".repeat(30), "123"]) expect(abandonMail({ slug: "portraits", name: bad }, T0).text.split("\n")[0]).toBe("Hi,");
+    expect(abandonMail({ slug: "portraits", name: "<b>x</b>" }, T0).html).not.toContain("<b>x");
+    expect(abandonMail({ slug: "portraits" }, T0).subject).toBe("Your portrait session");
+  });
+
   it("names a slot only while it is ahead, and no typed text", () => {
-    expect(abandonMail({ slug: "digitals", slot: SLOT }, T0).text).toContain("You had picked");
-    expect(abandonMail({ slug: "digitals", slot: SLOT }, Date.parse(SLOT) + 1).text).not.toContain("You had picked");
+    expect(abandonMail({ slug: "digitals", slot: SLOT }, T0).text).toContain("You had ");
+    expect(abandonMail({ slug: "digitals", slot: SLOT }, Date.parse(SLOT) + 1).text).not.toContain("You had ");
     expect(abandonMail({ slug: "digitals" }, T0).text).toContain("https://juliangigola.com/book/studio-digitals");
   });
 });

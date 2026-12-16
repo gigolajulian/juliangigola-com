@@ -68,22 +68,43 @@ export const bookLink = (slug: string) => {
   return `${SITE}/book${s ? `/${s.slug}` : ""}`;
 };
 
+/** What each paid session is called in the mail, without its article. */
+const SESSION_NOUN: Record<string, string> = {
+  portraits: "portrait session",
+  headshots: "headshot session",
+  graduation: "graduation session",
+  digitals: "studio digitals session",
+  "model-test": "model test",
+};
+
+/** The first name for "Hi Ana,": the first word typed in the name field, letters, apostrophes and hyphens only, up to 24
+    characters. Anything else gives "" and the mail says "Hi,", since the name is typed by whoever filled the form. */
+export const greetName = (name?: string) => {
+  const first = (name ?? "").trim().split(/\s+/)[0] ?? "";
+  return /^\p{L}[\p{L}'-]{0,23}$/u.test(first) ? first[0].toUpperCase() + first.slice(1) : "";
+};
+
 /**
- * The follow-up for a session left at its details step. Fixed words, the session and the time only: it goes to whatever
- * address was typed, so nothing typed (name, notes) is in it (as `lib/leads/got-it.ts`). `heldUntil` (ms) is the end of a
- * hold on that time, and the only way "held" is written; the job never passes it, since a hold belongs to a card being
- * paid (`holdOwn`), never to someone who has not reached the deposit.
+ * The follow-up for a session left at its details step (copy approved by Julian, 2026-12-16). Fixed words plus the
+ * session, the time and a checked first name (`greetName`). `heldUntil` (ms) is the end of a hold on that time, and the
+ * only way "held" is written; the job never passes it, since a hold belongs to a card being paid (`holdOwn`), never to
+ * someone who has not reached the deposit.
  */
-export function abandonMail(a: { slug: string; slot?: string; heldUntil?: number }, now = Date.now()) {
-  const title = (EVENTS[a.slug]?.title ?? "session").toLowerCase();
-  const subject = `Your ${title} booking`;
+export function abandonMail(a: { slug: string; slot?: string; heldUntil?: number; name?: string }, now = Date.now()) {
+  const noun = SESSION_NOUN[a.slug] ?? `${(EVENTS[a.slug]?.title ?? "session").toLowerCase()} session`;
+  const subject = `Your ${noun}`;
   const link = bookLink(a.slug);
-  const head = "Pick up where you left off.";
-  const started = `You started booking ${title} with me and stopped before the deposit.`;
-  const when = a.slot && Date.parse(a.slot) > now ? whenPT(a.slot) : "";
-  const picked = when ? `You had picked ${when}. ` : "";
-  const hold = a.heldUntil && a.heldUntil > now ? `That time is held until ${whenPT(new Date(a.heldUntil).toISOString())}.` : "I do not hold a time until the deposit is paid, so check it is still open.";
-  const why = "I wrote because you left your email on the details step. This is the only email I will send about it, so ignore it if you changed your mind.";
+  const first = greetName(a.name);
+  const hi = first ? `Hi ${first},` : "Hi,";
+  const when = a.slot && Date.parse(a.slot) > now ? whenPT(a.slot).replace(/ [A-Z]{2,4}$/, "") : "";
+  const hold =
+    a.heldUntil && a.heldUntil > now
+      ? `That time is held until ${whenPT(new Date(a.heldUntil).toISOString())}.`
+      : "I can't hold a time until the deposit is paid, so it may be gone by now.";
+  const started = `You started booking a ${noun} and stopped before the deposit.${when ? ` You had ${when}.` : ""} ${hold}`;
+  const go = "If you still want it, here's the link:";
+  const why = "You're getting this because you left your email on the booking page. I won't email you about it again.";
+  const ask = "Any questions, just reply.";
 
   const rule = "border-top:1px solid rgba(0,0,0,0.12)";
   const muted = "color:#515354";
@@ -99,14 +120,14 @@ export function abandonMail(a: { slug: string; slot?: string; heldUntil?: number
 <table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" style="background:#ebedef"><tr><td align="center" style="padding:40px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px" class="mono">
 <tr><td class="mono accent" style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;${accent};padding-bottom:10px">Your booking</td></tr>
-<tr><td class="mono fg" style="font-size:22px;line-height:1.3;${fg};padding-bottom:16px">${head}</td></tr>
-<tr><td class="mono muted" style="font-size:13px;line-height:1.65;${muted};padding-bottom:28px">${started} ${picked}${hold}</td></tr>
-<tr><td class="mono muted rule" style="${rule};padding-top:20px;font-size:13px;${muted}"><a href="${link}" class="accent" style="${accent};text-decoration:none">Pick up where you left off</a></td></tr>
+<tr><td class="mono fg" style="font-size:22px;line-height:1.3;${fg};padding-bottom:16px">${hi}</td></tr>
+<tr><td class="mono muted" style="font-size:13px;line-height:1.65;${muted};padding-bottom:28px">${started}</td></tr>
+<tr><td class="mono muted rule" style="${rule};padding-top:20px;font-size:13px;${muted}">${go} <a href="${link}" class="accent" style="${accent};text-decoration:none">${link.replace(/^https:\/\//, "")}</a></td></tr>
 <tr><td class="mono muted" style="font-size:12px;line-height:1.65;${muted};padding-top:28px">${why}</td></tr>
-<tr><td class="mono muted" style="font-size:12px;line-height:1.65;${muted};padding-top:28px">Questions? Reply to this email.<br>${SIG_HTML}</td></tr>
+<tr><td class="mono muted" style="font-size:12px;line-height:1.65;${muted};padding-top:28px">${ask}<br>${SIG_HTML}</td></tr>
 </table></td></tr></table></body></html>`;
 
-  const text = [started, `${picked}${hold}`.trim(), "", `Pick up where you left off: ${link}`, "", why, "", "Questions? Reply to this email.", SIG_TEXT].join("\n");
+  const text = [hi, "", started, "", `${go} ${link}`, "", why, "", ask, SIG_TEXT].join("\n");
   return { subject, html, text };
 }
 
@@ -131,7 +152,7 @@ export async function sendAbandonMails(env: AbandonEnv, now = Date.now()): Promi
       const lead = await readLead(kv, seal, row.id!).catch(logged("abandon read", row.id!));
       const a = lead?.abandoned;
       if (!lead || !a || a.mailed || !mailable(lead.email) || (await isGone(kv, seal, lead.email))) continue;
-      const mail = abandonMail(a, now);
+      const mail = abandonMail({ ...a, name: lead.name }, now);
       // Claim first: written means this run is the one that sends.
       const claim = await recordLead(env, lead.email, {
         event: { at: new Date(now).toISOString(), kind: "mail", note: mail.subject, mail: { to: "client", kind: ABANDON_MAIL } },
