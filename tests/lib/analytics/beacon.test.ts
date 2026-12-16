@@ -31,6 +31,13 @@ describe("parseBeacon", () => {
     expect(b.c).toEqual([[0.1, 0.1, "x".repeat(40)]]);
   });
 
+  it("keeps the first touch: a known bucket, its utm tags cleaned, the session start flag", () => {
+    expect(parseBeacon({ ...ok, s: "ig", um: "Bio", uc: "x".repeat(60), ns: 1 })).toEqual({ ...ok, s: "ig", um: "bio", uc: "x".repeat(40), ns: 1 });
+    expect(parseBeacon({ ...ok, s: "ig", ns: 2, um: 3 })).toEqual({ ...ok, s: "ig", um: "", uc: "" });
+    // No bucket, no touch: the tags and the flag are dropped with it.
+    expect(parseBeacon({ ...ok, s: "facebook", um: "bio", ns: 1 })).toEqual(ok);
+  });
+
   it("keeps the funnel steps it knows and drops the rest", () => {
     const b = parseBeacon({ ...ok, e: [["book", "portraits"], ["paid", ""], ["hack", "x"], ["time", "Not A Slug"], ["pay", 3], "junk"] })!;
     expect(b.e).toEqual([

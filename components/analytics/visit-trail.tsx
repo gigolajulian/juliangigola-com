@@ -3,6 +3,7 @@
 import * as React from "react";
 import { usePathname } from "next/navigation";
 import { sessionJson, sessionSet } from "@/lib/storage";
+import { touch } from "@/lib/analytics/source";
 
 /* ── the visit trail ──────────────────────────────────────────────
  * An inquiry says where its sender came from and
@@ -20,6 +21,8 @@ const write = (key: string, value: unknown) => sessionSet(key, JSON.stringify(va
 export function VisitTrail() {
   const pathname = usePathname();
   React.useEffect(() => {
+    // The session's first touch (`lib/analytics/source.ts`), taken on landing like the trail below.
+    touch();
     if (!sessionJson("jg-landing")) {
       const q = new URLSearchParams(location.search);
       const utm = [...q]
@@ -48,6 +51,7 @@ export function trailContext(): string {
   const device = matchMedia("(max-width: 39.99rem)").matches ? "phone" : matchMedia("(pointer: coarse)").matches ? "tablet" : "desktop";
   return JSON.stringify({
     page: location.pathname + location.hash,
+    src: touch()?.b,
     ...(sessionJson<object>("jg-landing") ?? {}),
     trail: sessionJson<string[]>("jg-trail") ?? [],
     device,

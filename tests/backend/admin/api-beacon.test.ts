@@ -34,6 +34,17 @@ describe("POST /api/beacon", () => {
     expect(writeDataPoint.mock.calls[1][0].blobs[2]).toBe("pay");
   });
 
+  it("adds the first touch to the view and each event, and marks the view that began the session", async () => {
+    const writeDataPoint = vi.fn();
+    ctx.env = { BEACON: { writeDataPoint } };
+    await post(JSON.stringify({ ...ok, c: [], e: [["book", "portraits"]], s: "ig", um: "bio", uc: "dec", ns: 1 }));
+    expect(writeDataPoint.mock.calls[0][0].blobs).toEqual(["/portfolio", "view", "", "phone", "new", "ig", "bio", "dec"]);
+    expect(writeDataPoint.mock.calls[1][0].blobs).toEqual(["/portfolio", "event", "book", "phone", "portraits", "ig", "bio", "dec"]);
+    writeDataPoint.mockClear();
+    await post(JSON.stringify({ ...ok, v: false, c: [], e: [["pay", ""]], s: "google" }));
+    expect(writeDataPoint.mock.calls[0][0].blobs).toEqual(["/portfolio", "event", "pay", "phone", "", "google", "", ""]);
+  });
+
   it("answers 204 and writes nothing for junk, an oversize body or a refused path", async () => {
     const writeDataPoint = vi.fn();
     ctx.env = { BEACON: { writeDataPoint } };

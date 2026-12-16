@@ -16,6 +16,8 @@ import { bookingEnquiry, enquiryKey } from "@/lib/leads/enquiry";
 import { putEnquiry } from "@/lib/leads/inbox-store";
 import { sealerFor } from "@/lib/seal";
 import { looksLikeEmail } from "@/lib/utils";
+import { isSource, type Source } from "@/lib/analytics/source";
+import { sourceLabel } from "@/lib/leads/source";
 import { takesDeposit, LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import { recordLead, type LeadStore } from "@/lib/leads/lead-store";
 import { priceOfEvent } from "@/lib/booking/catalog";
@@ -68,6 +70,8 @@ export type BookingRecord = {
   where?: string;
   notes?: string;
   via?: CallVia;
+  /** The visit's first-touch bucket. */
+  source?: Source;
   /** The deposit's PaymentIntent. */
   intent?: string;
   /** What the deposit was, in dollars. Unset on a record made before 2026-11-15: $100 then (`depositPaid`). */
@@ -116,6 +120,7 @@ export function parseBooking(raw: unknown, call = false): Parsed {
     // A mini is at its own studio: the place is fixed, never typed.
     where: miniOf(slug)?.place ?? (cap(b.where) || undefined),
     notes: cap(b.notes) || undefined,
+    source: isSource(b.source) ? b.source : undefined,
   };
   // A free call also says how it is held; anything else there is no choice. It has no place (the picker never asks,
   // `slots` answers where: false), so none is kept: a stranger's text never reaches the client's mail as "Where".
@@ -313,6 +318,7 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
     ...(meet && ev.hangoutLink ? { where: ev.hangoutLink } : b.where ? { where: b.where } : {}),
     ...(b.notes ? { notes: b.notes } : {}),
     ...(b.via ? { via: b.via } : {}),
+    ...(b.source ? { source: b.source } : {}),
     ...(b.intent ? { intent: b.intent } : {}),
     ...(b.intent && b.deposit ? { deposit: b.deposit } : {}),
     ...(b.intent && b.paidInFull ? { paidInFull: b.paidInFull } : {}),
@@ -382,6 +388,7 @@ export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?:
     ...(deposit ? { deposit } : {}),
     ...(r.paidInFull ? { paidInFull: r.paidInFull } : {}),
     ...(price != null ? { quote: price } : {}),
+    ...(sourceLabel(r.source) ? { source: sourceLabel(r.source) } : {}),
   });
 }
 

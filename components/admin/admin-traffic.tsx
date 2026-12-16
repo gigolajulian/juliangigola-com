@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { AdminError, adminCall } from "@/lib/admin/admin-call";
+import type { Source, SourceCounts } from "@/lib/analytics/source";
 
 /* ── traffic ──────────────────────────────────────────────────────
  * Who came to the site this week and from where, read from Cloudflare by
@@ -25,9 +26,11 @@ type Data = {
   google?: Google;
   bing?: Google;
   funnel?: Funnel;
+  bySource?: BySource;
 };
 type Steps = { book: number; time: number; pay: number; paid: number; contact: number; sent: number };
 type Funnel = Steps | { error: string };
+type BySource = { error: string } | { since: string | null; d7: Record<Source, SourceCounts>; d28: Record<Source, SourceCounts> };
 type SearchRow = { key: string; clicks: number; impressions: number; position: number };
 type Google =
   { error: string } | { clicks: number; impressions: number; position: number | null; queries: SearchRow[]; pages: SearchRow[] };
@@ -149,6 +152,7 @@ export function AdminTraffic() {
           </div>
 
           <FunnelBlock data={data.funnel} />
+          <SourceBlock data={data.bySource} />
           <SearchBlock name="Google" source="Search Console" data={data.google} />
           <SearchBlock name="Bing" source="Bing Webmaster Tools" data={data.bing} />
         </>
@@ -269,6 +273,71 @@ function FunnelBlock({ data }: { data?: Funnel }) {
               </ul>
             </div>
           ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* The funnel by where the visit began (`lib/analytics/source.ts`): visits, then each booking step, per source,
+   for the last 7 and 28 days. Counted from the beacon, so only from the day it began carrying a source. */
+const SOURCE_ROWS: [Source, string][] = [
+  ["ig", "Instagram"],
+  ["site", "My site"],
+  ["google", "Google"],
+  ["direct", "Direct"],
+  ["other", "Other"],
+];
+const SOURCE_COLS: [keyof SourceCounts, string][] = [
+  ["visits", "Visits"],
+  ["book", "Book"],
+  ["time", "Time"],
+  ["pay", "Pay"],
+  ["paid", "Paid"],
+];
+
+function SourceBlock({ data }: { data?: BySource }) {
+  const since = data && !("error" in data) && data.since ? new Date(data.since.replace(" ", "T") + "Z") : null;
+  const table = (title: string, rows?: Record<Source, SourceCounts>) => (
+    <div className="border border-border p-4">
+      <h3 className="label mb-3 flex gap-3 text-muted-foreground">
+        <span className="min-w-0 flex-1">{title}</span>
+        {SOURCE_COLS.map(([k, label]) => (
+          <span key={k} className="w-11 text-right">
+            {label}
+          </span>
+        ))}
+      </h3>
+      <ul className="flex flex-col gap-1">
+        {SOURCE_ROWS.map(([s, label]) => (
+          <li key={s} className="flex gap-3 text-sm">
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+            {SOURCE_COLS.map(([k]) => (
+              <span key={k} className="w-11 text-right tabular-nums text-muted-foreground">
+                {rows?.[s][k] ?? 0}
+              </span>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      <h2 className="font-display text-xl uppercase tracking-[0]">
+        By source
+        <span className="label ml-3 text-muted-foreground">
+          {since && !isNaN(+since)
+            ? `since ${since.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" })} · bio, story and site links`
+            : "bio, story and site links"}
+        </span>
+      </h2>
+      {data && "error" in data ? (
+        <p className="label border border-border bg-card px-4 py-3 text-foreground">{data.error}</p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {table("Last 7 days", data?.d7)}
+          {table("Last 28 days", data?.d28)}
         </div>
       )}
     </div>

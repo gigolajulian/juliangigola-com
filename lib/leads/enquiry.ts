@@ -15,6 +15,7 @@
 import { whenPT } from "@/lib/time-zone";
 import { replyLines } from "@/lib/email/hello-mail";
 import { looksLikeEmail } from "@/lib/utils";
+import { isSource } from "@/lib/analytics/source";
 
 /** What the contact form gets back from `submitEnquiry` (`lib/leads/enquiry-action.ts`). */
 export type ContactState = {
@@ -68,6 +69,8 @@ export type VisitContext = {
   landing?: string;
   referrer?: string;
   utm?: string;
+  /** The visit's first-touch bucket (`lib/analytics/source.ts`). */
+  src?: string;
   trail?: string[];
   device?: string;
   place?: string;
@@ -98,6 +101,7 @@ export function visitContext(raw: string, place?: string): VisitContext | undefi
     landing: path(c.path),
     referrer,
     utm: clip(c.utm, 160),
+    src: isSource(c.src) ? c.src : "",
     trail: (Array.isArray(c.trail) ? c.trail : []).map(path).filter(Boolean).slice(-12),
     device: ["phone", "tablet", "desktop"].includes(c.device as string) ? (c.device as string) : "",
     place: clip(place, 80),
