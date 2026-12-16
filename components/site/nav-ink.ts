@@ -890,8 +890,10 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
     const playing = () => [...document.querySelectorAll("video")].some((v) => !v.paused);
     const overHero = () => path === "/" && !calm.matches && root.hasAttribute("data-navtop");
     const lite = inkLite();
+    // near the top with the frost up, keep looking: only a look there starts its fade (a jump to the top left it on, QA)
+    const frostNearTop = () => bar.getAttribute("data-navfrost") === "" && scrollY < innerHeight / 4;
     const tail = () => {
-      if (!(lite && !overHero() && Math.max(0, scrollY) === b.lastY && !playing())) b.raf ||= requestAnimationFrame(look);
+      if (!(lite && !overHero() && Math.max(0, scrollY) === b.lastY && !playing() && !frostNearTop())) b.raf ||= requestAnimationFrame(look);
       // over the homepage hero the words sit on moving photos with no ground: every frame there, 60ms elsewhere
       if (performance.now() < until) b.timer = window.setTimeout(tail, overHero() ? 16 : homefix() ? 100 : 60);
     };
@@ -939,7 +941,7 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
        (audit 2026-12-12). Scroll and the mouse tilt start that tail; an idle photo swap is caught by this look. */
     const once = () => {
       // `?homefix`: same scroll as the last look and no film playing, so the same things sit under the bar
-      if (homefix() && Math.max(0, scrollY) === b.lastY && !playing()) return;
+      if (homefix() && Math.max(0, scrollY) === b.lastY && !playing() && !frostNearTop()) return;
       b.raf ||= requestAnimationFrame(look);
     };
     const again = window.setInterval(() => document.hidden || (once(), masks.scan(), masks.peek(), copyAhead()), 500);
