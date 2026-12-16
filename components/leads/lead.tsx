@@ -40,6 +40,7 @@ import { CHIP, InvoiceRow, InvoiceSheetB } from "@/components/leads/invoice";
 import { ContractBlock } from "@/components/leads/contract";
 import { balance, isQuote, isSettled, stateChip, type Invoice, type Quote } from "@/lib/leads/invoice";
 import { endDay, type Size } from "@/lib/leads/lead-desk";
+import { abandonNote } from "@/lib/booking/abandon";
 import { errorText } from "@/lib/utils";
 import type { Enquiry } from "@/lib/leads/enquiry";
 import { canonicalEmail } from "@/lib/seal";
@@ -861,6 +862,15 @@ export function LeadDesk({
                       <Button label="Open Stripe" variant="secondary" size="sm" href={lead.deposit} target="_blank" rel="noreferrer" />
                     ) : undefined
                   }
+                />
+              ) : null}
+              {l.abandoned ? (
+                <Banner
+                  status="info"
+                  title="Left the booking"
+                  description={`${abandonNote(l.abandoned.slug, l.abandoned.slot)}. They typed their email on the details step and did not go on to the deposit.${
+                    l.abandoned.mailed ? ` The follow-up email went out ${dayLabel(l.abandoned.mailed)}.` : ""
+                  }`}
                 />
               ) : null}
               {needsRenewal(l) && l.licence ? (

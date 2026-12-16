@@ -15,6 +15,7 @@ import { warmGsap } from "@/lib/motion/gsap-lazy";
 import { postJson } from "@/lib/http";
 import { sourceField } from "@/lib/analytics/source";
 import { useTurnstile } from "@/components/turnstile";
+import { abandonOn, useAbandon } from "@/components/booking/picker/use-abandon";
 
 /* ── the time picker ──────────────────────────────────────────────
  * The open times, in two plain steps: a day, then a time. Days
@@ -91,6 +92,8 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
   const [refs, setRefs] = React.useState<FormData | null>(null);
   /* What was typed, put back when the deposit step goes back to the form. */
   const typed = React.useRef<Record<string, string>>({});
+  // Left on the details step with an email typed: one beacon, so the lead desk keeps it (`use-abandon.ts`).
+  useAbandon(abandonOn(step, paid, !!skin, !!onPicked, !!full), slug, pick ? new Date(pick.start).toISOString() : undefined, typed);
   const [error, setError] = React.useState("");
   /* Julian: Confirm's words turn into the orbs, then a check, before the
      form opens. */

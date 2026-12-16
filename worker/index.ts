@@ -6,6 +6,8 @@
  * minutes it asks the site to fold hello@'s new Gmail into leads
  * (`app/api/leads/gmail`), so leads, their key and Gmail stay on the site,
  * then to copy the desk to the Google Sheet (`app/api/leads/sheet`).
+ * That ten-minute run also asks for the one follow-up mail to people who left the booking page (`app/api/leads/abandon`, off
+ * unless ABANDON_MAIL_ON is "1" on the site).
  * Hourly it also asks the site to push the inquiries he owes a reply (`app/api/leads/owed`).
  * Mondays at 16:00 and 17:00 UTC, whichever is 9 AM Pacific asks the site
  * to mail hello@ the week (`app/api/leads/weekly`). Hourly too, the 9 AM
@@ -113,6 +115,8 @@ export const replyBackfill = (env: Env) => askSite(env, "/api/leads/reply", "rep
 
 /** Asks the site to push the inquiries he owes a reply (`lib/leads/reply-owed.ts`); it pings each at most daily. Never throws. */
 export const replyOwed = (env: Env) => askSite(env, "/api/leads/owed", "reply owed");
+/** Asks the site to send the one follow-up to people who left the booking page; it answers off unless ABANDON_MAIL_ON is set. Never throws. */
+export const abandonFollowUp = (env: Env) => askSite(env, "/api/leads/abandon", "abandon mail");
 
 /** Asks the site to mail hello@ the week, at 9 AM Pacific only. Never throws. */
 export async function weekly(env: Env, now = new Date()) {
@@ -210,7 +214,7 @@ const worker = {
         ? Promise.all([remind(env), sendWaitlist(env), daily(env), health(env), googleCheck(env), replyOwed(env)])
         : event.cron === WEEKLY
           ? weekly(env)
-          : syncMail(env).then(() => Promise.all([copySheet(env), replyBackfill(env)])),
+          : syncMail(env).then(() => Promise.all([copySheet(env), replyBackfill(env), abandonFollowUp(env)])),
     ),
 };
 

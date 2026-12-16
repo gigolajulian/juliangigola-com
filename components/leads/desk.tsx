@@ -34,7 +34,7 @@ import { LockedGate } from "@/components/desk/sign-in";
 import { MailDot } from "@/components/leads/mail-state";
 import { LeadDesk, type LeadAsk } from "@/components/leads/lead";
 import { FROST_ROOM, frostBar, GLASS, setUnreadBadge, WIN_CSS } from "@/components/leads/shared";
-import { deskCall, groupAt, inFilter, type Group, isSetAside, isSnoozed, matches, sendLeadPatch, type Size } from "@/lib/leads/lead-desk";
+import { deskCall, groupAt, inFilter, type Group, isSetAside, isSnoozed, matches, sendLeadPatch, stageWord, type Size } from "@/lib/leads/lead-desk";
 import { loadErrorText, LOCKED } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { useSiteThemeRead } from "@/lib/site-theme";
@@ -589,7 +589,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                           }
                           description={
                             <VStack gap={1}>
-                              <About>{joinParts([l.kind ? shootTag(l.kind) : null, l.stage, l.when ? date(l.when) : null])}</About>
+                              <About>{joinParts([l.kind ? shootTag(l.kind) : null, stageWord(l), l.when ? date(l.when) : null])}</About>
                               {/* Their last words stay beside the list on wider screens; a phone row is three lines. */}
                               {/* The last line between them: his subject when he wrote last, else their words. */}
                               {size !== "phone" && (l.snippet || l.mail?.note) ? (
