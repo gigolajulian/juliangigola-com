@@ -10,7 +10,7 @@ import { BOOK_ROWS } from "@/lib/home/data";
 import { ABOUT } from "@/components/home/book-online";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { CAMPUS_GUIDES } from "@/lib/graduation/campus-guides";
-import { DISCIPLINE_SEO, SESSION_SEO } from "@/lib/og/seo";
+import { DISCIPLINE_SEO, GALLERY_SEO, SESSION_SEO } from "@/lib/og/seo";
 
 /* The dynamic pages' static params and metadata: which addresses are
    prerendered, the canonical each one claims, and an empty answer (the
@@ -27,7 +27,7 @@ describe("/portfolio/[slug]", () => {
     for (const p of LINKABLE) {
       const m = await project.generateMetadata(params({ slug: p.slug }));
       expect(m.alternates?.canonical).toBe(CANONICAL_TO[p.slug] ?? `/portfolio/${p.slug}`);
-      const seo = SESSION_SEO[p.slug] ?? DISCIPLINE_SEO[p.slug];
+      const seo = GALLERY_SEO[p.slug] ?? SESSION_SEO[p.slug] ?? DISCIPLINE_SEO[p.slug];
       // a session or one-gallery discipline is titled for its search; a project keeps its name and says what it is
       if (seo) expect(m.title).toBe(seo.title);
       else {
