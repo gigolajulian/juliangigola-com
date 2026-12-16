@@ -19,7 +19,7 @@ import { ago, deskCall, nextStep, now } from "@/lib/leads/lead-desk";
 import { leadView } from "@/lib/leads/lead-view";
 import { usdTrim } from "@/lib/leads/invoice";
 import { STAGES, shootTag, type Lead, type LeadSummary } from "@/lib/leads/leads";
-import { audioTick, canVibrate, hapticVariant, primeHaptic, switchTick, tick } from "@/lib/haptic";
+import { canVibrate, primeHaptic, switchTick, tick } from "@/lib/haptic";
 import { frameDt, RESPONSE, stepSpring } from "@/lib/motion/spring";
 
 /** Every timing of the hold and the open, in one place to tune. */
@@ -404,18 +404,6 @@ export function usePeek(l: LeadSummary, act: (a: PeekAct, l: LeadSummary) => voi
       stopHold();
       setOpen({ src: rowRef.current.getBoundingClientRect(), held: true });
       if (canVibrate()) tick();
-      else if (hapticVariant() === 5) audioTick();
-      // iOS plays the switch haptic only inside a touch event, never from this timer: it plays when the finger lifts.
-      // Variant 4 is the visible switch in Setup; a lead row has none, so here it acts as 2.
-      else if (hapticVariant() !== 1) {
-        const lift = () => {
-          document.removeEventListener("touchend", lift);
-          document.removeEventListener("touchcancel", lift);
-          switchTick();
-        };
-        document.addEventListener("touchend", lift);
-        document.addEventListener("touchcancel", lift);
-      }
       return true;
     },
     onActivate: (row) => {
@@ -441,9 +429,9 @@ export function usePeek(l: LeadSummary, act: (a: PeekAct, l: LeadSummary) => voi
   // The row stays where it was while the peek is up, and is back when the peek closes.
   const row = {
     ref: rowRef,
-    // iOS press feedback at touch-down (variants 1 and 3)
+    // iOS plays the switch haptic only inside a touch event, so the tick is at touch-down, never from the hold timer
     onTouchStart: () => {
-      if (!canVibrate() && [1, 3].includes(hapticVariant())) switchTick();
+      if (!canVibrate()) switchTick();
     },
     onPointerDown: (e: React.PointerEvent<HTMLLIElement>) => {
       if (e.pointerType === "mouse") return;
