@@ -9,7 +9,7 @@ vi.mock("@/lib/flags/leadsios", () => ({
   },
 }));
 
-const haptic = vi.hoisted(() => ({ tick: vi.fn() }));
+const haptic = vi.hoisted(() => ({ tick: vi.fn(), switchTick: vi.fn(), primeHaptic: vi.fn(), canVibrate: () => true, hapticVariant: () => 3 }));
 vi.mock("@/lib/haptic", () => haptic);
 
 import { LeadsDesk } from "@/components/leads/desk";

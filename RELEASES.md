@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.609
+
+Peek haptic variants for the iPhone (#2308)
+
 ## v3.0.608
 
 Leads desk loading, empty and failed states (#2292)
