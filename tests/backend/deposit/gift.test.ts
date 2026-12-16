@@ -120,6 +120,11 @@ async function mint(id = GIFT_PI, over: Parameters<typeof deliverGift>[1] = {}) 
 }
 const redeem = (code: unknown, body: object = BODY) =>
   start(new Request("https://juliangigola.com/api/deposit", { method: "POST", body: JSON.stringify({ ...body, gift: code }) }));
+/** What went out through CLIENT_EMAIL to one address (gift mails give `to` as a string, booking mails as { email }). */
+const sentTo = (to: string) =>
+  (clientMails as { to: string | { email: string }; subject: string; text: string }[]).filter(
+    (m) => (typeof m.to === "string" ? m.to : m.to.email) === to,
+  );
 const insertedEvents = () => calls.filter((c) => c.init?.method === "POST" && /\/calendars\/primary\/events\?/.test(c.url)).length;
 
 describe("the code", () => {
@@ -166,10 +171,11 @@ describe("POST /api/gift", () => {
     expect(calls).toEqual([]);
   });
 
-  it("is off on a live key, even with the flag on, and never calls Stripe", async () => {
+  it("runs on a live key with the flag on, and is off with it unset", async () => {
     ctx.env.STRIPE_SECRET_KEY = "sk_live_x";
+    expect((await buy(json(BUY))).status).not.toBe(503);
+    delete ctx.env.GIFTS_ON;
     expect((await buy(json(BUY))).status).toBe(503);
-    expect(calls).toEqual([]);
   });
 
   it("refuses a missing name and a bad email", async () => {
@@ -217,14 +223,25 @@ describe("POST /api/gift", () => {
 });
 
 describe("the webhook for a paid gift", () => {
-  it("mints one code per purchase, tells hello@, and sends nothing to the buyer or recipient", async () => {
+  it("mints one code per purchase, tells hello@, and mails the recipient and the buyer's copy once", async () => {
     const code = await mint();
     expect(mails).toHaveLength(1);
     expect(mails[0].subject).toBe("Gift bought: $250 from Sam Buyer");
-    expect(mails[0].text).toContain("Not emailed (gift mail is off). Send it by hand to ana@example.com, and a copy to the buyer at sam@example.com.");
-    // Stripe delivers twice: the same code, no second note.
+    expect(mails[0].text).toContain("Emailed to ana@example.com, and a copy to sam@example.com.");
+    expect(mails[0].text).not.toContain("Not emailed");
+    // The recipient gets the code; the buyer gets a copy of it. Nobody else is mailed.
+    expect(clientMails).toHaveLength(2);
+    expect(sentTo("ana@example.com")).toHaveLength(1);
+    expect(sentTo("ana@example.com")[0].subject).toBe("Sam Buyer gave you a portrait session");
+    expect(sentTo("ana@example.com")[0].text).toContain(`Gift code: ${code}`);
+    expect(sentTo("sam@example.com")).toHaveLength(1);
+    expect(sentTo("sam@example.com")[0].subject).toBe("Copy: your gift to Ana");
+    expect(sentTo("sam@example.com")[0].text).toContain(`Gift code: ${code}`);
+    for (const m of clientMails as { text: string }[]) expect(m.text).not.toMatch(/!|\u2014|\u2013/);
+    // Stripe delivers twice: the same code, no second note, no second mail to anyone.
     expect((await deliverGift()).status).toBe(200);
     expect(mails).toHaveLength(1);
+    expect(clientMails).toHaveLength(2);
     const { gift } = await lockOp(lock(), "giftRead", code);
     expect(gift).toMatchObject({
       code,
@@ -236,11 +253,11 @@ describe("the webhook for a paid gift", () => {
       to: { email: "ana@example.com" },
     });
     expect(Date.parse(gift!.expires) - Date.parse(gift!.at)).toBe(365 * 864e5);
-    // The email is kept, not sent.
+    // The email is kept on the gift and is what was sent.
     expect(gift!.mail.to).toBe("ana@example.com");
     expect(gift!.mail.text).toContain(code);
-    expect(gift!.mail.text).not.toMatch(/!|—|–/);
-    expect(clientMails).toEqual([]);
+    expect(gift!.mail.text).not.toMatch(/!|\u2014|\u2013/);
+    expect(sentTo("ana@example.com")[0]).toMatchObject({ subject: gift!.mail.subject, text: gift!.mail.text });
     // A second purchase is a second code.
     expect(await mint("pi_GIFT0000000002")).not.toBe(code);
   });
@@ -250,9 +267,12 @@ describe("the webhook for a paid gift", () => {
     delete ctx.env.LEADS_KEY;
     expect((await deliverGift()).status).toBe(500);
     expect(mails).toHaveLength(1);
+    expect(clientMails).toHaveLength(2);
     ctx.env.LEADS_KEY = key;
     expect((await deliverGift()).status).toBe(200);
     expect(mails).toHaveLength(1);
+    // The retry mails nobody again.
+    expect(clientMails).toHaveLength(2);
     expect(mails[0].text).toMatch(/Code: JG-/);
     // A plain payment line, never one that settles an invoice.
     const lead = await leadOf(ctx.env.INBOX as FakeKV, ASK.buyerEmail);
@@ -322,9 +342,12 @@ describe("POST /api/deposit with a gift code", () => {
     expect(again.status).toBe(200);
     expect((await again.json()).booking.uid).toBe(first.booking.uid);
     expect(insertedEvents()).toBe(1);
-    // Nothing is mailed or filed twice.
+    // Nothing is mailed or filed twice: the booker's confirmation went once, the gift's two mails once each.
     expect(mails.filter((m) => m.subject.startsWith("Booked with a gift"))).toHaveLength(1);
-    expect(clientMails).toHaveLength(1);
+    expect(sentTo(BODY.email)).toHaveLength(1);
+    expect(sentTo("ana@example.com")).toHaveLength(1);
+    expect(sentTo("sam@example.com")).toHaveLength(1);
+    expect(clientMails).toHaveLength(3);
   });
 
   it("gives a spent code's booking to no one else, and a forfeited cancel keeps the code used", async () => {
@@ -388,7 +411,8 @@ describe("POST /api/deposit with a gift code", () => {
     const lead = await leadOf(ctx.env.INBOX as FakeKV, BODY.email);
     expect(lead).toMatchObject({ paidInFull: "gift" });
     expect(lead?.quote).toBeUndefined();
-    const mail = (clientMails[0] as { text: string }).text;
+    expect(sentTo(BODY.email)).toHaveLength(1);
+    const mail = sentTo(BODY.email)[0].text;
     expect(mail).toContain("Paid in full: $400.00");
     expect(mail).toContain("Gift code: " + code);
     expect(mail).toContain(`Paid with gift code ${code}, in full. Nothing is due on the day. Cancel 24 hours or more before and I restore the code.`);
@@ -401,7 +425,8 @@ describe("POST /api/deposit with a gift code", () => {
     const lead = await leadOf(ctx.env.INBOX as FakeKV, BODY.email);
     expect(lead?.paidInFull).toBeUndefined();
     expect(lead?.quote).toBe(650);
-    const mail = (clientMails[0] as { text: string }).text;
+    expect(sentTo(BODY.email)).toHaveLength(1);
+    const mail = sentTo(BODY.email)[0].text;
     expect(mail).toContain(`Paid with gift code ${code}. The balance is due after the shoot. Cancel 24 hours or more before and I restore the code.`);
   });
 
@@ -605,7 +630,9 @@ describe("cancelling a gift-paid booking restores the code", () => {
       vi.setSystemTime(new Date(PINNED));
     }
     expect((await readCode(code)).redeemed).toMatchObject({ booking: one.id });
-    expect(clientMails).toHaveLength(1);
+    // Only the gift's two mails and the booking confirmation: a no-show mails the client nothing.
+    expect(sentTo(BODY.email)).toHaveLength(1);
+    expect(clientMails).toHaveLength(3);
   });
 
   it("restores a code that has since expired, and the mail says it expired", async () => {
@@ -636,7 +663,7 @@ describe("cancelling a gift-paid booking restores the code", () => {
 });
 
 describe("the buyer's copy and the test flag", () => {
-  it("stores the buyer's copy once, with the recipient's mail, and sends nothing", async () => {
+  it("stores the buyer's copy once, with the recipient's mail, and sends each once", async () => {
     const code = await mint();
     const first = await readCode(code);
     expect(first.mail.to).toBe("ana@example.com");
@@ -650,7 +677,10 @@ describe("the buyer's copy and the test flag", () => {
     expect(mails[0].text).toContain(`Code: ${code}`);
     expect(mails[0].text).toContain("ana@example.com");
     expect(mails[0].text).toContain("sam@example.com");
-    expect(clientMails).toEqual([]);
+    // Sent as stored, each to its own address, and not again on the second delivery.
+    expect(clientMails).toHaveLength(2);
+    expect(sentTo("ana@example.com")[0]).toMatchObject({ subject: first.mail.subject, text: first.mail.text });
+    expect(sentTo("sam@example.com")[0]).toMatchObject({ subject: first.copy!.subject, text: first.copy!.text });
   });
 
   it("words the gift mails by session and kind, short, first person", async () => {
