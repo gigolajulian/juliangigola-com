@@ -299,27 +299,33 @@ const SOURCE_COLS: [keyof SourceCounts, string][] = [
 function SourceBlock({ data }: { data?: BySource }) {
   const since = data && !("error" in data) && data.since ? new Date(data.since.replace(" ", "T") + "Z") : null;
   const table = (title: string, rows?: Record<Source, SourceCounts>) => (
-    <div className="border border-border p-4">
-      <h3 className="label mb-3 flex gap-3 text-muted-foreground">
-        <span className="min-w-0 flex-1">{title}</span>
-        {SOURCE_COLS.map(([k, label]) => (
-          <span key={k} className="w-11 text-right">
-            {label}
-          </span>
-        ))}
-      </h3>
-      <ul className="flex flex-col gap-1">
-        {SOURCE_ROWS.map(([s, label]) => (
-          <li key={s} className="flex gap-3 text-sm">
-            <span className="min-w-0 flex-1 truncate">{label}</span>
-            {SOURCE_COLS.map(([k]) => (
-              <span key={k} className="w-11 text-right tabular-nums text-muted-foreground">
-                {rows?.[s][k] ?? 0}
+    <div className="min-w-0 border border-border p-4">
+      <h3 className="label mb-3 text-muted-foreground">{title}</h3>
+      {/* Its own sideways scroll on a narrow phone, so the heads never squeeze or spill past the gutter. */}
+      <div className="overflow-x-auto">
+        <div className="min-w-[19rem]">
+          <div className="label mb-2 flex gap-2 text-muted-foreground">
+            <span className="min-w-0 flex-1" />
+            {SOURCE_COLS.map(([k, label]) => (
+              <span key={k} className="w-12 shrink-0 text-right">
+                {label}
               </span>
             ))}
-          </li>
-        ))}
-      </ul>
+          </div>
+          <ul className="flex flex-col gap-1">
+            {SOURCE_ROWS.map(([s, label]) => (
+              <li key={s} className="flex gap-2 text-sm">
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                {SOURCE_COLS.map(([k]) => (
+                  <span key={k} className="w-12 shrink-0 text-right tabular-nums text-muted-foreground">
+                    {rows?.[s][k] ?? 0}
+                  </span>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </div>
   );
   return (
@@ -335,7 +341,7 @@ function SourceBlock({ data }: { data?: BySource }) {
       {data && "error" in data ? (
         <p className="label border border-border bg-card px-4 py-3 text-foreground">{data.error}</p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 xl:grid-cols-2">
           {table("Last 7 days", data?.d7)}
           {table("Last 28 days", data?.d28)}
         </div>
