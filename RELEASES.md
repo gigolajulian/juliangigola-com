@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.611
+
+Hero settle on by default (#2306)
+
 ## v3.0.610
 
 Portfolio places title (#2307)
