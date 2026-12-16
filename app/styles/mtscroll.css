@@ -860,6 +860,8 @@ html:root:root .v3 .mt-hero .mt-name .mt-name-in .mt-cap.mt-cap{font-family:var(
   :root:root:root[data-mtscroll] .mt-hero .mt-name .mt-cap{position:static;margin:14px 4px 18px;color:var(--ink);text-shadow:none}
   :root:root:root[data-mtscroll] .mt-hero .mt-ctas{position:static;display:grid;grid-template-columns:1fr 1fr;gap:8px}
   :root:root:root[data-mtscroll] .mt-hero .mt-ctas .btn{box-shadow:none;min-height:48px}
+  /* light theme: the buttons sit on the page ground here, not on a photo, so the second door is the same outline as the first, not a dark plate */
+  :root:root:root[data-theme="light"][data-mtscroll] .mt-hero .mt-ctas .btn:not(.fill){background:none;color:var(--ink);border-color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none;text-shadow:none}
   /* the wall keeps its own frame: its first row sat 68 phone units down to clear the bar, the masthead clears it now */
   :root:root:root[data-mtscroll] .mt-hero .mt-wall{position:relative;inset:auto;height:calc(1650 * var(--pu));margin-top:calc(-52 * var(--pu))}
 }
