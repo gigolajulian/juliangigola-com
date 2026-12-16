@@ -111,7 +111,7 @@ export async function bodyOf(request: Request, max = BODY_MAX): Promise<Record<s
     status. Status 0 is no answer at all (offline). It never throws, so every client reads a failure the same way. */
 export type Reply<T> = { ok: true; status: number; data: T } | { ok: false; status: number; error?: string; code?: string };
 
-async function reply<T>(sent: Promise<Response>): Promise<Reply<T>> {
+export async function reply<T>(sent: Promise<Response>): Promise<Reply<T>> {
   let res: Response;
   try {
     res = await sent;

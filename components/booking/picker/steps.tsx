@@ -451,6 +451,12 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               <button type="submit" className="btn fill" disabled={step === "sending" || step === "check"}>
                 {paid ? `Continue to $${usd} ${full ? "payment" : "deposit"}` : "Book the call"}
               </button>
+              {/* the doubt a deposit raises, answered where it comes up; a mini is a fixed set, so no call there */}
+              {paid && !full ? (
+                <Link className="btn f-call" href="/book/consultation" prefetch={false}>
+                  <span className="sr-only">Rather talk first? </span>Free 15 min call
+                </Link>
+              ) : null}
               <TurnstilePanel ts={ts} />
             </>
           ),

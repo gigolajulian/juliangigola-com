@@ -428,10 +428,14 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .strip .idx{position:relative;display:flex;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;overscroll-behavior-x:contain}
 .v3 .strip .idx::-webkit-scrollbar{display:none}
 .v3 .strip.more .idx{mask-image:linear-gradient(90deg,#000 78%,transparent)}
-.v3 .strip .idx button{flex:none;min-width:64px;padding:12px 0 8px;margin-top:-1px;background:none;border:0;border-top:2px solid transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;scroll-snap-align:start}
-.v3 .strip .idx button[aria-pressed="true"]{color:var(--accent);border-top-color:var(--accent)}
+.v3 .strip .idx button{position:relative;flex:none;min-width:64px;padding:12px 22px 8px 10px;margin-top:-1px;background:none;border:0;border-top:2px solid transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;scroll-snap-align:start}
+.v3 .strip .idx button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-top-color:var(--ink)}
 .v3 .strip .idx small{display:block;margin-top:2px;font-size:11px;letter-spacing:.1em;color:var(--mute)}
-.v3 .strip .idx button[aria-pressed="true"] small{color:var(--accent)}
+.v3 .strip .idx button[aria-pressed="true"] small{color:inherit;opacity:.7}
+/* a picked time is filled and ticked, in all three time lists (strip, sky rows, sky ruler); the tick's room is always kept, so nothing changes width */
+.v3 :is(.strip .idx,.sky-rows,.sky-ruler) [data-slot]::after{content:"";width:4px;height:8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);opacity:0}
+.v3 :is(.strip .idx,.sky-rows,.sky-ruler) [data-slot][aria-pressed="true"]::after{opacity:1}
+.v3 .strip .idx button::after{position:absolute;right:10px;top:15px}
 .v3 .strip .swipe{margin:6px 0 0;font-size:11px;text-align:right;visibility:hidden}
 .v3 .strip.more .swipe{visibility:visible}
 .v3 .fld{display:flex;flex-direction:column;gap:6px}
@@ -480,6 +484,8 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .rail li.cur+li .nm{display:inline}
 .v3 .f-bar{position:sticky;bottom:0;margin:auto calc(-1 * var(--gr)) 0 calc(-1 * var(--g));padding:12px var(--gr) 16px var(--g);background:var(--bg);border-top:1px solid var(--line)}
 .v3 .f-bar .btn.fill{flex:1;justify-content:center}
+/* "Free 15 min call" (details step) takes its own row on a phone, under Back and the deposit button, which stays the loud one */
+.v3 .f-bar .f-call{flex:1 0 100%;justify-content:center;height:40px}
 /* the booked bar: a button too narrow for its label takes its own row, both full width, never a 3-line label (320, Mac walk 12-15) */
 .v3 .f-bar:has(a[download]) .btn{flex:1 0 auto;justify-content:center;white-space:nowrap}
 .v3 .days b{font-size:1.5rem}
@@ -1865,7 +1871,7 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .sky-rows>div{display:flex;flex-direction:column}
 .v3 .sky-rows .grp{margin:18px 0 4px;font-size:11px;letter-spacing:.12em}
 .v3 .sky-rows>div:first-child .grp{margin-top:0}
-.v3 .sky-rows [data-slot]{position:relative;display:flex;align-items:center;gap:10px;min-height:50px;padding:6px 0;margin-top:-1px;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:color var(--oc-250,250ms) var(--ease-out-strong)}
+.v3 .sky-rows [data-slot]{position:relative;display:flex;align-items:center;gap:10px;min-height:50px;padding:6px 12px;margin-top:-1px;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:color var(--oc-250,250ms) var(--ease-out-strong)}
 .v3 .sky-rows [data-slot] i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--tone);transition:transform var(--oc-250,250ms) var(--ease-spring)}
 .v3 .sky-rows [data-slot] b{font-size:15px;font-weight:500;letter-spacing:.04em;font-variant-numeric:tabular-nums}
 .v3 .sky-rows [data-slot] small{font-size:12px;letter-spacing:.08em}
@@ -1881,19 +1887,22 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .paysum{display:grid;gap:4px}
 .v3 .paysum p{margin:0}
 .v3 .sky-rows [data-slot]::before{content:"";position:absolute;left:0;right:0;top:-1px;height:2px;background:var(--tone);transform:scaleX(0);transform-origin:0 50%;transition:transform var(--oc-400,400ms) var(--ease-out-strong)}
-.v3 .sky-rows [data-slot]:is([aria-pressed="true"],.in){color:var(--tone)}
+.v3 .sky-rows [data-slot].in{color:var(--tone)}
+.v3 .sky-rows [data-slot][aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.v3 .sky-rows [data-slot][aria-pressed="true"] :is(.hint,.own){color:inherit;opacity:.7}
 .v3 .sky-rows [data-slot][aria-pressed="true"]::before{transform:none}
 .v3 .sky-rows [data-slot][aria-pressed="true"] i{transform:scale(1.7)}
 /* month: the ruler, one lit segment per time; it draws in left to right and a hovered hour lifts, so it reads as the place to tap */
 .v3 .sky-ruler{position:relative;overflow-x:clip;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));column-gap:3px}
-.v3 .sky-ruler [data-slot]{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;min-height:44px;padding:12px 0 10px;background:none;border:0;color:var(--ink);font:inherit;cursor:pointer}
+.v3 .sky-ruler [data-slot]{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;min-height:44px;padding:12px 3px 18px;background:none;border:0;color:var(--ink);font:inherit;cursor:pointer}
 .v3 .sky-ruler [data-slot] i{display:none}
 .v3 .sky-ruler [data-slot] b{font-size:clamp(.8125rem,1.2vw,1rem);font-weight:500;line-height:1;transition:translate var(--oc-150,150ms) var(--ease-out-strong)}
 .v3 .sky-ruler [data-slot] small{font-size:11px;letter-spacing:.08em;opacity:0}
 .v3 .sky-ruler [data-slot]:is(:first-child,[aria-pressed="true"]) small{opacity:1}
 .v3 .sky-ruler [data-slot]::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--tone);opacity:.4;transform-origin:0 50%;transition:height var(--oc-150,150ms),top var(--oc-150,150ms),opacity var(--oc-150,150ms);animation:sky-seg var(--oc-400,400ms) var(--ease-out-strong) backwards;animation-delay:calc(var(--i) * 40ms)}
 .v3 .sky-ruler [data-slot].in::before{opacity:.75}
-.v3 .sky-ruler [data-slot][aria-pressed="true"]{color:var(--tone)}
+.v3 .sky-ruler [data-slot][aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.v3 .sky-ruler [data-slot]::after{position:absolute;left:5px;bottom:6px}
 .v3 .sky-ruler [data-slot][aria-pressed="true"]::before{opacity:1;height:8px;top:-2px}
 @media (hover:hover){.v3 .sky-ruler [data-slot]:hover::before{opacity:1;height:8px;top:-2px}.v3 .sky-ruler [data-slot]:hover b{translate:0 -2px}}
 .v3 .sky-ruler .rl{padding-top:8px;border-top:1px solid var(--line);font-size:11px;letter-spacing:.12em;color:var(--mute);line-height:1.35}
@@ -1956,6 +1965,8 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .pk-row{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;margin:6px calc(-1*var(--gr)) 0 calc(-1*var(--g));padding:0 var(--gr) 5px var(--g);scroll-padding-left:var(--g)}
 .v3 .pk-row::-webkit-scrollbar{display:none}
 .v3 .pk-c{flex:0 0 min(84%,340px);scroll-snap-align:start}
+/* phones lead with Portraits, the session most visitors want; desktop keeps cheapest first (the stacked 200% zoom block below inherits this) */
+.v3 .pk-c[data-first]{order:-1}
 /* one card, photo to button, fits a phone screen under the header; the next card's edge shows at the right */
 /* 596 = card top (240) + name to button (344) + 12 clear, measured at 390x844; below ~750 tall the 150 floor wins and Book sits under the fold (Julian: "A, as built") */
 .v3 .pk-ph{aspect-ratio:auto;height:clamp(150px,calc(100svh - 596px),425px)}
