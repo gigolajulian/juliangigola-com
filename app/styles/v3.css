@@ -429,6 +429,8 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .strip .idx::-webkit-scrollbar{display:none}
 .v3 .strip.more .idx{mask-image:linear-gradient(90deg,#000 78%,transparent)}
 .v3 .strip .idx button{position:relative;flex:none;min-width:64px;padding:12px 22px 8px 10px;margin-top:-1px;background:none;border:0;border-top:2px solid transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;scroll-snap-align:start}
+.v3 .strip .idx button[data-at]{color:var(--accent);border-top-color:var(--accent)}
+.v3 .strip .idx button[data-at] small{color:var(--accent)}
 .v3 .strip .idx button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-top-color:var(--ink)}
 .v3 .strip .idx small{display:block;margin-top:2px;font-size:11px;letter-spacing:.1em;color:var(--mute)}
 .v3 .strip .idx button[aria-pressed="true"] small{color:inherit;opacity:.7}
@@ -1887,23 +1889,24 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .paysum{display:grid;gap:4px}
 .v3 .paysum p{margin:0}
 .v3 .sky-rows [data-slot]::before{content:"";position:absolute;left:0;right:0;top:-1px;height:2px;background:var(--tone);transform:scaleX(0);transform-origin:0 50%;transition:transform var(--oc-400,400ms) var(--ease-out-strong)}
-.v3 .sky-rows [data-slot].in{color:var(--tone)}
+.v3 .sky-rows [data-slot]:is([data-at],.in){color:var(--tone)}
 .v3 .sky-rows [data-slot][aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 .v3 .sky-rows [data-slot][aria-pressed="true"] :is(.hint,.own){color:inherit;opacity:.7}
-.v3 .sky-rows [data-slot][aria-pressed="true"]::before{transform:none}
-.v3 .sky-rows [data-slot][aria-pressed="true"] i{transform:scale(1.7)}
+.v3 .sky-rows [data-slot][data-at]::before{transform:none}
+.v3 .sky-rows [data-slot][data-at] i{transform:scale(1.7)}
 /* month: the ruler, one lit segment per time; it draws in left to right and a hovered hour lifts, so it reads as the place to tap */
 .v3 .sky-ruler{position:relative;overflow-x:clip;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));column-gap:3px}
 .v3 .sky-ruler [data-slot]{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;min-height:44px;padding:12px 3px 18px;background:none;border:0;color:var(--ink);font:inherit;cursor:pointer}
 .v3 .sky-ruler [data-slot] i{display:none}
 .v3 .sky-ruler [data-slot] b{font-size:clamp(.8125rem,1.2vw,1rem);font-weight:500;line-height:1;transition:translate var(--oc-150,150ms) var(--ease-out-strong)}
 .v3 .sky-ruler [data-slot] small{font-size:11px;letter-spacing:.08em;opacity:0}
-.v3 .sky-ruler [data-slot]:is(:first-child,[aria-pressed="true"]) small{opacity:1}
+.v3 .sky-ruler [data-slot]:is(:first-child,[data-at]) small{opacity:1}
 .v3 .sky-ruler [data-slot]::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--tone);opacity:.4;transform-origin:0 50%;transition:height var(--oc-150,150ms),top var(--oc-150,150ms),opacity var(--oc-150,150ms);animation:sky-seg var(--oc-400,400ms) var(--ease-out-strong) backwards;animation-delay:calc(var(--i) * 40ms)}
 .v3 .sky-ruler [data-slot].in::before{opacity:.75}
+.v3 .sky-ruler [data-slot][data-at]{color:var(--tone)}
 .v3 .sky-ruler [data-slot][aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 .v3 .sky-ruler [data-slot]::after{position:absolute;left:5px;bottom:6px}
-.v3 .sky-ruler [data-slot][aria-pressed="true"]::before{opacity:1;height:8px;top:-2px}
+.v3 .sky-ruler [data-slot][data-at]::before{opacity:1;height:8px;top:-2px}
 @media (hover:hover){.v3 .sky-ruler [data-slot]:hover::before{opacity:1;height:8px;top:-2px}.v3 .sky-ruler [data-slot]:hover b{translate:0 -2px}}
 .v3 .sky-ruler .rl{padding-top:8px;border-top:1px solid var(--line);font-size:11px;letter-spacing:.12em;color:var(--mute);line-height:1.35}
 .v3 .sky-ruler .rl+.rl{padding-left:6px;border-left:1px solid var(--line)}

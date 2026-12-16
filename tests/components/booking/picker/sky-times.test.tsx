@@ -81,7 +81,17 @@ it("the sky week shows the days it is given, each under its own weekday; without
 });
 
 it("times listed in Pacific name the zone, and a visitor elsewhere sees their own clock beside each row", () => {
-  render(<SkyTimes times={day.slice(0, 3)} picked={600} length={60} ruler={false} choose={() => {}} zone="Pacific time" here="America/New_York" />);
+  render(
+    <SkyTimes
+      times={day.slice(0, 3)}
+      picked={600}
+      length={60}
+      ruler={false}
+      choose={() => {}}
+      zone="Pacific time"
+      here="America/New_York"
+    />,
+  );
   expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Morning, Pacific time", "Afternoon"]);
   expect(screen.getByText("Pacific time").className).toBe("zn");
   expect(screen.getByRole("button", { name: "10:00 AM, 1:00 PM your time" }).textContent).toContain("1:00 PM your time");
@@ -135,4 +145,11 @@ it("the days are one Tab stop: the arrows skip closed days, Up and Down move a w
   expect(document.activeElement).toBe(at(17));
   fireEvent.keyDown(at(17), { key: "ArrowDown" });
   expect(document.activeElement).toBe(at(24));
+});
+
+it("the default time is only marked until the visitor picks it (QA #2330)", () => {
+  render(<SkyTimes times={day} picked={960} tapped={false} length={180} ruler={false} here="America/Los_Angeles" choose={() => {}} />);
+  const four = screen.getByRole("button", { name: "4:00 PM" });
+  expect(four.getAttribute("aria-pressed")).toBe("false");
+  expect(four.hasAttribute("data-at")).toBe(true);
 });
