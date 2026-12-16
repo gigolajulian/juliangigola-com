@@ -81,7 +81,9 @@ export type LeadEvent = {
     // The client signed a contract online (`lib/contracts/contract.ts`), ref = "signed:<contract id>".
     | "contract"
     // A task on the lead ticked done, ref = "task:<task id>".
-    | "task";
+    | "task"
+    // They typed their email on the booking page's details step and left (`app/api/book/abandon`), ref = "<event slug>|<slot>".
+    | "abandoned";
   /* "proofs": they opened a proof gallery, ref = its token so each gallery is one line. */
   /* "replied" / "wrote": mail between hello@ and them in Gmail, ref = the Gmail message id (`lib/leads/sync/gmail-sync.ts`). */
   /** The raw row (`msg:` key), booking id or Stripe intent, so a retry folds in once. */
@@ -96,6 +98,12 @@ export type LeadEvent = {
 
 /** A mail the site sent about this person: to them (book@), or about them to hello@. */
 export type Sent = { to: "client" | "hello@"; kind: string; booking?: string };
+
+/** `Sent.kind` of the one follow-up mail to someone who left the booking page (`lib/leads/abandon.ts`). */
+export const ABANDON_MAIL = "abandon";
+/** Someone who left a paid session's details step with their email typed, and the lead that came of it. Gone once they
+    book, write or are written to, or Julian moves it (`SUPERSEDES`). `mailed`: when the one follow-up was claimed. */
+export type Abandoned = { slug: string; slot?: string; at: string; mailed?: string };
 
 /** Contract and model release, tracked from Confirmed on. */
 export const PAPER = ["Not sent", "Sent", "Signed", "Not needed"] as const;
@@ -215,6 +223,8 @@ export type Lead = {
   snippet?: string;
   /** Pictures they attached to it. */
   refs?: number;
+  /** Left the booking page with their email typed, and nothing since: see `Abandoned`. */
+  abandoned?: Abandoned;
   /** Where they first came from: the referring site, "Booking page", or what he typed. */
   source?: string;
   /** His own: private notes, a reminder, contact details, the quote and why it was lost. */
@@ -349,6 +359,9 @@ export type Change = {
   refs?: number;
   /** Where they came from; only the first one sticks. */
   source?: string;
+  /** Kind "abandoned": the session (event slug) and the time they had picked, and the number they typed. */
+  abandoned?: { slug: string; slot?: string };
+  phone?: string;
   /** Kind "payment" from a Stripe payment that is not a deposit: settle a matching invoice. `invoiceNo` from the payment, when it names one. */
   settles?: boolean;
   invoiceNo?: string;
@@ -357,6 +370,9 @@ export type Change = {
   /** Imported from before (`lib/leads/sync/stripe-import.ts`): a line on the log, never news, never out of Archived. */
   past?: boolean;
 };
+
+/** Events that end "left the booking": they booked, wrote or paid, or Julian answered or moved it. */
+const SUPERSEDES: LeadEvent["kind"][] = ["inquiry", "call", "booking", "deposit-stuck", "no-deposit", "payment", "wrote", "replied", "stage"];
 
 /** One event folded into a lead. Returns the lead unchanged when the event
     was already folded in (a webhook retry carries the same ref). */
@@ -375,6 +391,27 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
     events: [],
   };
   const next: Lead = { ...base, events: [...base.events, event].slice(-KEEP) };
+  if (SUPERSEDES.includes(event.kind)) next.abandoned = undefined;
+
+  // They left the booking page with their email typed: not news. A new person gets a lead marked `abandoned`; a lead that
+  // is marked takes the newer leave; any other lead gets the line and nothing else (not unread, not out of Archived).
+  if (event.kind === "abandoned" && c.abandoned) {
+    if (!lead) {
+      Object.assign(next, { abandoned: { ...c.abandoned, at: event.at } });
+      if (c.kind) next.kind = c.kind;
+      if (c.source) next.source = c.source.slice(0, 40);
+      if (c.phone) next.phone = c.phone;
+    } else if (lead.abandoned) {
+      next.abandoned = { ...c.abandoned, at: event.at, ...(lead.abandoned.mailed ? { mailed: lead.abandoned.mailed } : {}) };
+    }
+    return tidy(next);
+  }
+  // The one follow-up mail claims itself: only a lead still marked and not yet mailed takes it, so it goes out once.
+  if (event.kind === "mail" && event.mail?.kind === ABANDON_MAIL && lead) {
+    if (!lead.abandoned || lead.abandoned.mailed) return lead;
+    next.abandoned = { ...lead.abandoned, mailed: event.at };
+    return tidy(next);
+  }
 
   // He answered it or filed it: an email lead is sorted.
   if (event.kind === "stage" || event.kind === "replied") next.flags = next.flags?.filter((f) => f !== "unsorted");
@@ -471,6 +508,7 @@ const tidy = (l: Lead): Lead => {
   if (!out.snoozeUntil) delete out.snoozeUntil;
   if (!out.archivedAt) delete out.archivedAt;
   if (!out.trashedAt) delete out.trashedAt;
+  if (!out.abandoned) delete out.abandoned;
   if (!out.snippet) delete out.snippet;
   if (!out.refs) delete out.refs;
   if (!out.when) delete out.when;
@@ -513,7 +551,7 @@ export function quoteTrail(l: Pick<Lead, "stage" | "stageAt" | "events">): Quote
   };
 }
 
-type Quoted = Pick<Lead, "stage" | "stageAt" | "snoozeUntil"> & { events?: LeadEvent[]; quiet?: QuoteTrail };
+type Quoted = Pick<Lead, "stage" | "stageAt" | "snoozeUntil" | "abandoned"> & { events?: LeadEvent[]; quiet?: QuoteTrail };
 
 /** The follow-up a quote is due, or null: three nudges at 3, 7 and 14 days, then "Hit them up" himself. */
 export function quoteNudge(l: Quoted, now: number): (typeof NUDGES)[number] | typeof HIT_UP | null {
@@ -558,7 +596,8 @@ export const renewDue = (l: Pick<Lead, "licence" | "trashedAt">, now: number) =>
 /** Whether a lead has waited past what was promised. Snoozed leads never are. */
 export function isLate(l: Quoted, now: number, replyHours = REPLY_HOURS): boolean {
   if (l.snoozeUntil && Date.parse(l.snoozeUntil) > now) return false;
-  if (l.stage === "Inquiry") return now - Date.parse(l.stageAt) > replyHours * 3600e3;
+  // Someone who left the booking page wrote nothing: no reply is owed.
+  if (l.stage === "Inquiry") return !l.abandoned && now - Date.parse(l.stageAt) > replyHours * 3600e3;
   return quoteNudge(l, now) !== null;
 }
 

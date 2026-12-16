@@ -74,6 +74,8 @@ function eventSentence(e: LeadEvent): string {
       return `Call booked${e.note ? `: ${e.note}` : ""}`;
     case "booking":
       return `Session booked${e.note ? `: ${e.note}` : ""}`;
+    case "abandoned":
+      return `Left the booking${e.note ? `: ${e.note}` : ""}`;
     case "no-deposit":
       return "Booked without a deposit";
     case "deposit-stuck":

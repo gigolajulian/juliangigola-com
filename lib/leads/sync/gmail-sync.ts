@@ -6,7 +6,7 @@ import { sealerFor, type Sealer } from "@/lib/seal";
 import { logged } from "@/lib/utils";
 import type { InboxKV as KV } from "@/lib/kv";
 import { type Change } from "../leads";
-import { canonLeads, findLead, recordLead, type LeadStore } from "../lead-store";
+import { canonLeads, findLead, isGone, recordLead, type LeadStore } from "../lead-store";
 import { BODY_FIELDS, ingestMail, replyDesk, type Desk, type FullMsg, type ReplyEnv } from "../reply/ingest";
 import { sweep } from "../reply/store";
 import { CATEGORY_LABEL, skipMail } from "../reply/sort";
@@ -125,10 +125,6 @@ async function newLead(env: SyncEnv, kv: KV, s: Sealer, m: Msg, email: string, c
   if (skipMail(headers) || BOUNCER.test(email) || OWN.test(email) || isAdminEmail(email, env)) return false;
   return !(await isGone(kv, s, email));
 }
-
-/** Whether someone was deleted for good. Every key generation, as `importNotion` checks: `s.id` alone misses a tombstone from before a key change. */
-const isGone = async (kv: KV, s: Sealer, email: string) =>
-  (await Promise.all((await s.ids(email)).map((i) => kv.get(`gone:${i}`)))).some((v: unknown) => v !== null);
 
 /** Hands one message to the reply desk, unless a sender deleted for good wrote it: they stay out of the desk and
     the Contacts list too. Never throws: the desk failing must not stall the cursor or the leads. */
