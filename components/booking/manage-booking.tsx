@@ -129,17 +129,21 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
           <p>
             {!b.paid
               ? "Cancel this call?"
-              : b.full
+              : "gift" in b && b.gift
                 ? share
-                  ? `It’s 7 days or more before your session, so your $${usd} payment is refunded to your card.`
-                  : `It’s under 7 days before ${first}, so the $${usd} payment is not refunded.${movable ? " You can move your time once instead." : ""} ${MINI_SEND}`
-                : share === 1
-                  ? `It’s ${REFUND_HOURS} hours or more before your session, so your $${usd} ${pay} is refunded to your card.`
-                  : share === EARLY_SHARE
-                    ? `It’s ${REFUND_HOURS} hours or more before your session, so $${part} of your $${usd} ${pay} is refunded to your card. $${usd - part} is kept as the booking fee.`
-                    : share
-                      ? `It’s under ${REFUND_HOURS} hours before ${first}, so $${part} of your $${usd} ${pay} is refunded to your card and $${usd - part} is kept.${movable ? ` Moving to another date carries the whole ${pay} over.` : ""}`
-                      : `It’s under ${PART_HOURS} hours before ${first}, so the $${usd} ${pay} is not refunded.`}
+                  ? `It’s ${PART_HOURS} hours or more before ${first}, so your gift code comes back in full and works again. Nothing goes to a card.`
+                  : `It’s under ${PART_HOURS} hours before ${first}, so your gift code stays used.`
+                : b.full
+                  ? share
+                    ? `It’s 7 days or more before your session, so your $${usd} payment is refunded to your card.`
+                    : `It’s under 7 days before ${first}, so the $${usd} payment is not refunded.${movable ? " You can move your time once instead." : ""} ${MINI_SEND}`
+                  : share === 1
+                    ? `It’s ${REFUND_HOURS} hours or more before your session, so your $${usd} ${pay} is refunded to your card.`
+                    : share === EARLY_SHARE
+                      ? `It’s ${REFUND_HOURS} hours or more before your session, so $${part} of your $${usd} ${pay} is refunded to your card. $${usd - part} is kept as the booking fee.`
+                      : share
+                        ? `It’s under ${REFUND_HOURS} hours before ${first}, so $${part} of your $${usd} ${pay} is refunded to your card and $${usd - part} is kept.${movable ? ` Moving to another date carries the whole ${pay} over.` : ""}`
+                        : `It’s under ${PART_HOURS} hours before ${first}, so the $${usd} ${pay} is not refunded.`}
           </p>
           <div className="flex gap-3">
             <button type="button" className="btn fill" disabled={state === "busy"} onClick={() => act({ action: "cancel" })}>
@@ -160,13 +164,15 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
           />
           {b.paid ? (
             <p className="mute">
-              {b.full
-                ? `Your $${usd} payment moves with it. A mini moves once, so the time you pick stays.${share ? "" : " It is no longer refundable."}`
-                : share >= EARLY_SHARE
-                  ? `Your $${usd} ${pay} moves with it. A cancellation is judged by the time you first booked, ${stampIn(b.firstStart ?? b.start, TZ)}: ${top} ${REFUND_HOURS} hours or more before it, 70% back ${PART_HOURS} hours or more before, nothing after.`
-                  : share
-                    ? `Your $${usd} ${pay} moves with it. A cancellation now refunds 70% of it: the time you first booked, ${stampIn(b.firstStart ?? b.start, TZ)}, is under ${REFUND_HOURS} hours away.`
-                    : `Your $${usd} ${pay} moves with it. It is no longer refundable: the time you first booked, ${stampIn(b.firstStart ?? b.start, TZ)}, is under ${PART_HOURS} hours away.`}
+              {"gift" in b && b.gift
+                ? `Your gift code moves with it. A cancellation restores the code until ${PART_HOURS} hours before the time you first booked, ${stampIn(b.firstStart ?? b.start, TZ)}.`
+                : b.full
+                  ? `Your $${usd} payment moves with it. A mini moves once, so the time you pick stays.${share ? "" : " It is no longer refundable."}`
+                  : share >= EARLY_SHARE
+                    ? `Your $${usd} ${pay} moves with it. A cancellation is judged by the time you first booked, ${stampIn(b.firstStart ?? b.start, TZ)}: ${top} ${REFUND_HOURS} hours or more before it, 70% back ${PART_HOURS} hours or more before, nothing after.`
+                    : share
+                      ? `Your $${usd} ${pay} moves with it. A cancellation now refunds 70% of it: the time you first booked, ${stampIn(b.firstStart ?? b.start, TZ)}, is under ${REFUND_HOURS} hours away.`
+                      : `Your $${usd} ${pay} moves with it. It is no longer refundable: the time you first booked, ${stampIn(b.firstStart ?? b.start, TZ)}, is under ${PART_HOURS} hours away.`}
             </p>
           ) : null}
           <button type="button" className="btn self-start" onClick={() => setMode("")}>
