@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.612
+
+Nav ink: frost clears after a jump to the top on phones
+
 ## v3.0.611
 
 Hero settle on by default (#2306)
