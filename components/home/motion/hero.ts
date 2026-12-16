@@ -390,6 +390,7 @@ export const heroDrivers: Driver[] = [
          starts on the settled wall. A tap or key hurries the splash and the wall still moves as the tagline fades in: then it is followed
          frame by frame until it lands. */
       let gen = 0;
+      let primed = false;
       const settle = () => {
         /* lite: wait for the push, which is what moves the photos under the tagline, and not for the wall's own tail or the fades of the
            captions and the overlay (.mt-ix): they run on to the splash's end, and the tagline starts to fade in about 350ms before it.
@@ -398,8 +399,20 @@ export const heroDrivers: Driver[] = [
           const t = (a.effect as KeyframeEffect | null)?.target;
           return !(t === st.wall || t?.tagName === "FIGCAPTION" || t?.classList.contains("mt-ix")) && a.effect?.getComputedTiming().endTime !== Infinity;
         };
-        // lite: the grids are shrunk off the main thread, and the passes that used to run all through the splash were what primed them: do it here
-        if (lite && homefix()) st.wall?.querySelectorAll("img").forEach(grid);
+        /* lite: the grids are shrunk off the main thread, and the passes that used to run all through the splash were what primed them: do it
+           here, one photo per idle slot. All at once on the first intro step doubled the splash's long frames (QA, #2306). */
+        if (lite && homefix() && !primed) {
+          primed = true;
+          const ims = [...(st.wall?.querySelectorAll("img") ?? [])];
+          const idle = (f: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 40));
+          const prime = () => {
+            const im = ims.shift();
+            if (!im || ac.signal.aborted) return;
+            grid(im);
+            idle(prime);
+          };
+          idle(prime);
+        }
         const all = st.wall?.getAnimations?.({ subtree: true }) ?? [];
         const as = lite ? all.filter(moves) : all;
         const mine = ++gen; // the newest step's pass is the one that counts

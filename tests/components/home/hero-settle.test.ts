@@ -32,10 +32,10 @@ describe("hero settle", () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
-  it("flag: off by default, on with ?settle=1", () => {
-    expect(heroSettleLite()).toBe(false);
-    window.history.pushState({}, "", "/?settle=1");
+  it("flag: on by default, off with ?settle=0", () => {
     expect(heroSettleLite()).toBe(true);
+    window.history.pushState({}, "", "/?settle=0");
+    expect(heroSettleLite()).toBe(false);
     window.history.pushState({}, "", "/");
   });
 });
