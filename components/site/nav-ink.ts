@@ -4,6 +4,13 @@ import { dsOn } from "@/lib/flags/ds";
 import { homefix } from "@/lib/flags/homefix";
 import * as React from "react";
 import { plainSrc } from "@/image-loader";
+import { qflag } from "@/lib/flags/query";
+
+/* Fewer looks for the same ink. On since Julian saw the recording (2026-12-15, "Take it live. It's good."). Off switch:
+   NEXT_PUBLIC_NAV_INK_LITE=0 at build; `?ink=0` shows the old behavior for the tab.
+   A photo that lands away from the bar starts no look, one that lands under it gets two looks, not the 1.1s tail;
+   the tail skips a look when nothing scrolled since the last one (off the hero, where nothing glides). */
+const inkLite = () => process.env.NEXT_PUBLIC_NAV_INK_LITE !== "0" && !qflag("ink", "0");
 
 /* The header (app/styles/navfx.css):
    1. `data-navtop` on the root while the bar has no ground: the top of a page, and on the homepage for as long
@@ -880,9 +887,13 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
        every frame. Read as any top, every page sat at the top looking 60 times a second (audit 2026-12-02). */
     const calm = matchMedia("(prefers-reduced-motion: reduce)");
     // reduced motion: the wall neither glides nor tilts, so the hero gets the same looks as any page
+    const playing = () => [...document.querySelectorAll("video")].some((v) => !v.paused);
     const overHero = () => path === "/" && !calm.matches && root.hasAttribute("data-navtop");
+    const lite = inkLite();
+    // near the top with the frost up, keep looking: only a look there starts its fade (a jump to the top left it on, QA)
+    const frostNearTop = () => bar.getAttribute("data-navfrost") === "" && scrollY < innerHeight / 4;
     const tail = () => {
-      b.raf ||= requestAnimationFrame(look);
+      if (!(lite && !overHero() && Math.max(0, scrollY) === b.lastY && !playing() && !frostNearTop())) b.raf ||= requestAnimationFrame(look);
       // over the homepage hero the words sit on moving photos with no ground: every frame there, 60ms elsewhere
       if (performance.now() < until) b.timer = window.setTimeout(tail, overHero() ? 16 : homefix() ? 100 : 60);
     };
@@ -896,8 +907,24 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
     // the wall tilts with the mouse (motion/depth.ts): look while it moves, rest 1.1s after it stops
     const tilt = (e: PointerEvent) => e.pointerType === "mouse" && overHero() && ask();
     // over the hero a photo landing is the idle wall's swap: one look, not the 16ms tail (that was half the idle cost)
-    const loaded = (e: Event) =>
-      (e.target instanceof HTMLImageElement || e.target instanceof HTMLVideoElement) && (overHero() ? (b.raf ||= requestAnimationFrame(look)) : ask());
+    let again2 = 0;
+    const loaded = (e: Event) => {
+      const t = e.target;
+      if (!(t instanceof HTMLImageElement || t instanceof HTMLVideoElement)) return;
+      if (lite) {
+        // only what reaches the bar and the 64px it looks ahead; a photo at rest needs one look
+        const r = t.getBoundingClientRect();
+        if (r.bottom > 0 && r.top < bar.getBoundingClientRect().bottom + 64) {
+          b.raf ||= requestAnimationFrame(look);
+          // and once more, once its small copy is made
+          clearTimeout(again2);
+          again2 = window.setTimeout(() => (b.raf ||= requestAnimationFrame(look)), 400);
+        }
+        return;
+      }
+      if (overHero()) b.raf ||= requestAnimationFrame(look);
+      else ask();
+    };
     addEventListener("scroll", ask, { passive: true });
     addEventListener("scroll", masks.kick, { passive: true });
     addEventListener("resize", ask);
@@ -914,7 +941,7 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
        (audit 2026-12-12). Scroll and the mouse tilt start that tail; an idle photo swap is caught by this look. */
     const once = () => {
       // `?homefix`: same scroll as the last look and no film playing, so the same things sit under the bar
-      if (homefix() && Math.max(0, scrollY) === b.lastY && ![...document.querySelectorAll("video")].some((v) => !v.paused)) return;
+      if (homefix() && Math.max(0, scrollY) === b.lastY && !playing() && !frostNearTop()) return;
       b.raf ||= requestAnimationFrame(look);
     };
     const again = window.setInterval(() => document.hidden || (once(), masks.scan(), masks.peek(), copyAhead()), 500);
@@ -932,6 +959,7 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
       clearTimeout(b.frostT);
       bar.removeAttribute("data-navfrost");
       clearInterval(again);
+      clearTimeout(again2);
       poke = () => {};
       cancelAnimationFrame(b.raf);
       root.removeAttribute("data-navtop");
