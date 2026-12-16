@@ -19,7 +19,7 @@ import { ago, deskCall, nextStep, now } from "@/lib/leads/lead-desk";
 import { leadView } from "@/lib/leads/lead-view";
 import { usdTrim } from "@/lib/leads/invoice";
 import { STAGES, shootTag, type Lead, type LeadSummary } from "@/lib/leads/leads";
-import { canVibrate, hapticVariant, primeHaptic, switchTick, tick } from "@/lib/haptic";
+import { audioTick, canVibrate, hapticVariant, primeHaptic, switchTick, tick } from "@/lib/haptic";
 import { frameDt, RESPONSE, stepSpring } from "@/lib/motion/spring";
 
 /** Every timing of the hold and the open, in one place to tune. */
@@ -400,7 +400,9 @@ export function usePeek(l: LeadSummary, act: (a: PeekAct, l: LeadSummary) => voi
       stopHold();
       setOpen({ src: rowRef.current.getBoundingClientRect(), held: true });
       if (canVibrate()) tick();
-      // iOS plays the switch haptic only inside a touch event, never from this timer: it plays when the finger lifts
+      else if (hapticVariant() === 5) audioTick();
+      // iOS plays the switch haptic only inside a touch event, never from this timer: it plays when the finger lifts.
+      // Variant 4 is the visible switch in Setup; a lead row has none, so here it acts as 2.
       else if (hapticVariant() !== 1) {
         const lift = () => {
           document.removeEventListener("touchend", lift);
@@ -437,7 +439,7 @@ export function usePeek(l: LeadSummary, act: (a: PeekAct, l: LeadSummary) => voi
     ref: rowRef,
     // iOS press feedback at touch-down (variants 1 and 3)
     onTouchStart: () => {
-      if (!canVibrate() && hapticVariant() !== 2) switchTick();
+      if (!canVibrate() && [1, 3].includes(hapticVariant())) switchTick();
     },
     onPointerDown: (e: React.PointerEvent<HTMLLIElement>) => {
       if (e.pointerType === "mouse") return;
