@@ -52,7 +52,9 @@ describe("ManageBooking", () => {
     unmount();
     render(<ManageBooking booking={{ ...mini, start: inDays(6) }} token="t" open="reschedule" />);
     expect(screen.getByText("picker")).toBeTruthy();
-    expect(screen.getByText("Your $150 payment moves with it. A mini moves once, so the time you pick stays. It is no longer refundable.")).toBeTruthy();
+    expect(
+      screen.getByText("Your $150 payment moves with it. A mini moves once, so the time you pick stays. It is no longer refundable."),
+    ).toBeTruthy();
     noDepositRules();
   });
 
@@ -98,6 +100,21 @@ describe("ManageBooking", () => {
     expect(screen.getByText(/\$140 of your \$200 deposit is refunded to your card and \$60 is kept/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel booking" }));
     expect(await screen.findByText(/\$140 of your \$200 deposit is on its way back/)).toBeTruthy();
+  });
+
+  it("a gift booking: the code comes back, never a card, before the cancel and on the move", () => {
+    const gift = { ...booking, gift: true, deposit: 250 } as Managed;
+    const { unmount } = render(<ManageBooking booking={gift} token="t" open="cancel" />);
+    expect(screen.getByText(/your gift code comes back in full and works again\. Nothing goes to a card/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/refunded to your card/);
+    unmount();
+    const r = render(
+      <ManageBooking booking={{ ...gift, start: new Date(Date.now() + 10 * 36e5).toISOString() }} token="t" open="cancel" />,
+    );
+    expect(screen.getByText(/your gift code stays used/)).toBeTruthy();
+    r.unmount();
+    render(<ManageBooking booking={gift} token="t" open="reschedule" />);
+    expect(screen.getByText(/Your gift code moves with it/)).toBeTruthy();
   });
 
   it("a booking with the fee: 90% back a week out, and no Reschedule inside the last day", () => {
