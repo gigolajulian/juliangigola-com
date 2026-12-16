@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.618
+
+Gift bookings: cancel and move say the code comes back
+
 ## v3.0.617
 
 Gift partial refund voids the code; reply-owed push after 24 hours
