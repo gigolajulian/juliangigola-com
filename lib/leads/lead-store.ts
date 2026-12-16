@@ -184,6 +184,10 @@ export async function buryLead(kv: KV, seal: Sealer | undefined, id: string, mai
   await Promise.all([kv.delete(leadStoreKey(id)), ...ids.map((g) => kv.put(`gone:${g}`, "")), seal ? forgetLog(kv, seal, id) : null]);
 }
 
+/** Whether someone was deleted for good. Every key generation, as `importNotion` checks: `s.id` alone misses a tombstone from before a key change. */
+export const isGone = async (kv: KV, s: Sealer, email: string) =>
+  (await Promise.all((await s.ids(email)).map((i) => kv.get(`gone:${i}`)))).some((v: unknown) => v !== null);
+
 /** A person's address on someone else's lead (`Lead.people`) points at that lead's id. The key is the
     HMAC of the address, like a lead's own, so no address shows in a key listing. */
 export const personKey = (hash: string) => `person:${hash}`;
