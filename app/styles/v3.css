@@ -378,6 +378,8 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 /* Held off while the times load (time-picker.tsx): there, but not yet a thing to press. */
 .v3 .f-bar .btn:disabled{opacity:.35;cursor:default;pointer-events:none}
 .v3 .f-bar .f-hint{margin:0;flex:1 1 auto}
+/* a lone button keeps the right side: after a pick the hint goes and Continue jumped to the left edge (MAC, iPad 12-15) */
+.v3 .f-bar>:only-child{margin-left:auto}
 .v3 .f-photo{margin:0;padding:28px var(--gr) 40px 0;position:sticky;top:64px;height:calc(100svh - 64px);box-sizing:border-box}
 /* Caption A: the name and summary sit under the photo, not over it. */
 .v3 .f-photo .in{height:100%;display:flex;flex-direction:column;gap:16px}
