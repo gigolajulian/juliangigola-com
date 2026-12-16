@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CoverPage } from "@/components/cover/cover-page";
 import { CANONICAL_TO } from "@/lib/work/project-href";
-import { DISCIPLINE_SEO, SESSION_SEO, projectDescription, projectGraph, projectTitle } from "@/lib/og/seo";
+import { DISCIPLINE_SEO, GALLERY_SEO, SESSION_SEO, projectDescription, projectGraph, projectTitle } from "@/lib/og/seo";
 import { projectFacts, shareMeta } from "@/lib/og/share";
 import { LdJson } from "@/components/site/ld-json";
 import { ProjectView } from "@/components/portfolio/project";
@@ -44,12 +44,13 @@ export async function generateMetadata(props: PageProps<"/portfolio/[slug]">): P
      title `lib/og/seo.ts` gives it for the search; its share card is unified. */
   const session = SESSION_SEO[project.slug];
   const facts = projectFacts(project);
-  const card = shareMeta(project.name, facts.description);
+  const own = GALLERY_SEO[project.slug];
+  const card = own ? shareMeta(own.title, own.description) : shareMeta(project.name, facts.description);
   // A discipline that is one gallery (Cover Art, Events, Automotive) is titled as the discipline.
   const gallery = isDisciplineGallery(project) ? DISCIPLINE_SEO[project.slug] : undefined;
   const count = project === COVER_ART ? COVER_RELEASES.length : project.images.length;
-  const title = session?.title ?? gallery?.title ?? projectTitle(project.name, facts.discipline);
-  const description = session?.description ?? gallery?.description(count) ?? projectDescription(project.name, facts.description);
+  const title = own?.title ?? session?.title ?? gallery?.title ?? projectTitle(project.name, facts.discipline);
+  const description = own?.description ?? session?.description ?? gallery?.description(count) ?? projectDescription(project.name, facts.description);
 
   return {
     title,

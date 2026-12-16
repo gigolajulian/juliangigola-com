@@ -136,6 +136,17 @@ export const DISCIPLINE_SEO: Record<string, PageSeo> = {
   },
 };
 
+/** A gallery with its own words, used for the search and the share card
+    alike. Julian picked the Places title (2026-12-15); the frames are San
+    Francisco, the bay, and the coast. */
+export const GALLERY_SEO: Record<string, { title: string; description: string }> = {
+  places: {
+    title: "Places: photos around the Bay Area",
+    description:
+      "Places I photograph around the Bay Area: the San Francisco skyline, bridges at night, salt ponds and freeways from the air, and the coast after dark.",
+  },
+};
+
 /** Motion's page, which is its own route rather than a category listing. */
 export const MOTION_SEO = {
   /* "Commercial" gave way to San Jose, where a search for a music
