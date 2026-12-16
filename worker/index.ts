@@ -6,9 +6,9 @@
  * minutes it asks the site to fold hello@'s new Gmail into leads
  * (`app/api/leads/gmail`), so leads, their key and Gmail stay on the site,
  * then to copy the desk to the Google Sheet (`app/api/leads/sheet`).
- * Hourly it also asks the site to push the inquiries he owes a reply (`app/api/leads/owed`).
- * That run also asks for the one follow-up mail to people who left the booking page (`app/api/leads/abandon`, off
+ * That ten-minute run also asks for the one follow-up mail to people who left the booking page (`app/api/leads/abandon`, off
  * unless ABANDON_MAIL_ON is "1" on the site).
+ * Hourly it also asks the site to push the inquiries he owes a reply (`app/api/leads/owed`).
  * Mondays at 16:00 and 17:00 UTC, whichever is 9 AM Pacific asks the site
  * to mail hello@ the week (`app/api/leads/weekly`). Hourly too, the 9 AM
  * Pacific run asks for the galleries' daily summary (`app/api/proof/daily`),
