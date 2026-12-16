@@ -51,7 +51,7 @@ export function Packages() {
               const href = `/book/${s.slug}`;
               const [src, at] = PK_PHOTO[s.slug] ?? [s.photo.d, s.photo.at?.d];
               return (
-                <li className="pk-c" key={s.slug}>
+                <li className="pk-c" key={s.slug} data-first={s.slug === "portraits" ? "" : undefined}>
                   {/* the button under it is the link a keyboard and a screen reader get */}
                   <Link className="pk-ph" href={href} data-step tabIndex={-1} aria-hidden="true">
                     <Image
@@ -60,7 +60,7 @@ export function Packages() {
                       fill
                       style={at ? { objectPosition: at } : undefined}
                       sizes="(max-width: 1023px) min(84vw, 340px), (min-width: 1700px) 16vw, 33vw"
-                      loading={k < 2 ? "eager" : "lazy"}
+                      loading={k < 2 || s.slug === "portraits" ? "eager" : "lazy"}
                     />
                   </Link>
                   <h2>

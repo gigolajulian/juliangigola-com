@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.619
+
+Peek haptic on touch-down, UTM source and By source table, booking funnel fixes, portfolio Book bar (off), gift switch (gifts off)
+
 ## v3.0.618
 
 Gift bookings: cancel and move say the code comes back

@@ -23,7 +23,7 @@ import { deskCall, ymdPT } from "@/lib/leads/lead-desk";
 import { FailedRetry, LoadingRows } from "@/components/leads/states";
 import { adminBlob, adminCall } from "@/lib/admin/admin-call";
 import { localSet } from "@/lib/storage";
-import { audioTick, canVibrate, hapticEnv, hapticVariant, setHapticVariant, switchTick, tick, type HapticEnv, type HapticVariant, type SwitchResult } from "@/lib/haptic";
+import { canVibrate, hapticEnv, switchTick, tick, type HapticEnv, type SwitchResult } from "@/lib/haptic";
 import type { Template } from "@/lib/leads/lead-crm";
 import type { Hours, Window } from "@/lib/booking/rules";
 import type { Stage } from "@/lib/leads/leads";
@@ -306,56 +306,37 @@ type StripeCount = { payments: number; refunds: number; already: number; noEmail
 
 const yn = (b: boolean) => (b ? "yes" : "no");
 /** One plain line of what the last tap did, so a phone that stays silent says why. */
-function readout(v: HapticVariant, r: (HapticEnv & Partial<SwitchResult> & { audio?: string | null; native?: boolean }) | null) {
-  if (!r) return `variant ${v}`;
-  const parts = [`variant ${v}`];
+function readout(r: HapticEnv & Partial<SwitchResult>) {
+  const parts: string[] = [];
   if (r.label !== undefined) parts.push(`switch ${yn(r.label)}`, `click ${r.clicked ? "sent" : "not sent"}`, `flipped ${yn(!!r.checkedFlipped)}`);
-  if (r.native !== undefined) parts.push(`native switch ${r.native ? "on" : "off"}`);
-  if (r.audio !== undefined) parts.push(`audio ${r.audio ?? "none"}`);
   parts.push(`vibrate ${yn(r.vibrate)}`, `iOS ${r.ios ?? "no"}`, `switch attr ${yn(r.switchSupported)}`, `activation ${yn(r.activation)}`);
   return parts.join(" · ");
 }
-// React does not know the `switch` attribute, so the native switch gets it here.
-const asSwitch = (el: HTMLInputElement | null) => el?.setAttribute("switch", "");
 
-/** Which tick the peek plays on this phone. Each press plays it inside the tap, so the tap itself shows whether the switch haptic works. */
+/** Plays the tick the peek uses, inside the tap, so the tap itself shows whether the switch haptic works. */
 function HapticTest() {
-  const [v, setV] = React.useState<HapticVariant>(hapticVariant);
   const [out, setOut] = React.useState<string | null>(null);
-  const pick = (n: HapticVariant) => {
-    setHapticVariant(n);
-    setV(n);
-    return n;
-  };
-  const play = (n: HapticVariant) => {
-    if (n === 5) return setOut(readout(n, { ...hapticEnv(), audio: audioTick() }));
+  const play = () => {
     if (canVibrate()) {
       tick();
-      return setOut(readout(n, hapticEnv()));
+      return setOut(readout(hapticEnv()));
     }
-    setOut(readout(n, switchTick()));
+    setOut(readout(switchTick()));
   };
   return (
     <VStack gap={2}>
       <Heading level={2}>Haptic test</Heading>
       <HStack gap={2} vAlign="center">
-        {([1, 2, 3, 5] as const).map((n) => (
-          <Button key={n} label={String(n)} variant={v === n ? "primary" : "secondary"} size="sm" onClick={() => play(pick(n))} />
-        ))}
-        <Button label="Try" variant="ghost" size="sm" onClick={() => play(v)} />
+        <Button label="Try" variant="ghost" size="sm" onClick={play} />
       </HStack>
-      <label style={{ display: "inline-flex", alignItems: "center", gap: 12, minHeight: 44, minWidth: 44, cursor: "pointer" }}>
-        <input ref={asSwitch} type="checkbox" style={{ margin: 0 }} onChange={(e) => (pick(4), setOut(readout(4, { ...hapticEnv(), native: e.currentTarget.checked })))} />
-        <Text type="code" size="sm">
-          4 native switch
-        </Text>
-      </label>
       <Text type="code" size="sm" color="secondary">
-        Which tick the peek plays on this phone. 1 on touch, 2 on lift, 3 both, 4 the switch here, 5 a soft click sound.
+        Plays the tick the peek uses, and shows what this phone did.
       </Text>
-      <Text type="code" size="sm" color="secondary" role="status">
-        {out ?? readout(v, null)}
-      </Text>
+      {out ? (
+        <Text type="code" size="sm" color="secondary" role="status">
+          {out}
+        </Text>
+      ) : null}
     </VStack>
   );
 }

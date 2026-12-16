@@ -17,5 +17,7 @@ describe("VisitTrail", () => {
     const ctx = JSON.parse(trailContext());
     expect(ctx.trail).toEqual(["/"]);
     expect(ctx.device).toBe("desktop");
+    // The first touch (`lib/analytics/source.ts`) goes with an enquiry.
+    expect(ctx.src).toBe("direct");
   });
 });

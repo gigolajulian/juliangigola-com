@@ -18,14 +18,13 @@ import type { Store } from "@/lib/lock/store";
 export const GIFT_KIND = "gift";
 const VALID_MS = 365 * 864e5;
 
-/** Mail to the buyer or recipient is off until Julian reads the text and says so (PR body). The draft is still kept on the gift. */
-export const GIFT_MAIL_ON = false;
+/** Mail to the buyer and recipient: Julian approved the text (2026-12-15, #2167's PR body). */
+export const GIFT_MAIL_ON = true;
 
-/** Gifts run only when the Worker var GIFTS_ON is "1" and the Stripe key is a TEST key.
-    A live key (`sk_live_`) is refused here on purpose: taking real money for gifts waits for Julian's word, and
-    switching it on means changing this check in a reviewed PR, not only a var. */
+/** Gifts run when the Worker var GIFTS_ON is "1", on a test or a live key (Julian's "go", 2026-12-15).
+    Unset GIFTS_ON is the off switch. Codes bought under a test key are still refused under a live one (`test` flag). */
 export const giftsOn = (env: { GIFTS_ON?: string; STRIPE_SECRET_KEY?: string }) =>
-  env.GIFTS_ON === "1" && /^sk_test_/.test(env.STRIPE_SECRET_KEY ?? "");
+  env.GIFTS_ON === "1" && /^sk_(test|live)_/.test(env.STRIPE_SECRET_KEY ?? "");
 
 export const isGift = (pi: { metadata?: { [k: string]: string } }) => pi.metadata?.kind === GIFT_KIND;
 

@@ -13,6 +13,7 @@ import { forgetTimes, useSlots } from "@/components/booking/picker/use-slots";
 import { usePickerDays } from "@/components/booking/picker/use-days";
 import { warmGsap } from "@/lib/motion/gsap-lazy";
 import { postJson } from "@/lib/http";
+import { sourceField } from "@/lib/analytics/source";
 import { useTurnstile } from "@/components/turnstile";
 
 /* ── the time picker ──────────────────────────────────────────────
@@ -179,7 +180,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     const extra = { ...(f.notes ? { notes: f.notes } : {}), ...(needsWhere ? { where: f.where } : {}) };
     if (paid) {
       setBooked({ name: f.firstName, email: f.email.trim(), where: f.where, phone: f.phone, via: "" });
-      setDeposit({ slug, start, timeZone: own, name: f.name, email: f.email, phone: f.phone, ...extra, session });
+      setDeposit({ slug, start, timeZone: own, name: f.name, email: f.email, phone: f.phone, ...extra, ...sourceField(), session });
       setRefs(f.refs);
       setStep("pay");
       return;
@@ -214,6 +215,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
           phone: f.phone,
           via: f.via,
           ...extra,
+          ...sourceField(),
         });
         ts.reset();
         if (!r.ok) {

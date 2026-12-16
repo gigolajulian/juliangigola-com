@@ -12,6 +12,7 @@ import { useSkyTimesIn } from "@/components/booking/sky-motion";
 export function SkyTimes({
   times,
   picked,
+  tapped = true,
   length,
   ruler: month,
   choose,
@@ -20,6 +21,8 @@ export function SkyTimes({
 }: {
   times: string[];
   picked: number;
+  /** The visitor picked `picked` (not just the default): only then is it pressed and filled. */
+  tapped?: boolean;
   length: number;
   ruler: boolean;
   choose: (min: number) => void;
@@ -51,7 +54,8 @@ export function SkyTimes({
         key={x}
         type="button"
         data-slot=""
-        aria-pressed={m === picked}
+        data-at={m === picked ? "" : undefined}
+        aria-pressed={tapped && m === picked}
         aria-label={mine ? `${clockLabel(m)}, ${mine} your time` : clockLabel(m)}
         tabIndex={m === stop ? 0 : -1}
         className={m > picked && m < picked + length ? "in" : undefined}
@@ -68,7 +72,12 @@ export function SkyTimes({
   };
   if (ruler) {
     return (
-      <div ref={box} className="sky-ruler lbl" onKeyDown={(e) => rove(e, "[data-slot]")} style={{ "--n": times.length } as React.CSSProperties}>
+      <div
+        ref={box}
+        className="sky-ruler lbl"
+        onKeyDown={(e) => rove(e, "[data-slot]")}
+        style={{ "--n": times.length } as React.CSSProperties}
+      >
         {times.map(slot)}
         {groups.map((g) => (
           <span key={g.name} className="rl" style={{ gridColumn: `span ${g.list.length}` }}>

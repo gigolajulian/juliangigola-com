@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_SOURCE, enquirySource, formSource, SOURCES, sourceGroup } from "@/lib/leads/source";
+import { AI_SOURCE, enquirySource, formSource, SOURCES, sourceGroup, sourceLabel } from "@/lib/leads/source";
 import { leadsCsv, stats } from "@/lib/leads/lead-crm";
 import { visitContext } from "@/lib/leads/enquiry";
 
@@ -29,6 +29,34 @@ describe("lead sources", () => {
     const posted = (utm: string) => visitContext(JSON.stringify({ referrer: "", utm, path: "/" }));
     expect(enquirySource(posted("source=chatgpt.com"))).toBe(AI_SOURCE);
     expect(enquirySource(posted(""))).toBe("Direct");
+  });
+});
+
+describe("the first touch on the desk", () => {
+  it("labels Instagram, the site and Google, and names nothing for direct or other", () => {
+    expect(sourceLabel("ig")).toBe("Instagram");
+    expect(sourceLabel("site")).toBe("My site");
+    expect(sourceLabel("google")).toBe("Google");
+    for (const b of ["direct", "other", "", undefined, "facebook"]) expect(sourceLabel(b)).toBeUndefined();
+  });
+
+  it("names an enquiry's source from its first touch before the raw referrer", () => {
+    expect(enquirySource({ src: "ig", referrer: "l.instagram.com" })).toBe("Instagram");
+    expect(enquirySource({ src: "ig" })).toBe("Instagram");
+    expect(enquirySource({ src: "site" })).toBe("My site");
+    expect(enquirySource({ src: "google", referrer: "www.google.com" })).toBe("Google");
+    // Direct and other fall back to what was always read.
+    expect(enquirySource({ src: "direct" })).toBe("Direct");
+    expect(enquirySource({ src: "other", referrer: "airbnb.com" })).toBe("airbnb.com");
+    expect(enquirySource({ src: "other", utm: "source=chatgpt.com" })).toBe(AI_SOURCE);
+    // End to end from what the browser posts, through the checks on the way in.
+    const posted = (src: string) => visitContext(JSON.stringify({ src, path: "/book" }));
+    expect(enquirySource(posted("ig"))).toBe("Instagram");
+    expect(enquirySource(posted("<script>"))).toBe("Direct");
+  });
+
+  it("groups the labels as they are, so Numbers shows Instagram, not Direct or Not recorded", () => {
+    for (const s of ["Instagram", "My site", "Google"]) expect(sourceGroup(s)).toBe(s);
   });
 });
 
