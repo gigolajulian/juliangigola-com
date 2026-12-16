@@ -3,7 +3,8 @@ import { takesDeposit } from "@/lib/leads/deposit-terms";
 import type { SlotsAnswer } from "@/lib/booking/slots";
 import { AHEAD } from "@/components/booking/picker/parts";
 import { localDayKey } from "@/components/booking/picker/dates";
-import { getJson } from "@/lib/http";
+import { getJson, reply } from "@/lib/http";
+import { takeEarlySlots } from "@/components/booking/picker/early-slots";
 import { DAY_MS } from "@/lib/time-zone";
 
 /* An event's details and times, kept a minute, so a picker built again
@@ -47,12 +48,16 @@ export function useSlots(username: string, slug: string, tz: string, full = fals
         const signal = AbortSignal.timeout?.(8000);
         const kept = fresh ? undefined : peek(key);
         // The event and its times in one (`app/api/slots`); a failed answer is a failure like no answer.
-        const got =
-          kept ??
+        const ask = () =>
           getJson<SlotsAnswer>(
             `/api/slots?slug=${slug}&start=${localDayKey(from)}&end=${localDayKey(to)}&timeZone=${encodeURIComponent(tz)}${fresh ? "&fresh" : ""}`,
             { signal },
-          ).then((r) => {
+          );
+        // the page's own early request (early-slots.ts) first; no answer from it at all (its 8 s ran out) is asked again
+        const early = kept || fresh ? undefined : takeEarlySlots(key);
+        const got =
+          kept ??
+          (early ? reply<SlotsAnswer>(early).then((r) => (r.ok || r.status ? r : ask())) : ask()).then((r) => {
             if (!r.ok) throw new Error(r.error ?? "no times");
             return r.data;
           });

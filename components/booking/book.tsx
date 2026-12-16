@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createPortal, preload } from "react-dom";
 import { getImageProps } from "next/image";
 import { JG_COVER, mountCover } from "@/components/splash/jg-cover";
+import { earlySlotsScript } from "@/components/booking/picker/early-slots";
 import { useRouter } from "next/navigation";
 import { BookTimes } from "@/components/booking/book-times";
 import { PageFoot } from "@/components/site/foot";
@@ -346,7 +347,8 @@ export function SessionBook({ slug }: { slug: SessionSlug }) {
         <BookFlow slug={slug} h1 lead />
       </section>
       <PageFoot bare />
-      {/* the booking wait's cover, up before the page paints (jg-cover.ts); only where there is a calendar to wait for; after the page, so the calendar's box is there to cover */}
+      {/* the booking wait's cover, up before the page paints (jg-cover.ts); only where there is a calendar to wait for; after the page, so the calendar's box is there to cover. The times are asked for first, before the bundle (early-slots.ts) */}
+      {fromServer && SESSIONS[slug].cal ? <script dangerouslySetInnerHTML={{ __html: earlySlotsScript(SESSIONS[slug].cal) }} /> : null}
       {fromServer && SESSIONS[slug].cal ? <script dangerouslySetInnerHTML={{ __html: JG_COVER }} /> : null}
     </div>
   );
