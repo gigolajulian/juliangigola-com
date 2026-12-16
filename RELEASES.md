@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.616
+
+Give a session: gift card and gift codes, flag off
+
 ## v3.0.615
 
 Booking bar: Continue keeps the right side after a pick

@@ -1,5 +1,6 @@
 import type { BookInput, BookingRecord, BookResult, ChangeResult, Hold, HoldResult } from "@/lib/booking/engine";
 import type { Hours } from "@/lib/booking/rules";
+import type { Gift, GiftBook, GiftBookResult, GiftRestore, GiftRestored, MintInput } from "@/lib/booking/gift";
 import type { SendRecord, SendResult } from "@/lib/leads/mail/send";
 import type { SentMail, TrackHit, TrackRecord } from "@/lib/leads/mail/track";
 import type { Claim, LedgerRow } from "@/lib/leads/mail/ledger";
@@ -58,6 +59,14 @@ export type LockOps = {
   campaignSettle: [{ campaign: string; to: string; draftId: string | null }, { ok: true }];
   campaignLedger: [string, { claims: LedgerRow[]; noEmail: string[] }];
   noEmail: [{ to: string; on?: boolean }, { on: boolean }];
+  /** Gift codes (`lib/booking/gift.ts`): one code per purchase, read, and spent on a booking in one queued step. */
+  giftMint: [MintInput, { gift: Gift; fresh: boolean }];
+  giftRead: [string, { gift: Gift | null }];
+  giftBook: [GiftBook, GiftBookResult];
+  /** A gift-paid booking was cancelled: its code comes back (`restoreGift`), once. */
+  giftRestore: [GiftRestore, GiftRestored];
+  /** A gift's purchase was refunded: its code is void (`voidGift`), once. */
+  giftVoid: [{ intent: string }, { gift: Gift | null; fresh: boolean }];
 };
 
 /** The longest a lock call may take: a booking inserts a Calendar event inside it. */

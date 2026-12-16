@@ -90,6 +90,37 @@ describe("confirmMail", () => {
     expect(m.text).toContain("under 24 hours now");
   });
 
+  it("says the code comes back for a gift booking, and shows a Gift code row instead of Card and Ref", () => {
+    const deposit = { ref: "gift:JG-ABCD-EFGH:1", gift: "JG-ABCD-EFGH", at: "2026-11-01T18:00:00Z", amount: 250, fee: 10 };
+    const bad = /\u2014|!|back to your card|Card:|Ref:|\d\d% back|70%|refund/i;
+    const booked = confirmMail({ ...base, deposit }).text;
+    expect(booked).toContain("Gift code: JG-ABCD-EFGH");
+    expect(booked).toContain(
+      "Paid with gift code JG-ABCD-EFGH. The balance is due after the shoot. Cancel 24 hours or more before and I restore the code. Under 24 hours it is used.",
+    );
+    expect(booked).toContain("the code moves with it.");
+    const soon = confirmMail({ ...base, kind: "headsup", deposit }).text;
+    expect(soon).toContain("Cancel 24 hours or more before and I restore the code. Under 24 hours it is used.");
+    const remind = confirmMail({ ...base, kind: "reminder", deposit }).text;
+    expect(remind).toContain("a cancellation does not restore the code.");
+    const moved = confirmMail({ ...base, firstStart: "2026-11-20T18:00:00Z", deposit }).text;
+    expect(moved).toContain("The code moved with the new date.");
+    for (const t of [booked, soon, remind, moved]) expect(t).not.toMatch(bad);
+  });
+
+  it("says a full gift paid the whole session: Paid in full, nothing due on the day", () => {
+    const deposit = { ref: "gift:JG-ABCD-EFGH:1", gift: "JG-ABCD-EFGH", at: "2026-11-01T18:00:00Z", amount: 650, fee: 10, paidInFull: true as const };
+    const m = confirmMail({ ...base, deposit });
+    expect(m.text).toContain("Paid in full: $650.00");
+    expect(m.text).toContain("Gift code: JG-ABCD-EFGH");
+    expect(m.text).toContain(
+      "Paid with gift code JG-ABCD-EFGH, in full. Nothing is due on the day. Cancel 24 hours or more before and I restore the code. Under 24 hours it is used.",
+    );
+    expect(m.text).not.toMatch(/balance is due|Deposit paid|\u2014|!|refund/i);
+    expect(m.html).toContain("Paid in full");
+    expect(confirmMail({ ...base, kind: "reminder", deposit }).text).toContain("Nothing is due on the day. It is under 24 hours now");
+  });
+
   it("carries Julian's signature in both parts and its dark rules", () => {
     const m = confirmMail(base);
     expect(m.html).toContain(SIG_HTML);
@@ -155,6 +186,24 @@ describe("sendCancelled", () => {
       await sendCancelled(plain as never, base, { refund, usd: 150, back: 105 });
       expect(plain.sent[0].text, refund).toContain("$150 deposit");
     }
+  });
+
+  it("says what became of a gift code, never a card refund", async () => {
+    const g = { code: "JG-ABCD-EFGH", cents: 25000, expires: "2027-11-11T20:00:00Z", mine: false, sessionType: "portraits" };
+    const say = async (state: "restored" | "expired" | "kept" | "late", mine = false) => {
+      const mail = new FakeEmail();
+      await sendCancelled(mail as never, base, { refund: "gift", usd: 0, back: 0, gift: { ...g, state, mine } });
+      return mail.sent[0].text;
+    };
+    const restored = await say("restored");
+    expect(restored).toContain(
+      "Your gift code was restored, not refunded to a card. Code: JG-ABCD-EFGH, worth $250, good until November 11, 2027. It works for a portrait session at juliangigola.com/book.",
+    );
+    expect(await say("restored", true)).toContain("I had to cancel this one, and I\u2019m sorry for the change. Your gift code was restored");
+    expect(await say("expired")).toContain("I restored your gift code JG-ABCD-EFGH, but it expired on November 11, 2027, so it can no longer be used.");
+    expect(await say("kept")).toContain("so your gift code JG-ABCD-EFGH was used and is not restored.");
+    expect(await say("late")).toContain("I\u2019ll restore it by hand and email you.");
+    for (const state of ["restored", "expired", "kept", "late"] as const) expect(await say(state)).not.toMatch(/\u2014|!|deposit is refunded/);
   });
 
   it("leaves no empty line pairs when there is no deposit", async () => {

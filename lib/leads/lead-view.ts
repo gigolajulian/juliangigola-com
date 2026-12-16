@@ -35,6 +35,8 @@ export type LeadView = {
   /** What the open invoices still owe, else the quote less the deposit. */
   owed?: number;
   paidAt?: string;
+  /** A gift code paid the whole session: the Deposit row reads "Paid in full by gift". */
+  giftFull?: boolean;
 };
 
 /** The lead page's facts for `summary`, or `lead` once loaded, at `now`. */
@@ -103,6 +105,7 @@ export function leadView(lead: Lead | null, summary: LeadSummary, templates: Tem
     invoiced,
     owed,
     paidAt,
+    ...(full?.paidInFull ? { giftFull: true } : {}),
   };
 }
 

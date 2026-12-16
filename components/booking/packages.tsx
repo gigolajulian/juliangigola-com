@@ -5,6 +5,7 @@ import { PkDots } from "@/components/booking/pk-dots";
 import { MiniCards } from "@/components/booking/minis";
 import { PK_PHOTO } from "@/components/booking/pk-photo";
 import { PageFoot } from "@/components/site/foot";
+import { GiftCard } from "@/components/booking/gift-card";
 import { LENGTH, SESSIONS, TAB_ORDER, priceLabel, type SessionSlug } from "@/lib/booking/catalog";
 import { depositFor } from "@/lib/leads/deposit-terms";
 import { pad } from "@/lib/utils";
@@ -105,6 +106,7 @@ export function Packages() {
               </Link>
             ))}
           </p>
+          <GiftCard />
         </div>
       </section>
       <PageFoot bare />
