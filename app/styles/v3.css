@@ -714,6 +714,8 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .mq{-webkit-mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
 /* Phone columns where the mono lines end near even: 34ch, 40ch on the large phones. */
 @media (max-width:600px){.v3 .ab-bio{word-spacing:normal;max-width:none}}
+/* in between: justified where the 52ch measure holds, left on a phone where 35 characters a line opens the gaps */
+@media (min-width:601px){.v3 .ab-bio{text-align:justify;hyphens:auto;-webkit-hyphens:auto}}
 
 /* ---- site additions, not in the master's mock chrome ---- */
 /* The old tokens follow V3's, so the screens restyled by tokens only

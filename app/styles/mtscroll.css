@@ -727,6 +727,9 @@ html[data-mt-intro] .mt-hero :is(.mt-scrim,h1,.mt-cap,.mt-ctas,figcaption),html[
 [data-mtscroll] .mt-hero .mt-cap.mt-cap.mt-cap{font-weight:500;text-shadow:0 0 2px rgb(0 0 0 / 70%),0 1px 4px rgb(0 0 0 / 60%),0 0 14px rgb(0 0 0 / 50%)}
 [data-mtscroll] .mt-hero .mt-ctas .btn:not(.fill){background:linear-gradient(#fff,#fff) right/0 100% no-repeat rgb(0 0 0 / 48%);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);color:#f1f1ee;border:.5px solid #f1f1ee;box-shadow:none;text-shadow:0 0 2px rgb(0 0 0 / 70%),0 1px 4px rgb(0 0 0 / 60%),0 0 14px rgb(0 0 0 / 50%)}
 /* Book a session, hovered: white with black words, wiped in from the right at Inquire's pace (v3.css motion plan 01 times it) */
+/* light theme, every width: the second door matches the first door's ink, a solid page-color plate with an ink outline so it also holds over a photo */
+:root:root:root[data-theme="light"][data-mtscroll] .mt-hero .mt-ctas .btn:not(.fill){background:var(--background);color:var(--ink);border-color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none;text-shadow:none}
+@media (hover:hover) and (pointer:fine){:root:root:root[data-theme="light"][data-mtscroll] .mt-hero .mt-ctas .btn:not(.fill):hover{background:var(--ink);color:var(--background);border-color:var(--ink)}}
 @media (hover:hover) and (pointer:fine){html[data-mtscroll] .v3 .mt-hero .mt-ctas .btn:not(.fill):hover{background-size:100% 100%;color:#000;border-color:#fff;text-shadow:none}}
 :root[data-theme="light"] .v3 .mt-hero :is(.mt-name h1,.mt-cap){color:var(--dark-ink)}
 /* The tagline's letters change colour with what is under them: black or white, and grey over the white page. No blend: the three stacked blends
@@ -860,8 +863,6 @@ html:root:root .v3 .mt-hero .mt-name .mt-name-in .mt-cap.mt-cap{font-family:var(
   :root:root:root[data-mtscroll] .mt-hero .mt-name .mt-cap{position:static;margin:14px 4px 18px;color:var(--ink);text-shadow:none}
   :root:root:root[data-mtscroll] .mt-hero .mt-ctas{position:static;display:grid;grid-template-columns:1fr 1fr;gap:8px}
   :root:root:root[data-mtscroll] .mt-hero .mt-ctas .btn{box-shadow:none;min-height:48px}
-  /* light theme: the buttons sit on the page ground here, not on a photo, so the second door is the same outline as the first, not a dark plate */
-  :root:root:root[data-theme="light"][data-mtscroll] .mt-hero .mt-ctas .btn:not(.fill){background:none;color:var(--ink);border-color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none;text-shadow:none}
   /* the wall keeps its own frame: its first row sat 68 phone units down to clear the bar, the masthead clears it now */
   :root:root:root[data-mtscroll] .mt-hero .mt-wall{position:relative;inset:auto;height:calc(1650 * var(--pu));margin-top:calc(-52 * var(--pu))}
 }
