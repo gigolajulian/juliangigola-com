@@ -222,6 +222,8 @@ describe("BookSteps", () => {
     const [, init] = calls().find(([u]) => u === "/api/book")!;
     // The phone is optional on V3.
     expect(JSON.parse(String(init?.body))).toMatchObject({ slug: "call", name: "Ana Lee", phone: "", start: "2026-11-19T19:00:00.000Z" });
+    // The visit's first touch goes with the booking (`lib/analytics/source.ts`): no utm, no referrer here, so direct.
+    expect(JSON.parse(String(init?.body)).source).toBe("direct");
   });
 
   it("adds one history entry per step: the browser's Back steps back inside the flow and keeps what was typed", async () => {
@@ -308,7 +310,7 @@ describe("BookSteps", () => {
     fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: "ana@example.com" } });
     fireEvent.click(day("Continue to $150 payment"));
     const pay = await screen.findByTestId("deposit");
-    expect(JSON.parse(pay.dataset.body!)).toMatchObject({ slug: "valentines-minis-2027", start: "2026-11-19T19:00:00.000Z" });
+    expect(JSON.parse(pay.dataset.body!)).toMatchObject({ slug: "valentines-minis-2027", start: "2026-11-19T19:00:00.000Z", source: "direct" });
     expect(screen.getByText("Paid in full: $150")).toBeTruthy();
     expect(screen.getByText("Valentine's minis · 60 minutes · Studio in San Jose")).toBeTruthy();
     expect(screen.queryByText(/Deposit today|Balance/)).toBeNull();

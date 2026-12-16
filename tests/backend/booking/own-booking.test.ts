@@ -233,6 +233,21 @@ describe("bookDeposit (a paid session on the site's engine)", () => {
     expect(lead?.quote).toBe(priceOfEvent("portraits"));
   });
 
+  it("puts the visit's first touch on the lead as its source, for Instagram, the site and Google only", async () => {
+    ctx.env = { ...ctx.env, LEADS_KEY };
+    const s = (await sealer(LEADS_KEY))!;
+    const id = await s.id("qa@example.com");
+    expect(await bookDeposit(env(), "pi_TEST1234567890", { ...META, source: "ig" })).toBe("booked");
+    expect((await readLead(kv as never, s, id))?.source).toBe("Instagram");
+  });
+
+  it("leaves the source unset for a direct visit", async () => {
+    ctx.env = { ...ctx.env, LEADS_KEY };
+    const s = (await sealer(LEADS_KEY))!;
+    expect(await bookDeposit(env(), "pi_TEST1234567890", { ...META, source: "direct" })).toBe("booked");
+    expect((await readLead(kv as never, s, await s.id("qa@example.com")))?.source).toBeUndefined();
+  });
+
   it("keeps a quote he set himself, and gives a call none", async () => {
     ctx.env = { ...ctx.env, LEADS_KEY };
     const s = (await sealer(LEADS_KEY))!;

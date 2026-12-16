@@ -3,6 +3,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { refuseAdmin } from "@/lib/admin/vouch";
 import { SITE_HOST, ZONE, cloudflare, engineSql, rumVisits, searchConsole as gsc, sitePath } from "@/lib/analytics";
 import { BEACON_DATASET, EVENTS } from "@/lib/analytics/beacon";
+import { foldSources, type SourceRow } from "@/lib/analytics/source";
 import { HttpError, json, upstreamError } from "@/lib/http";
 import { DAY_MS } from "@/lib/time-zone";
 import { outbound } from "@/lib/net";
@@ -48,7 +49,7 @@ export async function GET(request: Request) {
   };
 
   try {
-    const [days, sources, pages, devices, zone, google, bing, funnel] = await Promise.all([
+    const [days, sources, pages, devices, zone, google, bing, funnel, bySource] = await Promise.all([
       rum("date", 8),
       rum("refererHost"),
       rum("requestPath", 10),
@@ -59,6 +60,7 @@ export async function GET(request: Request) {
       searchConsole(env.GSC_OAUTH),
       bingWebmaster(env.BING_API_KEY),
       bookingFunnel(key),
+      funnelBySource(key),
     ]);
 
     const botLike = /bot|crawl|spider|curl|wget|python|headless|go-http|node|axios|fetch|extended|agent|preview|scan|^$/i;
@@ -86,6 +88,7 @@ export async function GET(request: Request) {
       google,
       bing,
       funnel,
+      bySource,
     });
   } catch (e) {
     return upstreamError("traffic", e, errorText(e));
@@ -108,6 +111,27 @@ async function bookingFunnel(key: string) {
   } catch (e) {
     const message = errorText(e);
     return /unknown|not found|does not exist/i.test(message) ? counts : { error: message };
+  }
+}
+
+/* The same funnel by where the visit began (`lib/analytics/source.ts`): visits and the booking steps per source,
+   for 7 and 28 days, from the beacon rows that carry a first touch. Rows from before it shipped carry none, so
+   `since` says when the first one was written. */
+async function funnelBySource(key: string) {
+  const none = { since: null, d7: foldSources([]), d28: foldSources([]) };
+  try {
+    const [rows, first] = await Promise.all([
+      engineSql<SourceRow & { d7: number | string; d28: number | string }>(
+        key,
+        `SELECT blob6 AS src, blob2 AS kind, blob3 AS step, SUM(IF(timestamp > NOW() - INTERVAL '7' DAY, _sample_interval, 0)) AS d7, SUM(_sample_interval) AS d28 FROM ${BEACON_DATASET} WHERE blob6 != '' AND timestamp > NOW() - INTERVAL '28' DAY AND (blob2 = 'event' OR (blob2 = 'view' AND blob5 = 'new')) GROUP BY src, kind, step`,
+      ),
+      engineSql<{ since: string | null }>(key, `SELECT MIN(timestamp) AS since FROM ${BEACON_DATASET} WHERE blob6 != ''`),
+    ]);
+    const at = (field: "d7" | "d28") => foldSources(rows.map((r) => ({ ...r, n: r[field] })));
+    return { since: first[0]?.since ? String(first[0].since) : null, d7: at("d7"), d28: at("d28") };
+  } catch (e) {
+    const message = errorText(e);
+    return /unknown|not found|does not exist/i.test(message) ? none : { error: message };
   }
 }
 

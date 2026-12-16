@@ -3,6 +3,8 @@ import { shareOg } from "@/lib/og/share";
 import { LdJson } from "@/components/site/ld-json";
 import { portfolioGraph } from "@/lib/og/seo";
 import { WorkIndex } from "@/components/portfolio/work";
+import { BookCta } from "@/components/portfolio/book-cta";
+import { ctaLine } from "@/lib/booking/cta-line";
 import type { WorkPayload } from "@/components/portfolio/work-tiles";
 import type { FrameItem } from "@/components/portfolio/frame-view";
 import { CATEGORIES, PROJECTS, categoryLabel } from "@/lib/work/work";
@@ -71,6 +73,7 @@ export default function WorkPage() {
     <>
       <LdJson data={portfolioGraph()} />
       <WorkIndex work={WORK} chip={CHIP} frames={FRAMES} />
+      <BookCta line={ctaLine()} />
     </>
   );
 }

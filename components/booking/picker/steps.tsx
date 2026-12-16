@@ -451,6 +451,12 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               <button type="submit" className="btn fill" disabled={step === "sending" || step === "check"}>
                 {paid ? `Continue to $${usd} ${full ? "payment" : "deposit"}` : "Book the call"}
               </button>
+              {/* the doubt a deposit raises, answered where it comes up; a mini is a fixed set, so no call there */}
+              {paid && !full ? (
+                <Link className="btn f-call" href="/book/consultation" prefetch={false}>
+                  <span className="sr-only">Rather talk first? </span>Free 15 min call
+                </Link>
+              ) : null}
               <TurnstilePanel ts={ts} />
             </>
           ),
@@ -551,6 +557,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               <SkyTimes
                 times={times}
                 picked={pick.min}
+                tapped={chosen === "time"}
                 length={length}
                 ruler={view === "month"}
                 choose={(m) => choose(pick.date, m, true)}
@@ -691,7 +698,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                         key={x}
                         type="button"
                         data-slot=""
-                        aria-pressed={m === pick.min}
+                        // the default time is only tinted (data-at); filled and pressed once the visitor picks one (QA #2330)
+                        data-at={m === pick.min ? "" : undefined}
+                        aria-pressed={chosen === "time" && m === pick.min}
                         aria-label={clockLabel(m)}
                         // one Tab stop for the row, the arrows inside it (review F15)
                         tabIndex={m === pick.min ? 0 : -1}

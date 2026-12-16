@@ -21,6 +21,8 @@ describe("ClickBeacon", () => {
     expect(beacon.p).toBe("/");
     expect(beacon.v).toBe(true);
     expect(beacon.c[0][2]).toBe("Book a session");
+    // The session's first touch rides along, and this first beacon counts the visit.
+    expect(beacon).toMatchObject({ s: "direct", ns: 1 });
     btn.remove();
   });
 
@@ -36,5 +38,8 @@ describe("ClickBeacon", () => {
     const bodies = (send.mock.calls as unknown as [string, string][]).map((c) => JSON.parse(c[1]));
     expect(bodies).toHaveLength(1);
     expect(bodies[0].e).toEqual([["book", "portraits"]]);
+    // The same session: the touch again, no second visit.
+    expect(bodies[0].s).toBe("direct");
+    expect(bodies[0].ns).toBeUndefined();
   });
 });
