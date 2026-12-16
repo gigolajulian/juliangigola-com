@@ -736,14 +736,16 @@ describe("a refunded gift purchase voids its code", () => {
     expect(mails.at(-1)!.text).toContain("The gift purchase was refunded, so the code is void and was not restored.");
   });
 
-  it("voids only on a full refund, and only a gift", async () => {
+  it("voids on a partial refund too, and only a gift", async () => {
     const code = await mint();
-    expect((await refund(GIFT_PI, { amount_refunded: 5000 })).status).toBe(200);
-    expect((await readCode(code)).void).toBeUndefined();
     // A refund of some other payment finds no gift.
     expect((await refund("pi_NOTAGIFT123456")).status).toBe(200);
     expect(refundNotes()).toEqual([]);
-    expect((await redeem(code)).status).toBe(200);
+    expect((await readCode(code)).void).toBeUndefined();
+    expect((await refund(GIFT_PI, { amount_refunded: 5000 })).status).toBe(200);
+    expect((await readCode(code)).void).toBeTruthy();
+    expect(mails.at(-1)!.text).toContain("partly refunded ($50)");
+    expect((await redeem(code)).status).not.toBe(200);
   });
 });
 
