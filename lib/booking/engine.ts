@@ -157,6 +157,8 @@ export const clientView = (r: BookingRecord) => ({
   moves: r.moves ?? 0,
   fee: r.fee,
   paid: !!r.intent,
+  // paid with a gift code: a cancel restores the code, nothing goes to a card (deposit.ts `cancelGiftBooking`)
+  ...(r.intent?.startsWith("gift:") ? { gift: true } : {}),
   deposit: depositPaid(r),
   // A mini was paid in full: the screens say "payment", not "deposit".
   ...(miniOf(r.slug) ? { full: true } : {}),
