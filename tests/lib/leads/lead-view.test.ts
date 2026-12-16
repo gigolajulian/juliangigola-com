@@ -26,6 +26,11 @@ describe("leadView", () => {
     expect(leadView(null, { ...summary, email: "tel:+15550100" }, [], now).phone).toBe("+15550100");
   });
 
+  it("flags a session a gift code paid for whole", () => {
+    expect(leadView(full({ paidInFull: "gift" }), summary, [], now).giftFull).toBe(true);
+    expect(leadView(full(), summary, [], now).giftFull).toBeUndefined();
+  });
+
   it("offers the nudge on a late quote", () => {
     const quoted = { ...summary, stage: "Quoted" as const, stageAt: iso(-4 * DAY_MS) };
     const v = leadView(null, quoted, [{ id: "nudge1", name: "Nudge 1", subject: "Following up", body: "Hi {first}" }], now);

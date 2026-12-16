@@ -53,6 +53,8 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
   const [refunded, setRefunded] = React.useState<boolean | null>(null);
   // The dollars the server sent back: `now` is frozen at page load, so the message reads the answer, not the clock.
   const [back, setBack] = React.useState(0);
+  // A gift booking is never refunded to a card: the server restores the code instead.
+  const [restored, setRestored] = React.useState<string | null>(null);
   const usd = b.deposit ?? LEGACY_DEPOSIT;
   // A mini was paid in full: "payment", not "deposit".
   const pay = b.full ? "payment" : "deposit";
@@ -66,7 +68,10 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
   const act = async (body: { action: "cancel" } | { action: "reschedule"; start: string }) => {
     setState("busy");
     setError("");
-    const r = await postJson<{ record?: Managed; refunded?: boolean; back?: number }>(`/api/booking/${b.id}`, { t: token, ...body });
+    const r = await postJson<{ record?: Managed; refunded?: boolean; back?: number; restored?: { code: string; cents: number } | null }>(
+      `/api/booking/${b.id}`,
+      { t: token, ...body },
+    );
     const out = r.ok ? r.data : null;
     if (!out?.record) {
       setState("");
@@ -81,6 +86,7 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
     setB(out.record);
     setRefunded(out.refunded ?? null);
     setBack(out.back ?? 0);
+    setRestored(out.restored?.code ?? null);
     setMode("");
     setState(body.action === "cancel" ? "cancelled" : "moved");
   };
@@ -103,13 +109,15 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
 
       {state === "cancelled" ? (
         <p>
-          {refunded === true
-            ? back && back < usd
-              ? `It’s canceled, and $${back} of your $${usd} ${pay} is on its way back to your card. Banks take 5 to 10 days.`
-              : `It’s canceled, and your $${usd} ${pay} is on its way back to your card. Banks take 5 to 10 days.`
-            : refunded === false && b.paid && share
-              ? "It’s canceled. The refund did not go through on its own; I’ll send it by hand and email you."
-              : "It’s canceled. A note is on its way to your inbox."}{" "}
+          {restored
+            ? `It’s canceled. Your gift code ${restored} works again.`
+            : refunded === true
+              ? back && back < usd
+                ? `It’s canceled, and $${back} of your $${usd} ${pay} is on its way back to your card. Banks take 5 to 10 days.`
+                : `It’s canceled, and your $${usd} ${pay} is on its way back to your card. Banks take 5 to 10 days.`
+              : refunded === false && b.paid && share
+                ? "It’s canceled. The refund did not go through on its own; I’ll send it by hand and email you."
+                : "It’s canceled. A note is on its way to your inbox."}{" "}
           <Link href="/book" className="underline">
             Book another time
           </Link>

@@ -72,6 +72,8 @@ export type BookingRecord = {
   intent?: string;
   /** What the deposit was, in dollars. Unset on a record made before 2026-11-15: $100 then (`depositPaid`). */
   deposit?: number;
+  /** The whole session was paid, by a gift code (`deposit` is then the full price): no balance is due on the day. */
+  paidInFull?: "gift";
   at: string;
   reminded?: string;
   /** When a reminder or heads-up send failed (`markMissed`): the next hour tries once more. */
@@ -125,7 +127,15 @@ export function parseBooking(raw: unknown, call = false): Parsed {
 export type CallVia = "Phone" | "Video";
 /** `at`: when a deposit's intent was made (ms). The notice rule counts from it, so paying a minute after picking the
     earliest slot still books; held to the last hour, so an old intent cannot reach back further. */
-export type BookInput = Booking & { via?: CallVia; intent?: string; deposit?: number; at?: number; hold?: string };
+export type BookInput = Booking & {
+  via?: CallVia;
+  intent?: string;
+  deposit?: number;
+  /** Set by the gift lock op from the gift itself (`giftBookOwn`). */
+  paidInFull?: "gift";
+  at?: number;
+  hold?: string;
+};
 export const NOTICE_GRACE_MS = 3600e3;
 /** What a booking's deposit was, in dollars: as stored, or the $100 every earlier one paid. Nothing if it took none. */
 export const depositPaid = (r: { intent?: string; deposit?: number }) => (r.intent ? (r.deposit ?? LEGACY_DEPOSIT) : undefined);
@@ -176,7 +186,7 @@ function description(b: BookInput, id: string) {
     b.via && `Call: ${b.via === "Phone" ? `ring ${b.phone ?? ""}`.trim() : "video"}`,
     b.where && `Where: ${b.where}`,
     b.notes && `\n${b.notes}`,
-    b.intent && `\nDeposit paid on the site: $${depositPaid(b)} (ref ${b.intent}).`,
+    b.intent && `\n${b.paidInFull ? "Paid in full by gift" : "Deposit paid on the site"}: $${depositPaid(b)} (ref ${b.intent}).`,
     `\nBooked on juliangigola.com, booking ${id}.`,
   ]
     .filter(Boolean)
@@ -305,6 +315,7 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
     ...(b.via ? { via: b.via } : {}),
     ...(b.intent ? { intent: b.intent } : {}),
     ...(b.intent && b.deposit ? { deposit: b.deposit } : {}),
+    ...(b.intent && b.paidInFull ? { paidInFull: b.paidInFull } : {}),
     ...(b.intent ? { fee: BOOKING_FEE } : {}),
     at: new Date().toISOString(),
   };
@@ -361,13 +372,15 @@ export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?:
   // The lead desk: the person's row moves to Call booked or Confirmed. The Stripe link goes on the lead too: its Deposit row,
   // balance and paid flag read `deposit` (the site engine's bookings had none until 2026-12-03, Yves Roland Kolé's showed "None").
   // A session with a fixed price brings its quote (studio digitals $300), kept only while the lead has none of his own.
-  const price = r.call ? null : priceOfEvent(r.slug);
+  // A session a gift paid for whole has no balance to quote.
+  const price = r.call || r.paidInFull ? null : priceOfEvent(r.slug);
   await recordLead(env, r.email, {
     event: { at: r.at, kind: r.call ? "call" : "booking", ref: r.id, note: r.session },
     name: r.name,
     kind: r.slug,
     when: r.start,
     ...(deposit ? { deposit } : {}),
+    ...(r.paidInFull ? { paidInFull: r.paidInFull } : {}),
     ...(price != null ? { quote: price } : {}),
   });
 }

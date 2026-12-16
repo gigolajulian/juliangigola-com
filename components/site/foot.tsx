@@ -5,6 +5,7 @@ import Link from "./intent-link";
 import { usePathname } from "next/navigation";
 import { FootLast, FootReach } from "./foot-parts";
 import { media } from "@/lib/device";
+import { useGifts } from "@/lib/flags/gifts";
 import { cssDrift, driftLoop } from "@/lib/motion/drift";
 
 /* The ending of an inner page (inner-pages plan foot, g1):
@@ -58,6 +59,7 @@ export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
   const foot = React.useRef<HTMLElement>(null);
   const row = React.useRef<HTMLSpanElement>(null);
   const phrase = phraseFor(usePathname());
+  const gifts = useGifts();
 
   React.useEffect(() => {
     const el = foot.current,
@@ -194,6 +196,11 @@ export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
               <Link href={b.href}>{b.name}</Link>
             </p>
           ))}
+          {gifts ? (
+            <p>
+              <Link href="/book#gift">Give a session</Link>
+            </p>
+          ) : null}
           <p>
             <Link href="/weddings">Wedding photos</Link>
           </p>

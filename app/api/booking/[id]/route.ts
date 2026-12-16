@@ -48,6 +48,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return json({ record: clientView(r) });
   }
 
-  const { refunded, back } = await cancelBooking(env, r, was, "client");
-  return json({ record: clientView(r), refunded: refunded ?? null, back });
+  const { refunded, back, restored } = await cancelBooking(env, r, was, "client");
+  return json({ record: clientView(r), refunded: refunded ?? null, back, restored });
 }
