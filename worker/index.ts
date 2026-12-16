@@ -6,6 +6,7 @@
  * minutes it asks the site to fold hello@'s new Gmail into leads
  * (`app/api/leads/gmail`), so leads, their key and Gmail stay on the site,
  * then to copy the desk to the Google Sheet (`app/api/leads/sheet`).
+ * Hourly it also asks the site to push the inquiries he owes a reply (`app/api/leads/owed`).
  * Mondays at 16:00 and 17:00 UTC, whichever is 9 AM Pacific asks the site
  * to mail hello@ the week (`app/api/leads/weekly`). Hourly too, the 9 AM
  * Pacific run asks for the galleries' daily summary (`app/api/proof/daily`),
@@ -110,6 +111,9 @@ export const copySheet = (env: Env) => askSite(env, "/api/leads/sheet", "sheet s
 /** Asks the site to index a few more past replies for the reply desk; it answers off when REPLY_DESK is unset. Never throws. */
 export const replyBackfill = (env: Env) => askSite(env, "/api/leads/reply", "reply backfill");
 
+/** Asks the site to push the inquiries he owes a reply (`lib/leads/reply-owed.ts`); it pings each at most daily. Never throws. */
+export const replyOwed = (env: Env) => askSite(env, "/api/leads/owed", "reply owed");
+
 /** Asks the site to mail hello@ the week, at 9 AM Pacific only. Never throws. */
 export async function weekly(env: Env, now = new Date()) {
   if (isNineAmPacific(now)) await askSite(env, "/api/leads/weekly", "weekly mail");
@@ -203,7 +207,7 @@ const worker = {
   scheduled: (event: { cron: string }, env: Env, ctx: Ctx) =>
     ctx.waitUntil(
       event.cron === HOURLY
-        ? Promise.all([remind(env), sendWaitlist(env), daily(env), health(env), googleCheck(env)])
+        ? Promise.all([remind(env), sendWaitlist(env), daily(env), health(env), googleCheck(env), replyOwed(env)])
         : event.cron === WEEKLY
           ? weekly(env)
           : syncMail(env).then(() => Promise.all([copySheet(env), replyBackfill(env)])),
