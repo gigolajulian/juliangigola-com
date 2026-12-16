@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.615
+
+Booking bar: Continue keeps the right side after a pick
+
 ## v3.0.614
 
 Leads haptic test row: readout, native switch, click sound
