@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.621
+
+About bio left-aligned on phones, light-theme Book button outline
+
 ## v3.0.620
 
 Abandoned-booking lead capture, follow-up mail off
