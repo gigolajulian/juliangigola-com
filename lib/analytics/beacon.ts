@@ -1,3 +1,5 @@
+import { cleanTag, isSource, type Source } from "@/lib/analytics/source";
+
 /* ── beacon ───────────────────────────────────────────────────────
  * The site's click-and-scroll beacon and the Worker's check on it, for
  * `components/analytics/click-beacon.tsx`, `app/api/beacon` and `app/api/seo`.
@@ -10,6 +12,8 @@
  *   double3 scroll depth reached, 0 to 1
  * A funnel step is a row of its own: blob2 'event' · blob3 the step (EVENTS)
  * · blob5 the session slug, once per page view. No name, no email, no amount.
+ * With a first touch (`lib/analytics/source.ts`): blob6 its bucket · blob7 utm_medium
+ * · blob8 utm_campaign, on views and events. A view that began a session has blob5 'new'.
  * ─────────────────────────────────────────────────────────────── */
 
 export const BEACON_DATASET = "jg_beacon";
@@ -24,7 +28,19 @@ const PATH = /^\/[\w\-/.#]{0,200}$/;
 
 // `v`: the first beacon of a page view. A tab hidden and shown again sends
 // its later clicks with `v: false`, so the view is counted once.
-export type Beacon = { p: string; v: boolean; d: number; dev: (typeof DEVICES)[number]; c: [number, number, string][]; e?: [FunnelEvent, string][] };
+// `s` the session's first-touch bucket, `um` / `uc` its utm medium and campaign, `ns` 1 on the beacon that starts a session.
+export type Beacon = {
+  p: string;
+  v: boolean;
+  d: number;
+  dev: (typeof DEVICES)[number];
+  c: [number, number, string][];
+  e?: [FunnelEvent, string][];
+  s?: Source;
+  um?: string;
+  uc?: string;
+  ns?: 1;
+};
 
 const unit = (n: unknown, max = 1) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= max;
 
@@ -45,5 +61,6 @@ export function parseBeacon(body: unknown): Beacon | null {
     dev: b.dev as Beacon["dev"],
     c: c.map(([x, y, l]) => [x, y, l.slice(0, 40)]),
     ...(e.length ? { e } : {}),
+    ...(isSource(b.s) ? { s: b.s, um: cleanTag(b.um), uc: cleanTag(b.uc), ...(b.ns === 1 ? { ns: 1 as const } : {}) } : {}),
   };
 }

@@ -2,7 +2,13 @@
    came with (`lib/leads/enquiry-action.ts`). Stored rows keep what they say; reading them, AI assistants fold into
    one source, so Numbers and the Sheet count them together. */
 
+import type { Source } from "@/lib/analytics/source";
+
 export const AI_SOURCE = "ChatGPT / AI";
+
+/** What the desk calls a visit's first-touch bucket (`lib/analytics/source.ts`). Direct and other say nothing, so they name no source. */
+const SOURCE_LABEL: Partial<Record<string, string>> = { ig: "Instagram", site: "My site", google: "Google" };
+export const sourceLabel = (bucket: Source | string | undefined) => (bucket ? SOURCE_LABEL[bucket] : undefined);
 
 /** The picker on the desk's new-lead form. */
 export const SOURCES = ["Instagram DM", "Referral", AI_SOURCE, "Text", "Phone call", "Email", "In person", "Other"];
@@ -26,7 +32,10 @@ export const formSource = (v: unknown) => (typeof v === "string" && FORM_SOURCES
 
 /** An enquiry's source from its visit: the referrer host, or ChatGPT's utm tag when the browser sent no referrer.
     `utm` is as visit-trail stores it: the tags without their `utm_` prefix, space-separated (`source=chatgpt.com medium=x`). */
-export function enquirySource(context?: { referrer?: string; utm?: string }): string {
+export function enquirySource(context?: { referrer?: string; utm?: string; src?: string }): string {
+  // The first touch (an Instagram link or in-app browser, Google, the site itself) names the source before the raw referrer does.
+  const named = sourceLabel(context?.src);
+  if (named) return named;
   if (context?.referrer) return context.referrer;
   return /(^|\s)source=(chatgpt\.com|openai|perplexity)/i.test(context?.utm ?? "") ? AI_SOURCE : "Direct";
 }

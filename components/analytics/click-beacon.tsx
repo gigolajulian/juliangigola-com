@@ -4,6 +4,7 @@ import * as React from "react";
 import { usePathname } from "next/navigation";
 import { MAX_CLICKS, type Beacon } from "@/lib/analytics/beacon";
 import { beaconOff, endView, takeEvents } from "@/lib/analytics/track";
+import { takeFresh, touch } from "@/lib/analytics/source";
 
 /* ── click beacon ─────────────────────────────────────────────────
  * Feeds /admin's SEO tab its click and scroll map. Per page view it keeps
@@ -26,6 +27,8 @@ export function ClickBeacon() {
 
   React.useEffect(() => {
     if (beaconOff()) return;
+    // The landing's first touch, taken before any navigation changes the URL.
+    touch();
 
     let page = key();
     let depth = 0;
@@ -41,7 +44,16 @@ export function ClickBeacon() {
       const e = takeEvents();
       if (opened && !clicks.length && !e.length) return;
       measure();
-      const body: Beacon = { p: page, v: !opened, d: Math.round(depth * 100) / 100, dev: device(), c: clicks, ...(e.length ? { e } : {}) };
+      const t = touch();
+      const body: Beacon = {
+        p: page,
+        v: !opened,
+        d: Math.round(depth * 100) / 100,
+        dev: device(),
+        c: clicks,
+        ...(e.length ? { e } : {}),
+        ...(t ? { s: t.b, ...(t.m ? { um: t.m } : {}), ...(t.c ? { uc: t.c } : {}), ...(takeFresh() ? { ns: 1 as const } : {}) } : {}),
+      };
       navigator.sendBeacon("/api/beacon", JSON.stringify(body));
       opened = true;
       clicks = [];

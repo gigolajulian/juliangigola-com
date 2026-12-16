@@ -1,4 +1,5 @@
 import { MINIS, miniRule, type Mini } from "@/lib/booking/minis";
+import type { Source } from "@/lib/analytics/source";
 
 /* ── when Julian can be booked, for the site's own engine ──────────
  * Wednesday to Sunday from 10 AM Pacific, nothing
@@ -132,4 +133,6 @@ export type Booking = {
   phone?: string;
   where?: string;
   notes?: string;
+  /** The visit's first-touch bucket (`lib/analytics/source.ts`), for the lead's "where they came from". */
+  source?: Source;
 };
