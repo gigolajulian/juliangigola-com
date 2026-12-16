@@ -19,7 +19,7 @@ import { ago, deskCall, nextStep, now } from "@/lib/leads/lead-desk";
 import { leadView } from "@/lib/leads/lead-view";
 import { usdTrim } from "@/lib/leads/invoice";
 import { STAGES, shootTag, type Lead, type LeadSummary } from "@/lib/leads/leads";
-import { tick } from "@/lib/haptic";
+import { canVibrate, hapticVariant, primeHaptic, switchTick, tick } from "@/lib/haptic";
 import { frameDt, RESPONSE, stepSpring } from "@/lib/motion/spring";
 
 /** Every timing of the hold and the open, in one place to tune. */
@@ -399,7 +399,17 @@ export function usePeek(l: LeadSummary, act: (a: PeekAct, l: LeadSummary) => voi
       if (type === "mouse" || !rowRef.current) return false;
       stopHold();
       setOpen({ src: rowRef.current.getBoundingClientRect(), held: true });
-      tick();
+      if (canVibrate()) tick();
+      // iOS plays the switch haptic only inside a touch event, never from this timer: it plays when the finger lifts
+      else if (hapticVariant() !== 1) {
+        const lift = () => {
+          document.removeEventListener("touchend", lift);
+          document.removeEventListener("touchcancel", lift);
+          switchTick();
+        };
+        document.addEventListener("touchend", lift);
+        document.addEventListener("touchcancel", lift);
+      }
       return true;
     },
     onActivate: (row) => {
@@ -408,6 +418,8 @@ export function usePeek(l: LeadSummary, act: (a: PeekAct, l: LeadSummary) => voi
       row.click();
     },
   });
+  // the hidden switch exists before the first touch (iOS)
+  React.useEffect(primeHaptic, []);
   // The finger lifts off anywhere but an action: the card stays, and now a tap on it opens the lead and a tap outside closes it.
   const held = !!open?.held;
   React.useEffect(() => {
@@ -423,6 +435,10 @@ export function usePeek(l: LeadSummary, act: (a: PeekAct, l: LeadSummary) => voi
   // The row stays where it was while the peek is up, and is back when the peek closes.
   const row = {
     ref: rowRef,
+    // iOS press feedback at touch-down (variants 1 and 3)
+    onTouchStart: () => {
+      if (!canVibrate() && hapticVariant() !== 2) switchTick();
+    },
     onPointerDown: (e: React.PointerEvent<HTMLLIElement>) => {
       if (e.pointerType === "mouse") return;
       from.current = [e.clientX, e.clientY];

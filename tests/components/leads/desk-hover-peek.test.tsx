@@ -9,7 +9,7 @@ vi.mock("@/lib/flags/deskhover", () => ({
   },
 }));
 vi.mock("@/lib/flags/leadsios", () => ({ LEADS_IOS: true }));
-vi.mock("@/lib/haptic", () => ({ tick: vi.fn() }));
+vi.mock("@/lib/haptic", () => ({ tick: vi.fn(), switchTick: vi.fn(), primeHaptic: vi.fn(), canVibrate: () => true, hapticVariant: () => 3 }));
 
 import { LeadRow } from "@/components/leads/lead-row";
 import { HOVER, PeekCtx } from "@/components/leads/peek";
