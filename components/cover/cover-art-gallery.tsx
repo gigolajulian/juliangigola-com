@@ -28,6 +28,15 @@ export function coverLabel(title: string, artist: string, frames: CoverRelease["
   return `${title} by ${artist}${sides ? `, ${sides}` : ""}`;
 }
 
+/** Which releases open as a 2x2 cell (the bento): spread through the list, first one included. The count is the
+ *  smallest that ends both the 4-column desktop grid and the 2-column phone grid on a full row (n + 3k cells). */
+export function featured(n: number): Set<number> {
+  for (let k = 2; k <= Math.floor(n / 3); k++) {
+    if ((n + 3 * k) % 4 === 0) return new Set(Array.from({ length: k }, (_, i) => Math.round((i * n) / k)));
+  }
+  return new Set();
+}
+
 export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
   const list = React.useRef<HTMLUListElement>(null);
   /* The song on the cover (`snd`, components/cover/cover-sound.tsx): the pointer held on one for 1 second plays
@@ -138,6 +147,8 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const big = React.useMemo(() => featured(releases.length), [releases.length]);
+
   return (
     <>
       <ul ref={list} data-ring="Zoom" className="cv4">
@@ -146,7 +157,7 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
           if (!front) return null;
 
           return (
-            <li key={release.slug} data-hit={release.slug === hit ? "" : undefined}>
+            <li key={release.slug} className={big.has(i) ? "big" : undefined} data-hit={release.slug === hit ? "" : undefined}>
               <button
                 type="button"
                 onClick={(e) => {
@@ -173,7 +184,7 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
                     src={front.src}
                     alt={front.alt}
                     fill
-                    sizes="(max-width: 700px) 50vw, 25vw"
+                    sizes={big.has(i) ? "(max-width: 700px) 100vw, 50vw" : "(max-width: 700px) 50vw, 25vw"}
                     priority={i < 4}
                     style={{ background: front.color }}
                   />
