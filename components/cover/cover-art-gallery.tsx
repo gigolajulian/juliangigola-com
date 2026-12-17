@@ -11,6 +11,7 @@ import "@/components/home/motion/rows.css";
 import { CoverSound, pageTouched, playSound, stopSound, useSound } from "@/components/cover/cover-sound";
 import type { CoverRelease } from "@/lib/work/cover-art-types";
 import { useV4pages } from "@/lib/flags/v4pages";
+import { COVER_PAGE_BIG } from "@/lib/work/cover-page-layout";
 
 /* ── the cover-art sheet ──────────────────────────────────────────
  * Every release, three across at every size. Each cell is the V4 home's
@@ -30,6 +31,8 @@ export function coverLabel(title: string, artist: string, frames: CoverRelease["
 
 export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
   const list = React.useRef<HTMLUListElement>(null);
+  /** The name tag that follows the pointer over a cover (no names in the grid, so every edge lines up). */
+  const tag = React.useRef<HTMLDivElement>(null);
   /* The song on the cover (`snd`, components/cover/cover-sound.tsx): the pointer held on one for 1 second plays
      it, so crossing or browsing the grid fires nothing, and the viewer's Preview button does (Julian). */
   const snd = useV4pages("snd");
@@ -45,8 +48,25 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
     const fine = matchMedia("(hover:hover) and (pointer:fine)"),
       calm = matchMedia("(prefers-reduced-motion: reduce)");
     const ok = () => fine.matches && !calm.matches;
+    const tg = tag.current;
+    const put = (x: number, y: number) => tg && (tg.style.transform = `translate3d(${x + 20}px,${y + 24}px,0)`);
+    const hide = () => tg?.removeAttribute("data-on");
     list.current?.querySelectorAll<HTMLElement>(".mt-sleeve").forEach((it) => {
       sleeveTilt(it, ok, { signal: ac.signal });
+      if (tg) {
+        const show = () => {
+          tg.children[0].textContent = it.dataset.title ?? "";
+          tg.children[1].textContent = it.dataset.artist ?? "";
+          tg.setAttribute("data-on", "");
+        };
+        it.addEventListener("pointerenter", (e) => e.pointerType !== "touch" && (put(e.clientX, e.clientY), show()), { signal: ac.signal });
+        it.addEventListener("pointermove", (e) => e.pointerType !== "touch" && put(e.clientX, e.clientY), { signal: ac.signal });
+        it.addEventListener("pointerleave", hide, { signal: ac.signal });
+        it.addEventListener("pointerdown", hide, { signal: ac.signal });
+        // keyboard: the tag sits at the cover's lower left
+        it.addEventListener("focus", () => it.matches(":focus-visible") && (put(it.getBoundingClientRect().left, it.getBoundingClientRect().bottom - 40), show()), { signal: ac.signal });
+        it.addEventListener("blur", hide, { signal: ac.signal });
+      }
       const slug = it.dataset.snd;
       if (!slug) return;
       let wait = 0;
@@ -138,6 +158,9 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // the page's big covers (lib/work/cover-page-layout.ts): the first sits left, the next right, and so on
+  const big = React.useMemo(() => new Map(releases.filter((r) => COVER_PAGE_BIG.includes(r.slug)).map((r, k) => [r.slug, k % 2 ? "r" : "l"] as const)), [releases]);
+
   return (
     <>
       <ul ref={list} data-ring="Zoom" className="cv4">
@@ -146,7 +169,7 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
           if (!front) return null;
 
           return (
-            <li key={release.slug} data-hit={release.slug === hit ? "" : undefined}>
+            <li key={release.slug} className={big.has(release.slug) ? `big ${big.get(release.slug)}` : undefined} data-hit={release.slug === hit ? "" : undefined}>
               <button
                 type="button"
                 onClick={(e) => {
@@ -158,6 +181,8 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
                 aria-label={`Open ${coverLabel(release.title, release.artist, release.frames)}`}
                 data-vt={front.src}
                 data-ring="Zoom"
+                data-title={release.title}
+                data-artist={release.artist}
                 data-snd={snd ? release.slug : undefined}
                 // The record turns while its clip plays (v4pages.css). An attribute, not a class: a changing
                 // className made React rewrite the class and drop the hover's `hv`, so the sleeve fell back in.
@@ -173,21 +198,21 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
                     src={front.src}
                     alt={front.alt}
                     fill
-                    sizes="(max-width: 700px) 50vw, 25vw"
+                    sizes={big.has(release.slug) ? "(max-width: 700px) 100vw, 50vw" : "(max-width: 700px) 50vw, 25vw"}
                     priority={i < 4}
                     style={{ background: front.color }}
                   />
                 </span>
-                {/* Named the way the home names its covers: a mono caption under the sleeve, no band over the art. */}
-                <span className="cv4c" aria-hidden>
-                  <span>{release.title}</span>
-                  <span className="mute">{release.artist}</span>
-                </span>
-              </button>
+                </button>
             </li>
           );
         })}
       </ul>
+
+      <div ref={tag} className="cv4tag" aria-hidden>
+        <b />
+        <span />
+      </div>
 
       <Lightbox
         frames={frames}
