@@ -57,7 +57,7 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
       calm = matchMedia("(prefers-reduced-motion: reduce)");
     const ok = () => fine.matches && !calm.matches;
     const tg = tag.current;
-    const put = (x: number, y: number) => tg && (tg.style.transform = `translate3d(${x + 14}px,${y + 18}px,0)`);
+    const put = (x: number, y: number) => tg && (tg.style.transform = `translate3d(${x + 20}px,${y + 24}px,0)`);
     const hide = () => tg?.removeAttribute("data-on");
     list.current?.querySelectorAll<HTMLElement>(".mt-sleeve").forEach((it) => {
       sleeveTilt(it, ok, { signal: ac.signal });
