@@ -177,8 +177,8 @@ html:root .cv4 .mt-sleeve .face,html:root .cv4 .mt-sleeve .face img{border-radiu
 @media (max-width:700px){html:root .cv4{--u0:calc(100vw / 640);grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 /* The bento: a few releases open as 2x2 (featured(), cover-art-gallery.tsx). The record scales with its cell (--u doubles) and the corners stay square. */
 html:root .cv4>li.big{grid-column:span 2;grid-row:span 2;--u:calc(var(--u0) * 2)}
-/* later features start on the right half, so they alternate with the first */
-@media (min-width:701px){html:root .cv4>li.big.r{grid-column:3/span 2}}
+/* the big covers alternate: left half, then right half */
+@media (min-width:701px){html:root .cv4>li.big.l{grid-column:1/span 2}html:root .cv4>li.big.r{grid-column:3/span 2}}
 /* The name: a tag that follows the pointer over a cover (cover-art-gallery.tsx). Nothing in the grid, so every edge lines up.
    On touch there is no hover: the viewer carries the title and artist. */
 html:root .cv4{row-gap:12px}

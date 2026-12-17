@@ -11,6 +11,7 @@ import "@/components/home/motion/rows.css";
 import { CoverSound, pageTouched, playSound, stopSound, useSound } from "@/components/cover/cover-sound";
 import type { CoverRelease } from "@/lib/work/cover-art-types";
 import { useV4pages } from "@/lib/flags/v4pages";
+import { COVER_PAGE_BIG } from "@/lib/work/cover-page-layout";
 
 /* ── the cover-art sheet ──────────────────────────────────────────
  * Every release, three across at every size. Each cell is the V4 home's
@@ -26,15 +27,6 @@ export function coverLabel(title: string, artist: string, frames: CoverRelease["
     .filter(Boolean)
     .join(" and ");
   return `${title} by ${artist}${sides ? `, ${sides}` : ""}`;
-}
-
-/** Which releases open as a 2x2 cell (the bento): spread through the list, first one included. The count is the
- *  smallest that ends both the 4-column desktop grid and the 2-column phone grid on a full row (n + 3k cells). */
-export function featured(n: number): Set<number> {
-  for (let k = 2; k <= Math.floor(n / 3); k++) {
-    if ((n + 3 * k) % 4 === 0) return new Set(Array.from({ length: k }, (_, i) => Math.round((i * n) / k)));
-  }
-  return new Set();
 }
 
 export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
@@ -166,7 +158,8 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const big = React.useMemo(() => featured(releases.length), [releases.length]);
+  // the page's big covers (lib/work/cover-page-layout.ts): the first sits left, the next right, and so on
+  const big = React.useMemo(() => new Map(releases.filter((r) => COVER_PAGE_BIG.includes(r.slug)).map((r, k) => [r.slug, k % 2 ? "r" : "l"] as const)), [releases]);
 
   return (
     <>
@@ -176,7 +169,7 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
           if (!front) return null;
 
           return (
-            <li key={release.slug} className={big.has(i) ? (i > 0 ? "big r" : "big") : undefined} data-hit={release.slug === hit ? "" : undefined}>
+            <li key={release.slug} className={big.has(release.slug) ? `big ${big.get(release.slug)}` : undefined} data-hit={release.slug === hit ? "" : undefined}>
               <button
                 type="button"
                 onClick={(e) => {
@@ -205,7 +198,7 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
                     src={front.src}
                     alt={front.alt}
                     fill
-                    sizes={big.has(i) ? "(max-width: 700px) 100vw, 50vw" : "(max-width: 700px) 50vw, 25vw"}
+                    sizes={big.has(release.slug) ? "(max-width: 700px) 100vw, 50vw" : "(max-width: 700px) 50vw, 25vw"}
                     priority={i < 4}
                     style={{ background: front.color }}
                   />
