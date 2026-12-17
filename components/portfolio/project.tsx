@@ -51,6 +51,7 @@ const KIND: Record<string, string> = {
   // the two galleries filed under no category: a visitor here is briefing a campaign, not booking a session
   automotive: "campaign",
   places: "campaign",
+  "product-stills": "campaign",
 };
 const kindOf = (p: Project) => p.categories.map((c) => KIND[c.slug]).find(Boolean) ?? KIND[p.slug];
 /* A set in a bookable discipline also offers the session itself (to /book/<session>); editorial and campaign sets keep Inquire alone.
