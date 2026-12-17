@@ -11,6 +11,7 @@
  */
 import { PROJECTS as HARVESTED, CATEGORIES as HARVESTED_CATEGORIES } from "./work-data";
 import type { Project, Category, Frame, TextBlock } from "./work-types";
+import { STILL_CATEGORY } from "./product-stills";
 import { COVER_RELEASES as RELEASES } from "./cover-art-data";
 import type { CoverRelease } from "./cover-art-types";
 import { CONTENT } from "../content";
@@ -45,10 +46,16 @@ import {
  *
  * Declared here, above the consts that read it.
  */
-export const CATEGORIES: Category[] = [
-  ...HARVESTED_CATEGORIES,
-  ...ADDED_DISCIPLINES.filter((d) => !HARVESTED_CATEGORIES.some((c) => c.slug === d.slug)),
-];
+export const CATEGORIES: Category[] = (() => {
+  const all = [
+    ...HARVESTED_CATEGORIES.filter((c) => c.slug !== STILL_CATEGORY.slug),
+    ...ADDED_DISCIPLINES.filter((d) => !HARVESTED_CATEGORIES.some((c) => c.slug === d.slug)),
+  ];
+  // Product stills sits in the chip row after Automotive, before Places.
+  const at = all.findIndex((c) => c.slug === "automotive");
+  all.splice(at < 0 ? all.length : at + 1, 0, STILL_CATEGORY);
+  return all;
+})();
 
 /**
  * The cover-art gallery in Julian's order.

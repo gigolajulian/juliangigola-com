@@ -5,6 +5,7 @@
 // over this file.
 
 import type { Project, Category } from "./work-types";
+import { PRODUCT_STILLS, STILL_CATEGORY } from "./product-stills";
 
 export const CATEGORIES: Category[] = [
   {
@@ -67,6 +68,7 @@ export const CATEGORIES: Category[] = [
     name: "COVERART",
     section: "WORK",
   },
+  STILL_CATEGORY,
 ];
 
 export const PROJECTS: Project[] = [
@@ -8073,4 +8075,5 @@ export const PROJECTS: Project[] = [
       },
     ],
   },
+  PRODUCT_STILLS,
 ];

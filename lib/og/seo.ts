@@ -134,6 +134,11 @@ export const DISCIPLINE_SEO: Record<string, PageSeo> = {
     title: "Automotive Photographer, SF Bay Area",
     description: (n) => `Automotive and car photography in San Francisco, San Jose, and the Bay Area. ${n} frames by Julian Gigola.`,
   },
+  "product-stills": {
+    title: "Product Photographer, SF Bay Area",
+    description: (n) =>
+      `Product and campaign stills for Oakley, WIRED, Kala x Sharks, Goodcult and independent labels, shot in the San Francisco Bay Area. ${n} frames by Julian Gigola.`,
+  },
 };
 
 /** A gallery with its own words, used for the search and the share card
