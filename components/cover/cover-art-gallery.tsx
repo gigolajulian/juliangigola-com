@@ -39,6 +39,8 @@ export function featured(n: number): Set<number> {
 
 export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
   const list = React.useRef<HTMLUListElement>(null);
+  /** The name tag that follows the pointer over a cover (no names in the grid, so every edge lines up). */
+  const tag = React.useRef<HTMLDivElement>(null);
   /* The song on the cover (`snd`, components/cover/cover-sound.tsx): the pointer held on one for 1 second plays
      it, so crossing or browsing the grid fires nothing, and the viewer's Preview button does (Julian). */
   const snd = useV4pages("snd");
@@ -54,8 +56,25 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
     const fine = matchMedia("(hover:hover) and (pointer:fine)"),
       calm = matchMedia("(prefers-reduced-motion: reduce)");
     const ok = () => fine.matches && !calm.matches;
+    const tg = tag.current;
+    const put = (x: number, y: number) => tg && (tg.style.transform = `translate3d(${x + 14}px,${y + 18}px,0)`);
+    const hide = () => tg?.removeAttribute("data-on");
     list.current?.querySelectorAll<HTMLElement>(".mt-sleeve").forEach((it) => {
       sleeveTilt(it, ok, { signal: ac.signal });
+      if (tg) {
+        const show = () => {
+          tg.children[0].textContent = it.dataset.title ?? "";
+          tg.children[1].textContent = it.dataset.artist ?? "";
+          tg.setAttribute("data-on", "");
+        };
+        it.addEventListener("pointerenter", (e) => e.pointerType !== "touch" && (put(e.clientX, e.clientY), show()), { signal: ac.signal });
+        it.addEventListener("pointermove", (e) => e.pointerType !== "touch" && put(e.clientX, e.clientY), { signal: ac.signal });
+        it.addEventListener("pointerleave", hide, { signal: ac.signal });
+        it.addEventListener("pointerdown", hide, { signal: ac.signal });
+        // keyboard: the tag sits at the cover's lower left
+        it.addEventListener("focus", () => it.matches(":focus-visible") && (put(it.getBoundingClientRect().left, it.getBoundingClientRect().bottom - 40), show()), { signal: ac.signal });
+        it.addEventListener("blur", hide, { signal: ac.signal });
+      }
       const slug = it.dataset.snd;
       if (!slug) return;
       let wait = 0;
@@ -157,7 +176,7 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
           if (!front) return null;
 
           return (
-            <li key={release.slug} className={big.has(i) ? "big" : undefined} data-hit={release.slug === hit ? "" : undefined}>
+            <li key={release.slug} className={big.has(i) ? (i > 0 ? "big r" : "big") : undefined} data-hit={release.slug === hit ? "" : undefined}>
               <button
                 type="button"
                 onClick={(e) => {
@@ -169,6 +188,8 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
                 aria-label={`Open ${coverLabel(release.title, release.artist, release.frames)}`}
                 data-vt={front.src}
                 data-ring="Zoom"
+                data-title={release.title}
+                data-artist={release.artist}
                 data-snd={snd ? release.slug : undefined}
                 // The record turns while its clip plays (v4pages.css). An attribute, not a class: a changing
                 // className made React rewrite the class and drop the hover's `hv`, so the sleeve fell back in.
@@ -189,16 +210,16 @@ export function CoverArtGallery({ releases }: { releases: CoverRelease[] }) {
                     style={{ background: front.color }}
                   />
                 </span>
-                {/* Named the way the home names its covers: a mono caption under the sleeve, no band over the art. */}
-                <span className="cv4c" aria-hidden>
-                  <span>{release.title}</span>
-                  <span className="mute">{release.artist}</span>
-                </span>
-              </button>
+                </button>
             </li>
           );
         })}
       </ul>
+
+      <div ref={tag} className="cv4tag" aria-hidden>
+        <b />
+        <span />
+      </div>
 
       <Lightbox
         frames={frames}
