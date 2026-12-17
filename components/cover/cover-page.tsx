@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BackLink } from "@/components/site/back-link";
 import { CoverArtGallery } from "@/components/cover/cover-art-gallery";
 import type { CoverRelease } from "@/lib/work/cover-art-types";
+import { coverPageOrder } from "@/lib/work/cover-page-layout";
 
 /* Cover art in the site's system (inner pages plan, c1): the page title with the count under it,
    the home's sleeves as the grid, the project pages' ask. */
@@ -24,7 +25,7 @@ export function CoverPage({ releases, onwards }: { releases: CoverRelease[]; onw
             Inquire about a cover
           </Link>
         </header>
-        <CoverArtGallery releases={releases} />
+        <CoverArtGallery releases={coverPageOrder(releases)} />
         {/* The guide keeps its own page, price and questions; this band is the way there (Julian's flow, 2026-12-06). */}
         <Link className="cv4g" href="/music-photography/cover-art">
           <span>
