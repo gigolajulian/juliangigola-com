@@ -170,27 +170,24 @@ html:root .cv4g:focus-visible{outline:2px solid var(--accent);outline-offset:4px
 /* The viewer's floor: the cover's title and artist. */
 .cv4v{display:grid;gap:4px;margin:0}
 .cv4v b{font:900 clamp(1.25rem,2.2vw,2rem)/1 var(--display);letter-spacing:-.04em}
-html:root .cv4{--u:calc(100vw / 1280);list-style:none;margin:48px 0 0;padding:0 var(--gr) 0 var(--g);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;overflow-x:clip}
+html:root .cv4{--u0:calc(100vw / 1280);--u:var(--u0);grid-auto-flow:dense;list-style:none;margin:48px 0 0;padding:0 var(--gr) 0 var(--g);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;overflow-x:clip}
 html:root .cv4 .mt-sleeve{position:relative;display:block;width:100%;height:auto;aspect-ratio:1;--o:var(--hin)}
 /* Space between the covers, on the /portfolio grid's gutters and gap, corners square. */
 html:root .cv4 .mt-sleeve .face,html:root .cv4 .mt-sleeve .face img{border-radius:0}
-@media (max-width:700px){html:root .cv4{--u:calc(100vw / 640);grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
-/* The name: the home's cover caption (.mt-cvcap), under the sleeve. Dim at rest, full for the cover under the pointer or the focus. */
-html:root .cv4c{display:none}
-@media (min-width:701px){
-  html:root .cv4{row-gap:56px;padding-bottom:44px}
-  html:root .cv4c{position:absolute;left:0;top:calc(100% + 10px);width:100%;display:grid;gap:4px;font:400 11px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;text-align:left;white-space:nowrap;pointer-events:none;opacity:.35;transition:opacity .3s ease-out}
-  html:root .cv4c span{overflow:hidden;text-overflow:ellipsis}
-  html:root .cv4c .mute{color:var(--mute,var(--muted-foreground))}
-  html:root .cv4 .mt-sleeve:hover .cv4c,html:root .cv4 .mt-sleeve:focus-visible .cv4c{opacity:1}
-  /* Dark: the title full ink at rest, the artist dim as before (Julian 2026-12-07). */
-  html[data-theme="dark"]:root .cv4c{opacity:1}
-  html[data-theme="dark"]:root .cv4c>span:first-child{color:var(--ink)}
-  html[data-theme="dark"]:root .cv4c .mute{opacity:.35;transition:opacity .3s ease-out}
-  html[data-theme="dark"]:root .cv4 .mt-sleeve:is(:hover,:focus-visible) .cv4c .mute{opacity:1}
-}
-/* Touch never hovers, so the name sits at full there (at rest it would be 1.7 to 2.9:1). */
-@media (hover:none){html:root .cv4c{opacity:1}}
+@media (max-width:700px){html:root .cv4{--u0:calc(100vw / 640);grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+/* The bento: a few releases open as 2x2 (featured(), cover-art-gallery.tsx). The record scales with its cell (--u doubles) and the corners stay square. */
+html:root .cv4>li.big{grid-column:span 2;grid-row:span 2;--u:calc(var(--u0) * 2)}
+/* the big covers alternate: left half, then right half */
+@media (min-width:701px){html:root .cv4>li.big.l{grid-column:1/span 2}html:root .cv4>li.big.r{grid-column:3/span 2}}
+/* The name: a tag that follows the pointer over a cover (cover-art-gallery.tsx). Nothing in the grid, so every edge lines up.
+   On touch there is no hover: the viewer carries the title and artist. */
+html:root .cv4{row-gap:12px}
+html:root .cv4tag{position:fixed;left:0;top:0;z-index:30;display:none;gap:6px;padding:14px 22px;border-radius:999px;background:rgba(12,12,13,.9);color:#f2f2f3;font:400 11px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s ease-out}
+html:root .cv4tag b{font-weight:500}
+html:root .cv4tag span{opacity:.55}
+html:root .cv4tag[data-on]{opacity:1}
+@media (hover:hover) and (pointer:fine){html:root .cv4tag{display:grid}}
+@media (prefers-reduced-motion:reduce){html:root .cv4tag{transition:none}}
 /* Pinned here: mtscroll.css and rows.css both dress the face at the same weight, and they load in separate files. */
 html:root .cv4 .mt-sleeve .face{overflow:visible;background:none}
 html:root .cv4 .mt-sleeve .face img{object-fit:cover}
