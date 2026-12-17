@@ -13,7 +13,7 @@ import type { Project } from "@/lib/work/work-types";
 const AREA = { "": 1, w: 2, t: 2, b: 4 } as const;
 
 /* On a phone a 2x2 frame after the cover is the full 3-column width (still square), so no one-cell strip is left beside it. */
-export const fillTail = (frames: Still[], cols: number, phone = false): Set<number> => {
+const fillTail = (frames: Still[], cols: number, phone = false): Set<number> => {
   const cells = 4 + frames.slice(1).reduce((a, s) => a + (phone && s.size === "b" ? 9 : AREA[s.size]), 0);
   let left = Math.ceil(cells / cols) * cols - cells;
   const out = new Set<number>();
