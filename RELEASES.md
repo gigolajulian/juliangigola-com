@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.624
+
+Brand Campaigns page at /portfolio/campaigns
+
 ## v3.0.623
 
 Cover Art bento at /portfolio/coverart

@@ -71,6 +71,8 @@ const disciplineRedirects = [
     destination: categoryHref(c.slug),
     permanent: true,
   })),
+  // Brand campaigns is a page of blocks at its own address, not a filter of the index.
+  { source: "/portfolio", has: [{ type: "query" as const, key: "d", value: "campaigns" }], destination: "/brand-campaigns", permanent: true },
   { source: "/portfolio/discipline/:slug([a-z0-9-]+)", destination: "/portfolio?d=:slug", permanent: true },
   // Cover art is one page, not a filter of the index (Julian, 2026-12-06).
   {
@@ -481,8 +483,10 @@ const nextConfig: NextConfig = {
       ...workRedirects,
       ...disciplineRedirects,
     ].filter((r) => {
-      if (seen.has(r.source)) return false;
-      seen.add(r.source);
+      // A has-rule shares its source with others (`/portfolio?d=coverart`, `?d=campaigns`), so the key carries it.
+      const key = r.source + JSON.stringify((r as { has?: unknown }).has ?? "");
+      if (seen.has(r.source) || seen.has(key)) return false;
+      seen.add(key);
       return true;
     });
   },

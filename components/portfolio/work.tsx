@@ -552,9 +552,9 @@ export function WorkIndex({
           </div>
           <div className="chips lbl" ref={chips} role="group" aria-label="Filter by discipline" onScroll={syncChips}>
             {["All", ...order].map((d) =>
-              // Cover art is its own page with a viewer (next.config.ts sends the old `?d=coverart` there).
-              chip.coverart === d ? (
-                <Link key={d} href="/portfolio/coverart">
+              // Cover art and Brand campaigns are pages of their own (next.config.ts sends the old `?d=` there).
+              chip.coverart === d || chip.campaigns === d ? (
+                <Link key={d} href={chip.coverart === d ? "/portfolio/coverart" : "/brand-campaigns"}>
                   {d}
                 </Link>
               ) : (

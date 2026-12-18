@@ -615,6 +615,8 @@ export const categoryHref = (categorySlug: string): string => {
   if (categorySlug === "video") return "/portfolio/video";
   // Cover art is one page with its own viewer, not a chip on the index (next.config.ts 308s the old `?d=coverart`).
   if (categorySlug === "coverart") return "/portfolio/coverart";
+  // Brand campaigns is one page too, a block per brand (components/portfolio/brand-blocks.tsx); next.config.ts 308s `?d=campaigns`.
+  if (categorySlug === "campaigns") return "/brand-campaigns";
 
   if (!isListing(categorySlug)) return "/portfolio";
   /* The discipline pages are retired. A discipline is

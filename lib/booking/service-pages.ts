@@ -736,7 +736,7 @@ export const BOOKING_PAGES: BookingPage[] = [
       },
     ],
     tiles: coversOf("campaigns", Infinity, ["paradox", "ukiyosunknown", "sago", "goodcult", "sols", "jubo", "hua"]),
-    gallery: { href: "/portfolio?d=campaigns", label: "The campaigns" },
+    gallery: { href: "/brand-campaigns", label: "The campaigns" },
     book: { type: "campaign", title: "Brief a campaign", cal: "juliangigola/campaign" },
   },
   {
