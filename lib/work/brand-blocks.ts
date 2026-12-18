@@ -1,7 +1,7 @@
 import { getProject } from "@/lib/work/work";
 import type { Frame, Project } from "@/lib/work/work-types";
 
-/* /portfolio/campaigns (components/portfolio/brand-blocks.tsx): one block per brand, three frames each.
+/* /brand-campaigns (components/portfolio/brand-blocks.tsx): one block per brand, three frames each.
    Config only: the frames' sizes, alt and colour come from the project data, so nothing here is measured by hand. */
 
 /** The line under the title: the first sentence reads in full ink. */

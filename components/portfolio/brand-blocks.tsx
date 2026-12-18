@@ -7,7 +7,7 @@ import { BRAND_INTRO, brandBlocks, frameOrder, type MarkPart } from "@/lib/work/
 import { projectHref } from "@/lib/work/project-href";
 import { titleCase } from "@/lib/work/work";
 
-/* /portfolio/campaigns: one block per brand, its mark and name over three frames at their own proportions
+/* /brand-campaigns: one block per brand, its mark and name over three frames at their own proportions
    (mock: "Brand Campaigns", variant C). Styles: app/styles/brand-blocks.css. */
 
 const ASK = `/contact/form?${new URLSearchParams({ type: "campaign", ref: "Brand campaigns" })}`;

@@ -554,7 +554,7 @@ export function WorkIndex({
             {["All", ...order].map((d) =>
               // Cover art and Brand campaigns are pages of their own (next.config.ts sends the old `?d=` there).
               chip.coverart === d || chip.campaigns === d ? (
-                <Link key={d} href={chip.coverart === d ? "/portfolio/coverart" : "/portfolio/campaigns"}>
+                <Link key={d} href={chip.coverart === d ? "/portfolio/coverart" : "/brand-campaigns"}>
                   {d}
                 </Link>
               ) : (

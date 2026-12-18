@@ -19,8 +19,8 @@ import { DISCIPLINE_SEO, GALLERY_SEO, SESSION_SEO } from "@/lib/og/seo";
 const params = <T,>(p: T) => ({ params: Promise.resolve(p) }) as never;
 
 describe("/portfolio/[slug]", () => {
-  it("prerenders every linkable project, unlisted ones included, and the Brand Campaigns page", () => {
-    expect(project.generateStaticParams()).toEqual([...LINKABLE.map((p) => ({ slug: p.slug })), { slug: "campaigns" }]);
+  it("prerenders every linkable project, unlisted ones included", () => {
+    expect(project.generateStaticParams()).toEqual(LINKABLE.map((p) => ({ slug: p.slug })));
   });
 
   it("claims its own canonical, noindexes an unlisted one, and titles an unknown slug as the 404", async () => {

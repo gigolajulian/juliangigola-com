@@ -1,4 +1,4 @@
-/* /portfolio/campaigns (components/portfolio/brand-blocks.tsx). Everything sits under `.bb`. */
+/* /brand-campaigns (components/portfolio/brand-blocks.tsx). Everything sits under `.bb`. */
 .v3 .bb{--bh:30px;--gap:12px}
 .v3 .bb-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:24px;padding:56px var(--gr) 0 var(--g)}
 .v3 .bb-top>div{display:flex;flex-direction:column;align-items:flex-start;gap:20px}

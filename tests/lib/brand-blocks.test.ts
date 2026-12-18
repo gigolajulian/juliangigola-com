@@ -3,7 +3,7 @@ import { BRANDS, brandBlocks, frameAt, frameOrder } from "@/lib/work/brand-block
 import { projectsIn } from "@/lib/work/work";
 import ORDER from "@/lib/work/portfolio-order.json";
 
-describe("brand blocks (/portfolio/campaigns)", () => {
+describe("brand blocks (/brand-campaigns)", () => {
   it("every configured frame is a frame of its project, and no block is dropped", () => {
     for (const b of BRANDS) for (const src of b.frames) expect(frameAt(src), `${b.slug} ${src}`).toBeDefined();
     expect(brandBlocks()).toHaveLength(BRANDS.length);

@@ -66,27 +66,19 @@ const categoryRedirects = CATEGORIES.map((c) => ({
  * (Automotive, Events, Places, Cover art) the project page answers instead.
  */
 const disciplineRedirects = [
-  ...LISTINGS.filter((c) => !LINKABLE.some((p) => p.slug === c.slug))
-    .map((c) => ({
-      source: `/portfolio/${c.slug}`,
-      destination: categoryHref(c.slug),
-      permanent: true,
-    }))
-    // Brand campaigns is a page at its own address, so it must not redirect to itself.
-    .filter((r) => r.source !== r.destination),
+  ...LISTINGS.filter((c) => !LINKABLE.some((p) => p.slug === c.slug)).map((c) => ({
+    source: `/portfolio/${c.slug}`,
+    destination: categoryHref(c.slug),
+    permanent: true,
+  })),
+  // Brand campaigns is a page of blocks at its own address, not a filter of the index.
+  { source: "/portfolio", has: [{ type: "query" as const, key: "d", value: "campaigns" }], destination: "/brand-campaigns", permanent: true },
   { source: "/portfolio/discipline/:slug([a-z0-9-]+)", destination: "/portfolio?d=:slug", permanent: true },
   // Cover art is one page, not a filter of the index (Julian, 2026-12-06).
   {
     source: "/portfolio",
     has: [{ type: "query" as const, key: "d", value: "coverart" }],
     destination: "/portfolio/coverart",
-    permanent: true,
-  },
-  // Brand campaigns is a page of blocks, not a filter of the index.
-  {
-    source: "/portfolio",
-    has: [{ type: "query" as const, key: "d", value: "campaigns" }],
-    destination: "/portfolio/campaigns",
     permanent: true,
   },
 ];
