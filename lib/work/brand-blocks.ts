@@ -1,0 +1,92 @@
+import { getProject } from "@/lib/work/work";
+import type { Frame, Project } from "@/lib/work/work-types";
+
+/* /brand-campaigns (components/portfolio/brand-blocks.tsx): one block per brand, three frames each.
+   Config only: the frames' sizes, alt and colour come from the project data, so nothing here is measured by hand. */
+
+/** The line under the title: the first sentence reads in full ink. */
+export const BRAND_INTRO = ["Campaigns for brands, labels and small businesses.", "I shoot and direct them from first idea to final frame."] as const;
+
+/** One piece of a brand's mark, drawn left to right. */
+export type MarkPart =
+  /** A mark from `CLIENT_MARKS` (the home's client row), in the text colour. `cap` limits a wide one (px). */
+  | { client: string; cap?: { h: number; w: number } }
+  /** A file in `public/brands/`: the text colour through its alpha, or its own colours when `colour`. `height` in px. */
+  | { src: string; w: number; h: number; height?: number; colour?: boolean }
+  /** Typeset, until the brand's own mark arrives. */
+  | { text: string }
+  | "rule"
+  | "x";
+
+export type Brand = {
+  /** The project this block opens. */
+  slug: string;
+  /** Lead frame, then the two others, as `/work/<project>/<NN>.jpg`. A frame may come from another project. */
+  frames: [string, string, string];
+  /** Shown instead of the project's name. */
+  name?: string;
+  /** Spec work, so the block says so. */
+  spec?: boolean;
+  /** Null: no mark, the name is set as one. */
+  mark: MarkPart[] | null;
+};
+
+/* Kala's hand mark, Julian's file. */
+const KALA_MARK: MarkPart = { src: "/brands/kala.png", w: 512, h: 475, height: 32, colour: true };
+
+const f = (slug: string, ...n: string[]) => n.map((x) => `/work/${slug}/${x}.jpg`) as [string, string, string];
+
+/* The order of /portfolio?d=campaigns (lib/work/portfolio-order.json). sector-07 has no block of its own: its
+   frame is the ukiyosunknown block's third, and its project page and its place in the index stay. */
+export const BRANDS: Brand[] = [
+  { slug: "paradox", frames: f("paradox", "01", "03", "11"), mark: [{ client: "paradox" }] },
+  { slug: "wired-magazine", frames: f("wired-magazine", "05", "03", "15"), mark: [{ client: "wired-magazine" }] },
+  { slug: "sago", frames: f("sago", "01", "03", "12"), mark: [{ client: "sago" }] },
+  {
+    slug: "oakley-x-nike",
+    frames: f("oakley-x-nike", "01", "02", "06"),
+    spec: true,
+    mark: [
+      { src: "/brands/oakley.svg", w: 641, h: 240, height: 26 },
+      "rule",
+      { src: "/brands/nike.svg", w: 1000, h: 356, height: 22 },
+    ],
+  },
+  { slug: "diesel", frames: f("diesel", "03", "01", "07"), spec: true, mark: [{ src: "/brands/diesel.png", w: 600, h: 334, colour: true }] },
+  {
+    slug: "ukiyosunknown",
+    frames: ["/work/ukiyosunknown/01.jpg", "/work/ukiyosunknown/02.jpg", "/work/sector-07/02.jpg"],
+    mark: [{ client: "ukiyosunknown" }],
+  },
+  { slug: "jubo", frames: f("jubo", "03", "01", "04"), mark: [{ client: "jubo" }] },
+  {
+    slug: "kala-x-sharks",
+    frames: f("kala-x-sharks", "09", "01", "05"),
+    mark: [KALA_MARK, "x", { src: "/brands/sharks-icon.png", w: 500, h: 500, colour: true }],
+  },
+  { slug: "goodcult", frames: f("goodcult", "01", "04", "14"), mark: [{ client: "goodcult", cap: { h: 20, w: 110 } }] },
+  /* nabu's 79 is a file on disk but not a frame in the project data, so the third pick (32) stands in. */
+  { slug: "nabu", frames: f("nabu", "57", "02", "32"), mark: null },
+  { slug: "the-den-talkshow", frames: f("the-den-talkshow", "01", "02", "07"), mark: [{ src: "/brands/den.png", w: 400, h: 400 }] },
+  { slug: "glare", frames: f("glare", "01", "02", "04"), name: "ANGELIQUE BOUTIQUE", mark: null },
+  { slug: "sols", frames: f("sols", "01", "02", "07"), mark: [{ client: "sols" }] },
+  { slug: "hua", frames: f("hua", "16", "04", "15"), mark: [{ client: "hua" }] },
+  { slug: "hellamack", frames: f("hellamack", "01", "02", "05"), mark: null },
+];
+
+export type BrandBlock = Brand & { project: Project; label: string; shots: Frame[] };
+
+/** A frame by its path, from the project folder it names. */
+export const frameAt = (src: string): Frame | undefined => getProject(src.split("/")[2])?.images.find((x) => x.src === src);
+
+/** The blocks with their projects and frames resolved; one whose project or frame is gone is left out, not drawn broken. */
+export const brandBlocks = (): BrandBlock[] =>
+  BRANDS.flatMap((b) => {
+    const project = getProject(b.slug);
+    const shots = b.frames.map(frameAt);
+    if (!project || shots.some((s) => !s)) return [];
+    return [{ ...b, project, label: b.name ?? project.name, shots: shots as Frame[] }];
+  });
+
+/** Which of a block's frames (0 is the lead) come left to right: the lead at the left, right, then middle, block by block. */
+export const frameOrder = (i: number): number[] => [[0, 1, 2], [1, 2, 0], [1, 0, 2]][i % 3];
