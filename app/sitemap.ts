@@ -100,8 +100,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // ("bay area music video director" is the search it answers). The other
     // one-gallery disciplines arrive below as projects, because that is what
     // they are.
-    // The discipline pages are retired; Video is the one left.
-    (c) => c.slug === "video",
+    // The discipline pages are retired; Video and Brand campaigns (a page of blocks) are the ones left.
+    (c) => c.slug === "video" || c.slug === "campaigns",
   ).map((c) => {
     const gallery = galleryOf(c.slug);
     return {

@@ -187,7 +187,7 @@ M.RESERVED = {
   "graduation-photos", "headshots", "legal", "music-photography", "portfolio", "proof",
   "san-francisco-photographer", "san-jose-photographer", "styles", "visit",
   "model-digitals", "portraits", "weddings", "fashion-photography", "brand-photography", "event-photography",
-  "work", "video", "sessions",
+  "work", "video", "sessions", "brand-campaigns",
 }
 local reserved = {}
 for _, s in ipairs(M.RESERVED) do reserved[s] = true end
