@@ -483,8 +483,10 @@ const nextConfig: NextConfig = {
       ...workRedirects,
       ...disciplineRedirects,
     ].filter((r) => {
-      if (seen.has(r.source)) return false;
-      seen.add(r.source);
+      // A has-rule shares its source with others (`/portfolio?d=coverart`, `?d=campaigns`), so the key carries it.
+      const key = r.source + JSON.stringify((r as { has?: unknown }).has ?? "");
+      if (seen.has(r.source) || seen.has(key)) return false;
+      seen.add(key);
       return true;
     });
   },
