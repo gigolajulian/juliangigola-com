@@ -7,6 +7,8 @@ import { projectFacts, shareMeta } from "@/lib/og/share";
 import { LdJson } from "@/components/site/ld-json";
 import { ProjectView } from "@/components/portfolio/project";
 import { ProductStills } from "@/components/portfolio/product-stills";
+import { BrandBlocks } from "@/components/portfolio/brand-blocks";
+import { BRANDS } from "@/lib/work/brand-blocks";
 import { BookCta } from "@/components/portfolio/book-cta";
 import { ctaLine } from "@/lib/booking/cta-line";
 import { SPREADS } from "@/lib/work/added";
@@ -35,11 +37,18 @@ import {
 export function generateStaticParams() {
   // `LINKABLE`, not `PROJECTS`: an unlisted project is off every index and
   // still has a page, which is the whole of what unlisted means.
-  return LINKABLE.map((p) => ({ slug: p.slug }));
+  // Brand campaigns is a page, not a project (components/portfolio/brand-blocks.tsx).
+  return [...LINKABLE.map((p) => ({ slug: p.slug })), { slug: "campaigns" }];
 }
 
 export async function generateMetadata(props: PageProps<"/portfolio/[slug]">): Promise<Metadata> {
   const { slug } = await props.params;
+  if (slug === "campaigns") {
+    const seo = DISCIPLINE_SEO.campaigns;
+    const description = seo.description(BRANDS.length);
+    const card = shareMeta("Brand Campaigns", description);
+    return { title: seo.title, description, alternates: { canonical: "/portfolio/campaigns" }, openGraph: card.openGraph, twitter: card.twitter };
+  }
   const project = getProject(slug);
   if (!project) return { title: "Frame not found", robots: { index: false, follow: true } }; // see app/[service]/page.tsx
 
@@ -73,6 +82,24 @@ export async function generateMetadata(props: PageProps<"/portfolio/[slug]">): P
 
 export default async function ProjectPage(props: PageProps<"/portfolio/[slug]">) {
   const { slug } = await props.params;
+  if (slug === "campaigns") {
+    const onwards = nextDiscipline("campaigns");
+    return (
+      <>
+        <LdJson
+          data={projectGraph({
+            slug,
+            name: "Brand Campaigns",
+            kind: "Brand Campaign",
+            image: BRANDS[0].frames[0],
+            description: DISCIPLINE_SEO.campaigns.description(BRANDS.length),
+          })}
+        />
+        <BrandBlocks next={onwards} />
+        <BookCta line={ctaLine()} />
+      </>
+    );
+  }
   const project = getProject(slug);
   if (!project) notFound();
 
