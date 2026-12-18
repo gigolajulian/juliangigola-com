@@ -31,8 +31,8 @@ export type Brand = {
   mark: MarkPart[] | null;
 };
 
-/* TODO: Julian supplies the Kala mark. Put it here (a `{ src, w, h }` part in `public/brands/`) and the typeset KALA goes. */
-const KALA_MARK: MarkPart | null = null;
+/* Kala's hand mark, Julian's file. */
+const KALA_MARK: MarkPart = { src: "/brands/kala.png", w: 512, h: 475, height: 32, colour: true };
 
 const f = (slug: string, ...n: string[]) => n.map((x) => `/work/${slug}/${x}.jpg`) as [string, string, string];
 
@@ -62,7 +62,7 @@ export const BRANDS: Brand[] = [
   {
     slug: "kala-x-sharks",
     frames: f("kala-x-sharks", "09", "01", "05"),
-    mark: [KALA_MARK ?? { text: "KALA" }, "x", { src: "/brands/sharks-icon.png", w: 500, h: 500, colour: true }],
+    mark: [KALA_MARK, "x", { src: "/brands/sharks-icon.png", w: 500, h: 500, colour: true }],
   },
   { slug: "goodcult", frames: f("goodcult", "01", "04", "14"), mark: [{ client: "goodcult", cap: { h: 20, w: 110 } }] },
   /* nabu's 79 is a file on disk but not a frame in the project data, so the third pick (32) stands in. */

@@ -65,7 +65,7 @@ export function BrandBlocks({ next }: { next?: { href: string; name: string } })
                 <span className="bb-bm" aria-hidden>
                   {b.mark ? b.mark.map((p, k) => <Part key={k} p={p} name={b.label} />) : <b className="bb-wm">{b.label}</b>}
                 </span>
-                <span className="bb-bn">{b.label}</span>
+                {b.mark ? <span className="bb-bn">{b.label}</span> : null}
                 {b.spec ? <em className="bb-hs">spec</em> : null}
                 <Link className="bb-bv" href={projectHref(b.slug)} aria-label={`View project: ${b.label}`}>
                   View project <i aria-hidden>→</i>
