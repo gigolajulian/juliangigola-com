@@ -8,6 +8,7 @@ import { isTrackpad } from "@/lib/motion/wheel";
 import { projectHref } from "@/lib/work/project-href";
 import type { WorkItem } from "@/components/portfolio/work-tiles";
 import { dsOn } from "@/lib/flags/ds";
+import { qflag } from "@/lib/flags/query";
 
 /* The canvas view: every frame
    of every project as one endless field you pan by dragging, flicking or
@@ -24,7 +25,9 @@ type Frame = { p: number; src: string; r: number; alt: string; color?: string };
 type Col = { items: { i: number; y: number; h: number }[]; period: number; off: number };
 /** A pooled cell: its frame (`i`), the place it shows (`key`), and the size and place last written, so a still cell writes nothing. */
 type Cell = { f: HTMLElement; img: HTMLImageElement; cap: HTMLElement; i: number; key: string; w: number; h: number; tf: string };
-type Opened = { i: number; from: DOMRect };
+type Opened = { f: Frame; from: DOMRect };
+/** Covers mode: the project a cover opened, and the cover's place on screen, where its frames grow from and go back to. */
+type Expanded = { p: number; from: DOMRect };
 type Frames = Record<string, [string, number, string, string][]>;
 // `/canvas.json` is kept after the first open, so the next one starts on every frame.
 let kept: Frames | null = null;
@@ -118,14 +121,18 @@ export function WorkCanvas({
       live = false;
     };
   }, []);
+  /* `?cvcovers=1`, off by default: one cover per project, and a cover opens its project's frames in place
+     (Flight Deck brief, 2026-12-20). Waits for Julian's word after the recording. */
+  const [covers] = React.useState(() => qflag("cvcovers", "1"));
   const frames = React.useMemo<Frame[]>(
     () =>
+      covers ? list.map((w, p) => ({ p, src: w.cover, r: 4 / 3, alt: w.name, color: all?.[w.slug]?.[0]?.[3] })) :
       list.flatMap((w, p) =>
         all?.[w.slug]?.length
           ? all[w.slug].map(([src, r, alt, color]) => ({ p, src, r, alt, color }))
           : [{ p, src: w.cover, r: 4 / 3, alt: w.name }],
       ),
-    [list, all],
+    [list, all, covers],
   );
 
   const [opened, setOpened] = React.useState<Opened | null>(null);
@@ -133,12 +140,19 @@ export function WorkCanvas({
   const [hint, setHint] = React.useState(true);
   const [help, setHelp] = React.useState(false);
   const [scale, setScale] = React.useState(1);
+  const [expanded, setExpanded] = React.useState<Expanded | null>(null);
   const openedRef = React.useRef(opened);
+  const expandedRef = React.useRef(expanded);
   React.useEffect(() => {
     openedRef.current = opened;
-  }, [opened]);
+    expandedRef.current = expanded;
+  }, [opened, expanded]);
+  // The field stands still under an open project; a gesture there belongs to the project's own layer.
+  const busy = () => !!(openedRef.current || expandedRef.current);
   // The field's own handle on a new scale, so the camera survives a change.
   const rescale = React.useRef<(s: number) => void>(() => {});
+  // The open project's way back to its cover (its layer plays it, then lets go).
+  const collapseRef = React.useRef<() => void>(() => setExpanded(null));
   const scaleRef = React.useRef(scale);
 
   React.useEffect(() => {
@@ -325,7 +339,7 @@ export function WorkCanvas({
     let trail: [number, number, number][] = [];
     let downAt: HTMLElement | null = null;
     const onDown = (e: PointerEvent) => {
-      if (e.button !== 0 || openedRef.current) return;
+      if (e.button !== 0 || busy()) return;
       held = true;
       moved = false;
       vx = vy = 0;
@@ -366,15 +380,20 @@ export function WorkCanvas({
           vy = -(b[2] - a[2]) / dt;
         }
       } else if (downAt && e.type === "pointerup") {
-        setGrown(false);
-        setOpened({ i: Number(downAt.dataset.i), from: downAt.getBoundingClientRect() });
+        const f = frames[Number(downAt.dataset.i)],
+          from = downAt.getBoundingClientRect();
+        if (covers) setExpanded({ p: f.p, from });
+        else {
+          setGrown(false);
+          setOpened({ f, from });
+        }
       }
       kick();
     };
     // Wheel: a trackpad pans one to one, a mouse notch glides.
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      if (openedRef.current) return;
+      if (busy()) return;
       quiet();
       vx = vy = 0;
       let dx = e.deltaX,
@@ -394,13 +413,14 @@ export function WorkCanvas({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (openedRef.current) setOpened(null);
+        else if (expandedRef.current) collapseRef.current();
         else onClose();
         return;
       }
       if ((e.target as Element | null)?.closest?.("input")) return;
       const s = 240;
       const m = ({ ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] } as Record<string, number[]>)[e.key];
-      if (!m || openedRef.current) return;
+      if (!m || busy()) return;
       e.preventDefault();
       quiet();
       vx = vy = 0;
@@ -456,7 +476,7 @@ export function WorkCanvas({
       html.style.overflow = was;
       world.remove();
     };
-  }, [frames, list, onClose]);
+  }, [frames, list, onClose, covers]);
 
   // The opened frame starts on its cell, then grows to the centre on the next frame.
   React.useEffect(() => {
@@ -465,7 +485,7 @@ export function WorkCanvas({
     return () => cancelAnimationFrame(id);
   }, [opened]);
 
-  const fr = opened ? frames[opened.i] : null;
+  const fr = opened?.f ?? null;
   const p = fr ? list[fr.p] : null;
   let box: React.CSSProperties | undefined;
   if (opened && fr) {
@@ -520,10 +540,25 @@ export function WorkCanvas({
         <div className="cv-help">
           <p>Drag, flick, or scroll in any direction. Every frame of every project, and the field never ends.</p>
           <p>Scale sets the size. Double-click it for 1×.</p>
-          <p>Click a photo to open its project.</p>
+          <p>{covers ? "Click a cover to see its project." : "Click a photo to open its project."}</p>
           <p>A discipline brings its frames to the front.</p>
           <p className="mute">Arrow keys pan. Esc goes back.</p>
         </div>
+      ) : null}
+      {expanded ? (
+        <CvProject
+          key={expanded.p}
+          w={list[expanded.p]}
+          frames={all?.[list[expanded.p].slug]}
+          from={expanded.from}
+          collapseRef={collapseRef}
+          onDone={() => setExpanded(null)}
+          onFrame={(f, from) => {
+            setGrown(false);
+            setOpened({ f: { ...f, p: expanded.p }, from });
+          }}
+          onLeave={onLeave}
+        />
       ) : null}
       {p && fr ? (
         <div
@@ -551,6 +586,112 @@ export function WorkCanvas({
           </button>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Covers mode: a project's frames, grown out of its cover into a grid under the toolbar. The grid scrolls on a phone.
+    Close, Escape or the cover's own place takes them back. */
+function CvProject({
+  w,
+  frames,
+  from,
+  collapseRef,
+  onDone,
+  onFrame,
+  onLeave,
+}: {
+  w: WorkItem;
+  frames?: [string, number, string, string][];
+  from: DOMRect;
+  collapseRef: React.RefObject<() => void>;
+  onDone: () => void;
+  onFrame: (f: Frame, from: DOMRect) => void;
+  onLeave: () => void;
+}) {
+  const root = React.useRef<HTMLDivElement>(null);
+  const close = React.useRef<HTMLButtonElement>(null);
+  const [still] = React.useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [state, setState] = React.useState<"from" | "in" | "out">(still ? "in" : "from");
+  const list = React.useMemo<Frame[]>(
+    () => (frames?.length ? frames.map(([src, r, alt, color]) => ({ p: 0, src, r, alt, color })) : [{ p: 0, src: w.cover, r: 4 / 3, alt: w.name }]),
+    [frames, w],
+  );
+  /* FLIP: each frame is drawn on the cover's place first, then lets go to its own, a few at a time. Only transform
+     and opacity move, so the grid lays out once. */
+  const toCover = React.useCallback(() => {
+    for (const f of root.current?.querySelectorAll<HTMLElement>(".cv-pf") ?? []) {
+      const r = f.getBoundingClientRect();
+      if (!r.width) continue;
+      f.style.transform = `translate(${from.left - r.left}px,${from.top - r.top}px) scale(${from.width / r.width})`;
+    }
+  }, [from]);
+  React.useLayoutEffect(() => {
+    if (still) return;
+    toCover();
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => {
+        for (const f of root.current?.querySelectorAll<HTMLElement>(".cv-pf") ?? []) f.style.transform = "";
+        setState("in");
+      });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [toCover, still]);
+  /* A tap on a cover sends its click after the layer is up, to whatever is now under the finger: the layer takes no
+     click for its first moments (phone, 2026-12-20: the tap opened a frame too). */
+  const armed = React.useRef(false);
+  React.useEffect(() => {
+    const t = setTimeout(() => (armed.current = true), 350);
+    return () => clearTimeout(t);
+  }, []);
+  React.useEffect(() => {
+    close.current?.focus({ preventScroll: true });
+    collapseRef.current = () => {
+      if (still) return onDone();
+      setState("out");
+      toCover();
+      setTimeout(onDone, 380);
+    };
+  }, [collapseRef, onDone, toCover, still]);
+  return (
+    <div
+      ref={root}
+      className={`cv-proj ${state}`}
+      role="region"
+      aria-label={w.name}
+      onClick={(e) => {
+        if (armed.current && e.target === e.currentTarget) collapseRef.current();
+      }}
+    >
+      <div className="cv-proj-head">
+        <div>
+          <div className="lbl mute">{w.disciplines.join(", ")}</div>
+          <h2>{w.name}</h2>
+        </div>
+        <div className="cv-proj-acts lbl">
+          <Link href={projectHref(w.slug)} onClick={(e) => (armed.current ? onLeave() : e.preventDefault())}>
+            Open project
+          </Link>
+          <button ref={close} type="button" className="cv-q" onClick={() => armed.current && collapseRef.current()}>
+            Close
+          </button>
+        </div>
+      </div>
+      <div className="cv-proj-grid" onClick={(e) => armed.current && e.target === e.currentTarget && collapseRef.current()}>
+        {list.map((f, k) => (
+          <button
+            key={f.src}
+            type="button"
+            className="cv-pf"
+            style={{ aspectRatio: `1 / ${shape(f.r)}`, backgroundColor: f.color, "--k": Math.min(k, 14) } as React.CSSProperties}
+            aria-label={f.alt || w.name}
+            onClick={(e) => armed.current && onFrame(f, e.currentTarget.getBoundingClientRect())}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
+            <img {...getImageProps({ src: f.src, alt: "", width: 400, height: Math.round(400 * f.r), sizes: "(max-width:700px) 50vw, 260px" }).props} />
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
