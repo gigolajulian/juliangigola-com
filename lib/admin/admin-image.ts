@@ -7,7 +7,7 @@
  * crop in the cover column, and a missing mat colour means a frame that snaps
  * in against grey instead of settling in against itself.
  *
- * So the same three numbers are produced here — 2500px wide, mozjpeg-ish q82,
+ * So the same three numbers are produced here — fitted inside 2500x2000, mozjpeg-ish q82,
  * and the image's *mean* colour — using a canvas rather than sharp.
  *
  * The one honest difference is the encoder. `canvas.toBlob` is the browser's
@@ -17,8 +17,14 @@
  * times a month, and Cloudflare re-encodes everything on the way out anyway.
  */
 
-/** Format's largest render, and what the archive is stored at. */
+/**
+ * The box a frame is fitted inside, and what the archive is stored at: Format's
+ * largest render wide, and the most a portrait is ever drawn tall. Browser
+ * code cannot import `scripts/cap-public-images.mjs`, which owns these numbers
+ * (and `scripts/harvest.mjs` uses them); a test keeps the copies equal.
+ */
 export const MAX_WIDTH = 2500;
+export const MAX_HEIGHT = 2000;
 
 /** The small copy indexes and hover previews use. */
 export const COVER_WIDTH = 600;
@@ -106,7 +112,7 @@ const meanColour = (source: ImageBitmap): string => {
   return `#${hex(Math.round(r / n))}${hex(Math.round(g / n))}${hex(Math.round(b / n))}`.toUpperCase();
 };
 
-/** Resizes to at most `maxWidth`, never up: upscaling adds bytes, not detail. */
+/** Fits inside `maxWidth` x `MAX_HEIGHT`, never up: upscaling adds bytes, not detail. */
 export async function prepareImage(file: File, maxWidth: number): Promise<PreparedAsset> {
   if (!/^image\/(jpeg|png|webp|avif)$/.test(file.type)) {
     throw new Error(`${file.name} is a ${file.type || "unknown type"}, not a photograph.`);
@@ -114,7 +120,7 @@ export async function prepareImage(file: File, maxWidth: number): Promise<Prepar
 
   const source = await createImageBitmap(file);
   try {
-    const scale = Math.min(1, maxWidth / source.width);
+    const scale = Math.min(1, maxWidth / source.width, MAX_HEIGHT / source.height);
     const width = Math.round(source.width * scale);
     const height = Math.round(source.height * scale);
 
