@@ -96,7 +96,15 @@ export function WorkCanvas({
     return () => clearTimeout(t);
   }, [shown]);
   React.useEffect(() => {
-    if (kept) return;
+    /* The warm-up (work.tsx) can land between the first render and this effect: take its frames, or the canvas
+       waited for a fetch it never made and stayed hidden (QA, 2026-12-20, Strip to Canvas at about 2.5s). */
+    if (kept) {
+      /* eslint-disable react-hooks/set-state-in-effect */
+      setAll(kept);
+      setReady(true);
+      /* eslint-enable react-hooks/set-state-in-effect */
+      return;
+    }
     let live = true;
     fetch("/canvas.json")
       .then((r) => (r.ok ? r.json() : null))
