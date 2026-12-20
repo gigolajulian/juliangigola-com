@@ -14,6 +14,9 @@ import { cleanTag, isSource, type Source } from "@/lib/analytics/source";
  * · blob5 the session slug, once per page view. No name, no email, no amount.
  * With a first touch (`lib/analytics/source.ts`): blob6 its bucket · blob7 utm_medium
  * · blob8 utm_campaign, on views and events. A view that began a session has blob5 'new'.
+ * A view that began a session also carries, when known: blob9 country (two letters) · blob10 city · blob11 region,
+ * from Cloudflare's own placing of the request (`placeOf`), never the address; and blob12 'app' when it opened in
+ * Instagram's in-app browser. Real visits only: a bot's user agent writes no place.
  * ─────────────────────────────────────────────────────────────── */
 
 export const BEACON_DATASET = "jg_beacon";
@@ -41,6 +44,18 @@ export type Beacon = {
   uc?: string;
   ns?: 1;
 };
+
+/** User agents that are not a person: the Traffic tab's bot count and the places the beacon records both go by this. */
+export const BOT_UA = /bot|crawl|spider|curl|wget|python|headless|go-http|node|axios|fetch|extended|agent|preview|scan|^$/i;
+
+const word = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 40) : "");
+
+/** `[country, city, region]` from Cloudflare's geo for a real visitor, else null (no geo in local dev, an unknown or Tor country, a bot). */
+export function placeOf(cf: { country?: unknown; city?: unknown; region?: unknown } | undefined, userAgent: string | null): [string, string, string] | null {
+  const country = word(cf?.country).toUpperCase();
+  if (!/^[A-Z]{2}$/.test(country) || country === "XX" || country === "T1" || BOT_UA.test(userAgent ?? "")) return null;
+  return [country, word(cf?.city), word(cf?.region)];
+}
 
 const unit = (n: unknown, max = 1) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= max;
 
