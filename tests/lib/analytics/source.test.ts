@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bucketOf, cleanTag, foldSources } from "@/lib/analytics/source";
+import { bucketOf, cleanTag, foldSources, inInstagramApp, withApp } from "@/lib/analytics/source";
 
 /* Where a visit came from: the utm tags, the buckets, the first touch kept for the session. */
 
@@ -39,6 +39,23 @@ describe("bucketOf", () => {
     expect(bucketOf(null, "not a url", IG_UA)).toBe("ig");
     expect(bucketOf(null, "", "Mozilla/5.0 Safari")).toBe("direct");
     expect(bucketOf("", "", "")).toBe("direct");
+  });
+});
+
+describe("the Instagram app rule", () => {
+  it("only moves a direct visit, so a utm or a referrer keeps winning and nothing is counted twice", () => {
+    expect(inInstagramApp(IG_UA)).toBe(true);
+    expect(inInstagramApp("Mozilla/5.0 Safari")).toBe(false);
+    expect(withApp("direct", IG_UA)).toBe("ig");
+    expect(withApp("direct", "Mozilla/5.0 Safari")).toBe("direct");
+    for (const b of ["google", "site", "other", "ig"] as const) expect(withApp(b, IG_UA)).toBe(b);
+    // The page's answer run through the server's pass again is the same answer.
+    for (const [utm, ref] of [["ig", ""], ["newsletter", ""], [null, "https://www.google.com/"], [null, ""]] as const) {
+      const once = bucketOf(utm, ref, IG_UA);
+      expect(withApp(once, IG_UA)).toBe(once);
+    }
+    expect(bucketOf("newsletter", "https://l.instagram.com/", IG_UA)).toBe("other");
+    expect(bucketOf(null, "https://www.google.com/", IG_UA)).toBe("google");
   });
 });
 

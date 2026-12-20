@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { AdminTraffic } from "@/components/admin/admin-traffic";
 
 afterEach(() => {
@@ -101,6 +101,58 @@ describe("AdminTraffic", () => {
     expect(screen.getAllByText("Instagram")[0].closest("li")!.textContent).toBe("Instagram00000");
     first.unmount();
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ visits: 7, bySource: { error: "sql down" } }), { status: 200 })));
+    render(<AdminTraffic />);
+    expect(await screen.findByText("sql down")).toBeTruthy();
+  });
+
+  const where = (w: object | undefined) =>
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ visits: 7, where: w }), { status: 200 })));
+  // By source has an "Other" row of its own, so look inside the Where they are section only.
+  const city = (label: string) => within(screen.getByRole("heading", { name: /Where they are/ }).parentElement!).getByText(label).closest("li")!.textContent;
+
+  it("lists countries by name, each with its top cities, and what the caps left out", async () => {
+    where({
+      since: "2026-12-19 18:00:00",
+      total: 60,
+      countries: [
+        { country: "US", n: 40, cities: [{ city: "San Jose", n: 30 }, { city: "Austin", n: 6 }], rest: 4 },
+        { country: "IR", n: 14, cities: [{ city: "Tehran", n: 14 }], rest: 0 },
+      ],
+      rest: { places: 2, n: 6 },
+    });
+    render(<AdminTraffic />);
+    expect(await screen.findByRole("heading", { name: /Where they are/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /since Dec 19/ })).toBeTruthy();
+    expect(city("United States")).toBe("United States40");
+    expect(city("San Jose")).toBe("San Jose30");
+    expect(city("Other")).toBe("Other4");
+    expect(city("Iran")).toBe("Iran14");
+    expect(city("+2 more countries")).toBe("+2 more countries6");
+    // Country first, its cities after it.
+    expect(screen.getByText("United States").compareDocumentPosition(screen.getByText("San Jose")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps each row in a flex line that truncates, so a long place never spills past 320 px", async () => {
+    where({ since: null, total: 1, countries: [{ country: "US", n: 1, cities: [{ city: "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch".repeat(2), n: 1 }], rest: 0 }], rest: { places: 0, n: 0 } });
+    render(<AdminTraffic />);
+    await screen.findByRole("heading", { name: /Where they are/ });
+    const li = screen.getByText(/Llanfair/).closest("li")!;
+    expect(li.className).toContain("flex");
+    expect(screen.getByText(/Llanfair/).className).toMatch(/min-w-0.*truncate|truncate.*min-w-0/);
+    expect(li.closest("div.min-w-0")).toBeTruthy();
+  });
+
+  it("says none yet, with no date, when no place has been written, and shows the route's words on an error", async () => {
+    where({ since: null, total: 0, countries: [], rest: { places: 0, n: 0 } });
+    const first = render(<AdminTraffic />);
+    expect(await screen.findByText(/None yet\. Visits from before this was added/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /Where they are/ }).textContent).not.toMatch(/since/);
+    first.unmount();
+    where(undefined);
+    const second = render(<AdminTraffic />);
+    expect(await screen.findByText(/None yet/)).toBeTruthy();
+    second.unmount();
+    where({ error: "sql down" });
     render(<AdminTraffic />);
     expect(await screen.findByText("sql down")).toBeTruthy();
   });

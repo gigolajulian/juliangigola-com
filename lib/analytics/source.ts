@@ -18,6 +18,13 @@ export const cleanTag = (v: unknown) => (typeof v === "string" ? v.trim().toLowe
 
 const TAG: Record<string, Source> = { ig: "ig", instagram: "ig", site: "site", google: "google" };
 
+/** True for Instagram's in-app browser, which names itself in the User-Agent. */
+export const inInstagramApp = (userAgent = "") => /Instagram/i.test(userAgent);
+
+/** The server's pass over a page's bucket (`app/api/beacon`): a visit the page called direct, opened in Instagram's app, is Instagram.
+    A utm_source or a referrer already won on the page, so only "direct" moves and the rule never counts a visit twice. */
+export const withApp = (b: Source, userAgent = ""): Source => (b === "direct" && inInstagramApp(userAgent) ? "ig" : b);
+
 /** The bucket for a visit: a utm_source wins, then the referrer's host, then an in-app browser (Instagram's user agent). */
 export function bucketOf(utmSource: unknown, referrer = "", userAgent = ""): Source {
   const tag = cleanTag(utmSource);
@@ -31,7 +38,7 @@ export function bucketOf(utmSource: unknown, referrer = "", userAgent = ""): Sou
     if (/(^|\.)google\.[a-z.]+$/.test(host)) return "google";
     return /(^|\.)juliangigola\.com$/.test(host) ? "site" : "other";
   }
-  return /Instagram/i.test(userAgent) ? "ig" : "direct";
+  return withApp("direct", userAgent);
 }
 
 /** `b` the bucket; `m` and `c` the utm_medium and utm_campaign, "" when there are none. */

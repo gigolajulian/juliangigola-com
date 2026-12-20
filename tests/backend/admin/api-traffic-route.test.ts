@@ -16,22 +16,36 @@ const queries: string[] = [];
 let funnelRows: unknown[] | Error = [];
 let sourceRows: unknown[] = [];
 let sinceRows: unknown[] = [];
+let whereRows: unknown[] | Error = [];
+let whereSince: unknown[] = [];
+let appRows: unknown[] = [];
+let rumSources: { n: number; host: string }[] = [];
 
 beforeEach(() => {
   queries.length = 0;
   funnelRows = [];
   sourceRows = [];
   sinceRows = [];
+  whereRows = [];
+  whereSince = [];
+  appRows = [];
+  rumSources = [];
   ctx.env = { TEST_ACCESS: "signed-in", CF_ANALYTICS_TOKEN: "cf-analytics-secret-value" };
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (init?.body) queries.push(String(init.body));
     if (url.startsWith("https://api.github.com/")) return reply({ permissions: { push: true } }, 200, SCOPED);
     if (url.includes("/analytics_engine/sql")) {
       if (funnelRows instanceof Error) return reply({ error: funnelRows.message }, 422);
+      const sql = String(init?.body);
+      if (sql.includes("blob12")) return reply({ data: appRows });
+      if (sql.includes("blob9") && sql.includes("MIN(timestamp)")) return reply({ data: whereSince });
+      if (sql.includes("blob9")) return whereRows instanceof Error ? reply({ error: whereRows.message }, 422) : reply({ data: whereRows });
       if (String(init?.body).includes("MIN(timestamp)")) return reply({ data: sinceRows });
       if (String(init?.body).includes("blob6")) return reply({ data: sourceRows });
       return reply({ data: funnelRows });
     }
+    if (url.endsWith("/graphql") && String(init?.body).includes("refererHost"))
+      return reply({ data: { viewer: { accounts: [{ rumPageloadEventsAdaptiveGroups: rumSources.map((r) => ({ sum: { visits: r.n }, dimensions: { refererHost: r.host } })) }] } } });
     if (url.endsWith("/graphql"))
       return reply({
         data: {
@@ -142,5 +156,47 @@ describe("GET /api/traffic", () => {
     const o = await (await get("signed-in")).json();
     expect(o.bySource.since).toBeNull();
     expect(o.bySource.d28.ig.visits).toBe(0);
+  });
+
+  it("answers where visitors were: countries with their top cities for 7 days, and when the first place was written", async () => {
+    whereRows = [
+      { country: "US", city: "San Jose", region: "California", n: 30 },
+      { country: "US", city: "Austin", region: "Texas", n: "6" },
+      { country: "IR", city: "Tehran", region: "Tehran", n: 4 },
+    ];
+    whereSince = [{ since: "2026-12-19 18:00:00" }];
+    const o = await (await get("signed-in")).json();
+    expect(o.where.since).toBe("2026-12-19 18:00:00");
+    expect(o.where.total).toBe(40);
+    expect(o.where.countries[0]).toEqual({ country: "US", n: 36, cities: [{ city: "San Jose", n: 30 }, { city: "Austin", n: 6 }], rest: 0 });
+    expect(o.where.countries[1].country).toBe("IR");
+    const sql = queries.find((q) => q.includes("blob9 AS country"))!;
+    expect(sql).toContain("INTERVAL '7' DAY");
+    expect(sql).toContain("blob5 = 'new'");
+    expect(sql).not.toMatch(/ip|address/i);
+  });
+
+  it("answers an empty list and no date before any place has been written, and its own error when its query fails", async () => {
+    let o = await (await get("signed-in")).json();
+    expect(o.where).toEqual({ since: null, total: 0, countries: [], rest: { places: 0, n: 0 } });
+    whereRows = new Error("quota exceeded");
+    o = await (await get("signed-in")).json();
+    expect(o.where.error).toMatch(/quota exceeded/);
+    expect(o.visits).toBe(4);
+  });
+
+  it("splits the empty referrer into the Instagram app the beacon saw and the rest", async () => {
+    rumSources = [{ n: 2247, host: "" }, { n: 12, host: "www.google.com" }, { n: 5, host: "juliangigola.com" }];
+    appRows = [{ n: 300 }];
+    let o = await (await get("signed-in")).json();
+    expect(o.sources).toEqual([{ n: 1947, key: "direct" }, { n: 300, key: "Instagram app" }, { n: 12, key: "www.google.com" }].sort((a, b) => b.n - a.n));
+    // More Instagram sessions than empty referrers (some had one): it never takes out more than were there.
+    appRows = [{ n: 9000 }];
+    o = await (await get("signed-in")).json();
+    expect(o.sources).toEqual([{ n: 2247, key: "Instagram app" }, { n: 12, key: "www.google.com" }]);
+    // No beacon data: Cloudflare's row as it was.
+    appRows = [];
+    o = await (await get("signed-in")).json();
+    expect(o.sources[0]).toEqual({ n: 2247, key: "direct / Instagram app" });
   });
 });

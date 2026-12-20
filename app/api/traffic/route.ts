@@ -2,8 +2,9 @@ import { errorText } from "@/lib/utils";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { refuseAdmin } from "@/lib/admin/vouch";
 import { SITE_HOST, ZONE, cloudflare, engineSql, rumVisits, searchConsole as gsc, sitePath } from "@/lib/analytics";
-import { BEACON_DATASET, EVENTS } from "@/lib/analytics/beacon";
+import { BEACON_DATASET, BOT_UA, EVENTS } from "@/lib/analytics/beacon";
 import { foldSources, type SourceRow } from "@/lib/analytics/source";
+import { foldWhere, type WhereRow } from "@/lib/analytics/where";
 import { HttpError, json, upstreamError } from "@/lib/http";
 import { DAY_MS } from "@/lib/time-zone";
 import { outbound } from "@/lib/net";
@@ -49,7 +50,7 @@ export async function GET(request: Request) {
   };
 
   try {
-    const [days, sources, pages, devices, zone, google, bing, funnel, bySource] = await Promise.all([
+    const [days, sources, pages, devices, zone, google, bing, funnel, bySource, where, app] = await Promise.all([
       rum("date", 8),
       rum("refererHost"),
       rum("requestPath", 10),
@@ -61,9 +62,11 @@ export async function GET(request: Request) {
       bingWebmaster(env.BING_API_KEY),
       bookingFunnel(key),
       funnelBySource(key),
+      visitorsWhere(key),
+      instagramApp(key),
     ]);
 
-    const botLike = /bot|crawl|spider|curl|wget|python|headless|go-http|node|axios|fetch|extended|agent|preview|scan|^$/i;
+    const botLike = BOT_UA;
     let bots = 0;
     const topBots: Row[] = [];
     for (const a of zone.zones[0].httpRequestsAdaptiveGroups) {
@@ -80,7 +83,7 @@ export async function GET(request: Request) {
       at: now.toISOString(),
       visits: days.reduce((s, d) => s + d.n, 0),
       days: days.sort((a, b) => a.key.localeCompare(b.key)),
-      sources: sources.filter((s) => s.key !== SITE_HOST).map((s) => ({ ...s, key: s.key || "direct / Instagram app" })),
+      sources: splitApp(sources.filter((s) => s.key !== SITE_HOST), app),
       pages: pages.filter((p) => p.n > 0),
       devices,
       bots,
@@ -89,6 +92,7 @@ export async function GET(request: Request) {
       bing,
       funnel,
       bySource,
+      where,
     });
   } catch (e) {
     return upstreamError("traffic", e, errorText(e));
@@ -129,6 +133,52 @@ async function funnelBySource(key: string) {
     ]);
     const at = (field: "d7" | "d28") => foldSources(rows.map((r) => ({ ...r, n: r[field] })));
     return { since: first[0]?.since ? String(first[0].since) : null, d7: at("d7"), d28: at("d28") };
+  } catch (e) {
+    const message = errorText(e);
+    return /unknown|not found|does not exist/i.test(message) ? none : { error: message };
+  }
+}
+
+/* "Where from" is Cloudflare's referrer hosts, and an empty one is direct or the Instagram app, which it cannot tell
+   apart. The beacon can (`inInstagramApp`): its count of Instagram-app sessions in the same seven days is taken out of
+   the empty row and shown as its own. Only visitors who allow the beacon are counted, so it never takes out more than
+   were there, and may leave some Instagram visits in "direct". */
+function splitApp(sources: Row[], app: number): Row[] {
+  const out = sources.flatMap((s) => {
+    if (s.key) return [s];
+    const ig = Math.min(app, s.n);
+    return [...(ig ? [{ n: ig, key: "Instagram app" }] : []), { n: s.n - ig, key: ig ? "direct" : "direct / Instagram app" }];
+  });
+  return out.filter((s) => s.n > 0).sort((a, b) => b.n - a.n);
+}
+
+/* Sessions that began in Instagram's in-app browser, last 7 days. A failed query leaves "Where from" as Cloudflare gave it. */
+async function instagramApp(key: string) {
+  try {
+    const rows = await engineSql<{ n: number | string }>(
+      key,
+      `SELECT SUM(_sample_interval) AS n FROM ${BEACON_DATASET} WHERE blob2 = 'view' AND blob5 = 'new' AND blob12 = 'app' AND timestamp > NOW() - INTERVAL '7' DAY`,
+    );
+    return Math.round(Number(rows[0]?.n)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/* Where the last 7 days' visits were, by country and city (`lib/analytics/where.ts`), one row per session start from the
+   beacon (blob9 to 11, Cloudflare's placing of the request, never the address). Rows from before it shipped carry no
+   place, so `since` says when the first one was written. */
+async function visitorsWhere(key: string) {
+  const none = { since: null, ...foldWhere([]) };
+  try {
+    const [rows, first] = await Promise.all([
+      engineSql<WhereRow>(
+        key,
+        `SELECT blob9 AS country, blob10 AS city, blob11 AS region, SUM(_sample_interval) AS n FROM ${BEACON_DATASET} WHERE blob2 = 'view' AND blob5 = 'new' AND blob9 != '' AND timestamp > NOW() - INTERVAL '7' DAY GROUP BY country, city, region ORDER BY n DESC LIMIT 500`,
+      ),
+      engineSql<{ since: string | null }>(key, `SELECT MIN(timestamp) AS since FROM ${BEACON_DATASET} WHERE blob9 != ''`),
+    ]);
+    return { since: first[0]?.since ? String(first[0].since) : null, ...foldWhere(rows) };
   } catch (e) {
     const message = errorText(e);
     return /unknown|not found|does not exist/i.test(message) ? none : { error: message };
