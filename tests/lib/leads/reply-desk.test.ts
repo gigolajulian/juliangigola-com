@@ -28,6 +28,13 @@ describe("the reply desk's sorter", () => {
       expect(from(f), f).toBe(false);
   });
 
+  it("skips known service domains and their subdomains, not lookalikes", () => {
+    const from = (f: string, Subject = "your free trial period will expire soon") => skipMail(h({ From: f, Subject }));
+    for (const f of ["picdrop <hello@picdrop.com>", "Hello@PICDROP.COM", "Team <team@mail.PicDrop.com>"]) expect(from(f), f).toBe(true);
+    expect(from("picdrop <hello@picdrop.com>", "Re: gallery")).toBe(true);
+    for (const f of ["Mia <mia@notpicdrop.com>", "x@picdrop.com.evil.com", "Pic <picdrop.com@gmail.com>"]) expect(from(f, "Hi"), f).toBe(false);
+  });
+
   it("maps the contact form's type without a model", () => {
     expect(formCategory("Wedding")).toBe("wedding");
     expect(formCategory("headshots")).toBe("portrait");
