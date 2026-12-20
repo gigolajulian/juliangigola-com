@@ -778,23 +778,34 @@ function CvProject({
       phase.current = "open";
       fly(true);
     };
-    /* Unseen until the first screen's photos are decoded (250ms at most; the press already warmed them), so none
-       appears mid-flight. The cover stays put meanwhile. Held by opacity, not visibility. */
-    wr.style.willChange = "opacity";
-    wr.style.opacity = "0";
+    /* The flight is set up paused on its first frame while the first screen's photos decode (250ms at most; the press
+       already warmed them): every frame lies under the cover, the cover's own photo on top, so nothing shows a change.
+       Drawn there, the photos reach the GPU before take-off, not on its first frame (60-80ms at 1440). A frame still
+       loading is clear, not its colour. It flies two frames after the decode. */
     wr.style.pointerEvents = "none";
+    const tones = pfs.map((f) => f.style.backgroundColor);
+    for (const f of pfs) f.style.backgroundColor = "transparent";
+    fly(true, true);
+    for (const a of anims) a.pause();
     const first = pfs.filter((_, k) => boxes[k].y < r0.clientHeight).map((f) => f.querySelector("img")!);
+    let raf = 0;
     Promise.race([Promise.all(first.map((im) => im.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 250))]).then(() => {
-      if (!live || phase.current !== "wait") return;
-      phase.current = "open";
-      fly(true, true);
-      wr.style.opacity = wr.style.pointerEvents = "";
-      focus();
+      raf = requestAnimationFrame(() =>
+        (raf = requestAnimationFrame(() => {
+          if (!live || phase.current !== "wait") return;
+          phase.current = "open";
+          pfs.forEach((f, k) => (f.style.backgroundColor = tones[k]));
+          for (const a of anims) a.play();
+          wr.style.pointerEvents = "";
+          focus();
+        })),
+      );
     });
     return () => {
       live = false;
+      cancelAnimationFrame(raf);
       for (const a of anims) a.cancel();
-      wr.style.opacity = wr.style.pointerEvents = "";
+      wr.style.pointerEvents = "";
     };
   }, [from, collapseRef, still]);
   /* A tap on a cover sends its click after the layer is up, to whatever is now under the finger: a click within 120ms
