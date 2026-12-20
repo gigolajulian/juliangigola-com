@@ -166,7 +166,9 @@ export function WorkIndex({
        `display:contents` elsewhere, where the chips are the last row. Read through any lift already on, so a resize
        mid-slide measures the same. */
     const edge = () => {
-      const bar = sec.querySelector<HTMLElement>(".whead"),
+      // the Wall's lens row (`.wlens`, after `.whead`) is the last row when it is there
+      const lens = sec.querySelector<HTMLElement>(".wlens"),
+        bar = lens?.getBoundingClientRect().height ? lens : sec.querySelector<HTMLElement>(".whead"),
         row = sec.querySelector<HTMLElement>(".chips");
       const el = bar?.getBoundingClientRect().height ? bar : row;
       if (!el) return 0;
