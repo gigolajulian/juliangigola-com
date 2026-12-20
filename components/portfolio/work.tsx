@@ -210,9 +210,23 @@ export function WorkIndex({
     setCvTop(Math.round(edge()));
     const id = requestAnimationFrame(set);
     addEventListener("resize", set);
+    /* The Wall: opening from down the page scrolls to the top, and the lens bar settles after that first measure, by a
+       transition or, under reduced motion, a frame after the header drops back in. Measure again then. */
+    const lens = sec.querySelector<HTMLElement>(".wlens");
+    let re = 0;
+    const settled = (e: TransitionEvent) => e.target === lens && set();
+    const scrolled = () => {
+      cancelAnimationFrame(re);
+      re = requestAnimationFrame(() => (re = requestAnimationFrame(set)));
+    };
+    lens?.addEventListener("transitionend", settled);
+    if (lens) addEventListener("scroll", scrolled, { passive: true });
     return () => {
       cancelAnimationFrame(id);
+      cancelAnimationFrame(re);
       removeEventListener("resize", set);
+      removeEventListener("scroll", scrolled);
+      lens?.removeEventListener("transitionend", settled);
     };
   }, [canvas, filter, view]);
   // Open project: the canvas comes down, the address keeps `?view=canvas` for Back.

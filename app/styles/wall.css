@@ -26,10 +26,21 @@
   top: 0;
   transition: top var(--ds-small) var(--ds-out) var(--ds-hover);
 }
-/* The canvas lies under the toolbar, and the lens bar is the toolbar's last row: it stays. */
+/* The canvas lies under the toolbar, and the lens bar is the toolbar's last row: it stays, and rises with the toolbar
+   by the same --cv-b (v3.css), so the canvas's top edge (work.tsx edge()) meets its lower edge. */
 .v3 #p-work.wall-on.cv-on > .wlens {
   visibility: visible;
-  transition: none;
+  translate: 0 var(--cv-b, 0px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .v3 #p-work.wall-on > .wlens {
+    transition: translate 0.45s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  :root[data-pft][data-tuck] .v3 #p-work.wall-on > .wlens {
+    transition:
+      top var(--ds-small) var(--ds-out) var(--ds-hover),
+      translate 0.45s cubic-bezier(0.23, 1, 0.32, 1);
+  }
 }
 
 /* Row 1: the lenses as tabs, the lens's ask, then the search and the view buttons once their row has scrolled away. */
