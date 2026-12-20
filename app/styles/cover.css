@@ -9,9 +9,11 @@
   --radius-photo: 8px;
 }
 /* Julian: cover art always square, wherever it is shown: a sleeve is a
-   square. Known by its folder, `/covers/`, which the image loader keeps
-   in every URL it writes. */
-.drift-wall__inner:has(img[src*="/covers/"]) {
+   square. Known by its folder, `/covers/`: drift-wall.tsx marks the tile.
+   Not `:has(img[src*="/covers/"])`: with that rule every new `src` on any
+   photo of any page restyled the whole document (the portfolio canvas,
+   35,000 restyles in a 1s pan, perf survey 2026-12-20). */
+.drift-wall__inner[data-cover] {
   border-radius: 0;
 }
 .cover-cta {
