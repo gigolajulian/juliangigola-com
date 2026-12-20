@@ -23,6 +23,7 @@ import { createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import path from "node:path";
 import sharp from "sharp";
+import { MAX_HEIGHT, MAX_WIDTH, fits, shown } from "./cap-public-images.mjs";
 
 const SITE = "https://www.juliangigola.com";
 const CACHE = ".harvest-cache";
@@ -31,7 +32,10 @@ const OUT_MANIFEST = "lib/work/work-data.ts";
 const REFRESH = process.argv.includes("--refresh");
 
 /**
- * Format's largest render, and now what we keep.
+ * Format's largest render, and now what we keep, as a box: 2500 wide and
+ * 2000 tall (`MAX_WIDTH` and `MAX_HEIGHT`, shared with
+ * `scripts/cap-public-images.mjs`, which explains the box). Width alone left
+ * portraits at 3000+ tall.
  *
  * This was 1600px, on the reasoning that it is the widest a frame gets on a
  * 2x laptop. That was wrong in one place and it is the place that matters
@@ -49,7 +53,6 @@ const REFRESH = process.argv.includes("--refresh");
  *
  * 2500 is Format's own maximum. Asking for more upscales.
  */
-const MAX_WIDTH = 2500;
 const JPEG_QUALITY = 82;
 
 /**
@@ -166,7 +169,7 @@ function bestImage(asset) {
 }
 
 /**
- * Brings a downloaded frame down to `MAX_WIDTH` and reports its real
+ * Fits a downloaded frame inside the `MAX_WIDTH` x `MAX_HEIGHT` box and reports its real
  * dimensions. Idempotent: a frame already at or under the cap is only measured,
  * so re-running the harvester is cheap and never re-compresses (which would
  * cost a generation of quality each time).
@@ -177,12 +180,14 @@ function bestImage(asset) {
  */
 async function ensureOptimized(file) {
   const meta = await sharp(file).metadata();
-  if (meta.width <= MAX_WIDTH) return { width: meta.width, height: meta.height };
+  const seen = shown(meta);
+  if (fits(seen.width, seen.height)) return seen;
 
   // sharp cannot write to the file it is reading, so bounce through a sibling.
   const tmp = file + ".tmp";
   const { width, height } = await sharp(file)
-    .resize({ width: MAX_WIDTH, withoutEnlargement: true })
+    .rotate()
+    .resize({ width: MAX_WIDTH, height: MAX_HEIGHT, fit: "inside", withoutEnlargement: true })
     .jpeg({ quality: JPEG_QUALITY, mozjpeg: true })
     .toFile(tmp);
   await rename(tmp, file);

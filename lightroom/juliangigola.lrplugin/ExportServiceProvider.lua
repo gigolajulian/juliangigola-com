@@ -47,9 +47,9 @@ provider.exportPresetFields = {
   { key = "atStart", default = false },
 }
 
---- The archive's format, forced on every export: 2500px wide, never
---  enlarged, never cropped (each photo keeps its own proportions), sRGB,
---  quality 82, location and faces stripped.
+--- The archive's format, forced on every export: each photo fits
+--  inside 2500 wide by 2000 tall, keeping its own proportions, never
+--  enlarged, never cropped, sRGB, quality 82, location and faces stripped.
 function provider.updateExportSettings(s)
   s.LR_format = "JPEG"
   s.LR_jpeg_quality = 0.82
@@ -59,7 +59,7 @@ function provider.updateExportSettings(s)
   s.LR_size_doNotEnlarge = true
   s.LR_size_resizeType = "wh"
   s.LR_size_maxWidth = 2500
-  s.LR_size_maxHeight = 65000
+  s.LR_size_maxHeight = 2000
   s.LR_size_units = "pixels"
   s.LR_embeddedMetadataOption = "copyrightOnly"
   s.LR_removeLocationMetadata = true
@@ -188,7 +188,7 @@ function provider.sectionsForTopOfDialog(f, props)
       f:row {
         label "",
         f:static_text {
-          title = "Exported 2500px wide in sRGB, each photo in its own proportions.\nOne commit to the site; live in about three minutes.",
+          title = "Fitted inside 2500 by 2000px in sRGB, each photo in its own proportions.\nOne commit to the site; live in about three minutes.",
         },
       },
     },
