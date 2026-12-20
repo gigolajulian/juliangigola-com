@@ -57,7 +57,6 @@ function useFade(dep: unknown) {
     const el = ref.current;
     if (!el) return;
     const ro = new ResizeObserver(sync);
-    ro.observe(el);
     return () => ro.disconnect();
   }, [sync, dep]);
   return [ref, sync] as const;
@@ -98,16 +97,22 @@ export function LensBar({
   const bar = React.useRef<HTMLDivElement>(null);
   const [tabs, syncTabs] = useFade(pressed);
   const [chips, syncChips] = useFade(shown);
-  // The bar sticks right under the header, whatever height it has at this width.
+  /* The bar sticks right under the header, whatever height it has at this width. */
   React.useEffect(() => {
     const el = bar.current,
+      host = el?.parentElement,
       hdr = document.querySelector<HTMLElement>(".site-hdr");
-    if (!el || !hdr) return;
-    const set = () => el.style.setProperty("--wh", `${hdr.offsetHeight}px`);
+    if (!el || !host || !hdr) return;
+    const set = () => {
+      host.style.setProperty("--wh", `${hdr.offsetHeight}px`);
+    };
     set();
     const ro = new ResizeObserver(set);
     ro.observe(hdr);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      host.style.removeProperty("--wh");
+    };
   }, []);
   const ctaLink = (cls: string) =>
     cta ? (
@@ -174,9 +179,9 @@ export function RoomBand({ lens, room, n, frames }: { lens: LensKey; room: Room;
 
 /* The columns of the wall (wall.css has the same lines): the preview of a gallery fills a row, or two on a phone. */
 const COLS: [string, number][] = [
-  ["(min-width:1760px)", 5],
+  ["(min-width:1700px)", 5],
   ["(max-width:700px)", 2],
-  ["(max-width:1100px)", 3],
+  ["(max-width:1024px)", 3],
 ];
 const colsNow = () => COLS.find(([q]) => matchMedia(q).matches)?.[1] ?? 4;
 const colsWatch = (cb: () => void) => {

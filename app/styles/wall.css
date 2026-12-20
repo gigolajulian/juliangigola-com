@@ -11,22 +11,25 @@
 }
 
 /* The bar sticks right under the site header (wall.tsx measures its height into --wh). On a touch screen the header
-   tucks away on the way down, and the bar rises to the top with it. */
+   tucks away on the way down, and the bar rises to the top after it. The bar is only stuck once the search row is
+   under the header (data-pft), and then the header's words fade out in place over 200ms before they hide
+   (v3.css, `:root[data-pft][data-tuck] .site-hdr>:not(.hslot)`): the bar waits those 200ms, so it never runs under the
+   name. Coming back, the words return at once, and so does the bar. */
 .v3 #p-work.wall-on .wlens {
   position: sticky;
   top: var(--wh, 60px);
   z-index: 25;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
-  transition: top 0.25s var(--oc-ease, ease);
 }
-:root[data-tuck] .v3 #p-work.wall-on .wlens {
+:root[data-pft][data-tuck] .v3 #p-work.wall-on .wlens {
   top: 0;
+  transition: top var(--ds-small) var(--ds-out) var(--ds-hover);
 }
 /* The canvas lies under the toolbar, and the lens bar is the toolbar's last row: it stays. */
 .v3 #p-work.wall-on.cv-on > .wlens {
   visibility: visible;
-  transition: top 0.25s var(--oc-ease, ease);
+  transition: none;
 }
 
 /* Row 1: the lenses as tabs, the lens's ask, then the search and the view buttons once their row has scrolled away. */
@@ -70,7 +73,7 @@
   text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.2s;
+  transition: color var(--ds-hover) var(--ds-out);
 }
 .v3 #p-work.wall-on .wtabs button span {
   margin-left: 7px;
@@ -85,7 +88,7 @@
   background: var(--ink);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 0.35s var(--ease-spring);
+  transition: transform var(--ds-small) var(--ease-spring);
 }
 .v3 #p-work.wall-on .wtabs button[aria-pressed="true"] {
   color: var(--ink);
@@ -138,7 +141,7 @@
 .v3 #p-work.wall-on .wr2 {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 0.38s var(--ease-spring);
+  transition: grid-template-rows var(--ds-small) var(--ease-spring);
 }
 .v3 #p-work.wall-on .wr2.on {
   grid-template-rows: 1fr;
@@ -173,8 +176,8 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    color 0.2s,
-    border-color 0.2s;
+    color var(--ds-hover) var(--ds-out),
+    border-color var(--ds-hover) var(--ds-out);
 }
 .v3 #p-work.wall-on .wchips button span {
   margin-left: 6px;
@@ -239,7 +242,7 @@
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--ink);
-  transition: border-color 0.2s;
+  transition: border-color var(--ds-hover) var(--ds-out);
 }
 @media (hover: hover) {
   .v3 #p-work.wall-on .rgo:hover {
@@ -276,7 +279,7 @@
   cursor: pointer;
   font: 900 clamp(1.75rem, calc(3.4 * var(--v3u)), 3.25rem) / 0.9 var(--display);
   letter-spacing: -0.05em;
-  transition: color 0.2s;
+  transition: color var(--ds-hover) var(--ds-out);
 }
 @media (hover: hover) {
   .v3 #p-work.wall-on .rsh .wnm:hover {
@@ -290,17 +293,17 @@
   padding: 0;
 }
 
-/* Columns: 5 from 1760, 4 to 1100, 3 to 700, 2 on a phone (wall.tsx's COLS has the same lines). */
+/* Columns: 5 from 1700, 4 above 1024, 3 to 1024, 2 on a phone (wall.tsx's COLS has the same lines). */
 .v3 #p-work.wall-on {
   --wc: 4;
   --wgap: 12px;
 }
-@media (min-width: 1760px) {
+@media (min-width: 1700px) {
   .v3 #p-work.wall-on {
     --wc: 5;
   }
 }
-@media (max-width: 1100px) {
+@media (max-width: 1024px) {
   .v3 #p-work.wall-on {
     --wc: 3;
   }
@@ -339,7 +342,7 @@
   border-radius: 4px;
   color: var(--ink);
   cursor: pointer;
-  transition: border-color 0.2s;
+  transition: border-color var(--ds-hover) var(--ds-out);
 }
 .v3 #p-work.wall-on .wframes.square .wmore {
   height: var(--cw);
@@ -356,11 +359,6 @@
     border-color: var(--ink);
   }
 }
-/* The color view's panel stays under the bar. */
-.v3 #p-work.wall-on .sc-panel {
-  top: 168px;
-}
-
 @media (max-width: 700px) {
   .v3 #p-work.wall-on .wr1 {
     margin: 0;
@@ -421,18 +419,29 @@
     gap: 20px 10px;
   }
 }
-@media (pointer: coarse) {
+/* 44px targets on touch and on any narrow window. */
+@media (pointer: coarse), (max-width: 700px) {
   .v3 #p-work.wall-on .wtabs button,
   .v3 #p-work.wall-on .wchips button {
     height: 44px;
   }
+}
+@media (pointer: coarse) {
   .v3 #p-work.wall-on .rgo {
     width: 44px;
     height: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .v3 #p-work.wall-on :is(.wlens, .wr2, .wtabs button::after, .wchips button, .rsh .wnm) {
+  .v3 #p-work.wall-on :is(.wr2, .wtabs button, .wchips button, .rsh .wnm, .wmore, .rgo) {
     transition: none;
+  }
+  /* Its own selector: ::after inside :is() is dropped. */
+  .v3 #p-work.wall-on .wtabs button::after {
+    transition: none;
+  }
+  /* The bar still waits for the header's words, then jumps: no travel. */
+  :root[data-pft][data-tuck] .v3 #p-work.wall-on .wlens {
+    transition: top 0s linear var(--ds-hover);
   }
 }
