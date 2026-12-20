@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.628
+
+New uploads fit the 2500x2000 box
+
 ## v3.0.627
 
 Keep picdrop notices out of leads
