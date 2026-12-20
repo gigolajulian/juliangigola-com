@@ -105,6 +105,65 @@ describe("AdminTraffic", () => {
     expect(await screen.findByText("sql down")).toBeTruthy();
   });
 
+  const taps = (igTaps: object | undefined, bySource?: object) =>
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ visits: 7, igTaps, bySource }), { status: 200 })));
+  const mkDays = (n: (i: number) => number | null) => Array.from({ length: 28 }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, "0")}`, taps: n(i) }));
+  const zero = { visits: 0, book: 0, time: 0, pay: 0, paid: 0 };
+  const bySource = (visits: number) => ({ since: null, d7: { ig: { ...zero, visits }, site: zero, google: zero, direct: zero, other: zero }, d28: { ig: zero, site: zero, google: zero, direct: zero, other: zero } });
+
+  it("shows the Instagram link taps for 7 and 28 days, a bar a day, and the Instagram visits beside them", async () => {
+    taps({ status: "ok", days: mkDays((i) => (i < 20 ? null : i)), total7: 150, total28: 310, updatedAt: "x" }, bySource(30));
+    render(<AdminTraffic />);
+    const head = await screen.findByRole("heading", { name: /Instagram link taps/ });
+    const card = within(head.parentElement!);
+    expect(card.getByText("Last 7 days").nextSibling?.textContent).toBe("150");
+    expect(card.getByText("Last 28 days").nextSibling?.textContent).toBe("310");
+    expect(card.getByText("Same 7 days: 150 taps on the link, 30 visits from Instagram.")).toBeTruthy();
+    const chart = card.getByRole("img");
+    expect(chart.getAttribute("aria-label")).toMatch(/^Link taps per day, last 28 days: .*12-01 none yet.*12-28 27$/);
+    expect(chart.children).toHaveLength(28);
+    // A day not asked yet is an empty bar of its own colour, a zero is a real one.
+    expect(chart.children[0].className).toContain("bg-border");
+    expect(chart.children[27].className).toContain("bg-foreground");
+  });
+
+  it("drops the comparison when the by-source numbers failed, and shows a zero as zero", async () => {
+    taps({ status: "ok", days: mkDays(() => 0), total7: 0, total28: 0, updatedAt: "x" }, { error: "sql down" });
+    render(<AdminTraffic />);
+    const head = await screen.findByRole("heading", { name: /Instagram link taps/ });
+    expect(within(head.parentElement!).getByText("Last 7 days").nextSibling?.textContent).toBe("0");
+    expect(screen.queryByText(/Same 7 days/)).toBeNull();
+  });
+
+  it("says not connected for a missing or refused token, unavailable on an error, and nothing else breaks", async () => {
+    for (const [status, words] of [
+      ["missing", "Instagram not connected, reconnect"],
+      ["invalid", "Instagram not connected, reconnect"],
+      ["error", "Instagram taps unavailable"],
+    ] as const) {
+      taps({ status, days: mkDays(() => null), total7: 0, total28: 0, updatedAt: null });
+      const view = render(<AdminTraffic />);
+      expect(await screen.findByText(words)).toBeTruthy();
+      expect(screen.queryByRole("img")).toBeNull();
+      expect(screen.getByRole("heading", { name: /Booking funnel/ })).toBeTruthy();
+      view.unmount();
+    }
+  });
+
+  it("shows no taps block when the route sent none, and keeps the card from spilling at 320 px", async () => {
+    taps(undefined);
+    const first = render(<AdminTraffic />);
+    await screen.findByRole("heading", { name: /Booking funnel/ });
+    expect(screen.queryByRole("heading", { name: /Instagram link taps/ })).toBeNull();
+    first.unmount();
+    taps({ status: "ok", days: mkDays(() => 1), total7: 7, total28: 28, updatedAt: "x" });
+    render(<AdminTraffic />);
+    const card = (await screen.findByRole("img")).closest("div.min-w-0")!;
+    expect(card.className).toContain("min-w-0");
+    expect(screen.getByRole("img").className).toContain("flex");
+    expect(screen.getByRole("img").children[0].className).toContain("min-w-0");
+  });
+
   const where = (w: object | undefined) =>
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ visits: 7, where: w }), { status: 200 })));
   // By source has an "Other" row of its own, so look inside the Where they are section only.

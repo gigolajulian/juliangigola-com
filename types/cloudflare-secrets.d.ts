@@ -48,6 +48,14 @@ interface CloudflareEnv {
    */
   GSC_OAUTH?: string;
 
+  /**
+   * The Instagram User token (Instagram API with Instagram Login, 60 days) for the profile link's tap counts on the same tab.
+   * Only the booking Worker reads it (`igTaps` in `worker/index.ts`). Set with:
+   *
+   *   npx wrangler secret put IG_ACCESS_TOKEN -c worker/wrangler.jsonc
+   */
+  IG_ACCESS_TOKEN?: string;
+
   /** Bing Webmaster Tools API key (Settings > API access), for the same tab. */
   BING_API_KEY?: string;
 

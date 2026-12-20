@@ -29,7 +29,9 @@ type Data = {
   funnel?: Funnel;
   bySource?: BySource;
   where?: WhereData;
+  igTaps?: TapsData;
 };
+type TapsData = { status: "ok" | "missing" | "invalid" | "error"; days: { date: string; taps: number | null }[]; total7: number; total28: number };
 type Steps = { book: number; time: number; pay: number; paid: number; contact: number; sent: number };
 type Funnel = Steps | { error: string };
 type BySource = { error: string } | { since: string | null; d7: Record<Source, SourceCounts>; d28: Record<Source, SourceCounts> };
@@ -156,6 +158,7 @@ export function AdminTraffic() {
 
           <FunnelBlock data={data.funnel} />
           <SourceBlock data={data.bySource} />
+          <TapsBlock data={data.igTaps} visits={data.bySource && !("error" in data.bySource) ? data.bySource.d7.ig.visits : null} />
           <WhereBlock data={data.where} />
           <SearchBlock name="Google" source="Search Console" data={data.google} />
           <SearchBlock name="Bing" source="Bing Webmaster Tools" data={data.bing} />
@@ -348,6 +351,66 @@ function WhereBlock({ data }: { data?: WhereData }) {
               <p className="text-sm text-muted-foreground">None yet. Visits from before this was added carry no place.</p>
             )}
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* Taps on the website link of the Instagram profile, from Instagram itself (`lib/analytics/ig-taps.ts`, kept daily by the
+   booking Worker), beside the visits that came from Instagram in the same 7 days, to compare the two. A day not asked yet
+   is an empty bar, not a zero. */
+function TapsBlock({ data, visits }: { data?: TapsData; visits: number | null }) {
+  if (!data) return null;
+  const peak = Math.max(1, ...data.days.map((d) => d.taps ?? 0));
+  return (
+    <div className="flex flex-col gap-3">
+      <h2 className="font-display text-xl uppercase tracking-[0]">
+        Instagram link taps
+        <span className="label ml-3 text-muted-foreground">profile link · last 28 days</span>
+      </h2>
+      {data.status !== "ok" ? (
+        <p className="label border border-border bg-card px-4 py-3 text-foreground">
+          {data.status === "error" ? "Instagram taps unavailable" : "Instagram not connected, reconnect"}
+        </p>
+      ) : (
+        <div className="min-w-0 border border-border p-4">
+          <dl className="grid grid-cols-2 gap-3">
+            {(
+              [
+                ["Last 7 days", data.total7],
+                ["Last 28 days", data.total28],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <dt className="label text-muted-foreground">{label}</dt>
+                <dd className="mt-2 font-display text-3xl tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div
+            role="img"
+            aria-label={`Link taps per day, last 28 days: ${data.days.map((d) => `${d.date.slice(5)} ${d.taps ?? "none yet"}`).join(", ")}`}
+            className="mt-4 flex h-16 items-end gap-0.5"
+          >
+            {data.days.map((d) => (
+              <i
+                key={d.date}
+                title={`${d.date}: ${d.taps ?? "not asked yet"}`}
+                className={`min-h-0.5 min-w-0 flex-1 ${d.taps === null ? "bg-border" : "bg-foreground"}`}
+                style={{ height: `${((d.taps ?? 0) / peak) * 100}%` }}
+              />
+            ))}
+          </div>
+          <p className="label mt-2 flex justify-between text-muted-foreground" aria-hidden>
+            <span>{data.days[0]?.date.slice(5)}</span>
+            <span>{data.days.at(-1)?.date.slice(5)}</span>
+          </p>
+          {visits === null ? null : (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Same 7 days: {data.total7} taps on the link, {visits} visits from Instagram.
+            </p>
+          )}
         </div>
       )}
     </div>
