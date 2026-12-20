@@ -3,6 +3,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { refuseAdmin } from "@/lib/admin/vouch";
 import { SITE_HOST, ZONE, cloudflare, engineSql, rumVisits, searchConsole as gsc, sitePath } from "@/lib/analytics";
 import { BEACON_DATASET, BOT_UA, EVENTS } from "@/lib/analytics/beacon";
+import { readTaps } from "@/lib/analytics/ig-taps";
 import { foldSources, type SourceRow } from "@/lib/analytics/source";
 import { foldWhere, type WhereRow } from "@/lib/analytics/where";
 import { HttpError, json, upstreamError } from "@/lib/http";
@@ -93,6 +94,8 @@ export async function GET(request: Request) {
       funnel,
       bySource,
       where,
+      // From KV only: the booking Worker's daily run asks Instagram (`lib/analytics/ig-taps.ts`).
+      igTaps: await readTaps(env.INBOX, now),
     });
   } catch (e) {
     return upstreamError("traffic", e, errorText(e));

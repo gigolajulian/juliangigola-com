@@ -185,6 +185,43 @@ describe("GET /api/traffic", () => {
     expect(o.visits).toBe(4);
   });
 
+  it("answers the Instagram link taps from KV only: 28 days, null for days not asked, 7 and 28 day totals, never calling Meta", async () => {
+    const urls: string[] = [];
+    const fetched = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (urls.push(String(url)), fetched(url, init)));
+    const day = new Date().toISOString().slice(0, 10);
+    const rows = [
+      { name: `ig:taps:${day}`, metadata: { n: 5 } },
+      { name: `ig:taps:${new Date(Date.now() - 864e5).toISOString().slice(0, 10)}`, metadata: { n: 0 } },
+    ];
+    ctx.env.INBOX = {
+      list: async () => ({ keys: rows }),
+      get: async () => ({ ok: true, at: "2026-12-20T11:00:00.000Z" }),
+    };
+    const o = await (await get("signed-in")).json();
+    expect(o.igTaps).toMatchObject({ status: "ok", total7: 5, total28: 5, updatedAt: "2026-12-20T11:00:00.000Z" });
+    expect(o.igTaps.days).toHaveLength(28);
+    expect(o.igTaps.days.at(-1)).toEqual({ date: day, taps: 5 });
+    expect(o.igTaps.days.at(-2).taps).toBe(0);
+    expect(o.igTaps.days[0].taps).toBeNull();
+    expect(urls.some((u) => u.includes("instagram.com"))).toBe(false);
+  });
+
+  it("says error for the taps when KV is absent or fails, and still answers the rest", async () => {
+    let o = await (await get("signed-in")).json();
+    expect(o.igTaps.status).toBe("error");
+    expect(o.visits).toBe(4);
+    ctx.env.INBOX = {
+      list: async () => {
+        throw new Error("kv down");
+      },
+      get: async () => null,
+    };
+    o = await (await get("signed-in")).json();
+    expect(o.igTaps).toMatchObject({ status: "error", total7: 0 });
+    expect(o.visits).toBe(4);
+  });
+
   it("splits the empty referrer into the Instagram app the beacon saw and the rest", async () => {
     rumSources = [{ n: 2247, host: "" }, { n: 12, host: "www.google.com" }, { n: 5, host: "juliangigola.com" }];
     appRows = [{ n: 300 }];
