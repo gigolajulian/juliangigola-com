@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_CLICKS, MAX_EVENTS, parseBeacon } from "@/lib/analytics/beacon";
+import { BOT_UA, MAX_CLICKS, MAX_EVENTS, parseBeacon, placeOf } from "@/lib/analytics/beacon";
 
 /* What the click-and-scroll beacon may carry (`lib/analytics/beacon.ts`). */
 
@@ -46,5 +46,26 @@ describe("parseBeacon", () => {
     ]);
     expect(parseBeacon({ ...ok, e: "book" })!.e).toBeUndefined();
     expect(parseBeacon({ ...ok, e: Array(30).fill(["book", ""]) })!.e).toHaveLength(MAX_EVENTS);
+  });
+});
+
+const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1";
+
+describe("placeOf", () => {
+  it("takes country, city and region from Cloudflare's geo for a real visitor", () => {
+    expect(placeOf({ country: "us", city: "San Jose", region: "California", postalCode: "95112", latitude: "37.3" } as never, SAFARI)).toEqual(["US", "San Jose", "California"]);
+    expect(placeOf({ country: "IR" }, SAFARI)).toEqual(["IR", "", ""]);
+    expect(placeOf({ country: "US", city: "x".repeat(80) }, SAFARI)![1]).toHaveLength(40);
+  });
+
+  it("is null with no geo (local dev), an unknown or Tor country, or a malformed one", () => {
+    for (const cf of [undefined, {}, { country: "XX" }, { country: "T1" }, { country: "USA" }, { country: 5 }]) expect(placeOf(cf, SAFARI)).toBeNull();
+  });
+
+  it("is null for a bot, a tool or no user agent", () => {
+    for (const ua of ["Googlebot/2.1", "HeadlessChrome/120", "curl/8", "python-requests/2", "meta-externalagent/1.1", "", null]) {
+      expect(placeOf({ country: "US", city: "Austin" }, ua)).toBeNull();
+    }
+    expect(BOT_UA.test(SAFARI)).toBe(false);
   });
 });

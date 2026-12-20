@@ -3,6 +3,7 @@
 import * as React from "react";
 import { AdminError, adminCall } from "@/lib/admin/admin-call";
 import type { Source, SourceCounts } from "@/lib/analytics/source";
+import type { Where } from "@/lib/analytics/where";
 
 /* ── traffic ──────────────────────────────────────────────────────
  * Who came to the site this week and from where, read from Cloudflare by
@@ -27,10 +28,12 @@ type Data = {
   bing?: Google;
   funnel?: Funnel;
   bySource?: BySource;
+  where?: WhereData;
 };
 type Steps = { book: number; time: number; pay: number; paid: number; contact: number; sent: number };
 type Funnel = Steps | { error: string };
 type BySource = { error: string } | { since: string | null; d7: Record<Source, SourceCounts>; d28: Record<Source, SourceCounts> };
+type WhereData = { error: string } | (Where & { since: string | null });
 type SearchRow = { key: string; clicks: number; impressions: number; position: number };
 type Google =
   { error: string } | { clicks: number; impressions: number; position: number | null; queries: SearchRow[]; pages: SearchRow[] };
@@ -153,6 +156,7 @@ export function AdminTraffic() {
 
           <FunnelBlock data={data.funnel} />
           <SourceBlock data={data.bySource} />
+          <WhereBlock data={data.where} />
           <SearchBlock name="Google" source="Search Console" data={data.google} />
           <SearchBlock name="Bing" source="Bing Webmaster Tools" data={data.bing} />
         </>
@@ -295,6 +299,60 @@ const SOURCE_COLS: [keyof SourceCounts, string][] = [
   ["pay", "Pay"],
   ["paid", "Paid"],
 ];
+
+/* Where visitors were in the last 7 days, by country then its top cities, from the beacon's session starts
+   (Cloudflare's placing of the request, never the address). Counted only from the day the beacon began carrying a place. */
+function placeName(code: string) {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+function WhereBlock({ data }: { data?: WhereData }) {
+  const ok = data && !("error" in data) ? data : null;
+  const since = ok?.since ? new Date(ok.since.replace(" ", "T") + "Z") : null;
+  const line = (key: string, label: string, n: number, indent = false) => (
+    <li key={key} className={`flex gap-3 text-sm ${indent ? "pl-4 text-muted-foreground" : ""}`} title={label}>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="tabular-nums text-muted-foreground">{n}</span>
+    </li>
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      <h2 className="font-display text-xl uppercase tracking-[0]">
+        Where they are
+        <span className="label ml-3 text-muted-foreground">
+          {since && !isNaN(+since)
+            ? `last 7 days · since ${since.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" })}`
+            : "last 7 days"}
+        </span>
+      </h2>
+      {data && "error" in data ? (
+        <p className="label border border-border bg-card px-4 py-3 text-foreground">{data.error}</p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="min-w-0 border border-border p-4">
+            <h3 className="label mb-3 text-muted-foreground">Country · city</h3>
+            {ok?.countries.length ? (
+              <ul className="flex flex-col gap-1">
+                {ok.countries.flatMap((c) => [
+                  line(c.country, placeName(c.country), c.n),
+                  ...c.cities.map((x) => line(`${c.country}/${x.city}`, x.city, x.n, true)),
+                  ...(c.rest ? [line(`${c.country}/rest`, "Other", c.rest, true)] : []),
+                ])}
+                {ok.rest.places ? line("rest", `+${ok.rest.places} more ${ok.rest.places === 1 ? "country" : "countries"}`, ok.rest.n) : null}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">None yet. Visits from before this was added carry no place.</p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function SourceBlock({ data }: { data?: BySource }) {
   const since = data && !("error" in data) && data.since ? new Date(data.since.replace(" ", "T") + "Z") : null;

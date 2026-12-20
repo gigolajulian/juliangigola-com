@@ -148,6 +148,6 @@ export const GOOGLE_OAUTH = JSON.stringify({ client_id: "a", client_secret: "b",
 /** The `@opennextjs/cloudflare` module for vi.mock: env read from the test's
  * hoisted ctx on every call, so a beforeEach can swap it.
  * `vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx))` */
-export const cloudflareMock = (ctx: { env: unknown }, waitUntil?: (p: Promise<unknown>) => unknown) => ({
-  getCloudflareContext: async () => ({ env: ctx.env, ...(waitUntil && { ctx: { waitUntil } }) }),
+export const cloudflareMock = (ctx: { env: unknown; cf?: unknown }, waitUntil?: (p: Promise<unknown>) => unknown) => ({
+  getCloudflareContext: async () => ({ env: ctx.env, cf: ctx.cf, ...(waitUntil && { ctx: { waitUntil } }) }),
 });

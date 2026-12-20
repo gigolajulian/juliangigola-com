@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.625
+
+Traffic: where visitors are, Instagram in-app visits
+
 ## v3.0.624
 
 Brand Campaigns page at /portfolio/campaigns
