@@ -169,9 +169,9 @@ export function WorkCanvas({
       live = false;
     };
   }, []);
-  /* `?cvcovers=1`, off by default: one cover per project, and a cover opens its project's frames in place
-     (Flight Deck brief, 2026-12-20). Waits for Julian's word after the recording. */
-  const [covers] = React.useState(() => qflag("cvcovers", "1"));
+  /* On by default (Julian's ship, 2026-12-20): one cover per project, and a cover opens its project's frames in
+     place. `?cvcovers=0` turns it off. */
+  const [covers] = React.useState(() => !qflag("cvcovers", "0"));
   const frames = React.useMemo<Frame[]>(
     () =>
       // the cover is the first frame: its own shape, so Cover Art stays 1:1 and uprights sit 3:4
