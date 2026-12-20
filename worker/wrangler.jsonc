@@ -34,6 +34,9 @@
   // Mondays 16:00 and 17:00 UTC: the week to hello@ (`weekly`), sent at whichever is 9 AM Pacific.
   "triggers": { "crons": ["0 * * * *", "*/10 * * * *", "0 16,17 * * 1"] },
   "services": [{ "binding": "SITE", "service": "juliangigola" }],
+  // The site's INBOX namespace (same id as `wrangler.jsonc`), where `igTaps` keeps the Instagram link taps for /admin's Traffic tab.
+  // Its token is the one secret only this Worker needs: npx wrangler secret put IG_ACCESS_TOKEN -c worker/wrangler.jsonc
+  "kv_namespaces": [{ "binding": "INBOX", "id": "e88c837945d84ec4b4fdb889c09149fe" }],
   "send_email": [{ "name": "CLIENT_EMAIL", "allowed_sender_addresses": ["book@juliangigola.com"] }],
 
   "observability": { "enabled": true }

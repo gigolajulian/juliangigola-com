@@ -16,6 +16,8 @@
  * fails. It goes through SITE, so it proves the site's Worker answers, not DNS.
  * `googleCheck` asks the site whether hello@'s Google token works, and at
  * 9 AM Pacific whether Gmail's sorting filters are there (`app/api/health/google`).
+ * `igTaps` asks Instagram for the profile link's taps once a day, at 3 AM Pacific (secret IG_ACCESS_TOKEN here, numbers in
+ * the INBOX KV the site reads for /admin's Traffic tab).
  * Its one route, juliangigola.com/m/*, is email tracking (`mailTrack`): the
  * open pixel and the click redirect of `lib/leads/mail/track.ts`.
  * ─────────────────────────────────────────────────────────────── */
@@ -27,6 +29,7 @@ import { manageLinks } from "../lib/booking/manage-link";
 import { sendWaitlist } from "../lib/booking/waitlist";
 import { confirmOf, sendConfirm } from "../lib/booking/confirm";
 import { TZ } from "../lib/time-zone";
+import { igTapsJob, type TapsEnv } from "../lib/analytics/ig-taps";
 import { scrubConsole } from "../lib/scrub";
 import { proxyOf, safeTarget, verifyTrack, type TrackHit } from "../lib/leads/mail/track";
 
@@ -36,7 +39,10 @@ export { BookingLock } from "./booking-lock";
 scrubConsole();
 
 type Ctx = { waitUntil(p: Promise<unknown>): void };
-type Env = Pick<BookingEnv, "BOOKING_LOCK" | "CLIENT_EMAIL" | "BOOKING_SECRET"> & { WORKER_KEY?: string; SITE?: CloudflareEnv["ASSETS"] };
+type Env = Pick<BookingEnv, "BOOKING_LOCK" | "CLIENT_EMAIL" | "BOOKING_SECRET"> & {
+  WORKER_KEY?: string;
+  SITE?: CloudflareEnv["ASSETS"];
+} & TapsEnv;
 
 /** Mails every reminder and heads-up due now, then marks it, so the next hour skips it. A failed send is marked missed and
     tried once more the next hour; that retry is marked done before it sends, so nobody is ever mailed twice, and if it
@@ -96,9 +102,17 @@ async function askSite(env: Env, path: string, label: string, body?: unknown) {
   if (res && !res.ok) console.error(label, res.status);
 }
 
+const pacificHour = (now: Date) =>
+  Number(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(now));
+
 /** Whether it is the 9 o'clock hour in Pacific time: the cron fires at both UTC hours DST can put it on. */
-export const isNineAmPacific = (now: Date) =>
-  Number(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(now)) === 9;
+export const isNineAmPacific = (now: Date) => pacificHour(now) === 9;
+
+/** Once a day, at 3 AM Pacific, asks Instagram how often the profile link was tapped and keeps it in KV (`lib/analytics/ig-taps.ts`,
+    read by /api/traffic). The job never throws; the catch is for anything unforeseen, and prints no detail, as the token is in play. */
+export async function igTaps(env: Env, now = new Date()) {
+  if (pacificHour(now) === 3) await igTapsJob(env, now).catch(() => console.error("ig taps failed"));
+}
 
 /** Tells the site's lead desk a reminder went out (the lead key lives there). Never throws. */
 const logSent = (env: Env, email: string, subject: string, booking: string, kind: string) =>
@@ -211,7 +225,7 @@ const worker = {
   scheduled: (event: { cron: string }, env: Env, ctx: Ctx) =>
     ctx.waitUntil(
       event.cron === HOURLY
-        ? Promise.all([remind(env), sendWaitlist(env), daily(env), health(env), googleCheck(env), replyOwed(env)])
+        ? Promise.all([remind(env), sendWaitlist(env), daily(env), health(env), googleCheck(env), replyOwed(env), igTaps(env)])
         : event.cron === WEEKLY
           ? weekly(env)
           : syncMail(env).then(() => Promise.all([copySheet(env), replyBackfill(env), abandonFollowUp(env)])),
