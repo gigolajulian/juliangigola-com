@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { getImageProps } from "next/image";
 import { DECEL } from "@/lib/motion/throw";
@@ -26,8 +27,9 @@ type Col = { items: { i: number; y: number; h: number }[]; period: number; off: 
 /** A pooled cell: its frame (`i`), the place it shows (`key`), and the size and place last written, so a still cell writes nothing. */
 type Cell = { f: HTMLElement; img: HTMLImageElement; cap: HTMLElement; i: number; key: string; w: number; h: number; tf: string };
 type Opened = { f: Frame; from: DOMRect };
-/** Covers mode: the project a cover opened, and the cover's place on screen, where its frames grow from and go back to. */
-type Expanded = { p: number; from: DOMRect };
+/** Covers mode: the project a cover opened, the cover's place on screen (its frames grow from and go back to it),
+    and when the tap on it ended, so the phone's late click from that tap is let go. */
+type Expanded = { p: number; from: DOMRect; at: number };
 type Frames = Record<string, [string, number, string, string][]>;
 // `/canvas.json` is kept after the first open, so the next one starts on every frame.
 let kept: Frames | null = null;
@@ -40,6 +42,52 @@ const cellW = (scale = 1) => Math.round((innerWidth < 700 ? innerWidth * 0.42 : 
 
 /** ds: the canvas ahead of its opening. The frame list always (one request, kept), then up to `photos` of the frames a
     first look shows, at the cell's own width: the small files the grid asks for too, so most are in the cache already. */
+/** Covers mode: a project's frames at the size its layer asks for, fetched and decoded before the layer opens, once each. */
+const PF_SIZES = "(max-width:700px) 50vw, 260px";
+const pfProps = (src: string, r: number) =>
+  getImageProps({ src, alt: "", width: 400, height: Math.round(400 * r), sizes: PF_SIZES, loading: "eager" }).props;
+const warmed = new Set<string>();
+function warmProject(slug: string) {
+  const fs = kept?.[slug];
+  if (!fs || warmed.has(slug)) return;
+  warmed.add(slug);
+  for (const [src, r] of fs) {
+    const p = pfProps(src, r);
+    const im = new Image();
+    im.sizes = PF_SIZES;
+    if (p.srcSet) im.srcset = p.srcSet;
+    im.src = p.src;
+    im.decode().catch(() => {});
+  }
+}
+
+/* The layer lives in a shadow root: an insert in the page restyled every element under the site's `:has()` rules
+   (156ms at 4x CPU), one in a shadow root costs nothing. Global rules do not reach in, so it carries what it uses. */
+const PROJ_CSS = `
+*{box-sizing:border-box}
+img{display:block;width:100%;height:100%;object-fit:cover;max-width:100%;-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none}
+a{color:inherit;text-decoration:none}
+h2{margin:0;text-wrap:balance;word-spacing:.12em}
+button{font:inherit;letter-spacing:inherit;color:inherit;text-transform:none;background-color:transparent;border:0;border-radius:0;margin:0;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media (pointer:coarse){button{position:relative}button::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);translate:-50% -50%}}
+.lbl{font:400 11px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.mute{color:var(--mute)}
+.cv-q{background:none;border:0;padding:8px 0;color:var(--mute);font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
+@media (hover:hover){.cv-q:hover{color:var(--ink)}}
+.cv-proj-bg{position:absolute;inset:var(--cv-top,0px) 0 0;background:color-mix(in oklab,var(--bg) 94%,transparent);pointer-events:none}
+.cv-proj{position:absolute;inset:var(--cv-top,0px) 0 0;overflow:auto;overscroll-behavior:contain;padding:12px var(--gr) 72px var(--g)}
+.cv-proj-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:20px}
+.cv-proj-head h2{font:900 clamp(28px,4vw,56px)/.9 var(--display);letter-spacing:-.045em;margin:6px 0 0;text-transform:uppercase}
+.cv-proj-acts{display:flex;align-items:center;gap:20px;white-space:nowrap}
+.cv-proj-acts a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--accent);padding-bottom:2px}
+.cv-proj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;align-items:start}
+.cv-pf{display:block;width:100%;padding:0;border:0;margin:0;cursor:zoom-in;transform-origin:0 0;overflow:hidden}
+.cv-pf img{display:block;width:100%;height:100%;object-fit:cover}
+@media (max-width:700px){.cv-proj-grid{grid-template-columns:1fr 1fr;gap:10px}.cv-proj-head{flex-direction:column;align-items:flex-start}}
+`;
+let projSheet: CSSStyleSheet | null = null;
+
 export async function warmCanvas(list: WorkItem[], photos: number) {
   kept ??= await fetch("/canvas.json")
     .then((r) => (r.ok ? (r.json() as Promise<Frames>) : null))
@@ -350,7 +398,16 @@ export function WorkCanvas({
       sy0 = e.clientY;
       trail = [[e.timeStamp, e.clientX, e.clientY]];
       downAt = (e.target as Element).closest<HTMLElement>(".cv-cell");
+      // covers: the project's frames start loading on the press, so they are decoded by the time the layer opens
+      if (covers && downAt) warmProject(list[frames[Number(downAt.dataset.i)].p].slug);
       kick();
+    };
+    // covers, a mouse: a cover rested on for a moment warms its project too
+    let dwell = 0;
+    const onOver = (e: PointerEvent) => {
+      clearTimeout(dwell);
+      const c = e.pointerType === "mouse" && !held ? (e.target as Element).closest<HTMLElement>(".cv-cell") : null;
+      if (c) dwell = window.setTimeout(() => warmProject(list[frames[Number(c.dataset.i)].p].slug), 120);
     };
     const onMove = (e: PointerEvent) => {
       if (!held || e.pointerId !== pid) return;
@@ -383,7 +440,7 @@ export function WorkCanvas({
       } else if (downAt && e.type === "pointerup") {
         const f = frames[Number(downAt.dataset.i)],
           from = downAt.getBoundingClientRect();
-        if (covers) setExpanded({ p: f.p, from });
+        if (covers) setExpanded({ p: f.p, from, at: e.timeStamp });
         else {
           setGrown(false);
           setOpened({ f, from });
@@ -460,6 +517,7 @@ export function WorkCanvas({
     el.addEventListener("pointerup", onUp);
     el.addEventListener("pointercancel", onUp);
     el.addEventListener("wheel", onWheel, { passive: false });
+    if (covers) el.addEventListener("pointerover", onOver);
     addEventListener("keydown", onKey);
     addEventListener("resize", relayout);
     const html = document.documentElement,
@@ -472,12 +530,30 @@ export function WorkCanvas({
       el.removeEventListener("pointerup", onUp);
       el.removeEventListener("pointercancel", onUp);
       el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("pointerover", onOver);
+      clearTimeout(dwell);
       removeEventListener("keydown", onKey);
       removeEventListener("resize", relayout);
       html.style.overflow = was;
       world.remove();
     };
   }, [frames, list, onClose, covers]);
+
+  /* covers: the layer's shadow root, made once with the canvas, so opening and closing a project never adds or
+     removes a node in the page. */
+  const host = React.useRef<HTMLDivElement>(null);
+  const [shadow, setShadow] = React.useState<ShadowRoot | null>(null);
+  React.useLayoutEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    const sr = el.shadowRoot ?? el.attachShadow({ mode: "open" });
+    if (!projSheet) {
+      projSheet = new CSSStyleSheet();
+      projSheet.replaceSync(PROJ_CSS);
+    }
+    sr.adoptedStyleSheets = [projSheet];
+    setShadow(sr);
+  }, []);
 
   // The opened frame starts on its cell, then grows to the centre on the next frame.
   React.useEffect(() => {
@@ -546,21 +622,26 @@ export function WorkCanvas({
           <p className="mute">Arrow keys pan. Esc goes back.</p>
         </div>
       ) : null}
-      {expanded ? (
-        <CvProject
-          key={expanded.p}
-          w={list[expanded.p]}
-          frames={all?.[list[expanded.p].slug]}
-          from={expanded.from}
-          collapseRef={collapseRef}
-          onDone={() => setExpanded(null)}
-          onFrame={(f, from) => {
-            setGrown(false);
-            setOpened({ f: { ...f, p: expanded.p }, from });
-          }}
-          onLeave={onLeave}
-        />
-      ) : null}
+      {covers ? <div className="cv-proj-host" ref={host} style={{ display: "contents" }} /> : null}
+      {expanded && shadow
+        ? createPortal(
+            <CvProject
+              key={expanded.p}
+              w={list[expanded.p]}
+              frames={all?.[list[expanded.p].slug]}
+              from={expanded.from}
+              at={expanded.at}
+              collapseRef={collapseRef}
+              onDone={() => setExpanded(null)}
+              onFrame={(f, from) => {
+                setGrown(false);
+                setOpened({ f: { ...f, p: expanded.p }, from });
+              }}
+              onLeave={onLeave}
+            />,
+            shadow,
+          )
+        : null}
       {p && fr ? (
         <div
           className={grown ? "cv-open in" : "cv-open"}
@@ -591,12 +672,17 @@ export function WorkCanvas({
   );
 }
 
+
+const EASE_IN = "cubic-bezier(.23,1,.32,1)";
+const EASE_BACK = "cubic-bezier(.4,0,.6,1)";
+
 /** Covers mode: a project's frames, grown out of its cover into a grid under the toolbar. The grid scrolls on a phone.
-    Close, Escape or the cover's own place takes them back. */
+    Close, Escape or a click beside the frames takes them back; a click while they go back opens them again. */
 function CvProject({
   w,
   frames,
   from,
+  at,
   collapseRef,
   onDone,
   onFrame,
@@ -605,93 +691,156 @@ function CvProject({
   w: WorkItem;
   frames?: [string, number, string, string][];
   from: DOMRect;
+  at: number;
   collapseRef: React.RefObject<() => void>;
   onDone: () => void;
   onFrame: (f: Frame, from: DOMRect) => void;
   onLeave: () => void;
 }) {
+  const wrap = React.useRef<HTMLDivElement>(null);
+  const bg = React.useRef<HTMLDivElement>(null);
   const root = React.useRef<HTMLDivElement>(null);
+  const head = React.useRef<HTMLDivElement>(null);
   const close = React.useRef<HTMLButtonElement>(null);
+  const done = React.useRef(onDone);
+  React.useEffect(() => {
+    done.current = onDone;
+  }, [onDone]);
   const [still] = React.useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [state, setState] = React.useState<"from" | "in" | "out">(still ? "in" : "from");
+  // wait (decoding, unseen), open, or closing
+  const phase = React.useRef<"wait" | "open" | "closing">(still ? "open" : "wait");
+  const reopen = React.useRef<() => void>(() => {});
   const list = React.useMemo<Frame[]>(
     () => (frames?.length ? frames.map(([src, r, alt, color]) => ({ p: 0, src, r, alt, color })) : [{ p: 0, src: w.cover, r: 4 / 3, alt: w.name }]),
     [frames, w],
   );
-  /* FLIP: each frame is drawn on the cover's place first, then lets go to its own, a few at a time. Only transform
-     and opacity move, so the grid lays out once. */
-  const toCover = React.useCallback(() => {
-    for (const f of root.current?.querySelectorAll<HTMLElement>(".cv-pf") ?? []) {
-      const r = f.getBoundingClientRect();
-      if (!r.width) continue;
-      f.style.transform = `translate(${from.left - r.left}px,${from.top - r.top}px) scale(${from.width / r.width})`;
-    }
-  }, [from]);
+  /* FLIP on the compositor (WAAPI, transform and opacity only): each frame is drawn on the cover's place and lets go to
+     its own, a few at a time. A class toggle lost the race with React's commit and the frames jumped (screencast,
+     2026-12-20). Every reversal starts from the value on screen, so an interrupt never jumps. */
   React.useLayoutEffect(() => {
-    if (still) return;
-    toCover();
-    let id = requestAnimationFrame(() => {
-      id = requestAnimationFrame(() => {
-        for (const f of root.current?.querySelectorAll<HTMLElement>(".cv-pf") ?? []) f.style.transform = "";
-        setState("in");
-      });
+    const r0 = root.current!,
+      wr = wrap.current!,
+      pfs = [...r0.querySelectorAll<HTMLElement>(".cv-pf")];
+    phase.current = still ? "open" : "wait";
+    const focus = () => close.current?.focus({ preventScroll: true });
+    if (still) {
+      focus();
+      collapseRef.current = () => done.current();
+      return;
+    }
+    // Each frame's own place in the layer's content, measured before anything moves it.
+    const R = r0.getBoundingClientRect();
+    const boxes = pfs.map((f) => {
+      const b = f.getBoundingClientRect();
+      return { x: b.left - R.left, y: b.top - R.top + r0.scrollTop, w: b.width };
     });
-    return () => cancelAnimationFrame(id);
-  }, [toCover, still]);
-  /* A tap on a cover sends its click after the layer is up, to whatever is now under the finger: the layer takes no
-     click for its first moments (phone, 2026-12-20: the tap opened a frame too). */
-  const armed = React.useRef(false);
-  React.useEffect(() => {
-    const t = setTimeout(() => (armed.current = true), 350);
-    return () => clearTimeout(t);
-  }, []);
-  React.useEffect(() => {
-    close.current?.focus({ preventScroll: true });
-    collapseRef.current = () => {
-      if (still) return onDone();
-      setState("out");
-      toCover();
-      setTimeout(onDone, 380);
+    const cover = (k: number) =>
+      `translate(${from.left - R.left - boxes[k].x}px,${from.top - R.top - boxes[k].y + r0.scrollTop}px) scale(${from.width / (boxes[k].w || 1)})`;
+    let anims: Animation[] = [];
+    let live = true;
+    const fly = (open: boolean, first = false) => {
+      // read every value on screen before any animation is cancelled, then start from them
+      const now = first ? null : pfs.map((f) => getComputedStyle(f)).map((cs) => [cs.transform, cs.opacity]);
+      const op = (el: HTMLElement | null) => (first ? "0" : getComputedStyle(el!).opacity);
+      const hOp = op(head.current),
+        bOp = op(bg.current);
+      for (const a of anims) a.cancel();
+      const d = open ? 550 : 360,
+        easing = open ? EASE_IN : EASE_BACK,
+        fill: FillMode = open ? "backwards" : "forwards";
+      anims = pfs.map((f, k) =>
+        f.animate(
+          open
+            ? [{ transform: now ? now[k][0] : cover(k), opacity: now ? now[k][1] : 1 }, { transform: "none", opacity: 1 }]
+            : [{ transform: now![k][0], opacity: now![k][1] }, { transform: cover(k), opacity: 0 }],
+          { duration: d, delay: first ? Math.min(k, 14) * 22 : 0, easing, fill },
+        ),
+      );
+      anims.push(
+        head.current!.animate([{ opacity: hOp }, { opacity: open ? 1 : 0 }], { duration: 300, delay: first ? 200 : 0, fill }),
+        bg.current!.animate([{ opacity: bOp }, { opacity: open ? 1 : 0 }], { duration: 350, fill }),
+      );
+      if (!open) {
+        const mine = anims;
+        Promise.all(mine.map((a) => a.finished))
+          .then(() => live && anims === mine && done.current())
+          .catch(() => {}); // a reversal cancels these
+      }
     };
-  }, [collapseRef, onDone, toCover, still]);
+    collapseRef.current = () => {
+      if (phase.current === "closing") return;
+      if (phase.current === "wait") return done.current();
+      phase.current = "closing";
+      fly(false);
+    };
+    reopen.current = () => {
+      if (phase.current !== "closing") return;
+      phase.current = "open";
+      fly(true);
+    };
+    /* Unseen until the first screen's photos are decoded (250ms at most; the press already warmed them), so none
+       appears mid-flight. The cover stays put meanwhile. */
+    wr.style.visibility = "hidden";
+    const first = pfs.filter((_, k) => boxes[k].y < r0.clientHeight).map((f) => f.querySelector("img")!);
+    Promise.race([Promise.all(first.map((im) => im.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 250))]).then(() => {
+      if (!live || phase.current !== "wait") return;
+      phase.current = "open";
+      fly(true, true);
+      wr.style.visibility = "";
+      focus();
+    });
+    return () => {
+      live = false;
+      for (const a of anims) a.cancel();
+      wr.style.visibility = "";
+    };
+  }, [from, collapseRef, still]);
+  /* A tap on a cover sends its click after the layer is up, to whatever is now under the finger: a click within 120ms
+     of that tap is let go (phone, 2026-12-20: the tap opened a frame too). */
+  const ghost = (e: React.MouseEvent) => e.timeStamp - at < 120;
+  const closing = () => phase.current === "closing";
   return (
-    <div
-      ref={root}
-      className={`cv-proj ${state}`}
-      role="region"
-      aria-label={w.name}
-      onClick={(e) => {
-        if (armed.current && e.target === e.currentTarget) collapseRef.current();
-      }}
-    >
-      <div className="cv-proj-head">
-        <div>
-          <div className="lbl mute">{w.disciplines.join(", ")}</div>
-          <h2>{w.name}</h2>
+    <div ref={wrap} style={{ display: "contents" }}>
+      <div ref={bg} className="cv-proj-bg" />
+      <div
+        ref={root}
+        className="cv-proj"
+        role="region"
+        aria-label={w.name}
+        onClick={(e) => {
+          if (closing()) reopen.current();
+          else if (!ghost(e) && e.target === e.currentTarget) collapseRef.current();
+        }}
+      >
+        <div ref={head} className="cv-proj-head">
+          <div>
+            <div className="lbl mute">{w.disciplines.join(", ")}</div>
+            <h2>{w.name}</h2>
+          </div>
+          <div className="cv-proj-acts lbl">
+            <Link href={projectHref(w.slug)} onClick={(e) => (ghost(e) || closing() ? e.preventDefault() : onLeave())}>
+              Open project
+            </Link>
+            <button ref={close} type="button" className="cv-q" onClick={(e) => !ghost(e) && !closing() && collapseRef.current()}>
+              Close
+            </button>
+          </div>
         </div>
-        <div className="cv-proj-acts lbl">
-          <Link href={projectHref(w.slug)} onClick={(e) => (armed.current ? onLeave() : e.preventDefault())}>
-            Open project
-          </Link>
-          <button ref={close} type="button" className="cv-q" onClick={() => armed.current && collapseRef.current()}>
-            Close
-          </button>
+        <div className="cv-proj-grid" onClick={(e) => !ghost(e) && !closing() && e.target === e.currentTarget && collapseRef.current()}>
+          {list.map((f) => (
+            <button
+              key={f.src}
+              type="button"
+              className="cv-pf"
+              style={{ aspectRatio: `1 / ${shape(f.r)}`, backgroundColor: f.color }}
+              aria-label={f.alt || w.name}
+              onClick={(e) => !ghost(e) && !closing() && onFrame(f, e.currentTarget.getBoundingClientRect())}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
+              <img {...pfProps(f.src, f.r)} />
+            </button>
+          ))}
         </div>
-      </div>
-      <div className="cv-proj-grid" onClick={(e) => armed.current && e.target === e.currentTarget && collapseRef.current()}>
-        {list.map((f, k) => (
-          <button
-            key={f.src}
-            type="button"
-            className="cv-pf"
-            style={{ aspectRatio: `1 / ${shape(f.r)}`, backgroundColor: f.color, "--k": Math.min(k, 14) } as React.CSSProperties}
-            aria-label={f.alt || w.name}
-            onClick={(e) => armed.current && onFrame(f, e.currentTarget.getBoundingClientRect())}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
-            <img {...getImageProps({ src: f.src, alt: "", width: 400, height: Math.round(400 * f.r), sizes: "(max-width:700px) 50vw, 260px" }).props} />
-          </button>
-        ))}
       </div>
     </div>
   );
