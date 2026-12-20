@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.626
+
+Traffic Instagram link taps card, public image cap 2500x2000
+
 ## v3.0.625
 
 Traffic: where visitors are, Instagram in-app visits
