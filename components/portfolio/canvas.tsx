@@ -126,7 +126,8 @@ export function WorkCanvas({
   const [covers] = React.useState(() => qflag("cvcovers", "1"));
   const frames = React.useMemo<Frame[]>(
     () =>
-      covers ? list.map((w, p) => ({ p, src: w.cover, r: 4 / 3, alt: w.name, color: all?.[w.slug]?.[0]?.[3] })) :
+      // the cover is the first frame: its own shape, so Cover Art stays 1:1 and uprights sit 3:4
+      covers ? list.map((w, p) => ({ p, src: w.cover, r: all?.[w.slug]?.[0]?.[1] ?? 4 / 3, alt: w.name, color: all?.[w.slug]?.[0]?.[3] })) :
       list.flatMap((w, p) =>
         all?.[w.slug]?.length
           ? all[w.slug].map(([src, r, alt, color]) => ({ p, src, r, alt, color }))
