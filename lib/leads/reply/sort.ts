@@ -35,6 +35,15 @@ const RECEIPT = /\b(receipt|invoice #|order (confirmation|#)|your order|payment 
 /** Whether an address (or From line) is a no-reply sender. */
 export const automatedSender = (from: string) => NO_REPLY.test(from);
 
+// Services that only send notices (trial expiry, gallery alerts), never a person asking about a shoot. Add one domain per word.
+const SERVICE_DOMAINS = ["picdrop.com"];
+
+/** Whether the From line's address is at a known service domain or a subdomain of one. */
+const serviceSender = (from: string) => {
+  const domain = /@([^@\s<>"]+)>?\s*$/.exec(from.trim())?.[1].toLowerCase() ?? "";
+  return SERVICE_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`));
+};
+
 /** Whether a message is bulk or automated mail that never gets a reply: newsletters, receipts, no-reply senders. */
 export function skipMail(headers: Headers): boolean {
   // The book@ Group stamps list headers on every client mail it passes on: those are people, not a newsletter.
@@ -43,7 +52,8 @@ export function skipMail(headers: Headers): boolean {
     if (/^(bulk|list|junk)$/i.test(header(headers, "precedence").trim())) return true;
   }
   if (/^auto-(generated|replied)/i.test(header(headers, "auto-submitted").trim())) return true;
-  if (automatedSender(realFrom((n) => header(headers, n)))) return true;
+  const from = realFrom((n) => header(headers, n));
+  if (automatedSender(from) || serviceSender(from)) return true;
   // A reply ("Re: receipt for my deposit") is a person writing back, never a receipt.
   const subject = header(headers, "subject");
   return !/^\s*(re|fwd?|aw)\s*:/i.test(subject) && RECEIPT.test(subject);
