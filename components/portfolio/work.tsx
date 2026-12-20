@@ -156,19 +156,51 @@ export function WorkIndex({
   }, [leaving]);
   /* The toolbar only sits in its usual place at the top of the page, so the
      canvas opens there, and starts under the toolbar's last row. */
-  React.useEffect(() => {
-    if (!canvas) return;
+  /* Canvas on: the title steps down and the toolbar rises under it (v3.css, `cv-on`), by transforms alone, so the
+     page under the canvas never reflows and closing it shifts nothing. The canvas's top edge follows the toolbar. */
+  React.useLayoutEffect(() => {
+    const sec = page.current;
+    if (!canvas || !sec) return;
     scrollTo(0, 0);
-    const measure = () => {
-      const bar = document.querySelector("#p-work .whead")?.getBoundingClientRect();
-      const row = document.querySelector("#p-work .chips")?.getBoundingClientRect();
-      // `.whead` is a box on desktop and `display:contents` elsewhere, where the chips are the last row.
-      setCvTop(Math.round(bar?.height ? bar.bottom : (row?.bottom ?? 0) + 12));
+    /* The toolbar's lower edge as laid out, the lift it gets and the title's scale. `.whead` is a box on desktop and
+       `display:contents` elsewhere, where the chips are the last row. Read through any lift already on, so a resize
+       mid-slide measures the same. */
+    const edge = () => {
+      // the Wall's lens row (`.wlens`, after `.whead`) is the last row when it is there
+      const lens = sec.querySelector<HTMLElement>(".wlens"),
+        bar = lens?.getBoundingClientRect().height ? lens : sec.querySelector<HTMLElement>(".whead"),
+        row = sec.querySelector<HTMLElement>(".chips");
+      const el = bar?.getBoundingClientRect().height ? bar : row;
+      if (!el) return 0;
+      const ty = parseFloat(getComputedStyle(el).translate.split(" ")[1] ?? "0") || 0;
+      return el.getBoundingClientRect().bottom - ty + (el === bar ? 0 : 12);
     };
-    measure();
-    addEventListener("resize", measure);
-    return () => removeEventListener("resize", measure);
-  }, [canvas, filter]);
+    const lift = () => {
+      const t = sec.querySelector<HTMLElement>(".pg-head > .pg-t"),
+        head = t?.parentElement;
+      // Strip and Color have no title over the toolbar
+      if (!t || !head || sec.matches(".strip-on, .color-on")) return { s: 1, a: 0, b: 0 };
+      const s = Math.min(1, (innerWidth <= 700 ? 28 : 36) / parseFloat(getComputedStyle(t).fontSize)),
+        a = Math.max(0, parseFloat(getComputedStyle(head).paddingTop) - 12);
+      // and 24px of the space under the title, which was sized for the large one
+      return { s, a, b: a + t.offsetHeight * (1 - s) + 24 };
+    };
+    const set = () => {
+      const { s, a, b } = lift();
+      sec.style.setProperty("--cv-s", String(s));
+      sec.style.setProperty("--cv-a", `${-a}px`);
+      sec.style.setProperty("--cv-b", `${-b}px`);
+      setCvTop(Math.round(edge() - b));
+    };
+    // First paint: the canvas starts at the toolbar as it stands; the next frame both slide to their place together.
+    setCvTop(Math.round(edge()));
+    const id = requestAnimationFrame(set);
+    addEventListener("resize", set);
+    return () => {
+      cancelAnimationFrame(id);
+      removeEventListener("resize", set);
+    };
+  }, [canvas, filter, view]);
   // Open project: the canvas comes down, the address keeps `?view=canvas` for Back.
   const leaveCanvas = React.useCallback(() => setCanvas(false), []);
   /* Grid, strip and color views, and the discipline chips: the covers on

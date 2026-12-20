@@ -377,8 +377,9 @@ function tilePixel(t: HTMLElement, x: number, y: number, hw = 0, hh = 0): Sample
 let dbg: unknown[] | null = null;
 /** Each photo's strength, kept for one look (cleared at the start of the next). */
 const seen = new Map<Element, number>();
-/** Filled by `under`: the same thing's colour at another height of the same column, or null where it does not reach. */
-type Hit = { at?: (y: number) => RGB | null; unknown?: boolean };
+/** Filled by `under`: the same thing's colour at another height of the same column (`at`), or at another point of its
+    box (`atXY`), null where it does not reach or its pixels are not in. */
+type Hit = { at?: (y: number) => RGB | null; atXY?: (x: number, y: number) => RGB | null; unknown?: boolean };
 /** One `?navdbg` record of what `under` found at a point: an intro tile, a photo or film, or a painted box. */
 function trace(kind: "tile" | "img" | "box", el: Element, x: number, y: number, rgb: RGB | null, o = 0, pending = false) {
   if (!dbg) return;
@@ -422,8 +423,8 @@ function under(x: number, y: number, hdr: HTMLElement, page: RGB, hit?: Hit, hw 
   /* An intro tile or a photo read at this point by `read`, mixed over the page by its strength `o`, and `hit.at`
      reading the same thing at other heights of its box. Null while there is nothing to read; a pending read marks
      the hit unknown, since what is behind a photo still loading (its dark tile) is not the ground. */
-  const sampled = (el: HTMLElement, o: number, read: (y: number) => Sample): RGB | null => {
-    const { rgb: p, pending } = read(y);
+  const sampled = (el: HTMLElement, o: number, read: (x: number, y: number) => Sample): RGB | null => {
+    const { rgb: p, pending } = read(x, y);
     trace(el instanceof HTMLImageElement || el instanceof HTMLVideoElement ? "img" : "tile", el, x, y, p, o, pending);
     if (p) {
       const s = o,
@@ -431,7 +432,11 @@ function under(x: number, y: number, hdr: HTMLElement, page: RGB, hit?: Hit, hw 
       if (hit) {
         const r = box(el);
         hit.at = (yy) => {
-          const q = yy < r.top || yy > r.top + r.height ? null : read(yy).rgb;
+          const q = yy < r.top || yy > r.top + r.height ? null : read(x, yy).rgb;
+          return q && mix(q);
+        };
+        hit.atXY = (xx, yy) => {
+          const q = xx < r.left || xx > r.left + r.width || yy < r.top || yy > r.top + r.height ? null : read(xx, yy).rgb;
           return q && mix(q);
         };
       }
@@ -451,7 +456,7 @@ function under(x: number, y: number, hdr: HTMLElement, page: RGB, hit?: Hit, hw 
           const veil = t.parentElement?.querySelector(":scope > b");
           return 1 - (veil ? +getComputedStyle(veil).opacity : 0);
         });
-        const c = o >= 0.08 ? sampled(t, o, (yy) => tilePixel(t, x, yy, hw, hh)) : null;
+        const c = o >= 0.08 ? sampled(t, o, (xx, yy) => tilePixel(t, xx, yy, hw, hh)) : null;
         if (c) return c;
       }
     }
@@ -478,7 +483,7 @@ function under(x: number, y: number, hdr: HTMLElement, page: RGB, hit?: Hit, hw 
       // levels up, is what dims), and a dark photo at half strength over a light page is a mid grey, not a dark ground
       const o = opacityOf(el);
       if (o < 0.08) continue;
-      const c = sampled(el, o, (yy) => pixel(el, x, yy, hw, hh));
+      const c = sampled(el, o, (xx, yy) => pixel(el, xx, yy, hw, hh));
       if (c) return c;
       continue;
     }
@@ -488,6 +493,7 @@ function under(x: number, y: number, hdr: HTMLElement, page: RGB, hit?: Hit, hw 
       if (hit) {
         const r = el.getBoundingClientRect();
         hit.at = (yy) => (yy < r.top || yy > r.bottom ? null : c);
+        hit.atXY = (xx, yy) => (xx < r.left || xx > r.right || yy < r.top || yy > r.bottom ? null : c);
       }
       return c;
     }
@@ -499,6 +505,8 @@ const WORDS = ".site-wm,.links a,.tbtn,.menu-btn,.hslot";
 
 /** One header's ink and frost, between paints. */
 type Bar = {
+  /** How long the last look took, in ms: a slow device spaces its looks out while scrolling (`ask`, `tail`). */
+  cost: number;
   bar: HTMLElement;
   root: HTMLElement;
   path: string;
@@ -603,15 +611,32 @@ function lookUnder(b: Bar, page: RGB, isTop: boolean, veiled: boolean): Looks {
     };
     let ra = "",
       rb = "";
+    /* The next stretch is usually on the same photo or box as the last one: read there with no new hit test. Each
+       hit test walks every tile of the portfolio grid; a look asked about 130 of them and took 250ms at 2x CPU,
+       ten times a second while scrolling (perf survey, 2026-12-20). */
+    let up: Hit = {},
+      down: Hit = {};
     for (let k = 0; k < n; k++) {
       const x = r.left + (r.width * (k + 0.5)) / n,
         hit: Hit = {},
         low: Hit = {};
       const hw = r.width / n / 2,
         hh = r.height / 4; // the patch each look stands for: one stretch, half the height
-      const ca = under(x, ya, b.bar, page, hit, hw, hh);
+      const again = up.atXY?.(x, ya);
+      let ca: RGB;
+      if (again) {
+        ca = again;
+        hit.at = (yy) => up.atXY!(x, yy);
+      } else {
+        ca = under(x, ya, b.bar, page, hit, hw, hh);
+        up = hit;
+      }
       // the lower half is usually on the same photo or box: a second look only where that one ends
-      const cb = hit.at?.(yb) ?? under(x, yb, b.bar, page, low, hw, hh);
+      let cb = hit.at?.(yb) ?? down.atXY?.(x, yb);
+      if (!cb) {
+        cb = under(x, yb, b.bar, page, low, hw, hh);
+        down = low;
+      }
       ra += pick(ca, pa.length === n ? pa[k] : "", hit.unknown);
       rb += pick(cb, pb.length === n ? pb[k] : "", hit.at ? false : low.unknown || hit.unknown);
     }
@@ -632,11 +657,20 @@ function lookAhead(b: Bar, els: HTMLElement[], page: RGB, isTop: boolean) {
   const bb = b.bar.getBoundingClientRect().bottom;
   for (const el of els) {
     const r = wordBox(el);
-    for (const t of [0.15, 0.5, 0.85])
-      for (const dy of [28, 64]) {
-        const g = under(r.left + r.width * t, bb + dy, b.bar, page);
+    // along one line the same photo or box is read again with no new hit test, as in `lookUnder`
+    for (const dy of [28, 64]) {
+      let last: Hit = {};
+      for (const t of [0.15, 0.5, 0.85]) {
+        const x = r.left + r.width * t,
+          hit: Hit = {};
+        let g = last.atXY?.(x, bb + dy);
+        if (!g) {
+          g = under(x, bb + dy, b.bar, page, hit);
+          last = hit;
+        }
         ahead.push(isTop ? g : veil(g, page));
       }
+    }
   }
   return ahead;
 }
@@ -874,8 +908,16 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
     const bar = hdr.current,
       root = document.documentElement;
     if (!bar) return;
-    const b: Bar = { bar, root, path, raf: 0, timer: 0, last: 0, frostT: 0, inkAt: 0, lastY: Math.max(0, scrollY), down: false };
-    const look = () => paint(b);
+    const b: Bar = { cost: 0, bar, root, path, raf: 0, timer: 0, last: 0, frostT: 0, inkAt: 0, lastY: Math.max(0, scrollY), down: false };
+    const look = () => {
+      const t = performance.now();
+      paint(b);
+      b.cost = performance.now() - t;
+    };
+    /* While scrolling, looks take at most about an eighth of the main thread: where one costs 100ms (a throttled
+       laptop on the portfolio grid) they come 800ms apart, not 100. A fast machine keeps its cadence. The tail still
+       runs 1.1s past the last scroll, so the last look lands where the page stopped. */
+    const spaced = () => performance.now() - b.last > b.cost * 8;
     if (/[?&]navdbg/.test(location.search))
       (window as unknown as { __navink: () => unknown[] }).__navink = () => ((dbg = []), look(), [dbg, (dbg = null)][0] as unknown[]);
     const masks = underBarMasks(bar);
@@ -893,7 +935,8 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
     // near the top with the frost up, keep looking: only a look there starts its fade (a jump to the top left it on, QA)
     const frostNearTop = () => bar.getAttribute("data-navfrost") === "" && scrollY < innerHeight / 4;
     const tail = () => {
-      if (!(lite && !overHero() && Math.max(0, scrollY) === b.lastY && !playing() && !frostNearTop())) b.raf ||= requestAnimationFrame(look);
+      if (!(lite && !overHero() && Math.max(0, scrollY) === b.lastY && !playing() && !frostNearTop()) && (overHero() || spaced()))
+        b.raf ||= requestAnimationFrame(look);
       // over the homepage hero the words sit on moving photos with no ground: every frame there, 60ms elsewhere
       if (performance.now() < until) b.timer = window.setTimeout(tail, overHero() ? 16 : homefix() ? 100 : 60);
     };
@@ -901,7 +944,7 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
       until = performance.now() + 1100;
       clearTimeout(b.timer);
       b.timer = window.setTimeout(tail, 60);
-      if (!b.raf && performance.now() - b.last > (overHero() ? 12 : homefix() ? 100 : 50)) b.raf = requestAnimationFrame(look);
+      if (!b.raf && performance.now() - b.last > (overHero() ? 12 : homefix() ? 100 : 50) && (overHero() || spaced())) b.raf = requestAnimationFrame(look);
     };
     poke = ask;
     // the wall tilts with the mouse (motion/depth.ts): look while it moves, rest 1.1s after it stops

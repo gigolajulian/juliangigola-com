@@ -22,7 +22,8 @@ const SCALE = { min: 0.5, max: 2, step: 0.05 };
 /** One frame on the field: its project (index into `list`), photo, height / width, alt, colour. */
 type Frame = { p: number; src: string; r: number; alt: string; color?: string };
 type Col = { items: { i: number; y: number; h: number }[]; period: number; off: number };
-type Cell = { f: HTMLElement; img: HTMLImageElement; cap: HTMLElement; i: number };
+/** A pooled cell: its frame (`i`), the place it shows (`key`), and the size and place last written, so a still cell writes nothing. */
+type Cell = { f: HTMLElement; img: HTMLImageElement; cap: HTMLElement; i: number; key: string; w: number; h: number; tf: string };
 type Opened = { i: number; from: DOMRect };
 type Frames = Record<string, [string, number, string, string][]>;
 // `/canvas.json` is kept after the first open, so the next one starts on every frame.
@@ -79,6 +80,9 @@ export function WorkCanvas({
   const [ready, setReady] = React.useState(!!kept);
   // Two frames after the field is laid out, so building it does not land on the first frame of the motion.
   const [shown, setShown] = React.useState(false);
+  /* Once the frames have landed their entrance is taken off: a cell that hides and shows again during a pan would
+     play it again, a frame arriving late (perf survey, 2026-12-20). Last delay 360ms plus 500ms. */
+  const [landed, setLanded] = React.useState(false);
   React.useEffect(() => {
     if (!ready) return;
     let id = requestAnimationFrame(() => {
@@ -87,7 +91,20 @@ export function WorkCanvas({
     return () => cancelAnimationFrame(id);
   }, [ready]);
   React.useEffect(() => {
-    if (kept) return;
+    if (!shown) return;
+    const t = setTimeout(() => setLanded(true), 900);
+    return () => clearTimeout(t);
+  }, [shown]);
+  React.useEffect(() => {
+    /* The warm-up (work.tsx) can land between the first render and this effect: take its frames, or the canvas
+       waited for a fetch it never made and stayed hidden (QA, 2026-12-20, Strip to Canvas at about 2.5s). */
+    if (kept) {
+      /* eslint-disable react-hooks/set-state-in-effect */
+      setAll(kept);
+      setReady(true);
+      /* eslint-enable react-hooks/set-state-in-effect */
+      return;
+    }
     let live = true;
     fetch("/canvas.json")
       .then((r) => (r.ok ? r.json() : null))
@@ -159,17 +176,25 @@ export function WorkCanvas({
       return p;
     };
 
+    /* Cells are kept by the place they show (column, loop, item), so a pan moves them and never hands their photo to
+       another cell. Handed out by draw order, one frame leaving the top of a column passed every later photo along
+       to the next cell: 2,200 new `src` a pan, each one fading in again (perf survey, 2026-12-20). */
+    /* The cells sit at their place in the field, in one layer the camera moves: a pan writes one transform, not one
+       per cell (each wrote restyled every cell, 20ms a frame at 2x CPU). */
+    const world = document.createElement("div");
+    world.className = "cv-world";
+    el.appendChild(world);
     const pool: Cell[] = [];
-    const cell = (n: number) => {
-      while (pool.length <= n) {
-        const f = document.createElement("figure");
-        f.className = "cv-cell";
-        f.style.setProperty("--k", String(pool.length)); // the frames land in this order
-        f.innerHTML = '<img alt="" draggable="false" decoding="async"><span class="cv-cap lbl"></span>';
-        el.appendChild(f);
-        pool.push({ f, img: f.firstChild as HTMLImageElement, cap: f.lastChild as HTMLElement, i: -1 });
-      }
-      return pool[n];
+    const placed = new Map<string, Cell>();
+    const make = () => {
+      const f = document.createElement("figure");
+      f.className = "cv-cell";
+      f.style.setProperty("--k", String(pool.length)); // the frames land in this order
+      f.innerHTML = '<img alt="" draggable="false" decoding="async"><span class="cv-cap lbl"> </span>';
+      world.appendChild(f);
+      const c: Cell = { f, img: f.firstChild as HTMLImageElement, cap: f.lastChild as HTMLElement, i: -1, key: "", w: 0, h: 0, tf: "" };
+      pool.push(c);
+      return c;
     };
 
     // Camera position, velocity in px per ms, and a wheel notch's target.
@@ -180,55 +205,81 @@ export function WorkCanvas({
     let tx: number | null = null,
       ty: number | null = null;
     const draw = () => {
+      // read once, before any write: a read of `innerHeight` after a style write lays the page out again (phones)
+      const vw = innerWidth,
+        vh = innerHeight;
       const cw = W + GAP;
       const c0 = Math.floor(x / cw) - 1,
-        c1 = Math.ceil((x + innerWidth) / cw) + 1;
-      let n = 0;
+        c1 = Math.ceil((x + vw) / cw) + 1;
+      // what shows this frame, by place
+      // `sx`, `sy`: a place in the field; the camera's offset is the world layer's
+      const want: { key: string; it: Col["items"][number]; sx: number; sy: number }[] = [];
+      world.style.transform = `translate3d(${-x}px,${-y}px,0)`;
       for (let ci = c0; ci <= c1; ci++) {
         const col = cols[mod(ci, COLS)],
-          sx = ci * cw - x,
+          sx = ci * cw,
           base = y - col.off;
         const r0 = Math.floor(base / col.period) - 1,
-          r1 = Math.ceil((base + innerHeight) / col.period);
+          r1 = Math.ceil((base + vh) / col.period);
         for (let r = r0; r <= r1; r++)
-          for (const it of col.items) {
+          col.items.forEach((it, k) => {
             const sy = r * col.period + it.y - base;
-            if (sy > innerHeight + 40 || sy + it.h < -40) continue;
-            const p = cell(n++);
-            if (p.i !== it.i) {
-              p.i = it.i;
-              const fr = frames[it.i],
-                w = list[fr.p],
-                ip = props(it.i);
-              // ds: the cell says how wide it is, so the browser takes the small file and not the full photo
-              if (ds) p.img.sizes = `${W}px`;
-              if (ip.srcSet) p.img.srcset = ip.srcSet;
-              else p.img.removeAttribute("srcset");
-              p.img.src = ip.src;
-              // A photo fades in over its colour when it lands, instead of popping.
-              if (!p.img.complete) {
-                const im = p.img;
-                im.style.opacity = "0";
-                im.onload = im.onerror = () => (im.style.opacity = "");
-              }
-              p.img.alt = fr.alt;
-              // ds: a frame still on its way shows in the page tone (ds.css), never its own bright colour
-              p.f.style.backgroundColor = ds ? "" : (fr.color ?? "");
-              p.cap.textContent = `${w.name} · ${w.disciplines.join(", ")}`;
-              p.f.dataset.i = String(it.i);
-            }
-            p.f.style.width = `${W}px`;
-            p.f.style.height = `${it.h}px`;
-            p.f.style.transform = `translate3d(${sx}px,${sy}px,0)`;
-            p.f.style.display = "";
-          }
+            if (sy > vh + 40 || sy + it.h < -40) return;
+            want.push({ key: `${ci}:${r}:${k}`, it, sx, sy: sy + y });
+          });
       }
-      // Every spare cell hides, also one a relayout already marked stale (i = -1).
-      for (let k = n; k < pool.length; k++)
-        if (pool[k].f.style.display !== "none") {
-          pool[k].f.style.display = "none";
-          pool[k].i = -1;
+      // places that left free their cells; a new place takes a free cell, the one with its photo if there is one
+      const keys = new Set(want.map((w) => w.key));
+      const free: Cell[] = [];
+      for (const [k, c] of placed)
+        if (!keys.has(k)) {
+          placed.delete(k);
+          free.push(c);
         }
+      for (const c of pool) if (!c.key) free.push(c);
+      for (const { key, it, sx, sy } of want) {
+        let p = placed.get(key);
+        if (!p) {
+          const same = free.findIndex((c) => c.i === it.i);
+          p = (same >= 0 ? free.splice(same, 1)[0] : free.pop()) ?? make();
+          p.key = key;
+          placed.set(key, p);
+        }
+        if (p.i !== it.i) {
+          p.i = it.i;
+          const fr = frames[it.i],
+            w = list[fr.p],
+            ip = props(it.i);
+          // ds: the cell says how wide it is, so the browser takes the small file and not the full photo
+          if (ds) p.img.sizes = `${W}px`;
+          if (ip.srcSet) p.img.srcset = ip.srcSet;
+          else p.img.removeAttribute("srcset");
+          p.img.src = ip.src;
+          // A photo fades in over its colour when it lands, instead of popping.
+          if (!p.img.complete) {
+            const im = p.img;
+            im.style.opacity = "0";
+            im.onload = im.onerror = () => (im.style.opacity = "");
+          }
+          p.img.alt = fr.alt;
+          // ds: a frame still on its way shows in the page tone (ds.css), never its own bright colour
+          p.f.style.backgroundColor = ds ? "" : (fr.color ?? "");
+          /* The caption's one text node is edited in place: a new node is a change to the tree, and every `html:has()`
+             rule in the site's CSS then restyled the whole page under the canvas, each frame of a pan. */
+          (p.cap.firstChild as Text).nodeValue = `${w.name} · ${w.disciplines.join(", ")}`;
+          p.f.dataset.i = String(it.i);
+        }
+        if (p.w !== W) p.f.style.width = `${(p.w = W)}px`;
+        if (p.h !== it.h) p.f.style.height = `${(p.h = it.h)}px`;
+        const tf = `translate3d(${sx}px,${sy}px,0)`;
+        if (p.tf !== tf) p.f.style.transform = p.tf = tf;
+        if (p.f.style.display) p.f.style.display = "";
+      }
+      // Every spare cell hides. It keeps its photo, so a place that comes back soon takes it again with nothing to load.
+      for (const c of free) {
+        c.key = "";
+        if (c.f.style.display !== "none") c.f.style.display = "none";
+      }
     };
 
     let last = 0,
@@ -358,7 +409,13 @@ export function WorkCanvas({
       kick();
     };
     const relayout = () => {
-      for (const p of pool) p.i = -1;
+      for (const p of pool) {
+        p.i = -1;
+        p.key = "";
+        p.w = p.h = 0;
+        p.tf = "";
+      }
+      placed.clear();
       layout();
       draw();
     };
@@ -397,7 +454,7 @@ export function WorkCanvas({
       removeEventListener("keydown", onKey);
       removeEventListener("resize", relayout);
       html.style.overflow = was;
-      for (const p of pool) p.f.remove();
+      world.remove();
     };
   }, [frames, list, onClose]);
 
@@ -425,7 +482,7 @@ export function WorkCanvas({
 
   return (
     <div
-      className={`cv ${shown ? "in" : "wait"}${out ? " out" : ""}`}
+      className={`cv ${shown ? "in" : "wait"}${landed ? " landed" : ""}${out ? " out" : ""}`}
       style={{ "--cv-top": `${top}px` } as React.CSSProperties}
       data-lenis-prevent
       role="dialog"

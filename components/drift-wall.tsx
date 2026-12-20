@@ -459,7 +459,8 @@ export function DriftWall({
 
   const renderTile = (item: DriftWallItem, id: string, colIndex: number): ReactNode => {
     const inner = (
-      <span className="drift-wall__inner">
+      // `data-cover`: cover art is square (cover.css), said here, not by a `:has(img[src])` rule (see there)
+      <span className="drift-wall__inner" data-cover={item.image.includes("/covers/") ? "" : undefined}>
         {/* eslint-disable-next-line @next/next/no-img-element -- the site passes loader-sized URLs */}
         <img
           src={shown ? item.image : undefined}
