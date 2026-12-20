@@ -779,20 +779,22 @@ function CvProject({
       fly(true);
     };
     /* Unseen until the first screen's photos are decoded (250ms at most; the press already warmed them), so none
-       appears mid-flight. The cover stays put meanwhile. */
-    wr.style.visibility = "hidden";
+       appears mid-flight. The cover stays put meanwhile. Held by opacity, not visibility. */
+    wr.style.willChange = "opacity";
+    wr.style.opacity = "0";
+    wr.style.pointerEvents = "none";
     const first = pfs.filter((_, k) => boxes[k].y < r0.clientHeight).map((f) => f.querySelector("img")!);
     Promise.race([Promise.all(first.map((im) => im.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 250))]).then(() => {
       if (!live || phase.current !== "wait") return;
       phase.current = "open";
       fly(true, true);
-      wr.style.visibility = "";
+      wr.style.opacity = wr.style.pointerEvents = "";
       focus();
     });
     return () => {
       live = false;
       for (const a of anims) a.cancel();
-      wr.style.visibility = "";
+      wr.style.opacity = wr.style.pointerEvents = "";
     };
   }, [from, collapseRef, still]);
   /* A tap on a cover sends its click after the layer is up, to whatever is now under the finger: a click within 120ms
@@ -827,12 +829,13 @@ function CvProject({
           </div>
         </div>
         <div className="cv-proj-grid" onClick={(e) => !ghost(e) && !closing() && e.target === e.currentTarget && collapseRef.current()}>
-          {list.map((f) => (
+          {list.map((f, k) => (
             <button
               key={f.src}
               type="button"
               className="cv-pf"
-              style={{ aspectRatio: `1 / ${shape(f.r)}`, backgroundColor: f.color }}
+              // the first frame is the cover: it lies on top while they sit on the cover's place, so nothing swaps at take-off
+              style={{ aspectRatio: `1 / ${shape(f.r)}`, backgroundColor: f.color, zIndex: list.length - k }}
               aria-label={f.alt || w.name}
               onClick={(e) => !ghost(e) && !closing() && onFrame(f, e.currentTarget.getBoundingClientRect())}
             >
