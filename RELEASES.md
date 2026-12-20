@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.629
+
+Canvas covers mode, header and scroll lag fix
+
 ## v3.0.628
 
 New uploads fit the 2500x2000 box
