@@ -30,7 +30,7 @@ const W = 280;
 const GAP = 16;
 
 type Person = { handle: string; name: string | null; role: string; avatar: string | null };
-type Spot = { left: number; top: number; dir: "r" | "l" | "u" | "d" };
+type Spot = { left: number; top: number; dir: "r" | "l" };
 
 /* One card on the page at a time: opening one shuts the last, and with one open the next name opens at once. */
 let shutLast: (() => void) | null = null;
@@ -53,8 +53,8 @@ export function CreditsHover({ children, ...who }: Person & { children: React.Re
     if (shutLast && shutLast !== shut) shutLast();
     shutLast = shut;
     /* Never over another credit, so the next name stays in reach. In a list of rows (the `?ds` credits) it stands
-       right of the widest name, or left of the list where the right has no room; in the two-column list it stands
-       over the name, or under it at the top of the window. */
+       right of the widest name, or left of the list where the right has no room; in the two-column list, where each
+       name ends its row, it stands left of the name, over the row's own role. */
     const dl = el.current?.closest("dl");
     if (dl) {
       const right = Math.max(...[...dl.querySelectorAll("a")].map((n) => n.getBoundingClientRect().right));
@@ -62,8 +62,12 @@ export function CreditsHover({ children, ...who }: Person & { children: React.Re
       const left = dir === "r" ? right + GAP : Math.max(16, dl.getBoundingClientRect().left - GAP - W);
       setSpot({ left, top: Math.max(16, Math.min(a.top - 16, window.innerHeight - 160)), dir });
     } else {
-      const dir = a.top > 200 ? "u" : "d";
-      setSpot({ left: Math.max(16, Math.min(a.left, window.innerWidth - W - 16)), top: dir === "u" ? a.top - GAP : a.bottom + GAP, dir });
+      const dir = a.left - GAP - W >= 16 ? "l" : "r";
+      setSpot({
+        left: dir === "l" ? a.left - GAP - W : a.right + GAP,
+        top: Math.max(16, Math.min(a.top - 16, window.innerHeight - 160)),
+        dir,
+      });
     }
     setOpen(true);
   }, [shut]);
@@ -105,7 +109,7 @@ export function CreditsHover({ children, ...who }: Person & { children: React.Re
       className="crh"
       onPointerEnter={(e) => e.pointerType === "mouse" && hold(shutLast ? 0 : OPEN)}
       onPointerLeave={leave}
-      onFocus={(e) => e.target.matches(":focus-visible") && hold(0)}
+      onFocus={(e) => e.target.matches(":focus-visible") && hold(OPEN)}
       onBlur={shut}
     >
       {children}
@@ -142,6 +146,10 @@ function Card({
     return () => cancelAnimationFrame(id);
   }, [open]);
   const shown = open && on;
+  // Shut before its first frame: no transition runs to say it is gone.
+  React.useEffect(() => {
+    if (!open && !on) onGone();
+  }, [open, on, onGone]);
   return (
     <div
       aria-hidden
