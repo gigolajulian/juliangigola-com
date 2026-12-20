@@ -49,7 +49,7 @@ function sleeves(out: FrameItem[], f: FrameItem) {
 
 /* These chips show their gallery's frames in the grid
    instead of its one cover. */
-const FRAME_CHIPS = ["automotive", "product-stills", "graduation", "events", "headshots", "places", "weddings"];
+const FRAME_CHIPS = ["automotive", "product-stills", "graduation", "events", "headshots", "places", "weddings", "coverart"];
 const FRAMES = Object.fromEntries(
   CATEGORIES.filter((c) => FRAME_CHIPS.includes(c.slug)).map((c) => [
     categoryLabel(c),

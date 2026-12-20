@@ -23,6 +23,9 @@ import { useScopeDraw } from "@/components/portfolio/use-scope-draw";
 import { useHeaderSearch } from "@/components/portfolio/use-header-search";
 import { useCoverPreload } from "@/components/portfolio/use-cover-preload";
 import { CROSS, LOUPE, SearchField, Views } from "@/components/portfolio/work-tools";
+import { useWall } from "@/lib/flags/wall";
+import { LENSES, ROOMS, roomForCat, type LensKey, type Room } from "@/lib/work/lenses";
+import { LensBar, RoomBand, WallSections, jumpTo, useWallModel } from "@/components/portfolio/wall";
 
 // project-viewer.tsx loads the viewer from here.
 export { FrameView };
@@ -115,15 +118,26 @@ export function WorkIndex({
     return () => removeEventListener("pagehide", save);
   }, []);
   const [filter, setFilter] = React.useState("All");
+  /* The Wall (flag): the lens sits over the filter, which then holds the room's chip label (wall.tsx). */
+  const wall = useWall();
+  const [lens, setLens] = React.useState<LensKey>("all");
+  const [slot, setSlot] = React.useState<HTMLElement | null>(null);
   const [at, setAt] = React.useState<number | null>(null);
   const closeView = React.useCallback(() => setAt(null), []);
   /* `?d=<slug>`: the retired discipline pages and the site's links land here
      with that chip on. Read after mount, so the page itself stays static. */
   React.useEffect(() => {
-    const d = chip[new URLSearchParams(location.search).get("d") ?? ""];
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (d) setFilter(d);
-  }, [chip]);
+    const slug = new URLSearchParams(location.search).get("d") ?? "";
+    const d = chip[slug];
+    const w = wall ? roomForCat(slug) : null;
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (w) {
+      // The Wall: that category's lens, and its room unless the lens has only that one.
+      setLens(w.lens);
+      setFilter(ROOMS[w.lens].length > 1 ? (d ?? "All") : "All");
+    } else if (d) setFilter(d);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [chip, wall]);
   const [view, setView] = React.useState<"grid" | "strip" | "color">("grid");
   const [back, setBack] = React.useState<"grid" | "strip">("grid");
   /* The canvas lies over whichever view is on, under the page's own title and
@@ -223,7 +237,7 @@ export function WorkIndex({
   /* A chip or a view button answers the click first: `next` is what the visitor picked, painted on the control in this
      frame. The grid is rebuilt two frames later; the click used to hold the page still for 0.4 to 0.8s with nothing
      changed. Not a React transition: under the page boundary that starts a view transition, a page slide on a chip. `next` clears in the same commit as the grid. */
-  const [next, setNext] = React.useState<{ filter?: string; view?: "grid" | "strip" | "color" } | null>(null);
+  const [next, setNext] = React.useState<{ filter?: string; view?: "grid" | "strip" | "color"; lens?: LensKey } | null>(null);
   const flipped = (pick: NonNullable<typeof next>, set: () => void) => {
     setNext((n) => ({ ...n, ...pick }));
     // Two frames: the first paints the control. One was not enough, React could commit the grid before that frame was shown.
@@ -367,7 +381,7 @@ export function WorkIndex({
       tl.progress(1);
       ghost?.remove();
     };
-  }, [view, filter]);
+  }, [view, filter, lens]);
   const bar = React.useRef<HTMLDivElement>(null);
   const chips = React.useRef<HTMLDivElement>(null);
   const chipsBar = React.useRef<HTMLDivElement>(null);
@@ -386,20 +400,26 @@ export function WorkIndex({
     },
     [counts],
   );
+  // The Wall: its lens and room already chose the projects (and their order); the search narrows them.
+  const wm = useWallModel(work, chip, frames, lens, filter, wall);
   const list = React.useMemo(
     () =>
-      work.filter(
+      wm.list.filter(
         (p) =>
-          (filter === "All" || p.disciplines.includes(filter)) &&
+          (wall || filter === "All" || p.disciplines.includes(filter)) &&
           (!q || `${p.name} ${p.disciplines.join(" ")} ${p.credits}`.toLowerCase().includes(q)),
       ),
-    [work, filter, q],
+    [wm.list, wall, filter, q],
   );
   /* The canvas always shows every frame: a chip or a
      search sorts its projects to the front, the rest follow. */
   const field = React.useMemo(() => [...list, ...work.filter((p) => !list.includes(p))], [list, work]);
   /* A gallery chip with no search shows its frames, not its one cover. */
   const shown = !q ? frames[filter] : undefined;
+  /* The Wall, under a lens with 2+ rooms: a room picked gets its band; none picked, the grid is one section per room. */
+  const lensMulti = wall && wm.rooms.length > 1;
+  const band = lensMulti && !q ? wm.room : null;
+  const secs = lensMulti && !wm.room && !q && view === "grid";
   /* The strip runs a gallery out too: its chip shows every frame, and under
      All a gallery's project opens into its frames where it sits, its caption
      on the first. Cover Art stays one cell under All. */
@@ -530,6 +550,56 @@ export function WorkIndex({
     act();
     setUnfold(false);
   };
+  /* The Wall's controls: a tab, a room chip, a section's name. They go through `flipped`, so the covers fly as a chip's do.
+     A pick from far down the page starts at the top of its list, just under the sticky bar. */
+  const lensOn = next?.lens ?? lens;
+  const roomOn = wall && lensOn !== "all" ? (wm.rooms.find((r) => wm.label(r) === filterOn) ?? null) : null;
+  // Where the search and the view buttons ride once their row has scrolled away: the lens row, or the header.
+  const dock = () => (wall ? slot : document.getElementById("hdr-tools"));
+  const wallTop = () => {
+    const t = (document.querySelector("#p-work .wtools")?.getBoundingClientRect().bottom ?? 0) + scrollY - (document.querySelector(".site-hdr")?.getBoundingClientRect().height ?? 0);
+    if (scrollY > t) scrollTo(0, t);
+  };
+  const pickRoom = (r: Room | null) => {
+    const d = r ? wm.label(r) : "All";
+    if (d === filterOn) return;
+    flipped({ filter: d }, () => {
+      setFilter(d);
+      wallTop();
+    });
+    filterUrl(r?.cats[0]);
+  };
+  const pickLens = (k: LensKey) => {
+    if (k === lensOn) return filterOn === "All" ? undefined : pickRoom(null);
+    flipped({ lens: k, filter: "All" }, () => {
+      setLens(k);
+      setFilter("All");
+      wallTop();
+    });
+    filterUrl();
+  };
+  // A chip jumps to its section; once a room is picked it is a selector, and tapping the pressed one goes back to the sections.
+  const pickChip = (r: Room) => {
+    if (roomOn) pickRoom(roomOn === r ? null : r);
+    else if (view !== "grid" || canvas || q || !jumpTo(r.k)) pickRoom(r);
+  };
+  /* 1 to 6 pick a lens, Esc steps back (out of a room first). Not in a field, the viewer or the canvas, nor with a modifier. */
+  React.useEffect(() => {
+    if (!wall) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.isComposing || canvas || at !== null) return;
+      if ((e.target as HTMLElement | null)?.closest?.("input,textarea,select,[contenteditable],dialog") || document.querySelector("dialog[open]")) return;
+      const n = Number(e.key);
+      if (Number.isInteger(n) && n >= 1 && n <= LENSES.length) pickLens(LENSES[n - 1].k);
+      else if (e.key === "Escape" && (filterOn !== "All" || lensOn !== "all")) {
+        if (roomOn) pickRoom(null);
+        else pickLens("all");
+      } else return;
+      e.preventDefault();
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  });
   const searchField = (head: boolean) => <SearchField head={head} raw={raw} setRaw={setRaw} setRowOn={setRowOn} close={close} />;
   const views = (
     <Views
@@ -554,12 +624,13 @@ export function WorkIndex({
         className={
           (view === "strip" ? "v3page strip-on" : view === "color" ? "v3page color-on" : "v3page") +
           // Canvas on: everything under the toolbar hides once the canvas has faded in over it.
-          (canvas ? " cv-on" : "")
+          (canvas ? " cv-on" : "") +
+          (wall ? " wall-on" : "")
         }
         id="p-work"
       >
         <div className="pg-head">
-          <h1 className="pg-t">{filter === "All" ? "Portfolio" : filter}</h1>
+          <h1 className="pg-t">{wall || filter === "All" ? "Portfolio" : filter}</h1>
         </div>
         {/* One sticky glass bar on desktop; display:contents elsewhere. */}
         <div className="whead">
@@ -611,8 +682,23 @@ export function WorkIndex({
             <i />
           </div>
         </div>
-        <p className="wnote lbl mute" aria-live="polite">
-          {q ? `${plural(list.length)} matching “${q}”` : shown ? `${shown.length} frames` : plural(list.length)}
+        {wall ? (
+          <LensBar
+            pressed={lensOn}
+            lens={lens}
+            counts={wm.counts!}
+            rooms={wm.rooms}
+            room={roomOn}
+            count={wm.count}
+            onLens={pickLens}
+            onRoom={pickChip}
+            setSlot={setSlot}
+          />
+        ) : null}
+        {band ? <RoomBand lens={lens} room={band} n={shown ? shown.length : wm.count(band)} frames={!!shown} /> : null}
+        {/* With the band up its count is the band's: the line stays for a screen reader. */}
+        <p className={band ? "wnote lbl mute sr-only" : "wnote lbl mute"} aria-live="polite">
+          {q ? `${plural(list.length)} matching “${q}”` : shown ? `${shown.length} frames` : plural(list.length - (wall ? list.filter((p) => wm.second.has(p.slug)).length : 0))}
         </p>
         {q && !list.length ? <p className="wnone mute">Nothing matches that search yet.</p> : null}
         {view === "grid" && shown ? (
@@ -627,12 +713,26 @@ export function WorkIndex({
         ) : shown ? (
           <FrameView list={shown} at={at} onGo={setAt} onClose={closeView} />
         ) : null}
-        {view === "grid" && !shown ? (
+        {view === "grid" && !shown && secs ? (
+          <WallSections
+            lens={lens as Exclude<LensKey, "all">}
+            list={list}
+            cats={wm.cats}
+            second={wm.second}
+            frames={frames}
+            label={wm.label}
+            count={wm.count}
+            whole={whole}
+            first={FIRST}
+            onRoom={pickRoom}
+          />
+        ) : null}
+        {view === "grid" && !shown && !secs ? (
           <div className="wgrid">
             {(whole ? list : list.slice(0, FIRST)).map((p, n) => (
               /* Eight eager: every first-screen row at every width plus at most one more, all within 1.5 screens (12 put a
                  third row, 1.6 screens down, at 1440). The rest stay lazy; useCoverPreload asks for them ahead of the scroll. */
-              <Tile key={p.slug} p={p} first={n < 8} />
+              <Tile key={p.slug} p={p} first={n < 8} dim={wm.second.has(p.slug)} />
             ))}
           </div>
         ) : null}
@@ -708,7 +808,7 @@ export function WorkIndex({
           </div>
         ) : null}
         {pin &&
-          document.getElementById("hdr-tools") &&
+          dock() &&
           createPortal(
             <div className={hs ? "htools lbl open" : "htools lbl"}>
               {hs ? (
@@ -739,7 +839,7 @@ export function WorkIndex({
               )}
               {views}
             </div>,
-            document.getElementById("hdr-tools")!,
+            dock()!,
           )}
         {canvas || leaving
           ? createPortal(

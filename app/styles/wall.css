@@ -1,0 +1,438 @@
+/* The Wall: the lens front end of /portfolio (components/portfolio/wall.tsx), behind lib/flags/wall.ts.
+   Every rule sits under #p-work.wall-on, so with the flag off the page is the one it was. Tokens only. */
+
+/* The lens bar takes the place of the chip row. */
+.v3 #p-work.wall-on :is(.chips, .chips-bar) {
+  display: none;
+}
+.v3 #p-work.wall-on .whead {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+/* The bar sticks right under the site header (wall.tsx measures its height into --wh). On a touch screen the header
+   tucks away on the way down, and the bar rises to the top with it. */
+.v3 #p-work.wall-on .wlens {
+  position: sticky;
+  top: var(--wh, 60px);
+  z-index: 25;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  transition: top 0.25s var(--oc-ease, ease);
+}
+:root[data-tuck] .v3 #p-work.wall-on .wlens {
+  top: 0;
+}
+/* The canvas lies under the toolbar, and the lens bar is the toolbar's last row: it stays. */
+.v3 #p-work.wall-on.cv-on > .wlens {
+  visibility: visible;
+  transition: top 0.25s var(--oc-ease, ease);
+}
+
+/* Row 1: the lenses as tabs, the lens's ask, then the search and the view buttons once their row has scrolled away. */
+.v3 #p-work.wall-on .wr1 {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 0 var(--gr) 0 var(--g);
+}
+.v3 #p-work.wall-on .wtabs,
+.v3 #p-work.wall-on .wchips {
+  scrollbar-width: none;
+  overflow-x: auto;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+}
+.v3 #p-work.wall-on :is(.wtabs, .wchips).at-end {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.v3 #p-work.wall-on :is(.wtabs, .wchips)::-webkit-scrollbar {
+  display: none;
+}
+.v3 #p-work.wall-on .wtabs {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 26px;
+}
+.v3 #p-work.wall-on .wtabs button {
+  position: relative;
+  flex: none;
+  height: 40px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--mute);
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.v3 #p-work.wall-on .wtabs button span {
+  margin-left: 7px;
+}
+.v3 #p-work.wall-on .wtabs button::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s var(--ease-spring);
+}
+.v3 #p-work.wall-on .wtabs button[aria-pressed="true"] {
+  color: var(--ink);
+}
+.v3 #p-work.wall-on .wtabs button[aria-pressed="true"]::after {
+  transform: none;
+}
+@media (hover: hover) {
+  .v3 #p-work.wall-on .wtabs button:hover {
+    color: var(--ink);
+  }
+}
+.v3 #p-work.wall-on :is(.wtabs button, .wchips button, .rsh .wnm, .wmore, .rgo):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.v3 #p-work.wall-on .wcta {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+}
+.v3 #p-work.wall-on .wctar {
+  display: none;
+}
+.v3 #p-work.wall-on .wtslot {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.v3 #p-work.wall-on .wtslot:empty {
+  display: none;
+}
+/* The tools in this row are the header's (v3.css), set in the flow here and not pinned to the header or its corner. */
+:root[data-pft][data-tuck] .v3 #p-work.wall-on .htools,
+.v3 #p-work.wall-on .htools {
+  position: static;
+  padding: 0;
+  background: none;
+  border: 0;
+  translate: none;
+  pointer-events: auto;
+}
+@media (min-width: 701px) {
+  .v3 #p-work.wall-on .htools.open {
+    flex: 1;
+  }
+}
+
+/* Row 2: the rooms of the lens, slid in. */
+.v3 #p-work.wall-on .wr2 {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.38s var(--ease-spring);
+}
+.v3 #p-work.wall-on .wr2.on {
+  grid-template-rows: 1fr;
+  box-shadow: inset 0 1px 0 var(--line);
+}
+.v3 #p-work.wall-on .wr2 > div {
+  overflow: hidden;
+  min-height: 0;
+}
+.v3 #p-work.wall-on .wchips {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  padding: 9px var(--gr) 11px var(--g);
+}
+.v3 #p-work.wall-on .wchips button {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--mute);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+}
+.v3 #p-work.wall-on .wchips button span {
+  margin-left: 6px;
+}
+.v3 #p-work.wall-on .wchips button::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+.v3 #p-work.wall-on .wchips button:is([aria-pressed="true"], [aria-current="true"]) {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .v3 #p-work.wall-on .wchips button:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+}
+
+/* A room picked: its name, how many, the lens's ask and the room's own page. */
+.v3 #p-work.wall-on .wband {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 28px var(--gr) 0 var(--g);
+}
+.v3 #p-work.wall-on .wband .bn {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.v3 #p-work.wall-on .wband h2 {
+  margin: 0;
+  font: 900 clamp(2.25rem, calc(5.4 * var(--v3u)), 5rem) / 0.9 var(--display);
+  letter-spacing: -0.05em;
+}
+.v3 #p-work.wall-on :is(.wband, .rsh) .cnt {
+  color: var(--mute);
+}
+.v3 #p-work.wall-on .wband .acts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.v3 #p-work.wall-on .wband .btn {
+  height: 32px;
+  padding: 0 14px;
+}
+.v3 #p-work.wall-on .rgo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  transition: border-color 0.2s;
+}
+@media (hover: hover) {
+  .v3 #p-work.wall-on .rgo:hover {
+    border-color: var(--ink);
+  }
+}
+
+/* Under a lens, no room: one flat section per room. */
+.v3 #p-work.wall-on .wsecs {
+  padding: 16px var(--gr) 72px var(--g);
+}
+.v3 #p-work.wall-on .rsec {
+  margin-top: 48px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+.v3 #p-work.wall-on .rsec:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.v3 #p-work.wall-on .rsh {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 24px;
+}
+.v3 #p-work.wall-on .rsh .wnm {
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+  font: 900 clamp(1.75rem, calc(3.4 * var(--v3u)), 3.25rem) / 0.9 var(--display);
+  letter-spacing: -0.05em;
+  transition: color 0.2s;
+}
+@media (hover: hover) {
+  .v3 #p-work.wall-on .rsh .wnm:hover {
+    color: var(--accent);
+  }
+}
+.v3 #p-work.wall-on .rsh .rgo {
+  margin-left: auto;
+}
+.v3 #p-work.wall-on .rsec .wgrid {
+  padding: 0;
+}
+
+/* Columns: 5 from 1760, 4 to 1100, 3 to 700, 2 on a phone (wall.tsx's COLS has the same lines). */
+.v3 #p-work.wall-on {
+  --wc: 4;
+  --wgap: 12px;
+}
+@media (min-width: 1760px) {
+  .v3 #p-work.wall-on {
+    --wc: 5;
+  }
+}
+@media (max-width: 1100px) {
+  .v3 #p-work.wall-on {
+    --wc: 3;
+  }
+}
+@media (max-width: 700px) {
+  .v3 #p-work.wall-on {
+    --wc: 2;
+    --wgap: 10px;
+  }
+}
+.v3 #p-work.wall-on .wgrid {
+  grid-template-columns: repeat(var(--wc), minmax(0, 1fr));
+}
+.v3 #p-work.wall-on .wframes > .wt {
+  --cw: calc((100cqw - (var(--wc) - 1) * var(--wgap)) / var(--wc));
+}
+/* A project a lens only also shows. Hovering a tile moves only its own photo (v3.css). */
+.v3 #p-work.wall-on .wt.dim {
+  opacity: 0.55;
+}
+/* Cover Art is square art and a landscape frame is shown whole: neither is cropped. */
+.v3 #p-work.wall-on :is(.rsec .wframes .wide, .wframes.square) .ph img {
+  object-fit: contain;
+}
+/* The "+N" that picks the room, in the place of the next frame. */
+.v3 #p-work.wall-on .wmore {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+  height: calc(var(--cw) * 4 / 3);
+  padding: 0;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.v3 #p-work.wall-on .wframes.square .wmore {
+  height: var(--cw);
+}
+.v3 #p-work.wall-on .wmore .wmn {
+  font: 900 clamp(1.5rem, calc(3 * var(--v3u)), 2.75rem) / 1 var(--display);
+  letter-spacing: -0.05em;
+}
+.v3 #p-work.wall-on .wmore svg {
+  color: var(--mute);
+}
+@media (hover: hover) {
+  .v3 #p-work.wall-on .wmore:hover {
+    border-color: var(--ink);
+  }
+}
+/* The color view's panel stays under the bar. */
+.v3 #p-work.wall-on .sc-panel {
+  top: 168px;
+}
+
+@media (max-width: 700px) {
+  .v3 #p-work.wall-on .wr1 {
+    margin: 0;
+  }
+  .v3 #p-work.wall-on .wtabs {
+    gap: 22px;
+    padding: 0 var(--g);
+  }
+  .v3 #p-work.wall-on .wtabs button::before {
+    content: "";
+    position: absolute;
+    inset: -2px -8px;
+  }
+  .v3 #p-work.wall-on .wtslot {
+    padding-right: calc(var(--gr) - 4px);
+  }
+  .v3 #p-work.wall-on .wcta {
+    display: none;
+  }
+  /* The ask is a full-width row under the chips, never over a photo. */
+  .v3 #p-work.wall-on .wctar {
+    display: block;
+    padding: 12px var(--gr) 14px var(--g);
+  }
+  .v3 #p-work.wall-on .wctar .btn {
+    width: 100%;
+    height: 44px;
+    justify-content: center;
+  }
+  /* The open search takes the lens row, as the header's did the header. */
+  .v3 #p-work.wall-on .htools::after {
+    display: none;
+  }
+  .v3 #p-work.wall-on .htools.open {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 0 var(--gr) 0 var(--g);
+    background: var(--bg);
+  }
+  .v3 #p-work.wall-on .wband {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .v3 #p-work.wall-on .wband h2 {
+    font-size: clamp(2.25rem, calc(11 * var(--v3u)), 3rem);
+  }
+  .v3 #p-work.wall-on .wband .acts .btn {
+    flex: 1;
+    height: 44px;
+    justify-content: center;
+  }
+  .v3 #p-work.wall-on .rsh {
+    margin-bottom: 18px;
+  }
+  .v3 #p-work.wall-on .wgrid {
+    gap: 20px 10px;
+  }
+}
+@media (pointer: coarse) {
+  .v3 #p-work.wall-on .wtabs button,
+  .v3 #p-work.wall-on .wchips button {
+    height: 44px;
+  }
+  .v3 #p-work.wall-on .rgo {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v3 #p-work.wall-on :is(.wlens, .wr2, .wtabs button::after, .wchips button, .rsh .wnm) {
+    transition: none;
+  }
+}
