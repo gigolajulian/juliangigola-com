@@ -85,9 +85,9 @@ export const DISCIPLINE_SEO: Record<string, PageSeo> = {
       `Fashion and editorial photography across the SF Bay Area: ${n} editorials and lookbooks with models, stylists, and credits. Published in Wired.`,
   },
   campaigns: {
-    title: "Brand Campaign Portfolio, SF Bay Area",
+    title: "Brand Campaign Photographer and Director, California",
     description: (n) =>
-      `Commercial and brand campaign photography for consumer and tech brands across the Bay Area and Silicon Valley. ${n} campaigns, shot and art-directed.`,
+      `Brand campaign photographer and director, California based, travel worldwide. ${n} campaigns for brands like WIRED, SAGO, and Goodcult, shot and directed.`,
   },
   portraits: {
     title: "Portrait Portfolio, San Francisco Bay Area",
@@ -404,6 +404,20 @@ export function breadcrumbGraph(trail: { name: string; href: string }[]) {
       },
     ],
   };
+}
+
+/** /brand-campaigns: its breadcrumb and the campaigns on it, in order, each to its project page. */
+export function brandCampaignsGraph(items: { slug: string; name: string; image: string }[]) {
+  const g = breadcrumbGraph([{ name: "Brand Campaigns", href: "/brand-campaigns" }]);
+  const url = `${SITE}/brand-campaigns`;
+  g["@graph"].push({
+    "@type": "ItemList",
+    "@id": `${url}#campaigns`,
+    name: "Brand campaigns by Julian Gigola",
+    numberOfItems: items.length,
+    itemListElement: items.map((p, i) => ({ "@type": "ListItem", position: i + 1, name: p.name, url: `${SITE}/portfolio/${p.slug}`, image: `${SITE}${p.image}` })),
+  } as never);
+  return g;
 }
 
 /** A project page: the gallery it is, by Julian, beside its breadcrumb. */

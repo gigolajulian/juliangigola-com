@@ -7,6 +7,12 @@ import type { Frame, Project } from "@/lib/work/work-types";
 /** The line under the title: the first sentence reads in full ink. */
 export const BRAND_INTRO = ["Campaigns for brands, labels and small businesses.", "I shoot and direct them from first idea to final frame."] as const;
 
+/** Where "Inquire about a campaign" goes. The BACKEND lane is building the route; until it exists this is the one place it is named. */
+export const BRAND_INQUIRY_HREF = "/brand-inquiry";
+
+/** The one line every block gives its role in, unless the brand says otherwise. */
+const ROLE = "Photography and direction";
+
 /** One piece of a brand's mark, drawn left to right. */
 export type MarkPart =
   /** A mark from `CLIENT_MARKS` (the home's client row), in the text colour. `cap` limits a wide one (px). */
@@ -27,6 +33,8 @@ export type Brand = {
   name?: string;
   /** Spec work, so the block says so. */
   spec?: boolean;
+  /** What I did on it, where it is not the usual photography and direction. */
+  role?: string;
   /** Null: no mark, the name is set as one. */
   mark: MarkPart[] | null;
 };
@@ -52,7 +60,7 @@ export const BRANDS: Brand[] = [
       { src: "/brands/nike.svg", w: 1000, h: 356, height: 22 },
     ],
   },
-  { slug: "diesel", frames: f("diesel", "03", "01", "07"), spec: true, mark: [{ src: "/brands/diesel.png", w: 600, h: 334, colour: true }] },
+  { slug: "diesel", frames: f("diesel", "03", "01", "07"), spec: true, role: "Photography", mark: [{ src: "/brands/diesel.png", w: 600, h: 334, colour: true }] },
   {
     slug: "ukiyosunknown",
     frames: ["/work/ukiyosunknown/01.jpg", "/work/ukiyosunknown/02.jpg", "/work/sector-07/02.jpg"],
@@ -74,7 +82,10 @@ export const BRANDS: Brand[] = [
   { slug: "hellamack", frames: f("hellamack", "01", "02", "05"), mark: null },
 ];
 
-export type BrandBlock = Brand & { project: Project; label: string; shots: Frame[] };
+export type BrandBlock = Brand & { project: Project; label: string; shots: Frame[]; line: string };
+
+/** A block's role and result, one line: "Photography and direction · 17 frames". Diesel's direction was Lynette's. */
+export const brandLine = (b: Brand, project: Project) => `${b.role ?? ROLE} · ${project.images.length} frames`;
 
 /** A frame by its path, from the project folder it names. */
 export const frameAt = (src: string): Frame | undefined => getProject(src.split("/")[2])?.images.find((x) => x.src === src);
@@ -85,7 +96,7 @@ export const brandBlocks = (): BrandBlock[] =>
     const project = getProject(b.slug);
     const shots = b.frames.map(frameAt);
     if (!project || shots.some((s) => !s)) return [];
-    return [{ ...b, project, label: b.name ?? project.name, shots: shots as Frame[] }];
+    return [{ ...b, project, label: b.name ?? project.name, shots: shots as Frame[], line: brandLine(b, project) }];
   });
 
 /** Which of a block's frames (0 is the lead) come left to right: the lead at the left, right, then middle, block by block. */

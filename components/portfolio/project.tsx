@@ -11,6 +11,7 @@ import { ProjectViewer } from "@/components/portfolio/project-viewer";
 import { DsCredits, DsSpreads } from "@/components/portfolio/ds-project";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { CASE_NOTES } from "@/lib/work/case-notes";
+import { BRANDS } from "@/lib/work/brand-blocks";
 import { creditsFold } from "@/lib/work/credits-fold";
 import { spreadFor } from "@/lib/work/spreads";
 import type { Frame, Project } from "@/lib/work/work-types";
@@ -189,6 +190,11 @@ export function ProjectView({
                 {lead.length > 1 ? <span className="pj-ct tall">{imgs.length - 1}</span> : null} frames
               </p>
             </div>
+            {BRANDS.some((b) => b.slug === project.slug) ? (
+              <Link className="lbl mute pj-part" href="/brand-campaigns">
+                Part of Brand Campaigns →
+              </Link>
+            ) : null}
             {project.intent ? <p className="sv-lead">{project.intent}</p> : null}
             {CASE_NOTES[project.slug] ? (
               <dl className="pj-case">

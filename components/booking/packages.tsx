@@ -25,6 +25,7 @@ const STEPS = ["Session", "Time", "You", "Deposit", "Booked"];
 const MORE: [string, string, string][] = [
   ["Rather talk first?", "Free 15 min call", "/book/consultation"],
   ["Commission or campaign?", "Inquire", "/contact/form"],
+  ["For brands", "Brand campaigns", "/brand-campaigns"],
 ];
 
 export function Packages() {
