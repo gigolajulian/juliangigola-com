@@ -12,6 +12,9 @@
  *     tallest portrait draws at about 1820 device pixels.
  *   - 2500 wide is the width the site is built around: the loader's top
  *     rung (`deviceSizes` in next.config.ts) and the harvest's master width.
+ *     New uploads are fitted to the same box: `scripts/harvest.mjs` imports
+ *     these constants, and `lib/admin/admin-image.ts` (browser code, so it
+ *     cannot import a Node script) repeats them; a test keeps the two equal.
  *     A landscape frame full bleed on a 1440px screen at DPR 2 is drawn
  *     2880 wide, so it is already upscaled from 2500 and would be visibly
  *     softer from 2000. Landscape frames are 2500x1667 or smaller, so the
@@ -30,7 +33,7 @@
  * `make-hero.mjs` and `make-cards.mjs`, not here; a `-w1920` portrait is over
  * the box and is capped like any other file.
  */
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -45,7 +48,50 @@ export const fits = (width, height, maxWidth = MAX_WIDTH, maxHeight = MAX_HEIGHT
 export const shown = (meta) =>
   meta.orientation >= 5 ? { width: meta.height, height: meta.width } : { width: meta.width, height: meta.height };
 
-const jpgs = (dir) =>
+/**
+ * Displayed size of a JPEG read from its header alone, no decode: walks the
+ * segments to the first SOF marker and reads EXIF orientation on the way.
+ * shortcut: baseline/progressive JPEG with a TIFF-style Exif APP1 only, which
+ * is all `public/` holds; an odd file throws, so the check fails loudly.
+ */
+export function jpegSize(file) {
+  const fd = openSync(file, "r");
+  try {
+    const head = Buffer.alloc(9);
+    let orientation = 1;
+    for (let pos = 2; ; ) {
+      readSync(fd, head, 0, 4, pos);
+      if (head[0] !== 0xff) throw new Error(`${file}: no JPEG marker at byte ${pos}`);
+      const marker = head[1];
+      const length = head.readUInt16BE(2);
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        readSync(fd, head, 0, 4, pos + 5); // height (2), width (2) follow the precision byte
+        return shown({ width: head.readUInt16BE(2), height: head.readUInt16BE(0), orientation });
+      }
+      if (marker === 0xe1) {
+        const seg = Buffer.alloc(length - 2);
+        readSync(fd, seg, 0, seg.length, pos + 4);
+        if (seg.toString("latin1", 0, 6) === "Exif\0\0") orientation = exifOrientation(seg.subarray(6)) ?? orientation;
+      }
+      pos += 2 + length;
+    }
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function exifOrientation(tiff) {
+  try {
+    const le = tiff.toString("latin1", 0, 2) === "II";
+    const u16 = (o) => (le ? tiff.readUInt16LE(o) : tiff.readUInt16BE(o));
+    const ifd = le ? tiff.readUInt32LE(4) : tiff.readUInt32BE(4);
+    for (let i = 0, n = u16(ifd); i < n; i++) if (u16(ifd + 2 + 12 * i) === 0x112) return u16(ifd + 2 + 12 * i + 8);
+  } catch {}
+  return undefined;
+}
+
+/** @param {string} dir @returns {string[]} every .jpg and .jpeg under it */
+export const jpgs = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
     return e.isDirectory() ? jpgs(p) : /\.jpe?g$/i.test(e.name) ? [p] : [];

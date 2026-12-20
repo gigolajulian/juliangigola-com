@@ -5,7 +5,7 @@ import type { Status } from "@/lib/admin/publish";
 import { StatusLine } from "@/components/admin/status-line";
 import { ADDED_PATH, type AddedProject } from "@/lib/work/added";
 import { commitFiles, readFile } from "@/lib/admin/admin-github";
-import { COVER_WIDTH, MAX_WIDTH, prepareImage, toSlug } from "@/lib/admin/admin-image";
+import { COVER_WIDTH, MAX_HEIGHT, MAX_WIDTH, prepareImage, toSlug } from "@/lib/admin/admin-image";
 import type { Credit, Frame } from "@/lib/work/work-types";
 import { AdminCredits, tidyCredits } from "@/components/admin/admin-credits";
 import { cn, errorText, pad } from "@/lib/utils";
@@ -19,7 +19,7 @@ import { cn, errorText, pad } from "@/lib/utils";
  * manifest is never in the repo describing files that are not.
  *
  * The frames are resized and re-encoded here, in the browser, to the same
- * 2500px the harvester uses. Uploading originals would mean committing 40MB
+ * 2500x2000 box the harvester uses. Uploading originals would mean committing 40MB
  * of camera JPEG per shoot for pixels nothing can show.
  * ─────────────────────────────────────────────────────────────── */
 
@@ -198,7 +198,7 @@ export function AdminNewProject({
     <section className="border-t border-border pt-10">
       <h2 className="title">Add a project</h2>
       <p className="mt-3 max-w-prose text-sm leading-relaxed text-muted-foreground">
-        Photographs are resized to {MAX_WIDTH}px and committed with the project in one go. The first frame becomes the cover.
+        Photographs are fitted inside {MAX_WIDTH} by {MAX_HEIGHT}px and committed with the project in one go. The first frame becomes the cover.
       </p>
 
       <div className="mt-8 grid gap-6 sm:grid-cols-2">
