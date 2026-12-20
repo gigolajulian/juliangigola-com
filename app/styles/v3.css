@@ -1770,6 +1770,7 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .cv-meta a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--accent);padding-bottom:2px}
 .v3 .cv-x{position:absolute;right:var(--gr);top:12px;font:400 11px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase}
 @media (prefers-reduced-motion:reduce){.v3 .cv-open figure{transition:none}}
+
 .v3 .cv-scale{display:flex;align-items:center;gap:10px;cursor:default}
 .v3 .cv-scale input{-webkit-appearance:none;appearance:none;width:140px;height:20px;margin:0;background:none;cursor:ew-resize}
 .v3 .cv-scale input::-webkit-slider-runnable-track{height:1px;background:var(--line)}
