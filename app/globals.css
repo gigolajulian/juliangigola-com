@@ -60,6 +60,7 @@
 @import "./styles/product-stills.css"; /* /portfolio/product-stills */
 @import "./styles/brand-blocks.css"; /* /brand-campaigns */
 @import "./styles/ds.css"; /* design system preview (html[data-ds], lib/flags/ds.ts) */
+@import "./styles/credits-hover.css"; /* credit hover card (?crhover=1, lib/flags/crhover.ts) */
 @import "./styles/icons.css"; /* icon motion (components/site/icon.tsx) */
 
 /* The booking status (`time-picker.tsx`): orbs circle while it is sent, then
