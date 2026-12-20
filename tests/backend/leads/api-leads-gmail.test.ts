@@ -136,6 +136,7 @@ describe("POST /api/leads/gmail", () => {
         d: mail("d", "Website <enquiries@notifications.juliangigola.com>"),
         e: mail("e", "Out <away@firm.com>", [{ name: "Auto-Submitted", value: "auto-replied" }]),
         f: mail("f", "Deals <deals@brand.com>", [], ["INBOX", "CATEGORY_PROMOTIONS"]),
+        p: mail("p", "picdrop <hello@picdrop.com>"),
       });
       expect(out).toEqual({ folded: 1 });
       const mia = await readLead(kv as never, s, await s.id("mia@gmail.com"));
@@ -147,6 +148,7 @@ describe("POST /api/leads/gmail", () => {
         "enquiries@notifications.juliangigola.com",
         "away@firm.com",
         "deals@brand.com",
+        "hello@picdrop.com",
       ])
         expect(await readLead(kv as never, s, await s.id(who))).toBeNull();
     });
