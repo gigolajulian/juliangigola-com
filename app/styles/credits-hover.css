@@ -21,7 +21,7 @@ html[data-ds] .v3 .ds-cr dd > .crh > a {
 }
 
 /* A flat plate one step lighter than the ground: no shadow, no outline (Flat Plate Rule). It opens out of the name:
-   a short drop and a fade from the corner nearest it, on hover/out; it leaves faster, on press. */
+   a short slide and a fade from the side nearest it, on hover/out; it leaves faster, on press. */
 .crh-card {
   position: fixed;
   z-index: 60;
@@ -34,17 +34,25 @@ html[data-ds] .v3 .ds-cr dd > .crh > a {
   color: var(--ink);
   font: 400 14px/1.6 var(--mono);
   opacity: 0;
-  transform: translateY(-4px) scale(0.98);
-  transform-origin: top left;
+  transform: translateX(-6px) scale(0.98);
+  transform-origin: left center;
   pointer-events: none;
   transition:
     opacity var(--ds-press) var(--ds-out),
     transform var(--ds-press) var(--ds-out);
 }
-.crh-card[data-up] {
+.crh-card[data-dir="l"] {
+  transform: translateX(6px) scale(0.98);
+  transform-origin: right center;
+}
+.crh-card[data-dir="u"] {
   translate: 0 -100%;
-  transform: translateY(4px) scale(0.98);
+  transform: translateY(6px) scale(0.98);
   transform-origin: bottom left;
+}
+.crh-card[data-dir="d"] {
+  transform: translateY(-6px) scale(0.98);
+  transform-origin: top left;
 }
 .crh-card[data-open] {
   opacity: 1;
@@ -54,7 +62,7 @@ html[data-ds] .v3 .ds-cr dd > .crh > a {
 }
 @media (prefers-reduced-motion: reduce) {
   .crh-card,
-  .crh-card[data-up] {
+  .crh-card[data-dir] {
     transform: none;
   }
 }
@@ -89,7 +97,7 @@ html[data-ds] .v3 .ds-cr dd > .crh > a {
 /* The handle shouts: the display face at 900, fitted to the card by its length (Fit the Line Rule, 14 to 22px); past the floor it wraps, never cut. */
 .crh-h {
   margin: 10px 0 2px;
-  font: 900 clamp(14px, calc(287px / var(--crh-len, 13)), 22px) / 1.1 var(--display);
+  font: 900 clamp(14px, calc(250px / var(--crh-len, 13)), 22px) / 1.1 var(--display);
   letter-spacing: -0.01em;
   text-transform: uppercase;
   overflow-wrap: anywhere;

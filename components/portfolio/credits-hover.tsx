@@ -11,7 +11,7 @@ import { useDevice } from "@/lib/device";
  * handle set large, the role, and the way out under it. Brought back from
  * components/credit-card.tsx (removed in 3f976269), restyled for V4: a flat
  * plate one step lighter than the ground (no shadow, no goo), the One Clock
- * durations, and it opens out of the name it hangs under.
+ * durations, and it opens beside the name it comes from.
  *
  * Behind `?crhover=1` (lib/flags/crhover.ts). Off, this returns the link
  * untouched and the page is as live. On, with a mouse, the card replaces the
@@ -27,12 +27,12 @@ import { useDevice } from "@/lib/device";
 const OPEN = 200; // the beat a name is held for (--ds-hover)
 const GRACE = 120; // to cross from the name into the card (--ds-press)
 const W = 280;
-const GAP = 10;
+const GAP = 16;
 
 type Person = { handle: string; name: string | null; role: string; avatar: string | null };
-type Spot = { left: number; top: number; up: boolean };
+type Spot = { left: number; top: number; dir: "r" | "l" | "u" | "d" };
 
-/* One card on the page at a time: opening one shuts the last. */
+/* One card on the page at a time: opening one shuts the last, and with one open the next name opens at once. */
 let shutLast: (() => void) | null = null;
 
 export function CreditsHover({ children, ...who }: Person & { children: React.ReactElement<React.HTMLAttributes<HTMLElement>> }) {
@@ -52,8 +52,19 @@ export function CreditsHover({ children, ...who }: Person & { children: React.Re
     if (!a) return;
     if (shutLast && shutLast !== shut) shutLast();
     shutLast = shut;
-    const up = a.bottom + GAP + 200 > window.innerHeight && a.top > 220;
-    setSpot({ left: Math.max(16, Math.min(a.left, window.innerWidth - W - 16)), top: up ? a.top - GAP : a.bottom + GAP, up });
+    /* Never over another credit, so the next name stays in reach. In a list of rows (the `?ds` credits) it stands
+       right of the widest name, or left of the list where the right has no room; in the two-column list it stands
+       over the name, or under it at the top of the window. */
+    const dl = el.current?.closest("dl");
+    if (dl) {
+      const right = Math.max(...[...dl.querySelectorAll("a")].map((n) => n.getBoundingClientRect().right));
+      const dir = right + GAP + W + 16 > window.innerWidth ? "l" : "r";
+      const left = dir === "r" ? right + GAP : Math.max(16, dl.getBoundingClientRect().left - GAP - W);
+      setSpot({ left, top: Math.max(16, Math.min(a.top - 16, window.innerHeight - 160)), dir });
+    } else {
+      const dir = a.top > 200 ? "u" : "d";
+      setSpot({ left: Math.max(16, Math.min(a.left, window.innerWidth - W - 16)), top: dir === "u" ? a.top - GAP : a.bottom + GAP, dir });
+    }
     setOpen(true);
   }, [shut]);
   const hold = (delay: number) => {
@@ -76,6 +87,7 @@ export function CreditsHover({ children, ...who }: Person & { children: React.Re
       window.removeEventListener("scroll", shut, { capture: true });
       window.removeEventListener("resize", shut);
       window.removeEventListener("keydown", key);
+      if (shutLast === shut) shutLast = null;
     };
   }, [open, shut]);
   React.useEffect(
@@ -91,7 +103,7 @@ export function CreditsHover({ children, ...who }: Person & { children: React.Re
     <span
       ref={el}
       className="crh"
-      onPointerEnter={(e) => e.pointerType === "mouse" && hold(OPEN)}
+      onPointerEnter={(e) => e.pointerType === "mouse" && hold(shutLast ? 0 : OPEN)}
       onPointerLeave={leave}
       onFocus={(e) => e.target.matches(":focus-visible") && hold(0)}
       onBlur={shut}
@@ -135,7 +147,7 @@ function Card({
       aria-hidden
       className="crh-card"
       data-open={shown ? "" : undefined}
-      data-up={spot.up ? "" : undefined}
+      data-dir={spot.dir}
       style={{ left: spot.left, top: spot.top, width: W }}
       onPointerEnter={onEnter}
       onPointerLeave={onLeave}
