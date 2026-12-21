@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.632
+
+Portfolio Wall on by default, brand campaign inquiry form and links, credits hover card, project sheet rows
+
 ## v3.0.631
 
 Portfolio Wall on by default
