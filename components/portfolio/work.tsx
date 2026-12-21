@@ -136,6 +136,11 @@ export function WorkIndex({
       setLens(w.lens);
       setFilter(ROOMS[w.lens].length > 1 ? (d ?? "All") : "All");
     } else if (d) setFilter(d);
+    else if (wall) {
+      // Back to a lens with no room: the history entry kept it (pickLens), the address does not.
+      const k = (history.state as { wallLens?: LensKey } | null)?.wallLens;
+      if (k && LENSES.some((l) => l.k === k)) setLens(k);
+    }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [chip, wall]);
   const [view, setView] = React.useState<"grid" | "strip" | "color">("grid");
@@ -591,6 +596,7 @@ export function WorkIndex({
       wallTop();
     });
     filterUrl();
+    history.replaceState({ ...history.state, wallLens: k }, "");
   };
   // A chip jumps to its section; once a room is picked it is a selector, and tapping the pressed one goes back to the sections.
   const pickChip = (r: Room) => {

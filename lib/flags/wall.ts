@@ -1,9 +1,9 @@
 import * as React from "react";
 import { noSubscribe } from "@/lib/utils";
 
-/* The Wall: the lens front end of /portfolio (slice 1, approved 2026-12-19). Off by default: the old page stays.
-   `NEXT_PUBLIC_WALL=1` turns it on for everyone; `?wall` or `?wall=1` on for the tab, `?wall=0` off. */
-export const WALL_DEFAULT = process.env.NEXT_PUBLIC_WALL === "1";
+/* The Wall: the lens front end of /portfolio (slice 1, approved 2026-12-19). On by default since 2026-12-20 (Julian).
+   `NEXT_PUBLIC_WALL=0` turns it off for everyone; `?wall=0` off for the tab, `?wall` or `?wall=1` back on. */
+export const WALL_DEFAULT = process.env.NEXT_PUBLIC_WALL !== "0";
 
 const KEY = "jg-wall";
 
