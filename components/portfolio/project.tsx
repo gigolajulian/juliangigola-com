@@ -9,6 +9,7 @@ import { markFor } from "@/lib/work/press";
 import { tailHole } from "@/lib/work/sheet";
 import { ProjectViewer } from "@/components/portfolio/project-viewer";
 import { DsCredits, DsSpreads } from "@/components/portfolio/ds-project";
+import { CreditsHover } from "@/components/portfolio/credits-hover";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { CASE_NOTES } from "@/lib/work/case-notes";
 import { BRANDS } from "@/lib/work/brand-blocks";
@@ -119,21 +120,24 @@ export function ProjectView({
     const h = handleOf(c);
     const label = creditLabel(c, h);
     const av = c.avatar ?? (h === "juliangigola" ? "/people/juliangigola.jpg" : null);
+    /* With `?crhover=1` and a mouse, held for a beat the name opens a card saying who that is (credits-hover.tsx). */
     return h ? (
-      <a href={`https://instagram.com/${h}`} target="_blank" rel="noopener noreferrer">
-        {/* Their avatar, on hover (always on a phone); the initial where there is none. */}
-        <span className="cr-av" aria-hidden="true">
-          {av ? <Image src={av} alt="" fill sizes="28px" /> : label.replace(/^@/, "")[0]}
-        </span>
-        {label === `@${h}` || ORG.test(c.role.trim()) ? (
-          label
-        ) : (
-          <>
-            <span className="cr-n">{label}</span>
-            <span className="cr-h">@{h}</span>
-          </>
-        )}
-      </a>
+      <CreditsHover handle={h} name={ORG.test(c.role.trim()) ? label : nameOf(c)} role={c.role} avatar={av}>
+        <a href={`https://instagram.com/${h}`} target="_blank" rel="noopener noreferrer">
+          {/* Their avatar, on hover (always on a phone); the initial where there is none. */}
+          <span className="cr-av" aria-hidden="true">
+            {av ? <Image src={av} alt="" fill sizes="28px" /> : label.replace(/^@/, "")[0]}
+          </span>
+          {label === `@${h}` || ORG.test(c.role.trim()) ? (
+            label
+          ) : (
+            <>
+              <span className="cr-n">{label}</span>
+              <span className="cr-h">@{h}</span>
+            </>
+          )}
+        </a>
+      </CreditsHover>
     ) : (
       label
     );
