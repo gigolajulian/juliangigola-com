@@ -86,6 +86,13 @@ export const ALT: Record<string, string> = {
   "/work/hua/16.jpg": "Figure in a hooded coat with rabbit ears standing in a red-lit graffiti tunnel",
   "/work/diesel/03.jpg": "Close-up of a model's Diesel waistband and low-slung jeans, a group lounging in a warehouse behind",
   "/work/wired-magazine/01.jpg": "Skateboarder in wide jeans mid-push along a grey wall, shot from the ground",
+  "/work/kala-x-sharks/09.jpg": "Person in the dark holding a phone up, lit by a red glow on a black backdrop",
+  "/work/kala-x-sharks/01.jpg": "Person in a teal tee on a team logo rug in a gym, smiling and holding a phone",
+  "/work/kala-x-sharks/05.jpg": "Person in a grey hoodie talking on a padded bench, with a camera crew filming",
+  "/work/glare/01.jpg": "Person in a black denim jacket and bra top, posing in an empty parking lot with sun behind",
+  "/work/glare/02.jpg": "Model in black denim and heels leaning against a light pole in a sunlit parking lot",
+  "/work/glare/04.jpg": "Person lying on asphalt in black denim, one hand raised, with a bag and makeup spilled nearby",
+  "/work/sector-07/02.jpg": "Person in a burgundy leather jacket and wide plaid-paneled trousers walking past an old building",
   "/work/nabu/59.jpg": "Figure with long curly hair in a black NABU shirt on a rooftop under a dusk sky",
 
   // SIAN, Studio digitals
