@@ -169,6 +169,8 @@ const roots = () => (LEADS_IOS ? [...ROOTS, "money", "invoices", "licences"] : R
 /** `pagesWork`: the Pages and work page, sent by app/admin/leads/page.tsx only with lib/flags/deskpages.ts on. */
 export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWork?: PagesWorkData }) {
   const [leads, setLeads] = React.useState<LeadSummary[] | null>(null);
+  // Which leads the lists, counts and board show: the ones from the site, the ones from DMs, or both. Every load starts on the site's; never kept.
+  const [from, setFrom] = React.useState<"website" | "instagram" | "all">("website");
   const [error, setError] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
   const [pick, setPick] = React.useState<string | null>(null);
@@ -268,10 +270,15 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     addEventListener("leads:stage", on);
     return () => removeEventListener("leads:stage", on);
   }, [leads, load]);
-  // The installed app's badge: unread leads not put aside.
+  // What the lists and counts show. Lookups (open by id, the palette, the stage event, the new-lead twin check) keep the whole `leads`.
+  const listed = React.useMemo(
+    () => leads && (from === "all" ? leads : leads.filter((l) => (from === "instagram") === Boolean(l.dm))),
+    [leads, from],
+  );
+  // The installed app's badge: unread leads not put aside, in the source on show.
   React.useEffect(() => {
-    if (leads) setUnreadBadge(leads.filter((l) => l.unread && !isSetAside(l)).length);
-  }, [leads]);
+    if (listed) setUnreadBadge(listed.filter((l) => l.unread && !isSetAside(l)).length);
+  }, [listed]);
   // The reply desk's mail; null while it is off (the route answers 404), and then Mail is not offered.
   const [mail, setMail] = React.useState<DeskMail[] | null>(null);
   const loadMail = React.useCallback(() => {
@@ -360,8 +367,10 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
 
   const words = query.trim().toLowerCase();
   // The home list once per change: open leads that match, each with its group, and each group in its own order.
-  const { live, groupOf, rows, grouped } = React.useMemo(() => {
-    const live = (leads ?? []).filter((l) => !l.trashedAt);
+  const { allLive, live, groupOf, rows, grouped } = React.useMemo(() => {
+    // `allLive` is for lookups, `live` for what is drawn and counted.
+    const allLive = (leads ?? []).filter((l) => !l.trashedAt);
+    const live = (listed ?? []).filter((l) => !l.trashedAt);
     const base = groupAt(at);
     // iPhone (LEADS_IOS): a snoozed or Done lead leaves the list for Put aside, so its swipe's slide-out ends with the row gone and Undo brings it back.
     const groupOf = (l: LeadSummary): Group | null => {
@@ -383,8 +392,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
             .sort((a, b) => (g === "week" ? a.when!.localeCompare(b.when!) : b.lastAt.localeCompare(a.lastAt))),
         ] as const,
     );
-    return { live, groupOf, rows, grouped };
-  }, [leads, at, words, size]);
+    return { allLive, live, groupOf, rows, grouped };
+  }, [leads, listed, at, words, size]);
 
   const show = (v: View) => {
     // New lead is a sheet over the page you are on, not a page of its own
@@ -401,7 +410,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
 
   const needs = rows.filter(([, g]) => g === "now").length;
   const sel = live.find((l) => l.id === pick) ?? rows[0]?.[0];
-  const current = live.find((l) => l.id === open);
+  const current = allLive.find((l) => l.id === open);
   // The row becomes the lead's summary, as the list's own rows are: a merge kept a field the write cleared (the server drops an
   // emptied snoozeUntil), so Undo after Done left the lead snoozed here.
   const changed = (l: Lead) => setLeads((rs) => rs?.map((r) => (r.email === l.email ? { ...leadSummary(l), id: r.id } : r)) ?? null);
@@ -452,7 +461,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   );
   // Open or Put aside, under the title and search on both pages (it was a tab row above the title).
   const openCount = live.filter((l) => groupOf(l) !== null).length;
-  const asideCount = (leads ?? []).filter((l) => ASIDE.some(([f]) => inFilter(l, f))).length;
+  const asideCount = (listed ?? []).filter((l) => ASIDE.some(([f]) => inFilter(l, f))).length;
   const switcher = (
     <SegmentedControl
       label="Open or put aside"
@@ -465,6 +474,19 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       <SegmentedControlItem value="aside" label={`Put aside ${wait ? "–" : asideCount}`} />
       {mail ? <SegmentedControlItem value="mail" label={`Mail ${mail.filter(waiting).length}`} /> : null}
       {contacts ? <SegmentedControlItem value="contacts" label="Contacts" /> : null}
+    </SegmentedControl>
+  );
+  const source = (
+    <SegmentedControl
+      label="Source"
+      value={from}
+      onChange={(v) => (v === "website" || v === "instagram" || v === "all") && setFrom(v)}
+      size={size === "phone" ? "lg" : "sm"}
+      layout={size === "phone" ? "fill" : "hug"}
+    >
+      <SegmentedControlItem value="website" label="Website" />
+      <SegmentedControlItem value="instagram" label="Instagram" />
+      <SegmentedControlItem value="all" label="All" />
     </SegmentedControl>
   );
   const view = (
@@ -492,6 +514,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
             ) : (
               <VStack gap={3}>
                 {switcher}
+                {size === "phone" ? source : null}
                 {search}
               </VStack>
             )
@@ -500,6 +523,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
             <>
               <RefreshButton />
               {size === "wide" ? (railed ? search : <Button label={`Search ${FIND_KEY()}`} variant="secondary" size="sm" icon={<Icon icon={FindGlyph} />} onClick={() => setFinding(true)} />) : null}
+              {size !== "phone" ? source : null}
               {size !== "phone" ? view : null}
               {newLead}
             </>
@@ -637,7 +661,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         setMailPick(id);
       }}
       templates={templates}
-      others={live.filter((o) => o.id !== current.id)}
+      others={allLive.filter((o) => o.id !== current.id)}
       size={size}
       toProofs={(token) => {
         show("proofs");
@@ -663,7 +687,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     licences: <LicencesDesk leads={live} open={openLead} />,
     aside: (
       <AsideDesk
-        leads={leads ?? []}
+        leads={listed ?? []}
         open={openLead}
         done={() => {
           setOpen(null);
@@ -689,7 +713,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     ) : undefined,
     money: <MoneyDesk size={size} />,
     calendar: <CalendarDesk leads={live.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
-    new: <NewLeadDesk leads={live} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
+    new: <NewLeadDesk leads={allLive} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
     // Today waits for the first list; until then the screen is home.
     today:
       leads || wait ? (
@@ -830,7 +854,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
             <LeadSheets
               req={sheet}
               close={() => setSheet(null)}
-              leads={live}
+              leads={allLive}
               templates={templates}
               draftOf={(l) => draftFor(mail, l.email)}
               openDraft={(id) => {

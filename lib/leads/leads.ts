@@ -227,6 +227,8 @@ export type Lead = {
   abandoned?: Abandoned;
   /** Where they first came from: the referring site, "Booking page", or what he typed. */
   source?: string;
+  /** Set only on a lead the DM import created (`lib/leads/dm-import.ts`); the desk's source filter reads it. */
+  dm?: "instagram" | "threads";
   /** His own: private notes, a reminder, contact details, the quote and why it was lost. */
   notes?: string;
   remind?: { at: string; text: string };
