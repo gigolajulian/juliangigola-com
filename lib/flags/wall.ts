@@ -1,0 +1,22 @@
+import * as React from "react";
+import { noSubscribe } from "@/lib/utils";
+
+/* The Wall: the lens front end of /portfolio (slice 1, approved 2026-12-19). Off by default: the old page stays.
+   `NEXT_PUBLIC_WALL=1` turns it on for everyone; `?wall` or `?wall=1` on for the tab, `?wall=0` off. */
+export const WALL_DEFAULT = process.env.NEXT_PUBLIC_WALL === "1";
+
+const KEY = "jg-wall";
+
+export function wallOn(): boolean {
+  if (typeof location === "undefined") return WALL_DEFAULT;
+  const v = location.search.match(/[?&]wall(?:=([01]))?(?:&|$)/);
+  try {
+    if (v) sessionStorage.setItem(KEY, v[1] === "0" ? "0" : "1");
+    const s = sessionStorage.getItem(KEY);
+    if (s) return s === "1";
+  } catch {}
+  return v ? v[1] !== "0" : WALL_DEFAULT;
+}
+
+/** The default on the server and the first paint, then the tab's choice. */
+export const useWall = () => React.useSyncExternalStore(noSubscribe, wallOn, () => WALL_DEFAULT);
