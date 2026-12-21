@@ -4,7 +4,7 @@
  * Booking hours, the saved replies, and this device (push, import from the
  * Inbox, sign out, Export CSV). Endpoints:
  * /api/booking/hours GET and PUT, /api/leads/templates PUT, /api/leads/push,
- * /api/leads/import/inbox and /import/stripe POST `{ dry }`, GET /api/leads/csv.
+ * /api/leads/import/inbox and /import/stripe POST `{ dry }`, /import/dm POST `{ dry, items }`, GET /api/leads/csv.
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
@@ -17,6 +17,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { Switch } from "@astryxdesign/core/Switch";
 import { DateInput } from "@astryxdesign/core/DateInput";
 import { Divider } from "@astryxdesign/core/Divider";
+import { FileInput } from "@astryxdesign/core/FileInput";
 import { SW_URL, swScope } from "@/components/leads/setup";
 import { ContractTemplatesDesk } from "@/components/leads/contract";
 import { deskCall, ymdPT } from "@/lib/leads/lead-desk";
@@ -302,6 +303,7 @@ async function exportCsv(what: "leads" | "activity" = "leads") {
 }
 
 type Count = { people: number; added: number; updated: number; stages: Partial<Record<Stage, number>> };
+type DmCount = { items: number; added: number; updated: number; same: number; skipped: number; gone: number };
 type StripeCount = { payments: number; refunds: number; already: number; noEmail: number; people: number };
 
 const yn = (b: boolean) => (b ? "yes" : "no");
@@ -435,6 +437,41 @@ export function DeviceDesk({ reload, signOut }: { reload: () => void; signOut: (
       .catch((e: unknown) => setPaidSaid(errorText(e)))
       .finally(() => setBusy(false));
   };
+  const [dmFile, setDmFile] = React.useState<File | null>(null);
+  const [dmItems, setDmItems] = React.useState<unknown[] | null>(null);
+  const [dm, setDm] = React.useState<DmCount | null>(null);
+  const [dmSaid, setDmSaid] = React.useState<string | null>(null);
+  /** Same again for Muse's list: counts first, imports on the second press. */
+  const fromDm = (items: unknown[], dry: boolean) => {
+    setBusy(true);
+    setDmSaid(null);
+    deskCall<DmCount>({ path: "/import/dm", method: "POST", body: JSON.stringify({ dry, items }) })
+      .then((c) => {
+        if (dry) return c.added + c.updated ? setDm(c) : setDmSaid(`Nothing new. ${c.same} already here, ${c.skipped + c.gone} skipped.`);
+        setDm(null);
+        setDmItems(null);
+        setDmFile(null);
+        setDmSaid(`Imported: ${c.added} new, ${c.updated} updated.`);
+        reload();
+      })
+      .catch((e: unknown) => setDmSaid(errorText(e)))
+      .finally(() => setBusy(false));
+  };
+  const pickDm = (file: File | null) => {
+    setDmFile(file);
+    setDmItems(null);
+    setDm(null);
+    setDmSaid(null);
+    file
+      ?.text()
+      .then((text) => {
+        const items: unknown = JSON.parse(text);
+        if (!Array.isArray(items)) throw new SyntaxError("not a list");
+        setDmItems(items);
+        fromDm(items, true);
+      })
+      .catch(() => setDmSaid("That file is not JSON."));
+  };
   const by = count
     ? Object.entries(count.stages)
         .map(([s, n]) => `${s} ${n}`)
@@ -516,6 +553,35 @@ export function DeviceDesk({ reload, signOut }: { reload: () => void; signOut: (
         {paidSaid ? (
           <Text type="code" size="sm" color="secondary">
             {paidSaid}
+          </Text>
+        ) : null}
+      </VStack>
+      <Divider />
+      <VStack gap={2}>
+        <Heading level={2}>Import Instagram leads</Heading>
+        <Text type="supporting">The from-muse-leads-sync file from Dropbox, MUSE folder.</Text>
+        <FileInput
+          label="Instagram leads file"
+          isLabelHidden
+          accept=".json,application/json"
+          value={dmFile}
+          isDisabled={busy}
+          onChange={(f) => pickDm(Array.isArray(f) ? (f[0] ?? null) : f)}
+        />
+        {dm && dmItems ? (
+          <>
+            <Text>
+              {dm.added} new, {dm.updated} updated, {dm.same} already here, {dm.skipped + dm.gone} skipped.
+            </Text>
+            <HStack gap={2}>
+              <Button label="Import" variant="primary" size="sm" isDisabled={busy} onClick={() => fromDm(dmItems, false)} />
+              <Button label="Cancel" variant="ghost" size="sm" isDisabled={busy} onClick={() => pickDm(null)} />
+            </HStack>
+          </>
+        ) : null}
+        {dmSaid ? (
+          <Text type="code" size="sm" color="secondary">
+            {dmSaid}
           </Text>
         ) : null}
       </VStack>
