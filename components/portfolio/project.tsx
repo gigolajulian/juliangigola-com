@@ -6,11 +6,14 @@ import { BtsCredit, BtsPageGrid } from "@/components/bts/bts";
 import { BackLink } from "@/components/site/back-link";
 import { billing, titleCase } from "@/lib/work/work";
 import { markFor } from "@/lib/work/press";
-import { tailHole } from "@/lib/work/sheet";
+import { sheetRows } from "@/lib/work/sheet";
+import { DS_DEFAULT } from "@/lib/flags/ds";
 import { ProjectViewer } from "@/components/portfolio/project-viewer";
 import { DsCredits, DsSpreads } from "@/components/portfolio/ds-project";
+import { CreditsHover } from "@/components/portfolio/credits-hover";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { CASE_NOTES } from "@/lib/work/case-notes";
+import { BRANDS } from "@/lib/work/brand-blocks";
 import { creditsFold } from "@/lib/work/credits-fold";
 import { spreadFor } from "@/lib/work/spreads";
 import type { Frame, Project } from "@/lib/work/work-types";
@@ -109,30 +112,36 @@ export function ProjectView({
     />
   );
   /* The credits fill the cells the sheet's last row leaves empty, when they fit there
-     (up to six names, one a line); else they keep their own row under it. */
-  const tail = tailHole(rest);
-  const hole = tail && project.credits.length && project.credits.length <= 6 ? tail : null;
+     (up to six names, one a line, and no behind-the-scenes section, which hides them there: v4pages.css);
+     else they keep their own row under it, and the sheet packs its tail without a hole. */
+  /* With the design system on (the default) the credits sit in the head and ds.css hides this copy, so no hole is kept for them. */
+  const creditsFit = !DS_DEFAULT && project.credits.length > 0 && project.credits.length <= 6 && !project.bts;
+  const sheet = sheetRows(rest, creditsFit);
+  const hole = creditsFit ? sheet.hole : null;
   const half = Math.floor(project.credits.length / 2);
   /* A credit's name: a link to their Instagram where there is a handle, the avatar on hover. */
   const who = (c: Credit) => {
     const h = handleOf(c);
     const label = creditLabel(c, h);
     const av = c.avatar ?? (h === "juliangigola" ? "/people/juliangigola.jpg" : null);
+    /* With `?crhover=1` and a mouse, held for a beat the name opens a card saying who that is (credits-hover.tsx). */
     return h ? (
-      <a href={`https://instagram.com/${h}`} target="_blank" rel="noopener noreferrer">
-        {/* Their avatar, on hover (always on a phone); the initial where there is none. */}
-        <span className="cr-av" aria-hidden="true">
-          {av ? <Image src={av} alt="" fill sizes="28px" /> : label.replace(/^@/, "")[0]}
-        </span>
-        {label === `@${h}` || ORG.test(c.role.trim()) ? (
-          label
-        ) : (
-          <>
-            <span className="cr-n">{label}</span>
-            <span className="cr-h">@{h}</span>
-          </>
-        )}
-      </a>
+      <CreditsHover handle={h} name={ORG.test(c.role.trim()) ? label : nameOf(c)} role={c.role} avatar={av}>
+        <a href={`https://instagram.com/${h}`} target="_blank" rel="noopener noreferrer">
+          {/* Their avatar, on hover (always on a phone); the initial where there is none. */}
+          <span className="cr-av" aria-hidden="true">
+            {av ? <Image src={av} alt="" fill sizes="28px" /> : label.replace(/^@/, "")[0]}
+          </span>
+          {label === `@${h}` || ORG.test(c.role.trim()) ? (
+            label
+          ) : (
+            <>
+              <span className="cr-n">{label}</span>
+              <span className="cr-h">@{h}</span>
+            </>
+          )}
+        </a>
+      </CreditsHover>
     ) : (
       label
     );
@@ -189,6 +198,11 @@ export function ProjectView({
                 {lead.length > 1 ? <span className="pj-ct tall">{imgs.length - 1}</span> : null} frames
               </p>
             </div>
+            {BRANDS.some((b) => b.slug === project.slug) ? (
+              <Link className="lbl mute pj-part" href="/brand-campaigns">
+                Part of Brand Campaigns →
+              </Link>
+            ) : null}
             {project.intent ? <p className="sv-lead">{project.intent}</p> : null}
             {CASE_NOTES[project.slug] ? (
               <dl className="pj-case">
@@ -273,18 +287,38 @@ export function ProjectView({
             </div>
           ) : null}
         </div>
-        {/* The rest as a contact sheet: even rows of three verticals; a horizontal takes the whole row at its own shape. */}
+        {/* The rest as a contact sheet, in order (lib/work/sheet.ts): rows of three verticals at 4:5, a horizontal alone
+            across the row at its own shape, and "just" rows (two or three frames of mixed shape) at one shared height
+            where a vertical or two would otherwise be left alone. */}
         <div className="pj-flow">
-          {rest.map((f) => (
-            <figure
-              key={f.src}
-              className={wide(f) ? "pj-r w" : "pj-r"}
-              style={wide(f) ? ({ "--ar": `${f.width} / ${f.height}` } as React.CSSProperties) : undefined}
-            >
-              {/* a horizontal spans the whole row past 700 (v3.css .pj-r.w): 66vw asked an iPad for 0.74 of it (QA, #2243) */}
-              {pic(f, wide(f) ? "100vw" : "(max-width: 700px) 100vw, 33vw")}
-            </figure>
-          ))}
+          {sheet.rows.map((row) => {
+            if (row.kind === "grid") {
+              return row.frames.map((f) => (
+                <figure
+                  key={f.src}
+                  className={wide(f) ? "pj-r w" : "pj-r"}
+                  style={wide(f) ? ({ "--ar": `${f.width} / ${f.height}` } as React.CSSProperties) : undefined}
+                >
+                  {/* a horizontal spans the whole row past 700 (v3.css .pj-r.w): 66vw asked an iPad for 0.74 of it (QA, #2243) */}
+                  {pic(f, wide(f) ? "100vw" : "(max-width: 700px) 100vw, 33vw")}
+                </figure>
+              ));
+            }
+            const sum = row.frames.reduce((s, f) => s + f.width / f.height, 0);
+            return (
+              <div key={row.frames[0].src} className="pj-mix">
+                {row.frames.map((f) => (
+                  <figure
+                    key={f.src}
+                    className={wide(f) ? "pj-r w" : "pj-r"}
+                    style={{ "--ar": `${f.width} / ${f.height}`, "--fg": (f.width / f.height).toFixed(4) } as React.CSSProperties}
+                  >
+                    {pic(f, `(max-width: 700px) 100vw, ${Math.round((100 * (f.width / f.height)) / sum)}vw`)}
+                  </figure>
+                ))}
+              </div>
+            );
+          })}
           {hole ? (
             <div className="pj-cr" style={{ "--row": hole.row, "--col": hole.col, "--span": hole.span } as React.CSSProperties}>
               {credits}

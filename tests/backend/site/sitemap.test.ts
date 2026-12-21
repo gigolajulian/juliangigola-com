@@ -21,6 +21,10 @@ describe("sitemap", () => {
     for (const slug of ["weddings", "coverart", "events"]) expect(urls).not.toContain(`${SITE}/portfolio/${slug}`); // canonical to a service page
   });
 
+  it("lists the brand inquiry beside the other contact pages", () => {
+    expect(urls).toContain(`${SITE}/brand-inquiry`);
+  });
+
   it("lists every other project and every booking page above the projects", () => {
     for (const p of PROJECTS.filter((p) => !["headshots", "graduation", "weddings", "coverart", "events"].includes(p.slug)))
       expect(urls).toContain(`${SITE}/portfolio/${p.slug}`);

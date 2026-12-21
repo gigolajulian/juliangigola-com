@@ -2,6 +2,7 @@
 
 import { formFacts } from "@/lib/leads/form-facts";
 import { enquirySource, formSource } from "@/lib/leads/source";
+import { BRAND_SOURCE, brandEnquiry } from "@/lib/leads/brand-inquiry";
 import { headers } from "next/headers";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { ContactState } from "@/lib/leads/enquiry";
@@ -94,7 +95,9 @@ export async function submitEnquiry(_prev: ContactState, formData: FormData): Pr
    */
   if (read("company") !== "") return { status: "sent", message: SENT };
 
-  const values = readValues(read);
+  // /brand-inquiry posts `form=brand`: its extra answers are read and checked in lib/leads/brand-inquiry.ts, the rest is this pipeline.
+  const brand = read("form") === "brand" ? brandEnquiry(read) : null;
+  const values = brand?.values ?? readValues(read);
   // Turnstile (lib/turnstile.ts): on the live site a post with no token, or a refused one, stops here, with the email
   // link so a person whose browser blocks the check can still reach me.
   const h = await headers();
@@ -114,7 +117,7 @@ export async function submitEnquiry(_prev: ContactState, formData: FormData): Pr
         mailto: mailtoFor((SHOOT_TYPES as readonly string[]).includes(values.type) ? values.type : "other", values),
       };
   }
-  const errors = problems(values);
+  const errors = brand?.errors ?? problems(values);
   if (Object.keys(errors).length) {
     return {
       status: "error",
@@ -168,7 +171,16 @@ export async function submitEnquiry(_prev: ContactState, formData: FormData): Pr
     const country = typeof cf?.country === "string" ? cf.country : undefined;
     // The city Cloudflare places them in, never the address.
     const place = [cf?.city, cf?.region, country].filter((v) => typeof v === "string" && v).join(", ");
-    const { stored, picks, uploads, lead } = await storeEnquiry(env, seal, formData, values, now, country, visitContext(read("context"), place));
+    const { stored, picks, uploads, lead } = await storeEnquiry(
+      env,
+      seal,
+      formData,
+      values,
+      now,
+      country,
+      visitContext(read("context"), place),
+      brand?.company,
+    );
     await countSend(inbox, hash, now, gate.today);
     const copied = await sendNotices(env, stored, picks, uploads);
     // The visitor's own "got it" note, once per stored inquiry. Never throws: a failed send is logged and the inquiry stands.
@@ -296,6 +308,8 @@ async function storeEnquiry(
   now: number,
   country: string | undefined,
   context: ReturnType<typeof visitContext>,
+  /** The brand inquiry's company: set on that form only. */
+  company?: string,
 ) {
   const inbox = env.INBOX;
   const id = crypto.randomUUID();
@@ -325,7 +339,9 @@ async function storeEnquiry(
     kind: formFacts(stored).shoot ?? stored.type,
     snippet: stored.message,
     refs: uploads.length,
-    source: formSource(formData.get("source")) ?? enquirySource(context),
+    // The brand form names its own source; the rest take the visitor's answer, else where the visit came from.
+    source: company ? BRAND_SOURCE : (formSource(formData.get("source")) ?? enquirySource(context)),
+    ...(company ? { company } : {}),
   });
   await later(lead);
   /* Their images beside it, for /admin's Inbox (`ref:<key>:<n>`, read
