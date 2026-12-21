@@ -185,14 +185,22 @@ export function WorkIndex({
        `display:contents` elsewhere, where the chips are the last row. Read through any lift already on, so a resize
        mid-slide measures the same. */
     const edge = () => {
+      const ty = (e: Element) => parseFloat(getComputedStyle(e).translate.split(" ")[1] ?? "0") || 0;
       // the Wall's lens row (`.wlens`, after `.whead`) is the last row when it is there
-      const lens = sec.querySelector<HTMLElement>(".wlens"),
-        bar = lens?.getBoundingClientRect().height ? lens : sec.querySelector<HTMLElement>(".whead"),
-        row = sec.querySelector<HTMLElement>(".chips");
-      const el = bar?.getBoundingClientRect().height ? bar : row;
-      if (!el) return 0;
-      const ty = parseFloat(getComputedStyle(el).translate.split(" ")[1] ?? "0") || 0;
-      return el.getBoundingClientRect().bottom - ty + (el === bar ? 0 : 12);
+      const lens = sec.querySelector<HTMLElement>(".wlens");
+      if (lens?.getBoundingClientRect().height) return lens.getBoundingClientRect().bottom - ty(lens);
+      /* Without it, the canvas meets the chips themselves (or the scroll bar under them on narrow screens), not
+         `.whead`'s padding below them (Julian: no gap between the chips and the tint). */
+      const head = sec.querySelector(".whead"),
+        up = head && getComputedStyle(head).display !== "contents" ? ty(head) : 0;
+      let b = 0;
+      for (const e of sec.querySelectorAll<HTMLElement>(".whead > .chips, .whead > .chips-bar")) {
+        const r = e.getBoundingClientRect();
+        if (!r.height) continue;
+        const pad = e.matches(".chips") ? parseFloat(getComputedStyle(e).paddingBottom) || 0 : 0;
+        b = Math.max(b, r.bottom - ty(e) - up - pad);
+      }
+      return b;
     };
     const lift = () => {
       const t = sec.querySelector<HTMLElement>(".pg-head > .pg-t"),
@@ -219,12 +227,17 @@ export function WorkIndex({
        transition or, under reduced motion, a frame after the header drops back in. Measure again then. */
     const lens = sec.querySelector<HTMLElement>(".wlens");
     let re = 0;
-    const settled = (e: TransitionEvent) => e.target === lens && set();
+    // and the toolbar's own slide (`--cv-b`): a measure taken during it lands a few px low
+    const head = sec.querySelector<HTMLElement>(".whead");
+    const settled = (e: TransitionEvent) =>
+      (e.target === lens || (e.propertyName === "translate" && (e.target === head || (e.target as Element).parentElement === head))) &&
+      set();
     const scrolled = () => {
       cancelAnimationFrame(re);
       re = requestAnimationFrame(() => (re = requestAnimationFrame(set)));
     };
     lens?.addEventListener("transitionend", settled);
+    head?.addEventListener("transitionend", settled);
     if (lens) addEventListener("scroll", scrolled, { passive: true });
     return () => {
       cancelAnimationFrame(id);
@@ -232,6 +245,7 @@ export function WorkIndex({
       removeEventListener("resize", set);
       removeEventListener("scroll", scrolled);
       lens?.removeEventListener("transitionend", settled);
+      head?.removeEventListener("transitionend", settled);
     };
   }, [canvas, filter, view]);
   // Open project: the canvas comes down, the address keeps `?view=canvas` for Back.

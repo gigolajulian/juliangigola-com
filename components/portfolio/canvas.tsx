@@ -75,7 +75,7 @@ button{font:inherit;letter-spacing:inherit;color:inherit;text-transform:none;bac
 .mute{color:var(--mute)}
 .cv-q{background:none;border:0;padding:8px 0;color:var(--mute);font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
 @media (hover:hover){.cv-q:hover{color:var(--ink)}}
-.cv-proj-bg{position:absolute;inset:var(--cv-top,0px) 0 0;background:color-mix(in oklab,var(--bg) 94%,transparent);pointer-events:none}
+.cv-proj-bg{position:absolute;inset:var(--cv-top,0px) 0 0;background:var(--bg);pointer-events:none}
 .cv-proj{position:absolute;inset:var(--cv-top,0px) 0 0;overflow:auto;overscroll-behavior:contain;padding:12px var(--gr) 72px var(--g)}
 .cv-proj-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:20px}
 .cv-proj-head h2{font:900 clamp(28px,4vw,56px)/.9 var(--display);letter-spacing:-.045em;margin:6px 0 0;text-transform:uppercase}
