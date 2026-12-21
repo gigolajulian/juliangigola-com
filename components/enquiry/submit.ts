@@ -18,7 +18,8 @@ export async function submitOrKeep(prev: ContactState, data: FormData): Promise<
       name: read("name"),
       email: read("email"),
       detail: [read("session"), read("detail")].filter(Boolean).join(" · "),
-      message: read("message"),
+      // The brand inquiry keeps its campaign in a field of its own.
+      message: [read("campaign"), read("message")].filter(Boolean).join("\n\n"),
     };
     const body = [
       values.type ? `Type: ${values.type}` : null,
