@@ -30,7 +30,7 @@ export function identity(o: { email?: unknown; ig?: unknown; phone?: unknown }):
 export const mailable = (email: string) => email.includes("@") && !email.startsWith("ig:") && !email.startsWith("tel:");
 
 /** A trimmed string cut to `n`, or undefined for anything else or a blank one. */
-const clip = (v: unknown, n = Infinity) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
+export const clip = (v: unknown, n = Infinity) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
 
 /** People a lead holds at most: a brand job is a handful. */
 export const PEOPLE_MAX = 12;
