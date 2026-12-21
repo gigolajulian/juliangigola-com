@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { WorkIndex } from "@/components/portfolio/work";
 import type { WorkPayload } from "@/components/portfolio/work-tiles";
 import { CATEGORIES, PROJECTS, categoryLabel } from "@/lib/work/work";
 import { filing } from "@/lib/work/lenses";
+import { loadFlip } from "@/lib/motion/gsap-lazy";
 
 const WORK: WorkPayload[] = PROJECTS.filter((p) => p.slug !== "realestate").map((p) => ({
   s: p.slug,
@@ -80,11 +81,17 @@ describe("WorkIndex, the Wall off", () => {
 });
 
 describe("WorkIndex, the Wall on (the default)", () => {
-  // jsdom has no Element.scrollTo; the scroll spy keeps the lit room chip in view with it.
-  beforeEach(() => {
-    sessionStorage.removeItem("jg-wall");
+  /* jsdom has neither Element.scrollTo (the scroll spy keeps the lit room chip in view with it) nor element.animate
+     (the grid fades its leaving covers out once GSAP Flip has loaded). Only here: other suites test the no-WAAPI path. */
+  const own = { scrollTo: Element.prototype.scrollTo, animate: Element.prototype.animate };
+  beforeAll(() => {
     Element.prototype.scrollTo ??= () => {};
+    Element.prototype.animate ??= function () {
+      return { finished: Promise.resolve(), cancel() {}, finish() {} } as never;
+    };
   });
+  afterAll(() => Object.assign(Element.prototype, own));
+  beforeEach(() => sessionStorage.removeItem("jg-wall"));
   const slugs = (lens: string) => WORK.filter((w) => filing(w.s, []).lens === lens).map((w) => w.s);
 
   it("links every project, with the view buttons in the toolbar and the lens tabs under it", () => {
@@ -96,13 +103,15 @@ describe("WorkIndex, the Wall on (the default)", () => {
   });
 
   it("a lens tab narrows the grid to that lens", async () => {
+    await loadFlip(); // as on CI, where Flip has loaded by the click: the leaving covers fade out in a ghost
     const { container } = render(<WorkIndex work={WORK} chip={CHIP} />);
     const tab = within(screen.getByRole("group", { name: "Portfolio lens" })).getByRole("button", { name: /^Brands/ });
     fireEvent.click(tab);
     expect(tab.getAttribute("aria-pressed")).toBe("true"); // the tab answers at once, the grid two frames later
     const only = WORK.find((w) => { const f = filing(w.s, []); return f.lens === "editorial" && !f.also; })!;
-    await waitFor(() => expect(container.querySelector(`#p-work a[href="/portfolio/${only.s}"]`)).toBeNull());
-    expect(slugs("brands").some((b) => container.querySelector(`#p-work a[href="/portfolio/${b}"]`))).toBe(true);
+    const live = (s: string) => [...container.querySelectorAll(`#p-work a[href="/portfolio/${s}"]`)].filter((a) => !a.closest(".wghost"));
+    await waitFor(() => expect(live(only.s)).toHaveLength(0));
+    await waitFor(() => expect(slugs("brands").some((b) => live(b).length > 0)).toBe(true));
     expect(within(screen.getByRole("group", { name: "Rooms" })).getByRole("button", { name: /^Brand Campaigns/ })).toBeTruthy();
   });
 
