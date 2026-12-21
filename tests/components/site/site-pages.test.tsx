@@ -4,6 +4,7 @@ import * as about from "@/app/about/page";
 import * as bts from "@/app/bts/page";
 import * as contact from "@/app/contact/page";
 import * as commission from "@/app/contact/form/page";
+import * as brandInquiry from "@/app/brand-inquiry/page";
 import * as legal from "@/app/legal/page";
 import * as notFound from "@/app/not-found";
 import * as home from "@/app/page";
@@ -35,6 +36,7 @@ vi.mock("@/components/portfolio/work", () => ({ WorkIndex: keep("WorkIndex") }))
 vi.mock("@/components/home/home", () => ({ Home: keep("Home") }));
 vi.mock("@/components/portfolio/video", () => ({ VideoIndex: keep("VideoIndex") }));
 vi.mock("@/components/about/about", () => ({ About: keep("About") }));
+vi.mock("@/components/contact/brand-inquiry", () => ({ BrandInquiry: keep("BrandInquiry") }));
 vi.mock("@/components/contact/inquire", () => ({ Contact: keep("Contact"), CommissionForm: keep("CommissionForm") }));
 // next/font is compiled by Next; outside it the loader is only a class name.
 vi.mock("next/font/local", () => ({ default: () => ({ variable: "font", className: "font" }) }));
@@ -60,6 +62,7 @@ describe("static page metadata", () => {
     ["bts", bts.metadata, "Behind the scenes", "/bts", null],
     ["contact", contact.metadata, "Inquire", "/contact", "Inquire"],
     ["contact/form", commission.metadata, "Commissions", "/contact/form", "Commissions"],
+    ["brand-inquiry", brandInquiry.metadata, "Brand campaign inquiry", "/brand-inquiry", "Brand campaign inquiry"],
     ["legal", legal.metadata, "Legal", "/legal", "Terms and privacy"],
     ["portfolio", portfolio.metadata, "Photography Portfolio, San Francisco Bay Area", "/portfolio", "Portfolio"],
     ["video", video.metadata, MOTION_SEO.title, "/portfolio/video", "Video"],

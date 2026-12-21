@@ -228,6 +228,9 @@ export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
             <Link href="/portfolio">Portfolio</Link>
           </p>
           <p>
+            <Link href="/brand-campaigns">Brand campaigns</Link>
+          </p>
+          <p>
             <Link href="/book">Sessions</Link>
           </p>
           <p>

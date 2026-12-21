@@ -5,6 +5,7 @@ import * as book from "@/app/book/opengraph-image";
 import * as bookSlug from "@/app/book/[slug]/opengraph-image";
 import * as contact from "@/app/contact/opengraph-image";
 import * as contactForm from "@/app/contact/form/opengraph-image";
+import * as brandInquiry from "@/app/brand-inquiry/opengraph-image";
 import * as legal from "@/app/legal/opengraph-image";
 import * as portfolio from "@/app/portfolio/(index)/opengraph-image";
 import * as video from "@/app/portfolio/(index)/video/opengraph-image";
@@ -30,6 +31,7 @@ const CARDS = {
   bookSlug,
   contact,
   contactForm,
+  brandInquiry,
   legal,
   portfolio,
   video,

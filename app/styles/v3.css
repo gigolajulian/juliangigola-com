@@ -1033,15 +1033,16 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 .v3 .pj-hero.two{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
 .v3 .pj-top{grid-column:1/-2;display:flex;flex-direction:column;gap:20px;padding:56px 0 40px var(--g)}
 .v3 .pj-back{text-decoration:none;align-self:flex-start;padding:16px 0;margin:-16px 0}
+.v3 .pj-part{align-self:flex-start;padding:14px 0;margin:-14px 0}
 .v3 .pj-row{display:flex;flex-direction:column;align-items:flex-start}
 .v3 .pj-row .pg-t{margin-bottom:24px;text-wrap:balance;font-size:clamp(3rem,calc(6.4*var(--v3u)),6.5rem)}
 .v3 .pj-big{grid-column:-2/-1;grid-row:1/3;position:relative;margin:0;min-height:520px;background:var(--card)}
 .v3 .pj-lead{grid-column:1/-2;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:20px;padding:0 0 40px var(--g);align-self:end}
 .v3 .pj-lead figure,.v3 .pj-flow figure{margin:0}
 .v3 .pj-r img{display:block;width:100%;height:auto;border-radius:4px}
-/* The rest of a set as a contact sheet: three columns, every row one height (a vertical's 4:5),
-   a horizontal spans two cells; dense packing fills a hole a horizontal would leave. */
-.v3 .pj-flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:dense;gap:20px;padding:clamp(64px,8vw,128px) var(--gr) 96px var(--g)}
+/* The rest of a set as a contact sheet: three columns, every grid row one height (a vertical's 4:5),
+   a horizontal on its own row; rows are packed in order by lib/work/sheet.ts, so no dense packing. */
+.v3 .pj-flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:clamp(64px,8vw,128px) var(--gr) 96px var(--g)}
 /* Start, not stretch: a stretched cell drops its aspect-ratio in
    Safari 27.2, so a row with no credits cell in it sized to 0 and the sheet vanished.
    The ratio sizes the row; height:100% then levels a 4/5 with an 8/5 beside it. */
@@ -1085,7 +1086,8 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 .v3 .pj-top{grid-column:1;padding:40px var(--gr) 32px var(--g)}
 .v3 .pj-big{grid-column:1;grid-row:auto;min-height:0;aspect-ratio:4/5}
 .v3 .pj-lead{grid-column:1;padding:20px var(--gr) 0 var(--g)}}
-@media (max-width:700px){.v3 .pj-flow{grid-template-columns:minmax(0,1fr);grid-auto-flow:row;gap:16px;padding:16px 0 64px}
+@media (max-width:700px){.v3 .pj-mix{display:contents}
+.v3 .pj-flow{grid-template-columns:minmax(0,1fr);grid-auto-flow:row;gap:16px;padding:16px 0 64px}
 .v3 .pj-flow .pj-r,.v3 .pj-flow .pj-r.w{grid-column:1;aspect-ratio:auto;height:auto}
 .v3 .pj-flow .pj-r img{position:static;height:auto}
 .v3 .pj-cr{padding:24px var(--gr) 0 var(--g)}
@@ -1681,7 +1683,11 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 @media (min-width:701px){.v3 .pj-flow{padding-top:var(--pj)}
 /* A horizontal takes the whole row at its own shape: never a crop, never a hole
    beside it (an all-horizontal set stacked down two thirds of the page). */
-.v3 .pj-flow .pj-r.w{grid-column:1/-1;aspect-ratio:var(--ar,3/2)}}
+.v3 .pj-flow .pj-r.w{grid-column:1/-1;aspect-ratio:var(--ar,3/2)}
+/* A mixed row (two or three frames, a vertical beside a horizontal): flex-basis 0 and grow = each frame's w/h
+   level their heights with no crop; flex-start, not stretch, or Safari drops the cell's aspect-ratio (see above). */
+.v3 .pj-mix{grid-column:1/-1;display:flex;align-items:flex-start;gap:var(--pj)}
+.v3 .pj-flow .pj-mix .pj-r{flex:var(--fg) 1 0;min-width:0;aspect-ratio:var(--ar)}}
 @media (min-width:901px){
 /* Border-box: the hero's own top padding counts in its height, or the big frame spills 16px into the sheet and the gap under the first row closes. */
 .v3 #p-project .pj-hero{height:calc(100svh - 64px);min-height:calc(604px + var(--pj));padding-top:var(--pj);column-gap:var(--pj)}

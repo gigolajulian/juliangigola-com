@@ -3,14 +3,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { BackLink } from "@/components/site/back-link";
 import { CLIENT_MARKS } from "@/lib/work/clients-data";
-import { BRAND_INTRO, brandBlocks, frameOrder, type MarkPart } from "@/lib/work/brand-blocks";
+import { BRAND_INQUIRY_HREF, BRAND_INTRO, brandBlocks, frameOrder, type MarkPart } from "@/lib/work/brand-blocks";
 import { projectHref } from "@/lib/work/project-href";
 import { titleCase } from "@/lib/work/work";
 
 /* /brand-campaigns: one block per brand, its mark and name over three frames at their own proportions
    (mock: "Brand Campaigns", variant C). Styles: app/styles/brand-blocks.css. */
-
-const ASK = `/contact/form?${new URLSearchParams({ type: "campaign", ref: "Brand campaigns" })}`;
 
 const mask = (src: string) => `url(${src}) center/contain no-repeat`;
 
@@ -47,10 +45,14 @@ export function BrandBlocks({ next }: { next?: { href: string; name: string } })
         <header className="bb-top">
           <div>
             <BackLink className="lbl mute pj-back" />
-            <h1 className="pg-t">Brand Campaigns</h1>
-            <p className="lbl mute">{blocks.length} campaigns · shot and directed</p>
+            {/* The search phrase rides in the H1 as its eyebrow; the big words stay the page's name. */}
+            <h1 className="bb-h1">
+              <span className="lbl mute">Brand campaign photographer and director</span>
+              <span className="pg-t">Brand Campaigns</span>
+            </h1>
+            <p className="lbl mute">{blocks.length} campaigns · California based, travel worldwide</p>
           </div>
-          <Link className="btn fill" href={ASK}>
+          <Link className="btn fill" href={BRAND_INQUIRY_HREF}>
             Inquire about a campaign
           </Link>
         </header>
@@ -67,6 +69,7 @@ export function BrandBlocks({ next }: { next?: { href: string; name: string } })
                 </span>
                 {b.mark ? <span className="bb-bn">{b.label}</span> : null}
                 {b.spec ? <em className="bb-hs">spec</em> : null}
+                <span className="bb-role">{b.line}</span>
                 <Link className="bb-bv" href={projectHref(b.slug)} aria-label={`View project: ${b.label}`}>
                   View project <i aria-hidden>→</i>
                 </Link>
