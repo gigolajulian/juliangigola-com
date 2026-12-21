@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.634
+
+Leads desk: Instagram lead import and a Source filter
+
 ## v3.0.633
 
 Canvas open project fills the whole canvas
