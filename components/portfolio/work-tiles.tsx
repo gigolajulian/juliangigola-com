@@ -68,9 +68,10 @@ export function Cap({ p, cls, label = true }: { p: WorkItem; cls: string; label?
   );
 }
 
-export function Tile({ p, swatch, first }: { p: WorkItem; swatch?: string[]; first?: boolean }) {
+export function Tile({ p, swatch, first, dim }: { p: WorkItem; swatch?: string[]; first?: boolean; dim?: boolean }) {
   return (
-    <figure className="wt">
+    // dim: a project a lens only also shows (the Wall, wall.css).
+    <figure className={dim ? "wt dim" : "wt"}>
       <Link href={projectHref(p.slug)} aria-label={named(p)}>
         <div className="ph" data-flip-id={p.slug}>
           <Image

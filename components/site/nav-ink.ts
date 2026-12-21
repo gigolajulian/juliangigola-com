@@ -792,7 +792,7 @@ function paint(b: Bar) {
    that moves, by scroll or by transform (the v4 hero), and nothing outside the band carries a mask. */
 /** A modal dialog is drawn over the header, never under it: its words take no cut. The large view's count and
     Close sit in the band under the bar and were masked away in Chrome and Safari. */
-export const underBar = (el: Element) => !el.closest("dialog");
+export const underBar = (el: Element) => !el.closest("dialog, .wlens");
 const EDGE = 20,
   SOFT = 28; // the line sits this far under the bar; the fade is this deep above it
 function underBarMasks(bar: HTMLElement) {
