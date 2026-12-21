@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { WorkIndex } from "@/components/portfolio/work";
 import type { WorkPayload } from "@/components/portfolio/work-tiles";
-import { PROJECTS, categoryLabel } from "@/lib/work/work";
+import { CATEGORIES, PROJECTS, categoryLabel } from "@/lib/work/work";
+import { filing } from "@/lib/work/lenses";
 
 const WORK: WorkPayload[] = PROJECTS.filter((p) => p.slug !== "realestate").map((p) => ({
   s: p.slug,
@@ -11,8 +12,13 @@ const WORK: WorkPayload[] = PROJECTS.filter((p) => p.slug !== "realestate").map(
   c: p.credits.map((c) => (c.handle ? `@${c.handle}` : c.name)).join(" "),
   cover: p.cover.src,
 }));
+const CHIP = Object.fromEntries(CATEGORIES.map((c) => [c.slug, categoryLabel(c)]));
 
-describe("WorkIndex", () => {
+// The Wall is the default page (lib/flags/wall.ts); these cover the page under it, as `?wall=0` shows it.
+describe("WorkIndex, the Wall off", () => {
+  beforeEach(() => sessionStorage.setItem("jg-wall", "0"));
+  afterEach(() => sessionStorage.removeItem("jg-wall"));
+
   it("links every project in the grid", () => {
     const { container } = render(<WorkIndex work={WORK} />);
     for (const w of WORK.slice(0, 5)) expect(container.querySelector(`a[href="/portfolio/${w.s}"]`)).toBeTruthy();
@@ -70,5 +76,44 @@ describe("WorkIndex", () => {
     // Off again goes back to the view Color was opened from.
     click("Color view");
     expect(pressed("Grid view")).toBe("true");
+  });
+});
+
+describe("WorkIndex, the Wall on (the default)", () => {
+  // jsdom has no Element.scrollTo; the scroll spy keeps the lit room chip in view with it.
+  beforeEach(() => {
+    sessionStorage.removeItem("jg-wall");
+    Element.prototype.scrollTo ??= () => {};
+  });
+  const slugs = (lens: string) => WORK.filter((w) => filing(w.s, []).lens === lens).map((w) => w.s);
+
+  it("links every project, with the view buttons in the toolbar and the lens tabs under it", () => {
+    const { container } = render(<WorkIndex work={WORK} chip={CHIP} />);
+    for (const w of WORK.slice(0, 5)) expect(container.querySelector(`a[href="/portfolio/${w.s}"]`)).toBeTruthy();
+    expect(within(container.querySelector<HTMLElement>(".wtools")!).getByRole("group", { name: "View" })).toBeTruthy();
+    const tabs = screen.getByRole("group", { name: "Portfolio lens" });
+    expect([...tabs.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["All137", "Editorial66", "Brands17", "Artists9", "People17", "Art28"]);
+  });
+
+  it("a lens tab narrows the grid to that lens", async () => {
+    const { container } = render(<WorkIndex work={WORK} chip={CHIP} />);
+    const tab = within(screen.getByRole("group", { name: "Portfolio lens" })).getByRole("button", { name: /^Brands/ });
+    fireEvent.click(tab);
+    expect(tab.getAttribute("aria-pressed")).toBe("true"); // the tab answers at once, the grid two frames later
+    const only = WORK.find((w) => { const f = filing(w.s, []); return f.lens === "editorial" && !f.also; })!;
+    await waitFor(() => expect(container.querySelector(`#p-work a[href="/portfolio/${only.s}"]`)).toBeNull());
+    expect(slugs("brands").some((b) => container.querySelector(`#p-work a[href="/portfolio/${b}"]`))).toBe(true);
+    expect(within(screen.getByRole("group", { name: "Rooms" })).getByRole("button", { name: /^Brand Campaigns/ })).toBeTruthy();
+  });
+
+  it("the canvas is a view of its own under the Wall too", () => {
+    render(<WorkIndex work={WORK} chip={CHIP} />);
+    const btn = screen.getAllByRole("button", { name: "Canvas view" })[0];
+    expect(btn.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(btn);
+    expect(btn.getAttribute("aria-pressed")).toBe("true");
+    expect(location.search).toBe("?view=canvas");
+    fireEvent.click(screen.getAllByRole("button", { name: "Grid view" })[0]);
+    expect(location.search).toBe("");
   });
 });
