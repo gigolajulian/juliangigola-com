@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.635
+
+The Book a session bar on portfolio pages is removed, and three stale leads tests have their clock pinned.
+
 ## v3.0.634
 
 Leads desk: Instagram lead import and a Source filter
