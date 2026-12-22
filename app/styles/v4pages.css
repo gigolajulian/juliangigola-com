@@ -144,6 +144,12 @@ html:root .v3 .pj-next:has(.pj-stage)>span[aria-hidden]{position:relative;z-inde
 /* ── view (j3). A frame on a project page opens full size (the gallery's `.fv`, v3.css). ── */
 html[data-v4pages~="view"] .v3 #p-project :is(.pj-big,.pj-r){cursor:zoom-in}
 html[data-v4pages~="view"] .v3 #p-project :is(.pj-big,.pj-r):focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+/* What runs to the screen's edge wears its ring inside: outside, only a line along the top was on screen. Drawn on
+   ::before, since a photo that fills its box covers the box's own inset outline. */
+html[data-v4pages~="view"] .v3 #p-project :is(.pj-hero.bleed .pj-big,.pj-next):focus-visible{outline:0}
+html[data-v4pages~="view"] .v3 #p-project :is(.pj-hero.bleed .pj-big,.pj-next):focus-visible::before{content:"";position:absolute;inset:4px;z-index:2;border:2px solid var(--accent);pointer-events:none}
+@media (max-width:700px){html[data-v4pages~="view"] .v3 #p-project :is(.pj-big,.pj-r,.ds-fr):focus-visible{position:relative;outline:0}
+html[data-v4pages~="view"] .v3 #p-project :is(.pj-big,.pj-r,.ds-fr):focus-visible::before{content:"";position:absolute;inset:4px;z-index:2;border:2px solid var(--accent);pointer-events:none}}
 
 /* Cover art in the site's system (components/cover/cover-page.tsx) */
 
