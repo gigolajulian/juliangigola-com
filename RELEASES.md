@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.640
+
+Muse's Instagram leads reach the Leads desk as suggestions to pick from, and each lead can be marked paid or collab with a Collab view.
+
 ## v3.0.639
 
 The photo viewer holds the page still behind it, the credits more button has a 44 pixel tap area, the desk calendar reads the saved hours, and saved replies can no longer be erased by an early save.
