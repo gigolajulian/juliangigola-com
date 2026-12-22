@@ -52,6 +52,30 @@ describe("LeadsDesk", () => {
     expect(screen.getByText(/Your move/)).toBeTruthy();
   });
 
+  it("shows an Instagram lead on Today while the Leads list is on Website", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(
+          Response.json(
+            url.includes("templates")
+              ? { templates: [] }
+              : url.includes("traffic")
+                ? { visits: 0, days: [] }
+                : { leads: [{ ...lead, id: "ig", email: "ig@x.com", name: "Igor", dm: "instagram" }] },
+          ),
+        ),
+      ),
+    );
+    render(<LeadsDesk />);
+    expect((await screen.findAllByText("Igor")).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByText("Leads")[0]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Leads" })).toBeTruthy();
+    expect(screen.queryByText("Igor")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Instagram" }));
+    expect((await screen.findAllByText("Igor")).length).toBeGreaterThan(0);
+  });
+
   it("moves a lead to the stage the LEADS app's right-click asks for, and ignores what is not a stage", async () => {
     const fetchMock = vi.fn((url: string, init?: RequestInit) =>
       Promise.resolve(

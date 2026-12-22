@@ -170,7 +170,7 @@ const roots = () => (LEADS_IOS ? [...ROOTS, "money", "invoices", "licences"] : R
 /** `pagesWork`: the Pages and work page, sent by app/admin/leads/page.tsx only with lib/flags/deskpages.ts on. */
 export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWork?: PagesWorkData }) {
   const [leads, setLeads] = React.useState<LeadSummary[] | null>(null);
-  // Which leads the lists, counts and board show: the ones from the site, the ones from DMs, or both. Every load starts on the site's; never kept.
+  // Which leads the Leads list and board show: the ones from the site, the ones from DMs, or both. Every other page has them all. Every load starts on the site's; never kept.
   const [from, setFrom] = React.useState<"website" | "instagram" | "all">("website");
   // Paid work, collabs (trade and test shoots) or both: only the Leads list and board are cut by it, so a collab still shows
   // in Today, Calendar, Invoices and Licences. Collabs sit apart by default; never kept.
@@ -274,15 +274,15 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     addEventListener("leads:stage", on);
     return () => removeEventListener("leads:stage", on);
   }, [leads, load]);
-  // What the lists and counts show. Lookups (open by id, the palette, the stage event, the new-lead twin check) keep the whole `leads`.
+  // What the Leads list and board show. Everything else keeps the whole `leads`.
   const listed = React.useMemo(
     () => leads && (from === "all" ? leads : leads.filter((l) => (from === "instagram") === Boolean(l.dm))),
     [leads, from],
   );
-  // The installed app's badge: unread leads not put aside, in the source on show.
+  // The installed app's badge: unread leads not put aside.
   React.useEffect(() => {
-    if (listed) setUnreadBadge(listed.filter((l) => l.unread && !isSetAside(l)).length);
-  }, [listed]);
+    if (leads) setUnreadBadge(leads.filter((l) => l.unread && !isSetAside(l)).length);
+  }, [leads]);
   // The reply desk's mail; null while it is off (the route answers 404), and then Mail is not offered.
   const [mail, setMail] = React.useState<DeskMail[] | null>(null);
   const loadMail = React.useCallback(() => {
@@ -372,7 +372,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const words = query.trim().toLowerCase();
   // The home list once per change: open leads that match, each with its group, and each group in its own order.
   const { allLive, live, groupOf, rows, grouped, inDeal } = React.useMemo(() => {
-    // `allLive` is for lookups, `live` for what is drawn and counted.
+    // `allLive` is for lookups and every other page, `live` for the Leads list and board.
     const allLive = (leads ?? []).filter((l) => !l.trashedAt);
     const live = (listed ?? []).filter((l) => !l.trashedAt);
     const base = groupAt(at);
@@ -413,7 +413,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
 
   if (error === LOCKED) return <LockedGate desk="Leads" />;
 
-  const needs = rows.filter(([, g]) => g === "now").length;
+  const needs = allLive.filter((l) => groupOf(l) === "now").length;
   const sel = live.find((l) => l.id === pick) ?? rows[0]?.[0];
   const current = allLive.find((l) => l.id === open);
   // The row becomes the lead's summary, as the list's own rows are: a merge kept a field the write cleared (the server drops an
@@ -446,7 +446,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // desk motion: counts read "–" until the list lands, not 0
   const wait = swipe && !leads && !error;
   const waitingOn = rows.filter(([, g]) => g === "waiting").length;
-  const meta = `${wait ? "–" : needs} on you${waitingOn ? ` · ${waitingOn} waiting on them` : ""}`;
+  const meta = `${wait ? "–" : rows.filter(([, g]) => g === "now").length} on you${waitingOn ? ` · ${waitingOn} waiting on them` : ""}`;
 
   const newLead =
     size === "phone" ? (
@@ -466,7 +466,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   );
   // Open or Put aside, under the title and search on both pages (it was a tab row above the title).
   const openCount = live.filter((l) => inDeal(l) && groupOf(l) !== null).length;
-  const asideCount = (listed ?? []).filter((l) => ASIDE.some(([f]) => inFilter(l, f))).length;
+  const asideCount = (leads ?? []).filter((l) => ASIDE.some(([f]) => inFilter(l, f))).length;
   const switcher = (
     <SegmentedControl
       label="Open or put aside"
@@ -704,11 +704,11 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // Cloudflare Access's own sign-out: it drops the CF_Authorization cookie.
   const signOut = () => location.assign(new URL("/cdn-cgi/access/logout", location.origin).href);
   const pages: Partial<Record<View, React.ReactNode>> = {
-    invoices: <InvoicesDesk leads={live} open={openLead} changed={changed} />,
-    licences: <LicencesDesk leads={live} open={openLead} />,
+    invoices: <InvoicesDesk leads={allLive} open={openLead} changed={changed} />,
+    licences: <LicencesDesk leads={allLive} open={openLead} />,
     aside: (
       <AsideDesk
-        leads={listed ?? []}
+        leads={leads ?? []}
         open={openLead}
         done={() => {
           setOpen(null);
@@ -733,13 +733,13 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       <PagesDesk data={pagesWork} size={size} editing={pagesEditing} setEditing={setPagesEditing} animated={swipe} live={isStandalone()} onDirty={(d) => (pagesDirty.current = d)} />
     ) : undefined,
     money: <MoneyDesk size={size} />,
-    calendar: <CalendarDesk leads={live.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
+    calendar: <CalendarDesk leads={allLive.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
     new: <NewLeadDesk leads={allLive} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
     // Today waits for the first list; until then the screen is home.
     today:
       leads || wait ? (
         <TodayDesk
-          leads={live}
+          leads={allLive}
           size={size}
           open={openLead}
           snoozeWeek={(l) => act(l, { snoozeUntil: new Date(Date.now() + 7 * DAY_MS).toISOString() })}
