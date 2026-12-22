@@ -40,7 +40,7 @@ import { errorText } from "@/lib/utils";
 import { useSiteThemeRead } from "@/lib/site-theme";
 import type { Template } from "@/lib/leads/lead-crm";
 import { localGet, localSet } from "@/lib/storage";
-import { isStage, leadIdOf, leadStoreKey, leadSummary, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
+import { dealOf, isStage, leadIdOf, leadStoreKey, leadSummary, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
 import { TodayDesk } from "@/components/leads/today";
 import { EdgeBack, isStandalone, STILL_CSS, swipeBackOn, useLeadHistory } from "@/components/leads/swipe-back";
 import { PullRefresh, RefreshButton, RefreshContext, RefreshNote, refreshLine, type Refresh } from "@/components/leads/pull-refresh";
@@ -61,6 +61,7 @@ import type { Contact } from "@/lib/leads/reply/contacts";
 import { draftFor, MailDesk, waiting, type DeskMail } from "@/components/leads/reply";
 import { PanelDesk, StatsDesk } from "@/components/leads/numbers";
 import { DeviceDesk, HoursDesk, TemplatesDesk } from "@/components/leads/setup-panels";
+import { DmSuggestions } from "@/components/leads/dm-suggestions";
 import { type Filter } from "@/lib/leads/lead-desk";
 import { ProofsDesk } from "@/components/proofs/desk";
 import { PagesDesk, type PagesWorkData } from "@/components/leads/pages-work";
@@ -171,6 +172,9 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const [leads, setLeads] = React.useState<LeadSummary[] | null>(null);
   // Which leads the lists, counts and board show: the ones from the site, the ones from DMs, or both. Every load starts on the site's; never kept.
   const [from, setFrom] = React.useState<"website" | "instagram" | "all">("website");
+  // Paid work, collabs (trade and test shoots) or both: only the Leads list and board are cut by it, so a collab still shows
+  // in Today, Calendar, Invoices and Licences. Collabs sit apart by default; never kept.
+  const [deal, setDeal] = React.useState<"paid" | "collab" | "all">("paid");
   const [error, setError] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
   const [pick, setPick] = React.useState<string | null>(null);
@@ -370,7 +374,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
 
   const words = query.trim().toLowerCase();
   // The home list once per change: open leads that match, each with its group, and each group in its own order.
-  const { allLive, live, groupOf, rows, grouped } = React.useMemo(() => {
+  const { allLive, live, groupOf, rows, grouped, inDeal } = React.useMemo(() => {
     // `allLive` is for lookups, `live` for what is drawn and counted.
     const allLive = (leads ?? []).filter((l) => !l.trashedAt);
     const live = (listed ?? []).filter((l) => !l.trashedAt);
@@ -380,6 +384,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       const g = base(l);
       return iosPhone(size) && g === "waiting" && isSnoozed(l) ? null : g;
     };
+    const inDeal = (l: LeadSummary) => deal === "all" || deal === dealOf(l);
     const rows = live
       .filter((l) => matches(l, words))
       .map((l) => [l, groupOf(l)] as const)
@@ -390,13 +395,13 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
           g,
           name,
           rows
-            .filter(([, gg]) => gg === g)
+            .filter(([l, gg]) => gg === g && inDeal(l))
             .map(([l]) => l)
             .sort((a, b) => (g === "week" ? a.when!.localeCompare(b.when!) : b.lastAt.localeCompare(a.lastAt))),
         ] as const,
     );
-    return { allLive, live, groupOf, rows, grouped };
-  }, [leads, listed, at, words, size]);
+    return { allLive, live, groupOf, rows, grouped, inDeal };
+  }, [leads, listed, at, words, size, deal]);
 
   const show = (v: View) => {
     // New lead is a sheet over the page you are on, not a page of its own
@@ -463,7 +468,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     />
   );
   // Open or Put aside, under the title and search on both pages (it was a tab row above the title).
-  const openCount = live.filter((l) => groupOf(l) !== null).length;
+  const openCount = live.filter((l) => inDeal(l) && groupOf(l) !== null).length;
   const asideCount = (listed ?? []).filter((l) => ASIDE.some(([f]) => inFilter(l, f))).length;
   const switcher = (
     <SegmentedControl
@@ -489,6 +494,19 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     >
       <SegmentedControlItem value="website" label="Website" />
       <SegmentedControlItem value="instagram" label="Instagram" />
+      <SegmentedControlItem value="all" label="All" />
+    </SegmentedControl>
+  );
+  const dealControl = (
+    <SegmentedControl
+      label="Deal"
+      value={deal}
+      onChange={(v) => (v === "paid" || v === "collab" || v === "all") && setDeal(v)}
+      size={size === "phone" ? "lg" : "sm"}
+      layout={size === "phone" ? "fill" : "hug"}
+    >
+      <SegmentedControlItem value="paid" label="Paid" />
+      <SegmentedControlItem value="collab" label="Collab" />
       <SegmentedControlItem value="all" label="All" />
     </SegmentedControl>
   );
@@ -518,6 +536,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               <VStack gap={3}>
                 {switcher}
                 {size === "phone" ? source : null}
+                {size === "phone" ? dealControl : null}
                 {search}
               </VStack>
             )
@@ -527,6 +546,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               <RefreshButton />
               {size === "wide" ? (railed ? search : <Button label={`Search ${FIND_KEY()}`} variant="secondary" size="sm" icon={<Icon icon={FindGlyph} />} onClick={() => setFinding(true)} />) : null}
               {size !== "phone" ? source : null}
+              {size !== "phone" ? dealControl : null}
               {size !== "phone" ? view : null}
               {newLead}
             </>
@@ -536,6 +556,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       content={
         <LayoutContent role="main" label="Leads" padding={4}>
           <VStack gap={6}>
+            <DmSuggestions reload={load} />
             {error ? (
               <FailedRetry
                 what="leads"
@@ -556,7 +577,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               : null}
             {boarding ? (
               <BoardDesk
-                leads={live.filter((l) => !l.archivedAt && l.stage !== "Lost" && matches(l, words))}
+                leads={live.filter((l) => inDeal(l) && !l.archivedAt && l.stage !== "Lost" && matches(l, words))}
                 onMove={(l, stage) => act(l, { stage })}
                 open={(l) => setOpen(l.id ?? null)}
               />
@@ -636,7 +657,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                 );
               })
             )}
-            {leads && !rows.length && !boarding ? <EmptyLine rows={5}>{words ? "No leads match that." : "No leads here yet."}</EmptyLine> : null}
+            {leads && !rows.some(([l]) => inDeal(l)) && !boarding ? <EmptyLine rows={5}>{words ? "No leads match that." : "No leads here yet."}</EmptyLine> : null}
           </VStack>
         </LayoutContent>
       }
