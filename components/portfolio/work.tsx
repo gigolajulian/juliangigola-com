@@ -24,6 +24,8 @@ import { useHeaderSearch } from "@/components/portfolio/use-header-search";
 import { useCoverPreload } from "@/components/portfolio/use-cover-preload";
 import { CROSS, LOUPE, SearchField, Views } from "@/components/portfolio/work-tools";
 import { useWall } from "@/lib/flags/wall";
+import { usePfIndex } from "@/lib/flags/pfindex";
+import { WorkList } from "@/components/portfolio/work-list";
 import { LENSES, ROOMS, roomForCat, type LensKey, type Room } from "@/lib/work/lenses";
 import { LensBar, RoomBand, WallSections, jumpTo, useWallModel } from "@/components/portfolio/wall";
 
@@ -120,6 +122,7 @@ export function WorkIndex({
   const [filter, setFilter] = React.useState("All");
   /* The Wall (flag): the lens sits over the filter, which then holds the room's chip label (wall.tsx). */
   const wall = useWall();
+  const index = usePfIndex();
   const [lens, setLens] = React.useState<LensKey>("all");
   const [slot, setSlot] = React.useState<HTMLElement | null>(null);
   const [at, setAt] = React.useState<number | null>(null);
@@ -761,7 +764,8 @@ export function WorkIndex({
             onRoom={pickRoom}
           />
         ) : null}
-        {view === "grid" && !shown && !secs ? (
+        {view === "grid" && !shown && !secs && index ? <WorkList list={whole ? list : list.slice(0, FIRST)} /> : null}
+        {view === "grid" && !shown && !secs && !index ? (
           <div className="wgrid">
             {(whole ? list : list.slice(0, FIRST)).map((p, n) => (
               /* Eight eager: every first-screen row at every width plus at most one more, all within 1.5 screens (12 put a

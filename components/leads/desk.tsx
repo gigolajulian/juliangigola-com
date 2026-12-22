@@ -192,6 +192,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const [rearm, setRearm] = React.useState(0);
   const [mailPick, setMailPick] = React.useState<string | null>(null);
   const [templates, setTemplates] = React.useState<Template[]>([]);
+  const [templatesReady, setTemplatesReady] = React.useState(false);
   const [templatesError, setTemplatesError] = React.useState<string | null>(null);
   // When the list was loaded: groups by date without reading the clock during render.
   const [at, setAt] = React.useState(0);
@@ -296,14 +297,16 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       () => setContacts(null),
     );
   }, []);
-  React.useEffect(() => {
+  const loadTemplates = React.useCallback(() => {
     deskCall<{ templates: Template[] }>({ path: "/templates" })
       .then((o) => {
         setTemplates(o.templates);
         setTemplatesError(null);
+        setTemplatesReady(true);
       })
-      .catch(() => setTemplatesError("Templates did not load. Saving now would replace them."));
+      .catch(() => setTemplatesError("Saved replies did not load."));
   }, []);
+  React.useEffect(loadTemplates, [loadTemplates]);
   React.useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "k") return;
@@ -704,7 +707,10 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     traffic: <PanelDesk which="traffic" />,
     seo: <PanelDesk which="seo" />,
     hours: <HoursDesk />,
-    templates: <TemplatesDesk templates={templates} saved={setTemplates} error={templatesError} />,
+    templates: (
+      // Keyed: the page copies the list on mount, so it starts again once the list is in.
+      <TemplatesDesk key={String(templatesReady)} templates={templates} saved={setTemplates} ready={templatesReady} error={templatesError} retry={loadTemplates} />
+    ),
     device: <DeviceDesk reload={load} signOut={signOut} />,
     more: <More go={show} find={() => setFinding(true)} />,
     proofs: <ProofsDesk embedded key={proofPick ?? ""} initial={proofPick ?? undefined} />,
