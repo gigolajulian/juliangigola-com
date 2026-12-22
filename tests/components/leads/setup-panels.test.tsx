@@ -38,6 +38,17 @@ describe("TemplatesDesk", () => {
     await waitFor(() => expect(screen.getByText("The mail was refused.")).toBeTruthy());
   });
 
+  it("cannot save, or add, before the list is in: a save replaces every saved reply", () => {
+    call.mockReset();
+    const retry = vi.fn();
+    render(<TemplatesDesk templates={[]} saved={() => {}} ready={false} error="Saved replies did not load." retry={retry} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add a template" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save templates" }));
+    expect(call).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
   it("shows why the list did not load", () => {
     render(<TemplatesDesk templates={[]} saved={() => {}} error="Templates did not load. Saving now would replace them." />);
     expect(screen.getByText("Templates did not load. Saving now would replace them.")).toBeTruthy();
