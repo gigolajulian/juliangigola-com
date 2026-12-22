@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.638
+
+Pages show one footer instead of two, the brand inquiry headings are fixed, and the home page no longer downloads its wall photos twice.
+
 ## v3.0.637
 
 Project pages get an Inquire bar on every set on phones, plus spacing and contrast fixes.

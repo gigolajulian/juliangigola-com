@@ -48,7 +48,7 @@ export default function NotFound() {
             the ground so the words over it still read, and a
             dusting of grain over that. Julian: the 404 gets the drift wall,
             and no grid. */}
-        <div className="absolute inset-0">
+        <div aria-hidden className="absolute inset-0">
           <DriftWall items={WALL.map(wallItem)} speed={24} dim={0.4} build overlayColor="var(--bg)" />
         </div>
         <div

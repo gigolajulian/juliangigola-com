@@ -441,7 +441,8 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .strip .swipe{margin:6px 0 0;font-size:11px;text-align:right;visibility:hidden}
 .v3 .strip.more .swipe{visibility:visible}
 .v3 .fld{display:flex;flex-direction:column;gap:6px}
-.v3 .fld label{display:flex;justify-content:space-between}
+.v3 .fld label{display:flex;justify-content:space-between;gap:12px}
+.v3 .fld label>span+span{text-align:right}
 .v3 .fld input,.v3 .fld textarea{background:transparent;border:0;border-bottom:1px solid color-mix(in srgb,var(--ink) 48%,transparent);color:var(--ink);font:inherit;padding:10px 0;border-radius:0;resize:none;color-scheme:inherit}
 .v3 .fld input:focus,.v3 .fld textarea:focus{outline:0;border-bottom-color:var(--accent)}
 /* `font:inherit` above beat the phone guard (14px, iOS zoomed on focus): restate it after. */
@@ -477,6 +478,8 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .f-photo .ph{border-radius:0}
 .v3 .f-photo .cap{padding:0 var(--gr) 0 var(--g)}
 .v3 .f-photo .cap b{font-size:2.25rem}
+/* The brand inquiry's photo name repeats its h1: stacked, only the h1 shows. */
+.v3 .bi .f-photo .cap{display:none}
 .v3 .f-photo dl{display:none}
 .v3 .f-when{display:block}
 .v3 .f-main{padding:18px var(--gr) 0 var(--g);gap:20px;flex:1}
@@ -2191,7 +2194,8 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .sj-strip .ph{position:relative;height:min(62vh,640px);aspect-ratio:4/5;border-radius:4px;overflow:hidden;background:var(--card);margin-bottom:10px}
 .v3 .sj-strip a:nth-child(3n+2) .ph{height:min(48vh,500px)}
 .v3 .sj-strip-foot{display:flex;justify-content:space-between;margin-top:20px}
-.v3 .sj-strip-foot a{color:var(--ink);border-bottom:1px solid currentColor;padding-bottom:2px;text-decoration:none}
+.v3 .sj-strip-foot a{color:var(--ink);border-bottom:1px solid currentColor;padding-bottom:2px;text-decoration:none;position:relative}
+.v3 .sj-strip-foot a::after{content:"";position:absolute;inset:-14px 0}
 /* how booking works, where, questions */
 .v3 .sj-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sj-gap);border-top:1px solid var(--line)}
 .v3 .sj-steps li{padding-top:22px}
