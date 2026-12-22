@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.636
+
+The graduation photos page shows its 14 photos again.
+
 ## v3.0.635
 
 The Book a session bar on portfolio pages is removed, and three stale leads tests have their clock pinned.
