@@ -26,7 +26,8 @@ const sizes = (kind: SpreadBlock["kind"], f: DsFrame, k: number) =>
         ? `(max-width: 700px) ${k ? 50 : 100}vw, 34vw`
         : `(max-width: 700px) 100vw, min(100vw, ${Math.ceil((92 * f.width) / f.height)}vh)`;
 
-/** The frames after the hero as edited spreads (pair, row of three, full), and the phone's counter bar. */
+/** The frames after the hero as edited spreads (pair, row of three, full), and the phone's counter bar.
+    A page without spreads (Diesel, Weddings, the galleries) passes no blocks and gets the bar alone. */
 export function DsSpreads({
   frames,
   blocks,
@@ -52,7 +53,8 @@ export function DsSpreads({
   // the bar counts the frame that holds the middle of the screen
   React.useEffect(() => {
     if (!on) return;
-    const figs = [...document.querySelectorAll("#p-project .pj-big, #p-project .ds-fr")];
+    const shown = blocks.length ? ".ds-fr" : ":is(.pj-lead, .pj-flow) .pj-r";
+    const figs = [...document.querySelectorAll(`#p-project :is(.pj-big, ${shown})`)];
     const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setAt(figs.indexOf(e.target) + 1)), {
       rootMargin: "-50% 0px -50% 0px",
     });
@@ -65,39 +67,45 @@ export function DsSpreads({
       io.disconnect();
       done.disconnect();
     };
-  }, [on]);
+  }, [on, blocks.length]);
 
   if (!on) return null;
   return (
     <>
-      <div className="ds-sp">
-        {blocks.map((b) => (
-          <div key={b.frames[0]} className={`ds-b ds-${b.kind}`}>
-            <div className="ds-b-r">
-              {b.frames.map((i, k) => {
-                const f = frames[i];
-                return (
-                  <figure
-                    key={f.src}
-                    className={f.width > f.height ? "ds-fr w" : "ds-fr"}
-                    style={{ "--ar": (f.width / f.height).toFixed(4) } as React.CSSProperties}
-                    {...(opens ? { tabIndex: 0, role: "button", "aria-label": `Open frame ${i + 1} of ${n}` } : {})}
-                  >
-                    <Image
-                      src={f.src}
-                      alt={f.alt}
-                      fill
-                      sizes={sizes(b.kind, f, k)}
-                      style={{ objectFit: "cover", background: f.color }}
-                    />
-                  </figure>
-                );
-              })}
+      {blocks.length ? (
+        <div className="ds-sp">
+          {blocks.map((b) => (
+            <div
+              key={b.frames[0]}
+              className={`ds-b ds-${b.kind}`}
+              style={{ "--ar": (frames[b.frames[0]].width / frames[b.frames[0]].height).toFixed(4) } as React.CSSProperties}
+            >
+              <div className="ds-b-r">
+                {b.frames.map((i, k) => {
+                  const f = frames[i];
+                  return (
+                    <figure
+                      key={f.src}
+                      className={f.width > f.height ? "ds-fr w" : "ds-fr"}
+                      style={{ "--ar": (f.width / f.height).toFixed(4) } as React.CSSProperties}
+                      {...(opens ? { tabIndex: 0, role: "button", "aria-label": `Open frame ${i + 1} of ${n}: ${f.alt}` } : {})}
+                    >
+                      <Image
+                        src={f.src}
+                        alt={f.alt}
+                        fill
+                        sizes={sizes(b.kind, f, k)}
+                        style={{ objectFit: "cover", background: f.color }}
+                      />
+                    </figure>
+                  );
+                })}
+              </div>
+              <p className="ds-cap lbl mute">{b.frames.map((i) => nn(i + 1)).join(" · ")}</p>
             </div>
-            <p className="ds-cap lbl mute">{b.frames.map((i) => nn(i + 1)).join(" · ")}</p>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      ) : null}
       {/* On <body>: the page's wrapper holds fixed boxes to the page, and the bar belongs to the screen. */}
       {here &&
         createPortal(

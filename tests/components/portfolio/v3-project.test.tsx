@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { ProjectView } from "@/components/portfolio/project";
+import { spreadFor } from "@/lib/work/spreads";
 import { PROJECTS } from "@/lib/work/work";
 
 describe("ProjectView", () => {
@@ -30,5 +31,16 @@ describe("ProjectView", () => {
 
   it("pre-tags the commission form for Automotive and Places", () => {
     for (const slug of ["automotive", "places"]) expect(hrefs(slug).some((h) => h?.includes("type=campaign"))).toBe(true);
+  });
+
+  it("gives a page without spreads the phone's bar too, counting its frames", () => {
+    const diesel = PROJECTS.find((p) => p.slug === "diesel")!;
+    expect(spreadFor(diesel.slug, diesel.images.length)).toBeNull();
+    document.documentElement.dataset.ds = "1"; // the head script sets it on the site
+    render(<ProjectView project={diesel} />);
+    const bar = screen.getByRole("region", { name: "Frame count and inquire" });
+    expect(bar.textContent).toContain(`/ 0${diesel.images.length}`);
+    expect(bar.querySelector('a[href^="/contact/form"]')).toBeTruthy();
+    delete document.documentElement.dataset.ds;
   });
 });
