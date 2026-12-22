@@ -10,6 +10,7 @@ import {
   HAND_PAY,
   handPayments,
   isPaper,
+  isDeal,
   isStage,
   PAY_METHODS,
   REMIND_MAX,
@@ -109,6 +110,7 @@ export function cleanPatch(given: Record<string, unknown>):
   if (licence && !(typeof licence.end === "string" && /^\d{4}-\d{2}-\d{2}$/.test(licence.end) && !isNaN(Date.parse(licence.end))))
     return refuse("Bad date.", 400);
   if (stage !== undefined && !isStage(stage)) return refuse("Unknown stage.", 400);
+  if (given.deal !== undefined && !isDeal(given.deal)) return refuse("Unknown deal.", 400);
   // Only a Stripe dashboard payment link: the lead page opens it as the deposit's "Stripe" button.
   if (
     deposit !== undefined &&
@@ -151,6 +153,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     details,
     quote,
     lostReason,
+    deal,
     mergeFrom,
     licence,
     invoicePaid,
@@ -274,6 +277,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
         quote: quote ?? undefined,
         events: [...lead.events, { at, kind: "quote" as const, note: quote === null ? "" : String(quote) }].slice(-50),
       };
+    if (isDeal(deal)) lead = { ...lead, deal, dealSet: true };
     if (typeof lostReason === "string") lead = { ...lead, lostReason: cut(lostReason, 80) };
     if (deposit) lead = { ...lead, deposit, events: [...lead.events, { at, kind: "edit" as const, note: "deposit link" }].slice(-50) };
     if (licence !== undefined) lead = { ...lead, licence: licence ? { use: cut(licence.use, 80) ?? "", end: licence.end! } : undefined };

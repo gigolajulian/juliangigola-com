@@ -40,7 +40,7 @@ import { errorText } from "@/lib/utils";
 import { useSiteThemeRead } from "@/lib/site-theme";
 import type { Template } from "@/lib/leads/lead-crm";
 import { localGet, localSet } from "@/lib/storage";
-import { isStage, leadIdOf, leadStoreKey, leadSummary, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
+import { dealOf, isStage, leadIdOf, leadStoreKey, leadSummary, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
 import { TodayDesk } from "@/components/leads/today";
 import { EdgeBack, isStandalone, STILL_CSS, swipeBackOn, useLeadHistory } from "@/components/leads/swipe-back";
 import { PullRefresh, RefreshButton, RefreshContext, RefreshNote, refreshLine, type Refresh } from "@/components/leads/pull-refresh";
@@ -172,6 +172,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const [leads, setLeads] = React.useState<LeadSummary[] | null>(null);
   // Which leads the lists, counts and board show: the ones from the site, the ones from DMs, or both. Every load starts on the site's; never kept.
   const [from, setFrom] = React.useState<"website" | "instagram" | "all">("website");
+  // Paid work, collabs (trade and test shoots) or both. Collabs sit apart by default; never kept.
+  const [deal, setDeal] = React.useState<"paid" | "collab" | "all">("paid");
   const [error, setError] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
   const [pick, setPick] = React.useState<string | null>(null);
@@ -273,8 +275,10 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   }, [leads, load]);
   // What the lists and counts show. Lookups (open by id, the palette, the stage event, the new-lead twin check) keep the whole `leads`.
   const listed = React.useMemo(
-    () => leads && (from === "all" ? leads : leads.filter((l) => (from === "instagram") === Boolean(l.dm))),
-    [leads, from],
+    () =>
+      leads &&
+      leads.filter((l) => (from === "all" || (from === "instagram") === Boolean(l.dm)) && (deal === "all" || deal === dealOf(l))),
+    [leads, from, deal],
   );
   // The installed app's badge: unread leads not put aside, in the source on show.
   React.useEffect(() => {
@@ -490,6 +494,19 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       <SegmentedControlItem value="all" label="All" />
     </SegmentedControl>
   );
+  const dealControl = (
+    <SegmentedControl
+      label="Deal"
+      value={deal}
+      onChange={(v) => (v === "paid" || v === "collab" || v === "all") && setDeal(v)}
+      size={size === "phone" ? "lg" : "sm"}
+      layout={size === "phone" ? "fill" : "hug"}
+    >
+      <SegmentedControlItem value="paid" label="Paid" />
+      <SegmentedControlItem value="collab" label="Collab" />
+      <SegmentedControlItem value="all" label="All" />
+    </SegmentedControl>
+  );
   const view = (
     <SegmentedControl label="View" value={board ? "board" : "list"} onChange={(v) => setBoard(v === "board")} size="sm">
       <SegmentedControlItem value="list" label="List" />
@@ -516,6 +533,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               <VStack gap={3}>
                 {switcher}
                 {size === "phone" ? source : null}
+                {size === "phone" ? dealControl : null}
                 {search}
               </VStack>
             )
@@ -525,6 +543,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               <RefreshButton />
               {size === "wide" ? (railed ? search : <Button label={`Search ${FIND_KEY()}`} variant="secondary" size="sm" icon={<Icon icon={FindGlyph} />} onClick={() => setFinding(true)} />) : null}
               {size !== "phone" ? source : null}
+              {size !== "phone" ? dealControl : null}
               {size !== "phone" ? view : null}
               {newLead}
             </>
