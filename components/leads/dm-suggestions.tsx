@@ -24,7 +24,7 @@ export function DmSuggestions({ reload }: { reload: () => void }) {
 
   const fetchList = React.useCallback(() => {
     deskCall<{ suggestions: Suggestion[] }>({ path: "/import/suggest" })
-      .then((o) => setList(o.suggestions))
+      .then((o) => setList(Array.isArray(o.suggestions) ? o.suggestions : []))
       .catch(() => setList([]));
   }, []);
   React.useEffect(fetchList, [fetchList]);
