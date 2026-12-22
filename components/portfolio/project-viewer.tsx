@@ -82,7 +82,7 @@ export function ProjectViewer({ frames, dsFrames, ask }: { frames: FrameItem[]; 
     figs.forEach((f, i) => {
       f.tabIndex = 0;
       f.setAttribute("role", "button");
-      f.setAttribute("aria-label", `Open frame ${i + 1} of ${n}`);
+      f.setAttribute("aria-label", `Open frame ${i + 1} of ${n}${frames[i]?.alt ? `: ${frames[i].alt}` : ""}`);
     });
     const open = (e: Event) => {
       const t = e.target as Element;

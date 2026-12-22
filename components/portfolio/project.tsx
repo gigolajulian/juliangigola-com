@@ -83,7 +83,7 @@ export function ProjectView({
 }) {
   const mark = markFor(project.slug);
   const client = billing(project);
-  const sub = [client, project.categories[0] && titleCase(project.categories[0].name)].filter(Boolean).join(" · ");
+  const sub = [client, project.categories[0] && titleCase(project.categories[0].name)].filter(Boolean).join("\u00a0· ");
   const name = titleCase(project.headline ?? project.name);
   const alt = (a: string) => a || `${name} by Julian Gigola`;
   /* The hero (Julian): a vertical full bleed on the right, two verticals under
@@ -222,7 +222,7 @@ export function ProjectView({
             <div className="ds-pj">
               <div className="ds-mt">
                 <p className="lbl mute">
-                  {sub ? `${sub} · ` : null}
+                  {sub ? `${sub}\u00a0· ` : null}
                   {imgs.length} frames
                 </p>
                 <div className="ds-acts">
@@ -330,14 +330,12 @@ export function ProjectView({
             real, and it marks them before the first paint rather than after hydration, which on a slow phone left the
             first lead frame empty for seconds under the hero. `data-open` drops the transition (motion-plan.css). */}
         <script dangerouslySetInnerHTML={{ __html: OPEN_NOW }} />
-        {blocks ? (
-          <DsSpreads
-            frames={imgs.map((f) => ({ src: f.src, width: f.width, height: f.height, color: f.color, alt: alt(f.alt) }))}
-            blocks={blocks}
-            ask={ask}
-            book={book}
-          />
-        ) : null}
+        <DsSpreads
+          frames={imgs.map((f) => ({ src: f.src, width: f.width, height: f.height, color: f.color, alt: alt(f.alt) }))}
+          blocks={blocks ?? []}
+          ask={ask}
+          book={book}
+        />
         <div className="sv-info">
           {/* m2p: behind the scenes after the frames and before the credits, smaller than the work.
               Credits that sit in the sheet's hole get a second copy here, swapped in by v4pages.css. */}
