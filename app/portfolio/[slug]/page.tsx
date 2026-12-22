@@ -7,8 +7,6 @@ import { projectFacts, shareMeta } from "@/lib/og/share";
 import { LdJson } from "@/components/site/ld-json";
 import { ProjectView } from "@/components/portfolio/project";
 import { ProductStills } from "@/components/portfolio/product-stills";
-import { BookCta } from "@/components/portfolio/book-cta";
-import { ctaLine } from "@/lib/booking/cta-line";
 import { SPREADS } from "@/lib/work/added";
 import {
   LINKABLE,
@@ -129,7 +127,6 @@ export default async function ProjectPage(props: PageProps<"/portfolio/[slug]">)
       <>
         {crumbs}
         <CoverPage releases={COVER_RELEASES} onwards={onwards ? { href: onwards.href, name: onwards.name } : undefined} />
-        <BookCta line={ctaLine()} />
       </>
     );
   }
@@ -139,7 +136,6 @@ export default async function ProjectPage(props: PageProps<"/portfolio/[slug]">)
       <>
         {crumbs}
         <ProductStills project={project} next={onwards ? { href: onwards.href, name: onwards.name } : undefined} />
-        <BookCta line={ctaLine()} />
       </>
     );
   }
@@ -149,7 +145,6 @@ export default async function ProjectPage(props: PageProps<"/portfolio/[slug]">)
     <>
       {crumbs}
       <ProjectView project={project} next={onwards} spread={SPREADS[project.slug]} />
-      <BookCta line={ctaLine()} />
     </>
   );
 }
