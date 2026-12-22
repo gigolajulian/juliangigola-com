@@ -11,6 +11,7 @@ const WORK: WorkPayload[] = PROJECTS.filter((p) => p.slug !== "realestate").map(
   n: p.name,
   d: p.categories.map(categoryLabel),
   c: p.credits.map((c) => (c.handle ? `@${c.handle}` : c.name)).join(" "),
+  f: p.images.length,
   cover: p.cover.src,
 }));
 const CHIP = Object.fromEntries(CATEGORIES.map((c) => [c.slug, categoryLabel(c)]));

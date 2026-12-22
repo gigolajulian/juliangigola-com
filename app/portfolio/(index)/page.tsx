@@ -31,6 +31,7 @@ const WORK: WorkPayload[] = PROJECTS.map((p, i) => [p, i] as const)
     n: p.name,
     d: p.categories.map(categoryLabel),
     c: p.credits.map((c) => (c.handle ? `@${c.handle}` : c.name)).join(" "),
+    f: p.images.length,
     cover: p.cover.src,
   }));
 
