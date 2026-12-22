@@ -1,9 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { ProjectView } from "@/components/portfolio/project";
+import { spreadFor } from "@/lib/work/spreads";
 import { PROJECTS } from "@/lib/work/work";
 
 describe("ProjectView", () => {
+  afterEach(() => {
+    delete document.documentElement.dataset.ds;
+    vi.unstubAllGlobals();
+  });
+
   it("renders a real project with its credits and the next link", () => {
     const project = PROJECTS.find((p) => p.credits.length && p.images.length > 3)!;
     const next = PROJECTS.find((p) => p !== project)!;
@@ -30,5 +36,30 @@ describe("ProjectView", () => {
 
   it("pre-tags the commission form for Automotive and Places", () => {
     for (const slug of ["automotive", "places"]) expect(hrefs(slug).some((h) => h?.includes("type=campaign"))).toBe(true);
+  });
+
+  it("gives a page without spreads the phone's bar too, counting its frames", () => {
+    const diesel = PROJECTS.find((p) => p.slug === "diesel")!;
+    expect(spreadFor(diesel.slug, diesel.images.length)).toBeNull();
+    document.documentElement.dataset.ds = ""; // the head script sets it on the site
+    render(<ProjectView project={diesel} />);
+    const bar = screen.getByRole("region", { name: "Frame count and inquire" });
+    expect(bar.textContent).toContain(`/ 0${diesel.images.length}`);
+    expect(bar.querySelector('a[href^="/contact/form"]')).toBeTruthy();
+  });
+
+  it("steps the phone's bar out at the closing ask when no project follows", () => {
+    const watched: Element[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe = (e: Element) => watched.push(e);
+        disconnect() {}
+        unobserve() {}
+      },
+    );
+    document.documentElement.dataset.ds = "";
+    const { container } = render(<ProjectView project={PROJECTS.find((p) => p.slug === "weddings") ?? PROJECTS[0]} />);
+    expect(watched).toContain(container.querySelector(".pj-ask"));
   });
 });
