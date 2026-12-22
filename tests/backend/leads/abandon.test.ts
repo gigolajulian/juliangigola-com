@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEmail, FakeKV, LEADS_KEY, leadOf, refusesTargets } from "../fakes";
 import { parseAbandon } from "@/lib/booking/abandon";
 import { ABANDON_DAILY_CAP, abandonMail, recordAbandon, sendAbandonMails, type AbandonEnv } from "@/lib/leads/abandon";
@@ -63,6 +63,10 @@ describe("parseAbandon", () => {
 });
 
 describe("POST /api/book/abandon", () => {
+  // The route reads the real clock: pin it to T0 so SLOT stays in the future.
+  beforeEach(() => vi.useFakeTimers({ now: T0, toFake: ["Date"] }));
+  afterEach(() => vi.useRealTimers());
+
   it("keeps a new lead marked left the booking, at Inquiry, and always answers ok", async () => {
     const res = await post(BODY);
     expect(await res.json()).toEqual({ ok: true });
