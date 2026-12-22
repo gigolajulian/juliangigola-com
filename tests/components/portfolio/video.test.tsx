@@ -91,6 +91,39 @@ describe("the film room (?filmroom=1)", () => {
     expect(document.querySelector("iframe")).not.toBe(first);
   });
 
+  it("tells a player that was not up yet about a press on Sound", async () => {
+    room();
+    fireEvent.click(screen.getByRole("button", { name: "Play Director’s Reel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sound off" }));
+    const said = vi.spyOn(document.querySelector("iframe")!.contentWindow!, "postMessage");
+    await tell({ event: "ready" });
+    expect(said.mock.calls.some(([m]) => m === JSON.stringify({ method: "setMuted", value: false }))).toBe(true);
+  });
+
+  it("keeps a chapter pressed while an ended film waits for the next still", async () => {
+    let go = () => {};
+    room();
+    fireEvent.click(screen.getByRole("button", { name: "Play Director’s Reel" }));
+    await tell({ event: "playProgress", data: { seconds: 63, duration: 64 } });
+    HTMLImageElement.prototype.decode = () => new Promise<void>((r) => (go = r));
+    await tell({ event: "finish" });
+    fireEvent.click(screen.getByRole("button", { name: /^Chapter 2/ }));
+    await act(async () => go());
+    expect(document.querySelector("iframe")).toBeTruthy();
+    expect(screen.queryByText("Next film", { selector: "p" })).toBeNull();
+  });
+
+  it("leaves the next page's address alone when they go before a film has opened", async () => {
+    let go = () => {};
+    HTMLImageElement.prototype.decode = () => new Promise<void>((r) => (go = r));
+    const { unmount } = room();
+    fireEvent.click(screen.getByRole("button", { name: "Next film" }));
+    unmount();
+    history.replaceState(null, "", "/about");
+    await act(async () => go());
+    expect(location.hash).toBe("");
+  });
+
   it("has chapters for every film, in order, starting at 0", () => {
     for (const id of ["reel", ...videos.map((v) => v.id)]) {
       const { list, dur } = CHAPTERS[id];

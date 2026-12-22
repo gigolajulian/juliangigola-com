@@ -5,6 +5,7 @@ import Image, { getImageProps } from "next/image";
 import { scrollTop } from "@/components/site/smooth-scroll";
 import { CHAPTERS, chapterAt, chapterDone, type Chapter } from "@/lib/work/chapters";
 import { captionsOff, captionsOn, creditOf, embedUrl, posterFor, sectionName, vimeoCaptionsOff, type Video } from "@/lib/work/videos";
+import { THEME_COLOR } from "@/lib/theme-color";
 import { pad } from "@/lib/utils";
 
 /* The film room (lib/flags/filmroom.ts, app/styles/film-room.css; Julian's pick A, 2026-12-22). One film on the page's grid
@@ -48,10 +49,7 @@ const lights = (down: boolean) => {
   root.toggleAttribute("data-lights", down);
   if (down) root.setAttribute("data-lit", ""); // from now on the words cross over with the ground (film-room.css)
   for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-    if (down) {
-      m.dataset.was = m.content;
-      m.content = "#000";
-    } else if (m.dataset.was) m.content = m.dataset.was;
+    m.content = down ? "#000" : THEME_COLOR[root.dataset.theme === "light" ? "light" : "dark"]; // as chrome.tsx paints it
   }
 };
 
@@ -97,8 +95,13 @@ function Stills({ film, list, cur, onPick }: { film: Video; list: Chapter[]; cur
 
 function FilmList({ films, cur, onPick }: { films: Video[]; cur: number; onPick: (i: number) => void }) {
   const [peek, setPeek] = React.useState<{ i: number; top: number } | null>(null);
-  const point = (e: React.SyntheticEvent<HTMLElement>, i: number) =>
-    setPeek({ i, top: (e.currentTarget.parentNode as HTMLElement).offsetTop });
+  const point = (e: React.SyntheticEvent<HTMLElement>, i: number) => {
+    const row = e.currentTarget.parentNode as HTMLElement;
+    const ls = row.parentNode as HTMLElement;
+    // Level with its row, and never past the list's end: the still is 5 of 24 columns wide, 16:9 (film-room.css).
+    const tall = ((((ls.clientWidth + 16) / 24) * 5 - 16) * 9) / 16;
+    setPeek({ i, top: Math.min(row.offsetTop, ls.offsetHeight - tall) });
+  };
   const poster = peek ? posterFor(films[peek.i]) : null;
   return (
     <ol className="fr-ls" onPointerLeave={() => setPeek(null)} onBlur={() => setPeek(null)} aria-label="All films">
@@ -151,6 +154,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   const hit = React.useRef<HTMLButtonElement>(null);
   const turn = React.useRef(0); // the newest film asked for wins
   const runs = React.useRef(0); // a new frame for every start: a reused one still carries the last player's messages
+  const ending = React.useRef(0); // a film that ended waits for the next still; any press since then calls that off
   const seekOnPlay = React.useRef(0);
   const unmutedAt = React.useRef(0);
 
@@ -169,13 +173,16 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
       "*",
     );
   const resume = () => post("playVideo", [], "play");
-  const pause = () => post("pauseVideo", [], "pause");
-  const mute = (off: boolean) => {
-    if (!off) unmutedAt.current = Date.now();
-    post(off ? "mute" : "unMute", [], "setMuted", off);
+  const pause = () => {
+    unmutedAt.current = 0; // this pause is the visitor's, not the browser's
+    post("pauseVideo", [], "pause");
   };
+  const mute = (off: boolean) => post(off ? "mute" : "unMute", [], "setMuted", off);
 
   const mount = (film: Video, from: number, loud: boolean) => {
+    ending.current++;
+    // The buttons over the film leave with the lights: a focus on one moves to the film.
+    if (document.activeElement?.closest(".fr-over")) hit.current?.focus({ preventScroll: true });
     seekOnPlay.current = from;
     setSound(loud);
     setAt(from);
@@ -183,13 +190,12 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     setHandOff(false);
     setPhase("started");
     setRun({ key: ++runs.current, src: srcOf(film, loud, from) });
-    // The buttons leave with the lights, so the focus moves to the film.
-    hit.current?.focus({ preventScroll: true });
   };
   const open = async (to: number, play: boolean, { loud = sound, anchor = true } = {}) => {
     const mine = ++turn.current;
     await ready(posterFor(films[to]));
     if (mine !== turn.current) return;
+    ending.current++;
     setI(to);
     setRun(null);
     setOn(false);
@@ -210,6 +216,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     else resume();
   };
   const seek = (to: number) => {
+    ending.current++;
     const t = Math.max(0, Math.min(dur - 0.5, to));
     setAt(t);
     if (!run) return setPhase("rest"); // a place to start from
@@ -224,6 +231,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   };
   const switchSound = () => {
     if (run) mute(sound);
+    unmutedAt.current = !sound && on ? Date.now() : 0;
     setSound(!sound);
   };
   const switchCc = () => {
@@ -241,12 +249,12 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   };
   const over = async () => {
-    const mine = ++turn.current;
+    const mine = ++ending.current;
     setOn(false);
     setFull(false);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     await ready(posterFor(next));
-    if (mine !== turn.current) return;
+    if (mine !== ending.current) return;
     setRun(null);
     setLive(false);
     setAt(0);
@@ -279,6 +287,8 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     else if (v.provider === "youtube") captionsOff(w);
     else vimeoCaptionsOff(w);
   });
+  /* A press on Sound before the player was up went unheard: say it again. */
+  const settle = React.useEffectEvent(() => mute(!sound));
   const refused = React.useEffectEvent(() => {
     if (live) return;
     // It would not start with sound: start it without. Not even that: the player's own button takes the press.
@@ -294,6 +304,13 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     if (key === undefined) return;
     let heard = false;
     const waits: ReturnType<typeof setTimeout>[] = [];
+    let state: unknown;
+    let tries = 0;
+    /* Not playing yet: still loading (YouTube's 3), or refused by the browser. Asked twice, with sound and then without. */
+    const check = () => {
+      if (state !== 3 || tries > 2) refused();
+      if (tries++ < 4) waits.push(setTimeout(check, 3000));
+    };
     const win = () => frame.current?.contentWindow;
     const say = (m: object) => win()?.postMessage(JSON.stringify(m), "*");
     const hello = () => {
@@ -313,18 +330,20 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
       if (!heard) {
         heard = true;
         hello();
-        waits.push(setTimeout(refused, 4000), setTimeout(refused, 7000));
+        waits.push(setTimeout(check, 4000));
       }
       if (m.event === "ready" || m.event === "onReady" || m.event === "onApiChange") {
         if (!yt) hello();
         captions(win()!);
+        if (m.event !== "onApiChange") settle();
       }
       const info = m.event === "infoDelivery" || m.event === "initialDelivery" ? m.info : undefined;
-      const state = m.event === "onStateChange" ? m.info : info?.playerState;
+      const said = m.event === "onStateChange" ? m.info : info?.playerState;
+      if (typeof said === "number") state = said;
       if (typeof info?.currentTime === "number") time(info.currentTime, info.duration);
-      if (state === 1) playing();
-      else if (state === 2) paused();
-      else if (state === 0) ended();
+      if (said === 1) playing();
+      else if (said === 2) paused();
+      else if (said === 0) ended();
       if (m.event === "timeupdate" || m.event === "playProgress") {
         time(m.data?.seconds ?? 0, m.data?.duration);
         if (m.event === "playProgress" && m.data?.seconds > 0) playing();
@@ -348,6 +367,9 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   }, [on]);
   React.useEffect(
     () => () => {
+      // A still on its way must not open a film on the page they left for.
+      turn.current++;
+      ending.current++;
       clearTimeout(dimmer.current);
       lights(false);
     },
@@ -426,7 +448,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   const poster = posterFor(done ? next : v);
   return (
     <div
-      className="fr"
+      className="film-room"
       data-phase={phase}
       data-live={live || undefined}
       data-full={full || undefined}
@@ -435,7 +457,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
       <section aria-label="Film">
         <div className="fr-g fr-hd">
           <h1>Motion</h1>
-          <p className="lbl mute">{pad(films.length)} films</p>
+          <p className="lbl mute">{films.length} films</p>
         </div>
         <div className="fr-g fr-scr">
           <div className="fr-box">
