@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { VideoIndex } from "@/components/portfolio/video";
 import { CONTENT } from "@/lib/content";
+import { CHAPTERS } from "@/lib/work/chapters";
 
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.open = true;
@@ -25,5 +26,77 @@ describe("VideoIndex", () => {
     expect(tags.some((t) => t?.startsWith("Brand film · "))).toBe(true);
     expect(container.querySelector('.mo-end a[href="/contact/form?type=video&ref=Motion"]')).toBeTruthy();
     expect(container.querySelector('.mo-end a[href="/portfolio/editorial"]')?.textContent).toBe("Next · Editorial");
+  });
+});
+
+describe("the film room (?filmroom=1)", () => {
+  const room = () => {
+    vi.stubEnv("NEXT_PUBLIC_FILMROOM", "1");
+    return render(<VideoIndex videos={videos} onwards={{ href: "/portfolio/editorial", name: "Editorial" }} />);
+  };
+  beforeEach(() => {
+    HTMLImageElement.prototype.decode = () => Promise.resolve();
+    vi.stubGlobal("scrollTo", () => {});
+    Element.prototype.scrollTo = () => {};
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    history.replaceState(null, "", "/");
+  });
+  const tell = (m: object) =>
+    act(async () => {
+      const f = document.querySelector("iframe")!;
+      dispatchEvent(new MessageEvent("message", { source: f.contentWindow, data: JSON.stringify(m) }));
+    });
+
+  it("loads no player before a press, starts silent, and goes dark only once frames move", async () => {
+    room();
+    expect(document.querySelector("iframe")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Play Director’s Reel" }));
+    expect(document.querySelector("iframe")!.src).toContain("muted=1");
+    expect(document.documentElement.hasAttribute("data-lights")).toBe(false);
+    await tell({ event: "playProgress", data: { seconds: 8, duration: 64 } });
+    expect(document.documentElement.hasAttribute("data-lights")).toBe(true);
+    // 8s in is the second chapter
+    expect(document.querySelector(".fr-st [aria-current]")!.getAttribute("aria-label")).toMatch(/^Chapter 2, Red room/);
+  });
+
+  it("opens on the film its anchor names", async () => {
+    history.replaceState(null, "", "/portfolio/video#pear-vc");
+    room();
+    expect(await screen.findByRole("heading", { level: 2, name: "Pear VC Campaign" })).toBeTruthy();
+    expect(document.querySelector("iframe")).toBeNull();
+  });
+
+  it("offers the next film when one ends, and never the hour-long one", async () => {
+    history.replaceState(null, "", "/portfolio/video#paydar");
+    room();
+    await screen.findByRole("heading", { level: 2, name: "Dide O Del" });
+    fireEvent.click(screen.getByRole("button", { name: "Play Dide O Del" }));
+    await tell({ event: "infoDelivery", info: { playerState: 1, currentTime: 60, duration: 61 } });
+    await tell({ event: "onStateChange", info: 0 });
+    expect(await screen.findByRole("button", { name: "Play Purgation" })).toBeTruthy();
+    expect(document.querySelector("iframe")).toBeNull();
+  });
+
+  it("gives every start its own frame, so the last player's messages are not taken for the new one's", async () => {
+    room();
+    fireEvent.click(screen.getByRole("button", { name: "Play Director’s Reel" }));
+    const first = document.querySelector("iframe");
+    fireEvent.click(screen.getByRole("button", { name: "Next film" }));
+    await screen.findByRole("heading", { level: 2, name: "Clean" });
+    fireEvent.click(screen.getByRole("button", { name: "Play Clean" }));
+    expect(document.querySelector("iframe")).not.toBe(first);
+  });
+
+  it("has chapters for every film, in order, starting at 0", () => {
+    for (const id of ["reel", ...videos.map((v) => v.id)]) {
+      const { list, dur } = CHAPTERS[id];
+      expect(list[0].at).toBe(0);
+      list.forEach((c, i) => i && expect(c.at).toBeGreaterThan(list[i - 1].at));
+      expect(list.at(-1)!.at).toBeLessThan(dur);
+    }
   });
 });

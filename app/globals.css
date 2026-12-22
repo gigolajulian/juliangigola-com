@@ -63,6 +63,7 @@
 @import "./styles/credits-hover.css"; /* credit hover card (?crhover=1, lib/flags/crhover.ts) */
 @import "./styles/icons.css"; /* icon motion (components/site/icon.tsx) */
 @import "./styles/wall.css"; /* the Wall, /portfolio's lens front end (lib/flags/wall.ts) */
+@import "./styles/film-room.css"; /* /portfolio/video as a screening room (?filmroom=1, lib/flags/filmroom.ts) */
 @import "./styles/work-list.css"; /* the portfolio index (?pfindex=1, lib/flags/pfindex.ts) */
 
 /* The booking status (`time-picker.tsx`): orbs circle while it is sent, then
