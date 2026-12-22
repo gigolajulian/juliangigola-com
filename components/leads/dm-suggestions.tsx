@@ -61,7 +61,7 @@ export function DmSuggestions({ reload }: { reload: () => void }) {
           <Heading level={2}>Suggested from Instagram</Heading>
           <Text type="supporting">{list.length}</Text>
         </HStack>
-        {list.map(({ id, item: d }) => (
+        {list.map(({ id, item: d, match }) => (
           <HStack key={id} gap={3} vAlign="center">
             <CheckboxInput label={`Import ${d.name}`} isLabelHidden size="sm" value={ticked.has(id)} isDisabled={busy} onChange={(on) => toggle(id, on)} />
             <StackItem size="fill">
@@ -70,7 +70,7 @@ export function DmSuggestions({ reload }: { reload: () => void }) {
                   {d.name} {d.ig && d.ig !== d.name ? <Text type="supporting">{d.ig}</Text> : null}
                 </Text>
                 <Text type="supporting" color="secondary">
-                  {[d.kind, d.want ?? d.snippet, `last ${day(d.lastAt)}`].filter(Boolean).join(" · ")}
+                  {[match && `Already on the desk as ${match}: adds to that lead`, d.kind, d.want ?? d.snippet, `last ${day(d.lastAt)}`].filter(Boolean).join(" · ")}
                 </Text>
               </VStack>
             </StackItem>

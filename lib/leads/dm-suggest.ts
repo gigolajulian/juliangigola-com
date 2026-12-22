@@ -6,13 +6,14 @@
  * dismisses the rest (`dmno:<id>`, kept for good, so later files skip them too). Repeat files change nothing.
  * ─────────────────────────────────────────────────────────────── */
 
-import { foldDm } from "@/lib/leads/dm-fold";
+import { foldDm, igIndex } from "@/lib/leads/dm-fold";
 import { parseDmItems, type DmItem } from "@/lib/leads/dm-import";
 import type { Lead } from "@/lib/leads/leads";
 import { everyKey, type InboxKV } from "@/lib/kv";
 import type { Sealer } from "@/lib/seal";
 import { logged } from "@/lib/utils";
 
+type Held = { item: DmItem; match?: string };
 const HELD = "dmsug:";
 const DISMISSED = "dmno:";
 /** A suggestion nobody picked fades after 60 days. */
@@ -20,7 +21,8 @@ const TTL = 60 * 86400;
 /** Most the pick list opens at once (one KV read each). shortcut: a longer backlog shows as the first ones are handled. */
 const SHOW = 40;
 
-export type Suggestion = { id: string; item: DmItem };
+/** `match`: the name of a lead already on the desk that this person is (found by handle); importing adds to it, no second lead. */
+export type Suggestion = { id: string; item: DmItem; match?: string };
 
 /** What `ingest` did with a file: `held` new or refreshed, `imported` (already a lead, nothing to add), `dismissed`, `gone`, `bad`. */
 export type Ingested = { held: number; imported: number; dismissed: number; gone: number; bad: number };
@@ -30,6 +32,7 @@ export async function ingest(kv: InboxKV, seal: Sealer, raw: unknown): Promise<I
   const { items, skipped } = parseDmItems(raw);
   const n: Ingested = { held: 0, imported: 0, dismissed: 0, gone: 0, bad: skipped };
   const made = new Map<string, Lead>();
+  const byIg = await igIndex(kv, seal);
   for (const d of items) {
     const id = await seal.id(d.email);
     if ((await kv.get(DISMISSED + id)) !== null) {
@@ -37,12 +40,12 @@ export async function ingest(kv: InboxKV, seal: Sealer, raw: unknown): Promise<I
       continue;
     }
     // A dry fold answers "would this add anything?": same is already a lead, gone was deleted for good.
-    const { status } = await foldDm(kv, seal, d, made, true);
+    const { status, match } = await foldDm(kv, seal, d, made, true, byIg);
     if (status === "gone") n.gone++;
     else if (status === "same") n.imported++;
     else if (status === "skipped") n.bad++;
     else {
-      await kv.put(HELD + id, await seal.seal(d), { expirationTtl: TTL });
+      await kv.put(HELD + id, await seal.seal({ item: d, ...(match ? { match } : {}) }), { expirationTtl: TTL });
       n.held++;
     }
   }
@@ -56,8 +59,8 @@ export async function suggestions(kv: InboxKV, seal: Sealer): Promise<Suggestion
     if (out.length >= SHOW) break;
     const raw = await kv.get(k.name);
     if (!raw) continue;
-    const item = await seal.open<DmItem>(raw).catch(logged("dm suggestion open"));
-    if (item) out.push({ id: k.name.slice(HELD.length), item });
+    const held = await seal.open<Held>(raw).catch(logged("dm suggestion open"));
+    if (held) out.push({ id: k.name.slice(HELD.length), ...held });
   }
   return out.sort((a, b) => b.item.lastAt.localeCompare(a.item.lastAt));
 }
@@ -68,15 +71,16 @@ const isId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{32
 /** `pick` imported as leads, `drop` dismissed for good. Answers how many of each took, and `failed` ones that would not open. */
 export async function settle(kv: InboxKV, seal: Sealer, pick: unknown, drop: unknown) {
   const made = new Map<string, Lead>();
+  const byIg = Array.isArray(pick) && pick.length ? await igIndex(kv, seal) : undefined;
   const n = { added: 0, updated: 0, same: 0, dismissed: 0, failed: 0 };
   for (const id of Array.isArray(pick) ? pick.filter(isId) : []) {
     const raw = await kv.get(HELD + id);
-    const item = raw ? await seal.open<DmItem>(raw).catch(logged("dm suggestion open")) : null;
+    const item = raw ? (await seal.open<Held>(raw).catch(logged("dm suggestion open")))?.item : null;
     if (!item) {
       n.failed++;
       continue;
     }
-    const { status } = await foldDm(kv, seal, item, made, false);
+    const { status } = await foldDm(kv, seal, item, made, false, byIg);
     if (status === "added" || status === "updated" || status === "same") n[status]++;
     else n.failed++;
     // Whatever it answered, it is no longer a suggestion: a lead now, or one that will not come back.

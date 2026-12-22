@@ -1,5 +1,5 @@
 import { parseDmItems } from "@/lib/leads/dm-import";
-import { foldDm } from "@/lib/leads/dm-fold";
+import { foldDm, igIndex } from "@/lib/leads/dm-fold";
 import type { Lead } from "@/lib/leads/leads";
 import { sealedGate } from "@/lib/admin/gate";
 import { bodyOf, json } from "@/lib/http";
@@ -28,6 +28,7 @@ export async function POST(request: Request) {
   // Each person as this run left them: two items for one address fold in turn, a dry run included.
   const made = new Map<string, Lead>();
   const n = { added: 0, updated: 0, same: 0, skipped: bad, gone: 0 };
-  for (const d of items) n[(await foldDm(g.kv, seal, d, made, dry)).status]++;
+  const byIg = await igIndex(g.kv, seal);
+  for (const d of items) n[(await foldDm(g.kv, seal, d, made, dry, byIg)).status]++;
   return json({ dry, items: items.length, ...n });
 }

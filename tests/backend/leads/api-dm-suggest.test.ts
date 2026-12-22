@@ -78,6 +78,40 @@ describe("POST /api/admin/dm-suggest", () => {
   });
 });
 
+describe("no duplicates", () => {
+  const website = () => desk("POST", "", { body: { name: "Mara V", email: "mara@example.com", ig: "mara.vellum", stage: "Replied", source: "Website" } });
+
+  it("shows a website lead with the same handle as a match, and imports into it instead of making a second", async () => {
+    const made = await (await website()).json();
+    expect(await held()).toMatchObject({ held: 4 });
+    const mara = (await pending()).find((s) => s.item.email === "ig:@mara.vellum")! as { id: string; match?: string };
+    expect(mara.match).toBe("Mara V");
+    expect(await settle({ pick: [mara.id] })).toMatchObject({ added: 0, updated: 1 });
+    const all = await leads();
+    expect(all).toHaveLength(1);
+    expect((await (await desk("GET", `?id=${made.id}`)).json()).lead).toMatchObject({ stage: "Replied", quote: 650 });
+    // Again: nothing to add, so nothing is held.
+    expect(await held()).toMatchObject({ held: 3, imported: 1 });
+  });
+
+  it("does not make a second lead from the file import either", async () => {
+    await website();
+    const res = await (await desk("POST", "/import/dm", { body: { dry: false, items: fixture } })).json();
+    expect(res).toMatchObject({ added: 3, updated: 1 });
+    expect(await leads()).toHaveLength(4);
+    expect(await (await desk("POST", "/import/dm", { body: { dry: false, items: fixture } })).json()).toMatchObject({ added: 0, updated: 0, same: 4 });
+  });
+
+  it("files a person who comes with an address under the lead kept for their handle alone", async () => {
+    await held([fixture[1]]);
+    await settle({ pick: [(await pending())[0].id] });
+    await held([{ ...fixture[1], email: "oddly@example.com", lastAt: "2026-12-19" }]);
+    const north = (await pending()).find((s) => s.item.email === "oddly@example.com")!;
+    expect(await settle({ pick: [north.id] })).toMatchObject({ added: 0, updated: 1 });
+    expect(await leads()).toHaveLength(1);
+  });
+});
+
 describe("/api/leads/import/suggest", () => {
   it("imports the ticked ones through the same fold as the file import, and leaves the rest waiting", async () => {
     await held();
