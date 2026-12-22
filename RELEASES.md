@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.637
+
+Project pages get an Inquire bar on every set on phones, plus spacing and contrast fixes.
+
 ## v3.0.636
 
 The graduation photos page shows its 14 photos again.
