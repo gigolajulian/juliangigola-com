@@ -5,7 +5,7 @@ import { THEME_COLOR } from "@/lib/theme-color";
 import { NAME_INK, NAME_W } from "@/lib/email/email-logo";
 import { sleeveTilt } from "@/components/cover/sleeve-tilt";
 import { JG_COVER, mountCover } from "@/components/splash/jg-cover";
-import { inkGround, inkWord } from "@/components/site/nav-ink";
+import { inkGround, inkWord, smallSrc } from "@/components/site/nav-ink";
 import * as coverSound from "@/components/cover/cover-sound";
 import SOUND from "@/lib/work/cover-art-sound.json";
 
@@ -124,6 +124,13 @@ describe("jg-cover", () => {
 });
 
 describe("nav-ink", () => {
+  it("reads a photo from a 256px copy, not a second download of the shown size", () => {
+    expect(smallSrc("https://juliangigola.com/cdn-cgi/image/width=1080,quality=78,format=auto/work/vigil/05.jpg")).toBe(
+      "https://juliangigola.com/cdn-cgi/image/width=256,quality=78,format=auto/work/vigil/05.jpg",
+    );
+    expect(smallSrc("/work/vigil/05.jpg")).toBe("/work/vigil/05.jpg");
+  });
+
   it("inks a word white over a dark page and black over a light one", () => {
     // nothing painted under the word: the page's own colour decides
     document.elementsFromPoint = () => [];
