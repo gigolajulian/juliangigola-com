@@ -25,7 +25,7 @@ export function scrollTop(glide = false) {
 }
 
 /** Glides to `y` with the same 1.2s ease as the wordmark's trip to the top, then calls `done` (once, also if the glide is cut short). */
-export function glideTo(y: number, done: () => void) {
+export function glideTo(y: number, done: () => void, seconds = 1.2) {
   let over = false;
   const end = () => {
     if (over) return;
@@ -38,7 +38,7 @@ export function glideTo(y: number, done: () => void) {
   }
   if (live)
     live.scrollTo(y, {
-      duration: 1.2,
+      duration: seconds,
       easing: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2),
       force: true,
       onComplete: end,
