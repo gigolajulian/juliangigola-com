@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.639
+
+The photo viewer holds the page still behind it, the credits more button has a 44 pixel tap area, the desk calendar reads the saved hours, and saved replies can no longer be erased by an early save.
+
 ## v3.0.638
 
 Pages show one footer instead of two, the brand inquiry headings are fixed, and the home page no longer downloads its wall photos twice.
