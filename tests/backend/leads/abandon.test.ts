@@ -17,7 +17,7 @@ const { POST: follow } = await import("@/app/api/leads/abandon/route");
 
 const HOUR = 3600e3;
 const T0 = Date.parse("2026-12-15T20:00:00Z");
-const SLOT = "2026-12-20T18:00:00.000Z";
+const SLOT = new Date(Math.ceil(Date.now() / 864e5) * 864e5 + 3 * 864e5 + 18 * 36e5).toISOString();
 const BODY = { slug: "portraits", email: "ana@example.com", name: "Ana B", slot: SLOT };
 const post = (body: unknown) => beacon(new Request("https://juliangigola.com/api/book/abandon", { method: "POST", body: JSON.stringify(body) }));
 
