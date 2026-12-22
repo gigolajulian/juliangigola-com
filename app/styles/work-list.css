@@ -1,37 +1,36 @@
 /* The portfolio index (components/portfolio/work-list.tsx, ?pfindex=1). One grid for every row: 6 columns on a phone,
-   12 from 768px, 24 from 1024px, 8px gaps then 16px, inside the page's own gutters. Hairlines between rows, the name
+   12 from 700px, 24 from 1024px (the Three Breakpoints Rule; the guide's 768 moves to 700), 8px gaps then 16px, inside the page's own gutters. Hairlines between rows, the name
    in the title face, the rest in the mono label. */
 .v3 .wix{--cols:6;--gap:8px;position:relative;list-style:none;margin:0;padding:16px var(--gr) 48px var(--g)}
-@media (min-width:768px){.v3 .wix{--cols:12}}
+@media (min-width:700px){.v3 .wix{--cols:12}}
 @media (min-width:1024px){.v3 .wix{--cols:24;--gap:16px}}
 .v3 .wix>li{border-top:1px solid var(--line)}
 .v3 .wix>li:nth-last-child(1 of :not(.wix-peek)){border-bottom:1px solid var(--line)}
-.v3 .wix-r{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));column-gap:var(--gap);align-items:baseline;padding-block:12px;color:var(--ink);text-decoration:none;transition:color 150ms var(--ease-out-strong)}
+.v3 .wix-r{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));column-gap:var(--gap);align-items:baseline;padding-block:12px;color:var(--ink);text-decoration:none;transition:color var(--ds-hover) var(--ds-out)}
 .v3 .wix-no{grid-column:1/2;color:var(--mute);font-variant-numeric:tabular-nums}
 .v3 .wix-n{grid-column:2/6;font:900 clamp(1.5rem,2.3vw,3rem)/.95 var(--display);letter-spacing:-.05em;overflow-wrap:anywhere}
 .v3 .wix-t{display:none;color:var(--mute)}
 .v3 .wix-f{grid-column:6/7;text-align:right;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
-@media (min-width:768px){.v3 .wix-n{grid-column:2/8}.v3 .wix-t{display:block;grid-column:8/11}.v3 .wix-f{grid-column:11/13}}
+@media (min-width:700px){.v3 .wix-n{grid-column:2/8}.v3 .wix-t{display:block;grid-column:8/11}.v3 .wix-f{grid-column:11/13}}
 @media (min-width:1024px){.v3 .wix-no{grid-column:1/8}.v3 .wix-n{grid-column:8/17;overflow-wrap:normal}.v3 .wix-t{grid-column:17/23}.v3 .wix-f{grid-column:23/25}}
-/* A phone's one column holds the number; the word "frames" stays for a screen reader. Below 360px the count goes. */
-@media (max-width:767.98px){.v3 .wix-fw{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
-@media (max-width:359.98px){.v3 .wix-n{grid-column:2/-1}.v3 .wix-f{display:none}}
+/* A phone's one column holds the number; the word "frames" stays for a screen reader. At 200% zoom it wraps under the name. */
+@media (max-width:699.98px){.v3 .wix-fw{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+@media (max-width:299.98px){.v3 .wix-n{grid-column:2/-1}.v3 .wix-f{grid-column:2/-1;text-align:left}}
 
 /* Touch: the cover opens under its row, the first tap. */
-.v3 .wix-ph{position:relative;grid-column:1/-1;margin-top:12px;aspect-ratio:3/4;max-height:70svh;overflow:hidden;border-radius:4px;background:var(--card);animation:wix-open 400ms var(--ease-out-strong)}
+.v3 .wix-ph{position:relative;grid-column:1/-1;margin-top:12px;aspect-ratio:3/4;max-height:70svh;overflow:hidden;background:var(--card);animation:wix-open var(--ds-page) var(--ds-out)}
 @keyframes wix-open{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
 
 /* A pointer: one cover at a time on columns 18 to 22, level with the row, arriving from the bottom edge. */
 .v3 .wix-peek{position:absolute;z-index:2;pointer-events:none;border:0!important;
   left:calc(var(--g) + 17 * (100% - var(--g) - var(--gr) + var(--gap)) / 24);
   width:calc(5 * (100% - var(--g) - var(--gr) + var(--gap)) / 24 - var(--gap));
-  aspect-ratio:3/4;translate:0 -50%;overflow:hidden;border-radius:4px;background:var(--card)}
-.v3 .wix-peek img{animation:wix-in 250ms var(--ease-out-strong)}
+  aspect-ratio:3/4;translate:0 -50%;overflow:hidden;background:var(--card)}
+.v3 .wix-peek img{animation:wix-in var(--ds-small) var(--ds-out)}
 @keyframes wix-in{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0)}}
 @media (hover:hover) and (min-width:1024px){
   .v3 .wix:has(.wix-r:hover) .wix-r{color:var(--mute)}
   .v3 .wix .wix-r:hover{color:var(--ink)}
-  .v3 .wix .wix-r:hover .wix-no{color:var(--accent)}
 }
 @media (max-width:1023.98px),(hover:none){.v3 .wix-peek{display:none}}
 @media (prefers-reduced-motion:reduce){.v3 .wix-ph,.v3 .wix-peek img{animation:none}.v3 .wix-r{transition:none}}

@@ -39,8 +39,8 @@ export function WorkList({ list }: { list: WorkItem[] }) {
               className="wix-r"
               onPointerEnter={(e) => point(e, i)}
               onClick={(e) => {
-                // A touch previews first; the second tap on the same row opens it.
-                if (!touch.current || on) return;
+                // A touch previews first; the second tap on the same row opens it. A key or a screen reader (detail 0) always opens.
+                if (e.detail === 0 || !touch.current || on) return;
                 e.preventDefault();
                 setOpen(w.slug);
               }}
