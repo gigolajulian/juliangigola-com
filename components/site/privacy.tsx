@@ -24,11 +24,12 @@ const EMAIL = "hello@juliangigola.com";
 
 export function PrivacyColumn() {
   return (
-    <LegalColumn id="privacy" title="Privacy Policy" effective="2026-12-10">
+    <LegalColumn id="privacy" title="Privacy Policy" effective="2026-12-22">
       <Clause title="What is collected, and when">
         <p>
           <strong>If you send an inquiry.</strong> The form collects your name, your email address, the kind of shoot you are asking about,
-          your answers to its optional short questions such as a date or how many hours, and your message. On submission the Site also
+          your answers to its optional short questions such as a date or how many hours, your message, and any photos you upload or pick as
+          references. On submission the Site also
           records the date and time and the city, region, and country Cloudflare derives from your connection. With the inquiry it sends a
           short note of that visit: the page you sent it from, the page you arrived on, the site that linked you here, any campaign tags on
           that link, the last twelve pages you opened, and whether you were on a phone, a tablet, or a desktop. That note is kept in your
