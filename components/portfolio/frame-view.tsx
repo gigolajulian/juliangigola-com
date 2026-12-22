@@ -460,7 +460,7 @@ export function FrameView({
         })}
       </div>
       <div className="fv-bar lbl">
-        <span aria-live="polite">
+        <span aria-live="polite" aria-atomic="true">
           {pad((toward ?? at) + 1)} / {pad(n)}
         </span>
         {ask ? (
