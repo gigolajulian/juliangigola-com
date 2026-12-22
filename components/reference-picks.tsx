@@ -15,7 +15,7 @@ const EDGE = 1600;
 /** How near a dragged image pulls the V3 Upload button, in px. */
 const PULL = 30;
 
-type Upload = { file: File; url: string };
+export type Upload = { file: File; url: string };
 type Group = { name: string; frames: [string, number, number, string][] };
 
 /** A phone photo is 4 to 12MB; 1600px at 0.82 is a few hundred KB. */
@@ -32,8 +32,8 @@ async function shrink(file: File): Promise<File> {
     if (!blob) return file;
     return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
   } catch {
-    // A format the browser cannot draw (HEIC outside Safari): sent as is.
-    return file;
+    // A format the browser cannot draw (HEIC outside Safari): sent as is, with its type, which Windows leaves empty and the server asks for.
+    return file.type ? file : new File([file], file.name, { type: "image/heic" });
   }
 }
 
@@ -46,9 +46,8 @@ const fresh = () => {
   return k && Date.now() - k.at < KEEP_MS ? k : undefined;
 };
 
-export function ReferencePicks({ resync, v3 }: { resync: unknown; v3?: boolean }) {
-  const [over, setOver] = React.useState(false);
-  const upw = React.useRef<HTMLSpanElement>(null);
+/** The uploads and picks behind the block, and the two inputs the form sends them in. The planner (contact/plan-form.tsx) draws its own block on it. */
+export function useReferences(resync: unknown) {
   const [uploads, setUploads] = React.useState<Upload[]>(() => (typeof window === "undefined" ? [] : (fresh()?.uploads ?? [])));
   const [picks, setPicks] = React.useState<string[]>(() => (typeof window === "undefined" ? [] : (fresh()?.picks ?? [])));
   const keep = React.useRef({ uploads, picks, sent: false });
@@ -64,19 +63,7 @@ export function ReferencePicks({ resync, v3 }: { resync: unknown; v3?: boolean }
     };
   }, []);
   const refs = React.useRef<HTMLInputElement>(null);
-  const dialog = React.useRef<HTMLDialogElement>(null);
-  const [groups, setGroups] = React.useState<Group[] | null>(null);
   const room = MAX_REFS - uploads.length - picks.length;
-
-  // The frames are fetched the first time the panel opens, never before.
-  const open = () => {
-    if (!groups)
-      fetch("/picks.json")
-        .then((r) => r.json())
-        .then(setGroups)
-        .catch(() => setGroups([]));
-    dialog.current?.showModal();
-  };
 
   /* The files the form sends, rewritten whenever the list changes, and
      after a submit, which resets the form's inputs. */
@@ -88,7 +75,7 @@ export function ReferencePicks({ resync, v3 }: { resync: unknown; v3?: boolean }
   }, [uploads, resync]);
 
   const add = async (list: FileList | null) => {
-    const files = [...(list ?? [])].filter((f) => f.type.startsWith("image/")).slice(0, room);
+    const files = [...(list ?? [])].filter((f) => f.type.startsWith("image/") || /\.hei[cf]$/i.test(f.name)).slice(0, room);
     const shrunk = await Promise.all(files.map(shrink));
     setUploads((u) => [...u, ...shrunk.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
   };
@@ -98,6 +85,31 @@ export function ReferencePicks({ resync, v3 }: { resync: unknown; v3?: boolean }
       return u.filter((_, j) => j !== i);
     });
   const toggle = (src: string) => setPicks((p) => (p.includes(src) ? p.filter((s) => s !== src) : room > 0 ? [...p, src] : p));
+  const inputs = (
+    <>
+      <input ref={refs} type="file" name="refs" multiple hidden tabIndex={-1} />
+      <input type="hidden" name="picks" value={picks.join("\n")} />
+    </>
+  );
+  return { uploads, picks, setPicks, room, add, drop, toggle, inputs };
+}
+
+export function ReferencePicks({ resync, v3 }: { resync: unknown; v3?: boolean }) {
+  const { uploads, picks, room, add, drop, toggle, inputs } = useReferences(resync);
+  const [over, setOver] = React.useState(false);
+  const upw = React.useRef<HTMLSpanElement>(null);
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  const [groups, setGroups] = React.useState<Group[] | null>(null);
+
+  // The frames are fetched the first time the panel opens, never before.
+  const open = () => {
+    if (!groups)
+      fetch("/picks.json")
+        .then((r) => r.json())
+        .then(setGroups)
+        .catch(() => setGroups([]));
+    dialog.current?.showModal();
+  };
 
   const thumbs =
     uploads.length + picks.length ? (
@@ -176,8 +188,7 @@ export function ReferencePicks({ resync, v3 }: { resync: unknown; v3?: boolean }
   if (v3)
     return (
       <div className="fld refs">
-        <input ref={refs} type="file" name="refs" multiple hidden tabIndex={-1} />
-        <input type="hidden" name="picks" value={picks.join("\n")} />
+        {inputs}
         <span className="lbl mute">
           References <span>· up to {MAX_REFS}</span>
         </span>
@@ -218,8 +229,7 @@ export function ReferencePicks({ resync, v3 }: { resync: unknown; v3?: boolean }
 
   return (
     <div className="contact-field">
-      <input ref={refs} type="file" name="refs" multiple hidden tabIndex={-1} />
-      <input type="hidden" name="picks" value={picks.join("\n")} />
+      {inputs}
       <div className="flex flex-wrap items-center gap-2">
         <p className="label mr-auto text-muted-foreground max-sm:basis-full">
           References <span>· optional</span>

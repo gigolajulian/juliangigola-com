@@ -173,3 +173,11 @@ describe("leaving the details step", () => {
     }
   });
 });
+
+it("the details step opens with the name and email typed on /contact (lib/booking/handoff.ts)", async () => {
+  sessionStorage.setItem("jg-you", JSON.stringify({ name: "Noor Vale", email: "noor@example.com" }));
+  await openDetails();
+  expect(screen.getByLabelText<HTMLInputElement>(/email/i).value).toBe("noor@example.com");
+  expect(screen.getByLabelText<HTMLInputElement>(/name/i).value).toBe("Noor Vale");
+  expect(sessionStorage.getItem("jg-you")).toBeNull();
+});
