@@ -171,6 +171,15 @@ describe("Claude's drafts-only token", () => {
     expect(await call("/api/leads/draft", "POST")).toBe(true);
   });
 
+  it("holds Muse's Instagram list as suggestions, a POST and nothing wider", async () => {
+    expect(await call("/api/admin/dm-suggest", "POST")).toBe(true);
+    expect(await call("/api/admin/dm-suggest")).toBe(false);
+    expect(await call("/api/admin/dm-deal", "POST")).toBe(true);
+    expect(await call("/api/admin/dm-deal")).toBe(false);
+    expect(await call("/api/leads/import/suggest", "POST")).toBe(false);
+    expect(await call("/api/leads/import/dm", "POST")).toBe(false);
+  });
+
   it("opens nothing else: lists, discards, sends, refunds, contracts, exports, money, inbox", async () => {
     expect(await call("/api/leads/draft")).toBe(false);
     expect(await call("/api/leads/draft?id=r1", "DELETE")).toBe(false);

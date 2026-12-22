@@ -47,6 +47,7 @@ import { canonicalEmail } from "@/lib/seal";
 import { leadView, type LeadView } from "@/lib/leads/lead-view";
 import {
   handPayments,
+  dealOf,
   isStage,
   PAPER,
   PAY_METHODS,
@@ -936,6 +937,18 @@ export function LeadDesk({
                     value={l.stage}
                     onChange={(v) => isStage(v) && setStage(v)}
                     options={[...STAGES]}
+                  />
+                  <Selector
+                    label="Deal"
+                    isLabelHidden
+                    size="sm"
+                    variant="secondary"
+                    value={dealOf(l) === "collab" ? "Collab" : "Paid"}
+                    onChange={(v) => {
+                      const d = v === "Collab" ? "collab" : "paid";
+                      if (d !== dealOf(l)) run(patch({ deal: d }), `Marked ${d}.`);
+                    }}
+                    options={["Paid", "Collab"]}
                   />
                   {l.stage === "Lost" ? (
                     <Selector

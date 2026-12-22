@@ -128,6 +128,8 @@ export type LeadPatch = {
   details?: { name?: string; phone?: string; ig?: string; company?: string; source?: string; kind?: string };
   quote?: number | null;
   lostReason?: string;
+  /** Paid or collab, set by hand. */
+  deal?: Deal;
   /** The plain id of another lead to fold into this one. */
   mergeFrom?: string;
   invoice?: unknown;
@@ -187,6 +189,11 @@ export type Person = {
   /** Copied on gallery and delivery mail; unset reads as on. */ cc?: boolean;
 };
 
+export type Deal = "paid" | "collab";
+export const isDeal = (v: unknown): v is Deal => v === "paid" || v === "collab";
+/** A lead's deal: paid unless it says collab. */
+export const dealOf = (l: { deal?: Deal }): Deal => (l.deal === "collab" ? "collab" : "paid");
+
 export type Lead = {
   /** The shape this record was written in (`LEAD_VERSION`); none means version 1. */
   v?: number;
@@ -229,6 +236,10 @@ export type Lead = {
   source?: string;
   /** Set only on a lead the DM import created (`lib/leads/dm-import.ts`); the desk's source filter reads it. */
   dm?: "instagram" | "threads";
+  /** Paid work or a collab (trade or test shoot); none means paid. Imports set it only until `dealSet`. */
+  deal?: Deal;
+  /** He chose `deal` by hand: no import or deal file changes it after that. */
+  dealSet?: true;
   /** His own: private notes, a reminder, contact details, the quote and why it was lost. */
   notes?: string;
   remind?: { at: string; text: string };
