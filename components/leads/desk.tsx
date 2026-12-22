@@ -172,7 +172,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const [leads, setLeads] = React.useState<LeadSummary[] | null>(null);
   // Which leads the lists, counts and board show: the ones from the site, the ones from DMs, or both. Every load starts on the site's; never kept.
   const [from, setFrom] = React.useState<"website" | "instagram" | "all">("website");
-  // Paid work, collabs (trade and test shoots) or both. Collabs sit apart by default; never kept.
+  // Paid work, collabs (trade and test shoots) or both: only the Leads list and board are cut by it, so a collab still shows
+  // in Today, Calendar, Invoices and Licences. Collabs sit apart by default; never kept.
   const [deal, setDeal] = React.useState<"paid" | "collab" | "all">("paid");
   const [error, setError] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
@@ -275,10 +276,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   }, [leads, load]);
   // What the lists and counts show. Lookups (open by id, the palette, the stage event, the new-lead twin check) keep the whole `leads`.
   const listed = React.useMemo(
-    () =>
-      leads &&
-      leads.filter((l) => (from === "all" || (from === "instagram") === Boolean(l.dm)) && (deal === "all" || deal === dealOf(l))),
-    [leads, from, deal],
+    () => leads && (from === "all" ? leads : leads.filter((l) => (from === "instagram") === Boolean(l.dm))),
+    [leads, from],
   );
   // The installed app's badge: unread leads not put aside, in the source on show.
   React.useEffect(() => {
@@ -372,7 +371,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
 
   const words = query.trim().toLowerCase();
   // The home list once per change: open leads that match, each with its group, and each group in its own order.
-  const { allLive, live, groupOf, rows, grouped } = React.useMemo(() => {
+  const { allLive, live, groupOf, rows, grouped, inDeal } = React.useMemo(() => {
     // `allLive` is for lookups, `live` for what is drawn and counted.
     const allLive = (leads ?? []).filter((l) => !l.trashedAt);
     const live = (listed ?? []).filter((l) => !l.trashedAt);
@@ -382,6 +381,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       const g = base(l);
       return iosPhone(size) && g === "waiting" && isSnoozed(l) ? null : g;
     };
+    const inDeal = (l: LeadSummary) => deal === "all" || deal === dealOf(l);
     const rows = live
       .filter((l) => matches(l, words))
       .map((l) => [l, groupOf(l)] as const)
@@ -392,13 +392,13 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
           g,
           name,
           rows
-            .filter(([, gg]) => gg === g)
+            .filter(([l, gg]) => gg === g && inDeal(l))
             .map(([l]) => l)
             .sort((a, b) => (g === "week" ? a.when!.localeCompare(b.when!) : b.lastAt.localeCompare(a.lastAt))),
         ] as const,
     );
-    return { allLive, live, groupOf, rows, grouped };
-  }, [leads, listed, at, words, size]);
+    return { allLive, live, groupOf, rows, grouped, inDeal };
+  }, [leads, listed, at, words, size, deal]);
 
   const show = (v: View) => {
     // New lead is a sheet over the page you are on, not a page of its own
@@ -465,7 +465,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     />
   );
   // Open or Put aside, under the title and search on both pages (it was a tab row above the title).
-  const openCount = live.filter((l) => groupOf(l) !== null).length;
+  const openCount = live.filter((l) => inDeal(l) && groupOf(l) !== null).length;
   const asideCount = (listed ?? []).filter((l) => ASIDE.some(([f]) => inFilter(l, f))).length;
   const switcher = (
     <SegmentedControl
@@ -574,7 +574,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               : null}
             {boarding ? (
               <BoardDesk
-                leads={live.filter((l) => !l.archivedAt && l.stage !== "Lost" && matches(l, words))}
+                leads={live.filter((l) => inDeal(l) && !l.archivedAt && l.stage !== "Lost" && matches(l, words))}
                 onMove={(l, stage) => act(l, { stage })}
                 open={(l) => setOpen(l.id ?? null)}
               />
@@ -654,7 +654,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                 );
               })
             )}
-            {leads && !rows.length && !boarding ? <EmptyLine rows={5}>{words ? "No leads match that." : "No leads here yet."}</EmptyLine> : null}
+            {leads && !rows.some(([l]) => inDeal(l)) && !boarding ? <EmptyLine rows={5}>{words ? "No leads match that." : "No leads here yet."}</EmptyLine> : null}
           </VStack>
         </LayoutContent>
       }
