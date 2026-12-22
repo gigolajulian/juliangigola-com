@@ -46,7 +46,7 @@ export function BrandInquiry() {
 
   return (
     <div className="v3 contents">
-      <section className="v3page" id="p-flow">
+      <section className="v3page bi" id="p-flow">
         <form
           noValidate
           onSubmit={(e) => {
