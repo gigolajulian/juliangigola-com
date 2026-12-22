@@ -59,9 +59,9 @@ export function DsSpreads({
       rootMargin: "-50% 0px -50% 0px",
     });
     figs.forEach((f) => io.observe(f));
-    // past the last frame (the Next band on screen) the bar steps out
-    const next = document.querySelector("#p-project .pj-next");
-    const done = new IntersectionObserver(([e]) => setEnd(e.isIntersecting || e.boundingClientRect.top < 0));
+    // past the last frame (the Next band on screen, or the closing ask where there is no Next: Weddings) the bar steps out
+    const next = document.querySelector("#p-project .pj-next") ?? document.querySelector("#p-project .pj-ask");
+    const done = new IntersectionObserver(([e]) => setEnd(e.isIntersecting), { rootMargin: "100000px 0px 0px" }); // above the screen counts too: a jump to the foot passes the ask unseen
     if (next) done.observe(next);
     return () => {
       io.disconnect();
