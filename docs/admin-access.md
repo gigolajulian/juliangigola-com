@@ -111,9 +111,10 @@ site accepts that token on workers.dev only, never on juliangigola.com.
 ## 7. Claude's drafts pass
 
 Claude sessions save lead emails as Gmail drafts on hello@ with their own Access service token. The site accepts it
-for two requests and nothing else (`lib/admin/access.ts`, tests in `tests/lib/admin/access.test.ts`):
+for three requests and nothing else (`lib/admin/access.ts`, tests in `tests/lib/admin/access.test.ts`):
 
 - `POST /api/leads/draft`: save a draft.
+- `POST /api/admin/dm-suggest`: hold Muse's Instagram file as suggestions (`scripts/muse-leads-sync.mjs`, `lib/leads/dm-suggest.ts`). It makes no lead: Julian ticks the ones to import on the desk. Inside the `api/admin` path too, so no dashboard change.
 - `GET /api/admin/leads`: read the leads, the list or one lead with `?id=` (Julian, 2026-12-08). It is the same read
   as `GET /api/leads`, at a path the Access app already covers (`api/admin`, step 3), so no dashboard change was
   needed. `/api/leads` itself stays outside the app: a path covers everything under it, and `/api/leads/track` and

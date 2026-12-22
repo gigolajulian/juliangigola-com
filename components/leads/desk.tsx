@@ -61,6 +61,7 @@ import type { Contact } from "@/lib/leads/reply/contacts";
 import { draftFor, MailDesk, waiting, type DeskMail } from "@/components/leads/reply";
 import { PanelDesk, StatsDesk } from "@/components/leads/numbers";
 import { DeviceDesk, HoursDesk, TemplatesDesk } from "@/components/leads/setup-panels";
+import { DmSuggestions } from "@/components/leads/dm-suggestions";
 import { type Filter } from "@/lib/leads/lead-desk";
 import { ProofsDesk } from "@/components/proofs/desk";
 import { PagesDesk, type PagesWorkData } from "@/components/leads/pages-work";
@@ -533,6 +534,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       content={
         <LayoutContent role="main" label="Leads" padding={4}>
           <VStack gap={6}>
+            <DmSuggestions reload={load} />
             {error ? (
               <FailedRetry
                 what="leads"
