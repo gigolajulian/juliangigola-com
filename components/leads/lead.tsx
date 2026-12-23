@@ -64,7 +64,7 @@ import {
   shootTag,
 } from "@/lib/leads/leads";
 import { fillTemplate, mailable, type Template } from "@/lib/leads/lead-crm";
-import { leadKey, typingIn } from "@/lib/leads/lead-keys";
+import { keyTaken, leadKey, typingIn } from "@/lib/leads/lead-keys";
 import { depositOfLead, usd } from "@/lib/leads/invoice";
 import {
   ago,
@@ -75,6 +75,7 @@ import {
   needsRenewal,
   isSnoozed,
   plusDays,
+  reminderDue,
   sendLeadPatch,
   stageLabel,
   ymdPT,
@@ -92,7 +93,7 @@ import { sessionIso, sessionLabel } from "@/lib/leads/shoot-day";
 import { StageBox } from "@/components/leads/stage-box";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
-import { instantIn } from "@/lib/booking/slots";
+import { DONE_DAYS, morningOf, REMINDER_FIRST, type PutOff } from "@/components/leads/triage";
 import type { DeskMail } from "@/components/leads/reply";
 import { MailLine, refreshMail } from "@/components/leads/mail-state";
 import { Galleries } from "@/components/leads/galleries";
@@ -317,13 +318,18 @@ function useLeadActions({
   patch,
   report,
   reload,
+  putOff,
+  summary,
 }: {
   view: LeadView;
+  summary: LeadSummary;
   lead: Lead | null;
   patch: (b: LeadPatch) => Promise<Lead>;
   /** Shows the outcome of a lead change in the desk note. */
   report: (p: Promise<unknown>, ok?: string) => unknown;
   reload: () => void;
+  /** Triage by keyboard is on (lib/flags/leadkeys.ts): E is Done, H is Snooze too, Z undoes. Archive is in the menu. */
+  putOff?: Pick<PutOff, "remember" | "take">;
 }) {
   const [editing, setEditing] = React.useState<Editing>(null);
   const [addingTask, setAddingTask] = React.useState(false);
@@ -351,14 +357,40 @@ function useLeadActions({
     );
   };
 
+  // Done, a snooze or an undo by key: one at a time, so a second press never goes out on top of the first.
+  const saving = React.useRef(false);
+  const byKey = (p: Promise<Lead>, ok: string) => {
+    saving.current = true;
+    run(p, ok);
+    return p.finally(() => (saving.current = false));
+  };
+  const putBy = (days: number, ok: string) => {
+    if (saving.current) return;
+    const before = summary;
+    if (reminderDue(summary)) return report(Promise.reject(new Error(REMINDER_FIRST)));
+    byKey(patch({ snoozeUntil: new Date(now() + days * DAY_MS).toISOString() }), ok).then(
+      (after) => putOff!.remember(before, after),
+      () => {},
+    );
+  };
+  const undoBy = () => {
+    if (saving.current) return;
+    const body = putOff!.take(summary.id!);
+    if (!body) return report(Promise.resolve(), "Nothing to undo here.");
+    byKey(patch(body), "Undone.").catch(() => {});
+  };
+
   const replyLink = React.useRef<HTMLAnchorElement>(null);
   React.useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
-      const k = leadKey(e, typingIn(e.target), editing === "snooze");
+      if (e.defaultPrevented || (putOff && (e.repeat || keyTaken(e)))) return;
+      const k = leadKey(e, typingIn(e.target), editing === "snooze", !!putOff);
       if (k?.do === "reply" && replyLink.current) replyLink.current.click();
       else if (k?.do === "snooze") setEditing((v) => (v === "snooze" ? null : "snooze"));
+      else if (k?.do === "snoozeFor" && putOff) putBy(k.days, "Snoozed.");
       else if (k?.do === "snoozeFor") snoozeFor(k.days);
+      else if (k?.do === "done" && !l.trashedAt) putBy(DONE_DAYS, `Done. Back in ${DONE_DAYS} days, or when they write.`);
+      else if (k?.do === "undo") undoBy();
       else if (k?.do === "archive" && !l.trashedAt) archive();
       else if (k?.do === "task" && lead) setAddingTask(true);
       else if (k?.do === "stage") setStage(STAGES[k.at]);
@@ -575,12 +607,15 @@ function LeadTimeline({
   log,
   message,
   wide,
+  triage,
 }: {
   view: LeadView;
   lead: Lead | null;
   log: Lead["events"] | null;
   message: Enquiry | null;
   wide: boolean;
+  /** The keys are the triage ones (lib/flags/leadkeys.ts). */
+  triage: boolean;
 }) {
   const { l } = view;
   return (
@@ -613,7 +648,17 @@ function LeadTimeline({
       </MetadataList>
       {wide ? (
         <Text type="supporting" color="secondary">
-          <Kbd keys="r" /> reply · <Kbd keys="s" /> snooze · <Kbd keys="e" /> archive · <Kbd keys="t" /> task · <Kbd keys="1" />–
+          <Kbd keys="r" /> reply ·{" "}
+          {triage ? (
+            <>
+              <Kbd keys="h" /> or <Kbd keys="s" /> snooze · <Kbd keys="e" /> done · <Kbd keys="z" /> undo · archive is in the menu
+            </>
+          ) : (
+            <>
+              <Kbd keys="s" /> snooze · <Kbd keys="e" /> archive
+            </>
+          )}{" "}
+          · <Kbd keys="t" /> task · <Kbd keys="1" />–
           <Kbd keys="9" /> stage
         </Text>
       ) : null}
@@ -638,8 +683,7 @@ function BackOn({ until, show, onPick }: { until?: string; show: boolean; onPick
         min={plusDays(ymdPT(), 1) as never}
         onChange={(v) => {
           if (!v) return;
-          const [y, m, d] = v.split("-").map(Number);
-          onPick(new Date(instantIn(y, m, d, 9 * 60)).toISOString());
+          onPick(morningOf(v));
         }}
       />
     </div>
@@ -716,7 +760,9 @@ export function LeadDesk({
   ask,
   draft,
   openDraft,
+  putOff,
 }: {
+  putOff?: Pick<PutOff, "remember" | "take">;
   draft?: DeskMail | null;
   openDraft?: (id: string) => void;
   ask?: LeadAsk | null;
@@ -741,6 +787,8 @@ export function LeadDesk({
     patch,
     report: (p, ok) => p.then(() => setNote(ok ?? null)).catch((e: unknown) => setNote(errorText(e))),
     reload,
+    putOff,
+    summary,
   });
   const { editing, setEditing, addingTask, setAddingTask, run, snoozeFor, setStage, justQuoted, replyLink } = actions;
 
@@ -814,7 +862,7 @@ export function LeadDesk({
         }}
       />
     ) : null;
-  const timeline = <LeadTimeline view={view} lead={lead} log={log} message={message} wide={size === "wide"} />;
+  const timeline = <LeadTimeline view={view} lead={lead} log={log} message={message} wide={size === "wide"} triage={!!putOff} />;
 
   const at0 = ROAD.indexOf(listStage(l) as (typeof ROAD)[number]);
 

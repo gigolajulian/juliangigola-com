@@ -21,6 +21,7 @@ import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Divider } from "@astryxdesign/core/Divider";
 import { About, joinParts, Age } from "@/components/leads/row";
 import { LeadRow } from "@/components/leads/lead-row";
+import { KeyHints, SnoozeMenu, untilReply, useTriageKeys, type PutOff, type Sel } from "@/components/leads/triage";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { SkeletonRows } from "@/components/leads/skeletons";
 import { FailedRetry } from "@/components/leads/states";
@@ -212,6 +213,8 @@ export function TodayDesk({
   snoozeWeek,
   show,
   loading,
+  keys,
+  find,
 }: {
   leads: LeadSummary[];
   size: Size;
@@ -221,6 +224,10 @@ export function TodayDesk({
   show: () => void;
   /** The list has not landed: what waits on it draws as skeleton (desk motion). */
   loading?: boolean;
+  /** Triage by keyboard (lib/flags/leadkeys.ts); the selection lives in the desk, so it is there after a lead is closed. */
+  keys?: Pick<PutOff, "done" | "snooze" | "undo"> & { sel: Sel; setSel: (s: Sel) => void };
+  /** Opens the search, for the button in the head. */
+  find?: () => void;
 }) {
   const today = ymdPT(now());
   const monday = plusDays(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7));
@@ -301,10 +308,30 @@ export function TodayDesk({
   const t = typeof traffic === "object" ? traffic : null;
 
   const queued = moves.length + (Array.isArray(pastDue) ? pastDue.length : 0) + due.length;
+  const byQueue = QUEUES.map(([q]) => moves.filter((l) => queueOf(l) === q));
+  // The keys walk the leads as they stand on screen; an overdue invoice or a task has no Done of its own.
+  const home = React.useRef<HTMLDivElement>(null);
+  const lead = (id: string) => moves.find((l) => l.id === id)!;
+  const triage = useTriageKeys({
+    ids: byQueue.flat().map((l) => l.id!),
+    on: !!keys && !loading,
+    sel: keys?.sel ?? null,
+    setSel: (s) => keys?.setSel(s),
+    open: (id) => open(lead(id)),
+    done: (id) => !!keys?.done(lead(id)),
+    snooze: (id, how) => !!keys?.snooze(lead(id), how),
+    canWait: (id) => untilReply(lead(id)),
+    undo: () => keys?.undo(),
+    home,
+  });
+  const menuOf = (l: LeadSummary) =>
+    triage.menu && triage.cur === l.id ? <SnoozeMenu l={l} pick={triage.pick} close={() => triage.setMenu(false)} /> : null;
   const row = (l: LeadSummary) =>
     LEADS_IOS ? (
       <LeadRow
         key={l.id}
+        {...triage.row(l.id!)}
+        {...(triage.menu ? { endContent: menuOf(l) } : {})}
         l={l}
         open={open}
         note={
@@ -316,6 +343,7 @@ export function TodayDesk({
     ) : (
       <ListItem
         key={l.id}
+        {...triage.row(l.id!)}
         align="first-line"
         // The whole row opens the lead; the button at its end is a nested control and keeps its own press.
         onClick={() => open(l)}
@@ -358,6 +386,7 @@ export function TodayDesk({
           // a long step ("New from email: reply or trash", a reminder's words) clips with an ellipsis at 8rem;
           // the hit-them-up pair stacks inside that width instead of widening the row
           <div style={{ display: "flex", minWidth: 0, maxWidth: "8rem" }}>
+            {menuOf(l)}
             {nextStep(l) === HIT_UP ? (
               <Stack direction={size === "phone" ? "vertical" : "horizontal"} gap={size === "phone" ? 1 : 2} vAlign="center">
                 <Button label="Open" size="sm" variant="secondary" onClick={() => open(l)} />
@@ -472,7 +501,16 @@ export function TodayDesk({
               <RefreshNote />
             </>
           }
-          actions={<RefreshButton />}
+          actions={
+            find ? (
+              <>
+                <Button label="Search" variant="secondary" size={size === "phone" ? "lg" : "sm"} onClick={find} />
+                <RefreshButton />
+              </>
+            ) : (
+              <RefreshButton />
+            )
+          }
         />
       }
       content={
@@ -573,10 +611,17 @@ export function TodayDesk({
                 <VStack gap={3}>
                   <HStack vAlign="center">
                     <StackItem size="fill">
-                      <Heading level={2}>Your move: {queued}</Heading>
+                      {keys ? (
+                        <div ref={home} tabIndex={-1} data-key-home="">
+                          <Heading level={2}>Your move: {queued}</Heading>
+                        </div>
+                      ) : (
+                        <Heading level={2}>Your move: {queued}</Heading>
+                      )}
                     </StackItem>
                     <Button label="All leads" variant="ghost" onClick={() => show()} />
                   </HStack>
+                  {keys ? <KeyHints /> : null}
                   {typeof pastDue === "string" ? (
                     <FailedRetry
                       what="overdue invoices"
@@ -588,8 +633,8 @@ export function TodayDesk({
                     />
                   ) : null}
                   {queued ? (
-                    QUEUES.map(([q, name]) => {
-                      const ls = moves.filter((l) => queueOf(l) === q);
+                    QUEUES.map(([q, name], i) => {
+                      const ls = byQueue[i];
                       const bills = q === "money" && Array.isArray(pastDue) ? pastDue : [];
                       const jobs = q === "steps" ? due : [];
                       if (!ls.length && !bills.length && !jobs.length) return null;

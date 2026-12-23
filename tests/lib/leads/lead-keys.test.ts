@@ -47,4 +47,17 @@ describe("leadKey", () => {
     expect(leadKey(p("w"), false, false)).toBeNull();
     expect(leadKey(p("2"), false, true)).toBeNull();
   });
+  it("with triage on: E is done, H and S snooze, Z undoes, / searches, the rest as before", () => {
+    const t = (k: string, typing = false, snoozing = false) => leadKey(p(k), typing, snoozing, true);
+    expect(t("e")).toEqual({ do: "done" });
+    expect(t("H")).toEqual({ do: "snooze" });
+    expect(t("s")).toEqual({ do: "snooze" });
+    expect(t("z")).toEqual({ do: "undo" });
+    expect(t("/")).toEqual({ do: "palette" });
+    expect(t("r")).toEqual({ do: "reply" });
+    expect(t("3", false, true)).toEqual({ do: "snoozeFor", days: 3 });
+    expect(t("e", true)).toBeNull();
+    expect(leadKey(p("z", { ctrlKey: true }), false, false, true)).toBeNull();
+    for (const k of ["h", "z", "/"]) expect(leadKey(p(k), false, false)).toBeNull();
+  });
 });

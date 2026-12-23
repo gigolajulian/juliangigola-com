@@ -13,13 +13,16 @@ export type LeadKey =
   | { do: "snooze" }
   | { do: "snoozeFor"; days: number }
   | { do: "archive" }
+  | { do: "done" }
+  | { do: "undo" }
   | { do: "task" }
   | { do: "stage"; at: number };
 
 type Press = { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean };
 
-/** `typing`: a text field has focus (notes autosave), so only ⌘K gets through. */
-export function leadKey(e: Press, typing: boolean, snoozing: boolean): LeadKey | null {
+/** `typing`: a text field has focus (notes autosave), so only ⌘K gets through.
+    `triage` (lib/flags/leadkeys.ts): E is Done, H is Snooze beside S, Z undoes and / opens the search. */
+export function leadKey(e: Press, typing: boolean, snoozing: boolean, triage = false): LeadKey | null {
   const k = e.key.toLowerCase();
   if ((e.metaKey || e.ctrlKey) && !e.altKey && k === "k") return { do: "palette" };
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return null;
@@ -33,6 +36,12 @@ export function leadKey(e: Press, typing: boolean, snoozing: boolean): LeadKey |
   }
   // Ten stages: 0 is the tenth, Lost.
   if (/^[0-9]$/.test(k)) return { do: "stage", at: k === "0" ? 9 : Number(k) - 1 };
+  if (triage) {
+    if (k === "e") return { do: "done" };
+    if (k === "h") return { do: "snooze" };
+    if (k === "z") return { do: "undo" };
+    if (k === "/") return { do: "palette" };
+  }
   switch (k) {
     case "?":
       return { do: "help" };
@@ -60,3 +69,12 @@ export function leadKey(e: Press, typing: boolean, snoozing: boolean): LeadKey |
 /** A text field, select or editable region has focus. */
 export const typingIn = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
+/** The press belongs to something else: an input method, a field, or whatever menu, list or dialog is open. */
+export const keyTaken = (e: KeyboardEvent) =>
+  e.defaultPrevented ||
+  e.isComposing ||
+  e.keyCode === 229 ||
+  typingIn(e.target) ||
+  !!document.querySelector("dialog[open]") ||
+  (e.target instanceof Element && !!e.target.closest('[role="menu"],[role="listbox"],[role="dialog"],[role="combobox"],[aria-haspopup][aria-expanded="true"]'));
