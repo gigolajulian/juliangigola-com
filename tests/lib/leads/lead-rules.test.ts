@@ -57,7 +57,9 @@ beforeEach(async () => {
 describe("a hand move to Confirmed", () => {
   it.each<[string, Partial<Lead>, string]>([
     ["nothing", {}, BOTH],
-    ["a deposit only", { deposit: "https://dashboard.stripe.com/payments/pi_1" }, DATE],
+    ["a deposit only", { events: [pay(200)] }, DATE],
+    ["a date and a Stripe link, no payment", { when: WHEN, deposit: "https://dashboard.stripe.com/payments/pi_1" }, PAID],
+    ["a deposit typed on an invoice, no payment", { when: WHEN, invoices: [bill({ paid: 100 })] as never }, PAID],
     ["a date only", { when: WHEN }, PAID],
     ["a payment given back", { when: WHEN, events: [pay(200), pay(200, "refund")] }, PAID],
     ["an unpaid invoice", { when: WHEN, invoices: [bill({})] as never }, PAID],
@@ -70,11 +72,9 @@ describe("a hand move to Confirmed", () => {
   });
 
   it.each<[string, Partial<Lead>]>([
-    ["the site's deposit", { deposit: "https://dashboard.stripe.com/payments/pi_1" }],
     ["a gift that paid it whole", { paidInFull: "gift" }],
     ["a payment on the log", { events: [pay(200)] }],
     ["an invoice marked paid", { invoices: [bill({ paidAt: AT })] as never }],
-    ["a deposit on an invoice", { invoices: [bill({ paid: 100 })] as never }],
     ["a payment on an invoice", { invoices: [bill({ payments: [{ at: AT, amount: 50, how: "Zelle", ref: "hand:1" }] })] as never }],
     ["a collab, no money", { deal: "collab" }],
   ])("goes through with a date and %s", async (_, o) => {
@@ -109,6 +109,58 @@ describe("a hand move to Confirmed", () => {
     expect((await stored()).stage).toBe("Confirmed");
     flag.on = false;
     await put({});
+    expect(await patch({ stage: "Confirmed" })).toMatchObject({ stage: "Confirmed" });
+  });
+});
+
+describe("only this job's date and money count", () => {
+  const on = (day: string, kind: LeadEvent["kind"], o: Partial<LeadEvent> = {}): LeadEvent => ({ at: `2026-${day}T18:00:00.000Z`, kind, ...o });
+  const paid = (day: string, amount = 200, ref = "pi_1", note = "Deposit") => on(day, "payment", { amount, ref, note });
+  const back = (day: string, amount: number, ref = "refund-pi_1") => on(day, "refund", { amount, ref });
+  /** Asked, shot and delivered in the summer, on a $200 deposit. */
+  const summer = [on("06-01", "inquiry", { ref: "m1" }), on("06-02", "booking", { ref: "b1" }), paid("06-02"), on("06-20", "stage", { note: "Delivered" })];
+  const again = [...summer, on("12-01", "inquiry", { ref: "m2" }), on("12-02", "stage", { note: "Quoted" })];
+  const JUNE = "2026-06-10T18:00:00.000Z";
+
+  it.each<[string, Partial<Lead>, LeadEvent[], string]>([
+    ["a deposit refunded in full", { when: WHEN }, [on("12-01", "inquiry"), paid("12-02"), back("12-03", 200)], PAID],
+    ["part of it refunded after a cancel", { when: WHEN }, [on("12-01", "inquiry"), paid("12-02"), on("12-03", "cancel", { ref: "cancel:b1" }), back("12-03", 100, "refund-pi_1-10000")], PAID],
+    ["a deposit kept from a cancelled session", { when: WHEN }, [on("12-01", "inquiry"), paid("12-02"), on("12-03", "cancel", { ref: "cancel:b1" })], PAID],
+    ["a returning client's last date and deposit", { when: JUNE, deposit: "https://dashboard.stripe.com/payments/pi_1" }, again, BOTH],
+    ["a returning client's last deposit and a new date", { when: WHEN }, again, PAID],
+    ["one who said no the first time", { when: WHEN }, [on("06-01", "inquiry"), paid("06-02"), on("06-03", "outcome", { note: "lost" }), on("12-01", "inquiry", { ref: "m2" })], PAID],
+    ["a gift bought for someone", { when: WHEN }, [on("12-01", "inquiry"), paid("12-02", 650, "pi_g", "Gift session")], PAID],
+    ["a hand payment undone", { when: WHEN }, [paid("12-02", 200, "hand:1", "Zelle"), paid("12-03", -200, "undo:hand:1", "Undone: Zelle")], PAID],
+    ["last job's invoice", { when: WHEN, invoices: [bill({ paidAt: "2026-06-21T18:00:00.000Z" })] as never }, again, PAID],
+  ])("refuses %s", async (_, o, log, error) => {
+    await put(o);
+    await appendLog(kv as never, s, id, { email: EMAIL, name: "Maya" }, log);
+    expect(await patch({ stage: "Confirmed" })).toEqual({ error, status: 409 });
+  });
+
+  it.each<[string, Partial<Lead>, LeadEvent[]]>([
+    ["a paid deposit", {}, [on("12-01", "inquiry"), paid("12-02")]],
+    ["a first payment a moment before its inquiry", {}, [{ ...paid("12-01"), at: "2026-12-01T17:59:58.000Z" }, on("12-01", "inquiry")]],
+    ["a returning client's payment just before the new inquiry", {}, [...summer, { ...paid("12-01", 200, "pi_2"), at: "2026-12-01T17:59:58.000Z" }, on("12-01", "inquiry", { ref: "m2" })]],
+    ["part of the deposit refunded, no cancel", {}, [on("12-01", "inquiry"), paid("12-02"), back("12-03", 50, "refund-pi_1-5000")]],
+    ["a new deposit after a cancel, the old one refunded late", {}, [on("12-01", "inquiry"), paid("12-02"), on("12-03", "cancel", { ref: "cancel:b1" }), paid("12-04", 200, "pi_2"), back("12-05", 200)]],
+    ["a cancelled call, which is no job", {}, [on("12-01", "inquiry"), on("12-01", "call", { ref: "c1" }), paid("12-02"), on("12-03", "cancel", { ref: "cancel:c1" })]],
+    ["a second message while the first is open", {}, [on("12-01", "inquiry", { ref: "m1" }), on("12-02", "replied"), paid("12-03"), on("12-05", "inquiry", { ref: "m2" })]],
+    ["a hand payment dated the day of the cancel", {}, [paid("12-02"), on("12-03", "cancel", { ref: "cancel:b1" }), { ...paid("12-03", 200, "hand:2", "Zelle"), at: "2026-12-03T12:00:00.000Z" }]],
+    ["last job's invoice opened again since", {}, [...summer, on("06-21", "invoice-paid", { note: "0626 paid, $450.00", amount: 450 }), on("12-01", "inquiry", { ref: "m2" }), paid("12-02", 200, "pi_2"), on("12-03", "invoice-paid", { note: "0626 unpaid again", amount: -450 })]],
+  ])("lets %s through", async (_, o, log) => {
+    await put({ when: WHEN, ...o });
+    await appendLog(kv as never, s, id, { email: EMAIL, name: "Maya" }, log);
+    expect(await patch({ stage: "Confirmed" })).toMatchObject({ stage: "Confirmed" });
+  });
+
+  it("counts a deposit that lands with its booking", async () => {
+    await put({ stage: "Inquiry", events: [on("12-01", "inquiry", { ref: "m1" })] });
+    await recordLead({ INBOX: kv as never, LEADS_KEY }, EMAIL, [
+      { event: on("12-02", "booking", { ref: "b1" }), when: WHEN },
+      { event: paid("12-02") },
+    ]);
+    await patch({ stage: "Quoted" });
     expect(await patch({ stage: "Confirmed" })).toMatchObject({ stage: "Confirmed" });
   });
 });

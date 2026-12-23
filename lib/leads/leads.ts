@@ -134,6 +134,8 @@ export type Flag = "stuck" | "no-deposit" | "unsorted";
 export type LeadPatch = {
   stage?: Stage;
   snoozeUntil?: string;
+  /** With `snoozeUntil`: put off until then only if they do not reply. */
+  ifNoReply?: boolean;
   seen?: boolean;
   archive?: boolean;
   trash?: boolean;
@@ -239,6 +241,8 @@ export type Lead = {
   paidInFull?: "gift";
   flags?: Flag[];
   snoozeUntil?: string;
+  /** That snooze is a quote's "If they don't reply" day, so the lead comes back as a follow-up. */
+  ifNoReply?: true;
   /** Set aside by Julian: out of every list but Archived. A new message brings it back. */
   archivedAt?: string;
   /** In the trash: out of every list but Trash, until he recovers it or empties the trash. */
@@ -377,20 +381,26 @@ const asks: Partial<Record<LeadEvent["kind"], Stage>> = {
   download: "Delivered",
 };
 
-/** Where a lead at the old stage Lost stood before it, replayed from its log; undefined when the log does not say. */
-export function stalledAt(log: LeadEvent[]): Stage | undefined {
+/** Where a log leaves its lead: the stage, the one before it when that is the old Lost, and how it ended. Each is undefined when the log does not say. */
+export function replay(log: LeadEvent[]): { at?: Stage; before?: Stage; outcome?: Outcome } {
   let at: Stage | undefined;
   let before: Stage | undefined;
+  let outcome: Outcome | undefined;
   for (const e of log) {
+    if (e.kind === "outcome") outcome = isOutcome(e.note) ? e.note : undefined;
     const want = e.kind === "stage" && isStage(e.note) ? e.note : e.kind === "replied" && at === "Inquiry" ? "Replied" : asks[e.kind];
     if (!want) continue;
     // His own move goes anywhere; what the site logs only moves a lead forward, or opens a closed one (`applyLeadEvent`).
-    if (e.kind !== "stage" && at && rank(want) <= rank(at) && !(want === "Inquiry" && isClosed({ stage: at }))) continue;
+    if (e.kind !== "stage" && at && rank(want) <= rank(outcome ? "Lost" : at) && !(want === "Inquiry" && isClosed({ stage: at, outcome }))) continue;
+    if (e.kind === "stage" || want === "Inquiry") outcome = undefined;
     if (want === "Lost" && at !== "Lost") before = at;
     at = want;
   }
-  return at === "Lost" ? before : undefined;
+  return { at, before: at === "Lost" ? before : undefined, outcome };
 }
+
+/** Where a lead at the old stage Lost stood before it. */
+export const stalledAt = (log: LeadEvent[]): Stage | undefined => replay(log).before;
 
 export type Change = {
   event: LeadEvent;
@@ -409,6 +419,7 @@ export type Change = {
   outcome?: Outcome;
   /** Kind "snooze": ISO time, or "" to wake it. */
   snoozeUntil?: string;
+  ifNoReply?: true;
   /** Kind "archive" / "trash": in (true) or back out (false). */
   on?: boolean;
   /** An inquiry's message and how many pictures came with it. */
@@ -521,6 +532,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   }
   if (event.kind === "snooze") {
     next.snoozeUntil = c.snoozeUntil || undefined;
+    next.ifNoReply = (c.snoozeUntil && c.ifNoReply) || undefined;
     // Unsnoozed by hand: back under Needs me.
     if (!c.snoozeUntil) next.unread = true;
     return tidy(next);
@@ -549,7 +561,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
 
   // Something arrived from outside: it is news, and out of Archived. The
   // trash keeps it: what he threw out (spam, mostly) stays there.
-  Object.assign(next, { lastAt: event.at, unread: true, snoozeUntil: undefined, archivedAt: undefined });
+  Object.assign(next, { lastAt: event.at, unread: true, snoozeUntil: undefined, ifNoReply: undefined, archivedAt: undefined });
   if (c.name && (!lead || next.name.toLowerCase() === next.email)) next.name = c.name;
   if (c.kind) next.kind = c.kind;
   if (c.when) next.when = c.when;
@@ -576,6 +588,7 @@ const tidy = (l: Lead): Lead => {
   const out = { ...l };
   if (!out.flags?.length) delete out.flags;
   if (!out.snoozeUntil) delete out.snoozeUntil;
+  if (!out.ifNoReply) delete out.ifNoReply;
   if (!out.archivedAt) delete out.archivedAt;
   if (!out.trashedAt) delete out.trashedAt;
   if (!out.abandoned) delete out.abandoned;

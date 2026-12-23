@@ -97,6 +97,17 @@ describe("setting an outcome", () => {
     expect(isClosed(stored)).toBe(true);
     expect(needsMe(stored)).toBe(false);
     expect(await patch({ stage: "Replied" })).not.toHaveProperty("outcome");
+    await writeLead(kv as never, s, id, lead({ outcome: "lost", outcomeAt: day(-1) }));
+    const open = await patch({ outcome: null });
+    expect(open).toMatchObject({ stage: "Quoted" });
+    expect(open).not.toHaveProperty("outcome");
+  });
+
+  it("one he turned down is never in a campaign; one who said no still is", () => {
+    const mini = campaignOf("mini-session")!;
+    expect(inAudience(mini, leadSummary(lead({ outcome: "lost" })), NOW)).toBe(true);
+    expect(inAudience(mini, leadSummary(lead({ outcome: "declined" })), NOW)).toBe(false);
+    expect(inAudience(mini, leadSummary(lead({ stage: "Delivered", outcome: "declined" })), NOW)).toBe(false);
   });
 
   it("reads as won from the stage alone", () => {
@@ -157,8 +168,8 @@ describe("a closed lead is wherever a Lost one is, at every stage", () => {
   });
 
   it("a quote's nudges, its snooze and the call sheet stop", () => {
-    const no = lead({ outcome: "lost", snoozeUntil: day(-1) });
-    expect(needsMe(leadSummary(lead({ snoozeUntil: day(-1) })))).toBe(true);
+    const no = lead({ outcome: "lost", snoozeUntil: day(-1), ifNoReply: true });
+    expect(needsMe(leadSummary(lead({ snoozeUntil: day(-1), ifNoReply: true })))).toBe(true);
     expect(needsMe(leadSummary(no))).toBe(false);
     expect(cadenceOf(no, NOW)).toBeNull();
     expect(leadSummary(no)).not.toHaveProperty("outcomeAt");

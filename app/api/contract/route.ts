@@ -30,12 +30,13 @@ import { logged } from "@/lib/utils";
 
 /* ── contracts, Julian's side ─────────────────────────────────────
  * Behind the /admin gate. GET ?templates, ?lead=<lead id>
- * (its contract), ?copy=<contract id> (the signed copy as an HTML file).
+ * (its contract), ?copy=<contract id> (the signed copy as an HTML file),
+ * ?link=<contract id> (a sent one's link, to copy again).
  * PUT {templates}. POST {lead, template}: a contract filled from the lead.
  * PATCH {id, to, text, send?: "mail" | "link"}: the draft saved, then sent
  * by mail or marked sent when he copies the link himself.
- * With lib/flags/leadrules.ts on, making one and sending one wait for a
- * yes to the quote (`quoteOk`).
+ * With lib/flags/leadrules.ts on, sending one and copying its link wait
+ * for a yes to the quote (`quoteOk`); making and editing one never do.
  * ─────────────────────────────────────────────────────────────── */
 
 export const dynamic = "force-dynamic";
@@ -51,14 +52,20 @@ async function openOr<T>(label: string, read: Promise<T>, refused = broken): Pro
   return v === undefined ? refused() : v;
 }
 
-/** The lead a contract is for, or the answer when it is gone, will not open, or has not said yes to the quote. */
+/** The lead a contract is for, or the answer when it is gone or will not open. */
 async function leadFor(kv: InboxKV, s: Sealer, id: string) {
   const lead = await openOr("contract lead", readLead(kv, s, id), () =>
     json({ error: "That lead cannot be opened. LEADS_KEY may have changed." }, 500),
   );
+  return lead ?? json({ error: "Gone." }, 404);
+}
+
+/** Why this lead's contract cannot go to the client yet, or null. */
+async function notYet(kv: InboxKV, s: Sealer, id: string) {
+  if (!LEAD_RULES) return null;
+  const lead = await leadFor(kv, s, id);
   if (lead instanceof Response) return lead;
-  if (!lead) return json({ error: "Gone." }, 404);
-  return LEAD_RULES && !quoteOk(lead) ? json({ error: "They haven't said yes to the quote yet." }, 409) : lead;
+  return quoteOk(lead) ? null : json({ error: "They haven't said yes to the quote yet." }, 409);
 }
 
 /** The desk's sealed gate with this route's messages for a missing INBOX and LEADS_KEY. */
@@ -93,6 +100,14 @@ export async function GET(request: Request) {
         "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
       },
     });
+  }
+  const link = q.get("link");
+  if (link) {
+    const c = await openOr("contract link", readContract(g.kv, g.s, link));
+    if (c instanceof Response) return c;
+    if (!c) return json({ error: "Gone." }, 404);
+    if (!c.sentAt) return json({ error: "This contract has not been sent yet." }, 409);
+    return (await notYet(g.kv, g.s, c.lead)) ?? json({ url: contractUrl(c.id) });
   }
   const lead = q.get("lead");
   if (!lead) return json({ error: "Unknown." }, 400);
@@ -153,10 +168,8 @@ export async function PATCH(request: Request) {
   // Sent means the client can sign it, so a plain save is held too.
   if ((send || c.sentAt) && UNSET.test(c.text)) return json({ error: 'Fill in every line marked "to be set" first.' }, 400);
   if (send === "mail" && !c.to.email) return json({ error: "Add the client's email to send it." }, 400);
-  if (send && LEAD_RULES) {
-    const lead = await leadFor(g.kv, g.s, before.lead);
-    if (lead instanceof Response) return lead;
-  }
+  const wait = send && (await notYet(g.kv, g.s, before.lead));
+  if (wait) return wait;
   if (send) {
     const raw = await g.kv.get(FROM_KEY);
     const from = raw ? ((await g.s.open<InvoiceFrom>(raw).catch(logged("contract: sender block"))) ?? null) : null;

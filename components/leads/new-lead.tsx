@@ -19,6 +19,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Banner } from "@astryxdesign/core/Banner";
 import { STAGES, type Lead, type LeadSummary, type Stage } from "@/lib/leads/leads";
+import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { deskCall, stageLabel, type Size } from "@/lib/leads/lead-desk";
 import { errorText } from "@/lib/utils";
 
@@ -129,7 +130,7 @@ export function NewLeadDesk({
                   placeholder="Portrait, campaign, wedding"
                   isOptional
                 />
-                <Selector label="Stage" value={form.stage} onChange={set("stage")} options={[...STAGES]} />
+                <Selector label="Stage" value={form.stage} onChange={set("stage")} options={STAGES.filter((s) => !LEAD_RULES || s !== "Lost")} />
               </Grid>
               <TextArea label="Notes" value={form.notes} onChange={set("notes")} rows={4} placeholder="What they said" isOptional />
               {note ? (

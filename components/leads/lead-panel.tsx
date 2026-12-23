@@ -16,7 +16,7 @@ import { adminCall } from "@/lib/admin/admin-call";
 import { FailedRetry, LoadingRows } from "@/components/leads/states";
 import { proofApi, proofStatus, type ProofRow } from "@/lib/proofs/proof-desk";
 import { pacificFormat } from "@/lib/time-zone";
-import { shootTag, STAGES, type Lead, type LeadSummary, type Stage as StageName } from "@/lib/leads/leads";
+import { listStage, shootTag, STAGES, type Lead, type LeadSummary, type Stage as StageName } from "@/lib/leads/leads";
 import type { Enquiry } from "@/lib/leads/enquiry";
 import type { Said } from "@/lib/leads/reply/thread";
 
@@ -24,8 +24,9 @@ const ROAD: readonly StageName[] = STAGES.filter((s) => s !== "Lost");
 export const date = (iso: string) =>
   pacificFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
-function Stage({ l }: { l: LeadSummary }) {
-  const at = ROAD.indexOf(l.stage);
+/** Where it is on the way to Delivered; none once it is lost or turned down. */
+export function Stage({ l }: { l: LeadSummary }) {
+  const at = ROAD.indexOf(listStage(l));
   return at >= 0 ? <ProgressBar label="Stage" isLabelHidden value={at + 1} max={ROAD.length} /> : null;
 }
 

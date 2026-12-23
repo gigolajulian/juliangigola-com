@@ -26,6 +26,7 @@ const quoted = (o: Partial<Lead> = {}): Lead => ({
   lastAt: day(-2),
   unread: false,
   snoozeUntil: day(-1),
+  ifNoReply: true,
   events: [sent(-2)],
   ...o,
 });
@@ -45,7 +46,8 @@ describe("a quote whose snooze has run out", () => {
     ["it is snoozed again", { snoozeUntil: day(3) }],
     ["the snooze is from before the quote", { stageAt: day(-0.5) }],
     ["it is not a quote", { stage: "Replied" }],
-    ["it was never snoozed", { snoozeUntil: undefined }],
+    ["it was never snoozed", { snoozeUntil: undefined, ifNoReply: undefined }],
+    ["it was a plain snooze or the Done swipe", { ifNoReply: undefined }],
   ])("stays off it when %s", (_, o) => {
     const l = quoted(o);
     expect(needsMe(leadSummary(l))).toBe(false);
@@ -57,6 +59,22 @@ describe("a quote whose snooze has run out", () => {
     const l = applyLeadEvent(quoted(), EMAIL, { event: { at: day(-0.2), kind: "wrote", ref: "g9" } });
     expect(l).not.toHaveProperty("snoozeUntil");
     expect(nextStep(leadSummary(l))).toBe("Reply");
+  });
+
+  it("gives way to a nudge that is due, on the list and on the lead page alike", () => {
+    const l = quoted({ stageAt: day(-4), events: [sent(-4)] });
+    expect(nextStep(leadSummary(l))).toBe("Nudge 1");
+    expect(nextStep(l)).toBe("Nudge 1");
+  });
+
+  it("is only from the control that sets it: any other snooze, a wake or their mail drops it", () => {
+    const snooze = (l: Lead, snoozeUntil: string, ifNoReply?: true) =>
+      applyLeadEvent(l, EMAIL, { event: { at: day(0), kind: "snooze", note: snoozeUntil || "woken" }, snoozeUntil, ifNoReply });
+    const plain = quoted({ ifNoReply: undefined });
+    expect(snooze(plain, day(3), true)).toHaveProperty("ifNoReply", true);
+    expect(snooze(quoted(), day(3))).not.toHaveProperty("ifNoReply");
+    expect(snooze(quoted(), "", true)).not.toHaveProperty("ifNoReply");
+    expect(applyLeadEvent(quoted(), EMAIL, { event: { at: day(0), kind: "wrote", ref: "g8" } })).not.toHaveProperty("ifNoReply");
   });
 
   it("changes nothing with the flag off", () => {

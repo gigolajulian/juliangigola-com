@@ -66,7 +66,19 @@ import {
 import { fillTemplate, mailable, type Template } from "@/lib/leads/lead-crm";
 import { leadKey, typingIn } from "@/lib/leads/lead-keys";
 import { depositOfLead, usd } from "@/lib/leads/invoice";
-import { ago, dateTimeLabel, dayLabel, deskCall, now, needsRenewal, isSnoozed, plusDays, sendLeadPatch, stageLabel, ymdPT } from "@/lib/leads/lead-desk";
+import {
+  ago,
+  dateTimeLabel,
+  dayLabel,
+  deskCall,
+  now,
+  needsRenewal,
+  isSnoozed,
+  plusDays,
+  sendLeadPatch,
+  stageLabel,
+  ymdPT,
+} from "@/lib/leads/lead-desk";
 import { statusOf } from "@/lib/http";
 import { DAY_MS } from "@/lib/time-zone";
 import { FailedRetry } from "@/components/leads/states";
@@ -76,6 +88,7 @@ import { compose, eventSentence, frostBar, isIosDevice, mailto } from "@/compone
 import { People } from "@/components/leads/people";
 import { ComposeSheet } from "@/components/leads/compose";
 import { ENDS } from "@/components/leads/sheets";
+import { StageBox } from "@/components/leads/stage-box";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { instantIn } from "@/lib/booking/slots";
@@ -494,7 +507,9 @@ function LeadReplyBar({
           variant="primary"
           icon={<Icon icon={PlaneGlyph} />}
           onClick={() =>
-            draft && openDraft ? openDraft(draft.id) : onWrite({ subject: `Re: your ${l.kind ?? "shoot"} inquiry`, text: `Hi ${first},\n\n` })
+            draft && openDraft
+              ? openDraft(draft.id)
+              : onWrite({ subject: `Re: your ${l.kind ?? "shoot"} inquiry`, text: `Hi ${first},\n\n` })
           }
         />
       )}
@@ -795,7 +810,7 @@ export function LeadDesk({
     ) : null;
   const timeline = <LeadTimeline view={view} lead={lead} log={log} message={message} wide={size === "wide"} />;
 
-  const at0 = ROAD.indexOf(l.stage as (typeof ROAD)[number]);
+  const at0 = ROAD.indexOf(listStage(l) as (typeof ROAD)[number]);
 
   const [contactOpen, setContactOpen] = React.useState(false);
   // What to do now, first on the page. On a phone its buttons sit in the bar at the bottom.
@@ -818,9 +833,9 @@ export function LeadDesk({
         backOn={
           LEAD_RULES && lead && listStage(l) === "Quoted" ? (
             <BackOn
-              until={l.snoozeUntil}
+              until={l.ifNoReply ? l.snoozeUntil : undefined}
               show={justQuoted}
-              onPick={(iso) => run(patch({ snoozeUntil: iso }), `Back on ${dayLabel(iso)} if they don't reply.`)}
+              onPick={(iso) => run(patch({ snoozeUntil: iso, ifNoReply: true }), `Back on ${dayLabel(iso)} if they don't reply.`)}
             />
           ) : null
         }
@@ -860,7 +875,11 @@ export function LeadDesk({
                 <StackItem size="fill">
                   <VStack gap={1}>
                     <Text type="body" size="sm" color="secondary">
-                      {[shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind), l.when ? dayLabel(l.when) : null, lead?.source ? `Came from ${lead.source}` : null]
+                      {[
+                        shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind),
+                        l.when ? dayLabel(l.when) : null,
+                        lead?.source ? `Came from ${lead.source}` : null,
+                      ]
                         .filter(Boolean)
                         .join(" · ") || "Lead"}
                     </Text>
@@ -967,71 +986,79 @@ export function LeadDesk({
               ) : null}
 
               <Section>
-                <HStack gap={4} vAlign="end" wrap="wrap">
-                  <StackItem size="fill">
-                    <VStack gap={1}>
-                      <HStack gap={2} vAlign="center">
+                <VStack gap={3}>
+                  {LEAD_RULES && lead ? <StageBox lead={lead} log={log} setStage={setStage} /> : null}
+                  <HStack gap={4} vAlign="end" wrap="wrap">
+                    {LEAD_RULES ? null : (
+                      <>
                         <StackItem size="fill">
-                          <Text type="label">{stageLabel(l)}</Text>
+                          <VStack gap={1}>
+                            <HStack gap={2} vAlign="center">
+                              <StackItem size="fill">
+                                <Text type="label">{stageLabel(l)}</Text>
+                              </StackItem>
+                              {at0 >= 0 ? (
+                                <Text type="code" size="xsm" color="secondary">
+                                  {at0 + 1} of {ROAD.length}
+                                </Text>
+                              ) : null}
+                            </HStack>
+                            {at0 >= 0 ? <ProgressBar label="Stage" isLabelHidden value={at0 + 1} max={ROAD.length} /> : null}
+                          </VStack>
                         </StackItem>
-                        {at0 >= 0 ? (
-                          <Text type="code" size="xsm" color="secondary">
-                            {at0 + 1} of {ROAD.length}
-                          </Text>
-                        ) : null}
-                      </HStack>
-                      {at0 >= 0 ? <ProgressBar label="Stage" isLabelHidden value={at0 + 1} max={ROAD.length} /> : null}
-                    </VStack>
-                  </StackItem>
-                  <Selector
-                    label="Stage"
-                    isLabelHidden
-                    size="sm"
-                    variant="secondary"
-                    value={l.stage}
-                    onChange={(v) => isStage(v) && setStage(v)}
-                    options={LEAD_RULES && l.stage !== "Lost" ? ROAD : [...STAGES]}
-                  />
-                  {!LEAD_RULES || l.stage === "Lost" ? null : l.outcome ? (
-                    <Button label="Reopen" variant="secondary" size="sm" onClick={() => run(patch({ outcome: null }), "Reopened.")} />
-                  ) : (
-                    ENDS.map(([outcome, label]) => (
-                      <Button key={outcome} label={label} variant="ghost" size="sm" onClick={() => run(patch({ outcome }), "Closed.")} />
-                    ))
-                  )}
-                  <Selector
-                    label="Deal"
-                    isLabelHidden
-                    size="sm"
-                    variant="secondary"
-                    value={dealOf(l) === "collab" ? "Collab" : "Paid"}
-                    onChange={(v) => {
-                      const d = v === "Collab" ? "collab" : "paid";
-                      if (d !== dealOf(l)) run(patch({ deal: d }), `Marked ${d}.`);
-                    }}
-                    options={["Paid", "Collab"]}
-                  />
-                  {LEAD_RULES && lead && listStage(l) === "Quoted" ? (
-                    <Button
-                      label={lead.quoteYes ? `Said yes ${dayLabel(lead.quoteYes)}` : "They said yes"}
-                      variant={lead.quoteYes ? "ghost" : "secondary"}
-                      size="sm"
-                      onClick={() => run(patch({ quoteYes: !lead.quoteYes }), lead.quoteYes ? "Yes taken back." : "They said yes.")}
-                    />
-                  ) : null}
-                  {listStage(l) === "Lost" ? (
+                        <Selector
+                          label="Stage"
+                          isLabelHidden
+                          size="sm"
+                          variant="secondary"
+                          value={l.stage}
+                          onChange={(v) => isStage(v) && setStage(v)}
+                          options={[...STAGES]}
+                        />
+                      </>
+                    )}
+                    {/* A stored outcome can be opened again with the rules off too. */}
+                    {l.stage === "Lost" ? null : l.outcome ? (
+                      <Button label="Reopen" variant="secondary" size="sm" onClick={() => run(patch({ outcome: null }), "Reopened.")} />
+                    ) : LEAD_RULES ? (
+                      ENDS.map(([outcome, label]) => (
+                        <Button key={outcome} label={label} variant="ghost" size="sm" onClick={() => run(patch({ outcome }), "Closed.")} />
+                      ))
+                    ) : null}
                     <Selector
-                      label={l.outcome === "declined" ? "Why I said no" : "Why it was lost"}
+                      label="Deal"
                       isLabelHidden
                       size="sm"
                       variant="secondary"
-                      placeholder={l.outcome === "declined" ? "Why I said no" : "Why it was lost"}
-                      value={lead?.lostReason || undefined}
-                      onChange={(v) => run(patch({ lostReason: v }), "Saved.")}
-                      options={LOST_REASONS}
+                      value={dealOf(l) === "collab" ? "Collab" : "Paid"}
+                      onChange={(v) => {
+                        const d = v === "Collab" ? "collab" : "paid";
+                        if (d !== dealOf(l)) run(patch({ deal: d }), `Marked ${d}.`);
+                      }}
+                      options={["Paid", "Collab"]}
                     />
-                  ) : null}
-                </HStack>
+                    {LEAD_RULES && lead && listStage(l) === "Quoted" ? (
+                      <Button
+                        label={lead.quoteYes ? `Said yes ${dayLabel(lead.quoteYes)}` : "They said yes"}
+                        variant={lead.quoteYes ? "ghost" : "secondary"}
+                        size="sm"
+                        onClick={() => run(patch({ quoteYes: !lead.quoteYes }), lead.quoteYes ? "Yes taken back." : "They said yes.")}
+                      />
+                    ) : null}
+                    {listStage(l) === "Lost" ? (
+                      <Selector
+                        label={l.outcome === "declined" ? "Why I said no" : "Why it was lost"}
+                        isLabelHidden
+                        size="sm"
+                        variant="secondary"
+                        placeholder={l.outcome === "declined" ? "Why I said no" : "Why it was lost"}
+                        value={lead?.lostReason || undefined}
+                        onChange={(v) => run(patch({ lostReason: v }), "Saved.")}
+                        options={LOST_REASONS}
+                      />
+                    ) : null}
+                  </HStack>
+                </VStack>
               </Section>
 
               {/* The message itself reads first in Conversation once the lead is in; its uploads stay here. */}
@@ -1345,8 +1372,8 @@ export function LeadDesk({
                 />
               </Section>
 
-              {/* Paperwork from Confirmed on; under the rules, a quote with a yes is ready for its contract too. */}
-              {outcomeOf(l) === "won" || (LEAD_RULES && listStage(l) === "Quoted" && lead && quoteOk(lead)) ? (
+              {/* Paperwork from Confirmed on; under the rules, on a quote too: its contract is prepared before the yes and sent after it. */}
+              {outcomeOf(l) === "won" || (LEAD_RULES && listStage(l) === "Quoted" && lead) ? (
                 <Section>
                   <VStack gap={3}>
                     <Heading level={2}>Paperwork</Heading>
@@ -1374,7 +1401,9 @@ export function LeadDesk({
                         </MetadataListItem>
                       ))}
                     </MetadataList>
-                    {summary.id ? <ContractBlock leadId={summary.id} changed={reload} /> : null}
+                    {summary.id ? (
+                      <ContractBlock leadId={summary.id} changed={reload} waits={LEAD_RULES && !!lead && !quoteOk(lead)} />
+                    ) : null}
                   </VStack>
                 </Section>
               ) : null}

@@ -67,10 +67,11 @@ export const plusDays = (iso: string, n: number) => {
 export const isSnoozed = (l: LeadSummary) => !!l.snoozeUntil && Date.parse(l.snoozeUntil) > now();
 /** The step of a quote whose snooze ran out with no word from them. */
 export const NO_REPLY = "No reply: follow up";
-/** A quote he put off until a day that has come: they did not write (that clears the snooze) and he has not mailed since.
+/** A quote he put off "if they don't reply" until a day that has come: they did not write (that clears it) and he has not mailed since.
+    A plain snooze, or the Done swipe, is not that.
     A snooze from before the quote went out says nothing about it. */
 const noReply = (l: LeadSummary & { events?: LeadEvent[] }) => {
-  if (!LEAD_RULES || listStage(l) !== "Quoted" || !l.snoozeUntil) return false;
+  if (!LEAD_RULES || listStage(l) !== "Quoted" || !l.ifNoReply || !l.snoozeUntil) return false;
   const until = Date.parse(l.snoozeUntil);
   if (until > now() || until < Date.parse(l.stageAt)) return false;
   // The list has `mail`; the whole lead has its events.
@@ -138,8 +139,7 @@ export function nextStep(l: LeadSummary): string | null {
   if (l.abandoned && !l.mail?.in) return "Follow up";
   // They wrote last: answering beats the stage's own step.
   if (listStage(l) === "Inquiry" || l.mail?.in) return "Reply";
-  if (noReply(l)) return NO_REPLY;
-  if (l.stage === "Quoted") return quoteNudge(l, now());
+  if (l.stage === "Quoted") return quoteNudge(l, now()) ?? (noReply(l) ? NO_REPLY : null);
   return myMove(l, now()) ?? quietStep(l, now());
 }
 

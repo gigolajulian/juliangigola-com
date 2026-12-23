@@ -79,9 +79,9 @@ export const VARS = ["dates", "price", "review"] as const;
 
 export const campaignOf = (id: unknown) => CAMPAIGNS.find((c) => c.id === id);
 
-/** Who a campaign's stage and audience take in. Trashed leads and leads with no address never do. */
+/** Who a campaign's stage and audience take in. Trashed leads, leads with no address and ones he turned down never do. */
 export const inAudience = (c: Campaign, l: LeadSummary, now: number) =>
-  c.stages.includes(listStage(l)) && !l.trashedAt && mailable(l.email) && (c.audience?.(l, now) ?? true);
+  c.stages.includes(listStage(l)) && l.outcome !== "declined" && !l.trashedAt && mailable(l.email) && (c.audience?.(l, now) ?? true);
 
 /** The subject and text for one lead, or the first `{...}` left unfilled. */
 export function fillCampaign(c: Campaign, l: Pick<Lead, "name" | "kind" | "when" | "licence">, vars: Record<string, string> = {}) {

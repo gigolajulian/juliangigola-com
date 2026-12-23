@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LeadDesk } from "@/components/leads/lead";
+import { Stage as StageBar } from "@/components/leads/lead-panel";
+import { NewLeadDesk } from "@/components/leads/new-lead";
 import { LeadSheets } from "@/components/leads/sheets";
 import { StatsDesk } from "@/components/leads/numbers";
 import { deskCall } from "@/lib/leads/lead-desk";
@@ -30,14 +32,18 @@ afterEach(() => vi.unstubAllGlobals());
 
 const quoted = { ...row("a", { name: "Ana Ruiz", stage: "Quoted" }), events: [], quote: 900 } as unknown as Lead;
 
+type More = { contract?: object | null; link?: () => Response; log?: Lead["events"] };
 /** The page on `lead`; a PATCH answers with `next(body)`. */
-function setup(lead: Lead, next: (b: Record<string, unknown>) => Partial<Lead> = () => ({})) {
+function setup(lead: Lead, next: (b: Record<string, unknown>) => Partial<Lead> = () => ({}), more: More = {}) {
   const sent: Record<string, unknown>[] = [];
   let now = lead;
+  const { contract = null, link, log = [] } = more;
+  const got = { proofs: [], templates: [], contract, url: contract && "https://juliangigola.com/contract/c1" };
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (_: string, init?: RequestInit) => {
-      if (init?.method !== "PATCH") return Response.json({ proofs: [], templates: [], contract: null, url: null });
+    vi.fn(async (path: string, init?: RequestInit) => {
+      if (link && path.includes("?link=")) return link();
+      if (init?.method !== "PATCH") return Response.json(got);
       const { id, ...b } = JSON.parse(String(init.body));
       expect(id).toBe("a");
       sent.push(b);
@@ -46,7 +52,7 @@ function setup(lead: Lead, next: (b: Record<string, unknown>) => Partial<Lead> =
     }),
   );
   call.mockReset();
-  call.mockImplementation(async (init?: { path?: string }) => (init?.path?.startsWith("/log") ? { log: [] } : { lead: now }));
+  call.mockImplementation(async (init?: { path?: string }) => (init?.path?.startsWith("/log") ? { log } : { lead: now }));
   render(
     <LeadDesk summary={lead as unknown as LeadSummary} onChange={() => {}} onBack={() => {}} reload={() => {}} templates={[]} others={[]} size="wide" />,
   );
@@ -54,19 +60,47 @@ function setup(lead: Lead, next: (b: Record<string, unknown>) => Partial<Lead> =
 }
 
 describe("They said yes", () => {
-  it("marks the yes with its day, opens the paperwork, and takes it back", async () => {
+  it("marks the yes with its day, and takes it back", async () => {
     const sent = setup(quoted, (b) => ({ quoteYes: b.quoteYes ? "2026-12-22T20:00:00Z" : undefined }));
-    const yes = await screen.findByRole("button", { name: "They said yes" });
-    expect(screen.queryByRole("heading", { name: "Paperwork" })).toBeNull();
-    fireEvent.click(yes);
+    fireEvent.click(await screen.findByRole("button", { name: "They said yes" }));
     fireEvent.click(await screen.findByRole("button", { name: "Said yes Dec 22" }));
     await screen.findByRole("button", { name: "They said yes" });
     expect(sent).toEqual([{ quoteYes: true }, { quoteYes: false }]);
   });
 
-  it("shows Paperwork on a quote with a yes", async () => {
-    setup({ ...quoted, quoteYes: iso });
-    expect(await screen.findByRole("heading", { name: "Paperwork" })).toBeTruthy();
+  const draft = { id: "c1", to: { name: "Ana Ruiz", email: "ana@example.test" }, text: "Words" };
+  const WAIT = "Sending waits for their yes";
+  const button = (name: string) => screen.queryByRole("button", { name });
+
+  it("lets him prepare the contract before it, and holds the send", async () => {
+    setup(quoted, undefined, { contract: draft });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(button("Save")).toBeTruthy();
+    expect((button(WAIT) as HTMLButtonElement).getAttribute("aria-disabled") ?? String((button(WAIT) as HTMLButtonElement).disabled)).toBe("true");
+    expect([button("Send"), button("Copy link")]).toEqual([null, null]);
+    cleanup();
+    setup({ ...quoted, quoteYes: iso }, undefined, { contract: draft });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(button(WAIT)).toBeNull();
+    expect(button("Send") && button("Copy link")).toBeTruthy();
+  });
+
+  it("asks the server before a sent contract's link is copied again", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const sent = { ...draft, sentAt: iso };
+    setup({ ...quoted, quoteYes: iso }, undefined, { contract: sent, link: () => Response.json({ error: "They haven't said yes to the quote yet." }, { status: 409 }) });
+    fireEvent.click(await screen.findByRole("button", { name: "Copy link" }));
+    expect(await screen.findByText("They haven't said yes to the quote yet.")).toBeTruthy();
+    expect(writeText).not.toHaveBeenCalled();
+    cleanup();
+    setup({ ...quoted, quoteYes: iso }, undefined, { contract: sent, link: () => Response.json({ url: "https://x.test/c1" }) });
+    fireEvent.click(await screen.findByRole("button", { name: "Copy link" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://x.test/c1"));
+    cleanup();
+    setup(quoted, undefined, { contract: sent });
+    expect(await screen.findByRole("button", { name: "Copying the link waits for their yes" })).toBeTruthy();
+    expect(button("Copy link")).toBeNull();
   });
 
   it("is only on a Quoted lead, and not with the flag off", async () => {
@@ -88,7 +122,7 @@ describe("If they don't reply, back on", () => {
     const box = await screen.findByLabelText("If they don't reply, back on");
     fireEvent.change(box, { target: { value: day } });
     fireEvent.blur(box);
-    await waitFor(() => expect(sent).toEqual([{ snoozeUntil }]));
+    await waitFor(() => expect(sent).toEqual([{ snoozeUntil, ifNoReply: true }]));
     expect(await screen.findByText(/^Back on (Jan|Jul) 15 if they don't reply\.$/)).toBeTruthy();
   });
 
@@ -142,10 +176,75 @@ describe("How it ended", () => {
     expect(screen.getByRole("button", { name: "Mark as lost" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "They said no" })).toBeNull();
     cleanup();
-    setup({ ...quoted, outcome: "lost" });
+    const sent = setup({ ...quoted, outcome: "lost" }, () => ({ outcome: undefined }));
     await page();
     expect(screen.getAllByText(/Lost at Quoted/).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Mark as lost" })).toBeNull();
+    expect(screen.queryByRole("progressbar", { name: "Stage" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Reopen" }));
+    await waitFor(() => expect(sent).toEqual([{ outcome: null }]));
+  });
+});
+
+describe("the Stage box", () => {
+  const pay = { at: iso, kind: "payment" as const, amount: 200, ref: "pi_1", note: "Deposit" };
+  const next = async (name: string) => screen.findByRole("button", { name });
+
+  it("names what Confirmed is missing, and moves there once nothing is", async () => {
+    setup(quoted);
+    expect(await next("Needs a shoot date and a paid deposit")).toBeTruthy();
+    expect(screen.getByText("4 of 9")).toBeTruthy();
+    cleanup();
+    setup({ ...quoted, when: "2027-01-10T18:00:00Z" });
+    expect(await next("Needs a paid deposit")).toBeTruthy();
+    cleanup();
+    // The payment is on the whole log only: it has rolled off the lead's last 50.
+    const sent = setup({ ...quoted, when: "2027-01-10T18:00:00Z" }, (b) => b as Partial<Lead>, { log: [pay] });
+    fireEvent.click(await next("Move to Confirmed"));
+    fireEvent.click(await next("Move to Shot"));
+    await waitFor(() => expect(sent).toEqual([{ stage: "Confirmed" }, { stage: "Shot" }]));
+  });
+
+  it("has every stage behind its name, and says when there is no next one", async () => {
+    const sent = setup(quoted, (b) => b as Partial<Lead>);
+    const box = await screen.findByRole("combobox", { name: /Stage/ });
+    fireEvent.click(box);
+    const names = screen.getAllByRole("option").map((o) => o.textContent);
+    expect(names).toHaveLength(9);
+    expect(names[4]).toBe("ConfirmedNeeds a shoot date and a paid deposit");
+    fireEvent.click(screen.getByRole("option", { name: /Replied/ }));
+    await waitFor(() => expect(sent).toEqual([{ stage: "Replied" }]));
+    cleanup();
+    setup({ ...quoted, stage: "Delivered" });
+    expect(await screen.findByText("Finished.")).toBeTruthy();
+  });
+
+  it("is not there with the flag off", async () => {
+    flag.on = false;
+    setup(quoted);
+    await screen.findByRole("heading", { name: "Conversation" });
+    expect(screen.queryByRole("button", { name: /^(Needs|Move to) / })).toBeNull();
+    expect(screen.getByRole("progressbar", { name: "Stage" })).toBeTruthy();
+  });
+});
+
+describe("a new lead", () => {
+  it.each([[true, false], [false, true]])("flag %s: Lost offered %s, Confirmed always", async (on, lost) => {
+    flag.on = on;
+    render(<NewLeadDesk leads={[]} size="wide" done={() => {}} open={() => {}} cancel={() => {}} />);
+    fireEvent.click(screen.getByRole("combobox", { name: /Stage/ }));
+    expect(!!screen.queryByRole("option", { name: "Lost" })).toBe(lost);
+    expect(screen.getByRole("option", { name: "Confirmed" })).toBeTruthy();
+  });
+});
+
+describe("the wide list's panel", () => {
+  it("has a stage bar on an open lead only", () => {
+    const bar = () => screen.queryByRole("progressbar", { name: "Stage" });
+    const { rerender } = render(<StageBar l={row("a", { stage: "Quoted" })} />);
+    expect(bar()).toBeTruthy();
+    rerender(<StageBar l={{ ...row("a", { stage: "Quoted" }), outcome: "lost" }} />);
+    expect(bar()).toBeNull();
   });
 });
 

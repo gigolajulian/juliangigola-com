@@ -9,7 +9,6 @@ import {
   applyLeadEvent,
   HAND_PAY,
   handPayments,
-  dealOf,
   isPaper,
   isDeal,
   isOutcome,
@@ -18,13 +17,13 @@ import {
   rank,
   REMIND_MAX,
   type Lead,
-  type LeadEvent,
   type LeadPatch,
   type Paper,
   type Stage,
 } from "@/lib/leads/leads";
 import { buryLead, hasPerson, linkPeople, openLead, personKey, UNOPENABLE, writeLead } from "@/lib/leads/lead-store";
-import { adoptLog, newEvents, paidTotal, readLog } from "@/lib/leads/activity-log";
+import { adoptLog, readLog } from "@/lib/leads/activity-log";
+import { confirmNeeds, needsText } from "@/lib/leads/job";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { cleanPeople, cleanPlan, cleanTasks, merge } from "@/lib/leads/lead-crm";
 import {
@@ -36,7 +35,6 @@ import {
   invoiceNo,
   invoicesTaken,
   MAX_INVOICE_ROWS,
-  paidIn,
   quoteCountKey,
   quoteNo,
   quotesTaken,
@@ -80,19 +78,6 @@ export function cleanPayment(
 
 /** The 409 a stale tab gets; the desk reloads the lead and shows these words. */
 export const STALE = "This lead changed on another screen. It's reloaded: try that again.";
-
-/** What a hand move to Confirmed still needs, in words, or null. `log`: the client's whole activity log, since a lead keeps
-    only its last 50 events. A collab pays no deposit. */
-export function confirmGap(l: Lead, log: LeadEvent[] = []): string | null {
-  const paid =
-    dealOf(l) === "collab" ||
-    !!l.deposit ||
-    !!l.paidInFull ||
-    paidTotal([...log, ...newEvents(log, l.events)]) > 0 ||
-    !!l.invoices?.some((v) => v.paidAt || v.paid > 0 || paidIn(v) > 0);
-  const needs = [!l.when && "a shoot date", !paid && "a paid deposit"].filter(Boolean);
-  return needs.length ? `Confirmed needs ${needs.join(" and ")}.` : null;
-}
 
 /** The changed lead, or why not and with which status. */
 export type PatchResult = { lead: Lead } | Refused;
@@ -166,6 +151,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const {
     id,
     snoozeUntil,
+    ifNoReply,
     seen,
     archive,
     trash,
@@ -191,7 +177,8 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   if ("error" in clean) return clean;
   const { pay, bill, quoted, contract, release } = clean;
   // Under the rules a move to Lost (the desktop app's menu, the 0 key) is "they said no": the stage stays where it stalled.
-  const ends = !LEAD_RULES ? undefined : outcome === undefined && clean.stage === "Lost" ? "lost" : outcome;
+  // With the rules off an outcome is only taken off: a stored one can still be opened again.
+  const ends = !LEAD_RULES ? (outcome === null ? null : undefined) : outcome === undefined && clean.stage === "Lost" ? "lost" : outcome;
   const stage = LEAD_RULES && clean.stage === "Lost" ? undefined : clean.stage;
   const opened = await openLead(inbox, seal, id);
   if (opened === undefined) return refuse(UNOPENABLE, 500);
@@ -277,7 +264,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
       lead = applyLeadEvent(lead, lead.email, { event: { at, kind: "outcome", note: ends ?? "" }, outcome: ends ?? undefined });
     if (contract || release) lead = { ...lead, ...(contract ? { contract } : {}), ...(release ? { release } : {}) };
     if (snoozeUntil !== undefined)
-      lead = applyLeadEvent(lead, lead.email, { event: { at, kind: "snooze", note: snoozeUntil || "woken" }, snoozeUntil });
+      lead = applyLeadEvent(lead, lead.email, { event: { at, kind: "snooze", note: snoozeUntil || "woken" }, snoozeUntil, ifNoReply: (LEAD_RULES && ifNoReply === true) || undefined });
     if (typeof archive === "boolean")
       lead = applyLeadEvent(lead, lead.email, { event: { at, kind: "archive", note: archive ? "in" : "out" }, on: archive });
     if (typeof trash === "boolean")
@@ -441,8 +428,8 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     }
     // Last, so a payment in the same patch counts. Coming back to Confirmed from Shot or later is a correction and goes through.
     if (LEAD_RULES && stage === "Confirmed" && (base.stage === "Lost" || rank(base.stage) < rank("Confirmed"))) {
-      const gap = confirmGap(lead, log);
-      if (gap) return refuse(gap, 409);
+      const gap = needsText(confirmNeeds(lead, log));
+      if (gap) return refuse(`Confirmed needs ${gap}.`, 409);
     }
     for (const v of lead.invoices ?? []) if (v.payments && !v.payments.length) delete v.payments;
     for (const k of Object.keys(lead) as (keyof Lead)[]) if (lead[k] === undefined) delete lead[k];

@@ -6,7 +6,7 @@ import { readContract, type Contract } from "@/lib/contracts/contract";
 import type { Lead } from "@/lib/leads/leads";
 import { FakeEmail, FakeKV, LEADS_KEY, TEST_ACCESS as KEY } from "../fakes";
 
-/* A contract waits for a yes to the quote (lib/flags/leadrules.ts). Fake people only. */
+/* Sending a contract waits for a yes to the quote (lib/flags/leadrules.ts). Fake people only. */
 
 const flag = vi.hoisted(() => ({ on: true }));
 vi.mock("@/lib/flags/leadrules", () => ({
@@ -53,11 +53,30 @@ beforeEach(() => {
 });
 
 describe("/api/contract before a yes", () => {
-  it("refuses to make one", async () => {
+  it("makes, edits and saves one, with nothing for the client to open", async () => {
     await put({});
-    const res = await make();
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: NO });
+    const { contract } = (await (await make()).json()) as { contract: Contract };
+    const res = await PATCH(admin("PATCH", { id: contract.id, to: contract.to, text: "New words, agreed." }));
+    expect(res.status).toBe(200);
+    const saved = (await readContract(kv as never, await seal(), contract.id))!;
+    expect(saved.text).toBe("New words, agreed.");
+    expect(saved.sentAt).toBeUndefined();
+    expect(client.sent).toHaveLength(0);
+  });
+
+  it("gives the link of a sent one only while the yes stands, and writes nothing", async () => {
+    await put({ quoteYes: AT });
+    const { contract } = (await (await make()).json()) as { contract: Contract };
+    const link = () => GET(admin("GET", undefined, `?link=${contract.id}`));
+    expect((await link()).status).toBe(409);
+    await save(contract, "link");
+    kv.puts = [];
+    expect(await (await link()).json()).toEqual({ url: `https://juliangigola.com/contract/${contract.id}` });
+    await put({});
+    kv.puts = [];
+    const no = await link();
+    expect([no.status, await no.json()]).toEqual([409, { error: NO }]);
+    expect(kv.puts).toEqual([]);
   });
 
   it.each<[string, Partial<Lead>]>([
