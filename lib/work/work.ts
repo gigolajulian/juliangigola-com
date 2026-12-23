@@ -372,7 +372,8 @@ export const titleCase = (s: string) =>
     .trim()
     .toLowerCase()
     .replace(/(^|[\s(/:-])\S/g, (c) => c.toUpperCase())
-    .replace(/ X /g, " x "); // a collab reads "Kala x Sharks"
+    .replace(/ X /g, " x ") // a collab reads "Kala x Sharks"
+    .replace(/\bSago\b/g, "SAGO"); // the brand's own capitals
 
 /**
  * What the project page says about a photograph, as a sentence for its
