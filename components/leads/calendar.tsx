@@ -130,12 +130,15 @@ function ClassicCalendar({
   open,
   tab,
   setTab,
+  failed,
 }: {
   leads: LeadSummary[];
   size: Size;
   open: (l: LeadSummary) => void;
   tab: "bookings" | "availability";
   setTab: (t: "bookings" | "availability") => void;
+  /** Set when the leads did not load: said over the week, which still has the calendar's own events. */
+  failed?: React.ReactNode;
 }) {
   const [now] = React.useState(() => Date.now());
   const today = dayOf(now);
@@ -157,7 +160,7 @@ function ClassicCalendar({
       }
       content={
         tab === "bookings" ? (
-          <Bookings leads={leads} size={size} open={open} today={today} />
+          <Bookings leads={leads} size={size} open={open} today={today} failed={failed} />
         ) : (
           <Availability size={size} today={today} now={now} />
         )
@@ -170,7 +173,7 @@ function ClassicCalendar({
 
 type Item = { at: number; end: number; lead?: LeadSummary; ev?: Ev; busy?: Busy };
 
-function Bookings({ leads, size, open, today }: { leads: LeadSummary[]; size: Size; open: (l: LeadSummary) => void; today: string }) {
+function Bookings({ leads, size, open, today, failed }: { leads: LeadSummary[]; size: Size; open: (l: LeadSummary) => void; today: string; failed?: React.ReactNode }) {
   const [pick, setPick] = React.useState(today);
   const to = plus(pick, 6);
   const { error, data, byDay, retry } = useRange(pick, to, 0);
@@ -201,6 +204,7 @@ function Bookings({ leads, size, open, today }: { leads: LeadSummary[]; size: Si
   );
   const list = (
     <VStack gap={5}>
+      {failed}
       {error ? <FailedRetry what="the calendar" rows={1} onRetry={retry} /> : null}
       {!data && !error ? <LoadingRows kind="agenda" rows={5} /> : null}
       {(!data && !error ? [] : week).map((d) => {

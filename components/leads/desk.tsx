@@ -168,15 +168,20 @@ const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "
 /** With lib/flags/leadsios.ts on, Money is a tab of its own, and its Invoices and Licences are its tab row: not pushed over More. */
 const roots = () => (LEADS_IOS ? [...ROOTS, "money", "invoices", "licences"] : ROOTS);
 
+/** How long a KV list can miss a lead just written. */
+const LAG_MS = 60_000;
+
 /** `pagesWork`: the Pages and work page, sent by app/admin/leads/page.tsx only with lib/flags/deskpages.ts on. */
 export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWork?: PagesWorkData }) {
   const [leads, setLeads] = React.useState<LeadSummary[] | null>(null);
-  // Which leads the lists, counts and board show: the ones from the site, the ones from DMs, or both. Every load starts on the site's; never kept.
+  // Which leads the Leads list and board show: the ones from the site, the ones from DMs, or both. Every other page has them all. Every load starts on the site's; never kept.
   const [from, setFrom] = React.useState<"website" | "instagram" | "all">("website");
   // Paid work, collabs (trade and test shoots) or both: only the Leads list and board are cut by it, so a collab still shows
   // in Today, Calendar, Invoices and Licences. Collabs sit apart by default; never kept.
   const [deal, setDeal] = React.useState<"paid" | "collab" | "all">("paid");
   const [error, setError] = React.useState<string | null>(null);
+  // One line under the title: what the last check found, or why a tapped notification opened nothing.
+  const [note, setNote] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
   const [pick, setPick] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState<string | null>(null);
@@ -243,11 +248,23 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const edgePop = React.useRef<(() => void) | null>(null);
   const size: Size = isPhone ? "phone" : isMid ? "mid" : "wide";
 
+  const kept = React.useRef<{ id?: string; until: number }>({ until: 0 });
+  /** A lead the list does not have yet, in front of it. */
+  const putIn = React.useCallback((id: string, l: Lead) => {
+    kept.current = { id, until: Date.now() + LAG_MS };
+    setFresh(l);
+    setLeads((rs) => [{ ...leadSummary(l), id }, ...(rs ?? []).filter((r) => r.id !== id)]);
+  }, []);
   const load = React.useCallback(
     () =>
       deskCall<{ leads: LeadSummary[] }>()
         .then((o) => {
-          setLeads(o.leads);
+          // KV lists lag a fresh write: a lead just put in by hand stays until the list has it.
+          setLeads((rs) => {
+            const { id, until } = kept.current;
+            const row = Date.now() < until && !o.leads.some((l) => l.id === id) ? rs?.find((l) => l.id === id) : undefined;
+            return row ? [row, ...o.leads] : o.leads;
+          });
           setAt(Date.now());
           setError(null);
           return o.leads;
@@ -258,7 +275,59 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         }),
     [],
   );
-  React.useEffect(() => void load(), [load]);
+  // A tapped notification (app/admin/leads/sw.js) opens its lead: `?lead=` when it started the desk, a message when the desk was open.
+  const asked = React.useRef<string | null>(null);
+  const mayLeave = React.useRef<(id: string) => boolean>(() => true);
+  React.useEffect(() => {
+    // The page he is on may hold typing: another lead, or a new one half filled in.
+    mayLeave.current = (id) =>
+      open === id ||
+      ((!(open || sheet || screen === "new") || window.confirm("Open the lead from the notification? Anything typed here and not saved is lost.")) &&
+        (screen !== "pages" || leavePages()));
+  }, [open, sheet, screen, leavePages]);
+  const openAsked = React.useCallback(
+    async (rows: LeadSummary[] | null) => {
+      const id = asked.current;
+      // After a failed load it stays asked for, and Retry opens it.
+      if (!id || !rows) return;
+      asked.current = null;
+      if (!mayLeave.current(id)) return;
+      setSheet(null);
+      if (rows.some((r) => r.id === id && !r.trashedAt)) return setOpen(id);
+      // KV lists lag a fresh write, and a new inquiry is tapped within seconds: read the lead itself.
+      const lead = rows.some((r) => r.id === id)
+        ? null
+        : await deskCall<{ lead: Lead }>({ path: `?id=${encodeURIComponent(id)}` }).then(
+            (o) => o.lead,
+            () => null,
+          );
+      if (!lead || lead.trashedAt) {
+        // The note shows under Today's title.
+        setOpen(null);
+        setScreen("today");
+        return setNote("That lead did not open. It may be in the trash.");
+      }
+      putIn(id, lead);
+      setOpen(id);
+    },
+    [putIn],
+  );
+  React.useEffect(() => {
+    const id = new URLSearchParams(location.search).get("lead");
+    // Off the address, so a reload or Back does not open it again.
+    if (id) history.replaceState(null, "", location.pathname);
+    asked.current = id;
+    void load().then(openAsked);
+    const on = (e: MessageEvent) => {
+      const lead = (e.data as { lead?: unknown } | null)?.lead;
+      if (typeof lead !== "string") return;
+      asked.current = lead;
+      void load().then(openAsked);
+    };
+    const sw = navigator.serviceWorker;
+    sw?.addEventListener("message", on);
+    return () => sw?.removeEventListener("message", on);
+  }, [load, openAsked]);
   // The LEADS desktop app's right-click Status menu (row.tsx LeadMark) asks with `leads:stage`:
   // the same PATCH as dragging a board card, and the same alert and reload when it fails.
   React.useEffect(() => {
@@ -276,15 +345,15 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     addEventListener("leads:stage", on);
     return () => removeEventListener("leads:stage", on);
   }, [leads, load]);
-  // What the lists and counts show. Lookups (open by id, the palette, the stage event, the new-lead twin check) keep the whole `leads`.
+  // What the Leads list and board show. Everything else keeps the whole `leads`.
   const listed = React.useMemo(
     () => leads && (from === "all" ? leads : leads.filter((l) => (from === "instagram") === Boolean(l.dm))),
     [leads, from],
   );
-  // The installed app's badge: unread leads not put aside, in the source on show.
+  // The installed app's badge: unread leads not put aside.
   React.useEffect(() => {
-    if (listed) setUnreadBadge(listed.filter((l) => l.unread && !isSetAside(l)).length);
-  }, [listed]);
+    if (leads) setUnreadBadge(leads.filter((l) => l.unread && !isSetAside(l)).length);
+  }, [leads]);
   // The reply desk's mail; null while it is off (the route answers 404), and then Mail is not offered.
   const [mail, setMail] = React.useState<DeskMail[] | null>(null);
   const loadMail = React.useCallback(() => {
@@ -338,7 +407,6 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // The check the pull and the ↻ share: reload, remount the page (money, visits, galleries), and say by name
   // which rows were not there before. New rows get a teal edge that fades (`fresh`).
   const [checking, setChecking] = React.useState(false);
-  const [note, setNote] = React.useState<string | null>(null);
   const [newRows, setNewRows] = React.useState<string[]>([]);
   const seen = React.useRef<{ ids: Set<string>; at: number | null }>({ ids: new Set(), at: null });
   React.useEffect(() => {
@@ -348,6 +416,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     const before = seen.current;
     setChecking(say); // the ↻ turns and its note shows only for its own check
     const after = await load();
+    void openAsked(after);
     bump();
     setChecking(false);
     const line = after
@@ -360,7 +429,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     // the pull says it in its own line; the ↻ says it under the title
     if (say) setNote(line);
     return line;
-  }, [load, bump]);
+  }, [load, bump, openAsked]);
   React.useEffect(() => {
     if (!note) return;
     const t = setTimeout(() => setNote(null), 6000);
@@ -376,7 +445,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const words = query.trim().toLowerCase();
   // The home list once per change: open leads that match, each with its group, and each group in its own order.
   const { allLive, live, groupOf, rows, grouped, inDeal } = React.useMemo(() => {
-    // `allLive` is for lookups, `live` for what is drawn and counted.
+    // `allLive` is for lookups and every other page, `live` for the Leads list and board.
     const allLive = (leads ?? []).filter((l) => !l.trashedAt);
     const live = (listed ?? []).filter((l) => !l.trashedAt);
     const base = groupAt(at);
@@ -417,7 +486,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
 
   if (error === LOCKED) return <LockedGate desk="Leads" />;
 
-  const needs = rows.filter(([, g]) => g === "now").length;
+  const needs = leads ? allLive.filter((l) => groupOf(l) === "now").length : null;
   const sel = live.find((l) => l.id === pick) ?? rows[0]?.[0];
   const current = allLive.find((l) => l.id === open);
   // The row becomes the lead's summary, as the list's own rows are: a merge kept a field the write cleared (the server drops an
@@ -449,8 +518,10 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const boarding = board && size !== "phone";
   // desk motion: counts read "–" until the list lands, not 0
   const wait = swipe && !leads && !error;
+  // No list at all, still loading or failed: a count says "–", never 0.
+  const none = !leads;
   const waitingOn = rows.filter(([, g]) => g === "waiting").length;
-  const meta = `${wait ? "–" : needs} on you${waitingOn ? ` · ${waitingOn} waiting on them` : ""}`;
+  const meta = `${none ? "–" : rows.filter(([, g]) => g === "now").length} on you${waitingOn ? ` · ${waitingOn} waiting on them` : ""}`;
 
   const newLead =
     size === "phone" ? (
@@ -470,7 +541,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   );
   // Open or Put aside, under the title and search on both pages (it was a tab row above the title).
   const openCount = live.filter((l) => inDeal(l) && groupOf(l) !== null).length;
-  const asideCount = (listed ?? []).filter((l) => ASIDE.some(([f]) => inFilter(l, f))).length;
+  const asideCount = (leads ?? []).filter((l) => ASIDE.some(([f]) => inFilter(l, f))).length;
   const switcher = (
     <SegmentedControl
       label="Open or put aside"
@@ -479,8 +550,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       layout={size === "wide" ? "hug" : "fill"}
       size={size === "phone" ? "lg" : "md"}
     >
-      <SegmentedControlItem value="leads" label={`Open ${wait ? "–" : openCount}`} />
-      <SegmentedControlItem value="aside" label={`Put aside ${wait ? "–" : asideCount}`} />
+      <SegmentedControlItem value="leads" label={`Open ${none ? "–" : openCount}`} />
+      <SegmentedControlItem value="aside" label={`Put aside ${none ? "–" : asideCount}`} />
       {mail ? <SegmentedControlItem value="mail" label={`Mail ${mail.filter(waiting).length}`} /> : null}
       {contacts ? <SegmentedControlItem value="contacts" label="Contacts" /> : null}
     </SegmentedControl>
@@ -516,6 +587,16 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       <SegmentedControlItem value="list" label="List" />
       <SegmentedControlItem value="board" label="Board" />
     </SegmentedControl>
+  );
+  const loadFailed = (
+    <FailedRetry
+      what="leads"
+      rows={5}
+      onRetry={() => {
+        setError(null);
+        void load().then(openAsked);
+      }}
+    />
   );
   const home = (
     <Layout
@@ -558,17 +639,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         <LayoutContent role="main" label="Leads" padding={4}>
           <VStack gap={6}>
             <DmSuggestions reload={load} />
-            {error ? (
-              <FailedRetry
-                what="leads"
-                rows={5}
-                onRetry={() => {
-                  setError(null);
-                  load();
-                }}
-              />
-            ) : null}
-            {!leads && !error && !boarding
+            {error ? loadFailed : null}
+            {!leads && !error
               ? [3, 2].map((n, i) => (
                   <VStack key={i} gap={1}>
                     <SkeletonText type="label" weight="semibold" width={i ? 64 : 90} />
@@ -576,7 +648,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                   </VStack>
                 ))
               : null}
-            {boarding ? (
+            {boarding && leads ? (
               <BoardDesk
                 leads={live.filter((l) => inDeal(l) && !l.archivedAt && l.stage !== "Lost" && matches(l, words))}
                 onMove={(l, stage) => act(l, { stage })}
@@ -697,8 +769,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
 
   // The lead from the POST itself: KV lists lag a fresh write, so it goes in by hand and opens whole.
   const added = (id: string, l: Lead) => {
-    setFresh(l);
-    setLeads((rs) => [{ ...leadSummary(l), id }, ...(rs ?? []).filter((r) => r.id !== id)]);
+    putIn(id, l);
     setScreen("leads");
     setOpen(id);
   };
@@ -707,12 +778,25 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const peekAct = (a: PeekAct, l: LeadSummary) => (a === "open" ? openLead(l) : setSheet({ kind: a, lead: l }));
   // Cloudflare Access's own sign-out: it drops the CF_Authorization cookie.
   const signOut = () => location.assign(new URL("/cdn-cgi/access/logout", location.origin).href);
+  // A page drawn from the leads, before there are any: loading, or did not load with Retry, never an empty page.
+  const noList = (title: string, tabs?: React.ReactNode) =>
+    !leads ? (
+      <Layout
+        height="fill"
+        header={<PageHead title={title} tabs={tabs} />}
+        content={
+          <LayoutContent role="main" label={title} padding={4}>
+            {error ? loadFailed : <LoadingRows rows={5} />}
+          </LayoutContent>
+        }
+      />
+    ) : null;
   const pages: Partial<Record<View, React.ReactNode>> = {
-    invoices: <InvoicesDesk leads={live} open={openLead} changed={changed} />,
-    licences: <LicencesDesk leads={live} open={openLead} />,
-    aside: (
+    invoices: noList("Money") ?? <InvoicesDesk leads={allLive} open={openLead} changed={changed} />,
+    licences: noList("Money") ?? <LicencesDesk leads={allLive} open={openLead} />,
+    aside: noList("Leads", switcher) ?? (
       <AsideDesk
-        leads={listed ?? []}
+        leads={leads ?? []}
         open={openLead}
         done={() => {
           setOpen(null);
@@ -751,20 +835,21 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       <PagesDesk data={pagesWork} size={size} editing={pagesEditing} setEditing={setPagesEditing} animated={swipe} live={isStandalone()} onDirty={(d) => (pagesDirty.current = d)} />
     ) : undefined,
     money: <MoneyDesk size={size} />,
-    calendar: <CalendarDesk leads={live.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
+    calendar: <CalendarDesk failed={!leads && error ? loadFailed : null} leads={allLive.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
     new: <NewLeadDesk leads={allLive} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
-    // Today waits for the first list; until then the screen is home.
     today:
       leads || wait ? (
         <TodayDesk
-          leads={live}
+          leads={allLive}
           size={size}
           open={openLead}
           snoozeWeek={(l) => act(l, { snoozeUntil: new Date(Date.now() + 7 * DAY_MS).toISOString() })}
           show={() => show("leads")}
           loading={wait}
         />
-      ) : undefined,
+      ) : (
+        noList("Today")
+      ),
   };
   // Leads carries its own Open / Put aside switch in its head; the other groups put their tab row in the page head (SectionTabs).
   const framed = (v: View) => {

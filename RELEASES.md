@@ -6,6 +6,14 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.644
+
+Case studies, leads fixes, the white client logo, the Brand inquiry links and the new email signature are live.
+
+## v3.0.643
+
+The client gallery, the booking time picker, a contract send guard and a Vite update are live.
+
 ## v3.0.642
 
 The film room is in the code behind a flag that stays off.

@@ -52,6 +52,30 @@ describe("LeadsDesk", () => {
     expect(screen.getByText(/Your move/)).toBeTruthy();
   });
 
+  it("shows an Instagram lead on Today while the Leads list is on Website", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(
+          Response.json(
+            url.includes("templates")
+              ? { templates: [] }
+              : url.includes("traffic")
+                ? { visits: 0, days: [] }
+                : { leads: [{ ...lead, id: "ig", email: "ig@x.com", name: "Igor", dm: "instagram" }] },
+          ),
+        ),
+      ),
+    );
+    render(<LeadsDesk />);
+    expect((await screen.findAllByText("Igor")).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByText("Leads")[0]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Leads" })).toBeTruthy();
+    expect(screen.queryByText("Igor")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Instagram" }));
+    expect((await screen.findAllByText("Igor")).length).toBeGreaterThan(0);
+  });
+
   it("moves a lead to the stage the LEADS app's right-click asks for, and ignores what is not a stage", async () => {
     const fetchMock = vi.fn((url: string, init?: RequestInit) =>
       Promise.resolve(
@@ -89,6 +113,72 @@ describe("LeadsDesk", () => {
     render(<LeadsDesk />);
     expect(await screen.findByText("Couldn't load overdue invoices.")).toBeTruthy();
     expect(await screen.findByText(/Owed did not load/)).toBeTruthy();
+  });
+
+  it("opens the lead a tapped notification names, even before the list has it, and keeps it", async () => {
+    const sw = new EventTarget();
+    Object.defineProperty(navigator, "serviceWorker", { value: sw, configurable: true });
+    const fetchMock = vi.fn((url: string, init?: RequestInit) =>
+      Promise.resolve(
+        Response.json(
+          url.includes("templates")
+            ? { templates: [] }
+            : url.includes("traffic")
+              ? { visits: 0, days: [] }
+              : url.includes("?id=new") || init?.method === "PATCH"
+              ? { lead: { ...lead, id: undefined, email: "new@x.com", name: "Noor", events: [] } }
+              : { leads: [lead] },
+        ),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    history.replaceState(null, "", "/admin/leads?lead=new");
+    render(<LeadsDesk />);
+    expect((await screen.findAllByRole("heading", { name: "Noor" })).length).toBeGreaterThan(0);
+    expect(location.search).toBe("");
+    // The list still lacks Noor: another load must not close her page under him.
+    const lists = () => fetchMock.mock.calls.filter(([u]) => u === "/api/leads").length;
+    const before = lists();
+    vi.stubGlobal("confirm", vi.fn(() => false));
+    act(() => void sw.dispatchEvent(new MessageEvent("message", { data: { lead: "a" } })));
+    await waitFor(() => expect(window.confirm).toHaveBeenCalled());
+    expect(lists()).toBeGreaterThan(before);
+    expect(screen.getAllByRole("heading", { name: "Noor" }).length).toBeGreaterThan(0);
+  });
+
+  it("opens the notification's lead after a failed load, on Retry", async () => {
+    let down = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(
+          url === "/api/leads"
+            ? down
+              ? Response.json({ error: "Down." }, { status: 500 })
+              : Response.json({ leads: [lead] })
+            : Response.json(url.includes("traffic") ? { visits: 0, days: [] } : { templates: [] }),
+        ),
+      ),
+    );
+    history.replaceState(null, "", "/admin/leads?lead=a");
+    render(<LeadsDesk />);
+    expect(await screen.findByText("Couldn't load leads.")).toBeTruthy();
+    down = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect((await screen.findAllByRole("heading", { level: 1, name: "Ana" })).length).toBeGreaterThan(0);
+  });
+
+  it("says so when a tapped notification's lead is gone", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(url === "/api/leads" ? Response.json({ leads: [lead] }) : Response.json({ error: "No such lead." }, { status: 404 })),
+      ),
+    );
+    history.replaceState(null, "", "/admin/leads?lead=gone");
+    render(<LeadsDesk />);
+    expect(await screen.findByText(/That lead did not open/)).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Today" })).toBeTruthy();
   });
 
   it("asks for the sign-in again when the desk is not authorized", async () => {

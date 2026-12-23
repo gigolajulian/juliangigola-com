@@ -29,6 +29,12 @@ describe("ServiceBook", () => {
     render(<ServiceBook page={page} frames={PROJECTS.slice(0, 6).map((p) => p.cover)} />);
     expect(screen.getByRole("link", { name: "See the gallery" }).getAttribute("href")).toBe(page.gallery.href);
   });
+
+  it("the brand page links to the brand campaign inquiry", () => {
+    const page = BOOKING_PAGES.find((p) => p.slug === "brand-photography")!;
+    render(<ServiceBook page={page} frames={PROJECTS.slice(0, 6).map((p) => p.cover)} />);
+    expect(screen.getByRole("link", { name: "the brand campaign inquiry" }).getAttribute("href")).toBe("/brand-inquiry");
+  });
 });
 
 it("every block's link label sits inside its body, so linked() never glues it on (QA #2161)", () => {
