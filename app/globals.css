@@ -64,6 +64,7 @@
 @import "./styles/icons.css"; /* icon motion (components/site/icon.tsx) */
 @import "./styles/wall.css"; /* the Wall, /portfolio's lens front end (lib/flags/wall.ts) */
 @import "./styles/plan-form.css"; /* Plan your shoot (?planform=1, lib/flags/planform.ts) */
+@import "./styles/film-room.css"; /* /portfolio/video as the film room (?filmroom=1, lib/flags/filmroom.ts) */
 @import "./styles/work-list.css"; /* the portfolio index (?pfindex=1, lib/flags/pfindex.ts) */
 
 /* The booking status (`time-picker.tsx`): orbs circle while it is sent, then
