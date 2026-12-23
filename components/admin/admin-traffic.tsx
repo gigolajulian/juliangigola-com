@@ -234,7 +234,7 @@ const FUNNELS: { title: string; steps: [keyof Steps, string][] }[] = [
   {
     title: "Booking",
     steps: [
-      ["book", "Book started"],
+      ["book", "Saw open times"],
       ["time", "Time picked"],
       ["pay", "Deposit step"],
       ["paid", "Paid"],
@@ -256,6 +256,12 @@ function FunnelBlock({ data }: { data?: Funnel }) {
         Booking funnel
         <span className="label ml-3 text-muted-foreground">last 7 days · share of the step before</span>
       </h2>
+      {/* The tiles at the top are Cloudflare's own count, which cannot tell my browsers from a visitor's. */}
+      <p className="text-sm text-muted-foreground">
+        Your own visits are left out from here to Where they are, and on the SEO click map, in any browser that has opened the desk. On
+        another phone or computer, open juliangigola.com/?count=off. Safari forgets after a week away, so open it again then. Real visits at
+        the top still includes you.
+      </p>
       {data && "error" in data ? (
         <p className="label border border-border bg-card px-4 py-3 text-foreground">{data.error}</p>
       ) : (
@@ -297,7 +303,7 @@ const SOURCE_ROWS: [Source, string][] = [
 ];
 const SOURCE_COLS: [keyof SourceCounts, string][] = [
   ["visits", "Visits"],
-  ["book", "Book"],
+  ["book", "Saw times"],
   ["time", "Time"],
   ["pay", "Pay"],
   ["paid", "Paid"],
