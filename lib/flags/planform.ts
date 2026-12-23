@@ -3,8 +3,8 @@ import { noSubscribe } from "@/lib/utils";
 import { qflag } from "@/lib/flags/query";
 
 /* "Plan your shoot": the photo wall inside /contact's form (components/contact/plan-form.tsx; Julian picked version 4 of
-   the mock, one fill-in sentence, 2026-12-23). Off by default: with it off the form renders as live. On for one tab at `?planform=1`, or for
-   everyone where the build sets NEXT_PUBLIC_PLANFORM=1. */
+   the mock, one fill-in sentence, 2026-12-23). On for everyone since Julian's yes, 2026-12-23:
+   NEXT_PUBLIC_PLANFORM=1 in .env.production. Without it the plain form renders, and `?planform=1` turns this on for one tab. */
 const built = () => process.env.NEXT_PUBLIC_PLANFORM === "1";
 const on = () => built() || qflag("planform", "1");
 
