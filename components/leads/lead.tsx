@@ -51,6 +51,7 @@ import {
   isStage,
   PAPER,
   PAY_METHODS,
+  quoteOk,
   REMIND_MAX,
   STAGES,
   trashDaysLeft,
@@ -74,6 +75,7 @@ import { compose, eventSentence, frostBar, isIosDevice, mailto } from "@/compone
 import { People } from "@/components/leads/people";
 import { ComposeSheet } from "@/components/leads/compose";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
+import { LEAD_RULES } from "@/lib/flags/leadrules";
 import type { DeskMail } from "@/components/leads/reply";
 import { MailLine, refreshMail } from "@/components/leads/mail-state";
 import { Galleries } from "@/components/leads/galleries";
@@ -950,6 +952,14 @@ export function LeadDesk({
                     }}
                     options={["Paid", "Collab"]}
                   />
+                  {LEAD_RULES && lead && l.stage === "Quoted" ? (
+                    <Button
+                      label={lead.quoteYes ? `Said yes ${dayLabel(lead.quoteYes)}` : "They said yes"}
+                      variant={lead.quoteYes ? "ghost" : "secondary"}
+                      size="sm"
+                      onClick={() => run(patch({ quoteYes: !lead.quoteYes }), lead.quoteYes ? "Yes taken back." : "They said yes.")}
+                    />
+                  ) : null}
                   {l.stage === "Lost" ? (
                     <Selector
                       label="Why it was lost"
@@ -1276,7 +1286,8 @@ export function LeadDesk({
                 />
               </Section>
 
-              {WON.includes(l.stage) ? (
+              {/* Paperwork from Confirmed on; under the rules, a quote with a yes is ready for its contract too. */}
+              {WON.includes(l.stage) || (LEAD_RULES && l.stage === "Quoted" && lead && quoteOk(lead)) ? (
                 <Section>
                   <VStack gap={3}>
                     <Heading level={2}>Paperwork</Heading>

@@ -65,6 +65,8 @@ export type LeadEvent = {
     | "remind"
     | "quote"
     | "invoice"
+    // They said yes to the quote, by his word, note "yes" or "undone".
+    | "quote-yes"
     // From outside or by hand: Stripe payments and refunds, a client moving or cancelling, selects sent, an invoice settled.
     | "payment"
     | "refund"
@@ -127,6 +129,8 @@ export type LeadPatch = {
   remind?: { at?: string; text?: string } | null;
   details?: { name?: string; phone?: string; ig?: string; company?: string; source?: string; kind?: string };
   quote?: number | null;
+  /** They said yes to the quote (true), or that is taken back. */
+  quoteYes?: boolean;
   lostReason?: string;
   /** Paid or collab, set by hand. */
   deal?: Deal;
@@ -194,6 +198,9 @@ export const isDeal = (v: unknown): v is Deal => v === "paid" || v === "collab";
 /** A lead's deal: paid unless it says collab. */
 export const dealOf = (l: { deal?: Deal }): Deal => (l.deal === "collab" ? "collab" : "paid");
 
+/** The quote is confirmed: they said yes, the job is booked, or it is a collab, which has no quote. */
+export const quoteOk = (l: Pick<Lead, "stage" | "quoteYes" | "deal">) => !!l.quoteYes || WON.includes(l.stage) || dealOf(l) === "collab";
+
 export type Lead = {
   /** The shape this record was written in (`LEAD_VERSION`); none means version 1. */
   v?: number;
@@ -248,6 +255,8 @@ export type Lead = {
   company?: string;
   /** Quoted price in dollars. */
   quote?: number;
+  /** When he marked that they said yes to the quote; a new quote or a new price clears it. */
+  quoteYes?: string;
   lostReason?: string;
   /** Paperwork for the shoot; unset reads as Not sent. */
   contract?: Paper;
@@ -303,6 +312,7 @@ export type LeadSummary = Omit<
   | "ig"
   | "company"
   | "lostReason"
+  | "quoteYes"
   | "source"
   | "invoices"
   | "people"
@@ -339,7 +349,7 @@ export const leadStoreKey = (id: string) => `${LEAD_PREFIX}${id}`;
 /** The id in a lead's KV key, `leadStoreKey` undone. */
 export const leadIdOf = (key: string) => key.slice(LEAD_PREFIX.length);
 
-const rank = (s: Stage) => STAGES.indexOf(s);
+export const rank = (s: Stage) => STAGES.indexOf(s);
 const closed = (s: Stage) => s === "Delivered" || s === "Lost";
 
 /** The stage an automatic event asks for, or none. */
@@ -512,6 +522,8 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
 
   const want = asks[event.kind];
   if (want && (rank(want) > rank(next.stage) || (want === "Inquiry" && closed(next.stage)) || !lead)) {
+    // A closed client asking again is a new job: the yes was to the last quote.
+    if (want === "Inquiry") next.quoteYes = undefined;
     Object.assign(next, { stage: want, stageAt: event.at });
   }
   return tidy(next);
@@ -528,6 +540,7 @@ const tidy = (l: Lead): Lead => {
   if (!out.snippet) delete out.snippet;
   if (!out.refs) delete out.refs;
   if (!out.when) delete out.when;
+  if (!out.quoteYes) delete out.quoteYes;
   return out;
 };
 
@@ -672,6 +685,7 @@ export const leadSummary = ({
   ig,
   company,
   lostReason,
+  quoteYes,
   source,
   invoices,
   quotes,

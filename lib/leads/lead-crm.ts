@@ -261,6 +261,8 @@ export function merge(into: Lead, from: Lead, at: string): Lead {
   // A merge is him sorting it: "left the booking" goes with "unsorted".
   delete out.abandoned;
   if (!out.when) delete out.when;
+  // The other record's yes was to its own quote, not to this one's.
+  if (!into.quoteYes && ((into.quote !== undefined && into.quote !== from.quote) || into.quotes?.length)) delete out.quoteYes;
   if (!out.invoices?.length) delete out.invoices;
   if (!out.quotes?.length) delete out.quotes;
   if (!out.people?.length) delete out.people;

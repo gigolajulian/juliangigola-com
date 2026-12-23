@@ -1,6 +1,7 @@
 import { sealedGate } from "@/lib/admin/gate";
 import { mailable } from "@/lib/leads/lead-crm";
 import type { InboxKV } from "@/lib/kv";
+import type { Sealer } from "@/lib/seal";
 import { readLead } from "@/lib/leads/lead-store";
 import { FROM_KEY, type InvoiceFrom } from "@/lib/leads/invoice";
 import {
@@ -20,6 +21,8 @@ import {
 } from "@/lib/contracts/contract";
 import { contractStep } from "@/lib/contracts/contract-lead";
 import { contractMail, sendClient } from "@/lib/proofs/proof-mail";
+import { LEAD_RULES } from "@/lib/flags/leadrules";
+import { quoteOk } from "@/lib/leads/leads";
 import { attachment } from "@/lib/proofs/delivery-serve";
 import { bodyOf, json, NO_STORE } from "@/lib/http";
 import { parseOr } from "@/lib/json";
@@ -31,6 +34,8 @@ import { logged } from "@/lib/utils";
  * PUT {templates}. POST {lead, template}: a contract filled from the lead.
  * PATCH {id, to, text, send?: "mail" | "link"}: the draft saved, then sent
  * by mail or marked sent when he copies the link himself.
+ * With lib/flags/leadrules.ts on, making one and sending one wait for a
+ * yes to the quote (`quoteOk`).
  * ─────────────────────────────────────────────────────────────── */
 
 export const dynamic = "force-dynamic";
@@ -44,6 +49,16 @@ const broken = () => json({ error: "That contract cannot be opened. LEADS_KEY ma
 async function openOr<T>(label: string, read: Promise<T>, refused = broken): Promise<T | Response> {
   const v = await read.catch(logged(label));
   return v === undefined ? refused() : v;
+}
+
+/** The lead a contract is for, or the answer when it is gone, will not open, or has not said yes to the quote. */
+async function leadFor(kv: InboxKV, s: Sealer, id: string) {
+  const lead = await openOr("contract lead", readLead(kv, s, id), () =>
+    json({ error: "That lead cannot be opened. LEADS_KEY may have changed." }, 500),
+  );
+  if (lead instanceof Response) return lead;
+  if (!lead) return json({ error: "Gone." }, 404);
+  return LEAD_RULES && !quoteOk(lead) ? json({ error: "They haven't said yes to the quote yet." }, 409) : lead;
 }
 
 /** The desk's sealed gate with this route's messages for a missing INBOX and LEADS_KEY. */
@@ -102,11 +117,8 @@ export async function POST(request: Request) {
   if (g.error) return g.error;
   const b = await bodyOf(request);
   if (typeof b?.lead !== "string") return json({ error: "Not JSON." }, 400);
-  const lead = await openOr("contract lead", readLead(g.kv, g.s, b.lead), () =>
-    json({ error: "That lead cannot be opened. LEADS_KEY may have changed." }, 500),
-  );
+  const lead = await leadFor(g.kv, g.s, b.lead);
   if (lead instanceof Response) return lead;
-  if (!lead) return json({ error: "Gone." }, 404);
   const t = (await templates(g.kv)).find((x) => x.id === b.template) ?? (await templates(g.kv))[0];
   if (!t) return json({ error: "Add a contract template first." }, 400);
   const before = await openOr("contract before new", contractOf(g.kv, g.s, b.lead));
@@ -141,6 +153,10 @@ export async function PATCH(request: Request) {
   // Sent means the client can sign it, so a plain save is held too.
   if ((send || c.sentAt) && UNSET.test(c.text)) return json({ error: 'Fill in every line marked "to be set" first.' }, 400);
   if (send === "mail" && !c.to.email) return json({ error: "Add the client's email to send it." }, 400);
+  if (send && LEAD_RULES) {
+    const lead = await leadFor(g.kv, g.s, before.lead);
+    if (lead instanceof Response) return lead;
+  }
   if (send) {
     const raw = await g.kv.get(FROM_KEY);
     const from = raw ? ((await g.s.open<InvoiceFrom>(raw).catch(logged("contract: sender block"))) ?? null) : null;

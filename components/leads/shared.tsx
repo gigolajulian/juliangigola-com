@@ -113,6 +113,8 @@ function eventSentence(e: LeadEvent): string {
       return e.note ? `Reminder set for ${dateTimeLabel(e.note)}` : "Reminder cleared";
     case "quote":
       return e.note ? `Quote: $${Number(e.note).toLocaleString("en-US")}` : "Quote cleared";
+    case "quote-yes":
+      return e.note === "yes" ? "They said yes to the quote" : "Yes to the quote taken back";
     case "invoice":
       // A quote says so itself ("Quote Q1226, $650.00"), never "Invoice Quote".
       return e.note?.startsWith("Quote ") ? e.note : `Invoice ${e.note ?? ""}`;
