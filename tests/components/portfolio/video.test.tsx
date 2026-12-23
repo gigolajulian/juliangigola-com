@@ -60,7 +60,7 @@ describe("the film room (?filmroom=1)", () => {
     await tell({ event: "playProgress", data: { seconds: 8, duration: 64 } });
     expect(document.documentElement.hasAttribute("data-lights")).toBe(true);
     // 8s in is the second chapter
-    expect(document.querySelector(".fr-st [aria-current]")!.getAttribute("aria-label")).toMatch(/^Chapter 2, Red room/);
+    expect([...document.querySelectorAll(".fr-tr b")].findIndex((b) => b.hasAttribute("data-on"))).toBe(1);
   });
 
   it("opens on the film its anchor names", async () => {
@@ -145,7 +145,7 @@ describe("the film room (?filmroom=1)", () => {
     await tell({ event: "playProgress", data: { seconds: 63, duration: 64 } });
     HTMLImageElement.prototype.decode = () => new Promise<void>((r) => (go = r));
     await tell({ event: "finish" });
-    fireEvent.click(screen.getByRole("button", { name: /^Chapter 2/ }));
+    fireEvent.keyDown(document.body, { key: "2" });
     await act(async () => go());
     expect(document.querySelector("iframe")).toBeTruthy();
     expect(screen.queryByText("Next film", { selector: "p" })).toBeNull();
@@ -164,10 +164,10 @@ describe("the film room (?filmroom=1)", () => {
 
   it("has chapters for every film, in order, starting at 0", () => {
     for (const id of ["reel", ...videos.map((v) => v.id)]) {
-      const { list, dur } = CHAPTERS[id];
-      expect(list[0].at).toBe(0);
-      list.forEach((c, i) => i && expect(c.at).toBeGreaterThan(list[i - 1].at));
-      expect(list.at(-1)!.at).toBeLessThan(dur);
+      const { marks, dur } = CHAPTERS[id];
+      expect(marks[0]).toBe(0);
+      marks.forEach((m, i) => i && expect(m).toBeGreaterThan(marks[i - 1]));
+      expect(marks.at(-1)!).toBeLessThan(dur);
     }
   });
 });

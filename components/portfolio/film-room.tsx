@@ -3,31 +3,28 @@
 import * as React from "react";
 import Image, { getImageProps } from "next/image";
 import { scrollTop } from "@/components/site/smooth-scroll";
-import { CHAPTERS, chapterAt, chapterDone, type Chapter } from "@/lib/work/chapters";
+import { CHAPTERS, chapterAt, chapterDone } from "@/lib/work/chapters";
 import { captionsOff, captionsOn, creditOf, embedUrl, posterFor, sectionName, vimeoCaptionsOff, type Video } from "@/lib/work/videos";
 import { THEME_COLOR } from "@/lib/theme-color";
 import { pad } from "@/lib/utils";
 
 /* The film room (lib/flags/filmroom.ts, app/styles/film-room.css; Julian's pick, the full wall, 2026-12-23). The film takes
-   the screen, with every title on it: pointing at one shows its film. The stills along the foot are its chapters, they fill
-   as it plays and a press jumps to one; whatever is not playing is grey. While it plays the page is black (`data-lights` on
+   the screen, with every title on it: pointing at one shows its film. The others are grey. While it plays the page is black (`data-lights` on
    the root) and the titles leave; paused or over they come back. No player loads before a press. Sound is off until it is
    asked for, then stays on from film to film. The players are YouTube's and Vimeo's with their controls off; the bar here
    drives them over postMessage. */
 
 const FILM_SIZES = "100vw";
-const STILL_SIZES = "(min-width: 700px) 150px, 40vw";
 
 const clock = (s: number) => `${pad(Math.floor(s / 60))}:${pad(Math.floor(s % 60))}`;
 const now = () => Date.now();
 /** The bar, which from 700 hides until a film has started (film-room.css). */
 const BAR = ".fr-ctl";
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lineOf = (v: Video) => (v.id === "reel" ? "Reel" : [sectionName(v.section), creditOf(v), v.year].filter(Boolean).join(" · "));
 /** Never offered as the next film: an hour long (Julian). */
 const LONG = "youtube-bqw03DYQavM";
 /** A film added in /admin before it has chapters here: one, the whole film. */
-const chaptersOf = (v: Video) => CHAPTERS[v.id] ?? { dur: 0, list: [{ at: 0, name: "Opening" }] };
+const chaptersOf = (v: Video) => CHAPTERS[v.id] ?? { dur: 0, marks: [0] };
 
 const srcOf = (v: Video, sound: boolean, at: number) =>
   v.provider === "youtube"
@@ -56,49 +53,6 @@ const lights = (down: boolean) => {
   }
 };
 
-function Stills(props: { film: Video; list: Chapter[]; cur: number; at: number; dur: number; onPick: (i: number) => void }) {
-  const { film, list, cur, at, dur, onPick } = props;
-  const box = React.useRef<HTMLOListElement>(null);
-  /* Keeps the playing chapter in view inside its own strip, never the page; not while a pointer is on it. */
-  React.useEffect(() => {
-    const s = box.current;
-    const l = s?.children[cur] as HTMLElement | undefined;
-    if (!s || !l || s.matches(":hover")) return;
-    s.scrollTo({
-      top: l.offsetTop - (s.clientHeight - l.offsetHeight) / 2,
-      left: l.offsetLeft - (s.clientWidth - l.offsetWidth) / 2,
-      behavior: calm() ? "auto" : "smooth",
-    });
-  }, [cur, film]);
-  return (
-    <ol className="fr-st" data-long={list.length > 9 || undefined} ref={box} aria-label="Chapters">
-      {list.map((c, i) => {
-        const src = c.still ?? (i ? null : posterFor(film));
-        return (
-          <li key={c.at}>
-            <button
-              type="button"
-              className="fr-ch"
-              aria-current={i === cur || undefined}
-              aria-label={`Chapter ${i + 1}, ${c.name}, ${clock(c.at)}`}
-              style={{ "--p": chapterDone(list, i, at, dur) } as React.CSSProperties}
-              onClick={() => onPick(i)}
-            >
-              <span className="fr-f" data-bare={src ? undefined : ""}>
-                {src ? <Image src={src} alt="" fill sizes={STILL_SIZES} /> : null}
-              </span>
-              <span className="fr-c">
-                <span>{pad(i + 1)}</span>
-                <span>{c.name}</span>
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 /** `slugOf`: a film's anchor (/portfolio/video#pear-vc), or "" for none. `children`: what follows the wall. */
 export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: (v: Video) => string; children?: React.ReactNode }) {
   const [i, setI] = React.useState(0);
@@ -126,9 +80,9 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   const unmutedAt = React.useRef(0);
 
   const v = films[i];
-  const { list, dur: known, cc: hasCc } = chaptersOf(v);
+  const { marks, dur: known, cc: hasCc } = chaptersOf(v);
   const dur = length || known;
-  const cur = chapterAt(list, at);
+  const cur = chapterAt(marks, at);
   let n = i;
   do n = (n + 1) % films.length;
   while (films[n].id === LONG);
@@ -214,9 +168,9 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     post("seekTo", [t, true], "setCurrentTime", t);
   };
   const chapter = (k: number) => {
-    if (!list[k]) return;
-    if (!run) return mount(v, list[k].at, sound);
-    seek(list[k].at);
+    if (marks[k] === undefined) return;
+    if (!run) return mount(v, marks[k], sound);
+    seek(marks[k]);
     if (!on) resume();
   };
   const switchSound = () => {
@@ -234,7 +188,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   /* The browser's own full screen where it is allowed; the whole window where it is not (iPhone). */
   const switchFull = () => {
     const to = !full;
-    if (to) keep(".fr-films, .fr-st");
+    if (to) keep(".fr-films");
     else if (phase !== "started") keep(BAR);
     setFull(to);
     if (to) document.documentElement.requestFullscreen?.().catch(() => {});
@@ -396,11 +350,12 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
       kinds.forEach((k) => removeEventListener(k, poke));
     };
   }, [on]);
-  /* While the film lies under the site header, the header sits clear on it (ds.css, `data-ds-over`), as on the homepage. */
+  /* At the top of the page the header sits clear on the film (ds.css, `data-ds-over`), as on the homepage: the film is shaded
+     there. Scrolled, the site's own header takes over (nav-ink.ts). */
   React.useEffect(() => {
     const html = document.documentElement;
     const wide = matchMedia("(min-width: 700px)");
-    const lie = () => html.toggleAttribute("data-ds-over", wide.matches && (hit.current?.getBoundingClientRect().bottom ?? 0) > 60);
+    const lie = () => html.toggleAttribute("data-ds-over", wide.matches && (hit.current?.getBoundingClientRect().top ?? -99) > -60);
     lie();
     addEventListener("scroll", lie, { passive: true });
     addEventListener("resize", lie);
@@ -523,9 +478,6 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
               </div>
             ) : null}
           </div>
-          <div className="fr-stw">
-            <Stills film={v} list={list} cur={cur} at={at} dur={dur} onPick={chapter} />
-          </div>
         </div>
         <div className="fr-g fr-ctl">
           <div className="fr-bar lbl">
@@ -544,26 +496,23 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
                 value={at}
                 onChange={(e) => seek(Number(e.target.value))}
                 aria-label="Seek"
-                aria-valuetext={`${clock(at)}, ${list[cur].name}`}
+                aria-valuetext={clock(at)}
               />
               <div className="fr-tr" aria-hidden>
-                {list.map((c, k) => (
+                {marks.map((from, k) => (
                   <b
-                    key={c.at}
+                    key={from}
                     data-on={k === cur || undefined}
                     style={
                       {
-                        flexGrow: Math.max(0.01, (list[k + 1]?.at ?? dur) - c.at),
-                        "--p": chapterDone(list, k, at, dur),
+                        flexGrow: Math.max(0.01, (marks[k + 1] ?? dur) - from),
+                        "--p": chapterDone(marks, k, at, dur),
                       } as React.CSSProperties
                     }
                   />
                 ))}
               </div>
             </div>
-            <p className="fr-cn" aria-hidden>
-              {pad(cur + 1)} {list[cur].name}
-            </p>
             <button type="button" className="fr-w fr-sn" onClick={switchSound} aria-pressed={sound}>
               <span>{sound ? "Sound on" : "Sound off"}</span>
             </button>
