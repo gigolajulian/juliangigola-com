@@ -11,6 +11,7 @@ import * as React from "react";
 import Link from "next/link";
 import { postJson } from "@/lib/http";
 import { useProofSwipe } from "@/lib/flags/proofswipe";
+import { useGalleryNine } from "@/lib/flags/gallerynine";
 import { TurnstilePanel, useTurnstile } from "@/components/turnstile";
 
 export function PassGate({ id, kind }: { id: string; kind: "proofs" | "photos" }) {
@@ -104,6 +105,28 @@ export function PassGate({ id, kind }: { id: string; kind: "proofs" | "photos" }
 
 /** Closed or offline, in the gallery's own words. */
 export function Shut({ offline }: { offline?: boolean }) {
+  const nine = useGalleryNine();
+  if (nine)
+    return (
+      <main className="proof" data-nine="">
+        <header className="proof-top">
+          <Link className="proof-word" href="/">
+            Julian Gigola
+          </Link>
+        </header>
+        <div className="g9-shut">
+          <h1>{offline ? "This gallery is offline." : "This gallery has closed."}</h1>
+          <p>
+            {offline ? "The photos are not online right now." : "The photos are no longer online here."} If you still need them, write to me
+            from the email you used for the gallery.
+          </p>
+          <a className="proof-btn" href="mailto:hello@juliangigola.com">
+            Email me
+          </a>
+          <p>hello@juliangigola.com</p>
+        </div>
+      </main>
+    );
   return (
     <main className="grid min-h-svh place-items-center px-6 font-mono text-[13px] text-muted-foreground">
       <p>
