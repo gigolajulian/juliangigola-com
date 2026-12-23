@@ -112,11 +112,11 @@ export function Strip({
             type="button"
             aria-label={`Frame ${i + 1}${on ? ", picked" : ""}`}
             aria-current={i === open || undefined}
-            data-on={on || undefined}
             onClick={() => onOpen(i)}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- private frame, the grid's own copy */}
             <img src={thumb(f.id)} alt="" loading="lazy" draggable={false} style={{ aspectRatio: f.w && f.h ? `${f.w}/${f.h}` : "2/3" }} />
+            {on ? <i /> : null}
           </button>
         );
       })}

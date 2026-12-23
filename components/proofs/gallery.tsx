@@ -8,7 +8,7 @@ import { ProofWall, wallOn } from "@/components/proofs/wall";
 import { FrameSwipe, type Slide, type SwipeApi } from "@/components/proofs/frame-swipe";
 import { useProofSwipe } from "@/lib/flags/proofswipe";
 import { useGalleryNine } from "@/lib/flags/gallerynine";
-import { LookBar, Rows } from "@/components/proofs/nine";
+import { LookBar, Rows, Strip } from "@/components/proofs/nine";
 import { ProofCursor } from "@/components/proofs/cursor";
 import { useGridwall } from "@/lib/proofs/gridwall";
 import { looksLikeEmail, noSubscribe } from "@/lib/utils";
@@ -361,11 +361,24 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
     opener.current = document.activeElement as HTMLElement | null;
     overlay.current?.querySelector<HTMLElement>("button")?.focus();
   }, [covered]);
+  // The frame last open big: closing the viewer lands on it, not on the one that opened it (`nine`).
+  const big = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (open !== null) big.current = frames[open].id;
+  }, [open, frames]);
   React.useEffect(() => {
     if (covered || !opener.current) return;
-    opener.current.focus();
+    const cell = nine && big.current ? document.querySelector<HTMLElement>(`.proof-cell[data-id="${CSS.escape(big.current)}"]`) : null;
+    if (cell) {
+      cell.querySelector<HTMLElement>(".proof-open")?.focus({ preventScroll: true });
+      const { top, bottom } = cell.getBoundingClientRect();
+      if (top < 110 || bottom > innerHeight - 90) cell.scrollIntoView({ block: "center", behavior: "instant" });
+      cell.dataset.landed = "";
+      setTimeout(() => delete cell.dataset.landed, 1200);
+    } else opener.current.focus();
     opener.current = null;
-  }, [covered]);
+    big.current = null;
+  }, [covered, nine]);
 
   const n = selects.length;
   const extra = Math.max(0, n - included);
@@ -825,6 +838,7 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
         n={n}
         included={included}
         overlay={overlay}
+        nine={nine ? { starts, left } : undefined}
       />
 
       {checkout(true)}
@@ -845,38 +859,56 @@ function Lightbox({
   n,
   included,
   overlay,
+  nine,
 }: {
   open: number | null;
   setOpen: (i: number | null) => void;
   nextOf: (i: number, d: 1 | -1) => number;
   seq: number[];
-  frames: { id: string }[];
+  frames: { id: string; w?: number; h?: number }[];
   token: string;
   selects: string[];
   toggle: (id: string) => void;
   n: number;
   included: number;
   overlay: React.RefObject<HTMLDivElement | null>;
+  /** The look strip, the zoom and the count in words: where each look starts, and "6 left". */
+  nine?: { starts: number[]; left: string };
 }) {
   const swipe = React.useRef<number | null>(null);
   const swiping = useProofSwipe();
   const api = React.useRef<SwipeApi>(null);
   if (open === null) return null;
   const at = seq.indexOf(open);
+  const look = nine ? nine.starts.findLastIndex((s) => s <= open) : -1;
+  const from = look < 0 ? 0 : nine!.starts[look];
+  const to = (look < 0 ? undefined : nine!.starts[look + 1]) ?? frames.length;
+  const on = selects.includes(frames[open].id);
   const slide = (i: number | undefined): Slide | null =>
     i === undefined
       ? null
       : {
           key: frames[i].id,
-          // eslint-disable-next-line @next/next/no-img-element -- private frame
-          node: <img src={frameSrc(token, frames[i].id)} alt={`Frame ${i + 1}`} draggable={false} />,
+          node: nine ? (
+            // The grid's copy, already here, shows under the big one until it arrives.
+            // eslint-disable-next-line @next/next/no-img-element -- private frame
+            <img
+              src={frameSrc(token, frames[i].id)}
+              alt={`Frame ${i + 1}`}
+              width={frames[i].w || undefined}
+              height={frames[i].h || undefined}
+              draggable={false}
+              style={{ background: `url("${thumbOf(token, frames[i].id)}") center / contain no-repeat` }}
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element -- private frame
+            <img src={frameSrc(token, frames[i].id)} alt={`Frame ${i + 1}`} draggable={false} />
+          ),
         };
   return (
     <div className="proof-lb" ref={overlay} role="dialog" aria-modal="true" aria-label={`Frame ${open + 1}`}>
       <div className="proof-lt">
-        <span>
-          {ordinal(open)} / {frames.length}
-        </span>
+        <span>{look >= 0 ? `Look ${look + 1} · ${open - from + 1} of ${to - from}` : `${ordinal(open)} / ${frames.length}`}</span>
         <button type="button" className="proof-close" onClick={() => (swiping ? api.current?.close() : setOpen(null))}>
           Close
         </button>
@@ -890,6 +922,7 @@ function Lightbox({
           onClose={() => setOpen(null)}
           room={overlay}
           api={api}
+          zoom={!!nine}
         >
           <button type="button" className="proof-arr l" aria-label="Previous" onClick={() => api.current?.go(-1)}>
             &larr;
@@ -918,16 +951,13 @@ function Lightbox({
           </button>
         </div>
       )}
+      {nine ? (
+        <Strip frames={frames} from={from} to={to} open={open} selects={selects} thumb={(id) => thumbOf(token, id)} onOpen={setOpen} />
+      ) : null}
       <div className="proof-lf">
-        <span>
-          {n} / {included} selected
-        </span>
-        <button
-          type="button"
-          className={`proof-btn${selects.includes(frames[open].id) ? " ghost" : ""}`}
-          onClick={() => toggle(frames[open].id)}
-        >
-          {selects.includes(frames[open].id) ? "Selected ✓" : "Select"}
+        <span>{nine ? (n ? `${n} picked · ${nine.left}` : nine.left) : `${n} / ${included} selected`}</span>
+        <button type="button" className={`proof-btn${on ? " ghost" : ""}`} onClick={() => toggle(frames[open].id)}>
+          {nine ? (on ? "Picked ✓" : "Pick") : on ? "Selected ✓" : "Select"}
         </button>
       </div>
     </div>

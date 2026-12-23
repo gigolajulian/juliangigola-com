@@ -12,6 +12,8 @@ import { releaseStep } from "@/lib/motion/release";
  * step at once and the strip springs the rest of the way with the finger's speed, so a hand put down mid-settle
  * catches it where it is. Down lets go of the viewer: the frame shrinks with the distance and the room fades, and a
  * lift past a fifth of the height (or a flick) closes it. Arrows and keys spring the same strip.
+ * `zoom` (the proofs' viewer, `?gallerynine=1`): a tap on the photo looks closer where it landed, a drag then moves the
+ * photo instead of the strip, and another tap, a step or Close puts it back.
  * Reduced motion: nothing tracks the finger; a swipe steps with a plain fade.
  * ─────────────────────────────────────────────────────────────── */
 
@@ -22,6 +24,9 @@ export type SwipeApi = { go: (d: 1 | -1) => void; close: () => void };
 const GAP = 24;
 /** Before this many px the gesture has no axis; a tap stays a tap. */
 const SLOP = 8;
+const ZOOM = 2.5;
+/** A double tap is one ask to look closer: its second half does not zoom back out. */
+const DOUBLE_MS = 350;
 
 // Optional calls: jsdom (the component tests) has neither matchMedia nor Element.animate.
 const still = () => !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
@@ -36,6 +41,7 @@ export function FrameSwipe({
   onClose,
   room,
   api,
+  zoom,
   children,
 }: {
   prev: Slide | null;
@@ -47,6 +53,7 @@ export function FrameSwipe({
   /** The `.proof-lb` the frame sits in: it fades as the frame is pulled down, and on close. */
   room: React.RefObject<HTMLDivElement | null>;
   api: React.Ref<SwipeApi>;
+  zoom?: boolean;
   children?: React.ReactNode;
 }) {
   const track = React.useRef<HTMLDivElement>(null);
@@ -56,6 +63,8 @@ export function FrameSwipe({
     x0: number;
     y0: number;
     axis: "x" | "y" | null;
+    /** Where the zoomed photo sat when the hand came down: this drag moves it, not the strip. */
+    pan: { x: number; y: number } | null;
     s: { t: number; x: number; y: number }[];
   } | null>(null);
   const live = React.useRef({ prev, next, onStep, onClose });
@@ -66,6 +75,53 @@ export function FrameSwipe({
   const width = () => (track.current?.clientWidth ?? 0) + GAP;
   const height = () => track.current?.clientHeight || 1;
   const pane = () => track.current?.querySelector<HTMLElement>('[data-k="0"]');
+
+  const z = React.useRef({ on: false, x: 0, y: 0, at: 0 });
+  const paintZoom = (panning = false) => {
+    const img = pane()?.querySelector("img");
+    if (!img) return;
+    const { on, x, y } = z.current;
+    img.toggleAttribute("data-zoomed", on);
+    img.toggleAttribute("data-pan", panning);
+    img.style.transform = on ? `translate3d(${x}px,${y}px,0) scale(${ZOOM})` : "";
+  };
+  const unzoom = React.useCallback(() => {
+    if (!z.current.on) return;
+    z.current.on = false;
+    for (const img of track.current?.querySelectorAll<HTMLElement>("img[data-zoomed]") ?? []) {
+      img.removeAttribute("data-zoomed");
+      img.style.transform = "";
+    }
+  }, []);
+  /** The photo as drawn inside its box (`object-fit: contain`), before the zoom. */
+  const drawn = () => {
+    const img = pane()?.querySelector("img");
+    if (!img) return { w: 0, h: 0 };
+    const ratio = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : img.clientWidth / (img.clientHeight || 1);
+    const w = Math.min(img.clientWidth, img.clientHeight * ratio);
+    return { w, h: w / (ratio || 1) };
+  };
+  /** Zoomed to a place, kept so an edge of the photo never comes further in than the edge of the room. */
+  const holdAt = (x: number, y: number) => {
+    const { w, h } = drawn();
+    const mx = Math.max(0, (w * ZOOM - (track.current?.clientWidth ?? 0)) / 2);
+    const my = Math.max(0, (h * ZOOM - height()) / 2);
+    Object.assign(z.current, { x: Math.max(-mx, Math.min(mx, x)), y: Math.max(-my, Math.min(my, y)) });
+  };
+  const tap = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (z.current.on) {
+      if (e.timeStamp - z.current.at > DOUBLE_MS) unzoom();
+      return;
+    }
+    const box = e.currentTarget.getBoundingClientRect();
+    const px = e.clientX - box.left - box.width / 2;
+    const py = e.clientY - box.top - box.height / 2;
+    const { w, h } = drawn();
+    if (Math.abs(px) > w / 2 || Math.abs(py) > h / 2) return; // beside the photo
+    Object.assign(z.current, { on: true, at: e.timeStamp });
+    holdAt(px * (1 - ZOOM), py * (1 - ZOOM));
+    paintZoom();
+  };
 
   const paint = React.useCallback(() => {
     const s = m.current;
@@ -107,8 +163,9 @@ export function FrameSwipe({
     s.x += s.pending;
     if (!s.pending) Object.assign(s, { x: 0, vx: 0 });
     s.pending = 0;
+    unzoom();
     paint();
-  }, [cur.key, paint]);
+  }, [cur.key, paint, unzoom]);
   React.useEffect(() => stop, []);
 
   const go = React.useCallback(
@@ -133,6 +190,7 @@ export function FrameSwipe({
       if (s.closing) return;
       s.closing = true;
       stop();
+      unzoom();
       const ms = 220;
       const easing = "cubic-bezier(0.23, 1, 0.32, 1)";
       const r = room.current;
@@ -150,7 +208,7 @@ export function FrameSwipe({
       if (out) out.onfinish = () => live.current.onClose();
       else live.current.onClose();
     },
-    [room],
+    [room, unzoom],
   );
 
   React.useImperativeHandle(api, () => ({ go, close }), [go, close]);
@@ -181,6 +239,7 @@ export function FrameSwipe({
       x0: e.clientX - s.x,
       y0: e.clientY - s.y,
       axis: Math.abs(s.x) > 1 ? "x" : Math.abs(s.y) > 1 ? "y" : null,
+      pan: z.current.on ? { x: z.current.x, y: z.current.y } : null,
       s: [{ t: e.timeStamp, x: e.clientX, y: e.clientY }],
     };
   };
@@ -196,6 +255,11 @@ export function FrameSwipe({
       if (Math.hypot(dx, dy) < SLOP) return;
       d.axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
     }
+    if (d.pan) {
+      holdAt(d.pan.x + dx, d.pan.y + dy);
+      paintZoom(true);
+      return;
+    }
     if (still()) return;
     const s = m.current;
     const { prev, next } = live.current;
@@ -210,6 +274,8 @@ export function FrameSwipe({
     const d = drag.current;
     if (!d || e.pointerId !== d.id) return;
     drag.current = null;
+    if (zoom && !d.axis) tap(e);
+    else if (d.pan) return paintZoom();
     const s = m.current;
     const a = d.s[0];
     const b = d.s[d.s.length - 1];
@@ -242,6 +308,7 @@ export function FrameSwipe({
   // A cancel (a system gesture, a second finger) only springs home: it never steps or closes.
   const onPointerCancel: React.PointerEventHandler<HTMLDivElement> = () => {
     if (!drag.current) return;
+    if (drag.current.pan) paintZoom();
     drag.current = null;
     settle();
   };
@@ -252,7 +319,7 @@ export function FrameSwipe({
     [next, 1],
   ];
   return (
-    <div className="proof-li" data-swipe="">
+    <div className="proof-li" data-swipe="" data-zoom={zoom || undefined}>
       <div
         ref={track}
         className="pls-track"

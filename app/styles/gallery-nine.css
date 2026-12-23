@@ -40,3 +40,23 @@ html:has(.proof[data-nine]){scroll-padding-top:105px}
 @container (max-width:520px){
   .proof[data-nine] .g9-look{top:53px;padding:0 18px}
 }
+
+/* 5. full screen: the look along the bottom, a tap looks closer, and the frame just viewed is marked where the viewer lands */
+.g9-strip{display:flex;gap:4px;justify-content:safe center;overflow-x:auto;padding:12px 22px;position:relative;scrollbar-width:none;opacity:var(--lbv,1)}
+.g9-strip::-webkit-scrollbar{display:none}
+.proof .g9-strip button{position:relative;flex:none;height:64px;min-width:44px}
+.proof .g9-strip button[aria-current]{box-shadow:0 0 0 1px var(--dark-ink)}
+.proof .g9-strip button:focus-visible{outline:2px solid var(--dark-ink);outline-offset:2px}
+.g9-strip img{display:block;opacity:.5;transition:opacity .2s var(--ease-out-strong);height:100%;width:auto;max-width:none;margin-inline:auto}
+.g9-strip button:is([aria-current],:focus-visible) img{opacity:1}
+@media (hover:hover){.g9-strip button:hover img{opacity:1}}
+.g9-strip i{position:absolute;inset:auto 0 -6px;height:3px;background:var(--accent)}
+.proof-li[data-zoom]{overflow:clip}
+.proof-li[data-zoom] .pls-pane img{cursor:zoom-in;transition:transform .3s var(--ease-out-strong)}
+.proof-li[data-zoom] .pls-pane img[data-zoomed]{cursor:zoom-out}
+.proof-li[data-zoom] .pls-pane img[data-pan]{cursor:grabbing;transition:none}
+.proof[data-nine] .proof-lf .proof-btn{min-width:150px}
+.proof[data-nine] .proof-cell[data-landed]{animation:g9-land 1.2s var(--ease-out-strong)}
+@keyframes g9-land{0%,50%{outline-color:var(--foreground)}}
+/* a phone on its side has no height to spare for the strip */
+@media (max-height:500px){.g9-strip{padding-block:6px 8px}.proof .g9-strip button{height:44px}.proof[data-nine] .proof-lf{padding-block:8px calc(8px + env(safe-area-inset-bottom))}}
