@@ -25,7 +25,7 @@ import { EVENTS, windowOn, type Hours } from "@/lib/booking/rules";
 import { TZ, DAY_MS } from "@/lib/time-zone";
 import { startsFor, instantIn } from "@/lib/booking/slots";
 import type { LeadSummary } from "@/lib/leads/leads";
-import { type Size } from "@/lib/leads/lead-desk";
+import { stageLabel, type Size } from "@/lib/leads/lead-desk";
 import { iosPhone, LeadRow } from "@/components/leads/lead-row";
 import { adminCall } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
@@ -221,7 +221,7 @@ function Bookings({ leads, size, open, today, failed }: { leads: LeadSummary[]; 
                           {time(it.at)}
                         </Text>
                       }
-                      meta={`${it.lead.stage === "Call booked" ? "Call" : (it.lead.kind ?? "Session")} · ${it.lead.stage}`}
+                      meta={`${it.lead.stage === "Call booked" ? "Call" : (it.lead.kind ?? "Session")} · ${stageLabel(it.lead)}`}
                     />
                   ) : it.lead ? (
                     <ListItem
@@ -233,7 +233,7 @@ function Bookings({ leads, size, open, today, failed }: { leads: LeadSummary[]; 
                         </Text>
                       }
                       label={it.lead.name || it.lead.email}
-                      description={`${it.lead.stage === "Call booked" ? "Call" : (it.lead.kind ?? "Session")} · ${it.lead.stage}`}
+                      description={`${it.lead.stage === "Call booked" ? "Call" : (it.lead.kind ?? "Session")} · ${stageLabel(it.lead)}`}
                     />
                   ) : it.ev ? (
                     <ListItem

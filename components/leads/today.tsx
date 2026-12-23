@@ -26,18 +26,18 @@ import { SkeletonRows } from "@/components/leads/skeletons";
 import { FailedRetry } from "@/components/leads/states";
 import { Meta, PageHead } from "@/components/leads/page-head";
 import { RefreshButton, RefreshNote } from "@/components/leads/pull-refresh";
-import { dueTasks, HIT_UP, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
+import { dueTasks, HIT_UP, isClosed, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
 import { dayShort } from "@/components/leads/plan";
 import {
   ago,
   isSetAside,
-  isFinishedStage,
   deskCall,
   needsMe,
   nextStep,
   now,
   goneQuiet,
   groupAt,
+  stageLabel,
   inFilter,
   plusDays,
   needsRenewal,
@@ -83,12 +83,12 @@ export function daysOf(leads: LeadSummary[], from: string, n: number) {
   for (const l of leads) {
     if (isSetAside(l)) continue;
     const who = l.name || l.email;
-    if (l.when && !isFinishedStage(l.stage)) {
+    if (l.when && !isClosed(l)) {
       const ms = Date.parse(l.when);
       put(ymdPT(ms), { small: `${clock(ms)} ${callOrShoot(l)}`, text: who, l });
     }
     // The finals owed: on their day, or today in the accent once that day has passed.
-    if (l.deliver?.due && !isFinishedStage(l.stage)) {
+    if (l.deliver?.due && !isClosed(l)) {
       const late = l.deliver.due < today;
       const text = l.deliver.count ? `${l.deliver.count} edits due` : "Delivery due";
       put(late ? today : l.deliver.due, { small: late ? "Delivery late" : "Delivery", text, who, l });
@@ -318,7 +318,7 @@ export function TodayDesk({
       }
       description={
         <VStack gap={1}>
-          <About>{joinParts([l.kind ? shootTag(l.kind) : null, l.stage])}</About>
+          <About>{joinParts([l.kind ? shootTag(l.kind) : null, stageLabel(l)])}</About>
           {/* their words when the mail is theirs: the line the button answers */}
           {nextStep(l) === HIT_UP ? (
             <Text type="body" color="secondary">

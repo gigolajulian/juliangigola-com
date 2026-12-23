@@ -18,7 +18,7 @@ import { PageHead } from "@/components/leads/page-head";
 import { endDay } from "@/lib/leads/lead-desk";
 import { errorText } from "@/lib/utils";
 import { renewDue, type LeadSummary } from "@/lib/leads/leads";
-import { dayLabel, deskCall, inFilter, isFilter, type Filter } from "@/lib/leads/lead-desk";
+import { dayLabel, deskCall, inFilter, isFilter, stageLabel, type Filter } from "@/lib/leads/lead-desk";
 
 type Row = LeadSummary & Record<string, unknown>;
 export const ASIDE: [Filter, string][] = [
@@ -180,7 +180,7 @@ export function AsideDesk({
           textOverflow="truncate"
           columns={[
             nameCol(open),
-            { key: "stage", header: "Stage", renderCell: (l) => l.stage },
+            { key: "stage", header: "Stage", renderCell: (l) => stageLabel(l) },
             { key: "kind", header: "Shoot", renderCell: (l) => l.kind ?? "" },
             {
               key: "when",

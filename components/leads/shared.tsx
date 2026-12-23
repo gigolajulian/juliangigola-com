@@ -115,6 +115,8 @@ function eventSentence(e: LeadEvent): string {
       return e.note ? `Quote: $${Number(e.note).toLocaleString("en-US")}` : "Quote cleared";
     case "quote-yes":
       return e.note === "yes" ? "They said yes to the quote" : "Yes to the quote taken back";
+    case "outcome":
+      return e.note === "lost" ? "They said no" : e.note === "declined" ? "You said no" : "Reopened";
     case "invoice":
       // A quote says so itself ("Quote Q1226, $650.00"), never "Invoice Quote".
       return e.note?.startsWith("Quote ") ? e.note : `Invoice ${e.note ?? ""}`;

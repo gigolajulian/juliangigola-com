@@ -12,6 +12,7 @@ import {
   dealOf,
   isPaper,
   isDeal,
+  isOutcome,
   isStage,
   PAY_METHODS,
   rank,
@@ -128,6 +129,7 @@ export function cleanPatch(given: Record<string, unknown>):
   if (licence && !(typeof licence.end === "string" && /^\d{4}-\d{2}-\d{2}$/.test(licence.end) && !isNaN(Date.parse(licence.end))))
     return refuse("Bad date.", 400);
   if (stage !== undefined && !isStage(stage)) return refuse("Unknown stage.", 400);
+  if (LEAD_RULES && given.outcome !== undefined && given.outcome !== null && !isOutcome(given.outcome)) return refuse("Unknown outcome.", 400);
   if (LEAD_RULES && given.quoteYes !== undefined && typeof given.quoteYes !== "boolean") return refuse("Yes or no.", 400);
   if (given.deal !== undefined && !isDeal(given.deal)) return refuse("Unknown deal.", 400);
   // Only a Stripe dashboard payment link: the lead page opens it as the deposit's "Stripe" button.
@@ -172,6 +174,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     details,
     quote,
     quoteYes,
+    outcome,
     lostReason,
     deal,
     mergeFrom,
@@ -186,7 +189,10 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   } = given as LeadPatch & { id: string };
   const clean = cleanPatch(given);
   if ("error" in clean) return clean;
-  const { pay, bill, quoted, stage, contract, release } = clean;
+  const { pay, bill, quoted, contract, release } = clean;
+  // Under the rules a move to Lost (the desktop app's menu, the 0 key) is "they said no": the stage stays where it stalled.
+  const ends = !LEAD_RULES ? undefined : outcome === undefined && clean.stage === "Lost" ? "lost" : outcome;
+  const stage = LEAD_RULES && clean.stage === "Lost" ? undefined : clean.stage;
   const opened = await openLead(inbox, seal, id);
   if (opened === undefined) return refuse(UNOPENABLE, 500);
   if (!opened) return refuse("Gone.", 404);
@@ -267,6 +273,8 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     // What the log compares against: events already logged (this lead's, and a merged record's) are not logged again.
     let from: Lead = base;
     if (stage) lead = applyLeadEvent(lead, lead.email, { event: { at, kind: "stage", note: stage }, stage });
+    if (ends !== undefined && (ends ?? undefined) !== lead.outcome)
+      lead = applyLeadEvent(lead, lead.email, { event: { at, kind: "outcome", note: ends ?? "" }, outcome: ends ?? undefined });
     if (contract || release) lead = { ...lead, ...(contract ? { contract } : {}), ...(release ? { release } : {}) };
     if (snoozeUntil !== undefined)
       lead = applyLeadEvent(lead, lead.email, { event: { at, kind: "snooze", note: snoozeUntil || "woken" }, snoozeUntil });

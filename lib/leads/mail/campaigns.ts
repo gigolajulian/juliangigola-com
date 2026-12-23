@@ -1,5 +1,5 @@
 import { fillTemplate, mailable } from "@/lib/leads/lead-crm";
-import type { Lead, LeadSummary, Stage } from "@/lib/leads/leads";
+import { listStage, type Lead, type LeadSummary, type Stage } from "@/lib/leads/leads";
 import { DAY_MS } from "@/lib/time-zone";
 
 /* ── campaigns: one template and one audience each ───────────────
@@ -81,7 +81,7 @@ export const campaignOf = (id: unknown) => CAMPAIGNS.find((c) => c.id === id);
 
 /** Who a campaign's stage and audience take in. Trashed leads and leads with no address never do. */
 export const inAudience = (c: Campaign, l: LeadSummary, now: number) =>
-  c.stages.includes(l.stage) && !l.trashedAt && mailable(l.email) && (c.audience?.(l, now) ?? true);
+  c.stages.includes(listStage(l)) && !l.trashedAt && mailable(l.email) && (c.audience?.(l, now) ?? true);
 
 /** The subject and text for one lead, or the first `{...}` left unfilled. */
 export function fillCampaign(c: Campaign, l: Pick<Lead, "name" | "kind" | "when" | "licence">, vars: Record<string, string> = {}) {

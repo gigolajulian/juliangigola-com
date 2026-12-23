@@ -5,8 +5,8 @@
  */
 import { callSheet, fillTemplate, mailable, TEMPLATES, type Template } from "@/lib/leads/lead-crm";
 import { balance, depositOfLead, isSettled, subtotal } from "@/lib/leads/invoice";
-import { dateTimeLabel, dayLabel, needsRenewal, nextStep } from "@/lib/leads/lead-desk";
-import { handPayments, isLate, NUDGES, quoteNudge, WON, type Lead, type LeadEvent, type LeadSummary } from "@/lib/leads/leads";
+import { dateTimeLabel, dayLabel, needsRenewal, nextStep, stageLabel } from "@/lib/leads/lead-desk";
+import { handPayments, isLate, listStage, NUDGES, outcomeOf, quoteNudge, type Lead, type LeadEvent, type LeadSummary } from "@/lib/leads/leads";
 
 /** A mail to write: to, subject, body. */
 export type MailParts = [to: string, subject: string, body: string];
@@ -52,7 +52,7 @@ export function leadView(lead: Lead | null, summary: LeadSummary, templates: Tem
   const nudgeStep = quoteNudge(l, now);
   const nudge = templates.find((t) => t.id === `nudge${NUDGES.indexOf(nudgeStep as (typeof NUDGES)[number]) + 1}`);
   const renewTemplate = templates.find((x) => x.id === "renew") ?? TEMPLATES.find((x) => x.id === "renew")!;
-  const sheet = full?.plan && l.when && l.stage === "Confirmed" ? callSheet(full) : null;
+  const sheet = full?.plan && l.when && listStage(l) === "Confirmed" ? callSheet(full) : null;
   const primary = !mailOk
     ? null
     : needsRenewal(l)
@@ -127,9 +127,9 @@ export function leadHistory(l: Lead): string {
     invoices.length && `Invoiced ${money(subtotal(invoices.flatMap((v) => v.lines)))}${owed > 0 ? `, still owed ${money(owed)}` : ", paid in full"}.`,
     (l.stage === "Delivered" || l.events.some((e) => e.kind === "download")) && "Gallery delivered.",
   ].filter(Boolean);
-  if (!facts.length && !WON.includes(l.stage)) return "";
+  if (!facts.length && outcomeOf(l) !== "won") return "";
   const last = l.events.at(-1);
-  return [`Stage: ${l.stage}.`, l.kind && `Kind of shoot: ${l.kind.slice(0, 60)}.`, ...facts, last && `Last event: ${last.kind}, ${day(last.at)}.`]
+  return [`Stage: ${stageLabel(l)}.`, l.kind && `Kind of shoot: ${l.kind.slice(0, 60)}.`, ...facts, last && `Last event: ${last.kind}, ${day(last.at)}.`]
     .filter(Boolean)
     .join("\n")
     .slice(0, HISTORY_MAX);

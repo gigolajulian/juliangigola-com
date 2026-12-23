@@ -9,10 +9,11 @@
 import { sourceGroup } from "@/lib/leads/source";
 import { DAY_MS, TZ, WEEK_MS } from "@/lib/time-zone";
 import { canonicalEmail } from "@/lib/seal";
-import { isStage, STAGES, WON, type Lead, type LeadEvent, type Person, type ShootPlan, type Stage, type Task } from "./leads";
+import { isStage, listStage, outcomeOf, stalledAt, STAGES, WON, type Lead, type LeadEvent, type Person, type ShootPlan, type Stage, type Task } from "./leads";
 import { balance, dueOf, isSettled, PAID_BEFORE } from "./invoice";
 import { csvCell, paidTotal, type MasterEntry } from "./activity-log";
 import { byCodeUnit } from "@/lib/utils";
+import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { asRecord, isRecord } from "@/lib/json";
 
 /** A lead's identity: the address, or an Instagram handle or phone for someone who never wrote from one. */
@@ -215,7 +216,7 @@ export function manualLead(given: Record<string, unknown>, at: string): Lead | {
 
 /**
  * Two records of one person folded into one: the timelines together, the
- * furthest stage, the latest booking, nothing he typed lost. The other
+ * furthest stage (an open lead's over a lost one's), the latest booking, nothing he typed lost. The other
  * record's address is kept in the notes so a search still finds it.
  */
 export function merge(into: Lead, from: Lead, at: string): Lead {
@@ -223,13 +224,15 @@ export function merge(into: Lead, from: Lead, at: string): Lead {
   const events = [...into.events, ...from.events]
     .filter((e, i, all) => !e.ref || all.findIndex((x) => x.ref === e.ref && x.kind === e.kind) === i)
     .sort((a, b) => a.at.localeCompare(b.at));
-  const ahead = rank(from.stage) > rank(into.stage) ? from : into;
+  const ahead = rank(listStage(from)) > rank(listStage(into)) ? from : into;
   const notes = [into.notes, from.notes, `Also: ${from.email}`].filter(Boolean).join("\n\n");
   const out: Lead = {
     ...from,
     ...into,
     stage: ahead.stage,
     stageAt: ahead.stageAt,
+    outcome: ahead.outcome,
+    outcomeAt: ahead.outcomeAt,
     firstAt: into.firstAt < from.firstAt ? into.firstAt : from.firstAt,
     lastAt: into.lastAt > from.lastAt ? into.lastAt : from.lastAt,
     unread: into.unread || from.unread,
@@ -261,6 +264,8 @@ export function merge(into: Lead, from: Lead, at: string): Lead {
   // A merge is him sorting it: "left the booking" goes with "unsorted".
   delete out.abandoned;
   if (!out.when) delete out.when;
+  if (!out.outcome) delete out.outcome;
+  if (!out.outcomeAt) delete out.outcomeAt;
   // The other record's yes was to its own quote, not to this one's.
   if (!into.quoteYes && ((into.quote !== undefined && into.quote !== from.quote) || into.quotes?.length)) delete out.quoteYes;
   if (!out.invoices?.length) delete out.invoices;
@@ -381,6 +386,8 @@ export type Stats = {
   /** Dollars paid per month, the last 12, oldest first (Pacific months, `YYYY-MM`). */
   paidByMonth: { month: string; paid: number }[];
   lost: { reason: string; n: number }[];
+  /** The stage each lost or declined lead stalled at, in stage order; only with lib/flags/leadrules.ts on. */
+  dropped?: { stage: Stage | "Not recorded"; lost: number; declined: number }[];
   pipeline: number;
   won: number;
   stages: Partial<Record<Stage, number>>;
@@ -438,12 +445,12 @@ export function stats(all: (Lead & { id?: string })[], now: number, master: Mast
   // First answer: from the first inquiry to the first move off Inquiry.
   const waits = leads.flatMap((l) => {
     const asked = l.events.find((e) => e.kind === "inquiry");
-    const moved = asked && l.events.find((e) => e.kind === "stage" && e.at >= asked.at && e.note !== "Inquiry");
+    const moved = asked && l.events.find((e) => (e.kind === "stage" || (e.kind === "outcome" && !!e.note)) && e.at >= asked.at && e.note !== "Inquiry");
     return asked && moved ? [(Date.parse(moved.at) - Date.parse(asked.at)) / 3600e3] : [];
   });
   // Booked rate over leads old enough to have been decided (a week in).
   const decided = leads.filter((l) => now - Date.parse(l.firstAt) > WEEK_MS);
-  const won = (l: Lead) => WON.includes(l.stage);
+  const won = (l: Lead) => outcomeOf(l) === "won";
   const src = new Map<string, { leads: number; booked: number; paid: number }>();
   leads.forEach((l, i) => {
     const k = sourceGroup(l.source) || "Not recorded";
@@ -467,10 +474,18 @@ export function stats(all: (Lead & { id?: string })[], now: number, master: Mast
     if (row) row.paid += paidTotal([m.event]);
   }
   const lost = new Map<string, number>();
-  for (const l of leads)
-    if (l.stage === "Lost") lost.set(l.lostReason || "No reason given", (lost.get(l.lostReason || "No reason given") ?? 0) + 1);
+  const ended = leads.filter((l) => listStage(l) === "Lost");
+  for (const l of ended) lost.set(l.lostReason || "No reason given", (lost.get(l.lostReason || "No reason given") ?? 0) + 1);
+  const dropped = [...STAGES, "Not recorded" as const].flatMap((stage) => {
+    // A lead at the old stage Lost says where it stood only on its log.
+    const at = (l: Lead & { id?: string }) =>
+      (l.stage !== "Lost" ? l.stage : (stalledAt((l.id && byLead.get(l.id)) || []) ?? stalledAt(l.events))) ?? "Not recorded";
+    const here = ended.filter((l) => at(l) === stage);
+    const declined = here.filter((l) => l.outcome === "declined").length;
+    return here.length ? [{ stage, lost: here.length - declined, declined }] : [];
+  });
   const stages: Partial<Record<Stage, number>> = {};
-  for (const l of leads) stages[l.stage] = (stages[l.stage] ?? 0) + 1;
+  for (const l of leads) stages[listStage(l)] = (stages[listStage(l)] ?? 0) + 1;
   return {
     total: leads.length,
     weeks,
@@ -479,7 +494,8 @@ export function stats(all: (Lead & { id?: string })[], now: number, master: Mast
     sources: [...src].map(([source, v]) => ({ source, ...v })).sort((a, b) => b.leads - a.leads),
     paidByMonth,
     lost: [...lost].map(([reason, n]) => ({ reason, n })).sort((a, b) => b.n - a.n),
-    pipeline: leads.filter((l) => l.stage === "Quoted" && !l.archivedAt).reduce((n, l) => n + (l.quote ?? 0), 0),
+    ...(LEAD_RULES ? { dropped } : {}),
+    pipeline: leads.filter((l) => listStage(l) === "Quoted" && !l.archivedAt).reduce((n, l) => n + (l.quote ?? 0), 0),
     won: leads.filter(won).reduce((n, l) => n + (l.quote ?? 0), 0),
     stages,
     repeat: clients.filter((c) => c.sessions >= 2).length,
@@ -489,7 +505,7 @@ export function stats(all: (Lead & { id?: string })[], now: number, master: Mast
     forecast: Math.round(
       leads.reduce(
         (n, l, i) =>
-          l.archivedAt || l.quote === undefined ? n : n + Math.max(0, l.quote - clients[i].paid) * (FORECAST_WEIGHT[l.stage] ?? 0),
+          l.archivedAt || l.quote === undefined ? n : n + Math.max(0, l.quote - clients[i].paid) * (FORECAST_WEIGHT[listStage(l)] ?? 0),
         0,
       ),
     ),
@@ -541,7 +557,7 @@ export function ledger(all: (Lead & { id?: string })[], now: number, master: Mas
   const today = new Date(now).toLocaleDateString("en-CA", { timeZone: TZ });
   const owed: OwedRow[] = [];
   for (const l of all) {
-    if (l.trashedAt || !WON.includes(l.stage) || l.quote === undefined) continue;
+    if (l.trashedAt || outcomeOf(l) !== "won" || l.quote === undefined) continue;
     const paid = paidTotal((l.id && byLead.get(l.id)) || []);
     if (paid <= 0 && l.firstAt < PAID_BEFORE) continue;
     const left = Math.max(0, l.quote - paid);
@@ -606,6 +622,8 @@ export function ledger(all: (Lead & { id?: string })[], now: number, master: Mas
 /** Every lead as CSV, for his records. Spreadsheet formulas are defused.
  * `paid`: dollars paid per email, from the activity log. Open balance: invoices not settled. */
 export function leadsCsv(leads: Lead[], paid: Record<string, number> = {}): string {
+  // Once an outcome is stored the column stays, flag or not: such a lead's stage alone reads as open.
+  const outcomes = LEAD_RULES || leads.some((l) => l.outcome);
   const cols = [
     "name",
     "email",
@@ -624,7 +642,8 @@ export function leadsCsv(leads: Lead[], paid: Record<string, number> = {}): stri
     "booked for",
     "archived",
     "notes",
-  ] as const;
+    ...(outcomes ? ["outcome"] : []),
+  ];
   const rows = leads.map((l) =>
     [
       l.name,
@@ -644,6 +663,7 @@ export function leadsCsv(leads: Lead[], paid: Record<string, number> = {}): stri
       l.when,
       l.archivedAt ? "yes" : "",
       l.notes,
+      ...(outcomes ? [outcomeOf(l)] : []),
     ]
       .map(csvCell)
       .join(","),

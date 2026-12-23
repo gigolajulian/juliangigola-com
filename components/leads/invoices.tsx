@@ -26,7 +26,7 @@ import { CHIP, Deliver, InvoiceSheetB, makePdf } from "@/components/leads/invoic
 import { kindOf } from "@/components/leads/shared";
 import { balance, deskTotals, isQuote, isSettled, overdue, stateChip, subtotal, usd, type Invoice } from "@/lib/leads/invoice";
 import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
-import { dayLabel, deskCall, sendLeadPatch, ymdPT, type Patch } from "@/lib/leads/lead-desk";
+import { dayLabel, deskCall, sendLeadPatch, stageLabel, ymdPT, type Patch } from "@/lib/leads/lead-desk";
 import { errorText } from "@/lib/utils";
 import type { Lead, LeadSummary } from "@/lib/leads/leads";
 
@@ -140,7 +140,7 @@ export function InvoicesDesk({
                 .map((l) => ({
                   value: l.id!,
                   label: l.name || l.email,
-                  description: [kindOf(l.kind), l.stage].filter(Boolean).join(" · "),
+                  description: [kindOf(l.kind), stageLabel(l)].filter(Boolean).join(" · "),
                 }))}
             />
           </StackItem>

@@ -49,13 +49,14 @@ import {
   handPayments,
   dealOf,
   isStage,
+  listStage,
+  outcomeOf,
   PAPER,
   PAY_METHODS,
   quoteOk,
   REMIND_MAX,
   STAGES,
   trashDaysLeft,
-  WON,
   type Lead,
   type LeadPatch,
   type LeadSummary,
@@ -65,7 +66,7 @@ import {
 import { fillTemplate, mailable, type Template } from "@/lib/leads/lead-crm";
 import { leadKey, typingIn } from "@/lib/leads/lead-keys";
 import { depositOfLead, usd } from "@/lib/leads/invoice";
-import { ago, dateTimeLabel, dayLabel, deskCall, now, needsRenewal, isSnoozed, plusDays, sendLeadPatch, ymdPT } from "@/lib/leads/lead-desk";
+import { ago, dateTimeLabel, dayLabel, deskCall, now, needsRenewal, isSnoozed, plusDays, sendLeadPatch, stageLabel, ymdPT } from "@/lib/leads/lead-desk";
 import { statusOf } from "@/lib/http";
 import { DAY_MS } from "@/lib/time-zone";
 import { FailedRetry } from "@/components/leads/states";
@@ -74,6 +75,7 @@ import { glyph } from "@/components/desk/chrome";
 import { compose, eventSentence, frostBar, isIosDevice, mailto } from "@/components/leads/shared";
 import { People } from "@/components/leads/people";
 import { ComposeSheet } from "@/components/leads/compose";
+import { ENDS } from "@/components/leads/sheets";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { instantIn } from "@/lib/booking/slots";
@@ -321,7 +323,7 @@ function useLeadActions({
   // A lead just moved to Quoted: the page brings up its "back on" day.
   const [justQuoted, setJustQuoted] = React.useState(false);
   const setStage = (s: Stage) => {
-    if (l.stage === s) return;
+    if (l.stage === s && !l.outcome) return;
     const p = patch({ stage: s });
     run(p);
     p.then(
@@ -406,7 +408,8 @@ function LeadMoreMenu({
                 title: "Snooze",
                 items: snoozeItems.filter((i): i is { label: string; onClick: () => void } => "label" in i),
               },
-              { label: "Mark as lost", onClick: () => setStage("Lost") },
+              // Under the rules, who said no is picked beside the stage.
+              ...(LEAD_RULES ? [] : [{ label: "Mark as lost", onClick: () => setStage("Lost") }]),
             ]
           : []),
         ...(l.trashedAt ? [] : [{ label: l.archivedAt ? "Unarchive" : "Archive", onClick: archive }]),
@@ -807,13 +810,13 @@ export function LeadDesk({
             ? openDraft(draft.id)
             : setWriting({ subject: `Re: your ${l.kind ?? "shoot"} inquiry`, text: `Hi ${view.first},\n\n`, n: (writing?.n ?? 0) + 1 });
   const nextCard =
-    step || late || l.stage === "Quoted" ? (
+    step || late || listStage(l) === "Quoted" ? (
       <LeadNextCard
         view={view}
         reply={phoneSize ? null : reply}
         lead={lead}
         backOn={
-          LEAD_RULES && lead && l.stage === "Quoted" ? (
+          LEAD_RULES && lead && listStage(l) === "Quoted" ? (
             <BackOn
               until={l.snoozeUntil}
               show={justQuoted}
@@ -848,7 +851,7 @@ export function LeadDesk({
                     items={snoozeItems}
                   />
                 )}
-                {phoneSize || l.stage === "Lost" ? null : (
+                {LEAD_RULES || phoneSize || listStage(l) === "Lost" ? null : (
                   <Button label="Mark as lost" variant="ghost" size="sm" onClick={() => setStage("Lost")} />
                 )}
                 {more}
@@ -928,7 +931,7 @@ export function LeadDesk({
               {needsRenewal(l) && l.licence ? (
                 <Banner status="info" title={`Licence ends ${endDay(l.licence.end)}`} description={l.licence.use} />
               ) : null}
-              {asked && l.stage === "Inquiry" ? (
+              {asked && listStage(l) === "Inquiry" ? (
                 <Banner
                   status="info"
                   title="Sent it?"
@@ -969,7 +972,7 @@ export function LeadDesk({
                     <VStack gap={1}>
                       <HStack gap={2} vAlign="center">
                         <StackItem size="fill">
-                          <Text type="label">{l.stage}</Text>
+                          <Text type="label">{stageLabel(l)}</Text>
                         </StackItem>
                         {at0 >= 0 ? (
                           <Text type="code" size="xsm" color="secondary">
@@ -987,8 +990,15 @@ export function LeadDesk({
                     variant="secondary"
                     value={l.stage}
                     onChange={(v) => isStage(v) && setStage(v)}
-                    options={[...STAGES]}
+                    options={LEAD_RULES && l.stage !== "Lost" ? ROAD : [...STAGES]}
                   />
+                  {!LEAD_RULES || l.stage === "Lost" ? null : l.outcome ? (
+                    <Button label="Reopen" variant="secondary" size="sm" onClick={() => run(patch({ outcome: null }), "Reopened.")} />
+                  ) : (
+                    ENDS.map(([outcome, label]) => (
+                      <Button key={outcome} label={label} variant="ghost" size="sm" onClick={() => run(patch({ outcome }), "Closed.")} />
+                    ))
+                  )}
                   <Selector
                     label="Deal"
                     isLabelHidden
@@ -1001,7 +1011,7 @@ export function LeadDesk({
                     }}
                     options={["Paid", "Collab"]}
                   />
-                  {LEAD_RULES && lead && l.stage === "Quoted" ? (
+                  {LEAD_RULES && lead && listStage(l) === "Quoted" ? (
                     <Button
                       label={lead.quoteYes ? `Said yes ${dayLabel(lead.quoteYes)}` : "They said yes"}
                       variant={lead.quoteYes ? "ghost" : "secondary"}
@@ -1009,13 +1019,13 @@ export function LeadDesk({
                       onClick={() => run(patch({ quoteYes: !lead.quoteYes }), lead.quoteYes ? "Yes taken back." : "They said yes.")}
                     />
                   ) : null}
-                  {l.stage === "Lost" ? (
+                  {listStage(l) === "Lost" ? (
                     <Selector
-                      label="Why it was lost"
+                      label={l.outcome === "declined" ? "Why I said no" : "Why it was lost"}
                       isLabelHidden
                       size="sm"
                       variant="secondary"
-                      placeholder="Why it was lost"
+                      placeholder={l.outcome === "declined" ? "Why I said no" : "Why it was lost"}
                       value={lead?.lostReason || undefined}
                       onChange={(v) => run(patch({ lostReason: v }), "Saved.")}
                       options={LOST_REASONS}
@@ -1311,7 +1321,7 @@ export function LeadDesk({
               </Section>
 
               {/* A plan is for a shoot in sight: from the quote on, or once one exists. */}
-              {lead?.plan || (["Quoted", "Confirmed", "Shot"] as Stage[]).includes(l.stage) ? (
+              {lead?.plan || (["Quoted", "Confirmed", "Shot"] as Stage[]).includes(listStage(l)) ? (
                 <Section>
                   <PlanSection
                     plan={lead?.plan}
@@ -1336,7 +1346,7 @@ export function LeadDesk({
               </Section>
 
               {/* Paperwork from Confirmed on; under the rules, a quote with a yes is ready for its contract too. */}
-              {WON.includes(l.stage) || (LEAD_RULES && l.stage === "Quoted" && lead && quoteOk(lead)) ? (
+              {outcomeOf(l) === "won" || (LEAD_RULES && listStage(l) === "Quoted" && lead && quoteOk(lead)) ? (
                 <Section>
                   <VStack gap={3}>
                     <Heading level={2}>Paperwork</Heading>

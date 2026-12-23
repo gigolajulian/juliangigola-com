@@ -41,6 +41,16 @@ export type Stage = (typeof STAGES)[number];
 /** The stages of a booked job: confirmed and after, not lost. */
 export const WON: readonly Stage[] = ["Confirmed", "Shot", "Invoiced", "Selecting", "Delivered"];
 
+/** How a lead ended without a job: they said no (lost), or he did (declined). A job won is its stage, never stored here. */
+export type Outcome = "lost" | "declined";
+export const isOutcome = (v: unknown): v is Outcome => v === "lost" || v === "declined";
+type Standing = Pick<Lead, "stage" | "outcome">;
+export const outcomeOf = (l: Standing): Outcome | "won" | undefined => l.outcome ?? (WON.includes(l.stage) ? "won" : undefined);
+/** The stage as the lists and counts read it: Lost once a lead has an outcome, whatever stage it stalled at. */
+export const listStage = (l: Standing): Stage => (l.outcome ? "Lost" : l.stage);
+/** This lead is closed: Delivered, at the old stage Lost, or ended with an outcome. Off every list of open leads. */
+export const isClosed = (l: Standing) => ["Delivered", "Lost"].includes(listStage(l));
+
 /** What happened, as it reached the site. `stage` is Julian's own move. */
 export type LeadEvent = {
   at: string;
@@ -67,6 +77,8 @@ export type LeadEvent = {
     | "invoice"
     // They said yes to the quote, by his word, note "yes" or "undone".
     | "quote-yes"
+    // How it ended, note the `Outcome`, or "" when he reopened it. The stage stays where it stalled.
+    | "outcome"
     // From outside or by hand: Stripe payments and refunds, a client moving or cancelling, selects sent, an invoice settled.
     | "payment"
     | "refund"
@@ -131,6 +143,8 @@ export type LeadPatch = {
   quote?: number | null;
   /** They said yes to the quote (true), or that is taken back. */
   quoteYes?: boolean;
+  /** How it ended; null reopens it at its stage. */
+  outcome?: Outcome | null;
   lostReason?: string;
   /** Paid or collab, set by hand. */
   deal?: Deal;
@@ -247,6 +261,9 @@ export type Lead = {
   deal?: Deal;
   /** He chose `deal` by hand: no import or deal file changes it after that. */
   dealSet?: true;
+  /** How it ended, when it did, and since when; `stage` is then where it stalled. A lead at stage Lost is from before this. */
+  outcome?: Outcome;
+  outcomeAt?: string;
   /** His own: private notes, a reminder, contact details, the quote and why it was lost. */
   notes?: string;
   remind?: { at: string; text: string };
@@ -313,6 +330,7 @@ export type LeadSummary = Omit<
   | "company"
   | "lostReason"
   | "quoteYes"
+  | "outcomeAt"
   | "source"
   | "invoices"
   | "people"
@@ -350,7 +368,6 @@ export const leadStoreKey = (id: string) => `${LEAD_PREFIX}${id}`;
 export const leadIdOf = (key: string) => key.slice(LEAD_PREFIX.length);
 
 export const rank = (s: Stage) => STAGES.indexOf(s);
-const closed = (s: Stage) => s === "Delivered" || s === "Lost";
 
 /** The stage an automatic event asks for, or none. */
 const asks: Partial<Record<LeadEvent["kind"], Stage>> = {
@@ -359,6 +376,21 @@ const asks: Partial<Record<LeadEvent["kind"], Stage>> = {
   booking: "Confirmed",
   download: "Delivered",
 };
+
+/** Where a lead at the old stage Lost stood before it, replayed from its log; undefined when the log does not say. */
+export function stalledAt(log: LeadEvent[]): Stage | undefined {
+  let at: Stage | undefined;
+  let before: Stage | undefined;
+  for (const e of log) {
+    const want = e.kind === "stage" && isStage(e.note) ? e.note : e.kind === "replied" && at === "Inquiry" ? "Replied" : asks[e.kind];
+    if (!want) continue;
+    // His own move goes anywhere; what the site logs only moves a lead forward, or opens a closed one (`applyLeadEvent`).
+    if (e.kind !== "stage" && at && rank(want) <= rank(at) && !(want === "Inquiry" && isClosed({ stage: at }))) continue;
+    if (want === "Lost" && at !== "Lost") before = at;
+    at = want;
+  }
+  return at === "Lost" ? before : undefined;
+}
 
 export type Change = {
   event: LeadEvent;
@@ -373,6 +405,8 @@ export type Change = {
   flag?: Flag;
   /** Julian's own stage move (kind "stage"): any direction. */
   stage?: Stage;
+  /** Kind "outcome": how it ended; none reopens it. */
+  outcome?: Outcome;
   /** Kind "snooze": ISO time, or "" to wake it. */
   snoozeUntil?: string;
   /** Kind "archive" / "trash": in (true) or back out (false). */
@@ -397,7 +431,7 @@ export type Change = {
 };
 
 /** Events that end "left the booking": they booked, wrote or paid, or Julian answered or moved it. */
-const SUPERSEDES: LeadEvent["kind"][] = ["inquiry", "call", "booking", "deposit-stuck", "no-deposit", "payment", "wrote", "replied", "stage"];
+const SUPERSEDES: LeadEvent["kind"][] = ["inquiry", "call", "booking", "deposit-stuck", "no-deposit", "payment", "wrote", "replied", "stage", "outcome"];
 
 /** One event folded into a lead. Returns the lead unchanged when the event
     was already folded in (a webhook retry carries the same ref). */
@@ -439,8 +473,16 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   }
 
   // He answered it or filed it: an email lead is sorted.
-  if (event.kind === "stage" || event.kind === "replied") next.flags = next.flags?.filter((f) => f !== "unsorted");
+  if (event.kind === "stage" || event.kind === "replied" || event.kind === "outcome") next.flags = next.flags?.filter((f) => f !== "unsorted");
+  if (event.kind === "outcome") {
+    Object.assign(next, { outcome: c.outcome, outcomeAt: c.outcome && event.at });
+    // Over: no deposit to ask for, as on a move to Lost.
+    if (c.outcome) next.flags = next.flags?.filter((f) => f !== "no-deposit");
+    return tidy(next);
+  }
   if (event.kind === "stage" && c.stage) {
+    // A closed lead he moves is open again, as one moved off Lost is.
+    Object.assign(next, { outcome: undefined, outcomeAt: undefined });
     if (c.stage !== next.stage) Object.assign(next, { stage: c.stage, stageAt: event.at });
     // A stage he set clears what it answers.
     if (c.stage !== "Confirmed") next.flags = next.flags?.filter((f) => f !== "no-deposit");
@@ -461,7 +503,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   }
   // His own reply from Gmail answers the inquiry: Replied, and off Needs me.
   if (event.kind === "replied") {
-    if (next.stage === "Inquiry") Object.assign(next, { stage: "Replied", stageAt: event.at });
+    if (next.stage === "Inquiry" && !next.outcome) Object.assign(next, { stage: "Replied", stageAt: event.at });
     // A mail to them that names an invoice sent it: Sent on the desk, and a line on the log.
     const sent = c.mailed ? next.invoices?.filter((v) => !v.sentAt && namesInvoice(c.mailed!, v.no)) : undefined;
     if (sent?.length) {
@@ -521,9 +563,9 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   if (c.company && !next.company) next.company = c.company.slice(0, 80);
 
   const want = asks[event.kind];
-  if (want && (rank(want) > rank(next.stage) || (want === "Inquiry" && closed(next.stage)) || !lead)) {
-    // A closed client asking again is a new job: the yes was to the last quote.
-    if (want === "Inquiry") next.quoteYes = undefined;
+  if (want && (rank(want) > rank(listStage(next)) || (want === "Inquiry" && isClosed(next)) || !lead)) {
+    // A closed client asking again is a new job: the yes, and the no, were to the last one.
+    if (want === "Inquiry") Object.assign(next, { quoteYes: undefined, outcome: undefined, outcomeAt: undefined });
     Object.assign(next, { stage: want, stageAt: event.at });
   }
   return tidy(next);
@@ -541,6 +583,8 @@ const tidy = (l: Lead): Lead => {
   if (!out.refs) delete out.refs;
   if (!out.when) delete out.when;
   if (!out.quoteYes) delete out.quoteYes;
+  if (!out.outcome) delete out.outcome;
+  if (!out.outcomeAt) delete out.outcomeAt;
   return out;
 };
 
@@ -564,8 +608,8 @@ export type QuoteTrail = { from: string; n: number; last?: string };
 
 /** Counted from the timeline, not stored: silence starts at the quote or at their latest mail,
     and his mails a day or more after that are nudges (sooner is the quote itself, or his answer). */
-export function quoteTrail(l: Pick<Lead, "stage" | "stageAt" | "events">): QuoteTrail | undefined {
-  if (l.stage !== "Quoted") return undefined;
+export function quoteTrail(l: Pick<Lead, "stage" | "outcome" | "stageAt" | "events">): QuoteTrail | undefined {
+  if (listStage(l) !== "Quoted") return undefined;
   const at = (e: LeadEvent) => Date.parse(e.at);
   const wrote = Math.max(0, ...l.events.filter((e) => e.kind === "wrote").map(at));
   const from = Math.max(Date.parse(l.stageAt), wrote);
@@ -580,11 +624,11 @@ export function quoteTrail(l: Pick<Lead, "stage" | "stageAt" | "events">): Quote
   };
 }
 
-type Quoted = Pick<Lead, "stage" | "stageAt" | "snoozeUntil" | "abandoned"> & { events?: LeadEvent[]; quiet?: QuoteTrail };
+type Quoted = Pick<Lead, "stage" | "outcome" | "stageAt" | "snoozeUntil" | "abandoned"> & { events?: LeadEvent[]; quiet?: QuoteTrail };
 
 /** The follow-up a quote is due, or null: three nudges at 3, 7 and 14 days, then "Hit them up" himself. */
 export function quoteNudge(l: Quoted, now: number): (typeof NUDGES)[number] | typeof HIT_UP | null {
-  if (l.stage !== "Quoted" || (l.snoozeUntil && Date.parse(l.snoozeUntil) > now)) return null;
+  if (listStage(l) !== "Quoted" || (l.snoozeUntil && Date.parse(l.snoozeUntil) > now)) return null;
   const t = (l.events ? quoteTrail({ stage: l.stage, stageAt: l.stageAt, events: l.events }) : l.quiet) ?? { from: l.stageAt, n: 0 };
   const last = t.last ? Date.parse(t.last) : 0;
   if (t.n >= NUDGES.length) return now > last + LOST_DAYS * DAY_MS ? HIT_UP : null;
@@ -597,7 +641,7 @@ export type CadenceMark = { label: string; at: string; state: "done" | "due" | "
 
 /** A quote's cadence to draw on the lead: since when it has been quiet, the nudges sent, then each one
     still to come on its day, ending with "Hit them up" himself. Resets when they write (`quoteTrail`). */
-export function cadenceOf(l: Pick<Lead, "stage" | "stageAt" | "events">, now: number): CadenceMark[] | null {
+export function cadenceOf(l: Pick<Lead, "stage" | "outcome" | "stageAt" | "events">, now: number): CadenceMark[] | null {
   const t = quoteTrail(l);
   if (!t) return null;
   const iso = (ms: number) => new Date(ms).toISOString();
@@ -626,7 +670,7 @@ export const renewDue = (l: Pick<Lead, "licence" | "trashedAt">, now: number) =>
 export function isLate(l: Quoted, now: number, replyHours = REPLY_HOURS): boolean {
   if (l.snoozeUntil && Date.parse(l.snoozeUntil) > now) return false;
   // Someone who left the booking page wrote nothing: no reply is owed.
-  if (l.stage === "Inquiry") return !l.abandoned && now - Date.parse(l.stageAt) > replyHours * 3600e3;
+  if (listStage(l) === "Inquiry") return !l.abandoned && now - Date.parse(l.stageAt) > replyHours * 3600e3;
   return quoteNudge(l, now) !== null;
 }
 
@@ -646,14 +690,15 @@ export const daysInStage = (l: Pick<Lead, "stageAt">, now: number) => Math.max(0
 export const overStage = (l: Pick<Lead, "stage" | "stageAt">, now: number) =>
   STAGE_DAYS[l.stage] !== undefined && daysInStage(l, now) > STAGE_DAYS[l.stage]!;
 /** A Replied or Selecting lead gone quiet past its STAGE_DAYS: the other stages have their own rules (isLate, quoteNudge, myMove). */
-export function quietStep(l: Pick<Lead, "stage" | "stageAt" | "snoozeUntil">, now: number): string | null {
+export function quietStep(l: Pick<Lead, "stage" | "outcome" | "stageAt" | "snoozeUntil">, now: number): string | null {
   if (l.snoozeUntil && Date.parse(l.snoozeUntil) > now) return null;
-  if (!overStage(l, now)) return null;
+  if (l.outcome || !overStage(l, now)) return null;
   return l.stage === "Replied" ? "Follow up" : l.stage === "Selecting" ? "Ask for their picks" : null;
 }
 
 /** The step that is Julian's with no reminder needed, or null: the invoice after a shoot, proofs after the invoice, a quote owed after the call. */
-export function myMove(l: Pick<Lead, "stage" | "when">, now: number): string | null {
+export function myMove(l: Pick<Lead, "stage" | "outcome" | "when">, now: number): string | null {
+  if (l.outcome) return null;
   if (l.stage === "Shot") return "Send invoice";
   if (l.stage === "Invoiced") return "Send proofs";
   if (l.stage === "Call booked" && (!l.when || Date.parse(l.when) <= now)) return "Send the quote";
@@ -664,8 +709,8 @@ export function myMove(l: Pick<Lead, "stage" | "when">, now: number): string | n
 export const PAPER_DAYS = 7;
 
 /** The paper to chase: Confirmed, the shoot within a week, and it is not Signed or Not needed. */
-export function paperDue(l: Pick<Lead, "stage" | "when" | "contract" | "release">, now: number): "contract" | "release" | null {
-  if (l.stage !== "Confirmed" || !l.when) return null;
+export function paperDue(l: Pick<Lead, "stage" | "outcome" | "when" | "contract" | "release">, now: number): "contract" | "release" | null {
+  if (listStage(l) !== "Confirmed" || !l.when) return null;
   const left = Date.parse(l.when) - now;
   if (!(left >= 0 && left <= PAPER_DAYS * DAY_MS)) return null;
   const open = (p?: Paper) => p !== "Signed" && p !== "Not needed";
@@ -686,6 +731,7 @@ export const leadSummary = ({
   company,
   lostReason,
   quoteYes,
+  outcomeAt,
   source,
   invoices,
   quotes,

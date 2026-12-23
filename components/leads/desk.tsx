@@ -34,13 +34,13 @@ import { LockedGate } from "@/components/desk/sign-in";
 import { MailDot } from "@/components/leads/mail-state";
 import { LeadDesk, type LeadAsk } from "@/components/leads/lead";
 import { FROST_ROOM, frostBar, GLASS, setUnreadBadge, WIN_CSS } from "@/components/leads/shared";
-import { deskCall, groupAt, inFilter, type Group, isSetAside, isSnoozed, matches, sendLeadPatch, stageWord, type Size } from "@/lib/leads/lead-desk";
+import { deskCall, groupAt, inFilter, type Group, isSetAside, isSnoozed, matches, sendLeadPatch, stageLabel, stageWord, type Size } from "@/lib/leads/lead-desk";
 import { loadErrorText, LOCKED } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { useSiteThemeRead } from "@/lib/site-theme";
 import type { Template } from "@/lib/leads/lead-crm";
 import { localGet, localSet } from "@/lib/storage";
-import { dealOf, isStage, leadIdOf, leadStoreKey, leadSummary, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
+import { dealOf, isStage, leadIdOf, leadStoreKey, leadSummary, listStage, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
 import { TodayDesk } from "@/components/leads/today";
 import { EdgeBack, isStandalone, STILL_CSS, swipeBackOn, useLeadHistory } from "@/components/leads/swipe-back";
 import { PullRefresh, RefreshButton, RefreshContext, RefreshNote, refreshLine, type Refresh } from "@/components/leads/pull-refresh";
@@ -142,8 +142,8 @@ function finderItems(leads: LeadSummary[] | null, openName: string | undefined, 
         label: l.name || l.email,
         auxiliaryData: {
           group: "Leads",
-          words: [l.email, l.kind ?? "", l.stage],
-          note: [l.stage, l.when ? pacificFormat({ month: "short", day: "numeric" }).format(new Date(l.when)) : null]
+          words: [l.email, l.kind ?? "", stageLabel(l)],
+          note: [stageLabel(l), l.when ? pacificFormat({ month: "short", day: "numeric" }).format(new Date(l.when)) : null]
             .filter(Boolean)
             .join(" · "),
         },
@@ -333,7 +333,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     const on = (e: Event) => {
       const { id, stage } = (e as CustomEvent<{ id?: unknown; stage?: unknown }>).detail ?? {};
       const l = leads?.find((r) => r.id === id);
-      if (!l || !isStage(stage) || l.stage === stage) return;
+      if (!l || !isStage(stage) || listStage(l) === stage) return;
       sendLeadPatch(l.id!, { stage }, l.rev)
         .then((n) => setLeads((rs) => rs?.map((r) => (r.email === n.email ? { ...r, ...leadSummary(n), id: r.id } : r)) ?? null))
         .catch((err: unknown) => {
@@ -649,7 +649,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               : null}
             {boarding && leads ? (
               <BoardDesk
-                leads={live.filter((l) => inDeal(l) && !l.archivedAt && l.stage !== "Lost" && matches(l, words))}
+                leads={live.filter((l) => inDeal(l) && !l.archivedAt && listStage(l) !== "Lost" && matches(l, words))}
                 onMove={(l, stage) => act(l, { stage })}
                 open={(l) => setOpen(l.id ?? null)}
               />
@@ -974,6 +974,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                 setMailPick(id);
               }}
               move={(l, stage) => act(l, { stage })}
+              end={(l, outcome) => act(l, { outcome })}
               added={added}
               openLead={openLead}
             />

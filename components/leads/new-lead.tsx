@@ -19,7 +19,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Banner } from "@astryxdesign/core/Banner";
 import { STAGES, type Lead, type LeadSummary, type Stage } from "@/lib/leads/leads";
-import { deskCall, type Size } from "@/lib/leads/lead-desk";
+import { deskCall, stageLabel, type Size } from "@/lib/leads/lead-desk";
 import { errorText } from "@/lib/utils";
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/^@/, "");
@@ -108,7 +108,7 @@ export function NewLeadDesk({
                 <Banner
                   status="warning"
                   title={`${twin.name || twin.email} is already a lead`}
-                  description={`${twin.stage}, last heard ${new Date(twin.lastAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.`}
+                  description={`${stageLabel(twin)}, last heard ${new Date(twin.lastAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.`}
                   endContent={<Button label="Open it" variant="secondary" size="sm" onClick={() => open(twin)} />}
                 />
               ) : null}
