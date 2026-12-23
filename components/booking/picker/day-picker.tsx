@@ -19,13 +19,15 @@ import { noSubscribe } from "@/lib/utils";
  * It only shows and picks: the times, the pick and the booking stay `use-picker.tsx`'s.
  * ─────────────────────────────────────────────────────────────── */
 
-type View = "day" | "week" | "month";
+export type View = "day" | "week" | "month";
 const VIEWS: [View, string, string][] = [
   ["day", "Day", "One day, every hour"],
   ["week", "Week", "Compare days side by side"],
   ["month", "Month", "Plan further ahead"],
 ];
 
+/** The first of the page of `cols` days that holds day `i`. */
+const pageOf = (i: number, cols: number) => Math.floor(Math.max(0, i) / cols) * cols;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tone = (start: string) => {
   const { dark, light } = skyColors(Date.parse(start));
@@ -91,6 +93,8 @@ function useGlide(box: React.RefObject<HTMLElement | null>, view: View, start: s
 export function DayPicker({
   days,
   pick,
+  view,
+  setView,
   onPick,
   slug,
   full = false,
@@ -98,6 +102,9 @@ export function DayPicker({
 }: {
   days: Record<string, string[]>;
   pick: PickedTime;
+  /** Held by the step, so Back from the details finds the view it left. */
+  view: View;
+  setView: (v: View) => void;
   /** A time picked, and why it is not the hour asked for when the day does not have it. */
   onPick: (date: string, min: number, note: string) => void;
   slug: string;
@@ -113,17 +120,30 @@ export function DayPicker({
         .sort(),
     [days],
   );
-  const [view, setView] = React.useState<View>("day");
   /** The month on show with nothing open in it. */
   const [gap, setGap] = React.useState("");
   const [mon, setMon] = React.useState(pick.date.slice(0, 7));
   /** The week's first day, as its place among the open days. */
-  const [at, setAt] = React.useState(0);
+  const [at, setAt] = React.useState(() => pageOf(open.indexOf(pick.date), 5));
   /** The hour asked for, kept while days without it are looked at. */
   const want = React.useRef(pick.min);
   const box = React.useRef<HTMLDivElement>(null);
   const strip = React.useRef<HTMLDivElement>(null);
   const [cols, setCols] = React.useState(5);
+  // a week that gains or loses columns (a tablet turned) keeps the picked day on show if it was
+  const [was, setWas] = React.useState(cols);
+  if (was !== cols) {
+    setWas(cols);
+    const i = open.indexOf(pick.date);
+    setAt(pageOf(i >= at && i < at + was ? i : at, cols));
+  }
+  /** The button just used leaves the page: the focus goes to the picked day, or the week's times. */
+  const refocus = React.useRef(false);
+  React.useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    box.current?.querySelector<HTMLElement>('[data-day][aria-pressed="true"],[data-slot][tabindex="0"]')?.focus({ preventScroll: true });
+  });
   React.useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -167,6 +187,7 @@ export function DayPicker({
     scrollTo(open[i]);
   };
   const turn = (dir: number) => {
+    if (!canTurn(dir)) return;
     const st = strip.current;
     if (view === "day" && st) return st.scrollBy({ left: dir * st.clientWidth * 0.84 });
     if (view === "week" && !gap) return setAt(Math.max(0, at + dir * cols));
@@ -182,7 +203,7 @@ export function DayPicker({
     setView(v);
     setGap("");
     setMon(pick.date.slice(0, 7));
-    setAt(Math.floor(Math.max(0, open.indexOf(pick.date)) / cols) * cols);
+    setAt(pageOf(open.indexOf(pick.date), cols));
   };
 
   /* A sideways swipe turns the week's page; the tap it ends in picks nothing. */
@@ -200,10 +221,10 @@ export function DayPicker({
           ))}
         </div>
         <div className="dp-arr">
-          <button type="button" aria-label="Earlier" disabled={!canTurn(-1)} onClick={() => turn(-1)}>
+          <button type="button" aria-label="Earlier" aria-disabled={!canTurn(-1)} onClick={() => turn(-1)}>
             <Icon name="left" />
           </button>
-          <button type="button" aria-label="Later" disabled={!canTurn(1)} onClick={() => turn(1)}>
+          <button type="button" aria-label="Later" aria-disabled={!canTurn(1)} onClick={() => turn(1)}>
             <Icon name="right" />
           </button>
         </div>
@@ -212,7 +233,14 @@ export function DayPicker({
       {gap ? (
         <div className="dp-gap">
           <p className="wl-none">No open times in {monthName(gap, "long")}.</p>
-          <button type="button" className="btn" onClick={() => jump(next.slice(0, 7))}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              refocus.current = true;
+              jump(next.slice(0, 7));
+            }}
+          >
             Next opening: {shortWeekday(next)}, {monthName(next.slice(0, 7), "short")} {fromIso(next).getDate()}
           </button>
           {waits ? <Waitlist key={gap} slug={slug} month={gap} call /> : null}
@@ -236,7 +264,7 @@ export function DayPicker({
             const dx = e.clientX - s.x;
             if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(e.clientY - s.y) * 2) return;
             s.done = true;
-            if (canTurn(dx < 0 ? 1 : -1)) turn(dx < 0 ? 1 : -1);
+            turn(dx < 0 ? 1 : -1);
           }}
           onClickCapture={(e) => {
             if (swipe.current?.done) e.stopPropagation();
@@ -354,6 +382,8 @@ function Strip({
     if (b && b.offsetLeft + b.offsetWidth > ref.current!.clientWidth) ref.current!.scrollTo?.({ left: b.offsetLeft, behavior: "instant" });
   }, [ref]);
   React.useLayoutEffect(read, [read, picked, open]);
+  // the picked day leaves the strip when its last time is taken: the first one is the Tab stop then
+  const stop = open.includes(picked) ? picked : open[0];
   return (
     <div className="dp-days">
       <div ref={ref} className="dp-strip" role="group" aria-label="Open days" onScroll={read} onKeyDown={(e) => rove(e, "[data-day]")}>
@@ -369,7 +399,7 @@ function Strip({
               data-day={k}
               aria-pressed={k === picked}
               aria-label={longDay(k)}
-              tabIndex={k === picked ? 0 : -1}
+              tabIndex={k === stop ? 0 : -1}
               onClick={() => toDay(k)}
             >
               <span className="lbl">{shortWeekday(k)}</span>
@@ -379,7 +409,14 @@ function Strip({
         ))}
       </div>
       {lost ? (
-        <button type="button" className="dp-find lbl" onClick={find}>
+        <button
+          type="button"
+          className="dp-find lbl"
+          onClick={() => {
+            find();
+            ref.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+          }}
+        >
           Back to {shortWeekday(picked)} {fromIso(picked).getDate()}
         </button>
       ) : null}

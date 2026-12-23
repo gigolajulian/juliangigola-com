@@ -4,7 +4,7 @@
    phone read alike. */
 .v3 .dp{--edge:color-mix(in srgb,var(--ink) 17%,var(--bg));--fig:var(--display);container:dp/inline-size;display:flex;flex-direction:column}
 .v3 .dp :where(button:not(.btn)){appearance:none;margin:0;padding:0;background:none;border:0;border-radius:0;color:inherit;font:inherit;cursor:pointer}
-.v3 .dp :where(button:not(.btn)):disabled{opacity:.35;cursor:default}
+.v3 .dp :where(button[aria-disabled="true"]){opacity:.35;cursor:default}
 .v3 .dp :focus-visible{outline:2px solid var(--accent);outline-offset:2px;z-index:5}
 .v3 .dp b{font:800 2.125rem/1 var(--display);letter-spacing:-.045em;font-variant-numeric:tabular-nums}
 .v3 .dp p{margin:0}
@@ -43,7 +43,7 @@
 .v3 .dp-view [role="menu"] button:focus-visible{outline-offset:-4px}
 
 /* one open time */
-.v3 .dp .dp-t{position:relative;isolation:isolate;display:grid;place-content:center;justify-items:center;gap:4px;width:100%;height:56px;border:1px solid var(--edge);font:700 1.1875rem/1 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums;transition:color var(--ds-hover,.2s)}
+.v3 .dp .dp-t{position:relative;isolation:isolate;display:grid;place-content:center;justify-items:center;gap:4px;width:100%;min-height:56px;border:1px solid var(--edge);font:700 1.1875rem/1 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums;transition:color var(--ds-hover,.2s)}
 .v3 .dp button.dp-t::before{content:"";position:absolute;left:-1px;right:-1px;bottom:-1px;height:2px;/* --tone is text-dark on the light ground; an edge can be brighter */background:color-mix(in oklab,var(--tone,transparent) 45%,var(--tc,transparent));z-index:1}
 .v3 .dp button.dp-t[aria-pressed="true"]{color:var(--bg);z-index:2}
 .v3 .dp button.dp-t[aria-pressed="true"]::after{content:"";position:absolute;inset:-1px;background:var(--ink);z-index:-1}
@@ -77,8 +77,8 @@
 /* Week: the hours down the side, a day per column */
 .v3 .dp-wk{padding:0 1px 1px 0;touch-action:pan-y}
 .v3 .dp-row{display:grid;grid-template-columns:58px repeat(var(--c),minmax(0,1fr))}
-.v3 .dp-row .dp-t{width:auto;height:37px;margin:0 -1px -1px 0;font-size:.9375rem}
-.v3 .dp-row.low .dp-t{height:29px}
+.v3 .dp-row .dp-t{width:auto;min-height:37px;margin:0 -1px -1px 0;font-size:.9375rem}
+.v3 .dp-row.low .dp-t{min-height:29px}
 .v3 .dp .dp-row .dp-t[aria-pressed="false"]::before{content:none}
 .v3 .dp-ax{align-self:center;font-size:12px;letter-spacing:-.02em;white-space:nowrap}
 .v3 .dp-heads{border-bottom:1px solid var(--line);margin-bottom:8px}
@@ -90,15 +90,15 @@
 .v3 .dp-seven{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .v3 .dp-seven.lbl{padding:6px 0 10px}
 .v3 .dp-week{border-top:1px solid var(--line)}
-.v3 .dp-week>*{position:relative;height:54px;display:flex;align-items:center;text-align:left}
+.v3 .dp-week>*{position:relative;min-height:54px;display:flex;align-items:center;text-align:left}
 .v3 .dp-week b{font-size:1.75rem}
 .v3 .dp-week .no{color:var(--mute);opacity:.5}
 .v3 .dp-week button::after{content:"";position:absolute;left:0;right:4px;bottom:-1px;height:2px;background:var(--accent);transform:scaleX(0);transform-origin:0 0;transition:transform var(--ds-hover,.2s) var(--ease-out-strong)}
 .v3 .dp-week [aria-pressed="true"]::after{transform:none}
 @media (hover:hover){.v3 .dp-week button:not([aria-pressed="true"]):hover::after{transform:none;background:var(--ink)}}
 .v3 .dp-un{display:grid;grid-template-rows:1fr;border-top:1px solid var(--line);animation:dp-open var(--ds-small,.3s) var(--ease-out-strong)}
-.v3 .dp-un>div{min-height:0;overflow:clip;overflow-clip-margin:6px;padding:10px 1px 13px 0}
-.v3 .dp-un .dp-t{width:auto;height:48px;margin:0 -1px -1px 0;font-size:1rem}
+.v3 .dp-un>div{min-height:0;overflow:clip;margin-inline:-6px;padding:10px 7px 13px 6px}
+.v3 .dp-un .dp-t{width:auto;min-height:48px;margin:0 -1px -1px 0;font-size:1rem}
 @keyframes dp-open{from{grid-template-rows:0fr;opacity:0}}
 .v3 .dp-gap{display:grid;justify-items:start;gap:16px;padding:28px 0 8px}
 .v3 .dp-gap .wl-none{width:100%}
@@ -113,17 +113,17 @@
 @container dp (max-width:559.98px){
 .v3 .dp-part{grid-template-columns:minmax(0,1fr);gap:9px}
 .v3 .dp-part>p{line-height:1.2}
-.v3 .dp-part .dp-t{height:50px;font-size:1.125rem}
+.v3 .dp-part .dp-t{min-height:50px;font-size:min(1.125rem,5.1cqi)}
 .v3 .dp-strip button{width:66px;height:78px}
-.v3 .dp-strip b{font-size:1.9375rem}
+.v3 .dp-strip b{font-size:min(1.9375rem,34px)}
 .v3 .dp-strip .lbl{letter-spacing:.08em}
 .v3 .dp-mn{width:52px}
 .v3 .dp-row{grid-template-columns:48px repeat(var(--c),minmax(0,1fr))}
-.v3 .dp-row .dp-t{font-size:.875rem}
-.v3 .dp-heads b,.v3 .dp-week b{font-size:1.5625rem}
+.v3 .dp-row .dp-t{font-size:min(.875rem,4cqi)}
+.v3 .dp-heads b,.v3 .dp-week b{font-size:min(1.5625rem,7.2cqi)}
 .v3 .dp-heads .lbl,.v3 .dp-seven.lbl{letter-spacing:.06em}
-.v3 .dp-week>*{height:48px}
-.v3 .dp-un .dp-t{font-size:.9375rem}
+.v3 .dp-week>*{min-height:48px}
+.v3 .dp-un .dp-t{font-size:min(.9375rem,4.2cqi)}
 .v3 .dp:is([data-view="day"],[data-view="month"]) .dp-arr{display:none}
 .v3 .dp-arr button{width:32px}}
 @container dp (max-width:300px){
@@ -134,10 +134,12 @@
 .v3 .dp-ax{font-size:11px}
 .v3 .dp-heads b,.v3 .dp-week b{font-size:1.25rem}}
 
+@media (max-width:800px){:root[data-daypick] .v3 .f-bar:has(.dp-sum) .btn.fill{flex:none}}
+@media (pointer:coarse){.v3 .dp-row.low .dp-t{min-height:37px}.v3 .dp button.dp-find{min-height:44px;margin-top:-6px}}
+
 /* Phones, /book only: my photo beside the heading and the session line. Up from the wait on, so nothing moves when the
    times land; it steps aside while the session tiles are open. */
 @media (max-width:700px){
-:root[data-daypick] .v3 .f-bar:has(.dp-sum) .btn.fill{flex:none}
 :root[data-daypick] .v3 #p-flow.bk .flow:has(.f-body :is(.dp,.f-wait)){--pw:clamp(88px,30vw,116px);position:relative}
 :root[data-daypick] .v3 #p-flow.bk .flow:has(.f-body :is(.dp,.f-wait)):not(:has(.sline .stabs)) .f-photo{display:block;position:absolute;order:0;top:66px;right:var(--gr);width:var(--pw);height:162px;aspect-ratio:auto;padding:0;z-index:1;pointer-events:none}
 :root[data-daypick] .v3 #p-flow.bk .flow:has(.f-body :is(.dp,.f-wait)) :is(.f-photo .cap,.f-photo .f-foot){display:none}

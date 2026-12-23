@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { DayPicker, PickHead } from "@/components/booking/picker/day-picker";
+import { DayPicker, PickHead, type View } from "@/components/booking/picker/day-picker";
 import { headParts, hourGrid, monthsBetween, nearest } from "@/components/booking/picker/day-grid";
 import { minutesOf, type PickedTime } from "@/components/booking/picker/parts";
 import { DAYPICK_HEAD, daypickOn } from "@/lib/flags/daypick";
@@ -18,6 +18,7 @@ const first: PickedTime = { date: "2026-12-24", min: 600, start: DAYS["2026-12-2
 
 function Live({ days = DAYS, slug = "portraits", log }: { days?: Record<string, string[]>; slug?: string; log?: (note: string) => void }) {
   const [pick, setPick] = React.useState(first);
+  const [view, setView] = React.useState<View>("day");
   return (
     <>
       <h1>
@@ -26,6 +27,8 @@ function Live({ days = DAYS, slug = "portraits", log }: { days?: Record<string, 
       <DayPicker
         days={days}
         pick={pick}
+        view={view}
+        setView={setView}
         slug={slug}
         onPick={(date, min, note) => {
           setPick({ date, min, start: days[date].find((x) => minutesOf(x) === min)! });
@@ -131,12 +134,19 @@ describe("DayPicker", () => {
     expect(screen.getByText("No open times in February.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Next opening: Wed, Mar 3" }));
     expect(head()).toBe("Wed 3, 10 AM");
+    // the button is gone: the focus is on the day it opened, not on the page
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Wednesday, March 3");
   });
 
   it("presses nothing when the picked time is gone", () => {
     start({ days: { ...DAYS, "2026-12-24": DAYS["2026-12-24"].slice(1) } });
     expect(document.querySelector('[data-slot][aria-pressed="true"]')).toBeNull();
     expect(document.querySelectorAll('[data-slot][tabindex="0"]')).toHaveLength(1);
+  });
+
+  it("keeps the days in the Tab order when the picked day has no time left", () => {
+    start({ days: { ...DAYS, "2026-12-24": [] } });
+    expect(document.querySelector('[data-day][tabindex="0"]')?.getAttribute("aria-label")).toBe("Saturday, December 26");
   });
 
   it("has one Tab stop among the days and one among the times", () => {

@@ -31,7 +31,7 @@ import { forgetTimes } from "@/components/booking/picker/use-slots";
 import { SkyTimes, SkyWeather } from "@/components/booking/picker/sky-times";
 import { skyOn } from "@/lib/flags/sky-flag";
 import { daypickOn } from "@/lib/flags/daypick";
-import { DayPicker, PickHead } from "@/components/booking/picker/day-picker";
+import { DayPicker, PickHead, type View } from "@/components/booking/picker/day-picker";
 import { hourLabel, longDay } from "@/components/booking/picker/day-grid";
 import { partOf, pacific, sunsetLabel, skyColors } from "@/lib/booking/sky";
 import { DAY_MS } from "@/lib/time-zone";
@@ -108,7 +108,8 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
   const [gift, setGift] = React.useState<"deposit" | "full" | null>(null);
   /* `day-picker.tsx`: why the time on show is not the hour asked for, said in the bar. */
   const [note, setNote] = React.useState("");
-  return { note, setNote, swipeX, wheelGate, bad, setBad, stripRef, more, setMore, v3root, what, setWhat, gift, setGift };
+  const [dayView, setDayView] = React.useState<View>("day");
+  return { dayView, setDayView, note, setNote, swipeX, wheelGate, bad, setBad, stripRef, more, setMore, v3root, what, setWhat, gift, setGift };
 }
 
 /* The V3 stepper: Time, You, (Deposit), Booked. The same
@@ -148,7 +149,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     date,
     full,
   } = c;
-  const { note, setNote, swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, what, setWhat, gift, setGift } = l;
+  const { dayView, setDayView, note, setNote, swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, what, setWhat, gift, setGift } = l;
   const { v3steps, v3sub } = stepsCopy(paid, slug, full);
   const end = pick.min + length;
   const usd = full?.price ?? depositFor(slug);
@@ -486,6 +487,8 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           <DayPicker
             days={days}
             pick={pick}
+            view={dayView}
+            setView={setDayView}
             slug={slug}
             full={!!full}
             away={Math.round(pacific(Date.parse(pick.start)).hour * 60) !== pick.min}
@@ -503,7 +506,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
             <span role="status">
               {taken
                 ? `${hourLabel(pick.min)} was just taken. Pick another.`
-                : note || `${hourLabel(pick.min)} to ${hourLabel(end)} ${abbr}${mine ? `, ${mine.replace(":00", "")} your time` : ""}`}
+                : `${note ? `${note} ` : ""}${hourLabel(pick.min)} to ${hourLabel(end)} ${abbr}${mine ? `, ${mine.replace(":00", "")} your time` : ""}`}
             </span>
           </p>
           <button
