@@ -195,6 +195,72 @@ describe("Today by keyboard", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("a row that leaves on its own takes the selection with it: E and H never land on its neighbor", async () => {
+    const { sent, store } = desk(three());
+    await ready();
+    press("j");
+    Object.assign(store.get("ana")!, { snoozeUntil: new Date(Date.now() + DAY).toISOString(), rev: 2 });
+    fireEvent.click(screen.getByRole("button", { name: /refresh|check/i }));
+    await waitFor(() => expect(rowOf("ana")).toBeNull());
+    expect(document.querySelector("[data-key-row] [aria-current=true]")).toBeNull();
+    press("e");
+    press("h");
+    await settle();
+    expect(sent).toEqual([]);
+    expect(screen.queryByRole("menu")).toBeNull();
+    press("j");
+    expect(focused()).toBe("bo");
+  });
+
+  it("Shift with E, H or Z does nothing", async () => {
+    const { sent } = desk(three());
+    await ready();
+    press("j");
+    press("e");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await settle();
+    for (const k of ["E", "H", "Z"]) press(k, { shiftKey: true });
+    await settle();
+    expect(sent).toHaveLength(1);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(rowOf("ana")).toBeNull();
+    expect(focused()).toBe("bo");
+  });
+
+  it("S opens no menu here", async () => {
+    desk(three());
+    await ready();
+    press("j");
+    press("s");
+    await settle();
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(focused()).toBe("ana");
+  });
+
+  it("on the lead, Z leaves it alone once they have written, and S still snoozes", async () => {
+    const { sent, store } = desk(three());
+    await ready();
+    press("j");
+    fireEvent.click(document.activeElement!);
+    await screen.findByText(/archive is in the menu/);
+    await settle();
+    fireEvent.keyDown(document.body, { key: "e" });
+    await screen.findByText(/^Done\. Back in/);
+    await settle();
+    // They write: the server wakes it. The page learns that when its next save is refused.
+    Object.assign(store.get("ana")!, { snoozeUntil: undefined, unread: true, rev: 9 });
+    fireEvent.keyDown(document.body, { key: "s" });
+    fireEvent.keyDown(document.body, { key: "1" });
+    await screen.findByText("Stale.");
+    await settle();
+    const n = sent.length;
+    fireEvent.keyDown(document.body, { key: "z" });
+    await settle();
+    expect(sent).toHaveLength(n);
+    expect(await screen.findByText(/Ana has changed since/)).toBeTruthy();
+    expect(store.get("ana")).toMatchObject({ snoozeUntil: undefined, unread: true });
+  });
+
   it("a due reminder keeps its lead here, and E says why", async () => {
     const { sent } = desk([lead("ana", { name: "Ana", due: at(5), dueText: "Call" })]);
     await ready();
@@ -338,6 +404,22 @@ describe("the search with filters", () => {
     expect(found().join()).not.toMatch(/Noor|Today|New lead/);
     type("from:ig");
     expect(await screen.findByText(/Nothing matches/)).toBeTruthy();
+  });
+
+  it("leaves out the papers and galleries of a trashed lead", async () => {
+    desk(rows().map((l) => (l.id === "theo" ? l : { ...l, trashedAt: at(5) })), { more });
+    await ready();
+    press("/");
+    await screen.findByRole("combobox");
+    type("theo");
+    await waitFor(() => expect(found().join()).toMatch(/Theo Brandt/));
+    await settle();
+    for (const q of ["11262", "Q1226", "contract", "jackets"]) {
+      type(q);
+      await settle();
+      expect(await screen.findByText(/Nothing matches/)).toBeTruthy();
+      expect(found()).toEqual([]);
+    }
   });
 
   it("opens the lead an invoice belongs to, and Enter on a chip is only the chip's", async () => {

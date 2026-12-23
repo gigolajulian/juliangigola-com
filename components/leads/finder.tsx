@@ -31,6 +31,8 @@ export function docRows(leads: LeadSummary[], mail: DeskMail[] | null, docs: Doc
   const byId = new Map(live.map((l) => [l.id, l]));
   const byMail = new Map(live.map((l) => [canonicalEmail(l.email), l]));
   const today = ymdPT();
+  // A trashed lead's papers and galleries go with it.
+  const trashed = new Set(leads.filter((l) => l.trashedAt).flatMap((l) => [l.id, canonicalEmail(l.email)]));
   const doc = (id: string, group: string, label: string, note: string, to: To, l: LeadSummary | undefined, late: boolean): Doc => ({
     id,
     label,
@@ -44,12 +46,12 @@ export function docRows(leads: LeadSummary[], mail: DeskMail[] | null, docs: Doc
       const l = byMail.get(canonicalEmail(m.body.from));
       return doc(`mail:${m.id}`, "Mail", m.body.subject || "No subject", m.body.name || m.body.from, { view: "mail", pick: m.id }, l, waiting(m) && !!l && isLate(l, now()));
     }),
-    ...(docs.quotes ?? []).map((q) => {
+    ...(docs.quotes ?? []).filter((q) => !trashed.has(q.lead)).map((q) => {
       const l = byId.get(q.lead);
       const late = !q.invoicedAs && l?.stage === "Quoted" && isLate(l, now());
       return doc(`quote:${q.no}`, "Quotes", `Quote ${q.no}, ${q.name}`, `${usd(subtotal(q.lines))}, ${q.invoicedAs ? "invoiced" : q.sentAt ? "sent" : "not sent"}`, paper(q), l, late);
     }),
-    ...(docs.invoices ?? []).map((i) => {
+    ...(docs.invoices ?? []).filter((i) => !trashed.has(i.lead)).map((i) => {
       const late = overdue(i, today);
       const state = late ? `late, was due ${shortDate(dueOf(i))}` : invoiceState(i, today).toLowerCase();
       return doc(`invoice:${i.no}`, "Invoices", `Invoice ${i.no}, ${i.name}`, `${usd(state === "paid" ? subtotal(i.lines) : balance(i))}, ${state}`, paper(i), byId.get(i.lead), late);
@@ -59,7 +61,7 @@ export function docRows(leads: LeadSummary[], mail: DeskMail[] | null, docs: Doc
       .map((l) =>
         doc(`contract:${l.id}`, "Contracts", `Contract, ${l.name || l.email}`, l.contract === "Sent" ? "Sent, not signed" : "Signed", { lead: l.id! }, l, paperDue(l, now()) === "contract"),
       ),
-    ...(docs.proofs ?? []).map((p) =>
+    ...(docs.proofs ?? []).filter((p) => !p.email || !trashed.has(canonicalEmail(p.email))).map((p) =>
       doc(`gallery:${p.token}`, "Galleries", p.name, proofStatus(p), { view: "proofs", pick: p.token }, p.email ? byMail.get(canonicalEmail(p.email)) : undefined, pastCloseDate(p) && !p.submittedAt && !p.deliveredAt),
     ),
   ];

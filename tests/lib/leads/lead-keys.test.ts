@@ -58,6 +58,7 @@ describe("leadKey", () => {
     expect(t("3", false, true)).toEqual({ do: "snoozeFor", days: 3 });
     expect(t("e", true)).toBeNull();
     expect(leadKey(p("z", { ctrlKey: true }), false, false, true)).toBeNull();
+    for (const k of ["E", "H", "Z", "e"]) expect(leadKey({ ...p(k), shiftKey: true }, false, false, true)).toBeNull();
     for (const k of ["h", "z", "/"]) expect(leadKey(p(k), false, false)).toBeNull();
   });
 });

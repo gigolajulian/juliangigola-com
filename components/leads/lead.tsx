@@ -375,8 +375,8 @@ function useLeadActions({
   };
   const undoBy = () => {
     if (saving.current) return;
-    const body = putOff!.take(summary.id!);
-    if (!body) return report(Promise.resolve(), "Nothing to undo here.");
+    const body = putOff!.take(summary.id!, l.snoozeUntil);
+    if (typeof body === "string") return report(Promise.resolve(), body);
     byKey(patch(body), "Undone.").catch(() => {});
   };
 

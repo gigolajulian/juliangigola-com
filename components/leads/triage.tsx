@@ -32,7 +32,7 @@ export const morningOf = (ymd: string) => {
 const inDays = (n: number) => new Date(now() + n * DAY_MS).toISOString();
 export const REMINDER_FIRST = "A reminder is due on it. Clear that first, or it stays here.";
 
-/** The row the keys are on. `at`: its place, for when it leaves. `focus`: a key put it there, so focus goes with it. */
+/** The row the keys are on, by id: when it leaves on its own nothing is selected. `at`: its place, where J and K go on from. `focus`: a key put it there, so focus goes with it. */
 export type Sel = { id: string; at: number; focus?: true } | null;
 /** A snooze from the menu: days, or until they reply. */
 export type SnoozeFor = number | "reply";
@@ -63,10 +63,13 @@ export function useTriageKeys({
   /** Takes focus when the last row leaves. */
   home: React.RefObject<HTMLElement | null>;
 }) {
-  const [menu, setMenu] = React.useState(false);
-  const found = sel ? ids.indexOf(sel.id) : -1;
-  const at = found >= 0 || !sel ? found : Math.min(sel.at, ids.length - 1);
+  // The row whose snooze menu is open.
+  const [menuOn, setMenuOn] = React.useState<string | null>(null);
+  const at = sel ? ids.indexOf(sel.id) : -1;
   const cur = on ? ids[at] : undefined;
+  if (menuOn && menuOn !== cur) setMenuOn(null);
+  const menu = !!menuOn && menuOn === cur;
+  const setMenu = (open: boolean) => setMenuOn(open && cur ? cur : null);
 
   const leave = (left: boolean) => {
     if (!left || !cur) return;
@@ -83,6 +86,8 @@ export function useTriageKeys({
     const press = (e: KeyboardEvent) => {
       const k = leadKey(e, false, menu, true);
       if (!k || e.isComposing) return;
+      // S snoozes on a lead's own page only.
+      if (k.do === "snooze" && e.key.toLowerCase() !== "h") return;
       if (menu) {
         // The open menu: its own keys, before its type-to-find takes them.
         if (k.do === "snoozeFor") pick(k.days);
@@ -95,7 +100,7 @@ export function useTriageKeys({
       }
       if (keyTaken(e)) return;
       if (k.do === "move") {
-        const next = cur === undefined ? 0 : Math.max(0, Math.min(ids.length - 1, at + k.by));
+        const next = cur === undefined ? Math.max(0, Math.min(ids.length - 1, sel?.at ?? 0)) : Math.max(0, Math.min(ids.length - 1, at + k.by));
         if (!ids.length) return;
         setSel({ id: ids[next], at: next, focus: true });
       } else if (e.repeat) return;
@@ -113,7 +118,7 @@ export function useTriageKeys({
       const row = e.target instanceof Element && e.target.closest("[data-key-row]");
       if (menu || keyTaken(e) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       // Arrows only from inside the list; Enter on a row is the row's own press, so here only with nothing focused.
-      if (row && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      if (row && cur && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
         const next = Math.max(0, Math.min(ids.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)));
         setSel({ id: ids[next], at: next, focus: true });
       } else if (e.key === "Enter" && !e.repeat && cur && (e.target === document.body || e.target === window)) open(cur);
@@ -129,7 +134,7 @@ export function useTriageKeys({
     };
   });
 
-  // Focus goes with a key's move. When a focused row leaves for any other reason, or the page comes back, it goes to the one selected now.
+  // Focus goes with a key's move. When a focused row leaves for any other reason, or the page comes back, it goes to the one still selected, or the heading.
   const seen = React.useRef(sel);
   const held = React.useRef(!!sel);
   React.useEffect(() => {
@@ -272,8 +277,17 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
         saved: Promise.resolve(),
         landed: true,
       }),
-    /** The last one put off, taken from here when it is this lead: its page sends the undo. */
-    take: (id: string) => (stack.current.at(-1)?.id === id ? stack.current.pop()!.body : undefined),
+    /** What undoes the last one put off, taken from here when it is this lead: its page sends it. Or why not, in words.
+        `snoozeUntil`: the lead's as its page has it. */
+    take: (id: string, snoozeUntil: string | undefined): LeadPatch | string => {
+      const off = stack.current.at(-1);
+      if (off?.id !== id) return "Nothing to undo here.";
+      if (!off.landed) return "Still saving. Try again.";
+      stack.current.pop();
+      const row = rows.current?.find((r) => r.id === id);
+      // They wrote, or it was moved since, by this page's copy or the list's: the same check as `undo`.
+      return snoozeUntil === off.until && row?.snoozeUntil === off.until ? off.body : `${off.name} has changed since, so it stays as it is.`;
+    },
   };
 }
 export type PutOff = ReturnType<typeof usePutOff>;

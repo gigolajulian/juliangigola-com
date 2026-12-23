@@ -18,7 +18,7 @@ export type LeadKey =
   | { do: "task" }
   | { do: "stage"; at: number };
 
-type Press = { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean };
+type Press = { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey?: boolean };
 
 /** `typing`: a text field has focus (notes autosave), so only ⌘K gets through.
     `triage` (lib/flags/leadkeys.ts): E is Done, H is Snooze beside S, Z undoes and / opens the search. */
@@ -37,6 +37,8 @@ export function leadKey(e: Press, typing: boolean, snoozing: boolean, triage = f
   // Ten stages: 0 is the tenth, Lost.
   if (/^[0-9]$/.test(k)) return { do: "stage", at: k === "0" ? 9 : Number(k) - 1 };
   if (triage) {
+    // Shift with one of these is a slip, not a key of its own.
+    if (e.shiftKey && /^[ehz]$/.test(k)) return null;
     if (k === "e") return { do: "done" };
     if (k === "h") return { do: "snooze" };
     if (k === "z") return { do: "undo" };
