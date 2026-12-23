@@ -7,7 +7,7 @@
 
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
-import { isLate, STAGES, type LeadSummary } from "@/lib/leads/leads";
+import { isLate, listStage, STAGES, type LeadSummary } from "@/lib/leads/leads";
 import { ago, nextStep, now } from "@/lib/leads/lead-desk";
 
 /** "Consultation · Call booked · Sat, Nov 14, 12:00 PM": whatever parts there are. */
@@ -27,7 +27,7 @@ export function About({ children }: { children: React.ReactNode }) {
  */
 export function LeadMark({ l, children }: { l: LeadSummary; children: React.ReactNode }) {
   return (
-    <span data-lead-id={l.id} data-lead-stage={l.stage} data-lead-stages={STAGES.join("|")} style={{ display: "contents" }}>
+    <span data-lead-id={l.id} data-lead-stage={listStage(l)} data-lead-stages={STAGES.join("|")} style={{ display: "contents" }}>
       {children}
     </span>
   );

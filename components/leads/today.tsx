@@ -26,18 +26,18 @@ import { SkeletonRows } from "@/components/leads/skeletons";
 import { FailedRetry } from "@/components/leads/states";
 import { Meta, PageHead } from "@/components/leads/page-head";
 import { RefreshButton, RefreshNote } from "@/components/leads/pull-refresh";
-import { dueTasks, HIT_UP, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
+import { dueTasks, HIT_UP, isClosed, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
 import { dayShort } from "@/components/leads/plan";
 import {
   ago,
   isSetAside,
-  isFinishedStage,
   deskCall,
   needsMe,
   nextStep,
   now,
   goneQuiet,
   groupAt,
+  stageLabel,
   inFilter,
   plusDays,
   needsRenewal,
@@ -47,6 +47,7 @@ import {
 import { adminCall } from "@/lib/admin/admin-call";
 import { balance, shortDate, dueOf, overdue, usd } from "@/lib/leads/invoice";
 import type { InvoiceRow } from "@/components/leads/invoices";
+import { shootIso } from "@/lib/leads/shoot-day";
 import { TZ, DAY_MS } from "@/lib/time-zone";
 
 /* Today's helpers: times, where a move comes from, the week in the rail. */
@@ -73,7 +74,15 @@ export function queueOf(l: LeadSummary): Queue {
   return source(l) === "Leads" ? "follow" : "steps";
 }
 
-export type DayEv = { small: string; text: string; who?: string; due?: boolean; l: LeadSummary };
+export type DayEv = {
+  small: string;
+  text: string;
+  who?: string;
+  due?: boolean;
+  /** A call or a shoot, and when. */ ms?: number;
+  call?: boolean;
+  l: LeadSummary;
+};
 
 /** Each Pacific day from `from` for `n` days, with what is on it. Moves with no date land today. */
 export function daysOf(leads: LeadSummary[], from: string, n: number) {
@@ -83,12 +92,17 @@ export function daysOf(leads: LeadSummary[], from: string, n: number) {
   for (const l of leads) {
     if (isSetAside(l)) continue;
     const who = l.name || l.email;
-    if (l.when && !isFinishedStage(l.stage)) {
+    if (l.when && !isClosed(l)) {
       const ms = Date.parse(l.when);
-      put(ymdPT(ms), { small: `${clock(ms)} ${callOrShoot(l)}`, text: who, l });
+      put(ymdPT(ms), { small: `${clock(ms)} ${callOrShoot(l)}`, text: who, ms, call: isCall(l), l });
+    }
+    if (l.shootOn && !isClosed(l)) {
+      const ms = Date.parse(shootIso(l.shootOn));
+      const shoot = shootTag(l.kind) ?? "Shoot";
+      put(l.shootOn.slice(0, 10), { small: l.shootOn.includes("T") ? `${clock(ms)} ${shoot}` : shoot, text: who, ms, call: false, l });
     }
     // The finals owed: on their day, or today in the accent once that day has passed.
-    if (l.deliver?.due && !isFinishedStage(l.stage)) {
+    if (l.deliver?.due && !isClosed(l)) {
       const late = l.deliver.due < today;
       const text = l.deliver.count ? `${l.deliver.count} edits due` : "Delivery due";
       put(late ? today : l.deliver.due, { small: late ? "Delivery late" : "Delivery", text, who, l });
@@ -214,9 +228,9 @@ export function TodayDesk({
   const moves = leads.filter(needsMe).sort((a, b) => b.lastAt.localeCompare(a.lastAt));
   const late = moves.filter((l) => isLate(l, now())).length;
   // the whole week, days already past included: the card under it lists them, and a call done on Saturday is still this week's call
-  const isBooked = (e: DayEv) => !e.due && e.small !== "Reminder" && !e.small.startsWith("Delivery");
+  const isBooked = (e: DayEv) => e.ms !== undefined;
   const booked = week.flatMap((x) => x.evs.filter(isBooked));
-  const calls = booked.filter((e) => isCall(e.l)).length;
+  const calls = booked.filter((e) => e.call).length;
   const shoots = booked.length - calls;
   // the glance: mail they sent last, unread, and the next booking still to come today
   const owedReplies = moves.filter((l) => l.mail?.in);
@@ -224,7 +238,7 @@ export function TodayDesk({
   const unread = leads.filter((l) => l.unread && inFilter(l, "open")).length;
   const todayLeft = (week.find((x) => x.today)?.evs ?? [])
     .filter(isBooked)
-    .map((e) => ({ e, ms: Date.parse(e.l.when!) }))
+    .map((e) => ({ e, ms: e.ms! }))
     .filter((x) => x.ms >= now())
     .sort((a, b) => a.ms - b.ms);
   const nextDay = week.find((x) => x.d > today && x.evs.some(isBooked));
@@ -256,7 +270,14 @@ export function TodayDesk({
   const [dueTry, setDueTry] = React.useState(0);
   React.useEffect(() => {
     deskCall<{ invoices: InvoiceRow[] }>({ path: "/invoices" })
-      .then((o) => setPastDue(keep("pastDue", o.invoices.filter((i) => overdue(i, today)).sort((a, b) => dueOf(a).localeCompare(dueOf(b))))))
+      .then((o) =>
+        setPastDue(
+          keep(
+            "pastDue",
+            o.invoices.filter((i) => overdue(i, today)).sort((a, b) => dueOf(a).localeCompare(dueOf(b))),
+          ),
+        ),
+      )
       .catch(() => setPastDue("failed"));
   }, [today, dueTry]);
   // Every lead's open tasks (`?tasks`), due within a week or late; leads put aside are left out, as Your move leaves them.
@@ -293,68 +314,68 @@ export function TodayDesk({
         }
       />
     ) : (
-    <ListItem
-      key={l.id}
-      align="first-line"
-      // The whole row opens the lead; the button at its end is a nested control and keeps its own press.
-      onClick={() => open(l)}
-      startContent={<StatusDot variant={l.unread ? "accent" : "neutral"} label={l.unread ? "New" : "Read"} />}
-      label={
-        <HStack gap={2} vAlign="center">
-          {/* min-width 0 all the way down, so a long name or address clamps to two lines instead of pushing the row wider */}
-          <StackItem size="fill" style={{ minWidth: 0 }}>
-            <HStack gap={2} vAlign="center" style={{ minWidth: 0 }}>
-              <Text type="large" weight="semibold" maxLines={2}>
-                {l.name || l.email}
+      <ListItem
+        key={l.id}
+        align="first-line"
+        // The whole row opens the lead; the button at its end is a nested control and keeps its own press.
+        onClick={() => open(l)}
+        startContent={<StatusDot variant={l.unread ? "accent" : "neutral"} label={l.unread ? "New" : "Read"} />}
+        label={
+          <HStack gap={2} vAlign="center">
+            {/* min-width 0 all the way down, so a long name or address clamps to two lines instead of pushing the row wider */}
+            <StackItem size="fill" style={{ minWidth: 0 }}>
+              <HStack gap={2} vAlign="center" style={{ minWidth: 0 }}>
+                <Text type="large" weight="semibold" maxLines={2}>
+                  {l.name || l.email}
+                </Text>
+                <MailDot email={l.email} />
+              </HStack>
+            </StackItem>
+            {/* one line: "they wrote · 30 min" used to wrap to three beside a long name */}
+            <span data-row-age style={{ flexShrink: 0, whiteSpace: "nowrap" }}>
+              <Age l={l} />
+            </span>
+          </HStack>
+        }
+        description={
+          <VStack gap={1}>
+            <About>{joinParts([l.kind ? shootTag(l.kind) : null, stageLabel(l)])}</About>
+            {/* their words when the mail is theirs: the line the button answers */}
+            {nextStep(l) === HIT_UP ? (
+              <Text type="body" color="secondary">
+                Day {Math.floor((now() - Date.parse(l.quiet?.from ?? l.stageAt)) / DAY_MS)}, no answer · hit them up yourself (text, call or
+                DM)
               </Text>
-              <MailDot email={l.email} />
-            </HStack>
-          </StackItem>
-          {/* one line: "they wrote · 30 min" used to wrap to three beside a long name */}
-          <span data-row-age style={{ flexShrink: 0, whiteSpace: "nowrap" }}>
-            <Age l={l} />
-          </span>
-        </HStack>
-      }
-      description={
-        <VStack gap={1}>
-          <About>{joinParts([l.kind ? shootTag(l.kind) : null, l.stage])}</About>
-          {/* their words when the mail is theirs: the line the button answers */}
-          {nextStep(l) === HIT_UP ? (
-            <Text type="body" color="secondary">
-              Day {Math.floor((now() - Date.parse(l.quiet?.from ?? l.stageAt)) / DAY_MS)}, no answer · hit them up yourself (text, call or
-              DM)
-            </Text>
-          ) : null}
-          {l.mail?.in && l.snippet ? (
-            <Text type="body" color="secondary" maxLines={1}>
-              {l.snippet}
-            </Text>
-          ) : null}
-        </VStack>
-      }
-      endContent={
-        // a long step ("New from email: reply or trash", a reminder's words) clips with an ellipsis at 8rem;
-        // the hit-them-up pair stacks inside that width instead of widening the row
-        <div style={{ display: "flex", minWidth: 0, maxWidth: "8rem" }}>
-          {nextStep(l) === HIT_UP ? (
-            <Stack direction={size === "phone" ? "vertical" : "horizontal"} gap={size === "phone" ? 1 : 2} vAlign="center">
-              <Button label="Open" size="sm" variant="secondary" onClick={() => open(l)} />
-              {snoozeWeek ? <Button label="Snooze a week" size="sm" variant="ghost" onClick={() => snoozeWeek(l)} /> : null}
-            </Stack>
-          ) : (
-            <Button
-              label={nextStep(l) ?? "Open"}
-              size="sm"
-              style={{ minWidth: 0 }}
-              variant={queueOf(l) === "mail" ? "primary" : "secondary"}
-              onClick={() => open(l)}
-            />
-          )}
-        </div>
-      }
-    />
-  );
+            ) : null}
+            {l.mail?.in && l.snippet ? (
+              <Text type="body" color="secondary" maxLines={1}>
+                {l.snippet}
+              </Text>
+            ) : null}
+          </VStack>
+        }
+        endContent={
+          // a long step ("New from email: reply or trash", a reminder's words) clips with an ellipsis at 8rem;
+          // the hit-them-up pair stacks inside that width instead of widening the row
+          <div style={{ display: "flex", minWidth: 0, maxWidth: "8rem" }}>
+            {nextStep(l) === HIT_UP ? (
+              <Stack direction={size === "phone" ? "vertical" : "horizontal"} gap={size === "phone" ? 1 : 2} vAlign="center">
+                <Button label="Open" size="sm" variant="secondary" onClick={() => open(l)} />
+                {snoozeWeek ? <Button label="Snooze a week" size="sm" variant="ghost" onClick={() => snoozeWeek(l)} /> : null}
+              </Stack>
+            ) : (
+              <Button
+                label={nextStep(l) ?? "Open"}
+                size="sm"
+                style={{ minWidth: 0 }}
+                variant={queueOf(l) === "mail" ? "primary" : "secondary"}
+                onClick={() => open(l)}
+              />
+            )}
+          </div>
+        }
+      />
+    );
 
   /* The week as one card: seven day cells, then what is booked or set as a reminder. The steps that are
    * due (`e.due`) are the Your move list itself, so they are not repeated here. */

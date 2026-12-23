@@ -3,7 +3,7 @@
 /* ── contracts in the desk ────────────────────────────────────────
  * Contracts in Leads. On a lead: pick a
  * template, the text fills from the lead, edit it, Send (mail) or Copy
- * link. Signed: who and when, and the signed copy to download. In
+ * link. Under lib/flags/leadrules.ts both wait for a yes to the quote. Signed: who and when, and the signed copy to download. In
  * Settings: the contract templates. All through /api/contract.
  * ─────────────────────────────────────────────────────────────── */
 
@@ -15,10 +15,12 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { Selector } from "@astryxdesign/core/Selector";
 import { adminBlob, adminCall, stampPT } from "@/lib/admin/admin-call";
+import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { errorText } from "@/lib/utils";
+import type { Lead } from "@/lib/leads/leads";
 import type { Contract, ContractTemplate } from "@/lib/contracts/contract";
 
-type Got = { contract: Contract | null; url: string | null; error?: string };
+type Got = { contract: Contract | null; url: string | null; error?: string; /** The lead as a send left it. */ lead?: Lead };
 const api = <T,>({ path = "", ...init }: RequestInit & { path?: string } = {}) => adminCall<T>(`/api/contract${path}`, init);
 
 /** The signed copy, through the desk's key: a file, never opened on this origin. */
@@ -31,8 +33,9 @@ async function downloadCopy(c: Contract) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** One lead's contract, under Paperwork. `changed` reloads the list when the Contract status moved. */
-export function ContractBlock({ leadId, changed }: { leadId: string; changed: () => void }) {
+/** One lead's contract, under Paperwork. `changed` takes the lead as a send left it (its Contract status moved);
+    `waits`: they have not said yes to the quote, so it can be prepared but not sent (the server refuses too). */
+export function ContractBlock({ leadId, changed, waits = false }: { leadId: string; changed: (l?: Lead) => void; waits?: boolean }) {
   const [got, setGot] = React.useState<Got | null>(null);
   const [templates, setTemplates] = React.useState<ContractTemplate[]>([]);
   const [pick, setPick] = React.useState<string>("");
@@ -72,6 +75,19 @@ export function ContractBlock({ leadId, changed }: { leadId: string; changed: ()
         setNote(null);
       })
       .catch((e: unknown) => setNote(errorText(e)));
+  // The link of a sent one again. Under the rules the server is asked first: the yes may be gone.
+  const copyLink = async () => {
+    let url = got!.url!;
+    try {
+      if (LEAD_RULES) ({ url } = await api<{ url: string }>({ path: `?link=${c!.id}` }));
+    } catch (e) {
+      return setNote(errorText(e));
+    }
+    navigator.clipboard.writeText(url).then(
+      () => setNote("Link copied."),
+      () => setNote(url),
+    );
+  };
   const save = (send?: "mail" | "link") => {
     if (!c || !edit) return;
     api<Got>({ method: "PATCH", body: JSON.stringify({ id: c.id, ...edit, send }) })
@@ -79,7 +95,7 @@ export function ContractBlock({ leadId, changed }: { leadId: string; changed: ()
         shown(o);
         if (send === "link" && o.url) await navigator.clipboard.writeText(o.url).catch(() => undefined);
         setNote(send === "mail" ? `Sent to ${o.contract?.to.email}.` : send === "link" ? "Link copied." : "Saved.");
-        if (send) changed();
+        if (send) changed(o.lead);
       })
       .catch((e: unknown) => setNote(errorText(e)));
   };
@@ -128,9 +144,18 @@ export function ContractBlock({ leadId, changed }: { leadId: string; changed: ()
         <TextInput label="Client address" value={edit.to.address ?? ""} onChange={set("address")} />
         <TextArea label="Contract" value={edit.text} onChange={(v) => setEdit({ ...edit, text: v })} rows={14} />
         <HStack gap={2} wrap="wrap">
-          <Button label="Send" variant="primary" size="sm" onClick={() => save("mail")} />
-          <Button label="Copy link" variant="secondary" size="sm" onClick={() => save("link")} />
-          <Button label="Save" variant="ghost" size="sm" onClick={() => save()} />
+          {waits ? (
+            <>
+              <Button label="Save" variant="primary" size="sm" onClick={() => save()} />
+              <Button label="Sending waits for their yes" variant="secondary" size="sm" isDisabled />
+            </>
+          ) : (
+            <>
+              <Button label="Send" variant="primary" size="sm" onClick={() => save("mail")} />
+              <Button label="Copy link" variant="secondary" size="sm" onClick={() => save("link")} />
+              <Button label="Save" variant="ghost" size="sm" onClick={() => save()} />
+            </>
+          )}
           <Button label="Cancel" variant="ghost" size="sm" onClick={() => setEdit(null)} />
         </HStack>
         {note ? (
@@ -144,22 +169,26 @@ export function ContractBlock({ leadId, changed }: { leadId: string; changed: ()
 
   return (
     <VStack gap={2}>
-      {c ? <Text>{c.sentAt ? `Sent ${stampPT(c.sentAt)}, not signed yet` : "Draft, not sent"}</Text> : null}
+      {c ? (
+        <Text>
+          {c.sentAt
+            ? `Sent ${stampPT(c.sentAt)}, not signed yet`
+            : waits
+              ? "Draft, not sent. Send it after they say yes."
+              : "Draft, not sent"}
+        </Text>
+      ) : null}
       <HStack gap={2} wrap="wrap" vAlign="center">
         {c ? (
           <>
             <Button label="Edit" variant="secondary" size="sm" onClick={() => setEdit({ to: c.to, text: c.text })} />
             {c.sentAt && got.url ? (
               <Button
-                label="Copy link"
+                label={waits ? "Copying the link waits for their yes" : "Copy link"}
                 variant="ghost"
                 size="sm"
-                onClick={() =>
-                  navigator.clipboard.writeText(got.url!).then(
-                    () => setNote("Link copied."),
-                    () => setNote(got.url),
-                  )
-                }
+                isDisabled={waits}
+                onClick={copyLink}
               />
             ) : null}
           </>

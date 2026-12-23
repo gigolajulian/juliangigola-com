@@ -5,15 +5,21 @@
  */
 import { adminCall } from "@/lib/admin/admin-call";
 import { DAY_MS, TZ, WEEK_MS } from "@/lib/time-zone";
+import { LEAD_RULES } from "@/lib/flags/leadrules";
+import { datesOf } from "@/lib/leads/shoot-day";
 import {
+  isClosed,
   isLate,
   isStage,
+  lastMail,
+  listStage,
   myMove,
   paperDue,
   quietStep,
   quoteNudge,
   renewDue,
   type Lead,
+  type LeadEvent,
   type LeadPatch,
   type LeadSummary,
   type Stage,
@@ -60,7 +66,19 @@ export const plusDays = (iso: string, n: number) => {
 };
 
 export const isSnoozed = (l: LeadSummary) => !!l.snoozeUntil && Date.parse(l.snoozeUntil) > now();
-export const isFinishedStage = (s: Stage) => s === "Delivered" || s === "Lost";
+/** The step of a quote whose snooze ran out with no word from them. */
+export const NO_REPLY = "No reply: follow up";
+/** A quote he put off "if they don't reply" until a day that has come: they did not write (that clears it) and he has not mailed since.
+    A plain snooze, or the Done swipe, is not that.
+    A snooze from before the quote went out says nothing about it. */
+const noReply = (l: LeadSummary & { events?: LeadEvent[] }) => {
+  if (!LEAD_RULES || listStage(l) !== "Quoted" || !l.ifNoReply || !l.snoozeUntil) return false;
+  const until = Date.parse(l.snoozeUntil);
+  if (until > now() || until < Date.parse(l.stageAt)) return false;
+  // The list has `mail`; the whole lead has its events.
+  const mail = l.mail ?? (l.events && lastMail(l.events));
+  return !(mail && !mail.in && Date.parse(mail.at) > until);
+};
 /** Archived or in the trash: out of every list but its own. */
 export const isSetAside = (l: LeadSummary) => !!(l.archivedAt || l.trashedAt);
 /** A test, kept out of every list but Tests (admin UX review item 8): a name starting with TEST or QA TEST, his own
@@ -77,10 +95,10 @@ export const needsRenewal = (l: LeadSummary) => !isSnoozed(l) && renewDue(l, now
 export function needsMe(l: LeadSummary) {
   if (isTest(l)) return false;
   if (needsRenewal(l)) return true;
-  if (isSetAside(l) || isFinishedStage(l.stage)) return false;
+  if (isSetAside(l) || isClosed(l)) return false;
   if (due(l)) return true;
   if (isSnoozed(l)) return false;
-  return l.unread || !!l.mail?.in || isLate(l, now()) || !!l.flags?.length || !!paperDue(l, now()) || !!myMove(l, now()) || !!quietStep(l, now());
+  return noReply(l) || l.unread || !!l.mail?.in || isLate(l, now()) || !!l.flags?.length || !!paperDue(l, now()) || !!myMove(l, now()) || !!quietStep(l, now());
 }
 
 /** Days of silence after his last mail before a lead counts as gone quiet. */
@@ -100,10 +118,10 @@ export function goneQuiet(leads: LeadSummary[], at: number): LeadSummary[] {
         at - since(l) >= QUIET_DAYS * DAY_MS &&
         !isTest(l) &&
         !isSetAside(l) &&
-        l.stage !== "Lost" &&
+        !isClosed(l) &&
         !WON.includes(l.stage) &&
         !(l.snoozeUntil && Date.parse(l.snoozeUntil) > at) &&
-        !(l.when && Date.parse(l.when) > at),
+        !datesOf(l).some((d) => Date.parse(d) > at),
     )
     .sort((a, b) => since(a) - since(b));
 }
@@ -121,14 +139,23 @@ export function nextStep(l: LeadSummary): string | null {
   // Left the booking page with nothing written: a nudge is the step, not a reply.
   if (l.abandoned && !l.mail?.in) return "Follow up";
   // They wrote last: answering beats the stage's own step.
-  if (l.stage === "Inquiry" || l.mail?.in) return "Reply";
-  if (l.stage === "Quoted") return quoteNudge(l, now());
+  if (listStage(l) === "Inquiry" || l.mail?.in) return "Reply";
+  if (l.stage === "Quoted") return quoteNudge(l, now()) ?? (noReply(l) ? NO_REPLY : null);
   return myMove(l, now()) ?? quietStep(l, now());
 }
 
 /** What a row says in place of the stage for someone who left the booking page: it was never an inquiry. */
 export const LEFT_BOOKING = "Left the booking";
-export const stageWord = (l: LeadSummary) => (l.abandoned ? LEFT_BOOKING : l.stage);
+/** The stage in words, and how it ended there: "Lost at Quoted", "Declined at Inquiry". */
+export const stageLabel = (l: Pick<Lead, "stage" | "outcome">): string =>
+  l.outcome ? `${l.outcome === "lost" ? "Lost" : "Declined"}${l.stage === "Lost" ? "" : ` at ${l.stage}`}` : l.stage;
+export const stageWord = (l: LeadSummary) => (l.abandoned ? LEFT_BOOKING : stageLabel(l));
+
+/** The next call or shoot on a lead, from two hours ago on, or undefined. */
+export const nextDate = (l: LeadSummary): string | undefined =>
+  datesOf(l)
+    .filter((d) => Date.parse(d) > now() - 2 * 3600e3)
+    .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
 
 export function inFilter(l: LeadSummary, f: Filter) {
   if (f === "trash") return !!l.trashedAt;
@@ -137,10 +164,10 @@ export function inFilter(l: LeadSummary, f: Filter) {
   if (isTest(l)) return false;
   if (f === "needs") return needsMe(l);
   if (isSetAside(l)) return false;
-  if (f === "upcoming") return !!l.when && Date.parse(l.when) > now() - 2 * 3600e3 && !isFinishedStage(l.stage);
+  if (f === "upcoming") return !!nextDate(l) && !isClosed(l);
   if (f === "snoozed") return isSnoozed(l);
-  if (f === "open") return !isFinishedStage(l.stage);
-  return l.stage === f && !isSnoozed(l);
+  if (f === "open") return !isClosed(l);
+  return listStage(l) === f && !isSnoozed(l);
 }
 
 export const ago = (iso: string) => {
@@ -175,7 +202,7 @@ export const groupAt =
   (l: LeadSummary): Group | null => {
     if (inFilter(l, "needs")) return "now";
     if (!inFilter(l, "open")) return null;
-    if (inFilter(l, "upcoming") && Date.parse(l.when!) < at + WEEK_MS) return "week";
+    if (inFilter(l, "upcoming") && Date.parse(nextDate(l)!) < at + WEEK_MS) return "week";
     return "waiting";
   };
 

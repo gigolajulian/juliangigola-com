@@ -32,7 +32,7 @@ import type { Proof, Viewer } from "@/lib/proofs/proof-model";
 export const EXPORT_VERSION = 1;
 
 /** The desk's own bookkeeping on a lead: how it is stored and sorted, nothing about the person. */
-const BOOKKEEPING = ["v", "rev", "unread", "snoozeUntil"] as const;
+const BOOKKEEPING = ["v", "rev", "unread", "snoozeUntil", "ifNoReply"] as const;
 
 /** A gallery as the person saw and used it: never its link, password, Lightroom name or files. */
 export type GalleryCopy = {

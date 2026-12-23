@@ -34,13 +34,13 @@ import { LockedGate } from "@/components/desk/sign-in";
 import { MailDot } from "@/components/leads/mail-state";
 import { LeadDesk, type LeadAsk } from "@/components/leads/lead";
 import { FROST_ROOM, frostBar, GLASS, setUnreadBadge, WIN_CSS } from "@/components/leads/shared";
-import { deskCall, groupAt, inFilter, type Group, isSetAside, isSnoozed, matches, sendLeadPatch, stageWord, type Size } from "@/lib/leads/lead-desk";
+import { deskCall, groupAt, inFilter, type Group, isSetAside, isSnoozed, matches, nextDate, sendLeadPatch, stageLabel, stageWord, type Size } from "@/lib/leads/lead-desk";
 import { loadErrorText, LOCKED } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { useSiteThemeRead } from "@/lib/site-theme";
 import type { Template } from "@/lib/leads/lead-crm";
 import { localGet, localSet } from "@/lib/storage";
-import { dealOf, isStage, leadIdOf, leadStoreKey, leadSummary, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
+import { dealOf, isStage, leadIdOf, leadStoreKey, leadSummary, listStage, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
 import { TodayDesk } from "@/components/leads/today";
 import { EdgeBack, isStandalone, STILL_CSS, swipeBackOn, useLeadHistory } from "@/components/leads/swipe-back";
 import { PullRefresh, RefreshButton, RefreshContext, RefreshNote, refreshLine, type Refresh } from "@/components/leads/pull-refresh";
@@ -79,7 +79,8 @@ import {
   type Found,
   type View,
 } from "@/components/leads/desk-nav";
-import { date, OpenLeadPanel } from "@/components/leads/lead-panel";
+import { sessionIso, sessionLabel } from "@/lib/leads/shoot-day";
+import { OpenLeadPanel } from "@/components/leads/lead-panel";
 import { DAY_MS, pacificFormat } from "@/lib/time-zone";
 
 
@@ -142,8 +143,8 @@ function finderItems(leads: LeadSummary[] | null, openName: string | undefined, 
         label: l.name || l.email,
         auxiliaryData: {
           group: "Leads",
-          words: [l.email, l.kind ?? "", l.stage],
-          note: [l.stage, l.when ? pacificFormat({ month: "short", day: "numeric" }).format(new Date(l.when)) : null]
+          words: [l.email, l.kind ?? "", stageLabel(l)],
+          note: [stageLabel(l), sessionIso(l) ? pacificFormat({ month: "short", day: "numeric" }).format(new Date(sessionIso(l)!)) : null]
             .filter(Boolean)
             .join(" · "),
         },
@@ -211,7 +212,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const [ask, setAsk] = React.useState<LeadAsk | null>(null);
   // The phone's bottom sheets (lib/flags/leadsios.ts): Move stage, Reply, Call, New lead.
   const [sheet, setSheet] = React.useState<SheetReq>(null);
-  const [undo, setUndo] = React.useState<{ id: string; name: string; prev: string; unread: boolean } | null>(null);
+  const [undo, setUndo] = React.useState<{ id: string; name: string; prev: string; ifNoReply?: true; unread: boolean } | null>(null);
   React.useEffect(() => {
     if (!undo) return;
     const t = setTimeout(() => setUndo(null), 6000);
@@ -333,7 +334,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     const on = (e: Event) => {
       const { id, stage } = (e as CustomEvent<{ id?: unknown; stage?: unknown }>).detail ?? {};
       const l = leads?.find((r) => r.id === id);
-      if (!l || !isStage(stage) || l.stage === stage) return;
+      if (!l || !isStage(stage) || listStage(l) === stage) return;
       sendLeadPatch(l.id!, { stage }, l.rev)
         .then((n) => setLeads((rs) => rs?.map((r) => (r.email === n.email ? { ...r, ...leadSummary(n), id: r.id } : r)) ?? null))
         .catch((err: unknown) => {
@@ -466,7 +467,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
           rows
             .filter(([l, gg]) => gg === g && inDeal(l))
             .map(([l]) => l)
-            .sort((a, b) => (g === "week" ? a.when!.localeCompare(b.when!) : b.lastAt.localeCompare(a.lastAt))),
+            .sort((a, b) => (g === "week" ? nextDate(a)!.localeCompare(nextDate(b)!) : b.lastAt.localeCompare(a.lastAt))),
         ] as const,
     );
     return { allLive, live, groupOf, rows, grouped, inDeal };
@@ -503,7 +504,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // Done is my move done: snooze for 30 days, and a new message from them wakes it (applyLeadEvent clears snoozeUntil).
   const done = (l: LeadSummary) => {
     act(l, { snoozeUntil: new Date(Date.now() + DONE_DAYS * DAY_MS).toISOString() });
-    setUndo({ id: l.id!, name: l.name || l.email, prev: l.snoozeUntil ?? "", unread: !!l.unread });
+    setUndo({ id: l.id!, name: l.name || l.email, prev: l.snoozeUntil ?? "", ifNoReply: l.ifNoReply, unread: !!l.unread });
   };
   const rowSwipe = (l: LeadSummary) =>
     createSwipe({
@@ -649,7 +650,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               : null}
             {boarding && leads ? (
               <BoardDesk
-                leads={live.filter((l) => inDeal(l) && !l.archivedAt && l.stage !== "Lost" && matches(l, words))}
+                leads={live.filter((l) => inDeal(l) && !l.archivedAt && listStage(l) !== "Lost" && matches(l, words))}
                 onMove={(l, stage) => act(l, { stage })}
                 open={(l) => setOpen(l.id ?? null)}
               />
@@ -709,7 +710,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                           }
                           description={
                             <VStack gap={1}>
-                              <About>{joinParts([l.kind ? shootTag(l.kind) : null, stageWord(l), l.when ? date(l.when) : null])}</About>
+                              <About>{joinParts([l.kind ? shootTag(l.kind) : null, stageWord(l), sessionLabel(l) ?? null])}</About>
                               {/* Their last words stay beside the list on wider screens; a phone row is three lines. */}
                               {/* The last line between them: his subject when he wrote last, else their words. */}
                               {size !== "phone" && (l.snippet || l.mail?.note) ? (
@@ -974,6 +975,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                 setMailPick(id);
               }}
               move={(l, stage) => act(l, { stage })}
+              end={(l, outcome) => act(l, { outcome })}
               added={added}
               openLead={openLead}
             />
@@ -1006,7 +1008,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                 onClick={() => {
                   const now = leads?.find((r) => r.id === undo.id);
                   // Clearing a snooze flags the lead unread; `seen` after it puts the read state back as it was.
-                  if (now) act(now, { snoozeUntil: undo.prev, seen: !undo.unread });
+                  if (now) act(now, { snoozeUntil: undo.prev, ifNoReply: undo.ifNoReply, seen: !undo.unread });
                   setUndo(null);
                 }}
               />

@@ -11,7 +11,7 @@ import { HStack, VStack } from "@astryxdesign/core/Layout";
 import { Card } from "@astryxdesign/core/Card";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Text } from "@astryxdesign/core/Text";
-import { ago, dateTimeLabel, now } from "@/lib/leads/lead-desk";
+import { ago, dateTimeLabel, now, stageLabel } from "@/lib/leads/lead-desk";
 import { formFacts } from "@/lib/leads/form-facts";
 import { cadenceOf, lastMail, STAGES, type Lead, type LeadEvent, type LeadSummary, type Stage } from "@/lib/leads/leads";
 import type { Enquiry } from "@/lib/leads/enquiry";
@@ -59,7 +59,7 @@ export function LeadStrip({ l, events, source = true }: { l: LeadSummary | Lead;
   const at = ROAD.indexOf(l.stage);
   const from = source && "source" in l ? l.source : undefined;
   const parts = [
-    at >= 0 ? `${l.stage}, ${at + 1} of ${ROAD.length}` : l.stage,
+    at >= 0 && !l.outcome ? `${l.stage}, ${at + 1} of ${ROAD.length}` : stageLabel(l),
     turn ? turn.text.replace(" · ", ", ").replace(/^./, (c) => c.toLowerCase()) : null,
     from ? `from ${from.toLowerCase()}` : null,
   ].filter(Boolean);
@@ -136,7 +136,7 @@ export function Conversation({ lines }: { lines: Line[] }) {
 
 /** A quote's follow-up cadence as one line of marks: sent ones plain, the one due now in the accent,
     the rest grey with their day. Drafts only: each nudge opens as a draft he sends. */
-export function Cadence({ l }: { l: Pick<Lead, "stage" | "stageAt" | "events"> }) {
+export function Cadence({ l }: { l: Pick<Lead, "stage" | "outcome" | "stageAt" | "events"> }) {
   const marks = cadenceOf(l, now());
   if (!marks) return null;
   const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" });

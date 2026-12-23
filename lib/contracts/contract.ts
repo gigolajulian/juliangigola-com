@@ -20,6 +20,7 @@ import { TZ } from "@/lib/time-zone";
 import { depositOfLead, type InvoiceFrom } from "@/lib/leads/invoice";
 import { takesDeposit } from "@/lib/leads/deposit-terms";
 import type { Lead } from "@/lib/leads/leads";
+import { sessionIso } from "@/lib/leads/shoot-day";
 import type { InboxKV as KV } from "@/lib/kv";
 import type { Seal } from "@/lib/seal";
 import { isEmail } from "@/lib/utils";
@@ -84,7 +85,7 @@ const PERSONAL = /^(portraits?|headshots?|graduation|(studio-)?digitals|model-te
 /** A template's fields filled from a lead. Unknown values read "to be set", which holds the send (`UNSET`) until he fills them. */
 export function fillContract(
   body: string,
-  l: Pick<Lead, "name" | "when" | "quote" | "licence"> & Partial<Pick<Lead, "kind" | "deposit" | "events">>,
+  l: Pick<Lead, "name" | "when" | "quote" | "licence"> & Partial<Pick<Lead, "shootOn" | "kind" | "deposit" | "events">>,
   today = new Date().toISOString(),
 ): string {
   // A service page stores its name as the kind: "Portraits".
@@ -97,9 +98,10 @@ export function fillContract(
   // The site takes deposits on listed sessions only. On any other kind, a deposit on the lead was paid for an earlier job.
   const paid = !kind && (l.deposit || l.events?.some((e) => e.kind === "payment" && e.note === "Deposit"));
   const deposit = paid || takesDeposit(kind);
+  const shoot = sessionIso(l);
   return body
     .replace(/\{client\}/g, l.name)
-    .replace(/\{date\}/g, l.when ? longDay(l.when) : "to be set")
+    .replace(/\{date\}/g, shoot ? longDay(shoot) : "to be set")
     .replace(/\{today\}/g, longDay(today))
     .replace(/\{fee\}/g, l.quote !== undefined ? usd(l.quote) : "to be set")
     .replace(/\{deposit\}/g, deposit ? usd(depositOfLead({ ...l, kind })) : "to be set")

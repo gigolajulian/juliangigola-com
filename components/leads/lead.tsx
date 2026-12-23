@@ -49,12 +49,14 @@ import {
   handPayments,
   dealOf,
   isStage,
+  listStage,
+  outcomeOf,
   PAPER,
   PAY_METHODS,
+  quoteOk,
   REMIND_MAX,
   STAGES,
   trashDaysLeft,
-  WON,
   type Lead,
   type LeadPatch,
   type LeadSummary,
@@ -64,7 +66,19 @@ import {
 import { fillTemplate, mailable, type Template } from "@/lib/leads/lead-crm";
 import { leadKey, typingIn } from "@/lib/leads/lead-keys";
 import { depositOfLead, usd } from "@/lib/leads/invoice";
-import { ago, dateTimeLabel, dayLabel, deskCall, now, needsRenewal, isSnoozed, sendLeadPatch, ymdPT } from "@/lib/leads/lead-desk";
+import {
+  ago,
+  dateTimeLabel,
+  dayLabel,
+  deskCall,
+  now,
+  needsRenewal,
+  isSnoozed,
+  plusDays,
+  sendLeadPatch,
+  stageLabel,
+  ymdPT,
+} from "@/lib/leads/lead-desk";
 import { statusOf } from "@/lib/http";
 import { DAY_MS } from "@/lib/time-zone";
 import { FailedRetry } from "@/components/leads/states";
@@ -73,7 +87,12 @@ import { glyph } from "@/components/desk/chrome";
 import { compose, eventSentence, frostBar, isIosDevice, mailto } from "@/components/leads/shared";
 import { People } from "@/components/leads/people";
 import { ComposeSheet } from "@/components/leads/compose";
+import { ENDS } from "@/components/leads/sheets";
+import { sessionIso, sessionLabel } from "@/lib/leads/shoot-day";
+import { StageBox } from "@/components/leads/stage-box";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
+import { LEAD_RULES } from "@/lib/flags/leadrules";
+import { instantIn } from "@/lib/booking/slots";
 import type { DeskMail } from "@/components/leads/reply";
 import { MailLine, refreshMail } from "@/components/leads/mail-state";
 import { Galleries } from "@/components/leads/galleries";
@@ -270,7 +289,12 @@ function useLeadDetail({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, again]);
 
-  return { lead, message, said, msgKey, proofs, log, missed, retry, patch };
+  /** The lead as another route just wrote it (a contract sent): this screen holds that version now. */
+  const take = (l: Lead) => {
+    setLead(l);
+    onChange(l);
+  };
+  return { lead, message, said, msgKey, proofs, log, missed, retry, patch, take };
 }
 
 type Editing =
@@ -315,7 +339,17 @@ function useLeadActions({
   const { l, booked, which, first } = view;
   const snoozeFor = (d: number) => run(patch({ snoozeUntil: new Date(now() + d * DAY_MS).toISOString() }), "Snoozed.");
   const archive = () => run(patch({ archive: !l.archivedAt }), l.archivedAt ? "Back in the list." : "Archived.");
-  const setStage = (s: Stage) => l.stage !== s && run(patch({ stage: s }));
+  // A lead just moved to Quoted: the page brings up its "back on" day.
+  const [justQuoted, setJustQuoted] = React.useState(false);
+  const setStage = (s: Stage) => {
+    if (l.stage === s && !l.outcome) return;
+    const p = patch({ stage: s });
+    run(p);
+    p.then(
+      () => setJustQuoted(s === "Quoted"),
+      () => {},
+    );
+  };
 
   const replyLink = React.useRef<HTMLAnchorElement>(null);
   React.useEffect(() => {
@@ -352,7 +386,7 @@ function useLeadActions({
     )
       desk("no-show", "Marked a no-show.");
   };
-  return { editing, setEditing, addingTask, setAddingTask, run, snoozeFor, archive, setStage, replyLink, cancelMine, noShow };
+  return { editing, setEditing, addingTask, setAddingTask, run, snoozeFor, archive, setStage, justQuoted, replyLink, cancelMine, noShow };
 }
 type LeadActions = ReturnType<typeof useLeadActions>;
 type SnoozeItem = { label: string; onClick: () => void } | { type: "divider" };
@@ -393,7 +427,8 @@ function LeadMoreMenu({
                 title: "Snooze",
                 items: snoozeItems.filter((i): i is { label: string; onClick: () => void } => "label" in i),
               },
-              { label: "Mark as lost", onClick: () => setStage("Lost") },
+              // Under the rules, who said no is picked beside the stage.
+              ...(LEAD_RULES ? [] : [{ label: "Mark as lost", onClick: () => setStage("Lost") }]),
             ]
           : []),
         ...(l.trashedAt ? [] : [{ label: l.archivedAt ? "Unarchive" : "Archive", onClick: archive }]),
@@ -478,7 +513,9 @@ function LeadReplyBar({
           variant="primary"
           icon={<Icon icon={PlaneGlyph} />}
           onClick={() =>
-            draft && openDraft ? openDraft(draft.id) : onWrite({ subject: `Re: your ${l.kind ?? "shoot"} inquiry`, text: `Hi ${first},\n\n` })
+            draft && openDraft
+              ? openDraft(draft.id)
+              : onWrite({ subject: `Re: your ${l.kind ?? "shoot"} inquiry`, text: `Hi ${first},\n\n` })
           }
         />
       )}
@@ -584,16 +621,44 @@ function LeadTimeline({
   );
 }
 
+/** A quote's own snooze, beside its follow-up marks: the morning (9:00 Pacific) it comes back if they have not written.
+    `show`: the quote was just sent, so the page scrolls to it. */
+function BackOn({ until, show, onPick }: { until?: string; show: boolean; onPick: (iso: string) => void }) {
+  const box = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (show) box.current?.scrollIntoView?.({ block: "center" });
+  }, [show]);
+  return (
+    <div ref={box}>
+      <DateInput
+        label="If they don't reply, back on"
+        size="sm"
+        format="date"
+        value={until && Date.parse(until) > now() ? (ymdPT(Date.parse(until)) as never) : undefined}
+        min={plusDays(ymdPT(), 1) as never}
+        onChange={(v) => {
+          if (!v) return;
+          const [y, m, d] = v.split("-").map(Number);
+          onPick(new Date(instantIn(y, m, d, 9 * 60)).toISOString());
+        }}
+      />
+    </div>
+  );
+}
+
 /** What to do now, first on the page, with how long it has waited. `reply` sits beside it (none on a phone, where it is the bottom bar). */
 function LeadNextCard({
   view,
   reply,
   lead,
+  backOn,
   phone,
 }: {
   view: LeadView;
   reply: React.ReactNode;
   lead: Lead | null;
+  /** The quote's "back on" day (`BackOn`), under its marks. */
+  backOn?: React.ReactNode;
   /** On a phone the card carries the step's button and Snooze itself; `do` is the step, `snoozeItems` the menu. */
   phone?: { do: (() => void) | null; label: string; snoozeItems: SnoozeItem[] };
 }) {
@@ -620,6 +685,7 @@ function LeadNextCard({
               </HStack>
             ) : null}
             {lead ? <Cadence l={lead} /> : null}
+            {backOn}
             {phone ? (
               <HStack gap={2}>
                 {phone.do ? <Button label={phone.label} variant="secondary" onClick={phone.do} /> : null}
@@ -667,7 +733,7 @@ export function LeadDesk({
   const [asked, setAsked] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
   const [writing, setWriting] = React.useState<{ subject: string; text: string; n: number } | null>(null);
-  const { lead, message, said, msgKey, proofs, log, missed, retry, patch } = useLeadDetail({ summary, initial, onChange, reload });
+  const { lead, message, said, msgKey, proofs, log, missed, retry, patch, take } = useLeadDetail({ summary, initial, onChange, reload });
   const view = leadView(lead, summary, templates, now());
   const actions = useLeadActions({
     view,
@@ -676,7 +742,7 @@ export function LeadDesk({
     report: (p, ok) => p.then(() => setNote(ok ?? null)).catch((e: unknown) => setNote(errorText(e))),
     reload,
   });
-  const { editing, setEditing, addingTask, setAddingTask, run, snoozeFor, setStage, replyLink } = actions;
+  const { editing, setEditing, addingTask, setAddingTask, run, snoozeFor, setStage, justQuoted, replyLink } = actions;
 
   // A new ask from the palette opens its form, once (state adjusted in render, not an effect).
   const [seenAsk, setSeenAsk] = React.useState(ask?.n);
@@ -750,7 +816,7 @@ export function LeadDesk({
     ) : null;
   const timeline = <LeadTimeline view={view} lead={lead} log={log} message={message} wide={size === "wide"} />;
 
-  const at0 = ROAD.indexOf(l.stage as (typeof ROAD)[number]);
+  const at0 = ROAD.indexOf(listStage(l) as (typeof ROAD)[number]);
 
   const [contactOpen, setContactOpen] = React.useState(false);
   // What to do now, first on the page. On a phone its buttons sit in the bar at the bottom.
@@ -765,11 +831,20 @@ export function LeadDesk({
             ? openDraft(draft.id)
             : setWriting({ subject: `Re: your ${l.kind ?? "shoot"} inquiry`, text: `Hi ${view.first},\n\n`, n: (writing?.n ?? 0) + 1 });
   const nextCard =
-    step || late || l.stage === "Quoted" ? (
+    step || late || listStage(l) === "Quoted" ? (
       <LeadNextCard
         view={view}
         reply={phoneSize ? null : reply}
         lead={lead}
+        backOn={
+          LEAD_RULES && lead && listStage(l) === "Quoted" ? (
+            <BackOn
+              until={l.ifNoReply ? l.snoozeUntil : undefined}
+              show={justQuoted}
+              onPick={(iso) => run(patch({ snoozeUntil: iso, ifNoReply: true }), `Back on ${dayLabel(iso)} if they don't reply.`)}
+            />
+          ) : null
+        }
         phone={phoneSize ? { do: doStep, label: primary?.label ?? "Write reply", snoozeItems } : undefined}
       />
     ) : null;
@@ -797,7 +872,7 @@ export function LeadDesk({
                     items={snoozeItems}
                   />
                 )}
-                {phoneSize || l.stage === "Lost" ? null : (
+                {LEAD_RULES || phoneSize || listStage(l) === "Lost" ? null : (
                   <Button label="Mark as lost" variant="ghost" size="sm" onClick={() => setStage("Lost")} />
                 )}
                 {more}
@@ -806,7 +881,11 @@ export function LeadDesk({
                 <StackItem size="fill">
                   <VStack gap={1}>
                     <Text type="body" size="sm" color="secondary">
-                      {[shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind), l.when ? dayLabel(l.when) : null, lead?.source ? `Came from ${lead.source}` : null]
+                      {[
+                        shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind),
+                        sessionIso(l) ? dayLabel(sessionIso(l)!) : null,
+                        lead?.source ? `Came from ${lead.source}` : null,
+                      ]
                         .filter(Boolean)
                         .join(" · ") || "Lead"}
                     </Text>
@@ -877,7 +956,7 @@ export function LeadDesk({
               {needsRenewal(l) && l.licence ? (
                 <Banner status="info" title={`Licence ends ${endDay(l.licence.end)}`} description={l.licence.use} />
               ) : null}
-              {asked && l.stage === "Inquiry" ? (
+              {asked && listStage(l) === "Inquiry" ? (
                 <Banner
                   status="info"
                   title="Sent it?"
@@ -913,56 +992,81 @@ export function LeadDesk({
               ) : null}
 
               <Section>
-                <HStack gap={4} vAlign="end" wrap="wrap">
-                  <StackItem size="fill">
-                    <VStack gap={1}>
-                      <HStack gap={2} vAlign="center">
+                <VStack gap={3}>
+                  {LEAD_RULES && lead ? (
+                    <StageBox lead={lead} log={log} setStage={setStage} setShoot={(on) => patch({ shootOn: on })} />
+                  ) : null}
+                  <HStack gap={4} vAlign="end" wrap="wrap">
+                    {LEAD_RULES ? null : (
+                      <>
                         <StackItem size="fill">
-                          <Text type="label">{l.stage}</Text>
+                          <VStack gap={1}>
+                            <HStack gap={2} vAlign="center">
+                              <StackItem size="fill">
+                                <Text type="label">{stageLabel(l)}</Text>
+                              </StackItem>
+                              {at0 >= 0 ? (
+                                <Text type="code" size="xsm" color="secondary">
+                                  {at0 + 1} of {ROAD.length}
+                                </Text>
+                              ) : null}
+                            </HStack>
+                            {at0 >= 0 ? <ProgressBar label="Stage" isLabelHidden value={at0 + 1} max={ROAD.length} /> : null}
+                          </VStack>
                         </StackItem>
-                        {at0 >= 0 ? (
-                          <Text type="code" size="xsm" color="secondary">
-                            {at0 + 1} of {ROAD.length}
-                          </Text>
-                        ) : null}
-                      </HStack>
-                      {at0 >= 0 ? <ProgressBar label="Stage" isLabelHidden value={at0 + 1} max={ROAD.length} /> : null}
-                    </VStack>
-                  </StackItem>
-                  <Selector
-                    label="Stage"
-                    isLabelHidden
-                    size="sm"
-                    variant="secondary"
-                    value={l.stage}
-                    onChange={(v) => isStage(v) && setStage(v)}
-                    options={[...STAGES]}
-                  />
-                  <Selector
-                    label="Deal"
-                    isLabelHidden
-                    size="sm"
-                    variant="secondary"
-                    value={dealOf(l) === "collab" ? "Collab" : "Paid"}
-                    onChange={(v) => {
-                      const d = v === "Collab" ? "collab" : "paid";
-                      if (d !== dealOf(l)) run(patch({ deal: d }), `Marked ${d}.`);
-                    }}
-                    options={["Paid", "Collab"]}
-                  />
-                  {l.stage === "Lost" ? (
+                        <Selector
+                          label="Stage"
+                          isLabelHidden
+                          size="sm"
+                          variant="secondary"
+                          value={l.stage}
+                          onChange={(v) => isStage(v) && setStage(v)}
+                          options={[...STAGES]}
+                        />
+                      </>
+                    )}
+                    {/* A stored outcome can be opened again with the rules off too. */}
+                    {l.stage === "Lost" ? null : l.outcome ? (
+                      <Button label="Reopen" variant="secondary" size="sm" onClick={() => run(patch({ outcome: null }), "Reopened.")} />
+                    ) : LEAD_RULES ? (
+                      ENDS.map(([outcome, label]) => (
+                        <Button key={outcome} label={label} variant="ghost" size="sm" onClick={() => run(patch({ outcome }), "Closed.")} />
+                      ))
+                    ) : null}
                     <Selector
-                      label="Why it was lost"
+                      label="Deal"
                       isLabelHidden
                       size="sm"
                       variant="secondary"
-                      placeholder="Why it was lost"
-                      value={lead?.lostReason || undefined}
-                      onChange={(v) => run(patch({ lostReason: v }), "Saved.")}
-                      options={LOST_REASONS}
+                      value={dealOf(l) === "collab" ? "Collab" : "Paid"}
+                      onChange={(v) => {
+                        const d = v === "Collab" ? "collab" : "paid";
+                        if (d !== dealOf(l)) run(patch({ deal: d }), `Marked ${d}.`);
+                      }}
+                      options={["Paid", "Collab"]}
                     />
-                  ) : null}
-                </HStack>
+                    {LEAD_RULES && lead && listStage(l) === "Quoted" ? (
+                      <Button
+                        label={lead.quoteYes ? `Said yes ${dayLabel(lead.quoteYes)}` : "They said yes"}
+                        variant={lead.quoteYes ? "ghost" : "secondary"}
+                        size="sm"
+                        onClick={() => run(patch({ quoteYes: !lead.quoteYes }), lead.quoteYes ? "Yes taken back." : "They said yes.")}
+                      />
+                    ) : null}
+                    {listStage(l) === "Lost" ? (
+                      <Selector
+                        label={l.outcome === "declined" ? "Why I said no" : "Why it was lost"}
+                        isLabelHidden
+                        size="sm"
+                        variant="secondary"
+                        placeholder={l.outcome === "declined" ? "Why I said no" : "Why it was lost"}
+                        value={lead?.lostReason || undefined}
+                        onChange={(v) => run(patch({ lostReason: v }), "Saved.")}
+                        options={LOST_REASONS}
+                      />
+                    ) : null}
+                  </HStack>
+                </VStack>
               </Section>
 
               {/* The message itself reads first in Conversation once the lead is in; its uploads stay here. */}
@@ -1190,8 +1294,8 @@ export function LeadDesk({
                       {shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind) ?? <Text color="secondary">Not set</Text>}
                     </MetadataListItem>
                     <MetadataListItem label="Date">
-                      {l.when ? (
-                        dateTimeLabel(l.when)
+                      {sessionLabel(l) ? (
+                        sessionLabel(l)
                       ) : form.date ? (
                         <Text>
                           {formDateLabel(form.date)} <Text color="secondary">from their message, not booked</Text>
@@ -1252,7 +1356,7 @@ export function LeadDesk({
               </Section>
 
               {/* A plan is for a shoot in sight: from the quote on, or once one exists. */}
-              {lead?.plan || (["Quoted", "Confirmed", "Shot"] as Stage[]).includes(l.stage) ? (
+              {lead?.plan || (["Quoted", "Confirmed", "Shot"] as Stage[]).includes(listStage(l)) ? (
                 <Section>
                   <PlanSection
                     plan={lead?.plan}
@@ -1276,7 +1380,8 @@ export function LeadDesk({
                 />
               </Section>
 
-              {WON.includes(l.stage) ? (
+              {/* Paperwork from Confirmed on; under the rules, on a quote too: its contract is prepared before the yes and sent after it. */}
+              {outcomeOf(l) === "won" || (LEAD_RULES && listStage(l) === "Quoted" && lead) ? (
                 <Section>
                   <VStack gap={3}>
                     <Heading level={2}>Paperwork</Heading>
@@ -1304,7 +1409,13 @@ export function LeadDesk({
                         </MetadataListItem>
                       ))}
                     </MetadataList>
-                    {summary.id ? <ContractBlock leadId={summary.id} changed={reload} /> : null}
+                    {summary.id ? (
+                      <ContractBlock
+                        leadId={summary.id}
+                        changed={(l) => (l ? take(l) : reload())}
+                        waits={LEAD_RULES && !!lead && !quoteOk(lead)}
+                      />
+                    ) : null}
                   </VStack>
                 </Section>
               ) : null}
