@@ -70,6 +70,18 @@ describe("desk states", () => {
     await waitFor(() => expect(n("=/api/leads")).toBe(2));
   });
 
+  it.each(["Leads", "Money"])("%s: a failed list is never a zero", async (page) => {
+    stub([["/invoices", ok({ invoices: [], quotes: [] })], ...leads(down)]);
+    render(<LeadsDesk />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Today" })).toBeTruthy();
+    expect(screen.getByText("Couldn't load leads.")).toBeTruthy();
+    fireEvent.click(screen.getAllByText(page)[0]);
+    if (page === "Money") fireEvent.click((await screen.findAllByText("Licences"))[0]);
+    else expect(screen.getByRole("radio", { name: "Open \u2013" })).toBeTruthy();
+    expect(await screen.findByText("Couldn't load leads.")).toBeTruthy();
+    expect(screen.queryByText(/\b0 on/)).toBeNull();
+  });
+
   it("Today: Couldn't load overdue invoices, and Retry reads them again", async () => {
     const n = stub([["/invoices", down], ...leads(ok({ leads: [lead("a", { name: "Ana" })] }))]);
     render(<LeadsDesk />);

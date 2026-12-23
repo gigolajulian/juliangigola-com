@@ -115,6 +115,40 @@ describe("LeadsDesk", () => {
     expect(await screen.findByText(/Owed did not load/)).toBeTruthy();
   });
 
+  it("opens the lead a tapped notification names, even before the list has it", async () => {
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve(
+        Response.json(
+          url.includes("templates")
+            ? { templates: [] }
+            : url.includes("traffic")
+              ? { visits: 0, days: [] }
+              : url.includes("?id=new")
+              ? { lead: { ...lead, id: undefined, email: "new@x.com", name: "Noor", events: [] } }
+              : { leads: [lead] },
+        ),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    history.replaceState(null, "", "/admin/leads?lead=new");
+    render(<LeadsDesk />);
+    expect((await screen.findAllByRole("heading", { name: "Noor" })).length).toBeGreaterThan(0);
+    expect(location.search).toBe("");
+  });
+
+  it("says so when a tapped notification's lead is gone", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(url === "/api/leads" ? Response.json({ leads: [lead] }) : Response.json({ error: "No such lead." }, { status: 404 })),
+      ),
+    );
+    history.replaceState(null, "", "/admin/leads?lead=gone");
+    render(<LeadsDesk />);
+    expect(await screen.findByText(/That lead did not open/)).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Today" })).toBeTruthy();
+  });
+
   it("asks for the sign-in again when the desk is not authorized", async () => {
     vi.stubGlobal(
       "fetch",

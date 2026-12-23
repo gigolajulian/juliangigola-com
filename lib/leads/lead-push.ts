@@ -32,14 +32,17 @@ const TITLE: Partial<Record<LeadEvent["kind"], string>> = {
   download: "Finals downloaded",
 };
 
-export function pushFor(lead: Lead, event: LeadEvent): Push | null {
+/** Where a ping about a lead lands: the desk, with that lead open (`openPushed` in components/leads/desk.tsx). */
+export const leadUrl = (id?: string) => (id ? `/admin/leads?lead=${encodeURIComponent(id)}` : "/admin/leads");
+
+export function pushFor(lead: Lead, event: LeadEvent, id?: string): Push | null {
   // A payment pings unless it is a deposit: the booking already did.
   const title = event.kind === "payment" && !/deposit/i.test(event.note ?? "") ? "Payment in" : TITLE[event.kind];
   if (!title) return null;
   // No tag: on iOS a push with an earlier one's tag replaces it without a banner.
   // A booking or call says when the session is, in Pacific (Julian, 2026-12-10).
   const when = event.kind === "booking" || event.kind === "call" ? whenPT(lead.when) : "";
-  return { title, body: [lead.name, lead.kind, when].filter(Boolean).join(", "), url: "/admin/leads" };
+  return { title, body: [lead.name, lead.kind, when].filter(Boolean).join(", "), url: leadUrl(id) };
 }
 
 /** Pings every device. Never throws: the lead is already stored. */
