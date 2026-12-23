@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 vi.mock("@/lib/leads/enquiry-action", () => ({ submitEnquiry: vi.fn() }));
 const flag = vi.hoisted(() => ({ on: true }));
@@ -196,11 +196,19 @@ describe("the questions before the free call", () => {
     expect(screen.getByRole("button", { name: /Brand campaign/ }).getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("portraits, headshots and grad go to the sessions with no more questions", () => {
+  it("portraits, headshots and grad are three cards before cover art, each to its own session with no more questions", () => {
     render(<SessionBook slug="consultation" />);
-    press("Portraits, headshots or grad");
-    expect(screen.queryByRole("slider")).toBeNull();
-    expect(screen.getByRole("link", { name: "See sessions" }).getAttribute("href")).toBe("/book");
+    const cards = within(screen.getByRole("group", { name: "What are you planning?" })).getAllByRole("button");
+    expect(cards.map((c) => c.textContent).slice(-4)).toEqual(["Portraits", "Headshots", "Grad", "Cover art"]);
+    for (const [card, name, href] of [
+      ["Portraits", "Book portraits", "/book/portraits"],
+      ["Headshots", "Book headshots", "/book/headshots"],
+      ["Grad", "Book graduation", "/book/graduation"],
+    ]) {
+      press(card);
+      expect(screen.queryByRole("slider")).toBeNull();
+      expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(href);
+    }
   });
 });
 

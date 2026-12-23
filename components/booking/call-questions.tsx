@@ -34,11 +34,12 @@ const PHOTO: Record<Kind, string> = {
   Editorial: "/work/aegis/cover.jpg",
   Wedding: "/work/weddings/03.jpg",
   Event: "/work/events/01.jpg",
+  Portraits: "/work/channel-orange/05.jpg",
+  Headshots: SESSIONS.headshots.photo.d,
+  Grad: SESSIONS.graduation.photo.d,
   "Cover art": "/covers/the-description.jpg",
-  [PRICED]: "/work/channel-orange/05.jpg",
 };
 const photoOf = (k: Kind): Session["photo"] => ({ d: PHOTO[k], l: PHOTO[k], at: { d: "50% 30%", l: "50% 30%" } });
-const FROM = Math.min(...(["portraits", "headshots", "graduation"] as const).flatMap((s) => SESSIONS[s].from ?? []));
 
 type Stage = "ask" | "poor" | "times";
 type Budget = number | typeof NOT_SURE | null;
@@ -100,7 +101,8 @@ export function CallQuestions({
     }, answers);
   } else {
     const poor = stage === "poor" && answers;
-    const priced = kind === PRICED;
+    const slug = kind && PRICED[kind];
+    const priced = slug && SESSIONS[slug];
     page = (
       <FlowShell
         h1={h1}
@@ -111,7 +113,7 @@ export function CallQuestions({
         sub={poor ? undefined : "Free call, 15 min. Three answers first, so I come prepared."}
         photo={photo}
         fades={seen.map((k) => ({ src: PHOTO[k], on: k === kind }))}
-        name={priced ? "Sessions" : (kind ?? "Consultation")}
+        name={kind ?? "Consultation"}
         sum={[]}
         includes={[priced ? "Books online, set price" : "Phone or video, 15 min"]}
         body={
@@ -136,7 +138,7 @@ export function CallQuestions({
                 />
               </div>
               {priced ? (
-                <p className="cq-priced">These have a set price, from ${FROM}, and book online. No call needed.</p>
+                <p className="cq-priced">Set price{priced.from ? `, from $${priced.from}` : ""}. Books online, no call needed.</p>
               ) : (
                 <>
                   <div role="group" aria-label="Budget" data-private="">
@@ -187,8 +189,8 @@ export function CallQuestions({
                 {priced ? "No questions to answer" : left ? `${left} left` : "All set"}
               </p>
               {priced ? (
-                <Link className="btn fill" href="/book" prefetch={false}>
-                  See sessions
+                <Link className="btn fill" href={`/book/${slug}`} prefetch={false}>
+                  Book {priced.name.toLowerCase()}
                 </Link>
               ) : (
                 <button

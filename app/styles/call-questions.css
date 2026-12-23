@@ -5,9 +5,9 @@
 .v3 .cq button{padding:0;background:none;border:0;border-radius:0;color:var(--ink);text-align:left;cursor:pointer}
 .v3 .cq-priced{margin:0;padding:12px 0;border-block:1px solid var(--line)}
 
-/* kinds: a row of six on a computer, a swipe row on a phone; the words are on the photo in both themes */
-.v3 .cq-kinds{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-.v3 .cq-kinds button{position:relative;height:164px;overflow:hidden;background:var(--night);color:rgb(var(--on-photo))}
+/* kinds: two rows of four on a computer, a swipe row on a phone; the words are on the photo in both themes */
+.v3 .cq-kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.v3 .cq-kinds button{position:relative;height:96px;overflow:hidden;background:var(--night);color:rgb(var(--on-photo))}
 .v3 .cq-kinds img{object-fit:cover;object-position:50% 30%;opacity:.72;transition:opacity var(--ds-hover) var(--ds-out)}
 .v3 .cq-kinds button::after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,rgb(var(--scrim) / .87))}
 .v3 .cq-kinds b{position:absolute;z-index:1;left:10px;right:6px;bottom:11px;font:800 1rem/1.08 var(--display);letter-spacing:-.025em}
@@ -68,7 +68,7 @@
 .v3 .f-photo .cq-ph[data-on][data-in]{opacity:1;scale:none}
 
 /* stacked layouts: the tiles are the photos, so the banner over them goes */
-@media (max-width:800px),(max-width:1100px) and (orientation:portrait){.v3 .flow:has(.cq) .f-photo{display:none}}
+@media (max-width:800px),(max-width:1100px) and (orientation:portrait){.v3 .flow:has(.cq) .f-photo{display:none}.v3 .cq-kinds button{height:132px}}
 @media (max-width:800px){
   .v3 .cq{gap:20px}
   .v3 .cq-kinds{display:flex;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:var(--g);overscroll-behavior-x:contain;scrollbar-width:none;margin-inline:calc(-1 * var(--g)) calc(-1 * var(--gr));padding-inline:var(--g) var(--gr)}
@@ -85,8 +85,6 @@
   .v3 .f-bar:has(.cq-back){flex-wrap:nowrap}
   .v3 .f-bar .cq-back+.f-hint{flex:1 1 0}
 }
-/* a small laptop beside the photo: six across would cut the words */
-@media (min-width:801px) and (max-width:1279.98px) and (orientation:landscape){.v3 .cq-kinds{grid-template-columns:repeat(3,minmax(0,1fr))}.v3 .cq-kinds button{height:112px}}
 /* a phone at 200% zoom */
 @media (max-width:319.98px){.v3 .cq-when{grid-template-columns:1fr 1fr}.v3 .cq-amt{flex-wrap:wrap;gap:0 20px}}
 @media (prefers-reduced-motion:reduce){.v3 .cq-place[data-roll]>span,.v3 .cq-place[data-was]::after{animation:none}.v3 .f-photo .cq-ph{scale:none;transition:none}.v3 .cq :is(img,button){transition:none}}

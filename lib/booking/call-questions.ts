@@ -6,10 +6,14 @@ import { TZ } from "@/lib/time-zone";
  * next; `parseBooking` (`lib/booking/engine.ts`) checks them against the same lists. No React and no DOM.
  * ─────────────────────────────────────────────────────────────── */
 
-/** The kind that has a set price and books online, so it needs no call. */
-export const PRICED = "Portraits, headshots or grad";
-export const KINDS = ["Brand campaign", "Editorial", "Wedding", "Event", "Cover art", PRICED] as const;
+export const KINDS = ["Brand campaign", "Editorial", "Wedding", "Event", "Portraits", "Headshots", "Grad", "Cover art"] as const;
 export type Kind = (typeof KINDS)[number];
+/** The kinds with a set price, and the session each books online, so they need no call. */
+export const PRICED: Partial<Record<Kind, "portraits" | "headshots" | "graduation">> = {
+  Portraits: "portraits",
+  Headshots: "headshots",
+  Grad: "graduation",
+};
 
 /** The least a kind starts at, in dollars (Julian, 2026-12-22). A kind not here has no minimum. It only picks the page
     shown: the server never refuses a call over it. */
