@@ -85,7 +85,7 @@ export const DISCIPLINE_SEO: Record<string, PageSeo> = {
       `Fashion and editorial photography across the SF Bay Area: ${n} editorials and lookbooks with models, stylists, and credits. Published in Wired.`,
   },
   campaigns: {
-    title: "Brand Campaign Photographer and Director, California",
+    title: "Brand Campaign Photographer, California",
     description: (n) =>
       `Brand campaign photographer and director, California based, travel worldwide. ${n} campaigns for brands like WIRED, SAGO, and Goodcult, shot and directed.`,
   },
