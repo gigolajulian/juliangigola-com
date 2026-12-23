@@ -20,7 +20,7 @@
 
 /* months, arrows, the view button */
 .v3 .dp-top{display:flex;align-items:center;gap:4px;font-size:13px}
-.v3 .dp-mo{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;margin-left:-10px}
+.v3 .dp-mo{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;margin-left:-10px;padding-right:12px;mask:linear-gradient(90deg,#000 calc(100% - 20px),#0000)}
 .v3 .dp-mo button{position:relative;flex:none;min-height:44px;padding:0 10px;color:var(--mute);transition:color var(--ds-hover,.2s)}
 .v3 .dp-mo button:focus-visible{outline-offset:-3px}
 .v3 .dp-mo [aria-pressed="true"]{color:var(--ink);font-weight:500}
@@ -121,6 +121,11 @@
 .v3 .dp:is([data-view="day"],[data-view="month"]) .dp-arr{display:none}
 .v3 .dp-arr button{width:32px}}
 @container dp (max-width:300px){
+.v3 .dp-top{font-size:12px}
+.v3 .dp-view>button{padding-left:4px;gap:6px}
+.v3 .dp-mo{margin-left:-6px;padding-right:8px;mask-image:linear-gradient(90deg,#000 calc(100% - 14px),#0000)}
+.v3 .dp-mo button{padding:0 6px}
+.v3 .dp-mo [aria-pressed="true"]::after{left:6px;right:6px}
 .v3 .dp-strip button{width:60px}
 .v3 .dp-row{grid-template-columns:40px repeat(var(--c),minmax(0,1fr))}
 .v3 .dp-row .dp-t{font-size:.75rem;letter-spacing:-.03em}
