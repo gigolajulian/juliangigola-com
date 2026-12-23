@@ -8,7 +8,6 @@ import { WEEKDAYS, localDayKey, monthCells } from "@/components/booking/picker/d
 import { AHEAD, clock, fromIso, minutesOf, type PickedTime } from "@/components/booking/picker/parts";
 import { headParts, hourGrid, hourLabel, longDay, monthsBetween, nearest, shortWeekday } from "@/components/booking/picker/day-grid";
 import { skyColors } from "@/lib/booking/sky";
-import { clockLabel } from "@/lib/booking/clock";
 import { DAY_MS } from "@/lib/time-zone";
 import { noSubscribe } from "@/lib/utils";
 
@@ -465,7 +464,7 @@ function Cards({ days, date, on, time, away }: Cells & { date: string }) {
       {list.map((x) => {
         const m = minutesOf(x);
         return (
-          <Slot key={x} date={date} x={x} on={on} stop={x === stop} time={time} away={away} label={clockLabel(m)}>
+          <Slot key={x} date={date} x={x} on={on} stop={x === stop} time={time} away={away} label={hourLabel(m)}>
             {hour(m)}
             <small>{clock(m)[1]}</small>
           </Slot>
@@ -512,7 +511,7 @@ function WeekCells({ days, page, on, time, away, cols }: Cells & { page: string[
   const grid = React.useMemo(() => hourGrid(days, page), [days, page]);
   const flat = page.flatMap((k) => days[k]);
   const stop = flat.includes(on) ? on : grid.map((m) => flat.find((x) => minutesOf(x) === m)).find(Boolean);
-  const half = grid.some((m) => m % 60 === 30) && grid.length > 12;
+  const half = grid.length > 12 && grid.every((m) => m % 30 === 0);
   const blank = Array.from({ length: cols - page.length }, (_, i) => <span key={`b${i}`} />);
   return (
     <>
@@ -534,7 +533,7 @@ function WeekCells({ days, page, on, time, away, cols }: Cells & { page: string[
           {page.map((k) => {
             const x = days[k].find((s) => minutesOf(s) === m);
             return x ? (
-              <Slot key={k} date={k} x={x} on={on} stop={x === stop} time={time} away={away} label={`${longDay(k)}, ${clockLabel(m)}`}>
+              <Slot key={k} date={k} x={x} on={on} stop={x === stop} time={time} away={away} label={`${longDay(k)}, ${hourLabel(m)}`}>
                 {hour(m)}
               </Slot>
             ) : (

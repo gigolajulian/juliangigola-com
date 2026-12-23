@@ -43,12 +43,12 @@
 .v3 .dp-view [role="menu"] button:focus-visible{outline-offset:-4px}
 
 /* one open time */
-.v3 .dp .dp-t{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;gap:5px;min-height:64px;border:1px solid var(--edge);font:800 1.3125rem/1 var(--display);letter-spacing:-.04em;white-space:nowrap;font-variant-numeric:tabular-nums;transition:color var(--ds-hover,.2s)}
+.v3 .dp .dp-t{position:relative;isolation:isolate;display:flex;flex-wrap:wrap;align-content:center;align-items:baseline;justify-content:center;column-gap:5px;min-height:64px;border:1px solid var(--edge);font:800 1.3125rem/1 var(--display);letter-spacing:-.04em;white-space:nowrap;font-variant-numeric:tabular-nums;transition:color var(--ds-hover,.2s)}
 .v3 .dp button.dp-t::before{content:"";position:absolute;left:-1px;right:-1px;bottom:-1px;height:2px;/* --tone is text-dark on the light ground; an edge can be brighter */background:color-mix(in oklab,var(--tone,transparent) 45%,var(--tc,transparent));z-index:1}
 .v3 .dp button.dp-t[aria-pressed="true"]{color:var(--bg);z-index:2}
 .v3 .dp button.dp-t[aria-pressed="true"]::after{content:"";position:absolute;inset:-1px;background:var(--ink);z-index:-1}
 .v3 .dp button.dp-t[aria-pressed="true"]::before{height:4px}
-.v3 .dp .dp-t small{font:400 11px/1 var(--mono,"IBM Plex Mono"),monospace;letter-spacing:.04em;margin-top:.45em;color:var(--mute)}
+.v3 .dp .dp-t small{font:400 11px/1 var(--mono,"IBM Plex Mono"),monospace;letter-spacing:.04em;color:var(--mute)}
 .v3 .dp .dp-t[aria-pressed="true"] small{color:inherit;opacity:.8}
 @media (hover:hover){
 .v3 .dp button.dp-t:hover{border-color:var(--ink);z-index:2}
@@ -107,8 +107,7 @@
 /* narrow columns: phones, and a tablet's column beside the photo */
 @container dp (max-width:559.98px){
 .v3 .dp-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
-.v3 .dp-cards .dp-t{min-height:60px;font-size:min(1.3125rem,5.4cqi);gap:4px}
-.v3 .dp .dp-cards small{font-size:min(11px,3.1cqi)}
+.v3 .dp-cards .dp-t{min-height:60px;font-size:min(1.3125rem,5.4cqi);column-gap:3px}
 .v3 .dp-strip button{width:66px;height:78px}
 .v3 .dp-strip b{font-size:min(1.9375rem,34px)}
 .v3 .dp-strip .lbl{letter-spacing:.08em}
@@ -129,7 +128,7 @@
 .v3 .dp-heads b,.v3 .dp-week b{font-size:1.25rem}}
 
 @media (max-width:800px){:root[data-daypick] .v3 .f-bar:has(.dp-sum) .btn.fill{flex:none}}
-@media (pointer:coarse){.v3 .dp-row.low .dp-t{min-height:37px}}
+@media (pointer:coarse){.v3 .dp-row.low .dp-t{min-height:37px}.v3 .dp button.dp-find{min-height:44px;margin-top:-12px}}
 
 /* Phones, /book only: my photo beside the heading and the session line. Up from the wait on, so nothing moves when the
    times land; it steps aside while the session tiles are open. */

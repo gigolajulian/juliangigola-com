@@ -66,7 +66,7 @@ describe("DayPicker", () => {
   it("opens on Day with the first open time picked", () => {
     start();
     expect(head()).toBe("Thu 24, 10 AM");
-    expect(screen.getByRole("button", { name: "10:00 AM" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "10 AM" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("shows a card for each open time, and nothing for a closed one", () => {
@@ -83,7 +83,7 @@ describe("DayPicker", () => {
   it("carries the hour to another day, takes the nearest with a reason, then gives the hour back", () => {
     const log = vi.fn();
     start({ log });
-    fireEvent.click(screen.getByRole("button", { name: "12:00 PM" }));
+    fireEvent.click(screen.getByRole("button", { name: "12 PM" }));
     fireEvent.click(screen.getByRole("button", { name: "Saturday, December 26" }));
     // 10 AM and 2 PM are both two hours off: the earlier one
     expect(head()).toBe("Sat 26, 10 AM");
@@ -95,15 +95,15 @@ describe("DayPicker", () => {
 
   it("keeps the pick through Week and Month, and says what each view is for", () => {
     start();
-    fireEvent.click(screen.getByRole("button", { name: "11:00 AM" }));
+    fireEvent.click(screen.getByRole("button", { name: "11 AM" }));
     fireEvent.click(screen.getByRole("button", { name: /^View/ }));
     expect(screen.getByRole("menuitemradio", { name: /Compare days side by side/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("menuitemradio", { name: /^Week/ }));
-    expect(screen.getByRole("button", { name: "Thursday, December 24, 11:00 AM" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Thursday, December 24, 11 AM" }).getAttribute("aria-pressed")).toBe("true");
     view("Month");
     expect(
       within(screen.getByRole("group", { name: "Open times, Thursday, December 24" }))
-        .getByRole("button", { name: "11:00 AM" })
+        .getByRole("button", { name: "11 AM" })
         .getAttribute("aria-pressed"),
     ).toBe("true");
     expect(head()).toBe("Thu 24, 11 AM");
