@@ -141,7 +141,7 @@ describe("POST /api/book (a free call)", () => {
       expect(store.data.get(`b:${out.id}`)).toMatchObject({ answers: ASKED.answers, notes: `${told}\n\nTwo looks` });
       expect((await kv.row(kv.puts.find((k) => k.startsWith("msg:"))!)).message).toContain(told);
       const l = await lead();
-      expect(l).toMatchObject({ kind: "Brand campaign", when: START, stage: "Call booked" });
+      expect(l).toMatchObject({ kind: "brand campaign", when: START, stage: "Call booked" });
       expect(l.events.find((e) => e.kind === "call")?.note).toBe("Consultation | Brand campaign, $5,000, next month (Dec)");
       expect(l.quote).toBeUndefined();
     });

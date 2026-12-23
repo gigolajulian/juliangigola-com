@@ -408,7 +408,7 @@ export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?:
     },
     name: r.name,
     // The kind they picked is only a first word on it: one Julian or an earlier inquiry set stays.
-    ...(r.answers ? { kindIfNone: r.answers.kind ?? r.slug } : { kind: r.slug }),
+    ...(r.answers ? { kindIfNone: r.answers.kind?.toLowerCase() ?? r.slug } : { kind: r.slug }),
     when: r.start,
     ...(deposit ? { deposit } : {}),
     ...(r.paidInFull ? { paidInFull: r.paidInFull } : {}),
