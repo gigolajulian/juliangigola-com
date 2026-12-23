@@ -145,3 +145,48 @@ describe("ProofGallery", () => {
     expect(screen.getByText(/A copy is in your inbox/)).toBeTruthy();
   });
 });
+
+describe("ProofGallery with ?gallerynine=1", () => {
+  const three = {
+    included: 2,
+    frames: [
+      { id: "a", w: 2, h: 3, t: 100 },
+      { id: "b", w: 2, h: 3, t: 200 },
+      { id: "c", w: 3, h: 2, t: 9000 },
+    ],
+  };
+  const enter = async (over: Partial<PublicProof> = {}) => {
+    render(<ProofGallery token="t1" initial={proof({ ...three, ...over })} />);
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Maya" } });
+    fireEvent.change(screen.getByLabelText("Your email"), { target: { value: "a@b.co" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Open proofs" }).closest("form")!);
+    await screen.findByRole("button", { name: "Pick frame 1" });
+  };
+  const pick = (i: number) => fireEvent.click(screen.getByRole("button", { name: `Pick frame ${i}` }));
+
+  beforeEach(() => history.replaceState(null, "", "/?proofwall=0&gallerynine=1"));
+  afterEach(() => {
+    sessionStorage.clear();
+    history.replaceState(null, "", "/");
+  });
+
+  it("counts what is left, then what an extra costs, and heads each look", async () => {
+    await enter();
+    expect(screen.getByText(/\$25 each after 2/)).toBeTruthy();
+    expect(document.querySelector(".proof-meta")!.textContent).toBe("2 left");
+    pick(1);
+    pick(2);
+    expect(document.querySelector(".proof-meta")!.textContent).toBe("All 2 picked");
+    pick(3);
+    expect(document.querySelector(".proof-meta")!.textContent).toBe("1 extra, $25");
+    expect(screen.getAllByRole("navigation", { name: /^Look \d of 2/ })).toHaveLength(2);
+    expect(screen.getByText("2 frames · 2 picked")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Selects first" })).toBeNull();
+  });
+
+  it("stays off without the flag", () => {
+    history.replaceState(null, "", "/?proofwall=0&gallerynine=0");
+    render(<ProofGallery token="t1" initial={proof()} />);
+    expect(document.querySelector("[data-nine]")).toBeNull();
+  });
+});

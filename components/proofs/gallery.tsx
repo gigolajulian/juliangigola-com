@@ -7,6 +7,8 @@ import { amountOwed, cardPrice, closingSoon, lookStarts, shotOrder, THUMB_W, typ
 import { ProofWall, wallOn } from "@/components/proofs/wall";
 import { FrameSwipe, type Slide, type SwipeApi } from "@/components/proofs/frame-swipe";
 import { useProofSwipe } from "@/lib/flags/proofswipe";
+import { useGalleryNine } from "@/lib/flags/gallerynine";
+import { LookBar, Rows } from "@/components/proofs/nine";
 import { ProofCursor } from "@/components/proofs/cursor";
 import { useGridwall } from "@/lib/proofs/gridwall";
 import { looksLikeEmail, noSubscribe } from "@/lib/utils";
@@ -112,6 +114,7 @@ function useAutosave({
   locked,
   ready,
   setUnsaved,
+  setSavedKey,
 }: {
   token: string;
   email: string | null;
@@ -119,6 +122,8 @@ function useAutosave({
   locked: boolean;
   ready: boolean;
   setUnsaved: (v: boolean) => void;
+  /** The picks the server holds, joined: "Saved" shows only while they are the ones on screen. */
+  setSavedKey: (k: string) => void;
 }) {
   const saved = React.useRef<string | null>(null);
   React.useEffect(() => {
@@ -126,17 +131,21 @@ function useAutosave({
     const key = selects.join(",");
     if (saved.current === null || saved.current === key) {
       saved.current = key;
+      setSavedKey(key);
       return;
     }
     // A failed save says so in the bar and tries again on the next change.
     const t = setTimeout(() => {
       void postJson(`/api/proof/${token}`, { email, selects }, "PATCH").then((r) => {
-        if (r.ok) saved.current = key;
+        if (r.ok) {
+          saved.current = key;
+          setSavedKey(key);
+        }
         setUnsaved(!r.ok);
       });
     }, 600);
     return () => clearTimeout(t);
-  }, [selects, email, token, locked, ready, setUnsaved]);
+  }, [selects, email, token, locked, ready, setUnsaved, setSavedKey]);
 }
 
 /** The picks: what is selected (saved as it changes, never once sent), the grid's order, and "Selects first". */
@@ -160,6 +169,7 @@ function useProofSelection({
   // "Selects first" holds the picks it opened with, so a frame does not jump to the top under the finger.
   const [pinned, setPinned] = React.useState<string[]>([]);
   const [unsaved, setUnsaved] = React.useState(false);
+  const [savedKey, setSavedKey] = React.useState("");
   const byId = React.useMemo(() => new Map(frames.map((f, i) => [f.id, i])), [frames]);
   // Frame indexes in the order the grid shows them; the lightbox steps through the same order.
   const seq = React.useMemo(() => {
@@ -170,7 +180,7 @@ function useProofSelection({
   }, [frames, sort, pinned]);
   const ordered = [...selects].sort((a, b) => (byId.get(a) ?? 0) - (byId.get(b) ?? 0));
 
-  useAutosave({ token, email, selects, locked, ready, setUnsaved });
+  useAutosave({ token, email, selects, locked, ready, setUnsaved, setSavedKey });
 
   const toggle = (id: string) => {
     if (locked) return;
@@ -180,7 +190,7 @@ function useProofSelection({
     setPinned(ordered);
     setSort("picks");
   };
-  return { selects, setSelects, sort, setSort, selectsFirst, unsaved, byId, seq, ordered, toggle };
+  return { selects, setSelects, sort, setSort, selectsFirst, unsaved, saved: savedKey === selects.join(","), byId, seq, ordered, toggle };
 }
 
 /** Which frame is open big (an index into `frames`), stepping through the grid's order `seq`, and its keys. */
@@ -298,9 +308,12 @@ function useLookTracking({
 export function ProofGallery({ token, initial, notice }: { token: string; initial: PublicProof; notice?: string }) {
   const { included, price, balance } = initial;
   useProofSwipe(); // stamps the motion flag on <html> for the whole board, not only the viewer
+  const nine = useGalleryNine();
   // The server sends frames in the client's order (`clientOrder`); a page cached from before it re-sorts the same way.
   const frames = React.useMemo(() => (initial.ordered ? initial.frames : shotOrder(initial.frames)), [initial.frames, initial.ordered]);
   const starts = React.useMemo(() => (initial.ordered ? [] : lookStarts(frames)), [frames, initial.ordered]);
+  // Each look's frames, the whole gallery as one when it has no look breaks.
+  const looks = React.useMemo(() => (starts.length ? starts : [0]).map((from, k) => frames.slice(from, starts[k + 1])), [frames, starts]);
   const [email, setEmail] = React.useState<string | null>(null);
   const [ready, setReady] = React.useState(initial.submitted);
   const [view, setView] = React.useState<"all" | "selects">("all");
@@ -360,6 +373,7 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
   const owed = amountOwed({ selects, included, price, balance, paid: { amount: initial.paid } });
   const balDue = owed.balance / 100;
   const due = balDue + owed.n * price;
+  const left = leftLine({ n, included, extra, owes: owed.n * price, price });
   // The 800px copy for the grid and the walls; the lightbox keeps the whole frame.
   const thumb = (id: string) => thumbOf(token, id);
   // One array for the wall: a new one every render rebuilt the wall under its own landing (its columns and fades reset).
@@ -439,7 +453,7 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
 
   if (!ready && !wall)
     return (
-      <div className="proof">
+      <div className="proof" data-nine={nine || undefined}>
         <Top view={view} setView={setView} n={0} included={included} due={0} hideTabs />
         <Gate
           frames={frames.slice(0, 12).map((f) => thumb(f.id))}
@@ -458,7 +472,7 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
     const { paid } = sent;
     const sentOn = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(sent.at ? new Date(sent.at) : new Date());
     return (
-      <div className="proof">
+      <div className="proof" data-nine={nine || undefined}>
         <Top view={view} setView={setView} n={n} included={included} due={0} hideTabs />
         <div className="proof-done">
           <div className="proof-side">
@@ -561,113 +575,147 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
     );
   }
 
+  /** One photo of the grid: it opens on a tap, its corner picks it. `k` is its place on the page; `box` its size in a row (`nine`). */
+  const cell = (i: number, k: number, box?: React.CSSProperties) => {
+    const f = frames[i];
+    const at = selects.indexOf(f.id);
+    return (
+      <div
+        data-id={f.id}
+        key={f.id}
+        style={box}
+        className="proof-cell"
+        data-on={at >= 0 || undefined}
+        data-light-no={tone[f.id]?.no || undefined}
+        data-light-ring={tone[f.id]?.ring || undefined}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- private frames from the Worker, not the image CDN */}
+        <img
+          src={thumb(f.id)}
+          alt=""
+          loading={k < 8 ? "eager" : "lazy"}
+          width={f.w || undefined}
+          height={f.h || undefined}
+          draggable={false}
+          ref={drawn}
+          onError={(e) => e.currentTarget.parentElement?.setAttribute("data-ok", "")}
+          onLoad={(e) => {
+            // Decoded, then the tile fades in (proof.css `.proof-cell[data-ok]`).
+            const el = e.currentTarget;
+            void el
+              .decode()
+              .catch(() => {})
+              .then(() => el.parentElement?.setAttribute("data-ok", ""));
+            const c = lightCorners(e.currentTarget);
+            if (c) setTone((t) => ({ ...t, [f.id]: c }));
+          }}
+        />
+        {/* The photo opens; the ring picks. */}
+        <button type="button" className="proof-open" aria-label={`Open frame ${i + 1}`} onClick={() => setOpen(i)} />
+        <span className="proof-no">
+          {ordinal(i)}
+          {f.file ? ` · ${f.file}` : ""}
+        </span>
+        <button
+          type="button"
+          className="proof-mark"
+          aria-pressed={at >= 0}
+          aria-label={`${nine ? "Pick" : "Select"} frame ${i + 1}`}
+          onClick={(e) => {
+            // The heart beats only for a pick made here, never for picks restored on load (icons.css).
+            e.currentTarget.dataset.beat = "";
+            toggle(f.id);
+          }}
+        >
+          <Icon name="heart" />
+          <i>{at >= 0 ? at + 1 : ""}</i>
+        </button>
+      </div>
+    );
+  };
+
   return (
-    <div className="proof" data-wall={wall ? (!walling ? "on" : hello === null ? "gate" : "settle") : undefined}>
+    <div
+      className="proof"
+      data-nine={nine || undefined}
+      data-wall={wall ? (!walling ? "on" : hello === null ? "gate" : "settle") : undefined}
+    >
       <ProofCursor />
       <div inert={covered || walling || undefined}>
-        <Top view={view} setView={setView} n={n} included={included} due={due} />
+        <Top view={view} setView={setView} n={n} included={included} due={due} left={nine ? left : undefined} />
 
         {wall ? (
           <div className="proof-intro">
             <p className="proof-lab">
-              Proofs · {frames.length} frames · {included} included{until}
+              Proofs · {frames.length} frames · {included} included
+              {nine && price ? ` · $${price} each after that` : ""}
+              {until}
             </p>
             {/* Sized for the greeting from the start (--len), so the line that swaps in on Open proofs does not move the grid. */}
             <h1 style={{ "--len": 38 } as React.CSSProperties}>{hello ? `Hi ${hello}, pick your proofs below.` : "Pick your proofs."}</h1>
-            <p className="proof-hint">Tap the ring to select a frame. Tap the photo to see it large.</p>
+            <p className="proof-hint">
+              {nine ? "Tap the heart to pick a frame." : "Tap the ring to select a frame."} Tap the photo to see it large.
+            </p>
           </div>
         ) : (
           <div className="proof-intro">
-            <p className="proof-lab">Proofs{until}</p>
+            <p className="proof-lab">
+              Proofs{nine && price ? ` · $${price} each after ${included}` : ""}
+              {until}
+            </p>
             <h1>{hello ? `Hi ${hello}, pick your proofs below.` : "Pick your proofs."}</h1>
-            <p className="proof-hint">Tap the ring to select a frame. Tap the photo to see it large.</p>
+            <p className="proof-hint">
+              {nine ? "Tap the heart to pick a frame." : "Tap the ring to select a frame."} Tap the photo to see it large.
+            </p>
           </div>
         )}
 
         {view === "all" ? (
           <>
-            <nav className="proof-sort" aria-label="Order">
-              <button type="button" aria-pressed={sort === "shot"} onClick={() => setSort("shot")}>
-                {starts.length ? "Looks" : "In order"}
-              </button>
-              <button type="button" aria-pressed={sort === "picks"} disabled={!n} onClick={selectsFirst}>
-                Selects first
-              </button>
-            </nav>
+            {nine ? null : (
+              <nav className="proof-sort" aria-label="Order">
+                <button type="button" aria-pressed={sort === "shot"} onClick={() => setSort("shot")}>
+                  {starts.length ? "Looks" : "In order"}
+                </button>
+                <button type="button" aria-pressed={sort === "picks"} disabled={!n} onClick={selectsFirst}>
+                  Selects first
+                </button>
+              </nav>
+            )}
             <div
               className="proof-grid"
               ref={gridEl}
               data-fade={fade || undefined}
               style={tune?.cols ? { gridTemplateColumns: `repeat(${tune.cols},minmax(0,1fr))` } : undefined}
             >
-              {seq.map((i, k) => {
-                const f = frames[i];
-                const at = selects.indexOf(f.id);
-                const look = sort === "shot" ? starts.indexOf(i) : -1;
-                const size = look < 0 ? 0 : (starts[look + 1] ?? frames.length) - i;
-                const picked = look < 0 ? 0 : frames.slice(i, i + size).filter((x) => selects.includes(x.id)).length;
-                return (
-                  <React.Fragment key={f.id}>
-                    {look >= 0 ? (
-                      <p className="proof-look">
-                        <b>Look {look + 1}</b>
-                        <span>
-                          {size} · {picked} picked
-                        </span>
-                      </p>
-                    ) : null}
-                    <div
-                      data-id={f.id}
-                      className="proof-cell"
-                      data-on={at >= 0 || undefined}
-                      data-light-no={tone[f.id]?.no || undefined}
-                      data-light-ring={tone[f.id]?.ring || undefined}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- private frames from the Worker, not the image CDN */}
-                      <img
-                        src={thumb(f.id)}
-                        alt=""
-                        loading={k < 8 ? "eager" : "lazy"}
-                        width={f.w || undefined}
-                        height={f.h || undefined}
-                        draggable={false}
-                        ref={drawn}
-                        onError={(e) => e.currentTarget.parentElement?.setAttribute("data-ok", "")}
-                        onLoad={(e) => {
-                          // Decoded, then the tile fades in (proof.css `.proof-cell[data-ok]`).
-                          const el = e.currentTarget;
-                          void el
-                            .decode()
-                            .catch(() => {})
-                            .then(() => el.parentElement?.setAttribute("data-ok", ""));
-                          const c = lightCorners(e.currentTarget);
-                          if (c) setTone((t) => ({ ...t, [f.id]: c }));
-                        }}
-                      />
-                      {/* The photo opens; the ring picks. */}
-                      <button type="button" className="proof-open" aria-label={`Open frame ${i + 1}`} onClick={() => setOpen(i)} />
-                      <span className="proof-no">
-                        {ordinal(i)}
-                        {f.file ? ` · ${f.file}` : ""}
-                      </span>
-                      <button
-                        type="button"
-                        className="proof-mark"
-                        aria-pressed={at >= 0}
-                        aria-label={`Select frame ${i + 1}`}
-                        onClick={(e) => {
-                          // The heart beats only for a pick made here, never for picks restored on load (icons.css).
-                          e.currentTarget.dataset.beat = "";
-                          toggle(f.id);
-                        }}
-                      >
-                        <Icon name="heart" />
-                        <i>{at >= 0 ? at + 1 : ""}</i>
-                      </button>
-                    </div>
-                  </React.Fragment>
-                );
-              })}
+              {nine
+                ? looks.map((l, k) => (
+                    <section key={k} data-look={starts.length ? k : undefined}>
+                      {starts.length ? (
+                        <LookBar at={k} count={looks.length} size={l.length} picked={l.filter((f) => selects.includes(f.id)).length} />
+                      ) : null}
+                      <Rows items={l}>{(f, box) => cell(byId.get(f.id)!, byId.get(f.id)!, box)}</Rows>
+                    </section>
+                  ))
+                : seq.map((i, k) => {
+                    const f = frames[i];
+                    const look = sort === "shot" ? starts.indexOf(i) : -1;
+                    const size = look < 0 ? 0 : (starts[look + 1] ?? frames.length) - i;
+                    const picked = look < 0 ? 0 : frames.slice(i, i + size).filter((x) => selects.includes(x.id)).length;
+                    return (
+                      <React.Fragment key={f.id}>
+                        {look >= 0 ? (
+                          <p className="proof-look">
+                            <b>Look {look + 1}</b>
+                            <span>
+                              {size} · {picked} picked
+                            </span>
+                          </p>
+                        ) : null}
+                        {cell(i, k)}
+                      </React.Fragment>
+                    );
+                  })}
             </div>
           </>
         ) : (
@@ -705,11 +753,26 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
         <div className="proof-bar" data-empty={!n || undefined}>
           <p className="proof-sum">
             <span className="proof-sum-l">
-              <b>{n} selected</b> · {included} included · {extra} extra{balDue ? ` · $${balDue} balance` : ""} · <b>${due}</b>
+              {nine ? (
+                <>
+                  <b>{n} picked</b> · {left}
+                  {balDue ? ` · $${balDue} balance` : ""}
+                </>
+              ) : (
+                <>
+                  <b>{n} selected</b> · {included} included · {extra} extra{balDue ? ` · $${balDue} balance` : ""} · <b>${due}</b>
+                </>
+              )}
             </span>
             {/* A phone gets one row: the count and the total, then Send (the header's Selects tab replaces View selects). */}
             <span className="proof-sum-s">
-              <b>{n}</b> / {included} · ${due}
+              {nine ? (
+                <b>{left}</b>
+              ) : (
+                <>
+                  <b>{n}</b> / {included} · ${due}
+                </>
+              )}
             </span>
             {unsaved ? (
               <span className="proof-unsaved" role="status">
@@ -1024,6 +1087,15 @@ function Checkout({
   );
 }
 
+/** Where the picks stand, in words: "6 left", "All 10 picked", "2 extra, $50". */
+function leftLine({ n, included, extra, owes, price }: { n: number; included: number; extra: number; owes: number; price: number }) {
+  if (n < included) return `${included - n} left`;
+  if (!n) return "Nothing picked yet";
+  if (!extra) return `All ${included} picked`;
+  // A reopened gallery can hold extras that were paid before.
+  return `${extra} extra${price ? (owes ? `, $${owes}` : ", paid") : ""}`;
+}
+
 function Top({
   view,
   setView,
@@ -1031,6 +1103,7 @@ function Top({
   included,
   due,
   hideTabs,
+  left,
 }: {
   view: "all" | "selects";
   setView: (v: "all" | "selects") => void;
@@ -1038,6 +1111,8 @@ function Top({
   included: number;
   due: number;
   hideTabs?: boolean;
+  /** "6 left" in place of "4 / 10" (`nine`). */
+  left?: string;
 }) {
   return (
     <header className="proof-top">
@@ -1067,8 +1142,14 @@ function Top({
       {/* The count only while picking: "0 / 10" before the gate opens, or "12 / 10" after the send, says nothing. */}
       {hideTabs ? null : (
         <p className="proof-meta" data-over={due > 0 || undefined}>
-          <b>{n}</b> / {included}
-          {due ? ` · +$${due}` : ""}
+          {left ? (
+            <b>{left}</b>
+          ) : (
+            <>
+              <b>{n}</b> / {included}
+              {due ? ` · +$${due}` : ""}
+            </>
+          )}
         </p>
       )}
     </header>
