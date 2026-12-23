@@ -5,9 +5,10 @@
  */
 import { callSheet, fillTemplate, mailable, TEMPLATES, type Template } from "@/lib/leads/lead-crm";
 import { balance, depositOfLead, isSettled, subtotal, usdTrim } from "@/lib/leads/invoice";
+import { confirmNeeds } from "@/lib/leads/job";
 import { sessionIso, shootIso } from "@/lib/leads/shoot-day";
 import { agoLong, dateTimeLabel, dayLabel, needsRenewal, nextStep, stageLabel, ymdPT } from "@/lib/leads/lead-desk";
-import { handPayments, isClosed, isLate, KEEP, lastMail, listStage, NUDGES, outcomeOf, quoteNudge, shootTag, type Lead, type LeadEvent, type LeadSummary } from "@/lib/leads/leads";
+import { dealOf, handPayments, isClosed, isLate, KEEP, lastMail, listStage, NUDGES, outcomeOf, quoteNudge, shootTag, type Lead, type LeadEvent, type LeadSummary } from "@/lib/leads/leads";
 
 /** A mail to write: to, subject, body. */
 export type MailParts = [to: string, subject: string, body: string];
@@ -162,7 +163,7 @@ const SHOOTS: Record<string, string> = {
  * Where a lead stands, in plain sentences for the top of its page. From the record only, and only what it holds: a missing
  * field is left out, never guessed or said to be missing.
  */
-export function standingOf(l: Lead, now: number): string {
+export function standingOf(l: Lead, now: number, log: LeadEvent[] = []): string {
   const day = (iso: string) => {
     const year = ymdPT(Date.parse(iso)).slice(0, 4);
     return `${dayLabel(iso)}${year === ymdPT(now).slice(0, 4) ? "" : `, ${year}`}`;
@@ -197,7 +198,7 @@ export function standingOf(l: Lead, now: number): string {
           l.quote !== undefined && `The quoted price is ${usdTrim(l.quote)}.`,
           sent && `Quote ${sent.no} went out ${day(sent.sentAt!)}.`,
           l.quoteYes && `They said yes on ${day(l.quoteYes)}.`,
-          l.paidInFull ? "A gift paid for the session in full." : l.deposit && "The deposit is paid.",
+          l.paidInFull ? "A gift paid for the session in full." : !confirmNeeds(l, log).paid && dealOf(l) !== "collab" && "The deposit is paid.",
         ]),
     l.when &&
       (booked === "call"

@@ -61,7 +61,7 @@ describe("standingOf", () => {
     ["a price", { quote: 950 }, "The quoted price is $950."],
     ["a quote sent", { quotes: [{ ...invoice({ no: "Q1226" }), sentAt: "2026-12-20T20:00:00Z" }] }, "Quote Q1226 went out Dec 20."],
     ["a yes", { quoteYes: "2026-12-21T20:00:00Z" }, "They said yes on Dec 21."],
-    ["a deposit", { deposit: "https://stripe.test/pi_1" }, "The deposit is paid."],
+    ["a deposit", { events: [ev("payment", "2026-12-20T20:00:00Z", { ref: "pi_1", note: "Deposit", amount: 100 })] }, "The deposit is paid."],
     ["a gift", { deposit: "https://stripe.test/pi_1", paidInFull: "gift" }, "A gift paid for the session in full."],
     ["money owed", { quote: 950, invoices: [invoice()] }, "Invoiced $900, $700 still owed."],
     ["money in", { invoices: [invoice({ paidAt: "2026-12-21T20:00:00Z" })] }, "Invoiced $900, paid in full."],
@@ -72,6 +72,16 @@ describe("standingOf", () => {
     ["a contract", { contract: "Signed" }, "The contract is signed."],
     ["edits due", { deliver: { due: "2026-12-30", count: 20 } }, "20 edits are due Dec 30."],
   ])("then %s", (_, o, text) => expect(says(o)).toBe(`Noor has been at Quoted since Dec 19. ${text}`));
+
+  it("calls a deposit paid only while this job's money is in", () => {
+    const deposit = "https://stripe.test/pi_1";
+    const paid = ev("payment", "2026-12-20T20:00:00Z", { ref: "pi_1", note: "Deposit", amount: 100 });
+    const back = ev("refund", "2026-12-21T20:00:00Z", { ref: "refund-pi_1-1", amount: 100 });
+    expect(says({ deposit })).not.toContain("deposit");
+    expect(says({ deposit, events: [paid, back] })).not.toContain("deposit");
+    // The refund may be on the whole log only.
+    expect(standingOf(lead({ deposit, events: [paid] }), now, [back])).not.toContain("deposit");
+  });
 
   it("says who wrote last only when it was him", () => {
     const at = new Date(Date.now() - 3 * DAY_MS).toISOString();
