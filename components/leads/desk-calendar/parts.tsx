@@ -24,6 +24,12 @@ export const Close = () => (
     <path d="M6 6l12 12M18 6L6 18" />
   </Svg>
 );
+export const Info = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="8" />
+    <path d="M12 11v5M12 8v.01" />
+  </Svg>
+);
 export const Plus = () => (
   <Svg>
     <path d="M12 5v14M5 12h14" />

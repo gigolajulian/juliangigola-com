@@ -166,6 +166,15 @@
   overflow: auto;
 }
 
+/* another week on its way: said by the grid itself, and only when it takes a while */
+.dkc-gridw {
+  transition: opacity 200ms var(--ease);
+}
+.dkc-cw[aria-busy="true"] .dkc-gridw {
+  opacity: 0.5;
+  transition-delay: 300ms;
+}
+
 /* the hours grid */
 .dkc-gridw {
   --h: 46px;
@@ -372,11 +381,21 @@
   overflow: hidden;
   white-space: nowrap;
 }
+.dkc-in em {
+  overflow: hidden;
+  font-style: normal;
+  text-overflow: ellipsis;
+}
 .dkc-sm .dkc-in {
   flex-direction: row;
   align-items: center;
   gap: 6px;
   padding: 0 7px;
+}
+.dkc-thin .dkc-in {
+  align-items: flex-start;
+  gap: 4px;
+  padding: 6px 5px;
 }
 .dkc-sm .dkc-in b {
   flex: 0 1 auto;
@@ -411,7 +430,6 @@
   inset: auto 0 0;
   height: 10px;
   cursor: ns-resize;
-  touch-action: none;
 }
 .dkc-rz::after,
 .dkc-band i::after {
@@ -476,6 +494,12 @@
 }
 .dkc-strip [aria-current] {
   background: var(--fill);
+}
+.dkc-strip .dkc-today[aria-current] {
+  color: var(--ink);
+}
+.dkc-strip .dkc-today i[data-has] {
+  background: var(--ac);
 }
 .dkc-strip i {
   width: 5px;
@@ -671,7 +695,9 @@
   font-size: 12px;
   line-height: 1.4;
   cursor: grab;
-  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   transition:
     top 200ms var(--ease),
     height 200ms var(--ease);
@@ -770,20 +796,25 @@
   border: 0;
 }
 .dkc:not([data-size="wide"]) .dkc-av .dkc-gridw {
-  overflow: hidden;
+  /* clip, not hidden: hidden would make it a scroller of its own that swallows the swipe */
+  overflow: clip;
   border-bottom: 1px solid var(--hl);
 }
-.dkc:not([data-size="wide"]) :is(.dkc-said button, .dkc-gh button:not(.dkc-ad)) {
+.dkc[data-touch] :is(.dkc-said button, .dkc-gh button:not(.dkc-ad)) {
   min-height: 44px;
 }
-.dkc:not([data-size="wide"]) :is([class*="astryx-button"], [class*="astryx-selector"], [class*="astryx-text-input"], [class*="astryx-date-input"]) {
+.dkc[data-touch] :is([role="tab"], .astryx-tab, [class*="astryx-button"], [class*="astryx-selector"], [class*="astryx-text-input"], [class*="astryx-date-input"]) {
   min-height: 44px;
 }
-.dkc:not([data-size="wide"]) .dkc-gh .dkc-ad {
-  min-height: 32px;
+.dkc[data-touch] .dkc-gh .dkc-ad {
+  min-height: 44px;
+}
+/* under 16px iOS zooms the page when a field takes the focus */
+.dkc[data-touch] :is(input, [role="combobox"]) {
+  font-size: 16px;
 }
 /* a 15 minute call is 22px tall: its tap area reaches past it */
-.dkc:not([data-size="wide"]) .dkc-sm::after {
+.dkc[data-touch] .dkc-sm::after {
   content: "";
   position: absolute;
   inset: -11px 0;
@@ -865,6 +896,12 @@
 .dkc-page[data-size="phone"] > .dkc-said {
   bottom: calc(84px + env(safe-area-inset-bottom));
   width: calc(100% - 32px);
+}
+
+@media (max-width: 340px) {
+  .dkc[data-size="phone"] .dkc-ch {
+    width: 17px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

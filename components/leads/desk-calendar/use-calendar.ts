@@ -33,6 +33,8 @@ export function useCalendar(from: string, to: string, say: (text: string) => voi
   const [error, setError] = React.useState(false);
   const [working, setWorking] = React.useState(false);
   const [tick, setTick] = React.useState(0);
+  // What the calendar last confirmed: a failed change goes back to it even when it cannot be read again.
+  const sure = React.useRef<typeof got>(null);
   const queue = React.useRef<Promise<unknown>>(Promise.resolve());
   const sent = React.useRef(0);
   const made = React.useRef(0);
@@ -50,7 +52,8 @@ export function useCalendar(from: string, to: string, say: (text: string) => voi
       // Something changed while this was on its way: the answer is already old.
       if (sent.current !== before) return read();
       const drawn = new Map([...real.current].map(([id, now]) => [now, id]));
-      setGot({ key, month: { ...month, events: month.events.map((e) => ({ ...e, id: drawn.get(e.id) ?? e.id })) } });
+      sure.current = { key, month: { ...month, events: month.events.map((e) => ({ ...e, id: drawn.get(e.id) ?? e.id })) } };
+      setGot(sure.current);
       setError(false);
     };
     read().catch(() => live && setError(true));
@@ -58,12 +61,17 @@ export function useCalendar(from: string, to: string, say: (text: string) => voi
   }, [from, to, key, tick]);
 
   const reload = () => (setError(false), setTick((n) => n + 1));
-  const enqueue = (job: () => Promise<unknown>) => {
+  type Got = typeof got;
+  const enqueue = (job: () => Promise<unknown>, applied: (g: Got) => Got = (g) => g) => {
     sent.current++;
     const done = queue.current.then(job).then(
-      () => true,
+      () => {
+        sure.current = applied(sure.current);
+        return true;
+      },
       (e: unknown) => {
         say(errorText(e));
+        setGot(sure.current);
         reload();
         return false;
       },
@@ -72,12 +80,14 @@ export function useCalendar(from: string, to: string, say: (text: string) => voi
     return done;
   };
   const idOf = (id: string) => real.current.get(id) ?? id;
-  const patch = (id: string, d: Draft | null) =>
-    setGot((g) => {
+  /** The calendar with block `id` as `d`, or without it. */
+  const put =
+    (id: string, d: Draft | null) =>
+    (g: Got): Got => {
       if (!g) return g;
-      const rest = g.month.events.filter((e) => e.id !== id && e.id !== idOf(id));
+      const rest = g.month.events.filter((e) => e.id !== id);
       return { ...g, month: { ...g.month, events: d ? [...rest, eventOf(id, d)] : rest } };
-    });
+    };
 
   return {
     month: got?.month ?? null,
@@ -88,25 +98,31 @@ export function useCalendar(from: string, to: string, say: (text: string) => voi
     retry: reload,
     create(d: Draft) {
       const id = `new:${++made.current}`;
-      patch(id, d);
-      enqueue(async () => {
-        const o = await send(blockBody(d));
-        if (o.id) real.current.set(id, o.id);
-      });
+      setGot(put(id, d));
+      enqueue(
+        async () => {
+          const o = await send(blockBody(d));
+          if (o.id) real.current.set(id, o.id);
+        },
+        put(id, d),
+      );
       return id;
     },
     replace(id: string, d: Draft) {
-      patch(id, d);
-      enqueue(async () => {
-        const old = idOf(id);
-        const o = await send(blockBody(d));
-        if (o.id) real.current.set(id, o.id);
-        await clearOld(old);
-      });
+      setGot(put(id, d));
+      enqueue(
+        async () => {
+          const old = idOf(id);
+          const o = await send(blockBody(d));
+          if (o.id) real.current.set(id, o.id);
+          await clearOld(old);
+        },
+        put(id, d),
+      );
     },
     remove(id: string) {
-      patch(id, null);
-      enqueue(() => send({ unblock: idOf(id) }));
+      setGot(put(id, null));
+      enqueue(() => send({ unblock: idOf(id) }), put(id, null));
     },
     /** Any other change to /api/calendar (the calendars it reads), read back when it is in. */
     async post(body: unknown) {
@@ -154,8 +170,10 @@ export function useHours(say: (text: string) => void) {
             if (n === seq.current) setHours(o);
           },
           (e: unknown) => {
+            // A later change is on its way and carries this one: it says how both went.
+            if (n !== seq.current) return;
             say(`Not saved. ${errorText(e)}`);
-            if (n === seq.current) setHours(kept.current);
+            setHours(kept.current);
           },
         ),
       );

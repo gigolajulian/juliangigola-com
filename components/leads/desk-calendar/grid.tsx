@@ -6,17 +6,33 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
-import { clamp, dateNo, fullDay, lanes, shortDay, snap, span, tm, type Item } from "@/components/leads/desk-calendar/model";
+import { clamp, dateNo, fullDay, lanes, shortDay, snap, span, tm, type Draft, type Item } from "@/components/leads/desk-calendar/model";
 import { KIND, spoken } from "@/components/leads/desk-calendar/parts";
 import type { Window } from "@/lib/booking/rules";
 
-const HOLD_MS = 340;
+export const HOLD_MS = 340;
 /** How far a finger may drift while it holds, and a mouse before it is a drag, in px. */
-const DRIFT = 9;
+export const DRIFT = 9;
 const NUDGE = 4;
 
 type Drag = { mode: "new" | "move" | "size"; id?: string; day: string; s: number; e: number };
-export type Moving = { item: Item; day: string; s: number };
+/** A block carried by the keys, with what it was: the page may turn to a week that does not hold it. */
+export type Moving = { item: Item; was: Draft; day: string; s: number };
+
+/** While `lifted` says so, a finger moves the block and nothing else: neither a scroll nor the desk's pull to refresh. */
+export function useStill(root: React.RefObject<HTMLElement | null>, lifted: () => boolean) {
+  const ask = React.useEffectEvent(lifted);
+  React.useEffect(() => {
+    const el = root.current!;
+    const still = (e: TouchEvent) => {
+      if (!ask()) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    el.addEventListener("touchmove", still, { passive: false });
+    return () => el.removeEventListener("touchmove", still);
+  }, [root]);
+}
 
 export function HoursGrid({
   day,
@@ -75,20 +91,8 @@ export function HoursGrid({
     width: `calc((100% - var(--g)) / ${days.length} - 8px)`,
   });
 
-  // A lifted block keeps the page still: neither the grid nor the desk's pull to refresh may take the finger.
-  React.useEffect(() => {
-    const el = root.current!;
-    const still = (e: TouchEvent) => {
-      if (!live.current?.lifted) return;
-      e.preventDefault();
-      e.stopPropagation();
-    };
-    el.addEventListener("touchmove", still, { passive: false });
-    return () => {
-      el.removeEventListener("touchmove", still);
-      live.current?.stop();
-    };
-  }, []);
+  useStill(root, () => !!live.current?.lifted);
+  React.useEffect(() => () => live.current?.stop(), []);
 
   // Opens on 9 AM, and a phone's week on the picked day.
   const first = React.useRef({ A, at: days.indexOf(day) });
@@ -99,6 +103,14 @@ export function HoursGrid({
     const col = el.querySelector<HTMLElement>(`[data-col="${first.current.at}"]`);
     if (col && el.scrollWidth > el.clientWidth) el.scrollLeft = col.offsetLeft - 44;
   }, []);
+
+  // Something earlier than the grid's first hour adds rows on top: what he was looking at stays where it was.
+  const top = React.useRef(A);
+  React.useLayoutEffect(() => {
+    const el = root.current!;
+    el.scrollTop += ((top.current - A) / 60) * (parseFloat(getComputedStyle(el).getPropertyValue("--h")) || 46);
+    top.current = A;
+  }, [A]);
 
   React.useLayoutEffect(() => {
     if (moving) root.current?.querySelector("[data-moving]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
@@ -112,7 +124,7 @@ export function HoursGrid({
       return clamp(snap(A + ((cy - r.top) / r.height) * (Z - A), step), A, Z);
     };
     const mine = cols.find((c) => c.dataset.d === day)!;
-    const touch = ev.pointerType !== "mouse" && mode !== "size";
+    const touch = ev.pointerType !== "mouse";
     const [x0, y0, id] = [ev.clientX, ev.clientY, ev.pointerId];
     const from = Math.floor(at(mine, y0, 5) / 30) * 30;
     const off = item ? at(mine, y0, 5) - item.s : 0;
@@ -184,7 +196,18 @@ export function HoursGrid({
       on,
     );
     addEventListener("pointercancel", (e) => e.pointerId === id && stop(), on);
-    addEventListener("keydown", (e) => e.key === "Escape" && live.current?.lifted && (e.stopPropagation(), stop()), { ...on, capture: true });
+    addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key !== "Escape" || !live.current?.lifted) return;
+        e.stopPropagation();
+        stop();
+        // The button is still down: letting it go must not read as a click on the hour under it.
+        skip.current = true;
+        addEventListener("pointerup", () => setTimeout(() => (skip.current = false)), { once: true });
+      },
+      { ...on, capture: true },
+    );
   };
 
   const walk = (e: React.KeyboardEvent) => {
@@ -209,6 +232,7 @@ export function HoursGrid({
     if (document.activeElement === cursor.current) cursor.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [cur]);
 
+  // shortcut: things that overlap share the width, so past three in Week only the icon is left; the Day view has the room.
   const face = (i: Item, small: boolean, s = i.s, e = i.e) => (
     <span className="dkc-in">
       {small ? KIND[i.kind].icon : null}
@@ -216,10 +240,14 @@ export function HoursGrid({
       {small ? null : (
         <span>
           {KIND[i.kind].icon}
-          {i.kind === "other" ? KIND.other.word : `${KIND[i.kind].word}, ${drag?.mode === "size" && drag.id === i.id ? span(s, e) : tm(s)}`}
+          <em>{i.kind === "other" ? KIND.other.word : `${KIND[i.kind].word}, ${drag?.mode === "size" && drag.id === i.id ? span(s, e) : tm(s)}`}</em>
         </span>
       )}
-      {!small && e - s > 75 && i.sub ? <span>{i.sub}</span> : null}
+      {!small && e - s > 75 && i.sub ? (
+        <span>
+          <em>{i.sub}</em>
+        </span>
+      ) : null}
     </span>
   );
   const flown = drag?.mode === "move" ? items.find((i) => i.id === drag.id && i.day && !i.allDay) : undefined;
@@ -295,13 +323,13 @@ export function HoursGrid({
               {d === now.day && now.min >= A && now.min <= Z ? <div className="dkc-nl" style={{ top: y(now.min) }} /> : null}
               {lanes(on).map(({ item: x, lane, of }) => {
                 const e = drag?.mode === "size" && drag.id === x.id ? drag.e : x.e;
-                const small = e - x.s <= 45;
+                const small = e - x.s <= 45 || (of > 1 && !strip);
                 const mine = canMove(x);
                 return (
                   <button
                     key={x.id}
                     type="button"
-                    className={`dkc-ev dkc-k-${x.kind}${small ? " dkc-sm" : ""}${flown && x.id === flown.id ? " dkc-ghost" : ""}`}
+                    className={`dkc-ev dkc-k-${x.kind}${small ? " dkc-sm" : ""}${small && e - x.s > 45 ? " dkc-thin" : ""}${flown && x.id === flown.id ? " dkc-ghost" : ""}`}
                     data-ev={x.id}
                     aria-pressed={sel === x.id}
                     aria-label={`${spoken(x)}, ${fullDay(x.day)}${mine ? ". Enter opens it, M moves it" : ""}`}

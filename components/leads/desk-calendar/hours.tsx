@@ -10,7 +10,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { DateInput } from "@astryxdesign/core/DateInput";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Switch } from "@astryxdesign/core/Switch";
-import { Hours as HourNames } from "@/components/leads/desk-calendar/grid";
+import { DRIFT, HOLD_MS, Hours as HourNames, useStill } from "@/components/leads/desk-calendar/grid";
 import { bounds, clamp, fullDay, openOn, plus, singleDates, snap, span, tm } from "@/components/leads/desk-calendar/model";
 import { Head, timeOptions } from "@/components/leads/desk-calendar/side";
 import type { Hours, Window } from "@/lib/booking/rules";
@@ -37,6 +37,8 @@ export function HoursBoard({
   const [drag, setDrag] = React.useState<{ i: number; w: Window } | null>(null);
   const end = React.useRef<(() => void) | null>(null);
   React.useEffect(() => () => end.current?.(), []);
+  const grid = React.useRef<HTMLDivElement>(null);
+  useStill(grid, () => !!drag);
   const [pick, setPick] = React.useState(() => plus(today, 1));
 
   const setWeek = (i: number, w: Window | null) => {
@@ -54,15 +56,25 @@ export function HoursBoard({
     if (e.button || !e.isPrimary || end.current) return;
     const edge = (e.target as HTMLElement).dataset.edge;
     const col = e.currentTarget.parentElement!.getBoundingClientRect();
-    const [y0, id] = [e.clientY, e.pointerId];
+    const [x0, y0, id] = [e.clientX, e.clientY, e.pointerId];
     let next = w;
     const ctl = new AbortController();
-    const stop = () => (ctl.abort(), (end.current = null), setDrag(null));
+    // A finger holds first, so scrolling past the bands never changes the hours.
+    let lifted = e.pointerType === "mouse";
+    const hold = lifted
+      ? undefined
+      : setTimeout(() => {
+          lifted = true;
+          navigator.vibrate?.(8);
+          setDrag({ i, w });
+        }, HOLD_MS);
+    const stop = () => (clearTimeout(hold), ctl.abort(), (end.current = null), setDrag(null));
     end.current = stop;
     addEventListener(
       "pointermove",
       (m) => {
         if (m.pointerId !== id) return;
+        if (!lifted) return Math.hypot(m.clientX - x0, m.clientY - y0) > DRIFT ? stop() : undefined;
         const by = snap(((m.clientY - y0) / col.height) * (Z - A), 30);
         next =
           edge === "first"
@@ -97,7 +109,7 @@ export function HoursBoard({
 
   return (
     <div className="dkc-cw dkc-av">
-      <div className="dkc-gridw">
+      <div ref={grid} className="dkc-gridw">
         <div className="dkc-gh" style={{ "--c": 7 } as React.CSSProperties}>
           <div />
           {WEEK.map((i) => (

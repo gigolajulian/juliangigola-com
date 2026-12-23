@@ -137,6 +137,7 @@ describe("the page", () => {
   let hours: Hours | null;
   let refuse: (b: Body) => number;
   let asked: string[];
+  let down: boolean;
 
   beforeEach(() => {
     vi.spyOn(Date, "now").mockReturnValue(NOW);
@@ -144,6 +145,7 @@ describe("the page", () => {
     posts = [];
     puts = [];
     asked = [];
+    down = false;
     refuse = () => 0;
     hours = { week: [[600, 1140], null, null, [600, 1140], [600, 1140], [600, 1140], [600, 1140]], days: { "2026-12-31": [615, 840] } };
     events = [ev("old", "Blocked: Edit day", pt("2026-12-24", "15:00"), pt("2026-12-24", "18:00"), { block: true })];
@@ -157,6 +159,7 @@ describe("the page", () => {
         }
         if (!body) {
           asked.push(url);
+          if (down) return Response.json({ error: "Down." }, { status: 502 });
           return Response.json({ events, busy: [], extras: [] });
         }
         posts.push(body);
@@ -239,6 +242,55 @@ describe("the page", () => {
     await waitFor(() => expect(posts).toHaveLength(2));
     await act(async () => {});
     expect(screen.queryByText(/did not clear/)).toBeNull();
+  });
+
+  it("takes a failed block off the page even when the calendar cannot be read again", async () => {
+    const { container } = await show();
+    const drawn = () => container.querySelectorAll(".dkc-dc .dkc-k-block").length;
+    refuse = () => 502;
+    down = true;
+    fireEvent.keyDown(screen.getByRole("button", { name: /Enter blocks it/ }), { key: "Enter" });
+    expect(drawn()).toBe(2);
+    expect(await screen.findByText("Couldn't load the calendar.")).toBeTruthy();
+    expect(drawn()).toBe(1);
+  });
+
+  it("carries a block into another week by keys", async () => {
+    events = [ev("old", "Blocked: Edit day", pt("2026-12-27", "15:00"), pt("2026-12-27", "18:00"), { block: true })];
+    const { container } = await show();
+    // The next week's answer does not hold the block.
+    const all = events;
+    events = [];
+    block().focus();
+    fireEvent.keyDown(document.activeElement!, { key: "m" });
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+    await waitFor(() => expect(asked.at(-1)).toContain("from=2026-12-28"));
+    await waitFor(() => expect(container.querySelector(".dkc-cw[aria-busy=false]")).toBeTruthy());
+    events = all;
+    fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(posts[0].block).toMatchObject({ from: "2026-12-28", start: "15:00", end: "18:00", note: "Edit day" });
+  });
+
+  it("leaves a carried block alone while he types, and drops the move when something else opens", async () => {
+    await show();
+    block().focus();
+    fireEvent.keyDown(block(), { key: "m" });
+    fireEvent.keyDown(block(), { key: "ArrowLeft" });
+    fireEvent.click(block());
+    fireEvent.keyDown(screen.getByLabelText(/^Note/), { key: " " });
+    fireEvent.keyDown(block(), { key: "Enter" });
+    expect(posts).toHaveLength(0);
+  });
+
+  it("keeps a typed note when the panel is closed without leaving the field", async () => {
+    await show();
+    fireEvent.click(block());
+    const note = screen.getByLabelText(/^Note/);
+    fireEvent.change(note, { target: { value: "Dentist" } });
+    fireEvent.keyDown(note, { key: "Escape" });
+    await waitFor(() => expect(posts[0]?.block?.note).toBe("Dentist"));
+    await waitFor(() => expect(posts).toHaveLength(2));
   });
 
   it("undoes a move against the block the move made", async () => {

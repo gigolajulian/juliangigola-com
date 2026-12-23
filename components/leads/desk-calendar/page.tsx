@@ -13,6 +13,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
+import { useMediaQuery } from "@astryxdesign/core/hooks";
 import type { Extra } from "@/components/leads/calendar";
 import { HoursGrid, type Moving } from "@/components/leads/desk-calendar/grid";
 import { HoursBoard } from "@/components/leads/desk-calendar/hours";
@@ -43,7 +44,7 @@ import {
   type Item,
 } from "@/components/leads/desk-calendar/model";
 import { MonthGrid } from "@/components/leads/desk-calendar/month";
-import { Close, KIND, Legend, NextGlyph, Plus, Prev, Row, spoken } from "@/components/leads/desk-calendar/parts";
+import { Close, Info, KIND, Legend, NextGlyph, Plus, Prev, Row, spoken } from "@/components/leads/desk-calendar/parts";
 import { BlockPanel, Head, ReadPanel } from "@/components/leads/desk-calendar/side";
 import { useCalendar, useHours } from "@/components/leads/desk-calendar/use-calendar";
 import { PageHead, SectionTabs } from "@/components/leads/page-head";
@@ -92,6 +93,9 @@ export function DeskCalendar({
   const [sel, setSel] = React.useState<string | null>(null);
   // Beside the grid when wide; a sheet from the bottom otherwise, only while asked for.
   const sheet = size !== "wide";
+  // An iPad on its side is wide and still a finger.
+  const coarse = useMediaQuery("(pointer: coarse)");
+  const touch = sheet || coarse ? "" : undefined;
   const [up, setUp] = React.useState(false);
   const [toNote, setToNote] = React.useState(false);
   const [moving, setMoving] = React.useState<Moving | null>(null);
@@ -132,10 +136,24 @@ export function DeskCalendar({
   const draft = draftBy(sel);
   const canMove = (i: Item) => i.kind === "block" && !i.allDay && !!draftBy(i.id);
 
+  const typed = React.useRef<string | null>(null);
   const close = () => {
+    const note = typed.current?.trim();
+    typed.current = null;
+    if (sel && draft && note !== undefined && note !== draft.note) change(sel, draft, { ...draft, note }, "Note saved.");
     setSel(null);
     setUp(false);
     setToNote(false);
+    if (moving) {
+      setMoving(null);
+      setSaid(null);
+    }
+    // What held the focus may be gone with the panel: the block takes it back, or the page, so the keys still work.
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const back = sel && root.current?.querySelector<HTMLElement>(`[data-ev="${CSS.escape(sel)}"]`);
+      (back || root.current)?.focus({ preventScroll: true });
+    });
   };
   const go = (d: string, v = view) => {
     close();
@@ -147,6 +165,7 @@ export function DeskCalendar({
       sessionSet(LEFT, JSON.stringify({ view, day }));
       return open(i.lead);
     }
+    close();
     setSel(i.id);
     setUp(true);
     setToNote(false);
@@ -165,36 +184,41 @@ export function DeskCalendar({
       close();
     });
   };
-  const change = (id: string, was: Draft, d: Draft, text = `Now ${draftWhen(d)}.`) => {
+  function change(id: string, was: Draft, d: Draft, text = `Now ${draftWhen(d)}.`) {
     cal.replace(id, d);
     if (d.from !== was.from && !shown.includes(d.from)) setDay(d.from);
     say(text, () => {
       cal.replace(id, was);
       if (d.from !== was.from) setDay(day);
     });
-  };
+  }
   const unblock = (id: string, was: Draft) => {
+    typed.current = null;
     cal.remove(id);
     close();
     say(`Unblocked ${draftWhen(was)}.`, () => void cal.create(was));
   };
   const hoursOn = (d: string, s: number, e: number): Draft => ({ from: d, to: d, s, e, allDay: false, note: "" });
   const daysOff = (from: string, to: string): Draft => ({ from, to, s: 0, e: WHOLE, allDay: true, note: "" });
-  const place = (i: Item, d: string, s: number) => {
-    const was = draftBy(i.id);
+  const place = (i: Item, d: string, s: number, was = draftBy(i.id)) => {
     if (!was || (d === was.from && s === was.s)) return;
     if (d < today) return say("That day has passed. Left where it was.");
     change(i.id, was, { ...was, from: d, to: d, s, e: s + was.e - was.s });
   };
   /** The first free hour of the day on show, from its first start, or from now when it is today. */
   const blockTime = () => {
-    const d = day < today ? today : day;
-    const w = openAt(d);
-    const [A, Z] = bounds([], [w ?? null]);
-    const busy = items.filter((i) => i.day === d && !i.allDay);
-    let s = Math.max(w?.[0] ?? 600, d === today ? Math.ceil(clock.min / 30) * 30 : 0);
-    while (s < Z - 60 && busy.some((b) => b.s < s + 60 && b.e > s)) s += 30;
-    s = clamp(s, A, Z - 60);
+    const free = (d: string) => {
+      const w = openAt(d);
+      const [, Z] = bounds([], [w ?? null]);
+      const busy = items.filter((i) => i.day === d && !i.allDay);
+      let s = Math.max(w?.[0] ?? 600, d === today ? Math.ceil(clock.min / 30) * 30 : 0);
+      while (s <= Z - 60 && busy.some((b) => b.s < s + 60 && b.e > s)) s += 30;
+      return s <= Z - 60 ? s : null;
+    };
+    let d = day < today ? today : day;
+    // A day with no hour left hands over to the next.
+    while (free(d) === null) d = plus(d, 1);
+    const s = free(d)!;
     if (view === "month" || d !== day) go(d, view === "month" ? "day" : view);
     make(hoursOn(d, s, s + 60), true);
   };
@@ -223,7 +247,7 @@ export function DeskCalendar({
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       setMoving(null);
-      place(m.item, m.day, m.s);
+      place(m.item, m.day, m.s, m.was);
     } else if (e.key === "Escape") {
       setMoving(null);
       say("Left where it was.");
@@ -237,17 +261,19 @@ export function DeskCalendar({
   const keys = (e: React.KeyboardEvent) => {
     if (e.defaultPrevented || tab !== "bookings") return;
     const at = e.target as HTMLElement;
-    if (moving) return carry(e, moving);
+    // Only from the block itself, or the page once its week has turned: Enter on a button beside it is that button's.
+    if (moving && (at === root.current || at.dataset.ev === moving.item.id)) return carry(e, moving);
     // The sheet and the menus own their keys, and a field is for typing.
     if (at.closest("dialog, [role=dialog], [role=listbox], [popover]") || at.matches("input, textarea, select, [role=combobox]")) {
       if (e.key === "Escape" && at.matches("input")) close();
       return;
     }
-    if (e.key === "Escape") return sel ? close() : undefined;
+    if (e.key === "Escape") return sel || moving ? close() : undefined;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const i = items.find((x) => x.id === at.dataset.ev);
-    if (e.key === "m" && i && canMove(i)) {
-      setMoving({ item: i, day: i.day, s: i.s });
+    const was = i && canMove(i) ? draftBy(i.id) : null;
+    if (e.key === "m" && i && was) {
+      setMoving({ item: i, was, day: i.day, s: i.s });
       return say(`Moving ${i.title}. Arrows, then Enter. Escape leaves it.`);
     }
     const run = { d: () => go(day, "day"), w: () => go(day, "week"), t: () => go(today), z: undo, n: blockTime }[e.key];
@@ -316,6 +342,7 @@ export function DeskCalendar({
         change={(d) => change(sel, draft, d, d.note !== draft.note ? "Note saved." : undefined)}
         remove={() => unblock(sel, draft)}
         done={close}
+        typing={(note) => void (typed.current = note)}
       />
     ) : item ? (
       <ReadPanel item={item} />
@@ -350,6 +377,7 @@ export function DeskCalendar({
           <SegmentedControlItem value="week" label="Week" />
           <SegmentedControlItem value="month" label="Month" />
         </SegmentedControl>
+        {sheet && view !== "month" ? <Button label="Details" isIconOnly icon={<Info />} variant="ghost" onClick={() => (close(), setUp(true))} /> : null}
       </div>
       {failed}
       {cal.error ? <FailedRetry what="the calendar" rows={1} onRetry={cal.retry} /> : null}
@@ -404,7 +432,12 @@ export function DeskCalendar({
               onDays={(from, to) => {
                 const a = from < today ? today : from;
                 const kept = new Set(items.filter((i) => i.day >= a && i.day <= to && (i.kind === "shoot" || i.kind === "call")).map((i) => i.day)).size;
-                make(daysOff(a, to), false, kept ? ` ${kept} booked day${kept > 1 ? "s stay" : " stays"} as booked.` : "");
+                const twice = new Set(items.filter((i) => i.day >= a && i.day <= to && i.kind === "block" && i.allDay).map((i) => i.day)).size;
+                make(
+                  daysOff(a, to),
+                  false,
+                  `${kept ? ` ${kept} booked day${kept > 1 ? "s stay" : " stays"} as booked.` : ""}${twice ? ` ${twice} day${twice > 1 ? "s were" : " was"} blocked already.` : ""}`,
+                );
               }}
             />
           ) : (
@@ -441,14 +474,15 @@ export function DeskCalendar({
               </div>
             ) : null}
             {side}
-            {view === "month" || sel ? null : <Legend touch={false} />}
+            {view === "month" || sel ? null : <Legend touch={coarse} />}
           </aside>
         )}
       </div>
       {sheet ? (
         <BottomSheet isOpen={up} onOpenChange={(o) => !o && close()} label={item ? item.title : fullDay(day)} height="hug">
-          <div className="dkc dkc-sheet" data-size={size}>
+          <div className="dkc dkc-sheet" data-size={size} data-touch="">
             {up ? side : null}
+            {up && !sel && view !== "month" ? <Legend touch /> : null}
             {up ? toast : null}
           </div>
         </BottomSheet>
@@ -459,7 +493,7 @@ export function DeskCalendar({
   const reads = <Reads extras={month?.extras} post={cal.post} working={cal.working} />;
   return (
     // The keys work only while the focus is in here, so they never take a letter from the rest of the desk.
-    <div ref={root} className="dkc dkc-page" data-size={size} tabIndex={-1} onKeyDown={keys}>
+    <div ref={root} className="dkc dkc-page" data-size={size} data-touch={touch} tabIndex={-1} onKeyDown={keys}>
       <Layout
         height="fill"
         defaultHasDividers

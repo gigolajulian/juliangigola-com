@@ -33,6 +33,7 @@ export function BlockPanel({
   remove,
   done,
   focusNote,
+  typing,
 }: {
   draft: Draft;
   range: [number, number];
@@ -41,6 +42,8 @@ export function BlockPanel({
   remove: () => void;
   done: () => void;
   focusNote: boolean;
+  /** The note as it is typed, so closing the panel any way at all still keeps it; null once it is saved. */
+  typing: (note: string | null) => void;
 }) {
   const [note, setNote] = React.useState(draft.note);
   const field = React.useRef<HTMLInputElement>(null);
@@ -55,6 +58,7 @@ export function BlockPanel({
   }
   const keep = () => {
     const t = note.trim();
+    typing(null);
     if (t !== draft.note) change({ ...draft, note: t });
   };
   const day = (label: string, value: string, min: string, set: (d: string) => void) => (
@@ -65,7 +69,10 @@ export function BlockPanel({
     <>
       <Head title="Blocked time" sub="Off the booking page" />
       <div onBlur={keep} onKeyDown={(e) => e.key === "Enter" && keep()}>
-        <TextInput ref={field} label="Note, only you see it" size="sm" value={note} onChange={(v) => setNote(v.slice(0, 80))} placeholder="Optional" />
+        <TextInput ref={field} label="Note, only you see it" size="sm" value={note} onChange={(v) => {
+            setNote(v.slice(0, 80));
+            typing(v.slice(0, 80));
+          }} placeholder="Optional" />
       </div>
       {draft.allDay ? (
         <div className="dkc-two">
