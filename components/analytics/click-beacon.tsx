@@ -62,7 +62,8 @@ export function ClickBeacon() {
     const press = (e: PointerEvent) => {
       if (clicks.length >= MAX_CLICKS) return;
       const t = (e.target as Element | null)?.closest("a, button, [role=button], input, select, textarea, label, img");
-      const label = t
+      // `data-private`: a choice that is not for the numbers (a budget). The press counts, its words do not.
+      const label = t && !t.closest("[data-private]")
         ? (t.getAttribute("aria-label") || (t as HTMLImageElement).alt || t.textContent || t.tagName).replace(/\s+/g, " ").trim()
         : "";
       const r = (n: number) => Math.round(n * 1000) / 1000;

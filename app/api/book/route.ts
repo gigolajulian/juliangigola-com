@@ -1,5 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { parseBooking, type BookingRecord, type BookResult } from "@/lib/booking/engine";
+import { answersNote } from "@/lib/booking/call-questions";
 import { lockOp } from "@/lib/lock/client";
 import { manageLinks } from "@/lib/booking/manage-link";
 import { afterBooked, confirmOf } from "@/lib/booking/confirm";
@@ -91,9 +92,10 @@ async function bookCall(env: CloudflareEnv, raw: unknown, ip: string): Promise<B
 const afterCall = (env: CloudflareEnv, r: BookingRecord) =>
   afterBooked(env, r, async () => ({ ...confirmOf(r, await manageLinks(env.BOOKING_SECRET, r)), call: true }));
 
-/** hello@'s alert: who, how to reach them for the call, and their notes. */
+/** hello@'s alert: who, how to reach them for the call, what they answered before it, and their notes. */
 function alertBooked(env: CloudflareEnv, r: BookingRecord) {
   const subject = `Booked: ${[r.session, whenPT(r.start), r.name].join(", ")}`;
-  const lines = [`${r.name} <${r.email}>`, ...(r.phone ? [`Phone: ${r.phone}`] : []), callLine(r), ...(r.notes ? ["", r.notes] : [])];
+  const said = [r.answers && answersNote(r.answers, Date.parse(r.at)), r.notes].flatMap((x) => (x ? ["", x] : []));
+  const lines = [`${r.name} <${r.email}>`, ...(r.phone ? [`Phone: ${r.phone}`] : []), callLine(r), ...said];
   return alertHello(env.EMAIL, subject, lines, { who: { name: r.name, email: r.email }, re: `Your ${r.session} on ${whenPT(r.start)}` });
 }

@@ -219,6 +219,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
           phone: f.phone,
           via: f.via,
           ...extra,
+          ...(skin?.answers ? { answers: skin.answers } : {}),
           ...sourceField(),
         });
         ts.reset();

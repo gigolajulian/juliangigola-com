@@ -4,6 +4,7 @@
  * the page turns `primary.mail` into a link (Mail on iOS, Gmail elsewhere).
  */
 import { callSheet, fillTemplate, mailable, TEMPLATES, type Template } from "@/lib/leads/lead-crm";
+import { ANSWERS_SEP } from "@/lib/booking/call-questions";
 import { balance, depositOfLead, isSettled, subtotal, usdTrim } from "@/lib/leads/invoice";
 import { confirmNeeds, jobOf } from "@/lib/leads/job";
 import { sessionIso, shootIso } from "@/lib/leads/shoot-day";
@@ -77,7 +78,8 @@ export function leadView(lead: Lead | null, summary: LeadSummary, templates: Tem
   const bookedEvent = l.when
     ? [...(full?.events ?? [])].reverse().find((e) => (e.kind === "booking" || e.kind === "call") && e.ref)
     : undefined;
-  const which = `${bookedEvent?.note ?? "the booking"} on ${l.when ? dateTimeLabel(l.when) : ""}`;
+  // A call's line also carries its answers: the prompt names the session alone.
+  const which = `${bookedEvent?.note?.split(ANSWERS_SEP)[0] ?? "the booking"} on ${l.when ? dateTimeLabel(l.when) : ""}`;
   const ahead = !!l.when && Date.parse(l.when) > now;
 
   // One invoice total per client, lines as needed. Once invoiced, the balance is what the open invoices still owe.
