@@ -1334,7 +1334,7 @@ html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-big {
   width: 100%;
   max-width: none;
   height: var(--op-h);
-  min-height: 480px;
+  min-height: 320px;
   max-height: none;
   margin: 0;
   aspect-ratio: auto !important;
@@ -1348,7 +1348,7 @@ html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-big .pj-mark {
 }
 html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-back,
 html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-mark-top {
-  position: static;
+  position: relative; /* not static: Back's tap area is measured from it, and would cover the page */
   z-index: 2;
   grid-area: 2 / 1;
   align-self: start;
@@ -1368,7 +1368,7 @@ html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-big::after {
   z-index: 1;
   pointer-events: none;
   background:
-    linear-gradient(rgb(var(--scrim) / 0.72), rgb(var(--scrim) / 0.5) 60px, transparent 140px),
+    linear-gradient(rgb(var(--scrim) / 0.74), rgb(var(--scrim) / 0.66) 116px, transparent 230px),
     linear-gradient(to top, rgb(var(--scrim) / 0.86), rgb(var(--scrim) / 0.7) 28%, transparent 62%);
 }
 html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-row {
@@ -1379,7 +1379,7 @@ html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-row {
 /* Fitted to the page's width by its own letters (`--em`, lib/work/openers.ts); a short name stops at a sixth of the screen. */
 html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pg-t {
   max-width: none;
-  margin: 0 0 16px -0.04em;
+  margin: 0 0 max(16px, 0.16em) -0.04em; /* the g of a large title clears the buttons */
   color: rgb(var(--on-photo));
   font-size: min(16.5vw, 34svh, calc((100vw - var(--g) - var(--gr)) * 0.99 / var(--em)));
   line-height: 0.92;
@@ -1403,6 +1403,27 @@ html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .ds-mt p {
 html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-by {
   display: block;
 }
+/* On the photo the ring is the photo's ink: the light theme's teal is too dark there. */
+@media (min-width: 701px) {
+  html[data-ds] .v3 #p-project .pj-hero[data-op="on"] :is(.pj-back, .ds-mt .btn):focus-visible {
+    outline-color: rgb(var(--on-photo));
+  }
+}
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-big:focus-visible {
+  outline: 0;
+}
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-big:focus-visible::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  z-index: 2;
+  border: 2px solid rgb(var(--on-photo));
+  pointer-events: none;
+}
+/* The bar's other links are dimmed on the page's ground; over a bright photo that left them under 4.5:1. */
+html[data-ds][data-ds-over]:has(.pj-hero[data-op="on"]) .v3 .site-hdr .links > a {
+  --nav-dim: 0.92 !important;
+}
 /* what follows the first screen, each on its own row */
 html[data-ds] .v3 #p-project .pj-hero[data-op="on"] :is(.pj-part, .sv-lead, .pj-case, .ds-cr) {
   margin-top: 32px;
@@ -1425,7 +1446,7 @@ html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .ds-pj > :last-child:not(.ds
 @media (max-width: 700px) {
   html[data-ds] .v3 #p-project .pj-hero[data-op="on"] {
     --op-h: 58svh;
-    grid-template-rows: 64px var(--op-h) auto auto;
+    grid-template-rows: 64px var(--op-h) auto auto auto;
   }
   html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-big {
     grid-area: 1 / 1 / 3 / 2;
@@ -1436,8 +1457,29 @@ html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .ds-pj > :last-child:not(.ds
   html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-big::after {
     background: linear-gradient(rgb(var(--scrim) / 0.72), rgb(var(--scrim) / 0.5) 70px, transparent 160px);
   }
+  /* Back stands with the words here: on the photo it lay across a face (Valgur) */
+  html[data-ds] .v3 #p-project .pj-hero[data-op="on"] :is(.pj-back, .pj-mark-top) {
+    top: auto;
+    right: auto;
+    grid-area: 3 / 1;
+    margin-top: 4px;
+    color: var(--ink);
+  }
+  html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-back {
+    color: var(--mute);
+  }
+  html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-row {
+    grid-area: 4 / 1;
+  }
+  html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .ds-mt {
+    grid-area: 5 / 1;
+  }
+  /* a focused credit is not left under the counter bar */
+  html[data-ds]:has(.pj-hero[data-op]) {
+    scroll-padding-bottom: 96px;
+  }
   html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pg-t {
-    margin: 20px 0 16px -0.03em;
+    margin: 4px 0 16px -0.03em;
     color: var(--ink);
     font-size: min(15vw, calc((100vw - var(--g) - var(--gr)) / var(--lw)));
     white-space: normal;
@@ -1475,6 +1517,12 @@ html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .ds-pj > :last-child:not(.ds
   }
   html[data-ds] .v3 #p-project .pj-hero[data-op="side"] .ds-pj {
     margin-top: auto;
+  }
+}
+/* One column on an iPad: the words, then the photo, as always (the photo is first in the markup). */
+@media (min-width: 701px) and (max-width: 900px) {
+  html[data-ds] .v3 #p-project .pj-hero[data-op="side"] .pj-big {
+    order: 1;
   }
 }
 /* On a phone the page opens on the photo, not on the words. */

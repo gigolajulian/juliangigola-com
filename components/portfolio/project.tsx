@@ -18,6 +18,7 @@ import { creditsFold } from "@/lib/work/credits-fold";
 import { spreadFor } from "@/lib/work/spreads";
 import { openOn, titleEm } from "@/lib/work/openers";
 import { PJ_OPEN } from "@/lib/flags/pjopen";
+import { keepNames } from "@/lib/keep-names";
 import { rack } from "@/lib/motion/rack";
 import { Rack } from "@/components/portfolio/rack";
 import type { Frame, Project } from "@/lib/work/work-types";
@@ -29,7 +30,7 @@ import type { Frame, Project } from "@/lib/work/work-types";
 
 const OPEN_NOW = `document.querySelectorAll(".v3 .pj-r").forEach(function(f){var r=f.getBoundingClientRect();if(r.top<innerHeight&&r.bottom>0){f.dataset.open="";f.dataset.inView="true"}})`;
 /* The opening on a cold load, before the first paint (lib/motion/rack.ts). */
-const RACK_NOW = `(${rack})(document.querySelector("#p-project .pj-rack"),true)`;
+const RACK_NOW = keepNames(`(${rack})(document.querySelector("#p-project .pj-rack"),true)`);
 /* The bar is white on an opener from the first paint; rack.tsx keeps it after that. */
 const OVER_NOW = `if(scrollY<24)document.documentElement.setAttribute("data-ds-over","");`;
 /* An opener covers a box taller than its own shape on a phone and an upright iPad, so it is drawn wider than the screen. */
@@ -192,15 +193,59 @@ export function ProjectView({
       <dd>{who(c)}</dd>
     </React.Fragment>
   );
+  const op = opener ? "on" : open && !bleed && !across ? "side" : undefined;
+  /* The new opening shows the photo first on a phone, so it is first in the markup too: the keyboard goes where the eye does. */
+  const first = !!op;
+  const hero = (
+    <>
+      {/* A portrait hero is as tall as the screen under the header and its padding (measured 100vh - 80px at 768 to 1440
+              tall) and as wide as its shape makes that, so `sizes` says so: 40vw undersold it on a 2x laptop (656px drawn,
+              1280 sent for 1312), and 64px oversold it a ladder step (QA on #1376). */}
+      {big ? (
+        <figure
+          className="pj-big"
+          style={
+            { aspectRatio: `${big.width} / ${big.height}`, "--ar": big.width / big.height, "--tone": big.color } as React.CSSProperties
+          }
+        >
+          <Image
+            src={big.src}
+            alt={alt(big.alt)}
+            fill
+            sizes={
+              opener
+                ? OPENER_SIZES
+                : bleed
+                  ? "100vw"
+                  : across
+                    ? "(max-width: 900px) 100vw, 60vw"
+                    : `(max-width: 900px) 100vw, calc((100vh - 80px) * ${(big.width / big.height).toFixed(3)})`
+            }
+            priority
+            style={{ objectFit: "cover", objectPosition: opener?.at, background: big.color }}
+          />
+          {open ? <Rack key={big.src} over={!!opener} /> : null}
+          {/* The client's logo signs the opening frame, bottom right (Julian). */}
+          {mark ? (
+            <span className="pj-mark">
+              <Mark slug={mark.slug} name={mark.name} h={28} />
+            </span>
+          ) : null}
+        </figure>
+      ) : null}
+      {open ? <script dangerouslySetInnerHTML={{ __html: (opener ? OVER_NOW : "") + RACK_NOW }} /> : null}
+    </>
+  );
   return (
     <div className="v3 contents">
       <section className="v3page" id="p-project">
         <div
           className={bleed ? "pj-hero bleed" : across ? "pj-hero two" : "pj-hero"}
           data-ds-sp={blocks ? "" : undefined}
-          data-op={opener ? "on" : open && !bleed && !across ? "side" : undefined}
+          data-op={op}
           style={open ? ({ "--em": titleEm(name), "--lw": Math.max(...name.split(" ").map(titleEm)) } as React.CSSProperties) : undefined}
         >
+          {first ? hero : null}
           <header className="pj-top">
             <BackLink className="lbl mute pj-back" />
             {/* On a phone the logo moves up to the Back row (Julian); the one on the frame hides there. */}
@@ -267,42 +312,7 @@ export function ProjectView({
               ) : null}
             </div>
           </header>
-          {/* A portrait hero is as tall as the screen under the header and its padding (measured 100vh - 80px at 768 to 1440
-              tall) and as wide as its shape makes that, so `sizes` says so: 40vw undersold it on a 2x laptop (656px drawn,
-              1280 sent for 1312), and 64px oversold it a ladder step (QA on #1376). */}
-          {big ? (
-            <figure
-              className="pj-big"
-              style={
-                { aspectRatio: `${big.width} / ${big.height}`, "--ar": big.width / big.height, "--tone": big.color } as React.CSSProperties
-              }
-            >
-              <Image
-                src={big.src}
-                alt={alt(big.alt)}
-                fill
-                sizes={
-                  opener
-                    ? OPENER_SIZES
-                    : bleed
-                      ? "100vw"
-                      : across
-                        ? "(max-width: 900px) 100vw, 60vw"
-                        : `(max-width: 900px) 100vw, calc((100vh - 80px) * ${(big.width / big.height).toFixed(3)})`
-                }
-                priority
-                style={{ objectFit: "cover", objectPosition: opener?.at, background: big.color }}
-              />
-              {open ? <Rack key={big.src} over={!!opener} /> : null}
-              {/* The client's logo signs the opening frame, bottom right (Julian). */}
-              {mark ? (
-                <span className="pj-mark">
-                  <Mark slug={mark.slug} name={mark.name} h={28} />
-                </span>
-              ) : null}
-            </figure>
-          ) : null}
-          {open ? <script dangerouslySetInnerHTML={{ __html: (opener ? OVER_NOW : "") + RACK_NOW }} /> : null}
+          {first ? null : hero}
           {lead.length ? (
             <div className="pj-lead">
               {lead.map((f) => (
