@@ -7,21 +7,21 @@ import { Waitlist, waitsFor } from "@/components/booking/waitlist";
 import { WEEKDAYS, localDayKey, monthCells } from "@/components/booking/picker/dates";
 import { AHEAD, clock, fromIso, minutesOf, type PickedTime } from "@/components/booking/picker/parts";
 import { headParts, hourGrid, hourLabel, longDay, monthsBetween, nearest, shortWeekday } from "@/components/booking/picker/day-grid";
-import { partOf, PARTS, skyColors } from "@/lib/booking/sky";
+import { skyColors } from "@/lib/booking/sky";
 import { clockLabel } from "@/lib/booking/clock";
 import { DAY_MS } from "@/lib/time-zone";
 import { noSubscribe } from "@/lib/utils";
 
 /* ── the time picker, by day, week or month ───────────────────────
- * Julian, 2026-12-23: "Build all three". Day is the one it opens on: every open day on one strip, every hour in a fixed
- * place. The other two sit behind one small button. The time picked carries through all of them, and another day keeps
+ * Julian, 2026-12-23: "Build all three". Day is the one it opens on: every open day on one strip, and that
+ * day's open times as cards ("Cards", the same day). The other two sit behind one small button. The time picked carries through all of them, and another day keeps
  * the hour, or takes the nearest and says so. On with ?daypick=1 (lib/flags/daypick.ts).
  * It only shows and picks: the times, the pick and the booking stay `use-picker.tsx`'s.
  * ─────────────────────────────────────────────────────────────── */
 
 export type View = "day" | "week" | "month";
 const VIEWS: [View, string, string][] = [
-  ["day", "Day", "One day, every hour"],
+  ["day", "Day", "One day, every open time"],
   ["week", "Week", "Compare days side by side"],
   ["month", "Month", "Plan further ahead"],
 ];
@@ -441,7 +441,7 @@ function Slot({
     <button
       type="button"
       className="dp-t"
-      data-slot=""
+      data-slot={minutesOf(x)}
       aria-pressed={x === on}
       aria-label={label}
       tabIndex={stop ? 0 : -1}
@@ -453,19 +453,38 @@ function Slot({
   );
 }
 
-/** A day's hours under Morning, Afternoon, Evening, each in its own place on every day. */
-function Hours({ days, date, on, time, away }: Cells & { date: string }) {
-  const grid = React.useMemo(() => hourGrid(days, [date]), [days, date]);
+/** The hour as a card says it: "10", "10:45". */
+const hour = (min: number) => clock(min)[0].replace(":00", "");
+
+/** A day's open times, a card each. */
+function Cards({ days, date, on, time, away }: Cells & { date: string }) {
   const list = days[date] ?? [];
   const stop = on || list[0];
-  /* Press and slide across the hours: the pick follows. A tap is the button's own. */
+  return (
+    <div className="dp-cards">
+      {list.map((x) => {
+        const m = minutesOf(x);
+        return (
+          <Slot key={x} date={date} x={x} on={on} stop={x === stop} time={time} away={away} label={clockLabel(m)}>
+            {hour(m)}
+            <small>{clock(m)[1]}</small>
+          </Slot>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Day: the cards under the strip. */
+function Hours({ on, time, ...rest }: Cells & { date: string }) {
+  /* Press and slide across the cards: the pick follows. A tap is the button's own. */
   const slide = React.useRef<{ x: number; on: boolean } | null>(null);
   const end = () => (slide.current = null);
   return (
     <div
       className="dp-hours"
       role="group"
-      aria-label={`Open times, ${longDay(date)}`}
+      aria-label={`Open times, ${longDay(rest.date)}`}
       onKeyDown={(e) => roveNear(e, "[data-slot]")}
       onPointerDown={(e) => (slide.current = { x: e.clientX, on: false })}
       onPointerMove={(e) => {
@@ -476,40 +495,14 @@ function Hours({ days, date, on, time, away }: Cells & { date: string }) {
           e.currentTarget.setPointerCapture(e.pointerId);
         }
         const min = s.on
-          ? document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(".dp-hours [data-min]")?.dataset.min
+          ? document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(".dp-hours [data-slot]")?.dataset.slot
           : undefined;
-        if (min && (!on || +min !== minutesOf(on))) time(date, +min);
+        if (min && (!on || +min !== minutesOf(on))) time(rest.date, +min);
       }}
       onPointerUp={end}
       onPointerCancel={end}
     >
-      {PARTS.map((p, k) => {
-        const mins = grid.filter((m) => partOf(m) === k);
-        return mins.length ? (
-          <div key={p.name} className="dp-part" role="group" aria-label={p.name}>
-            <p className="lbl mute" aria-hidden="true">
-              {p.name}
-            </p>
-            <div>
-              {mins.map((m) => {
-                const x = list.find((s) => minutesOf(s) === m);
-                return x ? (
-                  <span key={m} data-min={m}>
-                    <Slot date={date} x={x} on={on} stop={x === stop} time={time} away={away} label={clockLabel(m)}>
-                      {clock(m)[0]}
-                    </Slot>
-                  </span>
-                ) : (
-                  <span key={m} className="dp-t no">
-                    <s aria-hidden="true">{clock(m)[0]}</s>
-                    <span className="sr-only">{clockLabel(m)}, not open</span>
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-        ) : null;
-      })}
+      <Cards on={on} time={time} {...rest} />
     </div>
   );
 }
@@ -542,7 +535,7 @@ function WeekCells({ days, page, on, time, away, cols }: Cells & { page: string[
             const x = days[k].find((s) => minutesOf(s) === m);
             return x ? (
               <Slot key={k} date={k} x={x} on={on} stop={x === stop} time={time} away={away} label={`${longDay(k)}, ${clockLabel(m)}`}>
-                {clock(m)[0]}
+                {hour(m)}
               </Slot>
             ) : (
               <span key={k} />
@@ -574,7 +567,6 @@ function MonthGrid({
   const weeks = Array.from({ length: Math.ceil(cells.length / 7) }, (_, i) => cells.slice(i * 7, i * 7 + 7))
     // weeks already gone are left out
     .filter((w) => w.at(-1)! >= today);
-  const list = days[pick.date] ?? [];
   const stop = weeks.flat().includes(pick.date) ? pick.date : weeks.flat().find((k) => days[k]?.length);
   return (
     <div
@@ -613,19 +605,9 @@ function MonthGrid({
               ),
             )}
           </div>
-          {w.includes(pick.date) && list.length ? (
+          {w.includes(pick.date) && days[pick.date]?.length ? (
             <div className="dp-un" role="group" aria-label={`Open times, ${longDay(pick.date)}`}>
-              <div className="dp-seven">
-                {list.map((x) => {
-                  const m = minutesOf(x);
-                  return (
-                    <Slot key={x} date={pick.date} x={x} on={on} stop={x === (on || list[0])} time={time} away={away} label={clockLabel(m)}>
-                      {clock(m)[0]}
-                      <small>{clock(m)[1]}</small>
-                    </Slot>
-                  );
-                })}
-              </div>
+              <Cards days={days} date={pick.date} on={on} time={time} away={away} />
             </div>
           ) : null}
         </React.Fragment>

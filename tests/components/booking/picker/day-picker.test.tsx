@@ -69,10 +69,15 @@ describe("DayPicker", () => {
     expect(screen.getByRole("button", { name: "10:00 AM" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("keeps every hour in its place, a closed one said and not a button", () => {
+  it("shows a card for each open time, and nothing for a closed one", () => {
     start();
-    expect(screen.getByText("2:00 PM, not open")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "2:00 PM" })).toBeNull();
+    const group = screen.getByRole("group", { name: "Open times, Thursday, December 24" });
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["10AM", "11AM", "12PM"]);
+    expect(screen.queryByText(/not open/)).toBeNull();
   });
 
   it("carries the hour to another day, takes the nearest with a reason, then gives the hour back", () => {
