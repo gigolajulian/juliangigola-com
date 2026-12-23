@@ -26,6 +26,22 @@ describe("ClickBeacon", () => {
     btn.remove();
   });
 
+  it("counts a press inside data-private without its words", () => {
+    const send = vi.fn(() => true);
+    Object.defineProperty(navigator, "sendBeacon", { value: send, configurable: true });
+    const { getByRole, unmount } = render(
+      <div data-private="">
+        <button type="button">Not sure yet</button>
+        <ClickBeacon />
+      </div>,
+    );
+    fireEvent.pointerDown(getByRole("button"), { clientX: 10, clientY: 10 });
+    unmount();
+    const [, body] = send.mock.calls[0] as unknown as [string, string];
+    expect(JSON.parse(body).c).toHaveLength(1);
+    expect(body).not.toContain("Not sure yet");
+  });
+
   it("carries the funnel steps in the beacon, once, and sends a step even with no click", () => {
     const send = vi.fn(() => true);
     Object.defineProperty(navigator, "sendBeacon", { value: send, configurable: true });

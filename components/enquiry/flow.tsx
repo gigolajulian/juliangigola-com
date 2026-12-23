@@ -40,6 +40,7 @@ export function FlowShell({
   body,
   bar,
   photo,
+  fades,
   name,
   sum,
   over,
@@ -60,6 +61,8 @@ export function FlowShell({
   body: React.ReactNode;
   bar?: React.ReactNode;
   photo: Session["photo"];
+  /** Photos that fade over it, one at a time (the call's questions). */
+  fades?: { src: string; on: boolean }[];
   name: string;
   sum: [string, React.ReactNode][];
   /** The caption over the photo, the photo running to the foot of the screen (Julian, every booking). */
@@ -170,6 +173,18 @@ export function FlowShell({
                   decoding="sync"
                 />
               ) : null}
+              {fades?.map((f) => (
+                <Image
+                  key={f.src}
+                  className="cq-ph"
+                  data-on={f.on || undefined}
+                  src={f.src}
+                  alt=""
+                  fill
+                  sizes="(max-width: 800px) 100vw, 44vw"
+                  onLoad={(e) => e.currentTarget.setAttribute("data-in", "")}
+                />
+              ))}
             </div>
             <div className="cap">
               <b>{name}</b>
