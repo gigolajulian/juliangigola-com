@@ -65,12 +65,15 @@ export function ProofWall({
   onDone,
   tune,
   sub,
+  note,
   words,
 }: {
   frames: Frame[];
   /** The card's words; the proof gate's by default. The delivery passes its own. */
   /** `foot`: a last line under the button; the note then sits above the button (the delivery gate, Julian 2026-11-30). */
   words?: { lab?: string; title: string; cta: string; note: string; name?: string; email?: string; foot?: string };
+  /** The proof gate's last line, in place of "Keep track of your favorites." */
+  note?: string;
   /** The gallery's subheading under the heading, when Julian set one. */
   sub?: string | null;
   /** The wall tuned per screen (lib/proofs/gridwall.ts); null before the client knows its size. */
@@ -375,7 +378,7 @@ export function ProofWall({
           {words?.foot ? (
             <p className="proof-lab">{words.foot}</p>
           ) : (
-            <p className="proof-mu">{words?.note ?? "Keep track of your favorites."}</p>
+            <p className="proof-mu">{words?.note ?? note ?? "Keep track of your favorites."}</p>
           )}
           <Link className="pw-legal" href="/legal">
             Legal
