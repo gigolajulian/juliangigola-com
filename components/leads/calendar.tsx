@@ -31,6 +31,8 @@ import { iosPhone, LeadRow } from "@/components/leads/lead-row";
 import { adminCall } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
+import { DeskCalendar } from "@/components/leads/desk-calendar/page";
+import { deskCalOn } from "@/lib/flags/deskcal";
 
 /* The calendar's data and day maths. */
 export type Ev = {
@@ -118,7 +120,12 @@ function useRange(from: string, to: string, tick: number) {
   return { data, error, byDay, retry: () => (setError(false), setAgain((n) => n + 1)) };
 }
 
-export function CalendarDesk({
+/** The Calendar page: the new one behind `?deskcal=1`, else the one below. */
+export function CalendarDesk(props: React.ComponentProps<typeof ClassicCalendar>) {
+  return deskCalOn() ? <DeskCalendar {...props} Reads={Calendars} /> : <ClassicCalendar {...props} />;
+}
+
+function ClassicCalendar({
   leads,
   size,
   open,
