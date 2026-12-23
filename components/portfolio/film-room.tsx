@@ -8,17 +8,18 @@ import { captionsOff, captionsOn, creditOf, embedUrl, posterFor, sectionName, vi
 import { THEME_COLOR } from "@/lib/theme-color";
 import { pad } from "@/lib/utils";
 
-/* The film room (lib/flags/filmroom.ts, app/styles/film-room.css; Julian's pick A, 2026-12-22). One film on the page's grid
-   with its stills beside it: the stills are its chapters, they follow the film and a press jumps to one. While it plays the
-   page is black (`data-lights` on the root), and paused or over it comes back. No player loads before a press. Sound is off
-   until it is asked for, then stays on from film to film. The players are YouTube's and Vimeo's with their controls off;
-   the bar here drives them over postMessage. */
+/* The film room (lib/flags/filmroom.ts, app/styles/film-room.css; Julian's pick, the full wall, 2026-12-23). The film takes
+   the screen, with every title on it: pointing at one shows its film. The stills along the foot are its chapters, they fill
+   as it plays and a press jumps to one; whatever is not playing is grey. While it plays the page is black (`data-lights` on
+   the root) and the titles leave; paused or over they come back. No player loads before a press. Sound is off until it is
+   asked for, then stays on from film to film. The players are YouTube's and Vimeo's with their controls off; the bar here
+   drives them over postMessage. */
 
-const FILM_SIZES = "(min-width: 1024px) 75vw, 100vw";
-const STILL_SIZES = "(min-width: 1024px) 22vw, 44vw";
-const PEEK_SIZES = "(min-width: 1024px) 20vw, 1px";
+const FILM_SIZES = "100vw";
+const STILL_SIZES = "(min-width: 700px) 150px, 40vw";
 
 const clock = (s: number) => `${pad(Math.floor(s / 60))}:${pad(Math.floor(s % 60))}`;
+const now = () => Date.now();
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lineOf = (v: Video) => (v.id === "reel" ? "Reel" : [sectionName(v.section), creditOf(v), v.year].filter(Boolean).join(" · "));
 /** Never offered as the next film: an hour long (Julian). */
@@ -53,7 +54,8 @@ const lights = (down: boolean) => {
   }
 };
 
-function Stills({ film, list, cur, onPick }: { film: Video; list: Chapter[]; cur: number; onPick: (i: number) => void }) {
+function Stills(props: { film: Video; list: Chapter[]; cur: number; at: number; dur: number; onPick: (i: number) => void }) {
+  const { film, list, cur, at, dur, onPick } = props;
   const box = React.useRef<HTMLOListElement>(null);
   /* Keeps the playing chapter in view inside its own strip, never the page; not while a pointer is on it. */
   React.useEffect(() => {
@@ -67,15 +69,17 @@ function Stills({ film, list, cur, onPick }: { film: Video; list: Chapter[]; cur
     });
   }, [cur, film]);
   return (
-    <ol className="fr-st" ref={box} aria-label="Chapters">
+    <ol className="fr-st" data-long={list.length > 9 || undefined} ref={box} aria-label="Chapters">
       {list.map((c, i) => {
         const src = c.still ?? (i ? null : posterFor(film));
         return (
           <li key={c.at}>
             <button
               type="button"
+              className="fr-ch"
               aria-current={i === cur || undefined}
               aria-label={`Chapter ${i + 1}, ${c.name}, ${clock(c.at)}`}
+              style={{ "--p": chapterDone(list, i, at, dur) } as React.CSSProperties}
               onClick={() => onPick(i)}
             >
               <span className="fr-f" data-bare={src ? undefined : ""}>
@@ -93,48 +97,7 @@ function Stills({ film, list, cur, onPick }: { film: Video; list: Chapter[]; cur
   );
 }
 
-function FilmList({ films, cur, onPick }: { films: Video[]; cur: number; onPick: (i: number) => void }) {
-  const [peek, setPeek] = React.useState<{ i: number; top: number } | null>(null);
-  const point = (e: React.SyntheticEvent<HTMLElement>, i: number) => {
-    const row = e.currentTarget.parentNode as HTMLElement;
-    const ls = row.parentNode as HTMLElement;
-    // Level with its row, and never past the list's end: the still is 5 of 24 columns wide, 16:9 (film-room.css).
-    const tall = ((((ls.clientWidth + 16) / 24) * 5 - 16) * 9) / 16;
-    setPeek({ i, top: Math.min(row.offsetTop, ls.offsetHeight - tall) });
-  };
-  const poster = peek ? posterFor(films[peek.i]) : null;
-  return (
-    <ol className="fr-ls" onPointerLeave={() => setPeek(null)} onBlur={() => setPeek(null)} aria-label="All films">
-      {films.map((v, i) => {
-        const { dur } = chaptersOf(v);
-        return (
-          <li key={v.id}>
-            <button
-              type="button"
-              className="fr-row"
-              aria-current={i === cur || undefined}
-              onPointerEnter={(e) => e.pointerType === "mouse" && point(e, i)}
-              onFocus={(e) => e.currentTarget.matches(":focus-visible") && point(e, i)}
-              onClick={() => onPick(i)}
-            >
-              <span className="lbl fr-no">{pad(i + 1)}</span>
-              <span className="fr-nm">{v.title}</span>
-              <span className="lbl fr-m1">{lineOf(v)}</span>
-              <span className="lbl fr-m2">{dur ? clock(dur) : null}</span>
-            </button>
-          </li>
-        );
-      })}
-      {poster ? (
-        <li className="fr-peek" aria-hidden style={{ top: peek!.top }}>
-          <Image key={poster} src={poster} alt="" fill sizes={PEEK_SIZES} />
-        </li>
-      ) : null}
-    </ol>
-  );
-}
-
-/** `slugOf`: a film's anchor (/portfolio/video#pear-vc), or "" for none. `children`: what follows the list. */
+/** `slugOf`: a film's anchor (/portfolio/video#pear-vc), or "" for none. `children`: what follows the wall. */
 export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: (v: Video) => string; children?: React.ReactNode }) {
   const [i, setI] = React.useState(0);
   const [phase, setPhase] = React.useState<"rest" | "started" | "done">("rest");
@@ -155,6 +118,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   const turn = React.useRef(0); // the newest film asked for wins
   const runs = React.useRef(0); // a new frame for every start: a reused one still carries the last player's messages
   const ending = React.useRef(0); // a film that ended waits for the next still; any press since then calls that off
+  const aimed = React.useRef(0); // the title last pointed at, or the film last opened
   const seekOnPlay = React.useRef(0);
   const unmutedAt = React.useRef(0);
 
@@ -179,10 +143,16 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   };
   const mute = (off: boolean) => post(off ? "mute" : "unMute", [], "setMuted", off);
 
+  const mark = (film: Video) => {
+    const slug = slugOf(film);
+    history.replaceState(history.state, "", `${location.pathname}${location.search}${slug ? `#${slug}` : ""}`);
+  };
   const mount = (film: Video, from: number, loud: boolean) => {
+    turn.current++;
     ending.current++;
-    // The buttons over the film leave with the lights: a focus on one moves to the film.
-    if (document.activeElement?.closest(".fr-over")) hit.current?.focus({ preventScroll: true });
+    mark(film);
+    // The buttons and titles over the film leave with the lights: a focus on one moves to the film.
+    if (document.activeElement?.closest(".fr-over, .fr-films")) hit.current?.focus({ preventScroll: true });
     seekOnPlay.current = from;
     setSound(loud);
     setAt(from);
@@ -193,6 +163,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   };
   const open = async (to: number, play: boolean, { loud = sound, anchor = true } = {}) => {
     const mine = ++turn.current;
+    aimed.current = to;
     await ready(posterFor(films[to]));
     if (mine !== turn.current) return;
     ending.current++;
@@ -203,11 +174,20 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     setAt(0);
     setLength(0);
     setPhase("rest");
-    if (anchor) {
-      const slug = slugOf(films[to]);
-      history.replaceState(history.state, "", `${location.pathname}${location.search}${slug ? `#${slug}` : ""}`);
-    }
+    if (anchor) mark(films[to]);
     if (play) mount(films[to], 0, loud);
+  };
+  /* Pointing at a title shows its film. On a move, never on the list appearing under a still pointer. */
+  const aim = (k: number) => {
+    if (phase !== "started" && k !== aimed.current) void open(k, false, { anchor: false });
+  };
+  const pick = (k: number) => {
+    scrollTop();
+    if (k !== i || phase === "done") void open(k, true);
+    else if (run) {
+      hit.current?.focus({ preventScroll: true }); // the titles leave as it plays
+      resume();
+    } else mount(v, at, sound);
   };
   const toggle = () => {
     if (phase === "done") void open(n, true);
@@ -231,7 +211,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   };
   const switchSound = () => {
     if (run) mute(sound);
-    unmutedAt.current = !sound && on ? Date.now() : 0;
+    unmutedAt.current = !sound && on ? now() : 0;
     setSound(!sound);
   };
   const switchCc = () => {
@@ -255,6 +235,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     await ready(posterFor(next));
     if (mine !== ending.current) return;
+    aimed.current = -1; // the picture is the next film's now
     setRun(null);
     setLive(false);
     setAt(0);
@@ -274,7 +255,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   const paused = React.useEffectEvent(() => {
     setOn(false);
     // Paused by the browser the moment the sound came on: only a press on the player itself is allowed to play it.
-    if (Date.now() - unmutedAt.current < 1000) setHandOff(true);
+    if (now() - unmutedAt.current < 1000) setHandOff(true);
   });
   const ended = React.useEffectEvent(() => void over());
   const time = React.useEffectEvent((t: number, d?: number) => {
@@ -381,10 +362,13 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     document.addEventListener("fullscreenchange", out);
     return () => document.removeEventListener("fullscreenchange", out);
   }, []);
-  /* Full screen: the bar leaves 2.5s after the last move. */
   React.useEffect(() => {
-    if (!full) return;
-    document.documentElement.dataset.filmFull = "";
+    document.documentElement.toggleAttribute("data-film-full", full);
+    return () => document.documentElement.removeAttribute("data-film-full");
+  }, [full]);
+  /* The bar and the header leave 2.5s after the last move. */
+  React.useEffect(() => {
+    if (!on) return;
     let t: ReturnType<typeof setTimeout>;
     const poke = () => {
       setIdle(false);
@@ -397,9 +381,23 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     return () => {
       clearTimeout(t);
       kinds.forEach((k) => removeEventListener(k, poke));
-      delete document.documentElement.dataset.filmFull;
     };
-  }, [full]);
+  }, [on]);
+  /* While the wall lies under the site header, the header sits clear on it (ds.css, `data-ds-over`), as on the homepage. */
+  const wall = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    const html = document.documentElement;
+    const wide = matchMedia("(min-width: 700px)");
+    const lie = () => html.toggleAttribute("data-ds-over", wide.matches && (wall.current?.getBoundingClientRect().bottom ?? 0) > 60);
+    lie();
+    addEventListener("scroll", lie, { passive: true });
+    addEventListener("resize", lie);
+    return () => {
+      removeEventListener("scroll", lie);
+      removeEventListener("resize", lie);
+      html.removeAttribute("data-ds-over");
+    };
+  }, []);
 
   /* A link to one film opens on it, and a new anchor on this page too. */
   const toAnchor = React.useEffectEvent(() => {
@@ -452,9 +450,9 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
       data-phase={phase}
       data-live={live || undefined}
       data-full={full || undefined}
-      data-idle={(full && idle && on) || undefined}
+      data-idle={(idle && on) || undefined}
     >
-      <section aria-label="Film">
+      <section className="fr-wall" aria-label="Film" ref={wall}>
         <div className="fr-g fr-hd">
           <h1>Motion</h1>
           <p className="lbl mute">{films.length} films</p>
@@ -497,7 +495,11 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
                     <p className="lbl">Next film</p>
                     <p className="fr-t">{next.title}</p>
                   </>
-                ) : null}
+                ) : (
+                  <p className="lbl fr-line">
+                    {lineOf(v)} · {clock(Math.round(dur))}
+                  </p>
+                )}
                 <div className="fr-btns">
                   <button type="button" className="btn fill" onClick={() => (done ? void open(n, true) : mount(v, at, false))}>
                     {done ? "Play next" : "Play"}
@@ -510,7 +512,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
             ) : null}
           </div>
           <div className="fr-stw">
-            <Stills film={v} list={list} cur={cur} onPick={chapter} />
+            <Stills film={v} list={list} cur={cur} at={at} dur={dur} onPick={chapter} />
           </div>
         </div>
         <div className="fr-g fr-ctl">
@@ -572,16 +574,22 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
             {lineOf(v)} · {clock(Math.round(dur))}
           </p>
         </div>
-      </section>
-      <section className="fr-idx" aria-label="All films">
-        <FilmList
-          films={films}
-          cur={i}
-          onPick={(k) => {
-            scrollTop();
-            void open(k, true);
-          }}
-        />
+        <ol className="fr-films" aria-label="All films">
+          {films.map((f, k) => (
+            <li key={f.id}>
+              <button
+                type="button"
+                aria-current={k === (done ? n : i) || undefined}
+                onPointerMove={(e) => e.pointerType === "mouse" && aim(k)}
+                onFocus={(e) => e.currentTarget.matches(":focus-visible") && aim(k)}
+                onClick={() => pick(k)}
+              >
+                <span className="lbl">{pad(k + 1)}</span>
+                <b>{f.title}</b>
+              </button>
+            </li>
+          ))}
+        </ol>
       </section>
       {children}
     </div>

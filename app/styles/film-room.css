@@ -1,18 +1,18 @@
-/* The film room (components/portfolio/film-room.tsx, ?filmroom=1). The page's gutters and one 6 / 12 / 24 column grid, as the
-   portfolio index (work-list.css). `data-lights` on the root: a film is playing, and the page is black. */
+/* The film room (components/portfolio/film-room.tsx, ?filmroom=1): the full wall. The page's gutters and one 6 / 12 / 24 column
+   grid, as the portfolio index (work-list.css). `data-lights` on the root: a film is playing, and the page is black. */
 
 /* ── the lights: every colour on the page takes its dark value on black, whichever theme the visitor has ── */
 :root:root[data-lights]{color-scheme:dark;--background:#000;--ground:#000;--bg:#000;--ink:var(--dark-ink);--mute:var(--dark-mute);--line:oklch(1 0 0 / 20%);--accent:var(--dark-accent);--foreground:var(--dark-ink)}
 :root:has(.film-room) :is(body,.v4f){transition:background-color var(--ds-show) var(--ds-out)}
 :root:has(.film-room){transition:background-color var(--ds-show) var(--ds-out)}
 /* The words wait for the ground to cross over, so they are never grey on grey. */
-:root[data-lit] :is(.fr-ttl,.fr-bar,.fr-idx,.film-room .mo-end){animation:fr-up var(--ds-page) var(--ds-out)}
-:root[data-lit][data-lights] :is(.fr-ttl,.fr-bar,.fr-idx,.film-room .mo-end){animation-name:fr-down}
+:root[data-lit] :is(.fr-ttl,.film-room .mo-end){animation:fr-up var(--ds-page) var(--ds-out)}
+:root[data-lit][data-lights] :is(.fr-ttl,.film-room .mo-end){animation-name:fr-down}
 @keyframes fr-up{0%,45%{opacity:0}}
 @keyframes fr-down{0%,45%{opacity:0}}
 :root:has(.film-room) .v3 .site-hdr.show{transition:opacity var(--ds-page) var(--ds-out)}
-:root[data-lights] .v3 .site-hdr.show:not(:hover,:focus-within,.menu-on){opacity:0}
-@media (hover:none){:root[data-lights] .v3 .site-hdr.show:not(:focus-within,.menu-on){pointer-events:none}}
+:root[data-lights]:has(.film-room[data-idle]) .v3 .site-hdr.show:not(:hover,:focus-within,.menu-on){opacity:0}
+@media (hover:none){:root[data-lights]:has(.film-room[data-idle]) .v3 .site-hdr.show:not(:focus-within,.menu-on){pointer-events:none}}
 
 .v3 .film-room{--cols:6;--gap:8px;--fr-lift:oklch(.78 .095 195)} /* the lift: teal on a photo, night in both themes */
 @media (min-width:700px){.v3 .film-room{--cols:12}}
@@ -24,7 +24,7 @@
 .film-room button:not(.btn){all:unset;box-sizing:border-box;cursor:pointer}
 .film-room button:not(.btn):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
-.fr-hd{align-items:baseline;padding-block:16px 12px;transition:opacity var(--ds-page) var(--ds-out)}
+.fr-hd{align-items:baseline;padding-block:16px 12px;transition:opacity var(--ds-small) var(--ds-out)}
 .fr-hd h1{grid-column:1/4;font:900 1.75rem/1 var(--display);letter-spacing:var(--ds-track-title)}
 .fr-hd p{grid-column:4/-1;justify-self:end}
 [data-lights] .fr-hd{opacity:0}
@@ -33,7 +33,7 @@
 .fr-scr{row-gap:8px}
 .fr-box{position:relative;overflow:hidden;aspect-ratio:16/9;background:#000;color:rgb(var(--on-photo));--accent:var(--fr-lift)}
 .v3 .fr-box .fr-pic{object-fit:cover}
-.fr-box iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0}
+.fr-box iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;color-scheme:light} /* the players are light pages: on a dark one the browser would paint them a white ground */
 [data-live] .fr-box iframe{opacity:1}
 [data-live] .fr-box .fr-pic{visibility:hidden}
 .v3 .film-room button.fr-hit{position:absolute;inset:0;z-index:2}
@@ -50,25 +50,39 @@
 :root .v3 .fr-btns .btn.btn.btn.btn:not(.fill){background:rgb(var(--scrim) / .5)}
 @media (hover:hover){:root .v3 .fr-btns .btn.btn.btn.btn:not(.fill):hover{background:rgb(var(--scrim) / .8)}}
 
-/* ── the stills are the chapters ── */
+/* ── the stills are the chapters: a name, a line that fills, the picture ── */
 .v3 .fr-st{position:relative;display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
 .fr-st::-webkit-scrollbar{display:none}
-.fr-st li{flex:0 0 44%}
-.v3 .fr-st button{display:block;width:100%;position:relative;color:rgb(var(--on-photo));--accent:var(--fr-lift)}
+.fr-st li{flex:0 0 40%}
+.v3 .film-room .fr-st button{display:flex;flex-direction:column-reverse;width:100%;position:relative;padding-top:6px;color:var(--ink);background:linear-gradient(color-mix(in oklab,var(--ink) 26%,transparent),color-mix(in oklab,var(--ink) 26%,transparent)) top/100% 2px no-repeat;transition:color var(--ds-page) var(--ds-out)}
+.fr-st button::before{content:"";position:absolute;top:0;left:0;width:100%;height:2px;background:var(--ink);transform:scaleX(var(--p));transform-origin:left}
+.fr-st [aria-current]::before{background:var(--accent)}
 .v3 .film-room .fr-st button:focus-visible{outline-offset:-2px}
 .fr-f{display:block;position:relative;aspect-ratio:16/9;overflow:hidden;background:#1b1a19}
-.v3 .fr-f img{transition:opacity var(--ds-page) var(--ds-out)}
-.fr-c{position:absolute;inset:auto 0 0;display:flex;gap:8px;padding:48px 8px 8px;font:400 11px/1.35 var(--mono);letter-spacing:.06em;background:linear-gradient(transparent,rgb(var(--scrim) / .86) 60%)}
-.fr-st [aria-current] .fr-f::after{content:"";position:absolute;inset:0 0 auto;height:2px;background:var(--accent)}
-[data-lights] .fr-st img{opacity:.38}
-[data-lights] .fr-st :is([aria-current],button:hover,button:focus-visible) img{opacity:1}
+.v3 .fr-f img{transition:opacity var(--ds-page) var(--ds-out),filter var(--ds-page) var(--ds-out)}
+.fr-c{display:flex;gap:8px;padding-bottom:8px;font:400 11px/1.35 var(--mono);letter-spacing:.02em;white-space:nowrap;overflow:hidden}
+.fr-c span:last-child{overflow:hidden;text-overflow:ellipsis}
+/* Not playing: grey (Julian, 2026-12-23). Pointing at one brings its colour back. */
+.v3 .film-room[data-phase=started] .fr-st button:not([aria-current],:focus-visible){color:var(--mute)}
+.v3 [data-phase=started] .fr-st button:not([aria-current],:focus-visible) img{filter:grayscale(1);opacity:.4}
+@media (hover:hover){.v3 .film-room[data-phase] .fr-st button.fr-ch:hover{color:var(--ink)}.v3 .film-room[data-phase] .fr-st button.fr-ch:hover img{filter:none;opacity:1}}
+
+/* ── every title, on the film. The one on screen is lit, the others are grey ── */
+.v3 .film-room .fr-films button{display:flex;gap:16px;align-items:baseline;min-height:44px;width:max-content;max-width:100%;color:var(--mute);transition:color var(--ds-hover) var(--ds-out)}
+.fr-films b{font:900 clamp(1.5rem,2.3vw,2.9rem)/1.05 var(--display);letter-spacing:var(--ds-track-title)}
+.v3 .film-room .fr-films [aria-current]{color:var(--ink)}
+.fr-films [aria-current] .lbl{color:var(--accent)}
+@media (hover:hover){.v3 .film-room .fr-films button:hover{color:var(--ink)}}
+.v3 .film-room .fr-films button:is(:focus-visible){color:var(--ink)}
+.fr-films{transition:opacity var(--ds-small) var(--ds-out)}
+[data-lights] .fr-films{opacity:0;visibility:hidden;transition:opacity var(--ds-small) var(--ds-out),visibility 0s var(--ds-small)}
 
 /* ── the bar: words, and one line of time cut at each chapter ── */
 .fr-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;column-gap:8px;font-variant-numeric:tabular-nums}
 .v3 .film-room button.fr-w{display:inline-flex;align-items:center;min-height:44px;font-weight:500;white-space:nowrap;transition:color var(--ds-hover) var(--ds-out)}
 .fr-w span{border-bottom:1px solid currentColor;padding-bottom:4px}
 @media (hover:hover){.v3 .film-room button.fr-w:hover{color:var(--accent)}}
-.v3 .film-room button:is(.fr-w,.fr-row):active{opacity:.6}
+.v3 .film-room :is(.fr-w,.fr-films button):active{opacity:.6}
 .fr-tm{order:-2;white-space:nowrap;padding-bottom:5px!important}
 .fr-sk{order:-1;flex:1 1 calc(100% - 150px);position:relative;height:44px}
 .fr-sk input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
@@ -78,55 +92,80 @@
 .fr-tr b::after{content:"";display:block;height:100%;background:var(--ink);transform:scaleX(var(--p));transform-origin:left}
 .fr-tr b[data-on]::after{background:var(--accent)}
 .fr-cn{display:none}
-@media (max-width:699.98px){.v3 .film-room button.fr-w{letter-spacing:.06em}}
+@media (max-width:1023.98px){.v3 .film-room button.fr-w{letter-spacing:.06em}}
 
 .fr-ttl{padding-top:12px;row-gap:12px;align-items:end}
 .v3 .fr-ttl h2{font:900 var(--ds-t-section)/.9 var(--display);letter-spacing:var(--ds-track-title);padding-bottom:.06em}
 
-/* ── the list: same spans as the portfolio index ── */
-.fr-idx{padding:var(--ds-rhythm) var(--gr) var(--ds-rhythm) var(--g)}
-.fr-ls{position:relative}
-.fr-ls>li{border-top:1px solid var(--line)}
-.fr-ls>li:nth-last-child(1 of :not(.fr-peek)){border-bottom:1px solid var(--line)}
-.v3 .film-room button.fr-row{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));column-gap:var(--gap);width:100%;align-items:baseline;padding-block:12px;color:var(--ink);transition:color var(--ds-hover) var(--ds-out)}
-.fr-row .lbl{color:var(--mute);font-variant-numeric:tabular-nums}
-.fr-row>.fr-no{grid-column:1/2}
-.fr-row[aria-current]>.fr-no{color:var(--accent)}
-.fr-row>.fr-nm{grid-column:2/-1;font:900 clamp(1.5rem,2.3vw,3rem)/.95 var(--display);letter-spacing:var(--ds-track-title)}
-.fr-row>.fr-m1{grid-column:2/6;grid-row:2;padding-top:4px}
-.fr-row>.fr-m2{grid-column:6/7;grid-row:2;padding-top:4px;justify-self:end;white-space:nowrap}
-@media (min-width:700px){.fr-row>.fr-nm{grid-column:2/7}.fr-row>.fr-m1{grid-column:7/11;grid-row:1;padding:0}.fr-row>.fr-m2{grid-column:11/13;grid-row:1;padding:0}}
-@media (hover:hover){.v3 .film-room .fr-ls:has(.fr-row:hover) .fr-row:not(:hover){color:var(--mute)}}
-.fr-ls>.fr-peek{display:none;border:0!important}
+/* ── phones: the film at the top, its stills, the bar, then the titles. Playing, the film travels to the middle of the glass ── */
+@media (max-width:699.98px){
+  .fr-wall{min-height:100svh}
+  .fr-box{margin-inline:calc(var(--g)*-1) calc(var(--gr)*-1)}
+  .fr-line{display:none}
+  .fr-films{padding:20px var(--gr) var(--ds-rhythm) var(--g)!important}
+  .fr-scr,.fr-ctl{transition:translate var(--ds-page) var(--ds-move,ease-in-out)}
+  :root[data-lights]:not([data-film-full]) :is(.fr-scr,.fr-ctl){translate:0 14svh}
+  .fr-ttl{transition:opacity var(--ds-small) var(--ds-out)}
+  :root[data-lights] .fr-ttl{opacity:0;animation:none}
+}
 
-@media (max-width:699.98px){.fr-box{margin-inline:calc(var(--g)*-1) calc(var(--gr)*-1)}}
-@media (min-width:1024px){
-  .fr-scr>.fr-box{grid-column:1/19;justify-self:end;--h:calc(100svh - 64px - 244px);width:min(100%,max(568px,calc(var(--h)*16/9)))}
-  .fr-scr>.fr-stw{grid-column:19/-1;position:relative;container-type:size}
-  /* three whole stills in the film's own height */
-  .v3 .fr-st{position:absolute;inset:0;flex-direction:column;overflow:hidden auto;gap:max(4px,calc((100cqh - 168.75cqw)/2))}
-  .fr-st li{flex:none}
-  .fr-bar{flex-wrap:nowrap;gap:16px;min-height:52px}
+/* ── from 700: the film is the screen, the stills its foot ── */
+@media (min-width:700px){
+  .film-room{--s:148px;--rows:40px;margin-top:-64px}
+  .fr-wall{position:relative;height:100svh;min-height:640px;overflow:hidden}
+  .film-room .fr-hd{position:absolute;z-index:6;inset:64px 0 auto;padding-top:8px;color:rgb(var(--on-photo));pointer-events:none}
+  .fr-hd .mute{color:inherit}
+  .film-room section>.fr-scr{display:block;height:100%;padding:0}
+  .fr-scr>.fr-box{height:calc(100% - var(--s));aspect-ratio:auto}
+  /* the ground for the titles and the header, gone while it plays */
+  .fr-box::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgb(var(--scrim) / .8),rgb(var(--scrim) / .6) 26%,transparent 64%),linear-gradient(rgb(var(--scrim) / .7),transparent 26%);transition:opacity var(--ds-small) var(--ds-out)}
+  [data-lights] .fr-box::before{opacity:0}
+  /* under the header, while it shows over a playing film */
+  .fr-box::after{content:"";position:absolute;inset:0 0 auto;z-index:1;height:128px;pointer-events:none;background:linear-gradient(rgb(var(--scrim) / .8),rgb(var(--scrim) / .55) 45%,transparent);opacity:0;transition:opacity var(--ds-small) var(--ds-out)}
+  [data-lights] .film-room:not([data-idle],[data-full]) .fr-box::after{opacity:1}
+  .v3 .film-room .fr-films{position:absolute;z-index:6;left:var(--g);bottom:calc(var(--s) + 16px);--ink:rgb(var(--on-photo));--mute:rgb(var(--on-photo) / .62);--accent:var(--fr-lift)}
+  [data-phase=started] .fr-films{translate:0 -56px}
+  .v3 .film-room .fr-films button{min-height:var(--rows)}
+  .fr-over{justify-items:end;text-align:right;padding:128px 16px 16px;background:linear-gradient(transparent,rgb(var(--scrim) / .8) 60%)}
+  .fr-t{max-width:46vw}
+  .film-room .fr-ttl{display:none}
+  .fr-stw{position:absolute;inset:auto 0 0;height:var(--s);padding:12px var(--gr) 0 var(--g)}
+  .fr-st li{flex:1 0 132px}
+  .fr-st[data-long] li{flex-basis:248px}
+  .fr-f{height:84px;max-width:100%;align-self:flex-start}
+  .film-room:not([data-full]) section>.fr-ctl{position:absolute;z-index:5;inset:auto 0 var(--s);padding-top:64px;color:rgb(var(--on-photo));--ink:rgb(var(--on-photo));--accent:var(--fr-lift);background:linear-gradient(transparent,rgb(var(--scrim) / .8));pointer-events:none;transition:opacity var(--ds-small) var(--ds-out)}
+  .fr-bar{pointer-events:auto}
+  .film-room:not([data-full],[data-phase=started]) .fr-ctl{visibility:hidden;opacity:0}
+}
+/* nine titles have to clear the header on a short window */
+@media (min-width:700px) and (hover:hover){.film-room{--rows:clamp(30px,calc((100svh - 348px)/9),40px)}}
+@media (min-width:700px) and (hover:none){.film-room{--rows:44px}.fr-wall{min-height:720px}.film-room[data-idle] .fr-bar{pointer-events:none}}
+/* a phone on its side: the film takes the glass, the stills are under it, the titles stand in two columns */
+@media (min-width:700px) and (max-height:560px){
+  .film-room .fr-wall{height:calc(100svh + var(--s));min-height:0}
+  .v3 .film-room .fr-films{display:grid;grid:repeat(5,auto)/auto-flow max-content;column-gap:24px}
+  .fr-films b{font-size:1.25rem}
+  [data-phase=started] .fr-hd{opacity:0} /* the titles have moved up for the bar */
+}
+@media (min-width:700px){
+  .fr-bar{flex-wrap:nowrap;gap:clamp(12px,1.2vw,16px);min-height:52px}
   .fr-tm,.fr-sk{order:0}.fr-sk{flex:1}
   .fr-pp{width:46px}.fr-sn{min-width:76px}
-  .fr-ttl h2{grid-column:1/19}.fr-ttl p{grid-column:19/-1;padding-bottom:.6em}
-  .fr-row>.fr-no{grid-column:1/8}.fr-row>.fr-nm{grid-column:8/17}.fr-row>.fr-m1{grid-column:17/22}.fr-row>.fr-m2{grid-column:22/25}
-  /* a pointed-at film's still, in the empty columns beside its title */
-  .fr-ls>.fr-peek{display:block;position:absolute;z-index:3;pointer-events:none;left:calc((100% + var(--gap))/24);width:calc((100% + var(--gap))/24*5 - var(--gap));aspect-ratio:16/9;overflow:hidden}
 }
 
 /* ── full screen: only the film, the bar over its foot ── */
 :root[data-film-full]{overflow:hidden}
-[data-film-full] :is(.site-hdr,.fr-hd,.fr-ttl,.fr-stw,.fr-idx,.mo-end,.v4f){display:none!important}
+[data-film-full] :is(.site-hdr,.fr-hd,.fr-ttl,.fr-stw,.fr-films,.mo-end,.v4f){display:none!important}
 [data-film-full] .film-room section>.fr-scr{position:fixed;inset:0;z-index:50;display:block;padding:0;background:#000}
 [data-film-full] .fr-scr>.fr-box{width:100%;height:100%;aspect-ratio:auto;margin:0}
 .v3 .film-room[data-full] .fr-box .fr-pic{object-fit:contain}
 [data-film-full] .film-room section>.fr-ctl{position:fixed;inset:auto 0 0;z-index:51;padding:64px var(--gr) max(4px,env(safe-area-inset-bottom)) var(--g);color:rgb(var(--on-photo));--ink:rgb(var(--on-photo));--accent:var(--fr-lift);pointer-events:none;background:linear-gradient(transparent,rgb(var(--scrim) / .72) 64px);transition:opacity var(--ds-small) var(--ds-out)}
 [data-film-full] .fr-bar{pointer-events:auto}
 [data-film-full] .fr-over{padding-bottom:160px} /* clear of the bar, two lines of it on a phone */
-.film-room[data-idle] .fr-ctl:not(:has(:focus-visible)){opacity:0}
+@media (min-width:700px){.film-room[data-idle] .fr-ctl:not(:has(:focus-visible)){opacity:0}}
+.film-room[data-full][data-idle] .fr-ctl:not(:has(:focus-visible)){opacity:0}
 .v3 .film-room[data-idle] button.fr-hit{cursor:none}
 @media (min-width:1024px){[data-film-full] .fr-cn{display:block;width:40ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 
-@media (max-width:299.98px){.fr-btns .btn{width:100%}.fr-row>.fr-m1{grid-column:2/-1}.fr-row>.fr-m2{grid-column:2/-1;grid-row:3;justify-self:start}}
-@media (prefers-reduced-motion:reduce){:root:has(.film-room),:root:has(.film-room) :is(body,.v4f,.site-hdr.show),.film-room,.film-room *{transition:none!important;animation:none!important}:root[data-lit] :is(.fr-ttl,.fr-bar,.fr-idx,.mo-end){animation:none!important}}
+@media (max-width:299.98px){.fr-btns .btn{width:100%}}
+@media (prefers-reduced-motion:reduce){:root:has(.film-room),:root:has(.film-room) :is(body,.v4f,.site-hdr.show),.film-room,.film-room *{transition:none!important;animation:none!important}:root[data-lit] :is(.fr-ttl,.mo-end){animation:none!important}}
