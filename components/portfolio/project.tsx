@@ -16,6 +16,10 @@ import { CASE_NOTES } from "@/lib/work/case-notes";
 import { BRANDS } from "@/lib/work/brand-blocks";
 import { creditsFold } from "@/lib/work/credits-fold";
 import { spreadFor } from "@/lib/work/spreads";
+import { openOn, titleEm } from "@/lib/work/openers";
+import { PJ_OPEN } from "@/lib/flags/pjopen";
+import { rack } from "@/lib/motion/rack";
+import { Rack } from "@/components/portfolio/rack";
 import type { Frame, Project } from "@/lib/work/work-types";
 
 /* JG V3 project page (leftovers sheet, card B; Julian: vertical, with the
@@ -24,6 +28,12 @@ import type { Frame, Project } from "@/lib/work/work-types";
    in three uneven columns, the credits as rows, and the next project. */
 
 const OPEN_NOW = `document.querySelectorAll(".v3 .pj-r").forEach(function(f){var r=f.getBoundingClientRect();if(r.top<innerHeight&&r.bottom>0){f.dataset.open="";f.dataset.inView="true"}})`;
+/* The opening on a cold load, before the first paint (lib/motion/rack.ts). */
+const RACK_NOW = `(${rack})(document.querySelector("#p-project .pj-rack"),true)`;
+/* The bar is white on an opener from the first paint; rack.tsx keeps it after that. */
+const OVER_NOW = `if(scrollY<24)document.documentElement.setAttribute("data-ds-over","");`;
+/* An opener covers a box taller than its own shape on a phone and an upright iPad, so it is drawn wider than the screen. */
+const OPENER_SIZES = "(max-width: 700px) max(100vw, 93vh), max(100vw, min(150vh, 150vw))";
 const wide = (f: Frame) => f.width > f.height;
 
 /* A client or brand is credited by its name, never "@wired" (Julian,
@@ -75,11 +85,14 @@ export function ProjectView({
   project,
   next,
   spread,
+  open = PJ_OPEN,
 }: {
   project: Project;
   next?: { href: string; name: string; cover?: Frame; meta?: string };
   /** The admin's override for this project's spreads (content/projects.json), if any. */
   spread?: string | null;
+  /** The new opening (lib/flags/pjopen.ts). */
+  open?: boolean;
 }) {
   const mark = markFor(project.slug);
   const client = billing(project);
@@ -88,7 +101,9 @@ export function ProjectView({
   const alt = (a: string) => a || `${name} by Julian Gigola`;
   /* The hero (Julian): a vertical full bleed on the right, two verticals under
      the title; a set that is mostly horizontal gets one horizontal there instead. */
-  const imgs = project.images;
+  /* With the new opening some projects open on a horizontal photo of their own (lib/work/openers.ts), the title on it. */
+  const opener = open ? openOn(project.slug, project.images) : null;
+  const imgs = opener?.frames ?? project.images;
   const across = imgs.filter(wide).length > imgs.length / 2;
   /* A set whose cover is a horizontal opens on that cover, full bleed under the title,
      so the page opens on the picture that was pressed. */
@@ -180,7 +195,12 @@ export function ProjectView({
   return (
     <div className="v3 contents">
       <section className="v3page" id="p-project">
-        <div className={bleed ? "pj-hero bleed" : across ? "pj-hero two" : "pj-hero"} data-ds-sp={blocks ? "" : undefined}>
+        <div
+          className={bleed ? "pj-hero bleed" : across ? "pj-hero two" : "pj-hero"}
+          data-ds-sp={blocks ? "" : undefined}
+          data-op={opener ? "on" : open && !bleed && !across ? "side" : undefined}
+          style={open ? ({ "--em": titleEm(name), "--lw": Math.max(...name.split(" ").map(titleEm)) } as React.CSSProperties) : undefined}
+        >
           <header className="pj-top">
             <BackLink className="lbl mute pj-back" />
             {/* On a phone the logo moves up to the Back row (Julian); the one on the frame hides there. */}
@@ -224,6 +244,7 @@ export function ProjectView({
                 <p className="lbl mute">
                   {sub ? `${sub}\u00a0· ` : null}
                   {imgs.length} frames
+                  {opener ? <span className="pj-by">Photographed by Julian Gigola</span> : null}
                 </p>
                 <div className="ds-acts">
                   {book ? (
@@ -252,22 +273,27 @@ export function ProjectView({
           {big ? (
             <figure
               className="pj-big"
-              style={{ aspectRatio: `${big.width} / ${big.height}`, "--ar": big.width / big.height } as React.CSSProperties}
+              style={
+                { aspectRatio: `${big.width} / ${big.height}`, "--ar": big.width / big.height, "--tone": big.color } as React.CSSProperties
+              }
             >
               <Image
                 src={big.src}
                 alt={alt(big.alt)}
                 fill
                 sizes={
-                  bleed
-                    ? "100vw"
-                    : across
-                      ? "(max-width: 900px) 100vw, 60vw"
-                      : `(max-width: 900px) 100vw, calc((100vh - 80px) * ${(big.width / big.height).toFixed(3)})`
+                  opener
+                    ? OPENER_SIZES
+                    : bleed
+                      ? "100vw"
+                      : across
+                        ? "(max-width: 900px) 100vw, 60vw"
+                        : `(max-width: 900px) 100vw, calc((100vh - 80px) * ${(big.width / big.height).toFixed(3)})`
                 }
                 priority
-                style={{ objectFit: "cover", background: big.color }}
+                style={{ objectFit: "cover", objectPosition: opener?.at, background: big.color }}
               />
+              {open ? <Rack key={big.src} over={!!opener} /> : null}
               {/* The client's logo signs the opening frame, bottom right (Julian). */}
               {mark ? (
                 <span className="pj-mark">
@@ -276,6 +302,7 @@ export function ProjectView({
               ) : null}
             </figure>
           ) : null}
+          {open ? <script dangerouslySetInnerHTML={{ __html: (opener ? OVER_NOW : "") + RACK_NOW }} /> : null}
           {lead.length ? (
             <div className="pj-lead">
               {lead.map((f) => (

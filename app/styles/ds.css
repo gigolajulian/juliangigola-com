@@ -1279,3 +1279,210 @@ html[data-ds] .v3 .pj-case dd {
   line-height: 1.55;
   text-wrap: pretty;
 }
+
+/* ── The project page's opening (lib/flags/pjopen.ts) ─────────────────────
+   `data-op="on"`: a horizontal opener fills the first screen, the title and the action pair on it; the case note and the
+   credits follow under it. On a phone the photo comes first and the words under it.
+   `data-op="side"`: a vertical one stands beside the text as it always has, the credits level with its foot.
+   The head's boxes fold away (`contents`) so its pieces and the photo share one grid; the markup keeps its order. */
+.v3 .pj-by,
+.v3 .pj-rack {
+  display: none;
+}
+.v3 #p-project .pj-big > .pj-rack {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+.v3 #p-project .pj-big:has(> .pj-rack) {
+  overflow: clip;
+}
+/* until the photo has loaded: its own colour, so it never shows sharp before the blur */
+.v3 .pj-rack[data-hold] {
+  background: var(--tone, var(--card));
+}
+.v3 .pj-rack canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] {
+  --op-h: 100svh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--hdr-h, 64px) minmax(0, 1fr) auto auto;
+  height: auto;
+  min-height: 0;
+  margin-top: -64px; /* the photo runs under the bar */
+  padding: 0;
+  gap: 0;
+}
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] :is(.pj-top, .ds-pj) {
+  display: contents;
+}
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] :is(.pj-top, .ds-pj) > * {
+  margin-inline: var(--g) var(--gr);
+}
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-big {
+  grid-area: 1 / 1 / 5 / 2;
+  width: 100%;
+  max-width: none;
+  height: var(--op-h);
+  min-height: 480px;
+  max-height: none;
+  margin: 0;
+  aspect-ratio: auto !important;
+}
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-big img {
+  position: absolute !important;
+  height: 100% !important;
+}
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-big .pj-mark {
+  display: none; /* the logo stands on the Back row here: this corner holds the actions */
+}
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-back,
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-mark-top {
+  position: static;
+  z-index: 2;
+  grid-area: 2 / 1;
+  align-self: start;
+  justify-self: start;
+  margin-top: 12px;
+  color: rgb(var(--on-photo));
+}
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-mark-top {
+  display: block;
+  justify-self: end;
+}
+/* The shades the words stand on, over the photo and its blurred copies: the bar's at the top, the title's at the foot. */
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-big::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(rgb(var(--scrim) / 0.72), rgb(var(--scrim) / 0.5) 60px, transparent 140px),
+    linear-gradient(to top, rgb(var(--scrim) / 0.86), rgb(var(--scrim) / 0.7) 28%, transparent 62%);
+}
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-row {
+  z-index: 2;
+  grid-area: 3 / 1;
+  pointer-events: none; /* the photo under the title still opens */
+}
+/* Fitted to the page's width by its own letters (`--em`, lib/work/openers.ts); a short name stops at a sixth of the screen. */
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pg-t {
+  max-width: none;
+  margin: 0 0 16px -0.04em;
+  color: rgb(var(--on-photo));
+  font-size: min(16.5vw, 34svh, calc((100vw - var(--g) - var(--gr)) * 0.99 / var(--em)));
+  line-height: 0.92;
+  word-spacing: 0;
+  white-space: nowrap;
+}
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .ds-mt {
+  --ink: rgb(var(--on-photo));
+  --mute: rgb(var(--on-photo) / 0.86);
+  --bg: rgb(var(--scrim));
+  z-index: 2;
+  grid-area: 4 / 1;
+  align-items: flex-end;
+  padding: 0 0 20px;
+  border: 0;
+  color: var(--ink);
+}
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .ds-mt p {
+  line-height: 1.6;
+}
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-by {
+  display: block;
+}
+/* what follows the first screen, each on its own row */
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] :is(.pj-part, .sv-lead, .pj-case, .ds-cr) {
+  margin-top: 32px;
+}
+html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .ds-pj > :last-child:not(.ds-mt) {
+  margin-bottom: 48px;
+}
+
+/* An upright screen (iPad): a photo that tall would lose half its width, so it is as tall as the screen is wide. */
+@media (min-width: 701px) and (max-aspect-ratio: 1/1) {
+  html[data-ds] .v3 #p-project .pj-hero[data-op="on"] {
+    --op-h: 100vw;
+  }
+}
+@media (max-width: 700px) {
+  html[data-ds] .v3 #p-project .pj-hero[data-op="on"] {
+    --op-h: 58svh;
+    grid-template-rows: 64px var(--op-h) auto auto;
+  }
+  html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-big {
+    grid-area: 1 / 1 / 3 / 2;
+    align-self: start;
+    height: calc(var(--op-h) + 64px);
+    min-height: 300px;
+  }
+  html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-big::after {
+    background: linear-gradient(rgb(var(--scrim) / 0.72), rgb(var(--scrim) / 0.5) 70px, transparent 160px);
+  }
+  html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pg-t {
+    margin: 20px 0 16px -0.03em;
+    color: var(--ink);
+    font-size: min(15vw, calc((100vw - var(--g) - var(--gr)) / var(--lw)));
+    white-space: normal;
+  }
+  /* the credits stand right under it here, and name the photographer */
+  html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .pj-by {
+    display: none;
+  }
+  html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .ds-mt {
+    --ink: inherit;
+    --mute: inherit;
+    --bg: inherit;
+    padding-bottom: 0;
+  }
+}
+
+/* A vertical opener: the title fills the column beside it, and the credits and the action pair stand level with the
+   photo's foot, so the column is held at both ends. */
+@media (min-width: 901px) {
+  html[data-ds] .v3 #p-project .pj-hero[data-op="side"] .pj-row {
+    container-type: inline-size;
+  }
+  html[data-ds] .v3 #p-project .pj-hero[data-op="side"] .pg-t {
+    max-width: none;
+    margin-left: -0.04em;
+    font-size: min(24cqw, 26svh, calc(96cqw / var(--lw)));
+    line-height: 0.9;
+    word-spacing: 0;
+  }
+  html[data-ds] .v3 #p-project .pj-hero[data-op="side"] {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  html[data-ds] .v3 #p-project .pj-hero[data-op="side"] .pj-top {
+    padding-bottom: 0;
+  }
+  html[data-ds] .v3 #p-project .pj-hero[data-op="side"] .ds-pj {
+    margin-top: auto;
+  }
+}
+/* On a phone the page opens on the photo, not on the words. */
+@media (max-width: 700px) {
+  html[data-ds] .v3 #p-project .pj-hero[data-op="side"] {
+    display: flex;
+    flex-direction: column;
+  }
+  html[data-ds] .v3 #p-project .pj-hero[data-op="side"] .pj-big {
+    order: -1;
+    width: 100%;
+  }
+  html[data-ds] .v3 #p-project .pj-hero[data-op="side"] .pj-top {
+    padding-top: 16px;
+  }
+}

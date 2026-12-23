@@ -34,6 +34,16 @@ describe("ProjectView", () => {
     expect(hrefs("nova")).not.toContain("/book/portraits");
   });
 
+  it("keeps today's opening until the new one is switched on", () => {
+    const valgur = PROJECTS.find((p) => p.slug === "valgur")!;
+    const off = render(<ProjectView project={valgur} />).container;
+    expect(off.querySelector(".pj-rack, [data-op]")).toBeNull();
+    expect(off.querySelector(".pj-big img")!.getAttribute("src")).toContain("02.jpg");
+    const on = render(<ProjectView project={valgur} open />).container;
+    expect(on.querySelectorAll(".pj-big")).toHaveLength(1);
+    expect(on.querySelector(".pj-big img")!.getAttribute("src")).toContain("06.jpg");
+  });
+
   it("pre-tags the commission form for Automotive and Places", () => {
     for (const slug of ["automotive", "places"]) expect(hrefs(slug).some((h) => h?.includes("type=campaign"))).toBe(true);
   });
