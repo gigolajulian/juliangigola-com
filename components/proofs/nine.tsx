@@ -13,10 +13,13 @@ type Size = { w?: number; h?: number };
 export function Rows<T extends Size>({
   items,
   target,
+  scale = 1,
   children,
 }: {
   items: T[];
   target?: number;
+  /** Smaller or larger rows than the grid's. */
+  scale?: number;
   children: (item: T, box: React.CSSProperties, k: number) => React.ReactNode;
 }) {
   const el = React.useRef<HTMLDivElement>(null);
@@ -30,7 +33,7 @@ export function Rows<T extends Size>({
     return () => ro.disconnect();
   }, []);
   const phone = width < 513;
-  const goal = target ?? (phone ? 250 : width < 992 ? 300 : 380);
+  const goal = target ?? scale * (phone ? 250 : width < 992 ? 300 : 380);
   const boxes = React.useMemo(() => rowBoxes(items, width || 1000, goal, 4, phone ? 1.6 : 1.35), [items, width, goal, phone]);
   return (
     <div ref={el} className="g9-rows">
