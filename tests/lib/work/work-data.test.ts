@@ -62,9 +62,11 @@ describe("v3", () => {
 });
 
 describe("credits", () => {
-  it("puts Julian's own photo credit last on every page", () => {
+  // Julian, 2026-12-23: the client is the last credit on these two, right after his own
+  const clientLast = ["wired-magazine", "sago"];
+  it("puts Julian's own photo credit last on every page but WIRED and SAGO Studio", () => {
     const photo = /^photo(grapher|graphy)?$/i;
-    const live = SITE_PROJECTS.filter((p) => p.credits.some((c) => photo.test(c.role.trim())));
+    const live = SITE_PROJECTS.filter((p) => !clientLast.includes(p.slug) && p.credits.some((c) => photo.test(c.role.trim())));
     expect(live.length).toBeGreaterThan(10);
     for (const p of live) {
       const last = p.credits.findIndex((c) => photo.test(c.role.trim()));
@@ -73,6 +75,16 @@ describe("credits", () => {
         p.slug,
       ).toBe(true);
     }
+  });
+
+  it("ends WIRED and SAGO Studio on the photo credit, then the client", () => {
+    for (const slug of clientLast)
+      expect(
+        SITE_PROJECTS.find((p) => p.slug === slug)!
+          .credits.slice(-2)
+          .map((c) => c.role),
+        slug,
+      ).toEqual(["Photographer", "Client"]);
   });
 
   it("title-cases a name: lowercase collab x, a capital after a colon, apostrophes left alone", () => {

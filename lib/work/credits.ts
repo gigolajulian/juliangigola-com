@@ -72,6 +72,8 @@ export const CANON = new Set([
   "Second shooter",
   "BTS",
   "Video",
+  "Video director",
+  "Camera operator",
   "Cinematographer",
   "Lighting",
   "Gaffer",

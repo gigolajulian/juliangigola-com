@@ -9,12 +9,15 @@ import { earlySlotsScript } from "@/components/booking/picker/early-slots";
 import { useRouter } from "next/navigation";
 import { BookTimes } from "@/components/booking/book-times";
 import { PageFoot } from "@/components/site/foot";
+import { CallQuestions } from "@/components/booking/call-questions";
 import { Calendar } from "@/components/booking/flow";
 import { weekdayDateLabel, localDayKey } from "@/components/booking/picker/dates";
 import { Icon } from "@/components/site/icon";
 import { Failed, Field, FlowShell, Hidden, SendButton, emailBlur, useEnquiry, type Shell } from "@/components/enquiry/flow";
 import { duration } from "@/lib/booking/rules";
 import { LENGTH, SESSIONS, TAB_ORDER, priceLabel, type SessionSlug } from "@/lib/booking/catalog";
+import type { Answers } from "@/lib/booking/call-questions";
+import { CALL_QUESTIONS } from "@/lib/flags/callquestions";
 import { looksLikeEmail, noSubscribe } from "@/lib/utils";
 
 /* JG V3 booking (/book/<session>): one stepper. The sessions
@@ -143,6 +146,9 @@ const includesList = (S: (typeof SESSIONS)[SessionSlug]) => {
   ];
 };
 
+/** Whether the page opens on the call's questions and not on a calendar. */
+const asks = (slug: SessionSlug) => CALL_QUESTIONS && slug === "consultation";
+
 const LEAD = { name: "Session", href: "/book" };
 /** `tabs`: false where the page is already about one booking (the service pages). */
 export function BookFlow({
@@ -196,7 +202,7 @@ export function BookFlow({
     const idle = "requestIdleCallback" in window ? requestIdleCallback(warm, { timeout: 2000 }) : setTimeout(warm, 1200);
     return () => ("cancelIdleCallback" in window ? cancelIdleCallback(idle as number) : clearTimeout(idle));
   }, [more, slug]);
-  const shell: Shell = (p) => (
+  const shell = (p: Parameters<Shell>[0], instead?: Partial<React.ComponentProps<typeof FlowShell>>) => (
     <FlowShell
       {...p}
       // the session line takes the subtitle's place; the studio line moves under the times
@@ -245,18 +251,21 @@ export function BookFlow({
           </>
         ) : undefined
       }
+      {...instead}
     />
   );
   if (!S.cal) return <OnRequest key={slug} slug={slug} shell={shell} />;
-  return (
+  const cal = S.cal;
+  const times = (shell: Shell, answers?: Answers) => (
     <BookTimes
       key={slug}
-      path={S.cal}
+      path={cal}
       title={`Pick a time for ${S.name}`}
-      skin={{ shell, name: S.name, from: S.from, includes: S.includes }}
+      skin={{ shell, name: S.name, from: S.from, includes: S.includes, answers }}
       startView={startView ?? callView}
     />
   );
+  return asks(slug) ? <CallQuestions h1={h1} photo={S.photo} shell={shell} times={times} /> : times(shell);
 }
 
 /* A session tab was picked: the next booking page is the same visit, and
@@ -319,6 +328,9 @@ export function SessionBook({ slug }: { slug: SessionSlug }) {
   // the tab flag as read for this slug: a ref, since React's dev double effect would read it twice
   const fromTab = React.useRef<{ slug: SessionSlug; tab: boolean } | null>(null);
   const page = React.useRef<HTMLElement>(null);
+  // The cover and the early request for the times are for a page that opens on its calendar: only the calendar lifts the cover.
+  const cal = asks(slug) ? undefined : SESSIONS[slug].cal;
+  const waits = !!cal;
   /* Reached by a move inside the site (the header's Book a session), the
      cover's script never runs: React runs no script it inserts. So it goes
      up here too, before the page paints; on a full load the script has put
@@ -333,8 +345,8 @@ export function SessionBook({ slug }: { slug: SessionSlug }) {
       tabbed = false;
       if (step && page.current && !matchMedia("(prefers-reduced-motion: reduce)").matches) stepIn(page.current);
     }
-    if (SESSIONS[slug].cal && !fromTab.current.tab) mountCover();
-  }, [slug]);
+    if (waits && !fromTab.current.tab) mountCover();
+  }, [slug, waits]);
   // the script only in the server's markup: rendered on a move inside the site it would never run, and React warns
   const fromServer = React.useSyncExternalStore(
     noSubscribe,
@@ -348,8 +360,8 @@ export function SessionBook({ slug }: { slug: SessionSlug }) {
       </section>
       <PageFoot bare />
       {/* the booking wait's cover, up before the page paints (jg-cover.ts); only where there is a calendar to wait for; after the page, so the calendar's box is there to cover. The times are asked for first, before the bundle (early-slots.ts) */}
-      {fromServer && SESSIONS[slug].cal ? <script dangerouslySetInnerHTML={{ __html: earlySlotsScript(SESSIONS[slug].cal) }} /> : null}
-      {fromServer && SESSIONS[slug].cal ? <script dangerouslySetInnerHTML={{ __html: JG_COVER }} /> : null}
+      {fromServer && cal ? <script dangerouslySetInnerHTML={{ __html: earlySlotsScript(cal) }} /> : null}
+      {fromServer && cal ? <script dangerouslySetInnerHTML={{ __html: JG_COVER }} /> : null}
     </div>
   );
 }
