@@ -14,6 +14,7 @@ import { Heading, Text } from "@astryxdesign/core/Text";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { STAGES } from "@/lib/leads/leads";
 import type { Stats } from "@/lib/leads/lead-crm";
+import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { deskCall, dollarsLabel } from "@/lib/leads/lead-desk";
 import { FailedRetry, LoadingRows } from "@/components/leads/states";
 import { Page } from "@/components/leads/lists";
@@ -193,6 +194,22 @@ export function StatsDesk() {
               <Text color="secondary">None lost.</Text>
             )}
           </VStack>
+          {LEAD_RULES && s.dropped ? (
+            <VStack gap={2}>
+              <Heading level={2}>Where they dropped off</Heading>
+              {s.dropped.length ? (
+                <MetadataList>
+                  {s.dropped.map((r) => (
+                    <MetadataListItem key={r.stage} label={r.stage}>
+                      {r.lost} lost · {r.declined} declined
+                    </MetadataListItem>
+                  ))}
+                </MetadataList>
+              ) : (
+                <Text color="secondary">None lost.</Text>
+              )}
+            </VStack>
+          ) : null}
           <VStack gap={2}>
             <Heading level={2}>By stage</Heading>
             <MetadataList>

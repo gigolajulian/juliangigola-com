@@ -37,6 +37,10 @@ describe("subscribe", () => {
 });
 
 describe("pushFor", () => {
+  it("links to the lead it is about", () => {
+    expect(pushFor({ name: "Ana" } as never, { kind: "wrote" } as never, "a1")?.url).toBe("/admin/leads?lead=a1");
+  });
+
   it("pings arrivals with the lead's name and kind, nothing else", () => {
     expect(pushFor({ name: "Ana", kind: "portraits" } as never, { kind: "inquiry" } as never)).toEqual({
       title: "New inquiry",

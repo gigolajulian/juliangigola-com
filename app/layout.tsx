@@ -24,6 +24,7 @@ import { SmoothScroll } from "@/components/site/smooth-scroll";
 import { ScrollReveal } from "@/components/site/scroll-reveal";
 import { V4PAGES_HEAD } from "@/lib/flags/v4pages";
 import { SKY_HEAD } from "@/lib/flags/sky-flag";
+import { DAYPICK_HEAD } from "@/lib/flags/daypick";
 import { HOMEFIX_HEAD } from "@/lib/flags/homefix";
 import { DS_HEAD } from "@/lib/flags/ds";
 
@@ -204,6 +205,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
         {/* `data-sky`: the time picker in the hour's light, on unless `?sky=0` (lib/flags/sky-flag.ts). */}
         <script dangerouslySetInnerHTML={{ __html: SKY_HEAD }} />
+        {/* `data-daypick`: the Day, Week, Month time picker, off unless `?daypick=1` (lib/flags/daypick.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: DAYPICK_HEAD }} />
         {/* `data-homefix`: the home scroll fixes, off unless `?homefix=1` (lib/flags/homefix.ts). */}
         <script dangerouslySetInnerHTML={{ __html: HOMEFIX_HEAD }} />
         {/* `data-ds`: the design system, on unless `?ds=0` (lib/flags/ds.ts). */}

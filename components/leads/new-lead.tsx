@@ -19,7 +19,8 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Banner } from "@astryxdesign/core/Banner";
 import { STAGES, type Lead, type LeadSummary, type Stage } from "@/lib/leads/leads";
-import { deskCall, type Size } from "@/lib/leads/lead-desk";
+import { LEAD_RULES } from "@/lib/flags/leadrules";
+import { deskCall, stageLabel, type Size } from "@/lib/leads/lead-desk";
 import { errorText } from "@/lib/utils";
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/^@/, "");
@@ -108,7 +109,7 @@ export function NewLeadDesk({
                 <Banner
                   status="warning"
                   title={`${twin.name || twin.email} is already a lead`}
-                  description={`${twin.stage}, last heard ${new Date(twin.lastAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.`}
+                  description={`${stageLabel(twin)}, last heard ${new Date(twin.lastAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.`}
                   endContent={<Button label="Open it" variant="secondary" size="sm" onClick={() => open(twin)} />}
                 />
               ) : null}
@@ -129,7 +130,7 @@ export function NewLeadDesk({
                   placeholder="Portrait, campaign, wedding"
                   isOptional
                 />
-                <Selector label="Stage" value={form.stage} onChange={set("stage")} options={[...STAGES]} />
+                <Selector label="Stage" value={form.stage} onChange={set("stage")} options={STAGES.filter((s) => !LEAD_RULES || s !== "Lost")} />
               </Grid>
               <TextArea label="Notes" value={form.notes} onChange={set("notes")} rows={4} placeholder="What they said" isOptional />
               {note ? (
