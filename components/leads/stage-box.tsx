@@ -17,6 +17,7 @@ import { ALL_RULES, type StageRules } from "@/lib/leads/deal-rules";
 import { stageLabel } from "@/lib/leads/lead-desk";
 import { sessionLabel } from "@/lib/leads/shoot-day";
 import { errorText } from "@/lib/utils";
+import { useUnsaved } from "@/components/leads/unsaved";
 import { isStage, listStage, rank, STAGES, type Lead, type LeadEvent, type Stage } from "@/lib/leads/leads";
 
 const ROAD = STAGES.filter((s) => s !== "Lost");
@@ -38,6 +39,8 @@ function ShootDate({
   const [form, setForm] = React.useState<{ day?: string; time?: string } | null>(null);
   const [note, setNote] = React.useState<string | null>(null);
   const [day, time] = lead.shootOn?.split("T") ?? [];
+  const stored = { day: day || undefined, time };
+  useUnsaved(form ?? stored, stored);
   const send = (on: string | null) =>
     save(on).then(
       () => (setForm(null), setNote(null)),
@@ -56,7 +59,7 @@ function ShootDate({
             label={lead.shootOn ? "Change" : "Set shoot date"}
             variant="ghost"
             size="sm"
-            onClick={() => setForm({ day: day || undefined, time })}
+            onClick={() => setForm(stored)}
           />
         )}
       </HStack>

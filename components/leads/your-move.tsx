@@ -7,16 +7,20 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { Initial, Pill } from "@/components/leads/look";
 import { SwipeCtx } from "@/components/leads/lead-row";
 import { PeekCtx, usePeek } from "@/components/leads/peek";
 import { RefreshNote } from "@/components/leads/pull-refresh";
 import { LeadMark } from "@/components/leads/row";
+import { FindGlyph } from "@/components/leads/desk-nav";
 import { FailedRetry, LoadingRows } from "@/components/leads/states";
+import { useHeldText } from "@/components/leads/unsaved";
 import { useDue } from "@/components/leads/today";
 import { KeyHints, SnoozeMenu, untilReply, useTriageKeys, type PutOff, type Sel } from "@/components/leads/triage";
-import { isSetAside, now, ymdPT } from "@/lib/leads/lead-desk";
+import { isSetAside, now, reminderDue, ymdPT } from "@/lib/leads/lead-desk";
 import { dueTasks, type LeadSummary } from "@/lib/leads/leads";
 import { yourMove, type MoveRow } from "@/lib/leads/your-move";
 
@@ -74,6 +78,7 @@ export function YourMove({
   dayOn,
   setDay,
   add,
+  find,
   scrollRef,
   keys,
 }: {
@@ -91,6 +96,8 @@ export function YourMove({
   dayOn: boolean;
   setDay: (on: boolean) => void;
   add: () => void;
+  /** Search, on a phone: a computer has it in the rail. */
+  find?: () => void;
   /** Where the list was scrolled to: a lead opened over it takes it off the page. */
   scrollRef: React.RefObject<number>;
   keys?: Pick<PutOff, "done" | "snooze" | "undo">;
@@ -115,7 +122,12 @@ export function YourMove({
   const found = sel ? ids.indexOf(sel.id) : -1;
   // Beside the list a lead is always open: when the picked one leaves, the one that took its place.
   const i = found >= 0 || !beside ? found : Math.min(sel?.at ?? 0, ids.length - 1);
-  const cur = rows[i]?.l;
+  // While he has text in the lead it stays, off the list or gone from it: a stage he moved it to must not take the text with it.
+  const text = useHeldText();
+  const [shown, setShown] = React.useState<LeadSummary | undefined>();
+  const stay = beside && text.any && found < 0 && shown?.id === sel?.id ? (leads.find((l) => l.id === sel?.id) ?? shown) : undefined;
+  const cur = stay ?? rows[i]?.l;
+  if (cur && cur !== shown) setShown(cur);
   const picked: Sel = beside && cur && cur.id !== sel?.id ? { id: cur.id!, at: i } : sel;
   // Kept in the desk, so a list that changes does not swap the lead he is reading. Not before the late ones are in: they are first.
   React.useEffect(() => {
@@ -129,19 +141,23 @@ export function YourMove({
     on: !!keys && !loading,
     sel: picked,
     setSel: (s) => {
+      // Focus passing over a row does not change the lead under his text; a key asks.
+      if (s && s.id !== cur?.id && !(s.focus ? text.leave() : !text.any)) return;
       setSel(s);
       if (s?.focus) setDay(false);
     },
     open: (id) => open(lead(id)),
-    done: (id) => !!keys?.done(lead(id)),
-    snooze: (id, how) => !!keys?.snooze(lead(id), how),
+    // One with a reminder due does not leave, so nothing is asked.
+    done: (id) => (reminderDue(lead(id)) || text.leave()) && !!keys?.done(lead(id)),
+    snooze: (id, how) => (reminderDue(lead(id)) || text.leave()) && !!keys?.snooze(lead(id), how),
     canWait: (id) => untilReply(lead(id)),
-    undo: () => keys?.undo(),
+    undo: () => (text.leave() ? keys?.undo() : undefined),
     home,
   });
   const press = (l: LeadSummary) => {
     if (!beside) return open(l);
-    setSel({ id: l.id!, at: ids.indexOf(l.id!), focus: true });
+    if (l.id !== cur?.id && !text.leave()) return;
+    setSel({ id: l.id!, at: ids.indexOf(l.id!), focus: true, chosen: true });
     setDay(false);
   };
 
@@ -172,6 +188,7 @@ export function YourMove({
           </h1>
           <span className="jgl-ag">{loading ? "–" : rows.length}</span>
           <span className="jgl-grow" />
+          {find ? <IconButton className="jgl-pill" label="Search" variant="ghost" size="sm" icon={<Icon icon={FindGlyph} />} onClick={find} /> : null}
           <Pill label="Day" aria-pressed={dayOn} onClick={() => setDay(!dayOn)} />
           <Pill label="New" aria-label="New lead" onClick={add} />
         </header>
@@ -207,7 +224,15 @@ export function YourMove({
         ) : null}
       </div>
       {beside ? (
-        <div className="jgl-side">{dayOn || (!loading && !cur) ? day : cur ? pane(cur, !!sel?.focus && sel.id === cur.id) : null}</div>
+        <div className="jgl-side">
+          {/* Under Day it is only put out of sight while it holds text. */}
+          {cur && (!dayOn || text.any) ? (
+            <div className="jgl-keep" hidden={dayOn}>
+              {pane(cur, !!sel?.chosen && sel.id === cur.id && !dayOn)}
+            </div>
+          ) : null}
+          {dayOn || (!loading && !cur) ? day : null}
+        </div>
       ) : null}
     </div>
   );

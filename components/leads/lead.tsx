@@ -99,6 +99,7 @@ import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { LEAD_LOOK } from "@/lib/flags/leadlook";
 import { yesAsked } from "@/lib/leads/deal-rules";
+import { useHeld, useHeldText, useUnsaved } from "@/components/leads/unsaved";
 import { ChevronGlyph, Fold as LookFold, Initial, Pill, SectionTitle, StageMark } from "@/components/leads/look";
 import { LeadMeta, Standing } from "@/components/leads/standing";
 import { DONE_DAYS, morningOf, REMINDER_FIRST, type PutOff } from "@/components/leads/triage";
@@ -232,10 +233,13 @@ function useLeadDetail({
   React.useEffect(() => {
     rev.current = lead?.rev;
   }, [lead]);
+  // Marked opened or not once here, by the clock below or by hand: the clock leaves it be.
+  const read = React.useRef(false);
   // In the desk's own queue where there is one: a Done pressed beside this page waits for what the page is saving.
   const send = quick?.send;
   const patch = React.useCallback(
     async (body: LeadPatch) => {
+      if (body.seen !== undefined) read.current = true;
       let next: Lead;
       try {
         next = await (send ? send(id, body, () => rev.current) : sendLeadPatch(id, body, rev.current));
@@ -298,12 +302,11 @@ function useLeadDetail({
   }, [id, again]);
 
   // Beside the list it is read once he has picked it and stayed: the first one shows on its own, and the keys pass over many.
-  const read = React.useRef(false);
   const reading = !!beside?.picked && !!lead?.unread;
   React.useEffect(() => {
     if (!reading || read.current) return;
     const t = setTimeout(() => {
-      read.current = true;
+      if (read.current) return;
       patch({ seen: true }).catch(() => {});
     }, READ_MS);
     return () => clearTimeout(t);
@@ -371,10 +374,12 @@ function useLeadActions({
   const [editing, setEditing] = React.useState<Editing>(null);
   const [addingTask, setAddingTask] = React.useState(false);
   // `report`, then close the open editor once the change lands.
-  const run = (p: Promise<unknown>, ok?: string) => {
+  // Any other change (a stage, a yes) leaves a form with text in it open. `form`: the change is that form's own save.
+  const { any: typed } = useHeldText();
+  const run = (p: Promise<unknown>, ok?: string, form = false) => {
     const out = report(p, ok);
     p.then(
-      () => setEditing(null),
+      () => (form || !typed) && setEditing(null),
       () => {},
     );
     return out;
@@ -581,10 +586,12 @@ function LeadReplyBar({
     <HStack gap={2} wrap="wrap">
       {primary ? (
         <Win label={primary.label} win={primary.win} onClick={() => onWrite({ subject: primary.mail[1], text: primary.mail[2] })} />
-      ) : (
+      ) : null}
+      {/* Beside a step's own mail, a plain reply too. */}
+      {primary && !LEAD_LOOK ? null : (
         <Button
           label="Write reply"
-          variant="primary"
+          variant={primary ? "secondary" : "primary"}
           icon={<Icon icon={PlaneGlyph} />}
           onClick={() =>
             draft && openDraft
@@ -829,6 +836,7 @@ export function LeadDesk({
   beside,
   backTo = "Leads",
 }: LeadDeskProps) {
+  const { any: typed, leave } = useHeldText();
   const [asked, setAsked] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
   const [writing, setWriting] = React.useState<{ subject: string; text: string; n: number } | null>(null);
@@ -939,7 +947,7 @@ export function LeadDesk({
     step || late || listStage(l) === "Quoted" ? (
       <LeadNextCard
         view={view}
-        reply={phoneSize ? null : reply}
+        reply={phoneSize && !LEAD_LOOK ? null : reply}
         lead={lead}
         backOn={
           LEAD_RULES && lead && listStage(l) === "Quoted" ? (
@@ -950,7 +958,7 @@ export function LeadDesk({
             />
           ) : null
         }
-        phone={phoneSize ? { do: doStep, label: primary?.label ?? "Write reply", snoozeItems } : undefined}
+        phone={phoneSize && !LEAD_LOOK ? { do: doStep, label: primary?.label ?? "Write reply", snoozeItems } : undefined}
       />
     ) : null;
   // The page's parts, laid out twice below: as it was, and as the new look (lib/flags/leadlook.ts).
@@ -1141,12 +1149,12 @@ export function LeadDesk({
         <Button label="New invoice" variant="secondary" size="sm" isDisabled={!lead} onClick={() => setEditing("invoice")} />
       </Head>
       {editing === "payment" ? (
-        <PaymentForm onSave={(p) => run(patch({ payment: p }), "Payment logged.")} onCancel={() => setEditing(null)} />
+        <PaymentForm onSave={(p) => run(patch({ payment: p }), "Payment logged.", true)} onCancel={() => setEditing(null)} />
       ) : null}
       {editing === "quote" ? (
         <QuoteForm
           value={lead?.quote}
-          onSave={(n) => run(patch({ quote: n }), "Quote saved.")}
+          onSave={(n) => run(patch({ quote: n }), "Quote saved.", true)}
           onCancel={() => setEditing(null)}
         />
       ) : null}
@@ -1231,7 +1239,7 @@ export function LeadDesk({
       {editing === "licence" ? (
         <LicenceForm
           has={lead?.licence}
-          onSave={(v) => run(patch({ licence: v }), v ? "Licence saved." : "Licence cleared.")}
+          onSave={(v) => run(patch({ licence: v }), v ? "Licence saved." : "Licence cleared.", true)}
           onCancel={() => setEditing(null)}
         />
       ) : null}
@@ -1294,7 +1302,7 @@ export function LeadDesk({
                       {editing === `pay:${inv.no}` ? (
                         <PaymentForm
                           amount={balance(inv)}
-                          onSave={(p) => run(patch({ payment: { ...p, invoice: inv.no } }), "Payment logged.")}
+                          onSave={(p) => run(patch({ payment: { ...p, invoice: inv.no } }), "Payment logged.", true)}
                           onCancel={() => setEditing(null)}
                         />
                       ) : null}
@@ -1378,20 +1386,23 @@ export function LeadDesk({
       {editing === "deliver" ? (
         <DeliverForm
           has={lead?.deliver}
-          onSave={(v) => run(patch({ deliver: v }), v ? "Delivery saved." : "Delivery cleared.")}
+          onSave={(v) => run(patch({ deliver: v }), v ? "Delivery saved." : "Delivery cleared.", true)}
           onCancel={() => setEditing(null)}
         />
       ) : null}
       {editing === "remind" ? (
         <RemindForm
-          onSave={(iso, text) => run(patch({ remind: { at: iso, text } }), "Reminder set.")}
+          onSave={(iso, text) => run(patch({ remind: { at: iso, text } }), "Reminder set.", true)}
           onCancel={() => setEditing(null)}
         />
       ) : null}
     </VStack>
   );
   // A plan is for a shoot in sight: from the quote on, or once one exists.
-  const plan = lead?.plan || (["Quoted", "Confirmed", "Shot"] as Stage[]).includes(listStage(l)) ? (
+  // A stage that has no plan or paperwork does not take one half typed.
+  const planned = !!lead?.plan || (["Quoted", "Confirmed", "Shot"] as Stage[]).includes(listStage(l));
+  const planHeld = useHeld(planned, typed);
+  const plan = planned || planHeld ? (
     <PlanSection
       plan={lead?.plan}
       people={lead?.people ?? []}
@@ -1451,6 +1462,7 @@ export function LeadDesk({
       {LEAD_LOOK ? null : contract}
     </VStack>
   ) : null;
+  const papers = useHeld(!!paperwork, typed);
   const shared = galleries.length ? (
     <Galleries galleries={galleries} lead={l.email} open={(t) => toProofs?.(t)} />
   ) : null;
@@ -1465,7 +1477,7 @@ export function LeadDesk({
         <ContactForm
           l={l}
           full={lead}
-          onSave={(d) => run(patch({ details: d }), "Saved.")}
+          onSave={(d) => run(patch({ details: d }), "Saved.", true)}
           onCancel={() => setEditing(null)}
         />
       ) : (
@@ -1499,16 +1511,20 @@ export function LeadDesk({
     <Notes
       key={lead ? "loaded" : "loading"}
       value={lead?.notes ?? ""}
-      onSave={(notes) => run(patch({ notes }), "Notes saved.")}
+      onSave={(notes) => {
+        const p = patch({ notes });
+        run(p, "Notes saved.");
+        return p;
+      }}
     />
   );
 
   if (LEAD_LOOK) {
     // Done and Snooze leave this lead for the next one: beside the list that is the row under it, on its own page the list.
-    const away = (left: boolean) => {
-      if (left && !beside) onBack();
+    const away = (put: () => boolean) => {
+      if (leave() && put() && !beside) onBack();
     };
-    const snooze = (days: number) => (quick ? away(quick.snooze(summary, days)) : snoozeFor(days));
+    const snooze = (days: number) => (quick ? away(() => quick.snooze(summary, days)) : snoozeFor(days));
     const stage = listStage(l);
     const shoot = shootDay(l);
     const openTasks = (lead?.tasks ?? []).filter((t) => !t.doneAt).length;
@@ -1520,6 +1536,7 @@ export function LeadDesk({
             <div className="jgl-crumb">
               {beside ? <span>Your move</span> : <Pill label={backTo} icon={<Icon icon={ChevronGlyph} />} onClick={onBack} />}
               <span className="jgl-grow" />
+              <div className="jgl-acts">
               <DropdownMenu
                 button={{
                   label: isSnoozed(l) ? `Snoozed to ${dayLabel(l.snoozeUntil!)}` : "Snooze",
@@ -1536,8 +1553,9 @@ export function LeadDesk({
                   ...snoozeItems.slice(3),
                 ]}
               />
-              {l.trashedAt ? null : <Pill label="Done" onClick={() => (quick ? away(quick.done(summary)) : snoozeFor(DONE_DAYS))} />}
+              {l.trashedAt ? null : <Pill label="Done" onClick={() => (quick ? away(() => quick.done(summary)) : snoozeFor(DONE_DAYS))} />}
               {more}
+              </div>
             </div>
             <header>
               <Initial big name={l.name || l.email} />
@@ -1600,7 +1618,7 @@ export function LeadDesk({
                     />
                   </div>
                 ) : null}
-                {paperwork ? contract : null}
+                {paperwork || papers ? contract : null}
               </div>
             </LookFold>
 
@@ -1804,6 +1822,7 @@ function RemindForm({ onSave, onCancel }: { onSave: (iso: string, text: string) 
   const [d, setD] = React.useState(d0);
   const [t, setT] = React.useState(t0);
   const [text, setText] = React.useState("");
+  useUnsaved([d, t, text]);
   return (
     <form
       onSubmit={(e) => {
@@ -1838,6 +1857,7 @@ function RemindForm({ onSave, onCancel }: { onSave: (iso: string, text: string) 
 
 function QuoteForm({ value, onSave, onCancel }: { value?: number; onSave: (n: number | null) => void; onCancel: () => void }) {
   const [n, setN] = React.useState<number | null>(value ?? null);
+  useUnsaved(n);
   return (
     <HStack gap={2} vAlign="end" wrap="wrap">
       <NumberInput
@@ -1868,6 +1888,7 @@ function DeliverForm({
 }) {
   const [due, setDue] = React.useState(has?.due ?? "");
   const [count, setCount] = React.useState<number | null>(has?.count ?? null);
+  useUnsaved([due, count]);
   return (
     <HStack gap={2} vAlign="end" wrap="wrap">
       <DateInput label="Due" size="sm" value={(due || undefined) as never} onChange={(v) => setDue(v ?? "")} />
@@ -1899,6 +1920,7 @@ function PaymentForm({
   const [date, setDate] = React.useState(() => new Date().toLocaleDateString("en-CA"));
   const [method, setMethod] = React.useState<string>("Zelle");
   const [ref, setRef] = React.useState("");
+  useUnsaved([amount, date, method, ref]);
   const ok = !!amount && amount > 0 && !!date;
   const save = () => ok && onSave({ amount: amount!, date, method, ref });
   return (
@@ -1935,6 +1957,7 @@ function LicenceForm({
 }) {
   const [use, setUse] = React.useState(has?.use ?? "");
   const [end, setEnd] = React.useState(has?.end ?? "");
+  useUnsaved([use, end]);
   return (
     <HStack gap={2} vAlign="end" wrap="wrap">
       <StackItem size="fill">
@@ -1967,6 +1990,7 @@ function ContactForm({
     kind: l.kind ?? "",
     source: full?.source ?? "",
   });
+  useUnsaved(d);
   const names = {
     name: "Name",
     phone: "Phone",
@@ -1995,9 +2019,11 @@ function ContactForm({
   );
 }
 
-/** Saved when he leaves the box. */
-function Notes({ value, onSave }: { value: string; onSave: (v: string) => void }) {
+/** Saved when he leaves the box. While that save is on its way the text is not held as unsaved; one that fails is again. */
+function Notes({ value, onSave }: { value: string; onSave: (v: string) => Promise<unknown> }) {
   const [v, setV] = React.useState(value);
+  const [saving, setSaving] = React.useState<string | null>(null);
+  useUnsaved(v, saving ?? value);
   return (
     <TextArea
       label="Notes"
@@ -2005,7 +2031,12 @@ function Notes({ value, onSave }: { value: string; onSave: (v: string) => void }
       description="Only you see these. Saved when you leave the box."
       value={v}
       onChange={setV}
-      onBlur={() => v !== value && onSave(v)}
+      onBlur={() => {
+        if (v === value) return;
+        setSaving(v);
+        const end = () => setSaving(null);
+        onSave(v).then(end, end);
+      }}
       rows={5}
       placeholder="Anything worth remembering"
     />

@@ -17,6 +17,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { adminBlob, adminCall, stampPT } from "@/lib/admin/admin-call";
 import { yesAsked } from "@/lib/leads/deal-rules";
 import { Pill } from "@/components/leads/look";
+import { useUnsaved } from "@/components/leads/unsaved";
 import { dayLabel } from "@/lib/leads/lead-desk";
 import { errorText } from "@/lib/utils";
 import type { Lead } from "@/lib/leads/leads";
@@ -78,6 +79,7 @@ export function ContractBlock({
   }, [leadId]);
 
   const c = got?.contract ?? null;
+  useUnsaved(edit, edit && c ? { to: c.to, text: c.text } : edit);
   const shown = (o: Got) => {
     setGot(o);
     setEdit(null);

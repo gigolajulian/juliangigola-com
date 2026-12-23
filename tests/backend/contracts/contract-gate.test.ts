@@ -222,6 +222,17 @@ describe("/api/contract before a yes", () => {
     expect(client.sent).toHaveLength(1);
   });
 
+  it("leaves a call's date out of one made before the yes, with the new look alone too", async () => {
+    const when = "2026-11-20T20:00:00Z";
+    const text = async () => ((await (await make()).json()) as { contract: Contract }).contract.text;
+    Object.assign(flag, { on: false });
+    await put({ when });
+    const asWas = await text();
+    expect(asWas).toMatch(/November 20|Nov 20/);
+    look.on = true;
+    expect(await text()).not.toMatch(/November 20|Nov 20/);
+  });
+
   it("asks nothing with the flag off", async () => {
     flag.on = false;
     await put({});

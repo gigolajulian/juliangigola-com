@@ -24,6 +24,13 @@ vi.mock("@/lib/flags/leadkeys", () => ({
 }));
 
 configure({ asyncUtilTimeout: 5000 });
+// jsdom draws no dialog.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.open = false;
+};
 vi.setConfig({ testTimeout: 30_000 });
 
 const at = (min: number) => new Date(Date.now() - min * 60e3).toISOString();
@@ -88,16 +95,23 @@ const beside = async (name: string) => {
   await wait();
 };
 const stay = () => wait(900);
-/** A phone or a tablet's width: max-width queries under it match. */
-const width = (px: number) =>
+/** A phone or a tablet's width: max-width queries under it match. Called again, the page is told. */
+const heard = new Set<() => void>();
+let px = 1440;
+const width = (to: number) => {
+  px = to;
   vi.stubGlobal("matchMedia", (q: string) => ({
-    matches: px <= Number(/max-width: (\d+)px/.exec(q)?.[1] ?? 0),
+    get matches() {
+      return px <= Number(/max-width: (\d+)px/.exec(q)?.[1] ?? 0);
+    },
     media: q,
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener: (_: string, f: () => void) => void heard.add(f),
+    removeEventListener: (_: string, f: () => void) => void heard.delete(f),
     addListener() {},
     removeListener() {},
   }));
+  act(() => heard.forEach((f) => f()));
+};
 
 beforeEach(() => {
   localStorage.clear();
@@ -162,6 +176,38 @@ describe("Your move", () => {
     expect(within(pane()).queryByText(/^Snoozed to/)).toBeNull();
   });
 
+  it("does not count the next one as opened after Done, until he picks it", async () => {
+    flags.keys = true;
+    const { sent } = desk(three());
+    fireEvent.click(await row("Ana Vale"));
+    await beside("Ana Vale");
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "e" });
+    await beside("Bo Vale");
+    await stay();
+    expect(sent.filter((s) => s.body.id === "bo")).toEqual([]);
+    fireEvent.click(await row("Bo Vale"));
+    await stay();
+    expect(sent.filter((s) => s.body.id === "bo").map((s) => s.body.seen)).toEqual([true]);
+  });
+
+  it("keeps one marked unread by hand unread, though it is still open beside the list", async () => {
+    const { sent } = desk([wrote("ana", 1, { unread: false }), wrote("bo", 2)]);
+    fireEvent.click(await row("Ana Vale"));
+    await beside("Ana Vale");
+    fireEvent.click(within(pane()).getByRole("button", { name: /^More/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Mark unread" }));
+    await stay();
+    await stay();
+    expect(sent.map((s) => s.body.seen)).toEqual([false]);
+  });
+
+  it("has Search in reach on a phone", async () => {
+    width(390);
+    desk(three());
+    fireEvent.click(within(await list()).getByRole("button", { name: "Search" }));
+    expect(await screen.findByPlaceholderText(/./)).toBeTruthy();
+  });
+
   it("keeps Today's other parts behind Day", async () => {
     desk(three());
     fireEvent.click(await screen.findByRole("button", { name: "Day" }));
@@ -212,7 +258,108 @@ describe("the keys on the list", () => {
   });
 });
 
+describe("text typed on a lead and not saved", () => {
+  const contract = { id: "c1", to: { name: "Ana Vale", email: "ana@x.com" }, text: "Words." };
+  const ask = vi.fn(() => false);
+  const box = () => within(pane()).getByRole<HTMLTextAreaElement>("textbox", { name: "Contract" });
+  const typed = async () => {
+    vi.stubGlobal("confirm", ask);
+    const d = desk([wrote("ana", 1, { stage: "Quoted", quote: 950 }), wrote("bo", 2)], { contract });
+    fireEvent.click(await row("Ana Vale"));
+    await beside("Ana Vale");
+    fireEvent.click(await within(pane()).findByRole("button", { name: "Edit" }));
+    fireEvent.change(box(), { target: { value: "New words." } });
+    return d;
+  };
+  beforeEach(() => void (ask.mockReset(), ask.mockReturnValue(false), (flags.keys = true)));
+  const key = (k: string) => fireEvent.keyDown(document.body, { key: k });
+
+  it.each<[string, () => unknown]>([
+    ["a row", async () => fireEvent.click(await row("Bo Vale"))],
+    ["J", () => key("j")],
+    ["E", () => key("e")],
+    ["Done", () => fireEvent.click(within(pane()).getByRole("button", { name: "Done" }))],
+    ["the rail", () => fireEvent.click(screen.getByRole("button", { name: "Calendar" }))],
+  ])("is asked about before %s changes the lead", async (_, go) => {
+    const { sent } = await typed();
+    await go();
+    await wait();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(box().value).toBe("New words.");
+    expect(sent.filter((s) => "snoozeUntil" in s.body)).toEqual([]);
+    ask.mockReturnValue(true);
+    await go();
+    await wait();
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(pane()?.querySelector("h1")?.textContent).not.toBe("Ana Vale");
+  });
+
+  it("is still there after Day", async () => {
+    await typed();
+    const day = () => screen.getByRole("button", { name: "Day" });
+    fireEvent.click(day());
+    expect(screen.getByRole("heading", { name: "Day" })).toBeTruthy();
+    fireEvent.click(day());
+    expect(box().value).toBe("New words.");
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("is kept when a stage move takes the lead off the list", async () => {
+    const { store } = await typed();
+    fireEvent.click(within(pane()).getAllByRole("combobox", { name: "Stage" })[0]);
+    fireEvent.click(await screen.findByRole("option", { name: "Lost" }));
+    await waitFor(() => expect(store.get("ana")!.stage).toBe("Lost"));
+    await wait(200);
+    expect(within(await list()).queryByText("Ana Vale")).toBeNull();
+    expect(pane().querySelector("h1")!.textContent).toBe("Ana Vale");
+    expect(box().value).toBe("New words.");
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("is kept in the lead's details while another change to it lands", async () => {
+    vi.stubGlobal("confirm", ask);
+    const { store } = desk([wrote("ana", 1, { stage: "Quoted", quote: 950 }), wrote("bo", 2)]);
+    fireEvent.click(await row("Ana Vale"));
+    await beside("Ana Vale");
+    fireEvent.click(await within(pane()).findByRole("button", { name: /^Contact/ }));
+    fireEvent.click(within(pane()).getByRole("button", { name: "Edit details" }));
+    const company = () => within(pane()).getByRole<HTMLInputElement>("textbox", { name: "Brand or company" });
+    fireEvent.change(company(), { target: { value: "Vale Knits" } });
+    fireEvent.click(within(pane()).getByRole("button", { name: "They said yes" }));
+    await waitFor(() => expect(store.get("ana")!.quoteYes).toBeTruthy());
+    await wait(100);
+    expect(company().value).toBe("Vale Knits");
+  });
+
+  it.each([900, 700, 390])("is kept when the window goes to %ipx, and the lead takes the page once it is let go", async (to) => {
+    width(1440);
+    await typed();
+    width(to);
+    expect(box().value).toBe("New words.");
+    fireEvent.click(within(pane()).getByRole("button", { name: "Cancel" }));
+    await own("Ana Vale");
+  });
+
+  it("asks nothing once the form is shut", async () => {
+    await typed();
+    fireEvent.click(within(pane()).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await row("Bo Vale"));
+    await beside("Bo Vale");
+    expect(ask).not.toHaveBeenCalled();
+  });
+});
+
 describe("the lead", () => {
+  it("has a plain reply and Gmail on a phone beside the step's own mail", async () => {
+    width(390);
+    desk([wrote("ana", 60 * 24 * 5, { stage: "Quoted", quote: 950, stageAt: at(60 * 24 * 5), mail: { at: at(60 * 24 * 5), in: false } as never })]);
+    fireEvent.click(await row("Ana Vale"));
+    await own("Ana Vale");
+    fireEvent.click(await screen.findByRole("button", { name: /^Next step/ }));
+    expect(screen.getByRole("button", { name: "Write reply" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Reply in Gmail" })).toBeTruthy();
+  });
+
   const quoted = (o: Partial<LeadSummary> = {}) => [wrote("ana", 1, { stage: "Quoted", quote: 950, unread: false, ...o })];
 
   it("reads in the agreed order, with everything else folded under it and remembered", async () => {
@@ -279,6 +426,14 @@ describe("the board", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(column("Replied").getByRole("button", { name: /^Bo Vale/ })).toBeTruthy());
     expect(sent.map((s) => s.body.stage)).toEqual(["Quoted", "Replied"]);
+  });
+
+  it("offers no Undo for a move that opens a closed lead as a new job", async () => {
+    await board([wrote("ana", 1, { stage: "Delivered", stageAt: at(60), shootOn: "2026-12-10" } as never), wrote("bo", 2)]);
+    fireEvent.click(column("Delivered").getByRole("button", { name: "Move Ana Vale" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Quoted" }));
+    expect(await screen.findByText("Ana Vale moved to Quoted")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
   it("says why a move was refused, with nothing to undo", async () => {

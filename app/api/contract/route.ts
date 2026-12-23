@@ -23,7 +23,6 @@ import {
 import { contractStep } from "@/lib/contracts/contract-lead";
 import { contractMail, sendClient } from "@/lib/proofs/proof-mail";
 import { confirmNeeds } from "@/lib/leads/job";
-import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { yesAsked } from "@/lib/leads/deal-rules";
 import { quoteOk, WON, type Lead } from "@/lib/leads/leads";
 import { attachment } from "@/lib/proofs/delivery-serve";
@@ -152,7 +151,7 @@ export async function POST(request: Request) {
     b.lead,
     {
       to: { name: lead.name, email },
-      text: fillContract(t.body, LEAD_RULES && !WON.includes(lead.stage) && confirmNeeds(lead).date ? { ...lead, when: undefined } : lead),
+      text: fillContract(t.body, yesAsked() && !WON.includes(lead.stage) && confirmNeeds(lead).date ? { ...lead, when: undefined } : lead),
       template: t.id,
     },
     new Date().toISOString(),

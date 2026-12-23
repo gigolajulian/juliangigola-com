@@ -127,10 +127,12 @@ export const LOOK_CSS = `
 [data-look] .jgl-none{padding:18px 8px;margin:0;color:var(--color-text-secondary)}
 [data-look] .jgl-hints{padding:18px 8px 0}
 [data-look] .jgl-side{flex:1;min-width:0;height:100%}
+[data-look] .jgl-keep:not([hidden]){height:100%}
 
 [data-look] .jgl-rec{display:flex;flex-direction:column;height:100%;min-width:0;background:var(--color-background-body)}
 [data-look] .jgl-rec .jgl-scroll::after{display:none}
 [data-look] .jgl-rin{max-width:760px;margin:0 auto;padding:16px 32px 30px}
+[data-look] .jgl-acts{display:flex;align-items:center;gap:8px}
 [data-look] .jgl-crumb{display:flex;align-items:center;gap:8px;min-height:32px;color:var(--color-text-secondary);font:400 14px/1.45 var(--font-family-body)}
 [data-look] .jgl-rin>header{display:flex;align-items:center;gap:18px;margin:44px 0 20px}
 [data-look] .jgl-rin>header>div{min-width:0;display:grid;gap:9px}
@@ -191,9 +193,13 @@ export const LOOK_CSS = `
 [data-look] .jgl-pill{min-height:44px;padding-inline:15px}
 [data-look] .jgl-ls{flex:1;min-width:0;padding:16px 8px 30px}
 [data-look] :is(.jgl-ls,.jgl-bd) h1{font-size:30px;font-weight:800;letter-spacing:-.04em}
+[data-look] .jgl-ls>header{flex-wrap:wrap;gap:6px}
+[data-look] .jgl-ls>header .jgl-pill{flex:none}
+[data-look] .jgl-ls>header .jgl-pill[aria-label=Search]{width:44px;padding:0}
 [data-look] .jgl-row{grid-template-columns:40px 1fr auto 7px;min-height:44px}
 [data-look] .jgl-row .jgl-th{width:40px;height:40px}
 [data-look] .jgl-rin{padding:12px 16px 24px}
+[data-look] .jgl-crumb{flex-wrap:wrap;justify-content:flex-end}
 [data-look] .jgl-rin>header{margin:26px 0 18px}
 [data-look] .jgl-rin h1{font-size:29px}
 [data-look] .jgl-cells{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -207,5 +213,7 @@ export const LOOK_CSS = `
 [data-look] .jgl-cols>section{flex-basis:262px;scroll-snap-align:start}
 }
 @media (min-width:761px) and (max-width:1099px){[data-look] .jgl-move[data-beside] .jgl-ls{width:300px}[data-look] .jgl-rin{padding-inline:20px}[data-look] .jgl-cmp{padding-inline:20px}[data-look] .jgl-cells{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Beside the list under 960 only while a form holds text: the lead has the width, not the list. */
+@media (max-width:959px){[data-look] .jgl-move[data-beside] .jgl-ls{display:none}}
 @media (prefers-reduced-motion:reduce){[data-look] :is(.jgl-fold i,.jgl-cd,.jgl-cols>section){transition:none}}
 `;

@@ -29,6 +29,7 @@ import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList"
 import type { Person, ShootPlan, Task } from "@/lib/leads/leads";
 import { now, ymdPT } from "@/lib/leads/lead-desk";
 import { errorText } from "@/lib/utils";
+import { useUnsaved } from "@/components/leads/unsaved";
 
 const XGlyph = (p: React.SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true" {...p}>
@@ -231,6 +232,7 @@ function PlanForm({
     bring: sh.bring ?? "",
   });
   const [team, setTeam] = React.useState<string[]>(sh.team ?? []);
+  useUnsaved([d, team]);
   const set = (k: keyof typeof d) => (v: string) => setD({ ...d, [k]: v });
   const lines = (s: string) =>
     s
@@ -456,6 +458,7 @@ function TaskForm({ people, onAdd, onCancel }: { people: Person[]; onAdd: (t: Ta
   const [text, setText] = React.useState("");
   const [due, setDue] = React.useState("");
   const [who, setWho] = React.useState(ME);
+  useUnsaved([text, due]);
   // Opened from the Cmd K palette, the palette hands focus back to the page as it closes: take it after that, and bring the form into view.
   const form = React.useRef<HTMLFormElement>(null);
   React.useEffect(() => {

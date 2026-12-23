@@ -18,6 +18,7 @@ import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Divider } from "@astryxdesign/core/Divider";
 import type { Person } from "@/lib/leads/leads";
 import { errorText } from "@/lib/utils";
+import { useUnsaved } from "@/components/leads/unsaved";
 
 const BLANK: Person = { name: "", email: "", role: "", phone: "" };
 
@@ -153,6 +154,7 @@ function PersonForm({
   onCancel: () => void;
 }) {
   const [d, setD] = React.useState({ name: value.name, role: value.role ?? "", email: value.email, phone: value.phone ?? "" });
+  useUnsaved(d);
   const set = (k: keyof typeof d) => (v: string) => setD({ ...d, [k]: v });
   return (
     <form
