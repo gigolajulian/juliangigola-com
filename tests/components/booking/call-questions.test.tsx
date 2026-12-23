@@ -1,0 +1,155 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+vi.mock("@/lib/leads/enquiry-action", () => ({ submitEnquiry: vi.fn() }));
+const flag = vi.hoisted(() => ({ on: true }));
+vi.mock("@/lib/flags/callquestions", () => ({
+  get CALL_QUESTIONS() {
+    return flag.on;
+  },
+}));
+const cover = vi.hoisted(() => vi.fn());
+vi.mock("@/components/splash/jg-cover", () => ({ JG_COVER: "", mountCover: cover }));
+
+import { SessionBook } from "@/components/booking/book";
+import { CommissionForm } from "@/components/contact/inquire";
+import { forgetAllTimes } from "@/components/booking/picker/use-slots";
+
+// jsdom has no scrolling to an element.
+Element.prototype.scrollIntoView ??= () => {};
+
+const day = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+let posts: Record<string, unknown>[];
+beforeEach(() => {
+  flag.on = true;
+  posts = [];
+  cover.mockClear();
+  forgetAllTimes();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("/api/slots"))
+        return Response.json({ title: "Consultation", length: 15, where: false, slots: { [day]: [`${day}T10:00:00.000-08:00`] } });
+      if (url === "/api/book") posts.push(JSON.parse(String(init?.body)));
+      return Response.json({ id: "x" });
+    }),
+  );
+});
+
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const dial = () => screen.getByRole("slider", { name: "Budget" });
+const keys = (...k: string[]) => k.forEach((key) => fireEvent.keyDown(dial(), { key }));
+const heading = (name: string) => screen.getByRole("heading", { level: 1, name });
+
+/** From the calendar's first screen to a booked call. */
+async function bookIt() {
+  const slot = await waitFor(() => document.querySelector<HTMLElement>("[data-slot]") ?? Promise.reject(new Error("no times yet")), { timeout: 4000 });
+  fireEvent.click(slot);
+  press("Continue");
+  fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "QA Test" } });
+  fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: "qa@example.com" } });
+}
+
+describe("the questions before the free call", () => {
+  it("asks first, with no cover waiting for a calendar, and sets nothing by itself", () => {
+    render(<SessionBook slug="consultation" />);
+    heading("The shoot");
+    expect(cover).not.toHaveBeenCalled();
+    expect(dial().getAttribute("aria-valuetext")).toBe("Not set");
+    // a scroll the page made is not a choice
+    dial().scrollLeft = 0;
+    fireEvent.scroll(dial());
+    expect(dial().getAttribute("aria-valuetext")).toBe("Not set");
+    expect((screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("moves the dial by key, a stop or five at a time, and to either end", () => {
+    render(<SessionBook slug="consultation" />);
+    const at = () => dial().getAttribute("aria-valuetext");
+    keys("ArrowRight");
+    expect(at()).toBe("$2,500");
+    keys("ArrowLeft", "ArrowDown");
+    expect(at()).toBe("$1,900");
+    keys("PageDown");
+    expect(at()).toBe("$1,400");
+    keys("End", "ArrowRight");
+    expect(at()).toBe("$20,000+");
+    keys("Home", "PageUp");
+    expect(at()).toBe("$1,000");
+    press("Not sure yet");
+    expect(at()).toBe("Not sure yet");
+  });
+
+  it("a fit goes to the calendar, is not asked what it is for again, and sends its answers", async () => {
+    render(<SessionBook slug="consultation" />);
+    press("Brand campaign");
+    keys("Home", "PageUp", "ArrowRight", "ArrowRight"); // $1,200, the minimum itself
+    press(/^Next month/);
+    press("Continue");
+    expect(document.activeElement).toBe(heading("Pick a time"));
+    await bookIt();
+    expect(screen.queryByRole("group", { name: "What's it for?" })).toBeNull();
+    press("Book the call");
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].answers).toEqual({ kind: "Brand campaign", budget: "$1,200", when: "Next month" });
+    expect(posts[0]).not.toHaveProperty("notes");
+  });
+
+  it("a budget under the kind's minimum gets the page for it, and the way back keeps the answers", () => {
+    render(<SessionBook slug="consultation" />);
+    press("Wedding");
+    keys("Home");
+    press(/^Later/);
+    press("Continue");
+    heading("Not a fit for a call yet");
+    expect(screen.getByText(/^Weddings start at \$1,500 with me/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Book portraits" }).getAttribute("href")).toBe("/book/portraits");
+    // the budget stays out of the URL
+    expect(screen.getByRole("link", { name: "Write to me instead" }).getAttribute("href")).toBe("/contact/form");
+    act(() => void window.dispatchEvent(new PopStateEvent("popstate", { state: null })));
+    heading("The shoot");
+    expect(dial().getAttribute("aria-valuetext")).toBe("$500");
+  });
+
+  it("Write to me instead fills in the inquiry form, once", () => {
+    const a = render(<SessionBook slug="consultation" />);
+    press("Brand campaign");
+    keys("Home");
+    press(/^Next month/);
+    press("Continue");
+    const link = screen.getByRole("link", { name: "Write to me instead" });
+    link.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(link);
+    a.unmount();
+    const b = render(<CommissionForm />);
+    expect(screen.getByRole("button", { name: /Brand campaign/ }).getAttribute("aria-pressed")).toBe("true");
+    press("Continue");
+    for (const name of ["Under $2k", "Next month"]) expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
+    b.unmount();
+    render(<CommissionForm />);
+    expect(screen.getByRole("button", { name: /Brand campaign/ }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("portraits, headshots and grad go to the sessions with no more questions", () => {
+    render(<SessionBook slug="consultation" />);
+    press("Portraits, headshots or grad");
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.getByRole("link", { name: "See sessions" }).getAttribute("href")).toBe("/book");
+  });
+});
+
+describe("with the flag off", () => {
+  it("opens on the calendar, asks what it is for on the details step, and sends no answers", async () => {
+    flag.on = false;
+    render(<SessionBook slug="consultation" />);
+    heading("Pick a time");
+    expect(cover).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("list", { name: "Steps" }).textContent).not.toContain("The shoot");
+    await bookIt();
+    press("Weddings");
+    press("Book the call");
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).not.toHaveProperty("answers");
+    expect(posts[0].notes).toBe("For: Weddings");
+  });
+});

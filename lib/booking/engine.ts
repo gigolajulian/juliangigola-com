@@ -21,6 +21,7 @@ import { sourceLabel } from "@/lib/leads/source";
 import { takesDeposit, LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import { recordLead, type LeadStore } from "@/lib/leads/lead-store";
 import { priceOfEvent } from "@/lib/booking/catalog";
+import { ANSWERS_SEP, answersLine, answersNote, parseAnswers, type Answers } from "@/lib/booking/call-questions";
 import { miniOf } from "@/lib/booking/minis";
 import { clashes, openNow, type Busy, type HoursKV } from "@/lib/booking/slots";
 import { statusOf } from "@/lib/http";
@@ -70,6 +71,8 @@ export type BookingRecord = {
   where?: string;
   notes?: string;
   via?: CallVia;
+  /** What they answered before a free call; `notes` opens with the same. */
+  answers?: Partial<Answers>;
   /** The visit's first-touch bucket. */
   source?: Source;
   /** The deposit's PaymentIntent. */
@@ -92,7 +95,7 @@ const cap = (s: unknown, n = 500) => (typeof s === "string" ? s.trim().slice(0, 
 const line = (s: unknown, n: number) => cap(typeof s === "string" ? s.replace(/[\x00-\x1f\x7f]+/g, " ") : s, n);
 
 /** The visitor's booking, checked, or the reason it is not one. `call`: a free call (`app/api/book`), not a paid session. */
-export type Parsed = { ok: true; booking: Booking & { via?: CallVia } } | { ok: false; reason: string };
+export type Parsed = { ok: true; booking: Booking & CallExtra } | { ok: false; reason: string };
 export function parseBooking(raw: unknown, call = false): Parsed {
   const b = asRecord(raw);
   const slug = cap(b.slug);
@@ -124,23 +127,36 @@ export function parseBooking(raw: unknown, call = false): Parsed {
   };
   // A free call also says how it is held; anything else there is no choice. It has no place (the picker never asks,
   // `slots` answers where: false), so none is kept: a stranger's text never reaches the client's mail as "Where".
-  if (call) return { ok: true, booking: { ...booking, where: undefined, via: b.via === "Phone" || b.via === "Video" ? b.via : undefined } };
+  if (call) {
+    const answers = parseAnswers(b.answers);
+    return {
+      ok: true,
+      booking: {
+        ...booking,
+        where: undefined,
+        via: b.via === "Phone" || b.via === "Video" ? b.via : undefined,
+        ...(answers ? { answers, notes: [answersNote(answers), booking.notes].filter(Boolean).join("\n\n") } : {}),
+      },
+    };
+  }
   return { ok: true, booking };
 }
 
 /** How a free call is held: by video on its Meet link, or I ring the number. */
 export type CallVia = "Phone" | "Video";
+/** What only a free call carries: how it is held, and what was asked before it (`lib/booking/call-questions.ts`), which `notes` opens with too. */
+export type CallExtra = { via?: CallVia; answers?: Partial<Answers> };
 /** `at`: when a deposit's intent was made (ms). The notice rule counts from it, so paying a minute after picking the
     earliest slot still books; held to the last hour, so an old intent cannot reach back further. */
-export type BookInput = Booking & {
-  via?: CallVia;
-  intent?: string;
-  deposit?: number;
-  /** Set by the gift lock op from the gift itself (`giftBookOwn`). */
-  paidInFull?: "gift";
-  at?: number;
-  hold?: string;
-};
+export type BookInput = Booking &
+  CallExtra & {
+    intent?: string;
+    deposit?: number;
+    /** Set by the gift lock op from the gift itself (`giftBookOwn`). */
+    paidInFull?: "gift";
+    at?: number;
+    hold?: string;
+  };
 export const NOTICE_GRACE_MS = 3600e3;
 /** What a booking's deposit was, in dollars: as stored, or the $100 every earlier one paid. Nothing if it took none. */
 export const depositPaid = (r: { intent?: string; deposit?: number }) => (r.intent ? (r.deposit ?? LEGACY_DEPOSIT) : undefined);
@@ -320,6 +336,7 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
     ...(meet && ev.hangoutLink ? { where: ev.hangoutLink } : b.where ? { where: b.where } : {}),
     ...(b.notes ? { notes: b.notes } : {}),
     ...(b.via ? { via: b.via } : {}),
+    ...(b.answers ? { answers: b.answers } : {}),
     ...(b.source ? { source: b.source } : {}),
     ...(b.intent ? { intent: b.intent } : {}),
     ...(b.intent && b.deposit ? { deposit: b.deposit } : {}),
@@ -383,9 +400,15 @@ export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?:
   // A session a gift paid for whole has no balance to quote.
   const price = r.call || r.paidInFull ? null : priceOfEvent(r.slug);
   await recordLead(env, r.email, {
-    event: { at: r.at, kind: r.call ? "call" : "booking", ref: r.id, note: r.session },
+    event: {
+      at: r.at,
+      kind: r.call ? "call" : "booking",
+      ref: r.id,
+      note: r.answers ? `${r.session}${ANSWERS_SEP}${answersLine(r.answers, Date.parse(r.at))}` : r.session,
+    },
     name: r.name,
-    kind: r.slug,
+    // The kind they picked is only a first word on it: one Julian or an earlier inquiry set stays.
+    ...(r.answers ? { kindIfNone: r.answers.kind ?? r.slug } : { kind: r.slug }),
     when: r.start,
     ...(deposit ? { deposit } : {}),
     ...(r.paidInFull ? { paidInFull: r.paidInFull } : {}),

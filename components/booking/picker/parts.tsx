@@ -2,6 +2,7 @@
 
 import type { Shell } from "@/components/enquiry/flow";
 import { clockLabel } from "@/lib/booking/clock";
+import type { Answers } from "@/lib/booking/call-questions";
 
 /* Shared by the time picker and its cards (time-picker.tsx). */
 
@@ -25,7 +26,14 @@ export const MONTHS = [
 export const AHEAD = 120;
 
 /** `includes`: what the session gets, two of them repeated on the deposit step. */
-export type StepsSkin = { shell: Shell; name: string; from: number | null; includes?: string[] };
+export type StepsSkin = {
+  shell: Shell;
+  name: string;
+  from: number | null;
+  includes?: string[];
+  /** What was answered before the calendar (`components/booking/call-questions.tsx`): sent with the call. */
+  answers?: Answers;
+};
 /** The time picked: its day, minutes after midnight, and the start as sent. */
 export type PickedTime = { date: string; min: number; start: string };
 

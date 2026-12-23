@@ -1,0 +1,439 @@
+"use client";
+
+import * as React from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { FlowShell, type Shell } from "@/components/enquiry/flow";
+import { SESSIONS, type Session } from "@/lib/booking/catalog";
+import {
+  KINDS,
+  MINIMUM,
+  NOT_SURE,
+  PRICED,
+  STOPS,
+  WHENS,
+  fits,
+  handAnswers,
+  money,
+  monthName,
+  monthPT,
+  type Answers,
+  type Kind,
+  type When,
+} from "@/lib/booking/call-questions";
+import { cn, noSubscribe } from "@/lib/utils";
+
+/* ── before the free call: kind of shoot, budget, when ─────────────
+ * The first step of /book/consultation and of the call card on Inquire (lib/flags/callquestions.ts). A fit goes on to
+ * the calendar with its answers; a budget under the kind's minimum gets a page with two ways on; portraits, headshots
+ * and graduation go to online booking, where the price already is.
+ * ─────────────────────────────────────────────────────────────── */
+
+const PHOTO: Record<Kind, string> = {
+  "Brand campaign": "/work/oakley-x-nike/cover.jpg",
+  Editorial: "/work/aegis/cover.jpg",
+  Wedding: "/work/weddings/03.jpg",
+  Event: "/work/events/01.jpg",
+  "Cover art": "/covers/the-description.jpg",
+  [PRICED]: "/work/channel-orange/05.jpg",
+};
+const photoOf = (k: Kind): Session["photo"] => ({ d: PHOTO[k], l: PHOTO[k], at: { d: "50% 30%", l: "50% 30%" } });
+const FROM = Math.min(...(["portraits", "headshots", "graduation"] as const).flatMap((s) => SESSIONS[s].from ?? []));
+
+type Stage = "ask" | "poor" | "times";
+type Budget = number | typeof NOT_SURE | null;
+
+export function CallQuestions({
+  h1,
+  photo,
+  shell,
+  times,
+}: {
+  h1: boolean;
+  /** The call's own photo, until a kind is picked. */
+  photo: Session["photo"];
+  /** The booking page's shell; `over` replaces what the questions change in it. */
+  shell: (p: Parameters<Shell>[0], over: Partial<React.ComponentProps<typeof FlowShell>>) => React.ReactNode;
+  /** The calendar, drawn in `shell`, with the answers its booking sends. */
+  times: (shell: Shell, answers: Answers) => React.ReactNode;
+}) {
+  const root = React.useRef<HTMLDivElement>(null);
+  const [kind, setKind] = React.useState<Kind | null>(null);
+  const [budget, setBudget] = React.useState<Budget>(null);
+  const [when, setWhen] = React.useState<When | null>(null);
+  // the photos picked so far stay mounted, so one fades over the last
+  const [seen, setSeen] = React.useState<Kind[]>([]);
+  const { stage, go, back } = useStage(root);
+
+  const answers: Answers | null = kind && budget && when ? { kind, budget: budget === NOT_SURE ? NOT_SURE : money(budget), when } : null;
+  const left = [kind, budget, when].filter((x) => !x).length;
+
+  let page: React.ReactNode;
+  if (stage === "times" && answers) {
+    page = times((p) => {
+      const pick = p.at === 1;
+      return shell(
+        { ...p, sum: [...p.sum, ["Shoot", answers.kind], ["Budget", answers.budget], ["When", answers.when]] },
+        {
+          steps: ["The shoot", ...p.steps],
+          at: p.at + 1,
+          lead: undefined,
+          photo: photoOf(answers.kind),
+          name: answers.kind,
+          ...(pick
+            ? {
+                bar: (
+                  <>
+                    <button type="button" className="btn cq-back" onClick={back}>
+                      Back
+                    </button>
+                    {p.bar}
+                  </>
+                ),
+              }
+            : {}),
+        },
+      );
+    }, answers);
+  } else {
+    const poor = stage === "poor" && answers;
+    const priced = kind === PRICED;
+    page = (
+      <FlowShell
+        h1={h1}
+        over
+        steps={poor ? [] : ["The shoot", "Time", "You", "Booked"]}
+        at={1}
+        head={poor ? "Not a fit for a call yet" : "The shoot"}
+        sub={poor ? undefined : "Free call, 15 min. Three answers first, so I come prepared."}
+        photo={photo}
+        fades={seen.map((k) => ({ src: PHOTO[k], on: k === kind }))}
+        name={priced ? "Sessions" : (kind ?? "Consultation")}
+        sum={[]}
+        includes={[priced ? "Books online, set price" : "Phone or video, 15 min"]}
+        body={
+          poor ? (
+            <div className="cq cq-poor">
+              <p>
+                {poor.kind}s start at {money(MINIMUM[poor.kind] ?? 0)} with me. If your budget changes, come back to this page and pick a
+                time.
+              </p>
+              <p>For one person, portraits {SESSIONS.portraits.from ? `are $${SESSIONS.portraits.from} and ` : ""}book online today.</p>
+            </div>
+          ) : (
+            <div className="cq">
+              <div role="group" aria-label="What are you planning?">
+                <span className="lbl mute">What are you planning?</span>
+                <Kinds
+                  picked={kind}
+                  onPick={(k) => {
+                    setKind(k === kind ? null : k);
+                    if (!seen.includes(k)) setSeen([...seen, k]);
+                  }}
+                />
+              </div>
+              {priced ? (
+                <p className="cq-priced">These have a set price, from ${FROM}, and book online. No call needed.</p>
+              ) : (
+                <>
+                  <div role="group" aria-label="Budget" data-private="">
+                    <span className="lbl mute">Budget</span>
+                    <div className="cq-amt">
+                      <b className={budget === null ? "mute" : undefined}>
+                        {budget === null ? "Slide to set" : budget === NOT_SURE ? "Open" : money(budget)}
+                      </b>
+                      <button
+                        type="button"
+                        className="lbl"
+                        aria-pressed={budget === NOT_SURE}
+                        onClick={() => setBudget(budget === NOT_SURE ? null : NOT_SURE)}
+                      >
+                        {NOT_SURE}
+                      </button>
+                    </div>
+                    <Dial value={budget} onSet={setBudget} />
+                  </div>
+                  <Whens picked={when} onPick={(w) => setWhen(w === when ? null : w)} />
+                </>
+              )}
+            </div>
+          )
+        }
+        bar={
+          poor ? (
+            <>
+              <button type="button" className="btn" onClick={back}>
+                Change my answers
+              </button>
+              <Link
+                className="btn"
+                href="/contact/form"
+                prefetch={false}
+                // in this tab's memory: a budget never goes in a URL
+                onClick={() => handAnswers(poor)}
+              >
+                Write to me instead
+              </Link>
+              <Link className="btn fill" href="/book/portraits" prefetch={false}>
+                Book portraits
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="lbl mute f-hint" role="status">
+                {priced ? "No questions to answer" : left ? `${left} left` : "All set"}
+              </p>
+              {priced ? (
+                <Link className="btn fill" href="/book" prefetch={false}>
+                  See sessions
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className="btn fill"
+                  disabled={!answers}
+                  onClick={() => answers && go(fits(answers.kind, budget === NOT_SURE ? null : budget) ? "times" : "poor")}
+                >
+                  Continue
+                </button>
+              )}
+            </>
+          )
+        }
+      />
+    );
+  }
+  return (
+    <div ref={root} className="contents">
+      {page}
+    </div>
+  );
+}
+
+/* ── the stage, in the browser's history ──
+   Going on adds one entry (state only, no URL), so the browser's Back returns to the questions as it steps back through
+   the calendar's own steps (`useStepHistory`, picker/use-picker.tsx), whose entries sit on top of this one. */
+type Mark = { cq?: Stage; cf?: string; bk?: string };
+function useStage(root: React.RefObject<HTMLDivElement | null>) {
+  const [id] = React.useState(() => Math.random().toString(36).slice(2));
+  const [stage, setStage] = React.useState<Stage>("ask");
+  const pushed = React.useRef(false);
+  const mine = React.useCallback(
+    (state: unknown): Mark | undefined => ((state as Mark | null)?.cf === id ? (state as Mark) : undefined),
+    [id],
+  );
+  React.useEffect(() => {
+    const pop = (e: PopStateEvent) => {
+      const to = mine(e.state)?.cq;
+      // booked is final: Back leaves the page
+      if (root.current?.querySelector(".rail li:last-child.cur")) return void (!to && pushed.current && history.back());
+      // a send under way finishes first
+      if (root.current?.querySelector("form [type=submit]:disabled")) return;
+      setStage(to ?? "ask");
+    };
+    addEventListener("popstate", pop);
+    const path = location.pathname;
+    return () => {
+      removeEventListener("popstate", pop);
+      if (!pushed.current) return;
+      // Gone with the entry still there (the call card closed): taken back, after the calendar has taken back its own.
+      setTimeout(() => {
+        const at = mine(history.state);
+        if (!at || location.pathname !== path) return;
+        if (at.bk) addEventListener("popstate", () => history.back(), { once: true });
+        else history.back();
+      });
+    };
+  }, [mine, root]);
+
+  /* Each stage opens at its top with its heading focused, as the calendar's own steps do. */
+  const was = React.useRef(stage);
+  React.useLayoutEffect(() => {
+    if (was.current === stage) return;
+    was.current = stage;
+    const h = root.current?.querySelector<HTMLElement>(":is(h1,h2)");
+    if (!h) return;
+    h.tabIndex = -1;
+    h.focus({ preventScroll: true });
+    const top = root.current?.querySelector(".rail") ?? h;
+    if (top.getBoundingClientRect().top < 64) top.scrollIntoView({ block: "start" });
+  }, [stage, root]);
+
+  return {
+    stage,
+    go: (to: Stage) => {
+      history.pushState({ ...history.state, bk: undefined, cq: to, cf: id }, "");
+      pushed.current = true;
+      setStage(to);
+    },
+    back: () => {
+      const at = mine(history.state);
+      if (at && !at.bk) history.back();
+      else setStage("ask");
+    },
+  };
+}
+
+function Kinds({ picked, onPick }: { picked: Kind | null; onPick: (k: Kind) => void }) {
+  const row = React.useRef<HTMLDivElement>(null);
+  // Back from the calendar: the phone's row opens on the tile picked before.
+  React.useLayoutEffect(() => {
+    const on = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (on) row.current!.scrollLeft = on.offsetLeft - 16;
+  }, []);
+  return (
+    <div ref={row} className="cq-kinds">
+      {KINDS.map((k) => (
+        <button key={k} type="button" aria-pressed={k === picked} onClick={() => onPick(k)}>
+          <Image src={PHOTO[k]} alt="" fill sizes="(max-width: 800px) 138px, 180px" loading="eager" />
+          <b>{k}</b>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Pixels between two stops: `.cq-ruler i` in call-questions.css. */
+const TICK = 16;
+/** Where the dial rests before it is set. */
+const REST = STOPS.indexOf(2000);
+const MARKS = [1000, 2000, 5000, 10000, 15000, 20000];
+/** The wheel travel that moves one stop on a trackpad; a mouse's notch is always one. */
+const NOTCH = 40;
+const KEYS: Record<string, (i: number) => number> = {
+  ArrowRight: (i) => i + 1,
+  ArrowUp: (i) => i + 1,
+  ArrowLeft: (i) => i - 1,
+  ArrowDown: (i) => i - 1,
+  PageUp: (i) => i + 5,
+  PageDown: (i) => i - 5,
+  Home: () => 0,
+  End: () => STOPS.length - 1,
+};
+
+/** The budget as a row of ticks under a fixed mark: swipe it, drag it, wheel over it, or use the keys. */
+function Dial({ value, onSet }: { value: Budget; onSet: (n: number) => void }) {
+  const el = React.useRef<HTMLDivElement>(null);
+  const at = React.useRef(typeof value === "number" ? STOPS.indexOf(value) : REST);
+  // Nothing is set until a person moves it: a scroll the page made (the first placing, a resize) is not one.
+  const armed = React.useRef(false);
+  const drag = React.useRef<{ x: number; left: number } | null>(null);
+  const set = React.useRef(onSet);
+  React.useEffect(() => {
+    set.current = onSet;
+  });
+  const move = React.useCallback((i: number) => {
+    at.current = Math.max(0, Math.min(STOPS.length - 1, i));
+    set.current(STOPS[at.current]);
+    if (el.current) el.current.scrollLeft = at.current * TICK;
+  }, []);
+
+  React.useLayoutEffect(() => {
+    const r = el.current!;
+    const place = () => {
+      if (!drag.current) r.scrollLeft = at.current * TICK;
+    };
+    place();
+    // The call card opens after this runs, and only then has a width to scroll in.
+    const ro = new ResizeObserver(place);
+    ro.observe(r);
+    let run = 0;
+    // By hand: React's onWheel is passive.
+    const wheel = (e: WheelEvent) => {
+      armed.current = true;
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return;
+      const dir = Math.sign(e.deltaY);
+      // At either end the wheel is the page's again.
+      if (!STOPS[at.current + dir]) return;
+      e.preventDefault();
+      if (Math.sign(run) !== dir) run = 0;
+      run += e.deltaMode ? dir * NOTCH : Math.max(-NOTCH, Math.min(NOTCH, e.deltaY));
+      if (Math.abs(run) < NOTCH) return;
+      run = 0;
+      move(at.current + dir);
+    };
+    r.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      ro.disconnect();
+      r.removeEventListener("wheel", wheel);
+    };
+  }, [move]);
+
+  const drop = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    delete el.current!.dataset.grab;
+    el.current!.scrollLeft = at.current * TICK;
+  };
+  return (
+    <div className="cq-dial">
+      <div
+        ref={el}
+        className="cq-ruler"
+        role="slider"
+        tabIndex={0}
+        aria-label="Budget"
+        aria-valuemin={STOPS[0]}
+        aria-valuemax={STOPS[STOPS.length - 1]}
+        aria-valuenow={typeof value === "number" ? value : STOPS[REST]}
+        aria-valuetext={value === null ? "Not set" : value === NOT_SURE ? NOT_SURE : money(value)}
+        data-lenis-prevent
+        onKeyDown={(e) => {
+          const to = KEYS[e.key];
+          if (!to || e.altKey || e.ctrlKey || e.metaKey) return;
+          e.preventDefault();
+          move(to(at.current));
+        }}
+        onScroll={(e) => {
+          const i = Math.max(0, Math.min(STOPS.length - 1, Math.round(e.currentTarget.scrollLeft / TICK)));
+          if (!armed.current || i === at.current) return;
+          at.current = i;
+          onSet(STOPS[i]);
+        }}
+        onPointerDown={(e) => {
+          armed.current = true;
+          // a finger scrolls the row itself
+          if (e.pointerType !== "mouse" || e.button) return;
+          drag.current = { x: e.clientX, left: e.currentTarget.scrollLeft };
+          e.currentTarget.setPointerCapture(e.pointerId);
+          e.currentTarget.dataset.grab = "";
+        }}
+        onPointerMove={(e) => {
+          if (drag.current) e.currentTarget.scrollLeft = drag.current.left - (e.clientX - drag.current.x);
+        }}
+        onPointerUp={drop}
+        onPointerCancel={drop}
+      >
+        <div aria-hidden>
+          {STOPS.map((n) => (
+            <i key={n} className={cn(MARKS.includes(n) && "big", n === STOPS[REST] && "rest")}>
+              {MARKS.includes(n) ? <em>${n / 1000}k</em> : null}
+            </i>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Whens({ picked, onPick }: { picked: When | null; onPick: (w: When) => void }) {
+  // The page is prerendered, so the month is only known here: the cells keep their size without it until then.
+  const ym = React.useSyncExternalStore(
+    noSubscribe,
+    () => monthPT(),
+    () => "",
+  );
+  const names = ym ? [monthName(ym, 0), monthName(ym, 1), `${monthName(ym, 2)}+`, "Open"] : [];
+  return (
+    <div role="group" aria-label="When">
+      <span className="lbl mute">When</span>
+      <div className="cq-when">
+        {WHENS.map((w, i) => (
+          <button key={w} type="button" aria-pressed={w === picked} onClick={() => onPick(w)}>
+            <span className="lbl">{w}</span> <b>{names[i] ?? "\u00a0"}</b>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

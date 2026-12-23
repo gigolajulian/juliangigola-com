@@ -126,6 +126,52 @@ describe("POST /api/book (a free call)", () => {
     expect(String(client.sent[0].html)).not.toContain("cal.com");
   });
 
+  describe("what was asked before the call", () => {
+    const ASKED = { ...CALL, slug: "consultation", answers: { kind: "Brand campaign", budget: "$5,000", when: "Next month" } };
+    const lead = async () => {
+      const s = (await sealer(LEADS_KEY))!;
+      return (await readLead(kv, s, await s.id(CALL.email)))!;
+    };
+    const told = "For: Brand campaign\nBudget: $5,000\nWhen: Next month (December)";
+
+    it("heads the notes on the calendar, the record and the Inbox, and a new lead takes the kind", async () => {
+      const out = await (await post({ ...ASKED, notes: "Two looks" })).json();
+      await settled();
+      expect(inserts[0].body.description).toContain(`\n${told}\n\nTwo looks\n`);
+      expect(store.data.get(`b:${out.id}`)).toMatchObject({ answers: ASKED.answers, notes: `${told}\n\nTwo looks` });
+      expect((await kv.row(kv.puts.find((k) => k.startsWith("msg:"))!)).message).toContain(told);
+      const l = await lead();
+      expect(l).toMatchObject({ kind: "Brand campaign", when: START, stage: "Call booked" });
+      expect(l.events.find((e) => e.kind === "call")?.note).toBe("Consultation | Brand campaign, $5,000, next month (Dec)");
+      expect(l.quote).toBeUndefined();
+    });
+
+    it("leaves the kind, quote and notes a lead already has", async () => {
+      const at = new Date(now - 864e5).toISOString();
+      const had = applyLeadEvent(null, CALL.email, { event: { at, kind: "inquiry" }, name: "QA", kind: "editorial" });
+      const s = (await sealer(LEADS_KEY))!;
+      await writeLead(kv, s, await s.id(CALL.email), { ...had, quote: 3200, notes: "Likes daylight" });
+      await post(ASKED);
+      await settled();
+      const l = await lead();
+      expect(l).toMatchObject({ kind: "editorial", quote: 3200, notes: "Likes daylight", when: START });
+      expect(l.events.find((e) => e.kind === "call")?.note).toContain("$5,000");
+    });
+
+    it("a bad or missing answer never stops the booking, and none leaves everything as it was", async () => {
+      const bad = await post({ ...ASKED, answers: { kind: "Heist", budget: "$1", when: 4 } });
+      expect(bad.status).toBe(200);
+      await settled();
+      const { id } = await bad.json();
+      expect(store.data.get(`b:${id}`)).not.toHaveProperty("answers");
+      expect(store.data.get(`b:${id}`)).not.toHaveProperty("notes");
+      expect(inserts[0].body.description).not.toMatch(/Heist|Budget|For:/);
+      const l = await lead();
+      expect(l.kind).toBe("consultation");
+      expect(l.events.find((e) => e.kind === "call")?.note).toBe("Consultation");
+    });
+  });
+
   it("without LEADS_KEY still books and mails, and writes no Inbox row, plain or sealed", async () => {
     delete ctx.env.LEADS_KEY;
     const res = await post(CALL);
