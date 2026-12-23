@@ -1411,6 +1411,11 @@ html[data-ds] .v3 #p-project .pj-hero[data-op="on"] .ds-pj > :last-child:not(.ds
   margin-bottom: 48px;
 }
 
+/* the title is there from the first frame, sharp, while the photo finds it: no rise of its own (v3.css) */
+:root[data-ds] .v3 #p-project .pj-hero[data-op] .pg-t {
+  animation: none;
+}
+
 /* An upright screen (iPad): a photo that tall would lose half its width, so it is as tall as the screen is wide. */
 @media (min-width: 701px) and (max-aspect-ratio: 1/1) {
   html[data-ds] .v3 #p-project .pj-hero[data-op="on"] {
