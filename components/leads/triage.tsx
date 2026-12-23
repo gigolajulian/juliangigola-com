@@ -169,7 +169,7 @@ const undoOf = (l: LeadSummary) => ({
 /** Done and Snooze by key, with an undo for each. `mask` lays what is still being saved over a lead. */
 export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | null; changed: (l: Lead) => void; reload: () => void }) {
   const [over, setOver] = React.useState<Record<string, Partial<LeadSummary>>>({});
-  const [said, setSaid] = React.useState<{ text: string; undo?: true } | null>(null);
+  const [said, setSaid] = React.useState<{ text: string; /** `true`: the last one put off. */ undo?: true | (() => void) } | null>(null);
   const stack = React.useRef<Off[]>([]);
   const queue = React.useRef(new Map<string, Promise<unknown>>());
   const revs = React.useRef(new Map<string, number>());
@@ -186,12 +186,12 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
   const lay = (id: string, part: Partial<LeadSummary>) => setOver((o) => ({ ...o, [id]: part }));
   const lift = (id: string, part: Partial<LeadSummary>) =>
     setOver((o) => (o[id] === part ? Object.fromEntries(Object.entries(o).filter(([k]) => k !== id)) : o));
-  /** One lead's saves go one after the other, each with the rev the one before it left. */
-  const send = (id: string, body: LeadPatch) => {
+  /** One lead's saves go one after the other, each with the rev the one before it left. `held`: the rev the page that sends it reads. */
+  const send = React.useCallback((id: string, body: LeadPatch, held?: () => number | undefined) => {
     const p = (queue.current.get(id) ?? Promise.resolve())
       .catch(() => {})
       .then(() => {
-        const rev = Math.max(rows.current?.find((r) => r.id === id)?.rev ?? -1, revs.current.get(id) ?? -1);
+        const rev = Math.max((held ? held() : rows.current?.find((r) => r.id === id)?.rev) ?? -1, revs.current.get(id) ?? -1);
         return sendLeadPatch(id, body, rev < 0 ? undefined : rev);
       })
       .then((n) => {
@@ -201,7 +201,7 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
       });
     queue.current.set(id, p);
     return p;
-  };
+  }, [changed]);
 
   const put = (l: LeadSummary, until: string, text: string, ifNoReply?: true) => {
     const id = l.id!;
@@ -260,6 +260,9 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
 
   return {
     said,
+    /** A line of its own in the same place, with its own undo. */
+    say: (text: string, undo?: () => void) => setSaid({ text, undo }),
+    send,
     undo,
     done: (l: LeadSummary) => put(l, inDays(DONE_DAYS), `${nameOf(l)} is done`),
     snooze: (l: LeadSummary, how: SnoozeFor) => {

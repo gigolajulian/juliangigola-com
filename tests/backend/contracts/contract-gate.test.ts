@@ -16,6 +16,12 @@ vi.mock("@/lib/flags/leadrules", () => ({
     return flag.on;
   },
 }));
+const look = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/flags/leadlook", () => ({
+  get LEAD_LOOK() {
+    return look.on;
+  },
+}));
 const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
 
@@ -49,6 +55,7 @@ const save = (c: Contract, send?: "mail" | "link") =>
 
 beforeEach(() => {
   flag.on = true;
+  look.on = false;
   kv = new FakeKV();
   client = new FakeEmail();
   ctx.env = {
@@ -198,6 +205,21 @@ describe("/api/contract before a yes", () => {
     expect((await save(contract)).status).toBe(200);
     expect((await GET(admin("GET", undefined, `?lead=${LEAD}`))).status).toBe(200);
     expect((await GET(admin("GET", undefined, `?copy=${contract.id}`))).status).toBe(200);
+  });
+
+  it("refuses with the new look alone too, and sends after the yes", async () => {
+    Object.assign(flag, { on: false });
+    look.on = true;
+    await put({});
+    const { contract } = (await (await make()).json()) as { contract: Contract };
+    for (const send of ["mail", "link"] as const) {
+      const no = await save(contract, send);
+      expect([no.status, await no.json()]).toEqual([409, { error: NO }]);
+    }
+    expect(client.sent).toHaveLength(0);
+    await put({ quoteYes: AT });
+    expect((await save(contract, "mail")).status).toBe(200);
+    expect(client.sent).toHaveLength(1);
   });
 
   it("asks nothing with the flag off", async () => {

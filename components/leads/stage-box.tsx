@@ -13,12 +13,15 @@ import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { TimeInput } from "@astryxdesign/core/TimeInput";
 import { confirmNeeds, needsText, siteBooked } from "@/lib/leads/job";
+import { ALL_RULES, type StageRules } from "@/lib/leads/deal-rules";
 import { stageLabel } from "@/lib/leads/lead-desk";
 import { sessionLabel } from "@/lib/leads/shoot-day";
 import { errorText } from "@/lib/utils";
 import { isStage, listStage, rank, STAGES, type Lead, type LeadEvent, type Stage } from "@/lib/leads/leads";
 
 const ROAD = STAGES.filter((s) => s !== "Lost");
+/** The checks he left on for Confirmed; the desk loads them. */
+export const StageRulesCtx = React.createContext<StageRules>(ALL_RULES);
 
 /** The shoot date: the site's booking as it is, else one he sets, changes or clears here. `missing` is the move to Confirmed's word on it. */
 function ShootDate({
@@ -111,7 +114,7 @@ export function StageBox({
   const next = at >= 0 ? ROAD[at + 1] : undefined;
   const needs = confirmNeeds(lead, log ?? []);
   // Asked only of a lead not booked yet (`patchLead`).
-  const gap = rank(lead.stage) < rank("Confirmed") || lead.stage === "Lost" ? needsText(needs) : "";
+  const gap = rank(lead.stage) < rank("Confirmed") || lead.stage === "Lost" ? needsText(needs, React.use(StageRulesCtx)) : "";
   const blocked = next === "Confirmed" && !!gap;
   return (
     <Card padding={3}>

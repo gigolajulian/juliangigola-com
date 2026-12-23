@@ -11,7 +11,8 @@
 import * as React from "react";
 import { HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
 import { Button } from "@astryxdesign/core/Button";
-import { Heading, Text } from "@astryxdesign/core/Text";
+import { Text } from "@astryxdesign/core/Text";
+import { SectionTitle } from "@/components/leads/look";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Divider } from "@astryxdesign/core/Divider";
@@ -45,7 +46,7 @@ export function People({
     <VStack gap={3}>
       <HStack gap={2} vAlign="center">
         <StackItem size="fill">
-          <Heading level={2}>People</Heading>
+          <SectionTitle>People</SectionTitle>
         </StackItem>
         {open === "new" ? null : (
           <Button

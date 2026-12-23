@@ -15,7 +15,8 @@ import { Grid } from "@astryxdesign/core/Grid";
 import { Button } from "@astryxdesign/core/Button";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
-import { Heading, Text } from "@astryxdesign/core/Text";
+import { Text } from "@astryxdesign/core/Text";
+import { SectionTitle } from "@/components/leads/look";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { DateInput } from "@astryxdesign/core/DateInput";
@@ -89,7 +90,7 @@ export function PlanSection({
     <VStack gap={4}>
       <HStack gap={2} vAlign="center">
         <StackItem size="fill">
-          <Heading level={2}>Shoot plan</Heading>
+          <SectionTitle>Shoot plan</SectionTitle>
         </StackItem>
         {editing ? null : (
           <Button
@@ -372,7 +373,7 @@ export function TaskSection({
     <VStack gap={3}>
       <HStack gap={2} vAlign="center">
         <StackItem size="fill">
-          <Heading level={2}>Tasks</Heading>
+          <SectionTitle>Tasks</SectionTitle>
         </StackItem>
         {tasks.length ? (
           <Text type="code" size="sm" color="secondary">

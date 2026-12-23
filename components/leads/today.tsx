@@ -33,6 +33,7 @@ import {
   ago,
   isSetAside,
   deskCall,
+  isCall,
   needsMe,
   nextStep,
   now,
@@ -56,8 +57,7 @@ const clock = (ms: number) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, h
 /** Where a move comes from, as the mock tags it. */
 export const source = (l: LeadSummary) =>
   needsRenewal(l) ? "Licence" : paperDue(l, now()) ? "Paperwork" : l.stage === "Invoiced" || l.stage === "Selecting" ? "Proofs" : "Leads";
-/** A date is a call while the call is booked, and stays one once it is done and the quote is out: a quoted lead cannot have shot yet. */
-export const isCall = (l: LeadSummary) => l.stage === "Call booked" || (l.stage === "Quoted" && !!l.when && Date.parse(l.when) < now());
+export { isCall };
 export const callOrShoot = (l: LeadSummary) => (isCall(l) ? "Call" : (shootTag(l.kind) ?? "Shoot"));
 
 /** Today's one queue, as the rethink mock groups it: mail they sent, his follow-ups, money, then shoot steps. */
@@ -206,6 +206,44 @@ const Title = ({ children, count }: { children: React.ReactNode; count?: React.R
   </HStack>
 );
 
+/** What is due besides mail: overdue invoices and every lead's open tasks. A string is the line for a read that failed. */
+export function useDue(today: string) {
+  // Unpaid invoices past their due date, oldest due first; a line when they did not load.
+  const [pastDue, setPastDue] = React.useState<InvoiceRow[] | string>((kept.pastDue as InvoiceRow[]) ?? []);
+  const [dueTry, setDueTry] = React.useState(0);
+  React.useEffect(() => {
+    deskCall<{ invoices: InvoiceRow[] }>({ path: "/invoices" })
+      .then((o) =>
+        setPastDue(
+          keep(
+            "pastDue",
+            o.invoices.filter((i) => overdue(i, today)).sort((a, b) => dueOf(a).localeCompare(dueOf(b))),
+          ),
+        ),
+      )
+      .catch(() => setPastDue("failed"));
+  }, [today, dueTry]);
+  // Every lead's open tasks (`?tasks`), due within a week or late; leads put aside are left out, as Your move leaves them.
+  const [taskRows, setTaskRows] = React.useState<TaskRow[] | string | null>((kept.tasks as TaskRow[]) ?? null);
+  const [taskTry, setTaskTry] = React.useState(0);
+  React.useEffect(() => {
+    deskCall<{ tasks: TaskRow[] }>({ path: "/tasks" })
+      .then((o) => setTaskRows(keep("tasks", o.tasks ?? [])))
+      .catch(() => setTaskRows("Tasks did not load"));
+  }, [taskTry]);
+  const retry = () => {
+    if (typeof pastDue === "string") {
+      setPastDue([]);
+      setDueTry((n) => n + 1);
+    }
+    if (typeof taskRows === "string") {
+      setTaskRows(null);
+      setTaskTry((n) => n + 1);
+    }
+  };
+  return { pastDue, taskRows, retry };
+}
+
 export function TodayDesk({
   leads,
   size,
@@ -215,6 +253,7 @@ export function TodayDesk({
   loading,
   keys,
   find,
+  day,
 }: {
   leads: LeadSummary[];
   size: Size;
@@ -228,6 +267,8 @@ export function TodayDesk({
   keys?: Pick<PutOff, "done" | "snooze" | "undo"> & { sel: Sel; setSel: (s: Sel) => void };
   /** Opens the search, for the button in the head. */
   find?: () => void;
+  /** Everything here but the queue, which is Your move's own list (lib/flags/leadlook.ts). `back`: on a page of its own. */
+  day?: { back?: () => void };
 }) {
   const today = ymdPT(now());
   const monday = plusDays(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7));
@@ -272,28 +313,7 @@ export function TodayDesk({
       .then((o) => setTraffic(keep("traffic", o)))
       .catch(() => setTraffic("Cloudflare did not answer"));
   }, []);
-  // Unpaid invoices past their due date, oldest due first; a line when they did not load.
-  const [pastDue, setPastDue] = React.useState<InvoiceRow[] | string>((kept.pastDue as InvoiceRow[]) ?? []);
-  const [dueTry, setDueTry] = React.useState(0);
-  React.useEffect(() => {
-    deskCall<{ invoices: InvoiceRow[] }>({ path: "/invoices" })
-      .then((o) =>
-        setPastDue(
-          keep(
-            "pastDue",
-            o.invoices.filter((i) => overdue(i, today)).sort((a, b) => dueOf(a).localeCompare(dueOf(b))),
-          ),
-        ),
-      )
-      .catch(() => setPastDue("failed"));
-  }, [today, dueTry]);
-  // Every lead's open tasks (`?tasks`), due within a week or late; leads put aside are left out, as Your move leaves them.
-  const [taskRows, setTaskRows] = React.useState<TaskRow[] | string | null>((kept.tasks as TaskRow[]) ?? null);
-  React.useEffect(() => {
-    deskCall<{ tasks: TaskRow[] }>({ path: "/tasks" })
-      .then((o) => setTaskRows(keep("tasks", o.tasks ?? [])))
-      .catch(() => setTaskRows("Tasks did not load"));
-  }, []);
+  const { pastDue, taskRows, retry } = useDue(today);
   const due = dueTasks(
     (Array.isArray(taskRows) ? taskRows : []).filter((t) => leads.some((l) => l.id === t.lead && !isSetAside(l))),
     today,
@@ -406,6 +426,44 @@ export function TodayDesk({
       />
     );
 
+  const billRow = (i: InvoiceRow) => {
+    const l = leads.find((x) => x.id === i.lead);
+    return (
+      <ListItem
+        key={i.no}
+        label={`${i.name}, invoice ${i.no}`}
+        description={`${usd(balance(i))} was due ${shortDate(dueOf(i), true)}${i.sentAt ? "" : " · not sent"}`}
+        endContent={
+          <HStack gap={2} vAlign="center">
+            <Badge label="Overdue" variant="error" />
+            {l ? <Button label="Open" size="sm" onClick={() => open(l)} /> : null}
+          </HStack>
+        }
+      />
+    );
+  };
+  const taskRow = (x: (typeof due)[number]) => {
+    const l = leads.find((y) => y.id === x.lead);
+    return (
+      <ListItem
+        key={`${x.lead}-${x.id}`}
+        label={x.text}
+        description={`${x.name} · ${x.due! <= plusDays(today, 6) ? whenDue(x.due!) : dayShort(x.due!)}`}
+        endContent={
+          <HStack gap={2} vAlign="center">
+            {x.late ? (
+              <Badge
+                label={lateBy(x.due!) === 1 ? "1 day late" : `${lateBy(x.due!)} days late`}
+                variant="warning"
+              />
+            ) : null}
+            {l ? <Button label="Open" size="sm" onClick={() => open(l)} /> : null}
+          </HStack>
+        }
+      />
+    );
+  };
+
   /* The week as one card: seven day cells, then what is booked or set as a reminder. The steps that are
    * due (`e.due`) are the Your move list itself, so they are not repeated here. */
   const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
@@ -494,7 +552,7 @@ export function TodayDesk({
       defaultHasDividers
       header={
         <PageHead
-          title="Today"
+          title={day ? "Day" : "Today"}
           meta={
             <>
               <Meta>{headLine}</Meta>
@@ -502,7 +560,12 @@ export function TodayDesk({
             </>
           }
           actions={
-            find ? (
+            day?.back ? (
+              <>
+                <Button label="Your move" variant="ghost" size="sm" onClick={day.back} />
+                <RefreshButton />
+              </>
+            ) : find ? (
               <>
                 <Button label="Search" variant="secondary" size={size === "phone" ? "lg" : "sm"} onClick={find} />
                 <RefreshButton />
@@ -514,7 +577,7 @@ export function TodayDesk({
         />
       }
       content={
-        <LayoutContent role="main" label="Today" padding={4}>
+        <LayoutContent role={day && !day.back ? undefined : "main"} label={day ? "Day" : "Today"} padding={4}>
           <VStack gap={6}>
             {/* Three equal cards and a wider fourth; on a phone three across and the fourth under them. Astryx's Grid
                 only does equal tracks, so this one row is a plain CSS grid. */}
@@ -591,7 +654,7 @@ export function TodayDesk({
                 .filter(Boolean)
                 .join(" · ")}
             </Text>
-            {size === "phone" ? rail : null}
+            {size === "phone" && !day ? rail : null}
             {/* Loading: Your move's header and grey rows, nothing under them. The real sections then mount as new
                 elements, so however many rows land, nothing that was on screen moves (a layout shift counts only
                 elements that were there before). */}
@@ -607,7 +670,25 @@ export function TodayDesk({
               </VStack>
             ) : (
               <React.Fragment key="ready">
-                {/* One queue: everything waiting on him, grouped, each row with one button. */}
+                {day ? (
+                  <>
+                    {typeof pastDue === "string" ? <FailedRetry what="overdue invoices" rows={0} onRetry={retry} /> : null}
+                    {Array.isArray(pastDue) && pastDue.length ? (
+                      <VStack gap={1}>
+                        <Title count={pastDue.length}>Overdue invoices</Title>
+                        <List hasDividers>{pastDue.map(billRow)}</List>
+                      </VStack>
+                    ) : null}
+                    {due.length ? (
+                      <VStack gap={1}>
+                        <Title count={due.length}>Tasks due</Title>
+                        <List hasDividers>{due.map(taskRow)}</List>
+                      </VStack>
+                    ) : null}
+                    {side}
+                  </>
+                ) : (
+                // One queue: everything waiting on him, grouped, each row with one button.
                 <VStack gap={3}>
                   <HStack vAlign="center">
                     <StackItem size="fill">
@@ -626,10 +707,7 @@ export function TodayDesk({
                     <FailedRetry
                       what="overdue invoices"
                       rows={0}
-                      onRetry={() => {
-                        setPastDue([]);
-                        setDueTry((n) => n + 1);
-                      }}
+                      onRetry={retry}
                     />
                   ) : null}
                   {queued ? (
@@ -643,43 +721,8 @@ export function TodayDesk({
                           <Eyebrow>{name}</Eyebrow>
                           <List hasDividers>
                             {ls.map(row)}
-                            {bills.map((i) => {
-                              const l = leads.find((x) => x.id === i.lead);
-                              return (
-                                <ListItem
-                                  key={i.no}
-                                  label={`${i.name}, invoice ${i.no}`}
-                                  description={`${usd(balance(i))} was due ${shortDate(dueOf(i), true)}${i.sentAt ? "" : " · not sent"}`}
-                                  endContent={
-                                    <HStack gap={2} vAlign="center">
-                                      <Badge label="Overdue" variant="error" />
-                                      {l ? <Button label="Open" size="sm" onClick={() => open(l)} /> : null}
-                                    </HStack>
-                                  }
-                                />
-                              );
-                            })}
-                            {jobs.map((x) => {
-                              const l = leads.find((y) => y.id === x.lead);
-                              return (
-                                <ListItem
-                                  key={`${x.lead}-${x.id}`}
-                                  label={x.text}
-                                  description={`${x.name} · ${x.due! <= plusDays(today, 6) ? whenDue(x.due!) : dayShort(x.due!)}`}
-                                  endContent={
-                                    <HStack gap={2} vAlign="center">
-                                      {x.late ? (
-                                        <Badge
-                                          label={lateBy(x.due!) === 1 ? "1 day late" : `${lateBy(x.due!)} days late`}
-                                          variant="warning"
-                                        />
-                                      ) : null}
-                                      {l ? <Button label="Open" size="sm" onClick={() => open(l)} /> : null}
-                                    </HStack>
-                                  }
-                                />
-                              );
-                            })}
+                            {bills.map(billRow)}
+                            {jobs.map(taskRow)}
                           </List>
                         </VStack>
                       );
@@ -690,6 +733,7 @@ export function TodayDesk({
                     </Text>
                   )}
                 </VStack>
+                )}
                 {quiet.length ? (
                   <VStack gap={1}>
                     <Title count={quiet.length}>Gone quiet</Title>
@@ -716,7 +760,7 @@ export function TodayDesk({
         </LayoutContent>
       }
       end={
-        size === "phone" ? undefined : (
+        size === "phone" || day ? undefined : (
           <LayoutPanel width={size === "wide" ? 340 : 320} hasDivider label="This week">
             {side}
           </LayoutPanel>

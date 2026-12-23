@@ -6,7 +6,7 @@
 import { adminCall } from "@/lib/admin/admin-call";
 import { DAY_MS, TZ, WEEK_MS } from "@/lib/time-zone";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
-import { datesOf } from "@/lib/leads/shoot-day";
+import { datesOf, sessionIso } from "@/lib/leads/shoot-day";
 import {
   isClosed,
   isLate,
@@ -150,6 +150,12 @@ export const LEFT_BOOKING = "Left the booking";
 export const stageLabel = (l: Pick<Lead, "stage" | "outcome">): string =>
   l.outcome ? `${l.outcome === "lost" ? "Lost" : "Declined"}${l.stage === "Lost" ? "" : ` at ${l.stage}`}` : l.stage;
 export const stageWord = (l: LeadSummary) => (l.abandoned ? LEFT_BOOKING : stageLabel(l));
+
+/** A date is a call while the call is booked, and stays one once it is done and the quote is out: a quoted lead cannot have shot yet. */
+export const isCall = (l: Pick<Lead, "stage" | "when">) =>
+  l.stage === "Call booked" || (l.stage === "Quoted" && !!l.when && Date.parse(l.when) < now());
+/** The day of the shoot, never a call's: the instant, or undefined. */
+export const shootDay = (l: Pick<Lead, "stage" | "when" | "shootOn">) => (l.shootOn || !isCall(l) ? sessionIso(l) : undefined);
 
 /** The next call or shoot on a lead, from two hours ago on, or undefined. */
 export const nextDate = (l: LeadSummary): string | undefined =>

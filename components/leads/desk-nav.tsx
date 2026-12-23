@@ -9,6 +9,7 @@ import { Heading, Text } from "@astryxdesign/core/Text";
 import { Badge } from "@astryxdesign/core/Badge";
 import { glyph } from "@/components/desk/chrome";
 import { frostBar } from "@/components/leads/shared";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { DESK_PAGES } from "@/lib/flags/deskpages";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
 
@@ -350,6 +351,60 @@ export function TabBar({ view, go, needs }: { view: View; go: (v: View) => void;
           </button>
         );
       })}
+    </nav>
+  );
+}
+
+const MailGlyph = glyph(
+  <>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M3 7l9 6 9-6" />
+  </>,
+);
+
+/** The new look's menu (lib/flags/leadlook.ts), at every size but a phone: all that `Nav` reaches, as icons with their names in a tooltip. */
+export function IconRail({
+  needs,
+  view,
+  go,
+  find,
+  mail,
+}: {
+  needs: number | null;
+  view: View;
+  go: (v: View) => void;
+  find: () => void;
+  /** The reply desk is on. */
+  mail: boolean;
+}) {
+  const [exporting, setExporting] = React.useState(false);
+  const cell = (label: string, icon: React.ComponentType<React.SVGProps<SVGSVGElement>>, to: (() => void) | string, on = false, count?: number | null) => (
+    <span key={label}>
+      <IconButton
+        label={count ? `${label}, ${count} on you` : label}
+        tooltip={label}
+        variant="ghost"
+        icon={<Icon icon={icon} />}
+        aria-current={on ? "page" : undefined}
+        {...(typeof to === "string" ? { href: to } : { onClick: to })}
+      />
+      {count ? <b aria-hidden>{count}</b> : null}
+    </span>
+  );
+  return (
+    <nav aria-label="Desk" className="jgl-rail">
+      {exporting ? <ExportDialog isOpen onOpenChange={setExporting} /> : null}
+      {cell("New lead", PlusGlyph, () => go("new"), view === "new")}
+      {cell("Search", FindGlyph, find)}
+      {cell("Today", HomeGlyph, () => go("today"), view === "today")}
+      {sections().map(([to, label]) => (
+        <React.Fragment key={to}>
+          {cell(label, GLYPH[to]!, () => go(to), sectionOf(view)?.[0] === to && view !== "mail", to === "leads" ? needs : undefined)}
+          {to === "leads" && mail ? cell("Mail", MailGlyph, () => go("mail"), view === "mail") : null}
+        </React.Fragment>
+      ))}
+      {cell("Export CSV", DownloadGlyph, () => setExporting(true))}
+      {links().map(([label, href, icon]) => cell(label, icon, href))}
     </nav>
   );
 }

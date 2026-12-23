@@ -24,6 +24,7 @@ import { contractStep } from "@/lib/contracts/contract-lead";
 import { contractMail, sendClient } from "@/lib/proofs/proof-mail";
 import { confirmNeeds } from "@/lib/leads/job";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
+import { yesAsked } from "@/lib/leads/deal-rules";
 import { quoteOk, WON, type Lead } from "@/lib/leads/leads";
 import { attachment } from "@/lib/proofs/delivery-serve";
 import { bodyOf, json, NO_STORE } from "@/lib/http";
@@ -37,7 +38,7 @@ import { logged } from "@/lib/utils";
  * PUT {templates}. POST {lead, template}: a contract filled from the lead.
  * PATCH {id, to, text, send?: "mail" | "link"}: the draft saved, then sent
  * by mail or marked sent when he copies the link himself.
- * With lib/flags/leadrules.ts on, sending one and copying its link wait
+ * With lib/flags/leadrules.ts or leadlook.ts on (`yesAsked`), sending one and copying its link wait
  * for a yes to the quote (`quoteOk`); making and editing one never do.
  * A change with no yes closes a link already sent (`shut`), until he sends it again.
  * ─────────────────────────────────────────────────────────────── */
@@ -65,7 +66,7 @@ async function leadFor(kv: InboxKV, s: Sealer, id: string) {
 
 /** Why this lead's contract cannot go to the client yet, or null. */
 async function notYet(kv: InboxKV, s: Sealer, id: string) {
-  if (!LEAD_RULES) return null;
+  if (!yesAsked()) return null;
   const lead = await leadFor(kv, s, id);
   if (lead instanceof Response) return lead;
   return quoteOk(lead) ? null : json({ error: "They haven't said yes to the quote yet." }, 409);
@@ -157,7 +158,7 @@ export async function POST(request: Request) {
     new Date().toISOString(),
   );
   if ("error" in c) return json(c, 409);
-  const made = LEAD_RULES && !quoteOk(lead) ? shut(c) : c;
+  const made = yesAsked() && !quoteOk(lead) ? shut(c) : c;
   if (made.sentAt && UNSET.test(made.text)) return json({ error: "This contract is already with the client. Edit it instead." }, 409);
   await writeContract(g.kv, g.s, made);
   return json({ contract: made, url: contractUrl(made.id) });

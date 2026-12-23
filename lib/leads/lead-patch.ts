@@ -24,6 +24,7 @@ import {
 import { buryLead, hasPerson, linkPeople, openLead, personKey, UNOPENABLE, writeLead } from "@/lib/leads/lead-store";
 import { adoptLog, readLog } from "@/lib/leads/activity-log";
 import { confirmNeeds, needsText, siteBooked } from "@/lib/leads/job";
+import { ALL_RULES, readStageRules, yesAsked } from "@/lib/leads/deal-rules";
 import { isShootOn } from "@/lib/leads/shoot-day";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { cleanPeople, cleanPlan, cleanTasks, merge } from "@/lib/leads/lead-crm";
@@ -116,7 +117,7 @@ export function cleanPatch(given: Record<string, unknown>):
     return refuse("Bad date.", 400);
   if (stage !== undefined && !isStage(stage)) return refuse("Unknown stage.", 400);
   if (LEAD_RULES && given.outcome !== undefined && given.outcome !== null && !isOutcome(given.outcome)) return refuse("Unknown outcome.", 400);
-  if (LEAD_RULES && given.quoteYes !== undefined && typeof given.quoteYes !== "boolean") return refuse("Yes or no.", 400);
+  if (yesAsked() && given.quoteYes !== undefined && typeof given.quoteYes !== "boolean") return refuse("Yes or no.", 400);
   if (LEAD_RULES && given.shootOn !== undefined && given.shootOn !== null && !isShootOn(given.shootOn)) return refuse("Bad date.", 400);
   if (given.deal !== undefined && !isDeal(given.deal)) return refuse("Unknown deal.", 400);
   // Only a Stripe dashboard payment link: the lead page opens it as the deposit's "Stripe" button.
@@ -220,6 +221,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const madeQuoteNo = quoted ? quoteNo(quoted.date, quoteN) : undefined;
   // A log that will not open falls back to the lead's own last events.
   const log = LEAD_RULES && (stage === "Confirmed" || shootOn) ? ((await readLog(inbox, seal, id).catch(logged("lead rules: log", id))) ?? []) : [];
+  const asks = LEAD_RULES && stage === "Confirmed" ? await readStageRules(inbox) : ALL_RULES;
   const at = new Date().toISOString();
   const payRef = `${HAND_PAY}${crypto.randomUUID().slice(0, 8)}`;
   const cut = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
@@ -360,7 +362,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
       };
     }
     // They said yes to the quote, or he takes that back; a second tap keeps the first day. After the quote itself, which clears it.
-    if (LEAD_RULES && typeof quoteYes === "boolean" && quoteYes !== !!lead.quoteYes)
+    if (yesAsked() && typeof quoteYes === "boolean" && quoteYes !== !!lead.quoteYes)
       lead = {
         ...lead,
         quoteYes: quoteYes ? at : undefined,
@@ -436,7 +438,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     }
     // Last, so a payment in the same patch counts. Coming back to Confirmed from Shot or later is a correction and goes through.
     if (LEAD_RULES && stage === "Confirmed" && (base.stage === "Lost" || rank(base.stage) < rank("Confirmed"))) {
-      const gap = needsText(confirmNeeds(lead, log));
+      const gap = needsText(confirmNeeds(lead, log), asks);
       if (gap) return refuse(`Confirmed needs ${gap}.`, 409);
     }
     for (const v of lead.invoices ?? []) if (v.payments && !v.payments.length) delete v.payments;
