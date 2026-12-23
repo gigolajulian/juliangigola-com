@@ -233,6 +233,11 @@ describe("the page", () => {
     expect(events).toHaveLength(2);
     // Never the new one: that would leave the time open if the first answer was only lost on the way.
     expect(posts.filter((p) => p.unblock).every((p) => p.unblock === "old")).toBe(true);
+    // Each is still its own block: Unblock on the old one, at 3 PM, takes that one.
+    refuse = () => 0;
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked: Edit day, 3 to 6 PM/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Unblock" }));
+    await waitFor(() => expect(events.map((e) => e.id)).toEqual(["g1"]));
   });
 
   it("takes an old block that is already gone as cleared", async () => {

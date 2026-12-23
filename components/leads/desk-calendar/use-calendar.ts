@@ -114,8 +114,9 @@ export function useCalendar(from: string, to: string, say: (text: string) => voi
         async () => {
           const old = idOf(id);
           const o = await send(blockBody(d));
-          if (o.id) real.current.set(id, o.id);
+          // Only once the old one is gone is this block the new event: until then both are there, each under its own id.
           await clearOld(old);
+          if (o.id) real.current.set(id, o.id);
         },
         put(id, d),
       );

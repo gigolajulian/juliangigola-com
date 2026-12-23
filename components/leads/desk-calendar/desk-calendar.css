@@ -392,14 +392,22 @@
   gap: 6px;
   padding: 0 7px;
 }
+.dkc-sm .dkc-in b {
+  flex: 0 1 auto;
+  font-size: 12px;
+}
+/* sharing the width with something else: narrow but tall, so the name wraps instead */
 .dkc-thin .dkc-in {
+  flex-direction: column;
   align-items: flex-start;
   gap: 4px;
   padding: 6px 5px;
 }
-.dkc-sm .dkc-in b {
-  flex: 0 1 auto;
-  font-size: 12px;
+.dkc-thin .dkc-in b {
+  flex: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 :is(.dkc-in, .dkc-ad, .dkc-ch) .dkc-i {
   width: 13px;
