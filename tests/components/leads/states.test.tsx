@@ -82,6 +82,18 @@ describe("desk states", () => {
     expect(screen.queryByText(/\b0 on/)).toBeNull();
   });
 
+  it("Leads board: a failed list draws no empty columns", async () => {
+    stub(leads(down));
+    render(<LeadsDesk />);
+    await screen.findByText("Couldn't load leads.");
+    toLeads();
+    const board = await screen.findByRole("radio", { name: "Board" });
+    fireEvent.click(board);
+    expect(screen.getByText("Couldn't load leads.")).toBeTruthy();
+    expect(screen.queryByText("Drop here")).toBeNull();
+    localStorage.clear();
+  });
+
   it("Today: Couldn't load overdue invoices, and Retry reads them again", async () => {
     const n = stub([["/invoices", down], ...leads(ok({ leads: [lead("a", { name: "Ana" })] }))]);
     render(<LeadsDesk />);

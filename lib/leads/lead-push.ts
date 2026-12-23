@@ -32,7 +32,7 @@ const TITLE: Partial<Record<LeadEvent["kind"], string>> = {
   download: "Finals downloaded",
 };
 
-/** Where a ping about a lead lands: the desk, with that lead open (`openPushed` in components/leads/desk.tsx). */
+/** Where a ping about a lead lands: the desk, with that lead open (`openAsked` in components/leads/desk.tsx). */
 export const leadUrl = (id?: string) => (id ? `/admin/leads?lead=${encodeURIComponent(id)}` : "/admin/leads");
 
 export function pushFor(lead: Lead, event: LeadEvent, id?: string): Push | null {

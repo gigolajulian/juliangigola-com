@@ -115,15 +115,17 @@ describe("LeadsDesk", () => {
     expect(await screen.findByText(/Owed did not load/)).toBeTruthy();
   });
 
-  it("opens the lead a tapped notification names, even before the list has it", async () => {
-    const fetchMock = vi.fn((url: string) =>
+  it("opens the lead a tapped notification names, even before the list has it, and keeps it", async () => {
+    const sw = new EventTarget();
+    Object.defineProperty(navigator, "serviceWorker", { value: sw, configurable: true });
+    const fetchMock = vi.fn((url: string, init?: RequestInit) =>
       Promise.resolve(
         Response.json(
           url.includes("templates")
             ? { templates: [] }
             : url.includes("traffic")
               ? { visits: 0, days: [] }
-              : url.includes("?id=new")
+              : url.includes("?id=new") || init?.method === "PATCH"
               ? { lead: { ...lead, id: undefined, email: "new@x.com", name: "Noor", events: [] } }
               : { leads: [lead] },
         ),
@@ -134,6 +136,36 @@ describe("LeadsDesk", () => {
     render(<LeadsDesk />);
     expect((await screen.findAllByRole("heading", { name: "Noor" })).length).toBeGreaterThan(0);
     expect(location.search).toBe("");
+    // The list still lacks Noor: another load must not close her page under him.
+    const lists = () => fetchMock.mock.calls.filter(([u]) => u === "/api/leads").length;
+    const before = lists();
+    vi.stubGlobal("confirm", vi.fn(() => false));
+    act(() => void sw.dispatchEvent(new MessageEvent("message", { data: { lead: "a" } })));
+    await waitFor(() => expect(window.confirm).toHaveBeenCalled());
+    expect(lists()).toBeGreaterThan(before);
+    expect(screen.getAllByRole("heading", { name: "Noor" }).length).toBeGreaterThan(0);
+  });
+
+  it("opens the notification's lead after a failed load, on Retry", async () => {
+    let down = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(
+          url === "/api/leads"
+            ? down
+              ? Response.json({ error: "Down." }, { status: 500 })
+              : Response.json({ leads: [lead] })
+            : Response.json(url.includes("traffic") ? { visits: 0, days: [] } : { templates: [] }),
+        ),
+      ),
+    );
+    history.replaceState(null, "", "/admin/leads?lead=a");
+    render(<LeadsDesk />);
+    expect(await screen.findByText("Couldn't load leads.")).toBeTruthy();
+    down = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect((await screen.findAllByRole("heading", { level: 1, name: "Ana" })).length).toBeGreaterThan(0);
   });
 
   it("says so when a tapped notification's lead is gone", async () => {

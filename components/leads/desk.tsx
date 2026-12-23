@@ -167,6 +167,9 @@ const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "
 /** With lib/flags/leadsios.ts on, Money is a tab of its own, and its Invoices and Licences are its tab row: not pushed over More. */
 const roots = () => (LEADS_IOS ? [...ROOTS, "money", "invoices", "licences"] : ROOTS);
 
+/** How long a KV list can miss a lead just written. */
+const LAG_MS = 60_000;
+
 /** `pagesWork`: the Pages and work page, sent by app/admin/leads/page.tsx only with lib/flags/deskpages.ts on. */
 export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWork?: PagesWorkData }) {
   const [leads, setLeads] = React.useState<LeadSummary[] | null>(null);
@@ -244,11 +247,23 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const edgePop = React.useRef<(() => void) | null>(null);
   const size: Size = isPhone ? "phone" : isMid ? "mid" : "wide";
 
+  const kept = React.useRef<{ id?: string; until: number }>({ until: 0 });
+  /** A lead the list does not have yet, in front of it. */
+  const putIn = React.useCallback((id: string, l: Lead) => {
+    kept.current = { id, until: Date.now() + LAG_MS };
+    setFresh(l);
+    setLeads((rs) => [{ ...leadSummary(l), id }, ...(rs ?? []).filter((r) => r.id !== id)]);
+  }, []);
   const load = React.useCallback(
     () =>
       deskCall<{ leads: LeadSummary[] }>()
         .then((o) => {
-          setLeads(o.leads);
+          // KV lists lag a fresh write: a lead just put in by hand stays until the list has it.
+          setLeads((rs) => {
+            const { id, until } = kept.current;
+            const row = Date.now() < until && !o.leads.some((l) => l.id === id) ? rs?.find((l) => l.id === id) : undefined;
+            return row ? [row, ...o.leads] : o.leads;
+          });
           setAt(Date.now());
           setError(null);
           return o.leads;
@@ -260,15 +275,24 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     [],
   );
   // A tapped notification (app/admin/leads/sw.js) opens its lead: `?lead=` when it started the desk, a message when the desk was open.
-  const mayLeave = React.useRef<() => boolean>(() => true);
+  const asked = React.useRef<string | null>(null);
+  const mayLeave = React.useRef<(id: string) => boolean>(() => true);
   React.useEffect(() => {
-    mayLeave.current = () => screen !== "pages" || leavePages();
-  }, [screen, leavePages]);
-  const openPushed = React.useCallback(
-    async (id: string, rows: LeadSummary[] | null) => {
-      if (!mayLeave.current()) return;
-      // A failed load keeps the lead asked for: Retry then opens it.
-      if (!rows || rows.some((r) => r.id === id && !r.trashedAt)) return setOpen(id);
+    // The page he is on may hold typing: another lead, or a new one half filled in.
+    mayLeave.current = (id) =>
+      open === id ||
+      ((!(open || sheet || screen === "new") || window.confirm("Open the lead from the notification? Anything typed here and not saved is lost.")) &&
+        (screen !== "pages" || leavePages()));
+  }, [open, sheet, screen, leavePages]);
+  const openAsked = React.useCallback(
+    async (rows: LeadSummary[] | null) => {
+      const id = asked.current;
+      // After a failed load it stays asked for, and Retry opens it.
+      if (!id || !rows) return;
+      asked.current = null;
+      if (!mayLeave.current(id)) return;
+      setSheet(null);
+      if (rows.some((r) => r.id === id && !r.trashedAt)) return setOpen(id);
       // KV lists lag a fresh write, and a new inquiry is tapped within seconds: read the lead itself.
       const lead = rows.some((r) => r.id === id)
         ? null
@@ -276,26 +300,33 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
             (o) => o.lead,
             () => null,
           );
-      if (!lead || lead.trashedAt) return setNote("That lead did not open. It may be in the trash.");
-      setFresh(lead);
-      setLeads((rs) => [{ ...leadSummary(lead), id }, ...(rs ?? []).filter((r) => r.id !== id)]);
+      if (!lead || lead.trashedAt) {
+        // The note shows under Today's title.
+        setOpen(null);
+        setScreen("today");
+        return setNote("That lead did not open. It may be in the trash.");
+      }
+      putIn(id, lead);
       setOpen(id);
     },
-    [],
+    [putIn],
   );
   React.useEffect(() => {
     const id = new URLSearchParams(location.search).get("lead");
     // Off the address, so a reload or Back does not open it again.
     if (id) history.replaceState(null, "", location.pathname);
-    void load().then((rows) => (id ? openPushed(id, rows) : undefined));
+    asked.current = id;
+    void load().then(openAsked);
     const on = (e: MessageEvent) => {
       const lead = (e.data as { lead?: unknown } | null)?.lead;
-      if (typeof lead === "string") void load().then((rows) => openPushed(lead, rows));
+      if (typeof lead !== "string") return;
+      asked.current = lead;
+      void load().then(openAsked);
     };
     const sw = navigator.serviceWorker;
     sw?.addEventListener("message", on);
     return () => sw?.removeEventListener("message", on);
-  }, [load, openPushed]);
+  }, [load, openAsked]);
   // The LEADS desktop app's right-click Status menu (row.tsx LeadMark) asks with `leads:stage`:
   // the same PATCH as dragging a board card, and the same alert and reload when it fails.
   React.useEffect(() => {
@@ -384,6 +415,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     const before = seen.current;
     setChecking(say); // the ↻ turns and its note shows only for its own check
     const after = await load();
+    void openAsked(after);
     bump();
     setChecking(false);
     const line = after
@@ -396,7 +428,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     // the pull says it in its own line; the ↻ says it under the title
     if (say) setNote(line);
     return line;
-  }, [load, bump]);
+  }, [load, bump, openAsked]);
   React.useEffect(() => {
     if (!note) return;
     const t = setTimeout(() => setNote(null), 6000);
@@ -561,7 +593,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       rows={5}
       onRetry={() => {
         setError(null);
-        load();
+        void load().then(openAsked);
       }}
     />
   );
@@ -607,7 +639,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
           <VStack gap={6}>
             <DmSuggestions reload={load} />
             {error ? loadFailed : null}
-            {!leads && !error && !boarding
+            {!leads && !error
               ? [3, 2].map((n, i) => (
                   <VStack key={i} gap={1}>
                     <SkeletonText type="label" weight="semibold" width={i ? 64 : 90} />
@@ -615,7 +647,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                   </VStack>
                 ))
               : null}
-            {boarding ? (
+            {boarding && leads ? (
               <BoardDesk
                 leads={live.filter((l) => inDeal(l) && !l.archivedAt && l.stage !== "Lost" && matches(l, words))}
                 onMove={(l, stage) => act(l, { stage })}
@@ -736,8 +768,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
 
   // The lead from the POST itself: KV lists lag a fresh write, so it goes in by hand and opens whole.
   const added = (id: string, l: Lead) => {
-    setFresh(l);
-    setLeads((rs) => [{ ...leadSummary(l), id }, ...(rs ?? []).filter((r) => r.id !== id)]);
+    putIn(id, l);
     setScreen("leads");
     setOpen(id);
   };
