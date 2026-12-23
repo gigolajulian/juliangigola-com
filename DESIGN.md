@@ -348,6 +348,7 @@ Design system (approved by Julian 2026-11-28; live as the default for everyone, 
 - The Whole City Rule. A city name never splits across lines ("San Francisco", "San Jose").
 - The Theme Change Rule. A theme change crossfades the page in 300ms with no reload. The exception: touch screens up to 700px wide and every iPhone reload instead, so Safari's bars take the new colour (Julian, 2026-11-28). One second later each home hero card turns over to that theme's photo (450ms each, 60ms apart).
 - The Hard Cut Rule. The home gallery changes frame with a hard cut: no black frame, no blink, no fade through black. It holds still under reduced motion and pauses under the pointer.
+- The Client Last Exception. On WIRED and SAGO Studio the client is the last credit, right after the photo credit (Julian, 2026-12-23). Everywhere else the photo credit is last.
 - Frames are square. Every photo, tile and film has a 0 corner. The chip is the only pill; dots are round. The booking card keeps its look.
 Design system, second pass (approved by Julian 2026-12-03, his picks A1 B1 C1 D1 E1 F1 G1 H2 I3; pictures in the design system artifact). New work follows these; the site moves to them one PR at a time. Measured on the live site at 390, 820, 1180, 1440 and 1920, Chromium. Standing rules:
 - The 16px Field Rule. Every `input`, `textarea` and `select` computes to 16px or more on touch screens (`pointer:coarse`). Check: computed `font-size` on each field at 390 and 820.
