@@ -63,9 +63,12 @@ export function CallQuestions({
   const [when, setWhen] = React.useState<When | null>(null);
   // the photos picked so far stay mounted, so one fades over the last
   const [seen, setSeen] = React.useState<Kind[]>([]);
+  // Read once, so the names stay what the visitor picked from if the month turns while the page is open.
+  const [month] = React.useState(() => monthPT());
   const { stage, go, back } = useStage(root);
 
-  const answers: Answers | null = kind && budget && when ? { kind, budget: budget === NOT_SURE ? NOT_SURE : money(budget), when } : null;
+  const answers: Answers | null =
+    kind && budget && when ? { kind, budget: budget === NOT_SURE ? NOT_SURE : money(budget), when, month } : null;
   const left = [kind, budget, when].filter((x) => !x).length;
 
   let page: React.ReactNode;
@@ -153,7 +156,7 @@ export function CallQuestions({
                     </div>
                     <Dial value={budget} onSet={setBudget} />
                   </div>
-                  <Whens picked={when} onPick={(w) => setWhen(w === when ? null : w)} />
+                  <Whens month={month} picked={when} onPick={(w) => setWhen(w === when ? null : w)} />
                 </>
               )}
             </div>
@@ -311,9 +314,11 @@ const KEYS: Record<string, (i: number) => number> = {
   End: () => STOPS.length - 1,
 };
 
-/** The budget as a row of ticks under a fixed mark: swipe it, drag it, wheel over it, or use the keys. */
+/** The budget as a row of ticks under a fixed mark: swipe it, drag it, or use the keys. The control itself is a range input
+    laid over it unseen, since VoiceOver on an iPhone moves only a real one. */
 function Dial({ value, onSet }: { value: Budget; onSet: (n: number) => void }) {
   const el = React.useRef<HTMLDivElement>(null);
+  const input = React.useRef<HTMLInputElement>(null);
   const at = React.useRef(typeof value === "number" ? STOPS.indexOf(value) : REST);
   // Nothing is set until a person moves it: a scroll the page made (the first placing, a resize) is not one.
   const armed = React.useRef(false);
@@ -340,22 +345,28 @@ function Dial({ value, onSet }: { value: Budget; onSet: (n: number) => void }) {
     let run = 0;
     // By hand: React's onWheel is passive.
     const wheel = (e: WheelEvent) => {
-      armed.current = true;
-      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return;
-      const dir = Math.sign(e.deltaY);
+      // Sideways always moves the dial. Up and down is the page's, unless the dial has the focus.
+      const side = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+      const by = side ? e.deltaX : document.activeElement === input.current ? e.deltaY : 0;
+      if (e.ctrlKey || !by) return;
+      const dir = Math.sign(by);
       // At either end the wheel is the page's again.
-      if (!STOPS[at.current + dir]) return;
+      if (!side && !STOPS[at.current + dir]) return;
       e.preventDefault();
       if (Math.sign(run) !== dir) run = 0;
-      run += e.deltaMode ? dir * NOTCH : Math.max(-NOTCH, Math.min(NOTCH, e.deltaY));
-      if (Math.abs(run) < NOTCH) return;
-      run = 0;
-      move(at.current + dir);
+      const step = side ? TICK : NOTCH;
+      run += e.deltaMode ? dir * step : side ? by : Math.max(-NOTCH, Math.min(NOTCH, by));
+      const n = Math.trunc(run / step);
+      run -= n * step;
+      if (n) move(at.current + n);
     };
     r.addEventListener("wheel", wheel, { passive: false });
+    // A scroll that set nothing goes back to the value.
+    r.addEventListener("scrollend", place);
     return () => {
       ro.disconnect();
       r.removeEventListener("wheel", wheel);
+      r.removeEventListener("scrollend", place);
     };
   }, [move]);
 
@@ -367,22 +378,34 @@ function Dial({ value, onSet }: { value: Budget; onSet: (n: number) => void }) {
   };
   return (
     <div className="cq-dial">
-      <div
-        ref={el}
-        className="cq-ruler"
-        role="slider"
-        tabIndex={0}
+      <input
+        ref={input}
+        type="range"
+        min={0}
+        max={STOPS.length - 1}
+        value={typeof value === "number" ? STOPS.indexOf(value) : REST}
         aria-label="Budget"
-        aria-valuemin={STOPS[0]}
-        aria-valuemax={STOPS[STOPS.length - 1]}
-        aria-valuenow={typeof value === "number" ? value : STOPS[REST]}
         aria-valuetext={value === null ? "Not set" : value === NOT_SURE ? NOT_SURE : money(value)}
-        data-lenis-prevent
+        onChange={(e) => move(Number(e.currentTarget.value))}
+        // By hand: a browser's own Page keys move another distance, and its keys set nothing where the thumb already is.
         onKeyDown={(e) => {
           const to = KEYS[e.key];
           if (!to || e.altKey || e.ctrlKey || e.metaKey) return;
           e.preventDefault();
           move(to(at.current));
+        }}
+      />
+      <div
+        ref={el}
+        className="cq-ruler"
+        aria-hidden
+        // a row that scrolls takes the Tab key in Chrome
+        tabIndex={-1}
+        data-lenis-prevent
+        // a press puts the focus on the input, not on this hidden row
+        onMouseDown={(e) => {
+          e.preventDefault();
+          input.current?.focus({ preventScroll: true });
         }}
         onScroll={(e) => {
           const i = Math.max(0, Math.min(STOPS.length - 1, Math.round(e.currentTarget.scrollLeft / TICK)));
@@ -392,8 +415,8 @@ function Dial({ value, onSet }: { value: Budget; onSet: (n: number) => void }) {
         }}
         onPointerDown={(e) => {
           armed.current = true;
-          // a finger scrolls the row itself
-          if (e.pointerType !== "mouse" || e.button) return;
+          // a finger scrolls the row itself, where the row scrolls (call-questions.css)
+          if (e.button || (e.pointerType !== "mouse" && getComputedStyle(e.currentTarget).overflowX !== "hidden")) return;
           drag.current = { x: e.clientX, left: e.currentTarget.scrollLeft };
           e.currentTarget.setPointerCapture(e.pointerId);
           e.currentTarget.dataset.grab = "";
@@ -404,7 +427,7 @@ function Dial({ value, onSet }: { value: Budget; onSet: (n: number) => void }) {
         onPointerUp={drop}
         onPointerCancel={drop}
       >
-        <div aria-hidden>
+        <div>
           {STOPS.map((n) => (
             <i key={n} className={cn(MARKS.includes(n) && "big", n === STOPS[REST] && "rest")}>
               {MARKS.includes(n) ? <em>${n / 1000}k</em> : null}
@@ -416,14 +439,14 @@ function Dial({ value, onSet }: { value: Budget; onSet: (n: number) => void }) {
   );
 }
 
-function Whens({ picked, onPick }: { picked: When | null; onPick: (w: When) => void }) {
-  // The page is prerendered, so the month is only known here: the cells keep their size without it until then.
-  const ym = React.useSyncExternalStore(
+function Whens({ month, picked, onPick }: { month: string; picked: When | null; onPick: (w: When) => void }) {
+  // The page is prerendered, so the month is only right here: the cells keep their size without it until then.
+  const here = React.useSyncExternalStore(
     noSubscribe,
-    () => monthPT(),
-    () => "",
+    () => true,
+    () => false,
   );
-  const names = ym ? [monthName(ym, 0), monthName(ym, 1), `${monthName(ym, 2)}+`, "Open"] : [];
+  const names = here ? [monthName(month, 0), monthName(month, 1), `${monthName(month, 2)}+`, "Open"] : [];
   return (
     <div role="group" aria-label="When">
       <span className="lbl mute">When</span>

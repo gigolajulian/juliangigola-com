@@ -11,6 +11,7 @@ vi.mock("@/lib/flags/callquestions", () => ({
 const cover = vi.hoisted(() => vi.fn());
 vi.mock("@/components/splash/jg-cover", () => ({ JG_COVER: "", mountCover: cover }));
 
+import { monthPT } from "@/lib/booking/call-questions";
 import { SessionBook } from "@/components/booking/book";
 import { CommissionForm } from "@/components/contact/inquire";
 import { forgetAllTimes } from "@/components/booking/picker/use-slots";
@@ -80,6 +81,26 @@ describe("the questions before the free call", () => {
     expect(at()).toBe("Not sure yet");
   });
 
+  it("is a real range input, so VoiceOver can move it, with the ruler out of its way", () => {
+    render(<SessionBook slug="consultation" />);
+    expect(dial()).toMatchObject({ tagName: "INPUT", type: "range" });
+    expect(document.querySelector(".cq-ruler")?.getAttribute("aria-hidden")).toBe("true");
+    fireEvent.change(dial(), { target: { value: "16" } });
+    expect(dial().getAttribute("aria-valuetext")).toBe("$2,500");
+  });
+
+  it("leaves the wheel to the page unless the dial has the focus", () => {
+    render(<SessionBook slug="consultation" />);
+    const ruler = document.querySelector(".cq-ruler")!;
+    // false when the page may not scroll with it
+    const wheel = () => fireEvent.wheel(ruler, { deltaY: 100 });
+    expect(wheel()).toBe(true);
+    expect(dial().getAttribute("aria-valuetext")).toBe("Not set");
+    dial().focus();
+    expect(wheel()).toBe(false);
+    expect(dial().getAttribute("aria-valuetext")).toBe("$2,500");
+  });
+
   it("a fit goes to the calendar, is not asked what it is for again, and sends its answers", async () => {
     render(<SessionBook slug="consultation" />);
     press("Brand campaign");
@@ -91,7 +112,7 @@ describe("the questions before the free call", () => {
     expect(screen.queryByRole("group", { name: "What's it for?" })).toBeNull();
     press("Book the call");
     await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0].answers).toEqual({ kind: "Brand campaign", budget: "$1,200", when: "Next month" });
+    expect(posts[0].answers).toEqual({ kind: "Brand campaign", budget: "$1,200", when: "Next month", month: monthPT() });
     expect(posts[0]).not.toHaveProperty("notes");
   });
 
@@ -115,7 +136,7 @@ describe("the questions before the free call", () => {
     const a = render(<SessionBook slug="consultation" />);
     press("Brand campaign");
     keys("Home");
-    press(/^Next month/);
+    press(/^Later/);
     press("Continue");
     const link = screen.getByRole("link", { name: "Write to me instead" });
     link.addEventListener("click", (e) => e.preventDefault());
@@ -124,7 +145,7 @@ describe("the questions before the free call", () => {
     const b = render(<CommissionForm />);
     expect(screen.getByRole("button", { name: /Brand campaign/ }).getAttribute("aria-pressed")).toBe("true");
     press("Continue");
-    for (const name of ["Under $2k", "Next month"]) expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
+    for (const name of ["Under $2k", "Later this year"]) expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
     b.unmount();
     render(<CommissionForm />);
     expect(screen.getByRole("button", { name: /Brand campaign/ }).getAttribute("aria-pressed")).toBe("false");

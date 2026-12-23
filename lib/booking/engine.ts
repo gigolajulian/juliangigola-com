@@ -71,7 +71,7 @@ export type BookingRecord = {
   where?: string;
   notes?: string;
   via?: CallVia;
-  /** What they answered before a free call; `notes` opens with the same. */
+  /** What they answered before a free call. Only Julian reads it: never in `notes`, which the event shows its guest. */
   answers?: Partial<Answers>;
   /** The visit's first-touch bucket. */
   source?: Source;
@@ -135,7 +135,7 @@ export function parseBooking(raw: unknown, call = false): Parsed {
         ...booking,
         where: undefined,
         via: b.via === "Phone" || b.via === "Video" ? b.via : undefined,
-        ...(answers ? { answers, notes: [answersNote(answers), booking.notes].filter(Boolean).join("\n\n") } : {}),
+        ...(answers ? { answers } : {}),
       },
     };
   }
@@ -144,7 +144,7 @@ export function parseBooking(raw: unknown, call = false): Parsed {
 
 /** How a free call is held: by video on its Meet link, or I ring the number. */
 export type CallVia = "Phone" | "Video";
-/** What only a free call carries: how it is held, and what was asked before it (`lib/booking/call-questions.ts`), which `notes` opens with too. */
+/** What only a free call carries: how it is held, and what was asked before it (`lib/booking/call-questions.ts`). */
 export type CallExtra = { via?: CallVia; answers?: Partial<Answers> };
 /** `at`: when a deposit's intent was made (ms). The notice rule counts from it, so paying a minute after picking the
     earliest slot still books; held to the last hour, so an old intent cannot reach back further. */
@@ -376,7 +376,7 @@ export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?:
       startTime: r.start,
       endTime: r.end,
       location: r.where,
-      additionalNotes: [r.phone && `Phone: ${r.phone}`, r.via && `Call: ${r.via}`, r.notes, `Booked on the site (${r.id}).`]
+      additionalNotes: [r.phone && `Phone: ${r.phone}`, r.via && `Call: ${r.via}`, r.answers && answersNote(r.answers, Date.parse(r.at)), r.notes, `Booked on the site (${r.id}).`]
         .filter(Boolean)
         .join("\n"),
       attendees: [{ name: r.name, email: r.email }],

@@ -3,6 +3,7 @@ import { FakeEmail, FakeKV, FakeStore, fakeLock, LEADS_KEY, refusesTargets } fro
 import { readLog } from "@/lib/leads/activity-log";
 import { readLead, writeLead } from "@/lib/leads/lead-store";
 import { depositOfLead } from "@/lib/leads/invoice";
+import { clientView, type BookingRecord } from "@/lib/booking/engine";
 import { applyLeadEvent } from "@/lib/leads/leads";
 import { priceOfEvent } from "@/lib/booking/catalog";
 import { sealer } from "@/lib/seal";
@@ -134,16 +135,35 @@ describe("POST /api/book (a free call)", () => {
     };
     const told = "For: Brand campaign\nBudget: $5,000\nWhen: Next month (December)";
 
-    it("heads the notes on the calendar, the record and the Inbox, and a new lead takes the kind", async () => {
+    it("goes through the lock to the record, the Inbox, hello@'s alert and the lead, and a new lead takes the kind", async () => {
       const out = await (await post({ ...ASKED, notes: "Two looks" })).json();
       await settled();
-      expect(inserts[0].body.description).toContain(`\n${told}\n\nTwo looks\n`);
-      expect(store.data.get(`b:${out.id}`)).toMatchObject({ answers: ASKED.answers, notes: `${told}\n\nTwo looks` });
+      expect(store.data.get(`b:${out.id}`)).toMatchObject({ answers: ASKED.answers, notes: "Two looks" });
+      expect(JSON.stringify(mail.sent)).toContain("Budget: $5,000");
       expect((await kv.row(kv.puts.find((k) => k.startsWith("msg:"))!)).message).toContain(told);
       const l = await lead();
       expect(l).toMatchObject({ kind: "brand campaign", when: START, stage: "Call booked" });
       expect(l.events.find((e) => e.kind === "call")?.note).toBe("Consultation | Brand campaign, $5,000, next month (Dec)");
       expect(l.quote).toBeUndefined();
+    });
+
+    it("never reaches the client: not the event they are a guest on, their mail or the page to manage it", async () => {
+      const out = await (await post({ ...ASKED, notes: "Two looks" })).json();
+      await settled();
+      expect(inserts[0].body.description).toContain("\nTwo looks\n");
+      expect(client.sent).toHaveLength(1);
+      for (const seen of [JSON.stringify(inserts[0].body), JSON.stringify(client.sent[0]), JSON.stringify(clientView(store.data.get(`b:${out.id}`) as BookingRecord))])
+        expect(seen).not.toMatch(/5,000|Budget|Brand campaign|Next month/);
+    });
+
+    it("fills in a kind that only says consultation", async () => {
+      const at = new Date(now - 864e5).toISOString();
+      const s = (await sealer(LEADS_KEY))!;
+      const had = applyLeadEvent(null, CALL.email, { event: { at, kind: "call" }, name: "QA", kind: "consultation" });
+      await writeLead(kv, s, await s.id(CALL.email), had);
+      await post(ASKED);
+      await settled();
+      expect((await lead()).kind).toBe("brand campaign");
     });
 
     it("leaves the kind, quote and notes a lead already has", async () => {

@@ -271,7 +271,7 @@ const fromCall = ({ kind, budget, when }: Answers) => {
   return {
     kinds: [kind === "Event" ? "Event coverage" : KINDS.includes(kind) ? kind : "Something else"],
     pick: {
-      when: when === "No date yet" ? "Flexible" : WHEN.includes(when) ? when : "",
+      when: when === "No date yet" ? "Flexible" : when === "Later" ? "Later this year" : when,
       budget: BUDGET[!usd ? 4 : usd < 2000 ? 0 : usd < 5000 ? 1 : usd < 10000 ? 2 : 3],
     },
     msg: kind === "Wedding" ? "A wedding." : "",

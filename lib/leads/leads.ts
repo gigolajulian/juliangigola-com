@@ -504,7 +504,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   Object.assign(next, { lastAt: event.at, unread: true, snoozeUntil: undefined, archivedAt: undefined });
   if (c.name && (!lead || next.name.toLowerCase() === next.email)) next.name = c.name;
   if (c.kind) next.kind = c.kind;
-  if (c.kindIfNone && !next.kind) next.kind = c.kindIfNone;
+  if (c.kindIfNone && (!next.kind || next.kind === "consultation")) next.kind = c.kindIfNone;
   if (c.when) next.when = c.when;
   if (c.deposit) next.deposit = c.deposit;
   // Each booking says whether a gift paid for it whole, so an earlier gift booking never labels a later card one.

@@ -47,6 +47,14 @@ describe("the answers in words", () => {
     // 11 PM on December 31 in San Jose is already January in UTC
     expect(monthPT(Date.parse("2027-01-01T07:00:00Z"))).toBe("2026-12");
   });
+  it("uses the month the page showed when it is within one of the server's, else its own clock", () => {
+    // shown at 11:59 PM on December 31, sent after midnight
+    const later = Date.parse("2027-01-01T08:01:00Z");
+    const said = (month: unknown, now = later) => answersNote(parseAnswers({ when: "Next month", month }, now)!, now);
+    expect(said("2026-12")).toBe("When: Next month (January)");
+    for (const bad of ["2026-11", "2030-01", "x", 12, undefined]) expect(said(bad)).toBe("When: Next month (February)");
+    expect(parseAnswers({ month: "2027-01" }, later)).toBeUndefined();
+  });
   it("leaves out what was not answered", () => {
     expect(answersNote({ when: "No date yet" }, NOW)).toBe("When: No date yet");
     expect(answersLine({ kind: "Event", budget: NOT_SURE }, NOW)).toBe("Event, budget not sure yet");

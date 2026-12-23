@@ -25,30 +25,42 @@ const BUDGETS = [...STOPS.map(money), NOT_SURE];
 export const WHENS = ["This month", "Next month", "Later", "No date yet"] as const;
 export type When = (typeof WHENS)[number];
 
-export type Answers = { kind: Kind; budget: string; when: When };
+/** `month`: this month as the page showed it ("2026-12"), so "Next month" keeps the name the visitor read. */
+export type Answers = { kind: Kind; budget: string; when: When; month?: string };
 
 /** Whether a budget (dollars, or null for "Not sure yet") reaches the kind's minimum. */
 export const fits = (kind: Kind, budget: number | null) => budget === null || budget >= (MINIMUM[kind] ?? 0);
 
-/** The answers a visitor sent, each kept only if it is one that was offered; undefined when none is. */
-export function parseAnswers(raw: unknown): Partial<Answers> | undefined {
+/** The answers a visitor sent, each kept only if it is one that was offered; undefined when none is. The month shown is
+    kept within one of the server's own: a page left open longer, or anything else, falls back to its clock. */
+export function parseAnswers(raw: unknown, now = Date.now()): Partial<Answers> | undefined {
   const a = asRecord(raw);
   const one = <T extends string>(v: unknown, list: readonly T[]) => list.find((x) => x === v);
   const kind = one(a.kind, KINDS);
   const budget = one(a.budget, BUDGETS);
   const when = one(a.when, WHENS);
-  return kind || budget || when ? { ...(kind ? { kind } : {}), ...(budget ? { budget } : {}), ...(when ? { when } : {}) } : undefined;
+  const month =
+    when &&
+    one(
+      a.month,
+      [-1, 0, 1].map((n) => monthAfter(monthPT(now), n)),
+    );
+  return kind || budget || when
+    ? { ...(kind ? { kind } : {}), ...(budget ? { budget } : {}), ...(when ? { when } : {}), ...(month ? { month } : {}) }
+    : undefined;
 }
 
 /** This month in San Jose, "2026-12". */
 export const monthPT = (now = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(now).slice(0, 7);
+/** The month `n` after `ym`, "2027-01". */
+const monthAfter = (ym: string, n: number) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1)).toISOString().slice(0, 7);
 /** The name of the month `n` after `ym`. */
 export const monthName = (ym: string, n: number, month: "short" | "long" = "short") =>
-  new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1)).toLocaleDateString("en-US", { month, timeZone: "UTC" });
+  new Date(monthAfter(ym, n)).toLocaleDateString("en-US", { month, timeZone: "UTC" });
 
 /** "Next month" with its name, since it is read later than it was said. */
-function whenSaid(when: When, now: number, month: "short" | "long") {
-  const name = (n: number) => monthName(monthPT(now), n, month);
+function whenSaid(when: When, ym: string, month: "short" | "long") {
+  const name = (n: number) => monthName(ym, n, month);
   return {
     "This month": `This month (${name(0)})`,
     "Next month": `Next month (${name(1)})`,
@@ -57,9 +69,9 @@ function whenSaid(when: When, now: number, month: "short" | "long") {
   }[when];
 }
 
-/** The answers at the head of the booking's notes: the calendar event, the Inbox row and hello@'s alert carry those. */
+/** The answers for the Inbox row and hello@'s alert. Never for the calendar event: the client is a guest on it. */
 export const answersNote = (a: Partial<Answers>, now = Date.now()) =>
-  [a.kind && `For: ${a.kind}`, a.budget && `Budget: ${a.budget}`, a.when && `When: ${whenSaid(a.when, now, "long")}`]
+  [a.kind && `For: ${a.kind}`, a.budget && `Budget: ${a.budget}`, a.when && `When: ${whenSaid(a.when, a.month ?? monthPT(now), "long")}`]
     .filter(Boolean)
     .join("\n");
 
@@ -70,7 +82,7 @@ export const answersLine = (a: Partial<Answers>, now = Date.now()) =>
   [
     a.kind,
     a.budget === NOT_SURE ? "budget not sure yet" : a.budget,
-    a.when && whenSaid(a.when, now, "short").replace(/^./, (c) => c.toLowerCase()),
+    a.when && whenSaid(a.when, a.month ?? monthPT(now), "short").replace(/^./, (c) => c.toLowerCase()),
   ]
     .filter(Boolean)
     .join(", ");
