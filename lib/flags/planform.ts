@@ -2,8 +2,8 @@ import * as React from "react";
 import { noSubscribe } from "@/lib/utils";
 import { qflag } from "@/lib/flags/query";
 
-/* "Plan your shoot": the photo wall inside /contact's form (components/contact/plan-form.tsx; Julian picked version 3 of
-   the mock, 2026-12-22). Off by default: with it off the form renders as live. On for one tab at `?planform=1`, or for
+/* "Plan your shoot": the photo wall inside /contact's form (components/contact/plan-form.tsx; Julian picked version 4 of
+   the mock, one fill-in sentence, 2026-12-23). Off by default: with it off the form renders as live. On for one tab at `?planform=1`, or for
    everyone where the build sets NEXT_PUBLIC_PLANFORM=1. */
 const built = () => process.env.NEXT_PUBLIC_PLANFORM === "1";
 const on = () => built() || qflag("planform", "1");

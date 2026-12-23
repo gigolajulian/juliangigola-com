@@ -180,35 +180,34 @@ function Note({ from = "" }: { from?: string }) {
 export function Contact() {
   const from = useFrom();
   const plan = usePlanForm();
-  const call = (
-    <div className="reach-call">
-      <Duo dark={CALL_CARD.d} light={CALL_CARD.l} alt="" sizes="(max-width: 800px) 100vw, 40vw" />
-      <div className="rc-in">
-        <h2>Book a consultation</h2>
-        <p>15 minutes, phone or video. Pick a time on my calendar.</p>
-        <div>
-          <CallDialog />
-        </div>
-      </div>
-    </div>
-  );
   return (
     <div className="v3 contents">
       <section className="v3page" id="p-inquire">
-        <div className="pg-head">
-          {from ? <DsEye path={`Contact · from ${from}`} /> : null}
-          <h1 className="pg-t">Get in touch</h1>
-          <DsMeta>
-            <span>Write to me, or book a call</span>
-          </DsMeta>
-        </div>
         {plan ? (
-          <PlanForm from={from} call={call} />
+          <PlanForm from={from} />
         ) : (
-          <div className="reach">
-            <Note from={from} />
-            {call}
-          </div>
+          <>
+            <div className="pg-head">
+              {from ? <DsEye path={`Contact · from ${from}`} /> : null}
+              <h1 className="pg-t">Get in touch</h1>
+              <DsMeta>
+                <span>Write to me, or book a call</span>
+              </DsMeta>
+            </div>
+            <div className="reach">
+              <Note from={from} />
+              <div className="reach-call">
+                <Duo dark={CALL_CARD.d} light={CALL_CARD.l} alt="" sizes="(max-width: 800px) 100vw, 40vw" />
+                <div className="rc-in">
+                  <h2>Book a consultation</h2>
+                  <p>15 minutes, phone or video. Pick a time on my calendar.</p>
+                  <div>
+                    <CallDialog />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </>
         )}
         <div className="ab-steps in-steps">
           <h2 className="lbl mute">How a commission runs</h2>
