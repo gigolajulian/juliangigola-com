@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.641
+
+The Brand campaigns page title is shorter.
+
 ## v3.0.640
 
 Muse's Instagram leads reach the Leads desk as suggestions to pick from, and each lead can be marked paid or collab with a Collab view.
