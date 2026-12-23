@@ -17,13 +17,14 @@ import {
   signedCopy,
   writeContract,
   CONTRACT_TEMPLATES,
+  type Contract,
   UNSET,
 } from "@/lib/contracts/contract";
 import { contractStep } from "@/lib/contracts/contract-lead";
 import { contractMail, sendClient } from "@/lib/proofs/proof-mail";
 import { confirmNeeds } from "@/lib/leads/job";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
-import { quoteOk, type Lead } from "@/lib/leads/leads";
+import { quoteOk, WON, type Lead } from "@/lib/leads/leads";
 import { attachment } from "@/lib/proofs/delivery-serve";
 import { bodyOf, json, NO_STORE } from "@/lib/http";
 import { parseOr } from "@/lib/json";
@@ -38,6 +39,7 @@ import { logged } from "@/lib/utils";
  * by mail or marked sent when he copies the link himself.
  * With lib/flags/leadrules.ts on, sending one and copying its link wait
  * for a yes to the quote (`quoteOk`); making and editing one never do.
+ * A change with no yes closes a link already sent (`shut`), until he sends it again.
  * ─────────────────────────────────────────────────────────────── */
 
 export const dynamic = "force-dynamic";
@@ -68,6 +70,9 @@ async function notYet(kv: InboxKV, s: Sealer, id: string) {
   if (lead instanceof Response) return lead;
   return quoteOk(lead) ? null : json({ error: "They haven't said yes to the quote yet." }, 409);
 }
+
+/** The contract with its link closed: the client's page and the signature both ask for `sentAt`. */
+const shut = (c: Contract): Contract => ({ ...c, sentAt: undefined });
 
 /** The desk's sealed gate with this route's messages for a missing INBOX and LEADS_KEY. */
 const contractGate = (request: Request) =>
@@ -144,13 +149,18 @@ export async function POST(request: Request) {
   const c = draft(
     before?.signed ? null : before,
     b.lead,
-    { to: { name: lead.name, email }, text: fillContract(t.body, LEAD_RULES && confirmNeeds(lead).date ? { ...lead, when: undefined } : lead), template: t.id },
+    {
+      to: { name: lead.name, email },
+      text: fillContract(t.body, LEAD_RULES && !WON.includes(lead.stage) && confirmNeeds(lead).date ? { ...lead, when: undefined } : lead),
+      template: t.id,
+    },
     new Date().toISOString(),
   );
   if ("error" in c) return json(c, 409);
-  if (c.sentAt && UNSET.test(c.text)) return json({ error: "This contract is already with the client. Edit it instead." }, 409);
-  await writeContract(g.kv, g.s, c);
-  return json({ contract: c, url: contractUrl(c.id) });
+  const made = LEAD_RULES && !quoteOk(lead) ? shut(c) : c;
+  if (made.sentAt && UNSET.test(made.text)) return json({ error: "This contract is already with the client. Edit it instead." }, 409);
+  await writeContract(g.kv, g.s, made);
+  return json({ contract: made, url: contractUrl(made.id) });
 }
 
 export async function PATCH(request: Request) {
@@ -170,8 +180,9 @@ export async function PATCH(request: Request) {
   // Sent means the client can sign it, so a plain save is held too.
   if ((send || c.sentAt) && UNSET.test(c.text)) return json({ error: 'Fill in every line marked "to be set" first.' }, 400);
   if (send === "mail" && !c.to.email) return json({ error: "Add the client's email to send it." }, 400);
-  const wait = send && (await notYet(g.kv, g.s, before.lead));
-  if (wait) return wait;
+  const wait = await notYet(g.kv, g.s, before.lead);
+  if (wait && send) return wait;
+  if (wait) c = shut(c);
   if (send) {
     const raw = await g.kv.get(FROM_KEY);
     const from = raw ? ((await g.s.open<InvoiceFrom>(raw).catch(logged("contract: sender block"))) ?? null) : null;

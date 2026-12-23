@@ -19,7 +19,7 @@ vi.mock("@/lib/flags/leadrules", () => ({
 const s = (await sealer(LEADS_KEY))!;
 const EMAIL = "maya@example.test";
 const AT = "2026-12-01T10:00:00.000Z";
-const WHEN = "2027-01-10T18:00:00.000Z";
+const WHEN = "2099-01-10T18:00:00.000Z";
 const BOTH = "Confirmed needs a shoot date and a paid deposit.";
 const DATE = "Confirmed needs a shoot date.";
 const PAID = "Confirmed needs a paid deposit.";
@@ -69,6 +69,14 @@ describe("a hand move to Confirmed", () => {
     await put(o);
     expect(await patch({ stage: "Confirmed" })).toEqual({ error, status: 409 });
     expect(kv.puts).toEqual([]);
+  });
+
+  it("asks nothing more of a booked lead once its session day has passed", async () => {
+    const past = { when: "2026-12-05T18:00:00.000Z", events: [{ at: AT, kind: "booking" as const, ref: "b1" }] };
+    await put({ ...past, stage: "Confirmed" });
+    expect(await patch({ stage: "Confirmed", notes: "Bring the coat" })).toMatchObject({ stage: "Confirmed", notes: "Bring the coat" });
+    await put({ ...past, stage: "Shot" });
+    expect(await patch({ stage: "Confirmed" })).toMatchObject({ stage: "Confirmed" });
   });
 
   it.each<[string, Partial<Lead>]>([
@@ -131,6 +139,10 @@ describe("only this job's date and money count", () => {
     ["one who said no the first time", { when: WHEN }, [on("06-01", "inquiry"), paid("06-02"), on("06-03", "outcome", { note: "lost" }), on("12-01", "inquiry", { ref: "m2" })], PAID],
     ["a gift bought for someone", { when: WHEN }, [on("12-01", "inquiry"), paid("12-02", 650, "pi_g", "Gift session")], PAID],
     ["a hand payment undone", { when: WHEN }, [paid("12-02", 200, "hand:1", "Zelle"), paid("12-03", -200, "undo:hand:1", "Undone: Zelle")], PAID],
+    ["a returning client he moved back himself", { when: WHEN }, [...summer, on("12-02", "stage", { note: "Quoted" })], PAID],
+    ["a lost lead he moved back himself", { when: WHEN }, [on("06-01", "inquiry"), paid("06-02"), on("06-03", "outcome", { note: "lost" }), on("12-02", "stage", { note: "Replied" })], PAID],
+    ["one from the old Lost", { when: WHEN }, [on("06-01", "inquiry"), paid("06-02"), on("06-03", "stage", { note: "Lost" }), on("12-02", "stage", { note: "Quoted" })], PAID],
+    ["a site session already past", { when: "2026-12-05T18:00:00.000Z" }, [on("12-01", "inquiry"), on("12-01", "booking", { ref: "b1" }), paid("12-02")], DATE],
     ["last job's invoice", { when: WHEN, invoices: [bill({ paidAt: "2026-06-21T18:00:00.000Z" })] as never }, again, PAID],
   ])("refuses %s", async (_, o, log, error) => {
     await put(o);
@@ -144,6 +156,10 @@ describe("only this job's date and money count", () => {
     ["a returning client's payment just before the new inquiry", {}, [...summer, { ...paid("12-01", 200, "pi_2"), at: "2026-12-01T17:59:58.000Z" }, on("12-01", "inquiry", { ref: "m2" })]],
     ["part of the deposit refunded, no cancel", {}, [on("12-01", "inquiry"), paid("12-02"), back("12-03", 50, "refund-pi_1-5000")]],
     ["a new deposit after a cancel, the old one refunded late", {}, [on("12-01", "inquiry"), paid("12-02"), on("12-03", "cancel", { ref: "cancel:b1" }), paid("12-04", 200, "pi_2"), back("12-05", 200)]],
+    ["a step back from Confirmed", {}, [on("12-01", "inquiry"), on("12-02", "booking", { ref: "b1" }), paid("12-02"), on("12-04", "stage", { note: "Quoted" })]],
+    ["a step back from Shot", {}, [on("12-01", "inquiry"), paid("12-02"), on("12-03", "stage", { note: "Shot" }), on("12-05", "stage", { note: "Quoted" })]],
+    ["a message mid-job, then a step back", {}, [on("12-01", "inquiry"), paid("12-02"), on("12-03", "stage", { note: "Selecting" }), on("12-05", "inquiry", { ref: "m2" }), on("12-06", "stage", { note: "Quoted" })]],
+    ["a lead reopened where it stopped", {}, [on("12-01", "inquiry"), paid("12-02"), on("12-03", "outcome", { note: "lost" }), on("12-05", "outcome", { note: "" })]],
     ["a cancelled call, which is no job", {}, [on("12-01", "inquiry"), on("12-01", "call", { ref: "c1" }), paid("12-02"), on("12-03", "cancel", { ref: "cancel:c1" })]],
     ["a second message while the first is open", {}, [on("12-01", "inquiry", { ref: "m1" }), on("12-02", "replied"), paid("12-03"), on("12-05", "inquiry", { ref: "m2" })]],
     ["a hand payment dated the day of the cancel", {}, [paid("12-02"), on("12-03", "cancel", { ref: "cancel:b1" }), { ...paid("12-03", 200, "hand:2", "Zelle"), at: "2026-12-03T12:00:00.000Z" }]],

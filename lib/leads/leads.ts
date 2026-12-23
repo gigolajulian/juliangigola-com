@@ -386,6 +386,13 @@ const asks: Partial<Record<LeadEvent["kind"], Stage>> = {
   download: "Delivered",
 };
 
+/** Whether an event opens a new job on a lead standing at `was`: closed, then an inquiry, or his own move to a stage before Confirmed.
+    A message while a job is on, a step back from Confirmed or Shot, and Reopen are the same job. */
+export const opensJob = (was: Partial<Standing>, kind: LeadEvent["kind"], to?: Stage): boolean =>
+  !!was.stage &&
+  isClosed({ stage: was.stage, outcome: was.outcome }) &&
+  (kind === "inquiry" || (kind === "stage" && !!to && rank(to) < rank("Confirmed")));
+
 /** Where a log leaves its lead: the stage, the one before it when that is the old Lost, and how it ended. Each is undefined when the log does not say. */
 export function replay(log: LeadEvent[]): { at?: Stage; before?: Stage; outcome?: Outcome } {
   let at: Stage | undefined;
@@ -499,6 +506,8 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   if (event.kind === "stage" && c.stage) {
     // A closed lead he moves is open again, as one moved off Lost is.
     Object.assign(next, { outcome: undefined, outcomeAt: undefined });
+    // A new job: the date and the yes were the last one's.
+    if (opensJob(base, "stage", c.stage)) Object.assign(next, { shootOn: undefined, quoteYes: undefined });
     if (c.stage !== next.stage) Object.assign(next, { stage: c.stage, stageAt: event.at });
     // A stage he set clears what it answers.
     if (c.stage !== "Confirmed") next.flags = next.flags?.filter((f) => f !== "no-deposit");
@@ -557,12 +566,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   if (event.kind === "cancel") Object.assign(next, { when: undefined, paidInFull: undefined });
   // His own shoot date goes with a booking on the site, its cancel (a call's is not one), and the inquiry of a new job.
   const ofCall = event.kind === "cancel" && base.events.some((e) => e.kind === "call" && e.ref && event.ref === `cancel:${e.ref}`);
-  if (
-    event.kind === "booking" ||
-    (event.kind === "cancel" && !ofCall) ||
-    (event.kind === "inquiry" && (isClosed(base) || rank(base.stage) > rank("Confirmed")))
-  )
-    next.shootOn = undefined;
+  if (event.kind === "booking" || (event.kind === "cancel" && !ofCall) || opensJob(base, event.kind)) next.shootOn = undefined;
   if (event.kind === "archive") {
     next.archivedAt = c.on ? event.at : undefined;
     return tidy(next);

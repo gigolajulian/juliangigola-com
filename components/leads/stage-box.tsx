@@ -164,7 +164,12 @@ export function StageBox({
         ) : null}
         {/* Up to Confirmed: the date can still move once it is booked. */}
         {at >= 0 && at <= ROAD.indexOf("Confirmed") ? (
-          <ShootDate lead={lead} missing={needs.date} site={siteBooked(lead, log ?? [])} save={setShoot} />
+          <ShootDate
+            lead={lead}
+            missing={lead.stage === "Confirmed" ? !sessionLabel(lead) : needs.date}
+            site={siteBooked(lead, log ?? [])}
+            save={setShoot}
+          />
         ) : null}
         {next === "Confirmed" ? (
           <HStack gap={2} vAlign="center">

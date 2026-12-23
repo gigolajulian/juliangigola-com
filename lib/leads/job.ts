@@ -1,11 +1,11 @@
 /* ── what a move to Confirmed asks for (lib/flags/leadrules.ts) ───
  * A shoot date and a paid deposit, both for the job at hand: a returning client's last session and its money do
- * not count. The job starts at the inquiry that opened it again after the last one was over, and its money at the
- * latest cancel. Where the log cannot tell, the lead goes through. The desk names what is missing with this and
+ * not count. The job starts where a closed lead was opened as a new one (`opensJob`), and its money at the latest
+ * cancel. Where the log cannot tell, the lead goes through. The desk names what is missing with this and
  * `patchLead` refuses with it, so it reads no store.
  * ─────────────────────────────────────────────────────────────── */
 import { newEvents, paidTotal } from "@/lib/leads/activity-log";
-import { dealOf, HAND_PAY, replay, rank, type Lead, type LeadEvent } from "@/lib/leads/leads";
+import { dealOf, HAND_PAY, isStage, opensJob, replay, type Lead, type LeadEvent } from "@/lib/leads/leads";
 import { TZ } from "@/lib/time-zone";
 
 const ms = (iso: string) => Date.parse(iso);
@@ -16,12 +16,12 @@ const GRACE_MS = 10 * 60e3;
 /** `note` of a gift bought on the site (`lib/booking/gift-flow.ts`): money for someone's session, not for this lead's job. */
 const GIFT = "Gift session";
 
-/** The latest inquiry that opened a new job: the shoot before it was done, or that lead was closed. One sent while a job was open did not. */
-const jobInquiry = (all: LeadEvent[]) =>
+/** What opened the job at hand on a lead that had closed, or none: its first job, or a log that does not say. */
+const jobStart = (all: LeadEvent[]) =>
   all.findLast((e, i) => {
-    if (e.kind !== "inquiry") return false;
-    const before = replay(all.slice(0, i));
-    return !!before.outcome || (!!before.at && rank(before.at) > rank("Confirmed"));
+    if (e.kind !== "inquiry" && e.kind !== "stage") return false;
+    const was = replay(all.slice(0, i));
+    return opensJob({ stage: was.at, outcome: was.outcome }, e.kind, isStage(e.note) ? e.note : undefined);
   });
 
 /** What the site booked and nothing cancelled: the sessions, and whether the lead's `when` is a call's (the last thing booked was one). */
@@ -46,16 +46,16 @@ export function siteBooked(l: Lead, log: LeadEvent[] = [], now = Date.now()): bo
   const { sessions, call } = booked(all);
   // A call booked after the session took over `when`, so whether that session has passed is not known: this job's stands.
   if (!call) return sessions.length > 0 && ms(l.when) > now;
-  const asked = jobInquiry(all);
-  return sessions.some((e) => !asked || ms(e.at) >= ms(asked.at) - GRACE_MS);
+  const start = jobStart(all);
+  return sessions.some((e) => !start || ms(e.at) >= ms(start.at) - GRACE_MS);
 }
 
 /** What a move to Confirmed is missing. `log`: the client's whole activity log, since a lead keeps only its last 50 events. */
-export function confirmNeeds(l: Lead, log: LeadEvent[] = []): { date: boolean; paid: boolean } {
+export function confirmNeeds(l: Lead, log: LeadEvent[] = [], now = Date.now()): { date: boolean; paid: boolean } {
   const all = events(l, log);
   // By the Pacific day: money logged by hand carries a day, not an hour.
-  const asked = jobInquiry(all);
-  const from = asked && day(asked.at, GRACE_MS);
+  const start = jobStart(all);
+  const from = start && day(start.at, GRACE_MS);
   // A cancelled call is not a cancelled job.
   const cancel = all.findLast(
     (e) => e.kind === "cancel" && !all.some((c) => c.kind === "call" && c.ref && e.ref === `cancel:${c.ref}`),
@@ -90,9 +90,10 @@ export function confirmNeeds(l: Lead, log: LeadEvent[] = []): { date: boolean; p
   // A gift that paid the whole session: this job's when its booking is.
   const last = all.findLast((e) => e.kind === "booking");
   const gift = !!l.paidInFull && (!last || ours(last.at));
-  // A call's time is not a shoot date, unless a session of this job stands behind it.
+  // A call's time is not a shoot date, unless a session of this job stands behind it. Nor is a day already gone by.
   const { sessions, call } = booked(all);
-  const site = !!l.when && (!from || day(l.when) >= from) && (!call || sessions.some((e) => ours(e.at)));
+  const site =
+    !!l.when && (!from || day(l.when) >= from) && day(l.when) >= dayFmt.format(now) && (!call || sessions.some((e) => ours(e.at)));
 
   return {
     date: !site && !(l.shootOn && (!from || l.shootOn.slice(0, 10) >= from)),

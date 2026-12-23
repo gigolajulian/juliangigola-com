@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LeadDesk } from "@/components/leads/lead";
-import { Stage as StageBar } from "@/components/leads/lead-panel";
+import { OpenLeadPanel, Stage as StageBar } from "@/components/leads/lead-panel";
 import { NewLeadDesk } from "@/components/leads/new-lead";
 import { LeadSheets } from "@/components/leads/sheets";
 import { daysOf } from "@/components/leads/today";
 import { StatsDesk } from "@/components/leads/numbers";
-import { deskCall } from "@/lib/leads/lead-desk";
+import { dateTimeLabel, deskCall } from "@/lib/leads/lead-desk";
 import type { Lead, LeadSummary } from "@/lib/leads/leads";
 import { iso, lead as row } from "./leads-fixtures";
 
@@ -191,16 +191,23 @@ describe("the Stage box", () => {
   const pay = { at: iso, kind: "payment" as const, amount: 200, ref: "pi_1", note: "Deposit" };
   const next = async (name: string) => screen.findByRole("button", { name });
 
+  it("keeps the date of a booked session on show once its day has passed", async () => {
+    setup({ ...quoted, stage: "Confirmed", when: "2026-12-05T18:00:00Z" });
+    await next("Move to Shot");
+    const row = screen.getByText("Shoot date").parentElement!.parentElement!;
+    expect(row.textContent).toContain("Sat, Dec 5, 10:00 AM");
+  });
+
   it("names what Confirmed is missing, and moves there once nothing is", async () => {
     setup(quoted);
     expect(await next("Needs a shoot date and a paid deposit")).toBeTruthy();
     expect(screen.getByText("4 of 9")).toBeTruthy();
     cleanup();
-    setup({ ...quoted, when: "2027-01-10T18:00:00Z" });
+    setup({ ...quoted, when: "2099-01-10T18:00:00Z" });
     expect(await next("Needs a paid deposit")).toBeTruthy();
     cleanup();
     // The payment is on the whole log only: it has rolled off the lead's last 50.
-    const sent = setup({ ...quoted, when: "2027-01-10T18:00:00Z" }, (b) => b as Partial<Lead>, { log: [pay] });
+    const sent = setup({ ...quoted, when: "2099-01-10T18:00:00Z" }, (b) => b as Partial<Lead>, { log: [pay] });
     fireEvent.click(await next("Move to Confirmed"));
     fireEvent.click(await next("Move to Shot"));
     await waitFor(() => expect(sent).toEqual([{ stage: "Confirmed" }, { stage: "Shot" }]));
@@ -288,6 +295,20 @@ describe("a new lead", () => {
 });
 
 describe("the wide list's panel", () => {
+  it.each<[string, Partial<Lead>, string]>([
+    ["a booking", { when: "2027-01-10T18:00:00Z" }, dateTimeLabel("2027-01-10T18:00:00Z")],
+    ["none", {}, "Not booked"],
+  ])("with the flag off, its Date line is as it was: %s", async (_, o, line) => {
+    flag.on = false;
+    const l = { ...quoted, ...o };
+    call.mockReset();
+    call.mockImplementation(async () => ({ lead: l }));
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ proofs: [] })));
+    render(<OpenLeadPanel sel={l as unknown as LeadSummary} waiting={false} open={() => {}} snooze={() => {}} />);
+    const label = await screen.findByText("Date");
+    expect(label.closest("div,dl")!.parentElement!.textContent).toContain(`Date${line}`);
+  });
+
   it("has a stage bar on an open lead only", () => {
     const bar = () => screen.queryByRole("progressbar", { name: "Stage" });
     const { rerender } = render(<StageBar l={row("a", { stage: "Quoted" })} />);

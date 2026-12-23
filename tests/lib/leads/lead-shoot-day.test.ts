@@ -123,10 +123,24 @@ describe("the shoot date set by hand", () => {
     expect(booked.when).toBe(iso(12));
     await put({ shootOn: DAY, when: iso(-1), events: [...asked, ev(-3, "booking", { ref: "b1" })] });
     expect(await arrive({ event: ev(0, "cancel", { ref: "cancel:b1" }) })).not.toHaveProperty("shootOn");
-    for (const o of [{ stage: "Delivered" }, { stage: "Shot" }, { outcome: "lost" }] as Partial<Lead>[]) {
+    for (const o of [{ stage: "Delivered" }, { stage: "Lost" }, { outcome: "lost" }] as Partial<Lead>[]) {
       kv = new FakeKV();
       await put({ shootOn: DAY, ...o });
       expect(await arrive({ event: ev(0, "inquiry", { ref: "m9" }) })).not.toHaveProperty("shootOn");
+    }
+  });
+
+  it("goes when he opens a new job himself, and stays through a message mid-job and a step back", async () => {
+    for (const o of [{ stage: "Delivered" }, { stage: "Lost" }, { outcome: "lost" }] as Partial<Lead>[]) {
+      await put({ shootOn: DAY, quoteYes: iso(-1), ...o });
+      const again = await patch({ stage: "Replied" });
+      for (const k of ["shootOn", "quoteYes"]) expect(again).not.toHaveProperty(k);
+    }
+    for (const stage of ["Shot", "Invoiced", "Selecting"] as const) {
+      kv = new FakeKV();
+      await put({ shootOn: DAY, stage });
+      expect(await arrive({ event: ev(0, "inquiry", { ref: "m9" }) })).toMatchObject({ shootOn: DAY, stage });
+      expect(await patch({ stage: "Quoted" })).toMatchObject({ shootOn: DAY });
     }
   });
 
@@ -170,7 +184,7 @@ describe("where the desk reads it", () => {
     expect(fillTemplate("{when}", l)).toBe("Sunday, January 10");
     expect(callSheet({ ...l, plan: {} }).body).toContain("for Sunday, January 10.");
     expect(folderName(l)).toBe("Maya Ortiz - 2027-01");
-    expect(leadsCsv([l]).split("\r\n")[1]).toContain(",2027-01-10,");
+    expect(leadsCsv([l]).split("\r\n")[1]).toContain(`,${shootIso("2027-01-10")},`);
     expect(ledger([l], NOW).owed[0].when).toBe(shootIso("2027-01-10"));
     await put({ shootOn: DAY });
     expect((await subjectExport(kv as never, s, EMAIL)).lead).toHaveProperty("shootOn", DAY);

@@ -666,7 +666,7 @@ export function leadsCsv(leads: Lead[], paid: Record<string, number> = {}): stri
       l.lostReason,
       l.firstAt,
       l.lastAt,
-      l.shootOn ?? l.when,
+      sessionIso(l),
       l.archivedAt ? "yes" : "",
       l.notes,
       ...(outcomes ? [outcomeOf(l)] : []),
