@@ -44,7 +44,7 @@ import { abandonNote } from "@/lib/booking/abandon";
 import { errorText } from "@/lib/utils";
 import type { Enquiry } from "@/lib/leads/enquiry";
 import { canonicalEmail } from "@/lib/seal";
-import { leadView, type LeadView } from "@/lib/leads/lead-view";
+import { leadView, standingOf, type LeadView } from "@/lib/leads/lead-view";
 import {
   handPayments,
   dealOf,
@@ -93,6 +93,8 @@ import { sessionIso, sessionLabel } from "@/lib/leads/shoot-day";
 import { StageBox } from "@/components/leads/stage-box";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
+import { LEAD_LOOK } from "@/lib/flags/leadlook";
+import { LeadMeta, Standing } from "@/components/leads/standing";
 import { DONE_DAYS, morningOf, REMINDER_FIRST, type PutOff } from "@/components/leads/triage";
 import type { DeskMail } from "@/components/leads/reply";
 import { MailLine, refreshMail } from "@/components/leads/mail-state";
@@ -932,16 +934,17 @@ export function LeadDesk({
                       {[
                         shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind),
                         sessionIso(l) ? dayLabel(sessionIso(l)!) : null,
-                        lead?.source ? `Came from ${lead.source}` : null,
+                        lead?.source && !LEAD_LOOK ? `Came from ${lead.source}` : null,
                       ]
                         .filter(Boolean)
                         .join(" · ") || "Lead"}
                     </Text>
                     <Heading level={1}>{l.name}</Heading>
+                    {LEAD_LOOK ? <LeadMeta lead={lead} log={log} /> : null}
                     <Text type="body" color="secondary">
                       {[mailOk ? l.email : null, ig, phone].filter(Boolean).join(" · ")}
                     </Text>
-                    <LeadStrip l={lead ?? l} events={lead?.events} source={false} />
+                    {LEAD_LOOK ? null : <LeadStrip l={lead ?? l} events={lead?.events} source={false} />}
                   </VStack>
                 </StackItem>
                 {nextCard || phoneSize ? null : reply}
@@ -952,6 +955,7 @@ export function LeadDesk({
         content={
           <LayoutContent role="main" label="Lead" padding={4}>
             <VStack gap={4}>
+              {LEAD_LOOK && lead ? <Standing text={standingOf(lead, now(), log)} /> : null}
               {nextCard}
               {/* Conversation first: both sides of the mail, the words where the reply desk holds them. */}
               {lead ? (

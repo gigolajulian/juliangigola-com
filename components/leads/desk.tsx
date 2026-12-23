@@ -45,10 +45,11 @@ import { TodayDesk } from "@/components/leads/today";
 import { DeskToast, DONE_DAYS, KEYS_CSS, usePutOff, type Sel } from "@/components/leads/triage";
 import { FindInput, useFinder } from "@/components/leads/finder";
 import { LEAD_KEYS } from "@/lib/flags/leadkeys";
+import { LEAD_LOOK } from "@/lib/flags/leadlook";
 import { keyTaken } from "@/lib/leads/lead-keys";
 import { EdgeBack, isStandalone, STILL_CSS, swipeBackOn, useLeadHistory } from "@/components/leads/swipe-back";
 import { PullRefresh, RefreshButton, RefreshContext, RefreshNote, refreshLine, type Refresh } from "@/components/leads/pull-refresh";
-import { SkeletonText } from "@/components/leads/skeletons";
+import { SkeletonText, WAIT_CSS } from "@/components/leads/skeletons";
 import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
 import { NewLeadDesk } from "@/components/leads/new-lead";
 import { BoardDesk } from "@/components/leads/board";
@@ -88,6 +89,37 @@ import { OpenLeadPanel } from "@/components/leads/lead-panel";
 import { DAY_MS, pacificFormat } from "@/lib/time-zone";
 
 
+/* One fill per state, for rows, cards and menus (lib/flags/leadlook.ts): color only, 120 ms. KEYS_CSS (triage.tsx) has the same three.
+   Set on those parts and not on the theme, so a button, a switch and a pressed toggle keep theirs. */
+const ink = (pct: number, on = "transparent") => `color-mix(in oklab, var(--color-text-primary) ${pct}%, ${on})`;
+const STATES = {
+  "--color-overlay-hover": ink(3),
+  "--color-overlay-pressed": ink(6),
+  "--duration-fast-min": "120ms",
+  "--duration-fast": "120ms",
+  "--duration-exit": "120ms",
+};
+const FADE = { transitionProperty: "background-color", transitionDuration: "120ms" };
+const SELECTED = { backgroundColor: "color-mix(in oklab, var(--color-accent) 8%, transparent)" };
+const LOOK = {
+  // A row's teal and red words are a step darker in light: at the theme's own, a hovered, pressed or selected row took them under 4.5:1.
+  item: {
+    base: {
+      ...STATES,
+      "--color-text-accent": "light-dark(oklch(0.45 0.09 195), oklch(0.72 0.095 195))",
+      "--color-text-error": "light-dark(#a82127, #ffaea7)",
+    },
+    selected: SELECTED,
+  },
+  "clickable-card": { base: STATES },
+  "side-nav-item": { base: STATES },
+  "dropdown-menu-item": { base: { ...STATES, ...FADE } },
+  "command-palette-item": { base: { ...STATES, ...FADE }, selected: SELECTED },
+  "selector-option-row": { base: { ...STATES, ...FADE, ":active": { backgroundColor: ink(6) } }, selected: SELECTED },
+};
+/* A board card is dragged, not pressed, so Astryx gives it no states of its own. */
+const CARD_CSS = `[data-lead-card]{transition:background-color 120ms}@media (hover:hover){[data-lead-card]:hover{background-color:${ink(3, "var(--color-background-card)")}}}[data-lead-card]:active{background-color:${ink(6, "var(--color-background-card)")}}`;
+
 /* The site's tokens (app/styles/tokens.css): warm near-black, one teal accent; the site's own Inter Tight and Plex Mono. */
 const leadsTheme = defineTheme({
   name: "leads",
@@ -103,6 +135,7 @@ const leadsTheme = defineTheme({
     "--font-family-heading": 'var(--font-display), "Inter Tight", system-ui, sans-serif',
     "--font-family-code": 'var(--font-mono), "IBM Plex Mono", ui-monospace, monospace',
   },
+  ...(LEAD_LOOK ? { components: LOOK } : {}),
 });
 
 const GROUPS: [Group, string][] = [
@@ -916,7 +949,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         ) : null}
         {/* The site sets mono capitals everywhere; Astryx sets its own type inside. */}
         {/* The site's capitals are unlayered element rules, so they beat Astryx's layers; this beats them inside the desk. */}
-        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${TURN_CSS}${swipe ? STILL_CSS : ""}${keyed ? KEYS_CSS : ""}`}</style>
+        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${TURN_CSS}${swipe ? STILL_CSS : ""}${keyed ? KEYS_CSS : ""}${LEAD_LOOK ? WAIT_CSS + CARD_CSS : ""}`}</style>
         <div
           data-astryx-desk=""
           data-bars={size === "phone" ? "" : undefined}

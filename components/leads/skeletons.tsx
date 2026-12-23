@@ -6,6 +6,7 @@
  * row is the height and padding of the row that replaces it and nothing moves
  * when the list lands. The pulse waits 300 ms (a fast load shows nothing) and
  * staggers by row; reduced motion holds it still (Astryx's own).
+ * With lib/flags/leadlook.ts on, the blocks themselves wait 150 ms and fade in (WAIT_CSS); their room is there from the start.
  * ─────────────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
@@ -13,6 +14,12 @@ import { HStack, StackItem, VStack } from "@astryxdesign/core/Layout";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
+import { LEAD_LOOK } from "@/lib/flags/leadlook";
+
+/** Spread on what holds a skeleton. One inside another fades once, with the outer. */
+export const WAIT = LEAD_LOOK ? { "data-wait": "" } : {};
+export const WAIT_CSS =
+  "[data-wait]{animation:jg-wait 150ms linear 150ms both}[data-wait] [data-wait]{animation:none}@keyframes jg-wait{from{opacity:0}}@media (prefers-reduced-motion:reduce){[data-wait]{animation-duration:0s}}";
 
 type TextLook = Pick<React.ComponentProps<typeof Text>, "type" | "size" | "weight">;
 
@@ -20,7 +27,7 @@ type TextLook = Pick<React.ComponentProps<typeof Text>, "type" | "size" | "weigh
  *  height at every width), with the grey bar centred in it. */
 export function SkeletonText({ width, index = 0, ...look }: TextLook & { width: number | string; index?: number }) {
   return (
-    <div style={{ position: "relative" }} aria-hidden>
+    <div style={{ position: "relative" }} aria-hidden {...WAIT}>
       <Text {...look}>{" "}</Text>
       <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center" }}>
         <Skeleton width={width} height="62%" radius={1} index={index} />
@@ -35,7 +42,7 @@ export function SkeletonText({ width, index = 0, ...look }: TextLook & { width: 
  */
 export function SkeletonRows({ n = 3, kind = "lead", snippet = false }: { n?: number; kind?: "lead" | "agenda"; snippet?: boolean }) {
   return (
-    <List hasDividers aria-hidden>
+    <List hasDividers aria-hidden {...WAIT}>
       {Array.from({ length: n }, (_, i) => {
         const k = i * 4;
         const w = (base: number) => `${base - ((i * 13) % 18)}%`;
