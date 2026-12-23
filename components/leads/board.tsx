@@ -98,7 +98,7 @@ export function BoardDesk({
                     }}
                     style={{ cursor: "grab" }}
                   >
-                    <Card padding={3}>
+                    <Card padding={3} data-lead-card="">
                       <VStack gap={1}>
                         <Text type="label">{l.name || l.email}</Text>
                         <HStack gap={2} vAlign="center">

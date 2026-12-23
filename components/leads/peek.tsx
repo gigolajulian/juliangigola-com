@@ -15,6 +15,7 @@ import { useHoverCard } from "@astryxdesign/core/HoverCard";
 import { WordFit } from "@/components/leads/word-fit";
 import { glyph } from "@/components/desk/chrome";
 import { DESK_HOVER } from "@/lib/flags/deskhover";
+import { LEAD_LOOK } from "@/lib/flags/leadlook";
 import { ago, deskCall, nextStep, now, stageLabel } from "@/lib/leads/lead-desk";
 import { leadView } from "@/lib/leads/lead-view";
 import { usdTrim } from "@/lib/leads/invoice";
@@ -312,7 +313,7 @@ export function PeekLayer({
 
   const layer = (
     <div className="jg-peek" style={{ position: "fixed", inset: 0, zIndex: 60 }}>
-      <style>{".jg-peek-bd{background:color-mix(in oklab,oklch(.145 .003 70) 72%,transparent)}@media (prefers-color-scheme:light){.jg-peek-bd{background:color-mix(in oklab,oklch(.945 .003 250) 72%,transparent)}}.jg-peek [data-peek-item]:focus{outline:0}.jg-peek [data-hi]{background:color-mix(in oklab,var(--color-text-primary) 14%,transparent)!important}"}</style>
+      <style>{`.jg-peek-bd{background:color-mix(in oklab,oklch(.145 .003 70) 72%,transparent)}@media (prefers-color-scheme:light){.jg-peek-bd{background:color-mix(in oklab,oklch(.945 .003 250) 72%,transparent)}}.jg-peek [data-peek-item]:focus{outline:0}.jg-peek [data-hi]{background:color-mix(in oklab,var(--color-text-primary) ${LEAD_LOOK ? 6 : 14}%,transparent)!important}`}</style>
       <div
         ref={bd}
         className="jg-peek-bd"

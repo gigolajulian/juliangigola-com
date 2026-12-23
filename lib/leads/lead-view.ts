@@ -4,10 +4,10 @@
  * the page turns `primary.mail` into a link (Mail on iOS, Gmail elsewhere).
  */
 import { callSheet, fillTemplate, mailable, TEMPLATES, type Template } from "@/lib/leads/lead-crm";
-import { balance, depositOfLead, isSettled, subtotal } from "@/lib/leads/invoice";
-import { sessionIso } from "@/lib/leads/shoot-day";
-import { dateTimeLabel, dayLabel, needsRenewal, nextStep, stageLabel } from "@/lib/leads/lead-desk";
-import { handPayments, isLate, listStage, NUDGES, outcomeOf, quoteNudge, type Lead, type LeadEvent, type LeadSummary } from "@/lib/leads/leads";
+import { balance, depositOfLead, isSettled, subtotal, usdTrim } from "@/lib/leads/invoice";
+import { sessionIso, shootIso } from "@/lib/leads/shoot-day";
+import { agoLong, dateTimeLabel, dayLabel, needsRenewal, nextStep, stageLabel, ymdPT } from "@/lib/leads/lead-desk";
+import { handPayments, isClosed, isLate, KEEP, lastMail, listStage, NUDGES, outcomeOf, quoteNudge, shootTag, type Lead, type LeadEvent, type LeadSummary } from "@/lib/leads/leads";
 
 /** A mail to write: to, subject, body. */
 export type MailParts = [to: string, subject: string, body: string];
@@ -135,4 +135,83 @@ export function leadHistory(l: Lead): string {
     .filter(Boolean)
     .join("\n")
     .slice(0, HISTORY_MAX);
+}
+
+/** When they last wrote, by the form or by mail. Null: they never did. Undefined: not known, because the lead keeps only its
+    last events and the whole `log` is not in. */
+export function lastWrote(l: Lead, log: LeadEvent[] | null): string | null | undefined {
+  const at = [...(log ?? []), ...l.events].filter((e) => e.kind === "wrote" || e.kind === "inquiry").map((e) => e.at);
+  if (at.length) return at.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a));
+  // The log only starts at the day it shipped, so a full list may have dropped an older word.
+  return log && l.events.length < KEEP ? null : undefined;
+}
+
+/** `shootTag`'s own names, as they read after "for". Any other kind is left out. */
+const SHOOTS: Record<string, string> = {
+  Music: "a music shoot",
+  Digitals: "digitals",
+  Headshots: "headshots",
+  Portraits: "portraits",
+  Wedding: "a wedding",
+  Editorial: "an editorial",
+  Brand: "a brand shoot",
+  Event: "an event",
+};
+
+/**
+ * Where a lead stands, in plain sentences for the top of its page. From the record only, and only what it holds: a missing
+ * field is left out, never guessed or said to be missing.
+ */
+export function standingOf(l: Lead, now: number): string {
+  const day = (iso: string) => {
+    const year = ymdPT(Date.parse(iso)).slice(0, 4);
+    return `${dayLabel(iso)}${year === ymdPT(now).slice(0, 4) ? "" : `, ${year}`}`;
+  };
+  const is = (iso: string) => (Date.parse(iso) > now ? "is" : "was");
+  const first = l.name.split(" ")[0];
+  // A lead with no name goes by its address or handle.
+  const who = !first || first.includes("@") ? "They have" : `${first} has`;
+  const shoot = SHOOTS[shootTag(l.kind) ?? ""];
+  const kind = shoot ? `, for ${shoot}` : "";
+  const ended = l.outcomeAt ? ` on ${day(l.outcomeAt)}` : "";
+  const stage = l.outcome
+    ? `${l.outcome === "lost" ? "They" : "You"} said no${l.stage === "Lost" ? "" : ` at ${l.stage}`}${ended}${kind}.`
+    : l.stage === "Lost"
+      ? `This was lost on ${day(l.stageAt)}${kind}.`
+      : l.abandoned
+        ? `They left the booking on ${day(l.abandoned.at)}${kind}.`
+        : `${who} been at ${l.stage} since ${day(l.stageAt)}${kind}.`;
+
+  const invoices = l.invoices ?? [];
+  const owed = invoices.filter((v) => !isSettled(v)).reduce((n, v) => n + balance(v), 0);
+  const sent = l.quotes?.findLast((q) => q.sentAt);
+  const booked = l.when && l.events.findLast((e) => (e.kind === "booking" || e.kind === "call") && e.ref)?.kind;
+  const said = lastMail(l.events);
+  return [
+    stage,
+    listStage(l) === "Lost" && l.lostReason && `Reason: ${l.lostReason}.`,
+    // Once there is an invoice, that is the money.
+    ...(invoices.length
+      ? [`Invoiced ${usdTrim(subtotal(invoices.flatMap((v) => v.lines)))}, ${owed > 0 ? `${usdTrim(owed)} still owed` : "paid in full"}.`]
+      : [
+          l.quote !== undefined && `The quoted price is ${usdTrim(l.quote)}.`,
+          sent && `Quote ${sent.no} went out ${day(sent.sentAt!)}.`,
+          l.quoteYes && `They said yes on ${day(l.quoteYes)}.`,
+          l.paidInFull ? "A gift paid for the session in full." : l.deposit && "The deposit is paid.",
+        ]),
+    l.when &&
+      (booked === "call"
+        ? `The call ${is(l.when)} on ${day(l.when)}.`
+        : l.shootOn
+          ? null
+          : `The ${booked === "booking" ? "session" : "booking"} ${is(l.when)} on ${day(l.when)}.`),
+    l.shootOn && `The shoot ${is(shootIso(l.shootOn))} on ${day(shootIso(l.shootOn))}.`,
+    l.contract === "Signed" ? "The contract is signed." : l.contract === "Sent" && "The contract is sent.",
+    !isClosed(l) &&
+      l.deliver?.due &&
+      `${l.deliver.count ? `${l.deliver.count} edit${l.deliver.count === 1 ? "" : "s"}` : "The edits"} ${l.deliver.count === 1 ? "is" : "are"} due ${day(`${l.deliver.due}T12:00:00Z`)}.`,
+    said && !said.in && `You wrote last, ${agoLong(said.at)}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

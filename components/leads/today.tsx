@@ -23,7 +23,7 @@ import { About, joinParts, Age } from "@/components/leads/row";
 import { LeadRow } from "@/components/leads/lead-row";
 import { KeyHints, SnoozeMenu, untilReply, useTriageKeys, type PutOff, type Sel } from "@/components/leads/triage";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
-import { SkeletonRows } from "@/components/leads/skeletons";
+import { SkeletonRows, WAIT } from "@/components/leads/skeletons";
 import { FailedRetry } from "@/components/leads/states";
 import { Meta, PageHead } from "@/components/leads/page-head";
 import { RefreshButton, RefreshNote } from "@/components/leads/pull-refresh";
@@ -167,7 +167,7 @@ function Glance({
       </HStack>
       <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
         {loading ? (
-          <div style={{ height: fs, display: "flex", alignItems: "center" }}>
+          <div style={{ height: fs, display: "flex", alignItems: "center" }} {...WAIT}>
             <Skeleton width={fs * 1.2} height={fs * 0.7} radius={1} />
           </div>
         ) : (

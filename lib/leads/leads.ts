@@ -367,7 +367,7 @@ export function lastMail(events: LeadEvent[]): LastMail | undefined {
 }
 
 /** Events kept per lead: the timeline needs the recent ones, KV values stay small. */
-const KEEP = 50;
+export const KEEP = 50;
 
 /** The KV prefix every lead's key starts with. */
 export const LEAD_PREFIX = "lead:";

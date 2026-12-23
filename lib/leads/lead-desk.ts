@@ -176,6 +176,12 @@ export const ago = (iso: string) => {
   if (mins < 48 * 60) return `${Math.round(mins / 60)} h`;
   return `${Math.round(mins / 1440)} d`;
 };
+const UNITS = { min: "minute", h: "hour", d: "day" } as const;
+/** `ago` in words: "3 days ago". */
+export const agoLong = (iso: string) => {
+  const [n, unit] = ago(iso).split(" ");
+  return new Intl.RelativeTimeFormat("en-US").format(-n, UNITS[unit as keyof typeof UNITS]);
+};
 export const dayLabel = (iso: string) =>
   new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric" }).format(new Date(iso));
 export const dateTimeLabel = (iso: string) =>
