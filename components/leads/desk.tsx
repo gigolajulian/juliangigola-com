@@ -42,6 +42,10 @@ import type { Template } from "@/lib/leads/lead-crm";
 import { localGet, localSet } from "@/lib/storage";
 import { dealOf, isStage, leadIdOf, leadStoreKey, leadSummary, listStage, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
 import { TodayDesk } from "@/components/leads/today";
+import { DeskToast, DONE_DAYS, KEYS_CSS, usePutOff, type Sel } from "@/components/leads/triage";
+import { FindInput, useFinder } from "@/components/leads/finder";
+import { LEAD_KEYS } from "@/lib/flags/leadkeys";
+import { keyTaken } from "@/lib/leads/lead-keys";
 import { EdgeBack, isStandalone, STILL_CSS, swipeBackOn, useLeadHistory } from "@/components/leads/swipe-back";
 import { PullRefresh, RefreshButton, RefreshContext, RefreshNote, refreshLine, type Refresh } from "@/components/leads/pull-refresh";
 import { SkeletonText } from "@/components/leads/skeletons";
@@ -107,8 +111,6 @@ const GROUPS: [Group, string][] = [
   ["waiting", "Waiting on them"],
 ];
 /** A day from the moment of the swipe or press. */
-/** How long Done quiets a lead: my move is done, so it waits on them for a month unless they write first. */
-const DONE_DAYS = 30;
 const dayOn = () => new Date(Date.now() + DAY_MS).toISOString();
 const BOARD_STORE = "jg-leads-board";
 
@@ -383,7 +385,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   React.useEffect(loadTemplates, [loadTemplates]);
   React.useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "k") return;
+      const slash = LEAD_KEYS && e.key === "/" && !(e.metaKey || e.ctrlKey || e.altKey || e.repeat) && !keyTaken(e);
+      if (!slash && (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "k")) return;
       e.preventDefault();
       setFinding((v) => !v);
     };
@@ -391,10 +394,9 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     return () => removeEventListener("keydown", on);
   }, []);
   const openName = leads?.find((l) => l.id === open)?.name;
-  const finder = React.useMemo(
-    () => createStaticSource<Found>(finderItems(leads, openName, site), { keywords: (i) => i.auxiliaryData?.words ?? [] }),
-    [leads, openName, site],
-  );
+  const items = React.useMemo(() => finderItems(leads, openName, site), [leads, openName, site]);
+  const plainFinder = React.useMemo(() => createStaticSource<Found>(items, { keywords: (i) => i.auxiliaryData?.words ?? [] }), [items]);
+  const wide = useFinder({ on: LEAD_KEYS, isOpen: finding, items, leads, mail });
   // Astryx follows the site's own light/dark (html[data-theme], dark when unset), so the ink matches the page behind it.
   // Unknown until read: Astryx's root Theme writes data-theme onto <html> itself, so mounting it with a guess would lock that guess in.
   const mode = useSiteThemeRead();
@@ -484,14 +486,19 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     setMailPick(null);
   };
 
+  // The row becomes the lead's summary, as the list's own rows are: a merge kept a field the write cleared (the server drops an
+  // emptied snoozeUntil), so Undo after Done left the lead snoozed here.
+  const changed = (l: Lead) => setLeads((rs) => rs?.map((r) => (r.email === l.email ? { ...leadSummary(l), id: r.id } : r)) ?? null);
+  // Done and Snooze by key on Today, and the row the keys are on.
+  const putOff = usePutOff({ leads, changed, reload: load });
+  const [keySel, setKeySel] = React.useState<Sel>(null);
+  const keyed = LEAD_KEYS && size !== "phone";
+
   if (error === LOCKED) return <LockedGate desk="Leads" />;
 
   const needs = leads ? allLive.filter((l) => groupOf(l) === "now").length : null;
   const sel = live.find((l) => l.id === pick) ?? rows[0]?.[0];
   const current = allLive.find((l) => l.id === open);
-  // The row becomes the lead's summary, as the list's own rows are: a merge kept a field the write cleared (the server drops an
-  // emptied snoozeUntil), so Undo after Done left the lead snoozed here.
-  const changed = (l: Lead) => setLeads((rs) => rs?.map((r) => (r.email === l.email ? { ...leadSummary(l), id: r.id } : r)) ?? null);
   /** A swipe or a button here: the same PATCH the lead's own Snooze, Archive and stage buttons send. */
   const act = (l: LeadSummary, body: LeadPatch) =>
     sendLeadPatch(l.id!, body, l.rev)
@@ -760,6 +767,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       templates={templates}
       others={allLive.filter((o) => o.id !== current.id)}
       size={size}
+      putOff={LEAD_KEYS ? putOff : undefined}
       toProofs={(token) => {
         show("proofs");
         setProofPick(token ?? null);
@@ -829,9 +837,11 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     today:
       leads || wait ? (
         <TodayDesk
-          leads={allLive}
+          leads={keyed ? allLive.map(putOff.mask) : allLive}
           size={size}
           open={openLead}
+          keys={keyed ? { sel: keySel, setSel: setKeySel, done: putOff.done, snooze: putOff.snooze, undo: putOff.undo } : undefined}
+          find={LEAD_KEYS ? () => setFinding(true) : undefined}
           snoozeWeek={(l) => act(l, { snoozeUntil: new Date(Date.now() + 7 * DAY_MS).toISOString() })}
           show={() => show("leads")}
           loading={wait}
@@ -906,7 +916,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         ) : null}
         {/* The site sets mono capitals everywhere; Astryx sets its own type inside. */}
         {/* The site's capitals are unlayered element rules, so they beat Astryx's layers; this beats them inside the desk. */}
-        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${TURN_CSS}${swipe ? STILL_CSS : ""}`}</style>
+        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${TURN_CSS}${swipe ? STILL_CSS : ""}${keyed ? KEYS_CSS : ""}`}</style>
         <div
           data-astryx-desk=""
           data-bars={size === "phone" ? "" : undefined}
@@ -915,6 +925,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
           // Enter takes the first result when none is marked yet: the palette marks one only after an arrow key.
           onKeyDownCapture={(e) => {
             if (e.key !== "Enter" || !finding) return;
+            // Enter on a filter chip is the chip's, and one that ends a word in an input method is its own.
+            if (LEAD_KEYS && (!(e.target instanceof HTMLInputElement) || e.nativeEvent.isComposing)) return;
             const rows = e.currentTarget.querySelectorAll<HTMLElement>(".astryx-command-palette-item");
             if (rows.length && ![...rows].some((r) => r.hasAttribute("data-highlighted") && r.dataset.highlighted !== "false"))
               rows[0].click();
@@ -929,8 +941,9 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
           <CommandPalette
             isOpen={finding}
             onOpenChange={setFinding}
-            searchSource={finder}
+            searchSource={LEAD_KEYS ? wide.source : plainFinder}
             label="Jump to a lead or page, or do something"
+            {...(LEAD_KEYS ? { input: <FindInput phone={size === "phone"} missed={wide.missed} all={wide.all} />, emptySearchText: wide.empty } : {})}
             // A phone gets the whole screen, as a sheet.
             {...(size === "phone"
               ? {
@@ -944,7 +957,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                 }
               : {})}
             renderItem={(i) => (
-              <HStack gap={3} vAlign="center">
+              // With the papers in, a phone's row is too narrow for both: the note drops under the name.
+              <HStack gap={LEAD_KEYS && size === "phone" ? 1 : 3} vAlign="center" wrap={LEAD_KEYS && size === "phone" ? "wrap" : undefined}>
                 <Text>{i.label}</Text>
                 {i.auxiliaryData?.note ? (
                   <Text type="supporting" color="secondary" maxLines={1}>
@@ -956,6 +970,17 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
             onValueChange={(id) => {
               setFinding(false);
               const page = id.slice(3);
+              const to = LEAD_KEYS ? wide.to(id) : undefined;
+              if (to) {
+                if (screen === "pages" && !leavePages()) return;
+                if ("lead" in to) setOpen(to.lead);
+                else {
+                  show(to.view);
+                  if (to.view === "mail") setMailPick(to.pick);
+                  if (to.view === "proofs") setProofPick(to.pick);
+                }
+                return;
+              }
               if (id.startsWith("site:")) window.open(id.slice(5), "_blank", "noopener");
               else if (id.startsWith("go:")) {
                 if (isView(page)) show(page);
@@ -981,37 +1006,35 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
             />
           ) : null}
           {iosPhone(size) && undo ? (
-            <div
+            <DeskToast
               role="status"
-              style={{
-                position: "fixed",
-                left: "50%",
-                transform: "translateX(-50%)",
-                bottom: "calc(80px + env(safe-area-inset-bottom))",
-                zIndex: 30,
-                width: "min(420px, calc(100vw - 32px))",
-                padding: "10px 10px 10px 16px",
-                borderRadius: 16,
-                display: "flex",
-                alignItems: "center",
-                gap: 12,
-                background: "var(--color-background-popover)",
-                boxShadow: "0 12px 30px -10px rgb(0 0 0 / 0.6), inset 0 0 0 1px var(--color-border)",
+              text={`${undo.name} is done`}
+              bottom="calc(80px + env(safe-area-inset-bottom))"
+              onUndo={() => {
+                const now = leads?.find((r) => r.id === undo.id);
+                // Clearing a snooze flags the lead unread; `seen` after it puts the read state back as it was.
+                if (now) act(now, { snoozeUntil: undo.prev, ifNoReply: undo.ifNoReply, seen: !undo.unread });
+                setUndo(null);
               }}
-            >
-              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                <Text type="body">{undo.name} is done</Text>
-              </span>
-              <Button
-                label="Undo"
-                variant="primary"
-                onClick={() => {
-                  const now = leads?.find((r) => r.id === undo.id);
-                  // Clearing a snooze flags the lead unread; `seen` after it puts the read state back as it was.
-                  if (now) act(now, { snoozeUntil: undo.prev, ifNoReply: undo.ifNoReply, seen: !undo.unread });
-                  setUndo(null);
-                }}
-              />
+            />
+          ) : null}
+          {/* What a key did, said in one place that is always there, so a screen reader hears it. */}
+          {keyed ? (
+            <div role="status">
+              {putOff.said ? (
+                <DeskToast
+                  text={putOff.said.text}
+                  bottom="24px"
+                  onUndo={
+                    putOff.said.undo
+                      ? () => {
+                          const id = putOff.undo();
+                          if (id) setKeySel({ id, at: 0, focus: true });
+                        }
+                      : undefined
+                  }
+                />
+              ) : null}
             </div>
           ) : null}
           {size === "phone" ? (

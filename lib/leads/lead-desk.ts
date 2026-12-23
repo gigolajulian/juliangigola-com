@@ -86,7 +86,7 @@ export const isSetAside = (l: LeadSummary) => !!(l.archivedAt || l.trashedAt);
 export const isTest = (l: Pick<LeadSummary, "name" | "email">) =>
   /^(?:qa\W*)?test\b/i.test(l.name.trim()) || /^julian gigola$/i.test(l.name.trim()) || /^hello(?:\+[^@]*)?@juliangigola\.com$/i.test(l.email);
 /** His reminder has come round: it beats a snooze. */
-const due = (l: LeadSummary) => !!l.due && Date.parse(l.due) <= now();
+export const reminderDue = (l: LeadSummary) => !!l.due && Date.parse(l.due) <= now();
 /** The desk's search: name, email, type of shoot or their message. */
 export const matches = (l: LeadSummary, words: string) =>
   !words || [l.name, l.email, l.kind, l.snippet].some((v) => v?.toLowerCase().includes(words));
@@ -96,7 +96,7 @@ export function needsMe(l: LeadSummary) {
   if (isTest(l)) return false;
   if (needsRenewal(l)) return true;
   if (isSetAside(l) || isClosed(l)) return false;
-  if (due(l)) return true;
+  if (reminderDue(l)) return true;
   if (isSnoozed(l)) return false;
   return noReply(l) || l.unread || !!l.mail?.in || isLate(l, now()) || !!l.flags?.length || !!paperDue(l, now()) || !!myMove(l, now()) || !!quietStep(l, now());
 }
@@ -129,7 +129,7 @@ export function goneQuiet(leads: LeadSummary[], at: number): LeadSummary[] {
 /** What to do next, in a word or two, and whether it is late. */
 export function nextStep(l: LeadSummary): string | null {
   // A due reminder on a stage that has its own short step shows the step; the reminder's text stays in the lead.
-  if (due(l)) return myMove(l, now()) ?? (l.dueText || "Your reminder");
+  if (reminderDue(l)) return myMove(l, now()) ?? (l.dueText || "Your reminder");
   if (l.flags?.includes("stuck")) return "Refund or rebook";
   if (l.flags?.includes("no-deposit")) return "Ask for the deposit";
   const paper = paperDue(l, now());
