@@ -103,7 +103,7 @@ export function YourMove({
   }, []);
   const at = now();
   const today = ymdPT(at);
-  const { pastDue, taskRows, retry } = useDue(today);
+  const { pastDue, taskRows, retry, ready } = useDue(today);
   const failed = [typeof pastDue === "string" && "overdue invoices", typeof taskRows === "string" && "tasks"].filter(Boolean).join(" and ");
   const tasks = dueTasks(
     (Array.isArray(taskRows) ? taskRows : []).filter((t) => leads.some((l) => l.id === t.lead && !isSetAside(l))),
@@ -117,9 +117,9 @@ export function YourMove({
   const i = found >= 0 || !beside ? found : Math.min(sel?.at ?? 0, ids.length - 1);
   const cur = rows[i]?.l;
   const picked: Sel = beside && cur && cur.id !== sel?.id ? { id: cur.id!, at: i } : sel;
-  // Kept in the desk, so a list that changes does not swap the lead he is reading.
+  // Kept in the desk, so a list that changes does not swap the lead he is reading. Not before the late ones are in: they are first.
   React.useEffect(() => {
-    if (!loading && picked !== sel) setSel(picked);
+    if (!loading && ready && picked !== sel) setSel(picked);
   });
 
   const home = React.useRef<HTMLHeadingElement>(null);

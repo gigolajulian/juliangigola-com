@@ -157,6 +157,9 @@ describe("Your move", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await beside("Bo Vale");
     expect(sent.filter((s) => s.body.id === "bo" && "snoozeUntil" in s.body)).toHaveLength(2);
+    // The lead beside the list is read again once the undo is saved: it does not still say it is snoozed.
+    await waitFor(() => expect(within(pane()).getByText("Snooze")).toBeTruthy());
+    expect(within(pane()).queryByText(/^Snoozed to/)).toBeNull();
   });
 
   it("keeps Today's other parts behind Day", async () => {

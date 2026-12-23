@@ -92,7 +92,7 @@ const MONO = "var(--font-family-code)";
 export const LOOK_CSS = `
 [data-look]{--ring:inset 0 0 0 .5px light-dark(oklch(0 0 0/26%),oklch(1 0 0/20%));--line:light-dark(oklch(0 0 0/11%),oklch(1 0 0/11%));background:var(--color-background-body)}
 [data-look] .jgl-pill{min-height:32px;padding-inline:13px;border-radius:99px;box-shadow:var(--ring);font-weight:500;font-size:14px;white-space:nowrap}
-[data-look] .jgl-pill[aria-pressed=true]{background-color:${teal(16)};color:var(--color-text-accent)}
+[data-look] .jgl-pill[aria-pressed=true]{background-color:${teal(16)};color:light-dark(color-mix(in oklab,var(--color-text-accent) 80%,#000),var(--color-text-accent))}
 [data-look] .jgl-go{background-color:var(--color-accent);color:light-dark(#fff,oklch(.16 .02 195));box-shadow:none}
 [data-look] .jgl-ag{font:500 12px/1.3 ${MONO};color:var(--color-text-secondary);white-space:nowrap}
 [data-look] .jgl-grow{flex:1}
@@ -105,6 +105,7 @@ export const LOOK_CSS = `
 [data-look] .jgl-rail{width:56px;height:100%;overflow:hidden auto;scrollbar-width:none;padding:18px 0;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--color-text-secondary);border-inline-end:.5px solid var(--line)}
 [data-look] .jgl-rail>span{position:relative;flex:none}
 [data-look] .jgl-rail :is(button,a){width:36px;height:36px;border-radius:10px;color:inherit}
+[data-look] .jgl-rail svg{width:19px;height:19px}
 [data-look] .jgl-rail [aria-current]{color:var(--color-text-primary);background-color:${ink(8)}}
 [data-look] .jgl-rail b{position:absolute;top:-3px;right:-7px;min-width:15px;padding:0 3px;border-radius:9px;background:var(--color-background-body);font:500 10.5px/15px ${MONO};color:var(--color-text-primary);text-align:center;pointer-events:none}
 
@@ -133,6 +134,7 @@ export const LOOK_CSS = `
 [data-look] .jgl-crumb{display:flex;align-items:center;gap:8px;min-height:32px;color:var(--color-text-secondary);font:400 14px/1.45 var(--font-family-body)}
 [data-look] .jgl-rin>header{display:flex;align-items:center;gap:18px;margin:44px 0 20px}
 [data-look] .jgl-rin>header>div{min-width:0;display:grid;gap:9px}
+[data-look] .jgl-rin>header>div>div{row-gap:2px!important}
 [data-look] .jgl-rin h1{font:800 34px/1.05 var(--font-family-heading);letter-spacing:-.04em;margin:0;overflow-wrap:anywhere}
 [data-look] .jgl-notes{display:grid;gap:12px;margin-top:16px}
 [data-look] .jgl-notes:empty{display:none}
@@ -143,11 +145,13 @@ export const LOOK_CSS = `
 [data-look] .jgl-fold h2 i{width:6px;height:6px;flex:none;margin:0 2px 0 1px;border:solid currentColor;border-width:0 1.4px 1.4px 0;transform:rotate(-45deg);transition:transform 120ms}
 [data-look] .jgl-fold h2 [aria-expanded=true] i{transform:rotate(45deg)}
 [data-look] .jgl-in-fold{padding-top:4px}
+[data-look] .jgl-fold:has(>h2 [aria-expanded=false])+.jgl-fold:has(>h2 [aria-expanded=false]){margin-top:6px}
 [data-look] .jgl-pan{border-radius:12px;box-shadow:var(--ring);background:${ink(2.5)}}
 [data-look] .jgl-cells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:14px 16px;gap:12px}
 [data-look] .jgl-cells>div{min-width:0}
 [data-look] :is(.jgl-cells,.jgl-ln)>span,[data-look] .jgl-cells>div>span{display:block;color:var(--color-text-secondary);font:400 13px/1.45 var(--font-family-body)}
 [data-look] :is(.jgl-cells,.jgl-ln) b{display:flex;align-items:center;gap:8px;min-width:0;font:500 15px/1.45 var(--font-family-body)}
+[data-look] .jgl-pick{margin:-4px -12px -5px}
 [data-look] .jgl-ln{display:flex;align-items:center;gap:10px;min-height:50px;padding:9px 12px 9px 16px;border-top:.5px solid var(--line)}
 [data-look] .jgl-ln>span{width:72px;flex:none}
 [data-look] .jgl-ln b{flex:1}
@@ -199,7 +203,7 @@ export const LOOK_CSS = `
 [data-look] .jgl-fold h2 button{min-height:44px}
 [data-look] .jgl-bd{padding:16px 0 0 16px}
 [data-look] .jgl-bd>header,[data-look] .jgl-filters{padding-inline-end:16px}
-[data-look] .jgl-cols{padding:16px 16px calc(88px + env(safe-area-inset-bottom));scroll-snap-type:x proximity}
+[data-look] .jgl-cols{padding:16px 16px calc(88px + env(safe-area-inset-bottom));scroll-snap-type:x proximity;scroll-padding-inline:16px}
 [data-look] .jgl-cols>section{flex-basis:262px;scroll-snap-align:start}
 }
 @media (min-width:761px) and (max-width:1099px){[data-look] .jgl-move[data-beside] .jgl-ls{width:300px}[data-look] .jgl-rin{padding-inline:20px}[data-look] .jgl-cmp{padding-inline:20px}[data-look] .jgl-cells{grid-template-columns:repeat(2,minmax(0,1fr))}}

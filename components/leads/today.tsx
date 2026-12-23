@@ -211,6 +211,7 @@ export function useDue(today: string) {
   // Unpaid invoices past their due date, oldest due first; a line when they did not load.
   const [pastDue, setPastDue] = React.useState<InvoiceRow[] | string>((kept.pastDue as InvoiceRow[]) ?? []);
   const [dueTry, setDueTry] = React.useState(0);
+  const [ready, setReady] = React.useState("pastDue" in kept);
   React.useEffect(() => {
     deskCall<{ invoices: InvoiceRow[] }>({ path: "/invoices" })
       .then((o) =>
@@ -221,7 +222,8 @@ export function useDue(today: string) {
           ),
         ),
       )
-      .catch(() => setPastDue("failed"));
+      .catch(() => setPastDue("failed"))
+      .finally(() => setReady(true));
   }, [today, dueTry]);
   // Every lead's open tasks (`?tasks`), due within a week or late; leads put aside are left out, as Your move leaves them.
   const [taskRows, setTaskRows] = React.useState<TaskRow[] | string | null>((kept.tasks as TaskRow[]) ?? null);
@@ -241,7 +243,8 @@ export function useDue(today: string) {
       setTaskTry((n) => n + 1);
     }
   };
-  return { pastDue, taskRows, retry };
+  /** `ready`: both have answered, so what is late is known. */
+  return { pastDue, taskRows, retry, ready: ready && taskRows !== null };
 }
 
 export function TodayDesk({

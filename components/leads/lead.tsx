@@ -49,6 +49,7 @@ import {
   handPayments,
   dealOf,
   isStage,
+  leadSummary,
   listStage,
   outcomeOf,
   PAPER,
@@ -74,6 +75,7 @@ import {
   dollarsLabel,
   now,
   needsRenewal,
+  nextStep,
   isSnoozed,
   plusDays,
   reminderDue,
@@ -306,6 +308,18 @@ function useLeadDetail({
     }, READ_MS);
     return () => clearTimeout(t);
   }, [reading, patch]);
+
+  // The list has a newer one: an Undo that landed after this page read it. A read that lags the write is not taken.
+  const behind = LEAD_LOOK && lead?.rev !== undefined && (summary.rev ?? 0) > lead.rev ? summary.rev : undefined;
+  React.useEffect(() => {
+    if (behind === undefined) return;
+    let live = true;
+    deskCall<{ lead: Lead }>({ path: `?id=${encodeURIComponent(id)}` }).then(
+      ({ lead: l }) => live && (l.rev ?? 0) >= behind && setLead(l),
+      () => {},
+    );
+    return () => void (live = false);
+  }, [behind, id]);
 
   /** The lead as another route just wrote it (a contract sent): this screen holds that version now. */
   const take = (l: Lead) => {
@@ -819,7 +833,9 @@ export function LeadDesk({
   const [note, setNote] = React.useState<string | null>(null);
   const [writing, setWriting] = React.useState<{ subject: string; text: string; n: number } | null>(null);
   const { lead, message, said, msgKey, proofs, log, missed, retry, patch, take } = useLeadDetail({ summary, initial, onChange, reload, quick, beside });
-  const view = leadView(lead, summary, templates, now());
+  const read = leadView(lead, summary, templates, now());
+  // The record does not say who wrote last, its summary does: beside the list this step and the row's are the same.
+  const view = LEAD_LOOK && lead ? { ...read, step: nextStep(leadSummary(lead)) } : read;
   const actions = useLeadActions({
     view,
     lead,
@@ -1538,6 +1554,7 @@ export function LeadDesk({
                 <div className="jgl-cells">
                   <div>
                     <span>Stage</span>
+                    <div className="jgl-pick">
                     <Selector
                       label="Stage"
                       isLabelHidden
@@ -1553,6 +1570,7 @@ export function LeadDesk({
                         </b>
                       )}
                     />
+                    </div>
                   </div>
                   <div>
                     <span>Shoot</span>
@@ -1604,7 +1622,7 @@ export function LeadDesk({
                 {uploads}
               </LookFold>
             ) : null}
-            <LookFold id="money" title="Money" note={owed ? `${usd(owed)} left` : undefined} hold={inMoney}>
+            <LookFold id="money" title="Money" note={owed ? `${dollarsLabel(owed)} left` : undefined} hold={inMoney}>
               {money}
             </LookFold>
             <LookFold id="session" title="Session" note={sessionLabel(l)} hold={editing === "remind" || editing === "deliver"}>

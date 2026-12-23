@@ -671,6 +671,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       }}
     />
   );
+  const filtered = [from === "all" ? "All sources" : from === "website" ? "Website" : "Instagram", deal === "all" ? "all deals" : deal, words ? "search" : null].filter(Boolean).join(", ");
   // The new look's head: the view, what is filtered, New. The switch, the filters and the search fold out under it.
   const lookHead = (
     <div className="jgl-bd">
@@ -679,11 +680,12 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         <Pill label="Board" aria-pressed={board} onClick={() => setBoard(true)} />
         <Pill label="List" aria-pressed={!board} onClick={() => setBoard(false)} />
         <Pill
-          label={[from === "all" ? "All sources" : from === "website" ? "Website" : "Instagram", deal === "all" ? "all deals" : deal, words ? "search" : null].filter(Boolean).join(", ")}
-          aria-label="Filter and search"
+          label={`Filter: ${filtered}`}
           aria-expanded={filtering}
           onClick={() => setFiltering(!filtering)}
-        />
+        >
+          {filtered}
+        </Pill>
         <span className="jgl-grow" />
         {stageRulesOn() ? <StageRulesPanel {...stageRules} /> : null}
         <Pill label="New" aria-label="New lead" onClick={() => show("new")} />
@@ -1172,7 +1174,14 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               {putOff.said ? (
                 <DeskToast
                   text={putOff.said.text}
-                  bottom={size === "phone" ? "calc(80px + env(safe-area-inset-bottom))" : "24px"}
+                  // Over the phone's tab bar, and over the reply bar of a lead in the new look.
+                  bottom={
+                    LEAD_LOOK && (lead || (beside && screen === "today"))
+                      ? "calc(92px + env(safe-area-inset-bottom))"
+                      : size === "phone"
+                        ? "calc(80px + env(safe-area-inset-bottom))"
+                        : "24px"
+                  }
                   onUndo={
                     putOff.said.undo
                       ? () => {
