@@ -32,7 +32,7 @@ type Data = {
   igTaps?: TapsData;
 };
 type TapsData = { status: "ok" | "missing" | "invalid" | "error"; days: { date: string; taps: number | null }[]; total7: number; total28: number };
-type Steps = { book: number; time: number; pay: number; paid: number; contact: number; sent: number };
+type Steps = { book: number; time: number; pay: number; paid: number; contact: number; sent: number; plan: number; plansent: number };
 type Funnel = Steps | { error: string };
 type BySource = { error: string } | { since: string | null; d7: Record<Source, SourceCounts>; d28: Record<Source, SourceCounts> };
 type WhereData = { error: string } | (Where & { since: string | null });
@@ -245,6 +245,13 @@ const FUNNELS: { title: string; steps: [keyof Steps, string][] }[] = [
     steps: [
       ["contact", "Contact started"],
       ["sent", "Contact sent"],
+    ],
+  },
+  {
+    title: "Plan your shoot",
+    steps: [
+      ["plan", "Planner used"],
+      ["plansent", "Brief sent"],
     ],
   },
 ];
