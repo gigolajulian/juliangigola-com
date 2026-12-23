@@ -11,6 +11,7 @@ import { Cadence, Conversation, LeadStrip, threadOf } from "@/components/leads/c
 import { ago, dateTimeLabel, deskCall, nextStep, now } from "@/lib/leads/lead-desk";
 import { leadView } from "@/lib/leads/lead-view";
 import { formDateLabel, formFacts } from "@/lib/leads/form-facts";
+import { sessionLabel } from "@/lib/leads/shoot-day";
 import { usd } from "@/lib/leads/invoice";
 import { adminCall } from "@/lib/admin/admin-call";
 import { FailedRetry, LoadingRows } from "@/components/leads/states";
@@ -80,7 +81,7 @@ function Facts({ sel, full }: { sel: LeadSummary; full: Full }) {
     <VStack gap={4}>
       {group("BOOKING", [
         ["Shoot", shootTag(lead.kind === "session" && form.shoot ? form.shoot : lead.kind) ?? "Not set"],
-        ["Date", lead.when ? dateTimeLabel(lead.when) : form.date ? `${formDateLabel(form.date)}, from their message` : "Not booked"],
+        ["Date", sessionLabel(lead) ? sessionLabel(lead) : form.date ? `${formDateLabel(form.date)}, from their message` : "Not booked"],
       ])}
       {group("MONEY", [
         ["Quote", lead.quote !== undefined ? usd(lead.quote) : "None yet"],
@@ -123,7 +124,7 @@ export function OpenLeadPanel({
       <VStack gap={5}>
         <VStack gap={2}>
           <Eyebrow>
-            {[sel.kind ? shootTag(sel.kind)?.toUpperCase() : null, sel.when ? date(sel.when) : null].filter(Boolean).join(" · ") || "LEAD"}
+            {[sel.kind ? shootTag(sel.kind)?.toUpperCase() : null, sessionLabel(sel) ?? null].filter(Boolean).join(" · ") || "LEAD"}
           </Eyebrow>
           <Heading level={2}>{sel.name}</Heading>
           <LeadStrip l={full?.lead ?? sel} events={full?.lead.events} />

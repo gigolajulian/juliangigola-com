@@ -23,7 +23,8 @@ import {
 } from "@/lib/leads/leads";
 import { buryLead, hasPerson, linkPeople, openLead, personKey, UNOPENABLE, writeLead } from "@/lib/leads/lead-store";
 import { adoptLog, readLog } from "@/lib/leads/activity-log";
-import { confirmNeeds, needsText } from "@/lib/leads/job";
+import { confirmNeeds, needsText, siteBooked } from "@/lib/leads/job";
+import { isShootOn } from "@/lib/leads/shoot-day";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { cleanPeople, cleanPlan, cleanTasks, merge } from "@/lib/leads/lead-crm";
 import {
@@ -116,6 +117,7 @@ export function cleanPatch(given: Record<string, unknown>):
   if (stage !== undefined && !isStage(stage)) return refuse("Unknown stage.", 400);
   if (LEAD_RULES && given.outcome !== undefined && given.outcome !== null && !isOutcome(given.outcome)) return refuse("Unknown outcome.", 400);
   if (LEAD_RULES && given.quoteYes !== undefined && typeof given.quoteYes !== "boolean") return refuse("Yes or no.", 400);
+  if (LEAD_RULES && given.shootOn !== undefined && given.shootOn !== null && !isShootOn(given.shootOn)) return refuse("Bad date.", 400);
   if (given.deal !== undefined && !isDeal(given.deal)) return refuse("Unknown deal.", 400);
   // Only a Stripe dashboard payment link: the lead page opens it as the deposit's "Stripe" button.
   if (
@@ -160,6 +162,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     details,
     quote,
     quoteYes,
+    shootOn,
     outcome,
     lostReason,
     deal,
@@ -216,7 +219,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const quoteN = quoted ? await quotesTaken(inbox, quoted.date) : 0;
   const madeQuoteNo = quoted ? quoteNo(quoted.date, quoteN) : undefined;
   // A log that will not open falls back to the lead's own last events.
-  const log = LEAD_RULES && stage === "Confirmed" ? ((await readLog(inbox, seal, id).catch(logged("confirm: log", id))) ?? []) : [];
+  const log = LEAD_RULES && (stage === "Confirmed" || shootOn) ? ((await readLog(inbox, seal, id).catch(logged("lead rules: log", id))) ?? []) : [];
   const at = new Date().toISOString();
   const payRef = `${HAND_PAY}${crypto.randomUUID().slice(0, 8)}`;
   const cut = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
@@ -296,6 +299,11 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
         ...((quote ?? undefined) !== lead.quote ? { quoteYes: undefined } : {}),
         events: [...lead.events, { at, kind: "quote" as const, note: quote === null ? "" : String(quote) }].slice(-50),
       };
+    if (LEAD_RULES && shootOn !== undefined && (shootOn ?? undefined) !== lead.shootOn) {
+      if (shootOn && siteBooked(lead, log)) return refuse("They booked on the site, so the shoot date is that booking's.", 409);
+      const note = shootOn ? `shoot date ${shootOn}` : "shoot date cleared";
+      lead = { ...lead, shootOn: shootOn ?? undefined, events: [...lead.events, { at, kind: "edit" as const, note }].slice(-50) };
+    }
     if (isDeal(deal)) lead = { ...lead, deal, dealSet: true };
     if (typeof lostReason === "string") lead = { ...lead, lostReason: cut(lostReason, 80) };
     if (deposit) lead = { ...lead, deposit, events: [...lead.events, { at, kind: "edit" as const, note: "deposit link" }].slice(-50) };

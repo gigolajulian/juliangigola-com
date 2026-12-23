@@ -21,8 +21,9 @@ import {
 } from "@/lib/contracts/contract";
 import { contractStep } from "@/lib/contracts/contract-lead";
 import { contractMail, sendClient } from "@/lib/proofs/proof-mail";
+import { confirmNeeds } from "@/lib/leads/job";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
-import { quoteOk } from "@/lib/leads/leads";
+import { quoteOk, type Lead } from "@/lib/leads/leads";
 import { attachment } from "@/lib/proofs/delivery-serve";
 import { bodyOf, json, NO_STORE } from "@/lib/http";
 import { parseOr } from "@/lib/json";
@@ -139,10 +140,11 @@ export async function POST(request: Request) {
   const before = await openOr("contract before new", contractOf(g.kv, g.s, b.lead));
   if (before instanceof Response) return before;
   const email = mailable(lead.email) ? lead.email : "";
+  // A call's time, or the last job's day, is not this shoot's: {date} stays to be set.
   const c = draft(
     before?.signed ? null : before,
     b.lead,
-    { to: { name: lead.name, email }, text: fillContract(t.body, lead), template: t.id },
+    { to: { name: lead.name, email }, text: fillContract(t.body, LEAD_RULES && confirmNeeds(lead).date ? { ...lead, when: undefined } : lead), template: t.id },
     new Date().toISOString(),
   );
   if ("error" in c) return json(c, 409);
@@ -178,8 +180,10 @@ export async function PATCH(request: Request) {
   await writeContract(g.kv, g.s, c);
   let mailed: boolean | undefined;
   if (send === "mail") mailed = await sendClient(g.env.CLIENT_EMAIL, c.to.email, contractMail(c));
+  // The lead as it stands after the send: the page takes it, so its next change is not an old version's.
+  let lead: Lead | null = null;
   if (send && (send === "link" || mailed)) {
-    await contractStep(
+    lead = await contractStep(
       g.kv,
       g.s,
       c.lead,
@@ -191,5 +195,5 @@ export async function PATCH(request: Request) {
   }
   if (mailed === false)
     return json({ contract: c, url: contractUrl(c.id), error: "Saved, but the mail did not go out. Copy the link instead." }, 502);
-  return json({ contract: c, url: contractUrl(c.id), ...(mailed ? { mailed } : {}) });
+  return json({ contract: c, url: contractUrl(c.id), ...(mailed ? { mailed } : {}), ...(lead ? { lead } : {}) });
 }

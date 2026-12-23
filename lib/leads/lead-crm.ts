@@ -9,6 +9,8 @@
 import { sourceGroup } from "@/lib/leads/source";
 import { DAY_MS, TZ, WEEK_MS } from "@/lib/time-zone";
 import { canonicalEmail } from "@/lib/seal";
+import { siteBooked } from "@/lib/leads/job";
+import { sessionIso } from "@/lib/leads/shoot-day";
 import { isStage, listStage, outcomeOf, stalledAt, STAGES, WON, type Lead, type LeadEvent, type Person, type ShootPlan, type Stage, type Task } from "./leads";
 import { balance, dueOf, isSettled, PAID_BEFORE } from "./invoice";
 import { csvCell, paidTotal, type MasterEntry } from "./activity-log";
@@ -154,7 +156,7 @@ export function cleanTasks(
 }
 
 /** The call sheet as a Gmail draft to the client and the team: short, so the link stays well under what Gmail takes. */
-export function callSheet(l: Pick<Lead, "name" | "email" | "when" | "kind" | "people" | "plan">): {
+export function callSheet(l: Pick<Lead, "name" | "email" | "when" | "shootOn" | "kind" | "people" | "plan">): {
   to: string;
   subject: string;
   body: string;
@@ -162,8 +164,9 @@ export function callSheet(l: Pick<Lead, "name" | "email" | "when" | "kind" | "pe
   const p = l.plan ?? {};
   const sh = p.sheet ?? {};
   const team = (l.people ?? []).filter((x) => sh.team?.includes(x.email));
-  const day = l.when
-    ? new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long", month: "long", day: "numeric" }).format(new Date(l.when))
+  const shoot = sessionIso(l);
+  const day = shoot
+    ? new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long", month: "long", day: "numeric" }).format(new Date(shoot))
     : "";
   const rows = [
     sh.call ? `Call: ${sh.call}` : "",
@@ -264,6 +267,8 @@ export function merge(into: Lead, from: Lead, at: string): Lead {
   // A merge is him sorting it: "left the booking" goes with "unsorted".
   delete out.abandoned;
   if (!out.when) delete out.when;
+  // One of them is booked on the site: that is the shoot's date.
+  if (siteBooked(out)) delete out.shootOn;
   if (!out.outcome) delete out.outcome;
   if (!out.outcomeAt) delete out.outcomeAt;
   // The other record's yes was to its own quote, not to this one's.
@@ -328,9 +333,10 @@ export const TEMPLATES: Template[] = [
     body: "Hi {first},\n\nThank you for thinking of me. This one is not a fit for my schedule right now, but I hope it goes well.\n\nJulian",
   },
 ];
-export function fillTemplate(text: string, l: Pick<Lead, "name" | "kind" | "when" | "licence">): string {
-  const when = l.when
-    ? new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long", month: "long", day: "numeric" }).format(new Date(l.when))
+export function fillTemplate(text: string, l: Pick<Lead, "name" | "kind" | "when" | "shootOn" | "licence">): string {
+  const shoot = sessionIso(l);
+  const when = shoot
+    ? new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long", month: "long", day: "numeric" }).format(new Date(shoot))
     : "";
   return text
     .replace(/\{first\}/g, l.name.split(/\s+/)[0] ?? "")
@@ -575,7 +581,7 @@ export function ledger(all: (Lead & { id?: string })[], now: number, master: Mas
       : paid > 0
         ? { label: "Deposit in · due at shoot", tone: "deposit" }
         : { label: "Due at shoot", tone: "neutral" };
-    owed.push({ id: l.id ?? l.email, name: l.name, kind: kindLabel(l.kind), when: l.when, quote: l.quote, paid, owed: left, state });
+    owed.push({ id: l.id ?? l.email, name: l.name, kind: kindLabel(l.kind), when: sessionIso(l), quote: l.quote, paid, owed: left, state });
   }
   owed.sort((a, b) => b.owed - a.owed);
   const outstanding = owed.reduce((n, r) => n + r.owed, 0);
@@ -660,7 +666,7 @@ export function leadsCsv(leads: Lead[], paid: Record<string, number> = {}): stri
       l.lostReason,
       l.firstAt,
       l.lastAt,
-      l.when,
+      l.shootOn ?? l.when,
       l.archivedAt ? "yes" : "",
       l.notes,
       ...(outcomes ? [outcomeOf(l)] : []),

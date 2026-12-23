@@ -3,19 +3,109 @@
 /* The Stage box on a lead (lib/flags/leadrules.ts): the stage and the whole list behind it, a mark for each of the nine,
  * and one button for the next stage, which names what is missing. The server decides: the page may not have the whole log. */
 
+import * as React from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { DateInput } from "@astryxdesign/core/DateInput";
 import { HStack, StackItem, VStack } from "@astryxdesign/core/Layout";
 import { Selector } from "@astryxdesign/core/Selector";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
-import { confirmNeeds, needsText } from "@/lib/leads/job";
+import { TimeInput } from "@astryxdesign/core/TimeInput";
+import { confirmNeeds, needsText, siteBooked } from "@/lib/leads/job";
 import { stageLabel } from "@/lib/leads/lead-desk";
+import { sessionLabel } from "@/lib/leads/shoot-day";
+import { errorText } from "@/lib/utils";
 import { isStage, listStage, rank, STAGES, type Lead, type LeadEvent, type Stage } from "@/lib/leads/leads";
 
 const ROAD = STAGES.filter((s) => s !== "Lost");
 
-export function StageBox({ lead, log, setStage }: { lead: Lead; log: LeadEvent[] | null; setStage: (s: Stage) => void }) {
+/** The shoot date: the site's booking as it is, else one he sets, changes or clears here. `missing` is the move to Confirmed's word on it. */
+function ShootDate({
+  lead,
+  missing,
+  site,
+  save,
+}: {
+  lead: Lead;
+  missing: boolean;
+  site: boolean;
+  save: (on: string | null) => Promise<unknown>;
+}) {
+  const [form, setForm] = React.useState<{ day?: string; time?: string } | null>(null);
+  const [note, setNote] = React.useState<string | null>(null);
+  const [day, time] = lead.shootOn?.split("T") ?? [];
+  const send = (on: string | null) =>
+    save(on).then(
+      () => (setForm(null), setNote(null)),
+      (e: unknown) => setNote(errorText(e)),
+    );
+  return (
+    <VStack gap={2}>
+      <HStack gap={2} vAlign="center" wrap="wrap">
+        <StatusDot variant={missing ? "neutral" : "success"} label={missing ? "Missing" : "Done"} />
+        <Text>Shoot date</Text>
+        {missing ? null : (
+          <Text color="secondary">{[sessionLabel(lead), site ? "booked on the site" : null].filter(Boolean).join(", ")}</Text>
+        )}
+        {site || form ? null : (
+          <Button
+            label={lead.shootOn ? "Change" : "Set shoot date"}
+            variant="ghost"
+            size="sm"
+            onClick={() => setForm({ day: day || undefined, time })}
+          />
+        )}
+      </HStack>
+      {form && !site ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (form.day) send(form.time ? `${form.day}T${form.time.slice(0, 5)}` : form.day);
+          }}
+        >
+          <HStack gap={2} vAlign="end" wrap="wrap">
+            <DateInput
+              label="Shoot day"
+              size="sm"
+              isRequired
+              value={form.day as never}
+              onChange={(v) => setForm((f) => ({ ...f, day: v }))}
+            />
+            <TimeInput
+              label="Time, Pacific"
+              size="sm"
+              isOptional
+              hasClear
+              value={form.time as never}
+              onChange={(v) => setForm((f) => ({ ...f, time: v }))}
+            />
+            <Button label="Save date" variant="primary" size="sm" type="submit" isDisabled={!form.day} />
+            {lead.shootOn ? <Button label="Clear date" variant="ghost" size="sm" onClick={() => send(null)} /> : null}
+            <Button label="Cancel" variant="ghost" size="sm" onClick={() => setForm(null)} />
+          </HStack>
+        </form>
+      ) : null}
+      {note ? (
+        <Text size="sm" color="secondary" role="alert">
+          {note}
+        </Text>
+      ) : null}
+    </VStack>
+  );
+}
+
+export function StageBox({
+  lead,
+  log,
+  setStage,
+  setShoot,
+}: {
+  lead: Lead;
+  log: LeadEvent[] | null;
+  setStage: (s: Stage) => void;
+  setShoot: (on: string | null) => Promise<unknown>;
+}) {
   // Closed: its stage in words, no place on the road and no next step until it is opened again.
   const at = ROAD.indexOf(listStage(lead) as (typeof ROAD)[number]);
   const next = at >= 0 ? ROAD[at + 1] : undefined;
@@ -72,19 +162,14 @@ export function StageBox({ lead, log, setStage }: { lead: Lead; log: LeadEvent[]
             ))}
           </HStack>
         ) : null}
+        {/* Up to Confirmed: the date can still move once it is booked. */}
+        {at >= 0 && at <= ROAD.indexOf("Confirmed") ? (
+          <ShootDate lead={lead} missing={needs.date} site={siteBooked(lead, log ?? [])} save={setShoot} />
+        ) : null}
         {next === "Confirmed" ? (
-          <HStack gap={4} wrap="wrap">
-            {(
-              [
-                ["Shoot date", needs.date],
-                ["Deposit", needs.paid],
-              ] as const
-            ).map(([label, missing]) => (
-              <HStack key={label} gap={2} vAlign="center">
-                <StatusDot variant={missing ? "neutral" : "success"} label={missing ? "Missing" : "Done"} />
-                <Text>{label}</Text>
-              </HStack>
-            ))}
+          <HStack gap={2} vAlign="center">
+            <StatusDot variant={needs.paid ? "neutral" : "success"} label={needs.paid ? "Missing" : "Done"} />
+            <Text>Deposit</Text>
           </HStack>
         ) : null}
         {next ? (

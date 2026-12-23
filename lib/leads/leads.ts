@@ -1,5 +1,6 @@
 import { balance, isSettled, namesInvoice, namesQuote, type Invoice, type Quote } from "./invoice";
 import { DAY_MS } from "@/lib/time-zone";
+import { sessionIso } from "./shoot-day";
 
 /* ── leads: one record per person ─────────────────────────────────
  * Every inquiry, call and booking
@@ -148,6 +149,8 @@ export type LeadPatch = {
   /** How it ended; null reopens it at its stage. */
   outcome?: Outcome | null;
   lostReason?: string;
+  /** The shoot date set by hand ("2027-01-10", "2027-01-10T14:30", Pacific); null clears it. */
+  shootOn?: string | null;
   /** Paid or collab, set by hand. */
   deal?: Deal;
   /** The plain id of another lead to fold into this one. */
@@ -235,6 +238,8 @@ export type Lead = {
   kind?: string;
   /** Next session or call, ISO. */
   when?: string;
+  /** The shoot date Julian set by hand (`lib/leads/shoot-day.ts`), never the site's: `when` is what it booked. */
+  shootOn?: string;
   /** Stripe dashboard link of a deposit paid for this person. */
   deposit?: string;
   /** Their booked session was paid for whole by a gift code (the desk reads "Paid in full by gift"). */
@@ -550,6 +555,14 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   }
   // A cancelled session is no longer booked.
   if (event.kind === "cancel") Object.assign(next, { when: undefined, paidInFull: undefined });
+  // His own shoot date goes with a booking on the site, its cancel (a call's is not one), and the inquiry of a new job.
+  const ofCall = event.kind === "cancel" && base.events.some((e) => e.kind === "call" && e.ref && event.ref === `cancel:${e.ref}`);
+  if (
+    event.kind === "booking" ||
+    (event.kind === "cancel" && !ofCall) ||
+    (event.kind === "inquiry" && (isClosed(base) || rank(base.stage) > rank("Confirmed")))
+  )
+    next.shootOn = undefined;
   if (event.kind === "archive") {
     next.archivedAt = c.on ? event.at : undefined;
     return tidy(next);
@@ -595,6 +608,7 @@ const tidy = (l: Lead): Lead => {
   if (!out.snippet) delete out.snippet;
   if (!out.refs) delete out.refs;
   if (!out.when) delete out.when;
+  if (!out.shootOn) delete out.shootOn;
   if (!out.quoteYes) delete out.quoteYes;
   if (!out.outcome) delete out.outcome;
   if (!out.outcomeAt) delete out.outcomeAt;
@@ -722,9 +736,10 @@ export function myMove(l: Pick<Lead, "stage" | "outcome" | "when">, now: number)
 export const PAPER_DAYS = 7;
 
 /** The paper to chase: Confirmed, the shoot within a week, and it is not Signed or Not needed. */
-export function paperDue(l: Pick<Lead, "stage" | "outcome" | "when" | "contract" | "release">, now: number): "contract" | "release" | null {
-  if (listStage(l) !== "Confirmed" || !l.when) return null;
-  const left = Date.parse(l.when) - now;
+export function paperDue(l: Pick<Lead, "stage" | "outcome" | "when" | "shootOn" | "contract" | "release">, now: number): "contract" | "release" | null {
+  const shoot = sessionIso(l);
+  if (listStage(l) !== "Confirmed" || !shoot) return null;
+  const left = Date.parse(shoot) - now;
   if (!(left >= 0 && left <= PAPER_DAYS * DAY_MS)) return null;
   const open = (p?: Paper) => p !== "Signed" && p !== "Not needed";
   return open(l.contract) ? "contract" : open(l.release) ? "release" : null;

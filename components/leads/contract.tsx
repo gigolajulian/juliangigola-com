@@ -17,9 +17,10 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { adminBlob, adminCall, stampPT } from "@/lib/admin/admin-call";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { errorText } from "@/lib/utils";
+import type { Lead } from "@/lib/leads/leads";
 import type { Contract, ContractTemplate } from "@/lib/contracts/contract";
 
-type Got = { contract: Contract | null; url: string | null; error?: string };
+type Got = { contract: Contract | null; url: string | null; error?: string; /** The lead as a send left it. */ lead?: Lead };
 const api = <T,>({ path = "", ...init }: RequestInit & { path?: string } = {}) => adminCall<T>(`/api/contract${path}`, init);
 
 /** The signed copy, through the desk's key: a file, never opened on this origin. */
@@ -32,9 +33,9 @@ async function downloadCopy(c: Contract) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** One lead's contract, under Paperwork. `changed` reloads the list when the Contract status moved;
+/** One lead's contract, under Paperwork. `changed` takes the lead as a send left it (its Contract status moved);
     `waits`: they have not said yes to the quote, so it can be prepared but not sent (the server refuses too). */
-export function ContractBlock({ leadId, changed, waits = false }: { leadId: string; changed: () => void; waits?: boolean }) {
+export function ContractBlock({ leadId, changed, waits = false }: { leadId: string; changed: (l?: Lead) => void; waits?: boolean }) {
   const [got, setGot] = React.useState<Got | null>(null);
   const [templates, setTemplates] = React.useState<ContractTemplate[]>([]);
   const [pick, setPick] = React.useState<string>("");
@@ -94,7 +95,7 @@ export function ContractBlock({ leadId, changed, waits = false }: { leadId: stri
         shown(o);
         if (send === "link" && o.url) await navigator.clipboard.writeText(o.url).catch(() => undefined);
         setNote(send === "mail" ? `Sent to ${o.contract?.to.email}.` : send === "link" ? "Link copied." : "Saved.");
-        if (send) changed();
+        if (send) changed(o.lead);
       })
       .catch((e: unknown) => setNote(errorText(e)));
   };

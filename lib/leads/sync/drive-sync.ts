@@ -40,12 +40,12 @@ export const wantsFolder = (l: Pick<LeadSummary, "stage" | "outcome">) => listSt
 export const wantsCrew = (l: Pick<LeadSummary, "stage" | "outcome">) => ["Confirmed", "Shot"].includes(listStage(l));
 
 /** `Myah - Portraits 2026-12`: Drive's name rules allow anything but a slash reads as a path to people. */
-export const folderName = (l: Pick<Lead, "name" | "kind" | "when" | "firstAt">) => {
+export const folderName = (l: Pick<Lead, "name" | "kind" | "when" | "shootOn" | "firstAt">) => {
   const kind = (l.kind ?? "")
     .replace(/[-_]/g, " ")
     .replace(/\b\w/g, (c) => c.toUpperCase())
     .trim();
-  const month = (l.when ?? l.firstAt).slice(0, 7);
+  const month = (l.shootOn ?? l.when ?? l.firstAt).slice(0, 7);
   return `${l.name.replace(/\//g, "-").trim()} - ${[kind, month].filter(Boolean).join(" ")}`;
 };
 

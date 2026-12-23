@@ -4,6 +4,7 @@ import { LeadDesk } from "@/components/leads/lead";
 import { Stage as StageBar } from "@/components/leads/lead-panel";
 import { NewLeadDesk } from "@/components/leads/new-lead";
 import { LeadSheets } from "@/components/leads/sheets";
+import { daysOf } from "@/components/leads/today";
 import { StatsDesk } from "@/components/leads/numbers";
 import { deskCall } from "@/lib/leads/lead-desk";
 import type { Lead, LeadSummary } from "@/lib/leads/leads";
@@ -205,6 +206,54 @@ describe("the Stage box", () => {
     await waitFor(() => expect(sent).toEqual([{ stage: "Confirmed" }, { stage: "Shot" }]));
   });
 
+  it("sets, changes and clears the shoot date, with the time left out or given", async () => {
+    const sent = setup(quoted, (b) => ({ shootOn: (b.shootOn as string) ?? undefined }), { log: [pay] });
+    const day = async (v: string) => {
+      const box = await screen.findByLabelText(/Shoot day/);
+      fireEvent.change(box, { target: { value: v } });
+      fireEvent.blur(box);
+    };
+    fireEvent.click(await next("Set shoot date"));
+    await day("2027-01-10");
+    fireEvent.click(await next("Save date"));
+    expect((await screen.findAllByText("Sun, Jan 10")).length).toBeGreaterThan(0);
+    expect(await next("Move to Confirmed")).toBeTruthy();
+    fireEvent.click(await next("Change"));
+    const time = await screen.findByLabelText(/Time, Pacific/);
+    fireEvent.change(time, { target: { value: "2:30 PM" } });
+    fireEvent.blur(time);
+    fireEvent.click(await next("Save date"));
+    expect((await screen.findAllByText("Sun, Jan 10, 2:30 PM")).length).toBeGreaterThan(0);
+    fireEvent.click(await next("Change"));
+    fireEvent.click(await next("Clear date"));
+    expect(await next("Needs a shoot date")).toBeTruthy();
+    expect(sent).toEqual([{ shootOn: "2027-01-10" }, { shootOn: "2027-01-10T14:30" }, { shootOn: null }]);
+  });
+
+  it("shows a site booking's own date with nothing to change", async () => {
+    setup({ ...quoted, when: "2099-01-10T18:00:00Z", events: [{ at: iso, kind: "booking", ref: "b1" }] });
+    expect(await screen.findByText(/booked on the site$/)).toBeTruthy();
+    for (const name of ["Set shoot date", "Change"]) expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
+  it("holds the lead a contract send left, so the next change carries its version", async () => {
+    const draft = { id: "c1", to: { name: "Ana Ruiz", email: "ana@example.test" }, text: "Words" };
+    const revs: unknown[] = [];
+    setup({ ...quoted, quoteYes: iso, rev: 4 }, undefined, { contract: draft });
+    const was = fetch;
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+      if (init?.method === "PATCH" && path.includes("/api/contract"))
+        return Response.json({ contract: { ...draft, sentAt: iso }, url: null, lead: { ...quoted, quoteYes: iso, contract: "Sent", rev: 5 } });
+      if (init?.method === "PATCH") revs.push(JSON.parse(String(init.body)).rev);
+      return was(path, init);
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText(/not signed yet/);
+    fireEvent.click(screen.getByRole("button", { name: "They said no" }));
+    await waitFor(() => expect(revs).toEqual([5]));
+  });
+
   it("has every stage behind its name, and says when there is no next one", async () => {
     const sent = setup(quoted, (b) => b as Partial<Lead>);
     const box = await screen.findByRole("combobox", { name: /Stage/ });
@@ -245,6 +294,13 @@ describe("the wide list's panel", () => {
     expect(bar()).toBeTruthy();
     rerender(<StageBar l={{ ...row("a", { stage: "Quoted" }), outcome: "lost" }} />);
     expect(bar()).toBeNull();
+  });
+});
+
+describe("a shoot date set by hand on Today", () => {
+  it("is on its day as a shoot, beside the call that is on the site", () => {
+    const on = daysOf([{ ...row("a", { name: "Ana Ruiz", stage: "Call booked", kind: "editorial", when: "2027-01-05T18:00:00Z" }), shootOn: "2027-01-06" }], "2027-01-05", 2);
+    expect(on.map((d) => d.evs.map((e) => [e.small, e.call]))).toEqual([[["10:00 AM Call", true]], [["Editorial", false]]]);
   });
 });
 

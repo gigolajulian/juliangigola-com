@@ -5,6 +5,7 @@
  */
 import { callSheet, fillTemplate, mailable, TEMPLATES, type Template } from "@/lib/leads/lead-crm";
 import { balance, depositOfLead, isSettled, subtotal } from "@/lib/leads/invoice";
+import { sessionIso } from "@/lib/leads/shoot-day";
 import { dateTimeLabel, dayLabel, needsRenewal, nextStep, stageLabel } from "@/lib/leads/lead-desk";
 import { handPayments, isLate, listStage, NUDGES, outcomeOf, quoteNudge, type Lead, type LeadEvent, type LeadSummary } from "@/lib/leads/leads";
 
@@ -52,7 +53,7 @@ export function leadView(lead: Lead | null, summary: LeadSummary, templates: Tem
   const nudgeStep = quoteNudge(l, now);
   const nudge = templates.find((t) => t.id === `nudge${NUDGES.indexOf(nudgeStep as (typeof NUDGES)[number]) + 1}`);
   const renewTemplate = templates.find((x) => x.id === "renew") ?? TEMPLATES.find((x) => x.id === "renew")!;
-  const sheet = full?.plan && l.when && listStage(l) === "Confirmed" ? callSheet(full) : null;
+  const sheet = full?.plan && sessionIso(l) && listStage(l) === "Confirmed" ? callSheet(full) : null;
   const primary = !mailOk
     ? null
     : needsRenewal(l)
@@ -122,8 +123,9 @@ export function leadHistory(l: Lead): string {
   const invoices = l.invoices ?? [];
   const money = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
   const owed = invoices.filter((v) => !isSettled(v)).reduce((n, v) => n + balance(v), 0);
+  const shoot = sessionIso(l);
   const facts = [
-    l.when && `Session: ${day(l.when)}.`,
+    shoot && `Session: ${day(shoot)}.`,
     invoices.length && `Invoiced ${money(subtotal(invoices.flatMap((v) => v.lines)))}${owed > 0 ? `, still owed ${money(owed)}` : ", paid in full"}.`,
     (l.stage === "Delivered" || l.events.some((e) => e.kind === "download")) && "Gallery delivered.",
   ].filter(Boolean);

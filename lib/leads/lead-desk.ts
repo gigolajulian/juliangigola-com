@@ -6,6 +6,7 @@
 import { adminCall } from "@/lib/admin/admin-call";
 import { DAY_MS, TZ, WEEK_MS } from "@/lib/time-zone";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
+import { datesOf } from "@/lib/leads/shoot-day";
 import {
   isClosed,
   isLate,
@@ -120,7 +121,7 @@ export function goneQuiet(leads: LeadSummary[], at: number): LeadSummary[] {
         !isClosed(l) &&
         !WON.includes(l.stage) &&
         !(l.snoozeUntil && Date.parse(l.snoozeUntil) > at) &&
-        !(l.when && Date.parse(l.when) > at),
+        !datesOf(l).some((d) => Date.parse(d) > at),
     )
     .sort((a, b) => since(a) - since(b));
 }
@@ -150,6 +151,12 @@ export const stageLabel = (l: Pick<Lead, "stage" | "outcome">): string =>
   l.outcome ? `${l.outcome === "lost" ? "Lost" : "Declined"}${l.stage === "Lost" ? "" : ` at ${l.stage}`}` : l.stage;
 export const stageWord = (l: LeadSummary) => (l.abandoned ? LEFT_BOOKING : stageLabel(l));
 
+/** The next call or shoot on a lead, from two hours ago on, or undefined. */
+export const nextDate = (l: LeadSummary): string | undefined =>
+  datesOf(l)
+    .filter((d) => Date.parse(d) > now() - 2 * 3600e3)
+    .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+
 export function inFilter(l: LeadSummary, f: Filter) {
   if (f === "trash") return !!l.trashedAt;
   if (f === "archived") return !!l.archivedAt && !l.trashedAt;
@@ -157,7 +164,7 @@ export function inFilter(l: LeadSummary, f: Filter) {
   if (isTest(l)) return false;
   if (f === "needs") return needsMe(l);
   if (isSetAside(l)) return false;
-  if (f === "upcoming") return !!l.when && Date.parse(l.when) > now() - 2 * 3600e3 && !isClosed(l);
+  if (f === "upcoming") return !!nextDate(l) && !isClosed(l);
   if (f === "snoozed") return isSnoozed(l);
   if (f === "open") return !isClosed(l);
   return listStage(l) === f && !isSnoozed(l);
@@ -195,7 +202,7 @@ export const groupAt =
   (l: LeadSummary): Group | null => {
     if (inFilter(l, "needs")) return "now";
     if (!inFilter(l, "open")) return null;
-    if (inFilter(l, "upcoming") && Date.parse(l.when!) < at + WEEK_MS) return "week";
+    if (inFilter(l, "upcoming") && Date.parse(nextDate(l)!) < at + WEEK_MS) return "week";
     return "waiting";
   };
 

@@ -84,7 +84,7 @@ export const inAudience = (c: Campaign, l: LeadSummary, now: number) =>
   c.stages.includes(listStage(l)) && l.outcome !== "declined" && !l.trashedAt && mailable(l.email) && (c.audience?.(l, now) ?? true);
 
 /** The subject and text for one lead, or the first `{...}` left unfilled. */
-export function fillCampaign(c: Campaign, l: Pick<Lead, "name" | "kind" | "when" | "licence">, vars: Record<string, string> = {}) {
+export function fillCampaign(c: Campaign, l: Pick<Lead, "name" | "kind" | "when" | "shootOn" | "licence">, vars: Record<string, string> = {}) {
   const fill = (t: string) => fillTemplate(t.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m), l);
   const subject = fill(c.subject);
   const text = fill(c.body);

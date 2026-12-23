@@ -88,6 +88,7 @@ import { compose, eventSentence, frostBar, isIosDevice, mailto } from "@/compone
 import { People } from "@/components/leads/people";
 import { ComposeSheet } from "@/components/leads/compose";
 import { ENDS } from "@/components/leads/sheets";
+import { sessionIso, sessionLabel } from "@/lib/leads/shoot-day";
 import { StageBox } from "@/components/leads/stage-box";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
@@ -288,7 +289,12 @@ function useLeadDetail({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, again]);
 
-  return { lead, message, said, msgKey, proofs, log, missed, retry, patch };
+  /** The lead as another route just wrote it (a contract sent): this screen holds that version now. */
+  const take = (l: Lead) => {
+    setLead(l);
+    onChange(l);
+  };
+  return { lead, message, said, msgKey, proofs, log, missed, retry, patch, take };
 }
 
 type Editing =
@@ -727,7 +733,7 @@ export function LeadDesk({
   const [asked, setAsked] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
   const [writing, setWriting] = React.useState<{ subject: string; text: string; n: number } | null>(null);
-  const { lead, message, said, msgKey, proofs, log, missed, retry, patch } = useLeadDetail({ summary, initial, onChange, reload });
+  const { lead, message, said, msgKey, proofs, log, missed, retry, patch, take } = useLeadDetail({ summary, initial, onChange, reload });
   const view = leadView(lead, summary, templates, now());
   const actions = useLeadActions({
     view,
@@ -877,7 +883,7 @@ export function LeadDesk({
                     <Text type="body" size="sm" color="secondary">
                       {[
                         shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind),
-                        l.when ? dayLabel(l.when) : null,
+                        sessionIso(l) ? dayLabel(sessionIso(l)!) : null,
                         lead?.source ? `Came from ${lead.source}` : null,
                       ]
                         .filter(Boolean)
@@ -987,7 +993,9 @@ export function LeadDesk({
 
               <Section>
                 <VStack gap={3}>
-                  {LEAD_RULES && lead ? <StageBox lead={lead} log={log} setStage={setStage} /> : null}
+                  {LEAD_RULES && lead ? (
+                    <StageBox lead={lead} log={log} setStage={setStage} setShoot={(on) => patch({ shootOn: on })} />
+                  ) : null}
                   <HStack gap={4} vAlign="end" wrap="wrap">
                     {LEAD_RULES ? null : (
                       <>
@@ -1286,8 +1294,8 @@ export function LeadDesk({
                       {shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind) ?? <Text color="secondary">Not set</Text>}
                     </MetadataListItem>
                     <MetadataListItem label="Date">
-                      {l.when ? (
-                        dateTimeLabel(l.when)
+                      {sessionLabel(l) ? (
+                        sessionLabel(l)
                       ) : form.date ? (
                         <Text>
                           {formDateLabel(form.date)} <Text color="secondary">from their message, not booked</Text>
@@ -1402,7 +1410,11 @@ export function LeadDesk({
                       ))}
                     </MetadataList>
                     {summary.id ? (
-                      <ContractBlock leadId={summary.id} changed={reload} waits={LEAD_RULES && !!lead && !quoteOk(lead)} />
+                      <ContractBlock
+                        leadId={summary.id}
+                        changed={(l) => (l ? take(l) : reload())}
+                        waits={LEAD_RULES && !!lead && !quoteOk(lead)}
+                      />
                     ) : null}
                   </VStack>
                 </Section>

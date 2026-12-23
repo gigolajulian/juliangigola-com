@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 
 import { dateTimeLabel, dayLabel, type Filter } from "@/lib/leads/lead-desk";
 import type { LeadEvent } from "@/lib/leads/leads";
+import { sessionLabel } from "@/lib/leads/shoot-day";
 
 /** "intro-call" as "Intro call". */
 const kindOf = (k?: string) => (k ? k.charAt(0).toUpperCase() + k.slice(1).replace(/-/g, " ") : undefined);
@@ -106,6 +107,8 @@ function eventSentence(e: LeadEvent): string {
     case "added":
       return `Added by hand${e.note ? `, from ${e.note}` : ""}`;
     case "edit":
+      if (e.note === "shoot date cleared") return "Shoot date cleared";
+      if (e.note?.startsWith("shoot date ")) return `Shoot date set to ${sessionLabel({ shootOn: e.note.slice(11) })}`;
       return e.note === "people" ? "People changed" : "Details changed";
     case "merge":
       return `Merged with another record${e.note ? ` (${e.note})` : ""}`;

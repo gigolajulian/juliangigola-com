@@ -34,7 +34,7 @@ import { LockedGate } from "@/components/desk/sign-in";
 import { MailDot } from "@/components/leads/mail-state";
 import { LeadDesk, type LeadAsk } from "@/components/leads/lead";
 import { FROST_ROOM, frostBar, GLASS, setUnreadBadge, WIN_CSS } from "@/components/leads/shared";
-import { deskCall, groupAt, inFilter, type Group, isSetAside, isSnoozed, matches, sendLeadPatch, stageLabel, stageWord, type Size } from "@/lib/leads/lead-desk";
+import { deskCall, groupAt, inFilter, type Group, isSetAside, isSnoozed, matches, nextDate, sendLeadPatch, stageLabel, stageWord, type Size } from "@/lib/leads/lead-desk";
 import { loadErrorText, LOCKED } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { useSiteThemeRead } from "@/lib/site-theme";
@@ -79,7 +79,8 @@ import {
   type Found,
   type View,
 } from "@/components/leads/desk-nav";
-import { date, OpenLeadPanel } from "@/components/leads/lead-panel";
+import { sessionIso, sessionLabel } from "@/lib/leads/shoot-day";
+import { OpenLeadPanel } from "@/components/leads/lead-panel";
 import { DAY_MS, pacificFormat } from "@/lib/time-zone";
 
 
@@ -143,7 +144,7 @@ function finderItems(leads: LeadSummary[] | null, openName: string | undefined, 
         auxiliaryData: {
           group: "Leads",
           words: [l.email, l.kind ?? "", stageLabel(l)],
-          note: [stageLabel(l), l.when ? pacificFormat({ month: "short", day: "numeric" }).format(new Date(l.when)) : null]
+          note: [stageLabel(l), sessionIso(l) ? pacificFormat({ month: "short", day: "numeric" }).format(new Date(sessionIso(l)!)) : null]
             .filter(Boolean)
             .join(" · "),
         },
@@ -466,7 +467,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
           rows
             .filter(([l, gg]) => gg === g && inDeal(l))
             .map(([l]) => l)
-            .sort((a, b) => (g === "week" ? a.when!.localeCompare(b.when!) : b.lastAt.localeCompare(a.lastAt))),
+            .sort((a, b) => (g === "week" ? nextDate(a)!.localeCompare(nextDate(b)!) : b.lastAt.localeCompare(a.lastAt))),
         ] as const,
     );
     return { allLive, live, groupOf, rows, grouped, inDeal };
@@ -709,7 +710,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                           }
                           description={
                             <VStack gap={1}>
-                              <About>{joinParts([l.kind ? shootTag(l.kind) : null, stageWord(l), l.when ? date(l.when) : null])}</About>
+                              <About>{joinParts([l.kind ? shootTag(l.kind) : null, stageWord(l), sessionLabel(l) ?? null])}</About>
                               {/* Their last words stay beside the list on wider screens; a phone row is three lines. */}
                               {/* The last line between them: his subject when he wrote last, else their words. */}
                               {size !== "phone" && (l.snippet || l.mail?.note) ? (

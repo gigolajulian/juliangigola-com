@@ -24,9 +24,35 @@ const jobInquiry = (all: LeadEvent[]) =>
     return !!before.outcome || (!!before.at && rank(before.at) > rank("Confirmed"));
   });
 
+/** What the site booked and nothing cancelled: the sessions, and whether the lead's `when` is a call's (the last thing booked was one). */
+function booked(all: LeadEvent[]) {
+  const cancelled = new Set(all.filter((e) => e.kind === "cancel").map((e) => e.ref));
+  const stand = all.filter((e) => (e.kind === "booking" || e.kind === "call") && !cancelled.has(`cancel:${e.ref}`));
+  // A reschedule moves the booking its ref names, "<booking id>:<start>".
+  const last = all.findLast(
+    (e) => stand.includes(e) || (e.kind === "reschedule" && stand.some((b) => b.ref && b.ref === e.ref?.split(":")[0])),
+  );
+  const by = last?.kind === "reschedule" ? stand.find((b) => b.ref === last.ref?.split(":")[0]) : last;
+  return { sessions: stand.filter((e) => e.kind === "booking"), call: by?.kind === "call" };
+}
+
+/** The whole log and the lead's own events, oldest first. */
+const events = (l: Lead, log: LeadEvent[]) => [...log, ...newEvents(log, l.events)].sort((a, b) => ms(a.at) - ms(b.at));
+
+/** A session booked on the site still stands, so the shoot date is that booking's and never one set by hand. */
+export function siteBooked(l: Lead, log: LeadEvent[] = [], now = Date.now()): boolean {
+  if (!l.when) return false;
+  const all = events(l, log);
+  const { sessions, call } = booked(all);
+  // A call booked after the session took over `when`, so whether that session has passed is not known: this job's stands.
+  if (!call) return sessions.length > 0 && ms(l.when) > now;
+  const asked = jobInquiry(all);
+  return sessions.some((e) => !asked || ms(e.at) >= ms(asked.at) - GRACE_MS);
+}
+
 /** What a move to Confirmed is missing. `log`: the client's whole activity log, since a lead keeps only its last 50 events. */
 export function confirmNeeds(l: Lead, log: LeadEvent[] = []): { date: boolean; paid: boolean } {
-  const all = [...log, ...newEvents(log, l.events)].sort((a, b) => ms(a.at) - ms(b.at));
+  const all = events(l, log);
   // By the Pacific day: money logged by hand carries a day, not an hour.
   const asked = jobInquiry(all);
   const from = asked && day(asked.at, GRACE_MS);
@@ -62,11 +88,14 @@ export function confirmNeeds(l: Lead, log: LeadEvent[] = []): { date: boolean; p
       v.payments?.some((p) => ours(p.at, p.ref) && !all.some((e) => e.ref === p.ref)),
   );
   // A gift that paid the whole session: this job's when its booking is.
-  const booked = all.findLast((e) => e.kind === "booking");
-  const gift = !!l.paidInFull && (!booked || ours(booked.at));
+  const last = all.findLast((e) => e.kind === "booking");
+  const gift = !!l.paidInFull && (!last || ours(last.at));
+  // A call's time is not a shoot date, unless a session of this job stands behind it.
+  const { sessions, call } = booked(all);
+  const site = !!l.when && (!from || day(l.when) >= from) && (!call || sessions.some((e) => ours(e.at)));
 
   return {
-    date: !l.when || (!!from && day(l.when) < from),
+    date: !site && !(l.shootOn && (!from || l.shootOn.slice(0, 10) >= from)),
     paid: !(dealOf(l) === "collab" || net > 0 || billed || gift),
   };
 }

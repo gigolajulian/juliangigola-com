@@ -426,7 +426,7 @@ export function InvoiceSheetB({
   const [no, setNo] = React.useState("");
   // Typed over the month's next number: one he sent before the desk made invoices.
   const typedNo = React.useRef(false);
-  const shot = l.when ? l.when.slice(0, 10) : ymdPT();
+  const shot = (l.shootOn ?? l.when)?.slice(0, 10) ?? ymdPT();
   const [project, setProject] = React.useState(full.company ?? "");
   const [caption, setCaption] = React.useState(`Editorial · ${shortDate(shot, true)}`);
   const [to, setTo] = React.useState<InvoiceDetails["to"]>({

@@ -64,6 +64,15 @@ describe("/api/contract before a yes", () => {
     expect(client.sent).toHaveLength(0);
   });
 
+  it("leaves the date to be set after a call, and takes one set by hand", async () => {
+    const call = { when: "2027-01-05T18:00:00Z", events: [{ at: AT, kind: "call" as const, ref: "c1" }] };
+    const line = async () => ((await (await make()).json()) as { contract: Contract }).contract.text;
+    await put(call);
+    expect(await line()).not.toContain("January 5, 2027");
+    await put({ ...call, shootOn: "2027-02-14" });
+    expect(await line()).toContain("Sunday, February 14, 2027");
+  });
+
   it("gives the link of a sent one only while the yes stands, and writes nothing", async () => {
     await put({ quoteYes: AT });
     const { contract } = (await (await make()).json()) as { contract: Contract };
