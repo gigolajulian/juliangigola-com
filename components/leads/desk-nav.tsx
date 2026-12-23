@@ -9,6 +9,7 @@ import { Heading, Text } from "@astryxdesign/core/Text";
 import { Badge } from "@astryxdesign/core/Badge";
 import { glyph } from "@/components/desk/chrome";
 import { frostBar } from "@/components/leads/shared";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { DESK_PAGES } from "@/lib/flags/deskpages";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
 
@@ -181,7 +182,7 @@ export const goItems = (): Found[] =>
     auxiliaryData: { group: "Go to" },
   }));
 
-export function Nav({ needs, view, go, find }: { needs: number; view: View; go: (v: View) => void; find: () => void }) {
+export function Nav({ needs, view, go, find }: { needs: number | null; view: View; go: (v: View) => void; find: () => void }) {
   const [exporting, setExporting] = React.useState(false);
   return (
     <SideNav header={<SideNavHeading heading="Desk" subheading="juliangigola.com" />}>
@@ -214,7 +215,7 @@ export function Nav({ needs, view, go, find }: { needs: number; view: View; go: 
               endContent={
                 to === "leads" ? (
                   <Text type="code" size="xsm">
-                    {needs}
+                    {needs ?? "–"}
                   </Text>
                 ) : undefined
               }
@@ -318,7 +319,7 @@ const tabPill = (on: boolean): React.CSSProperties => ({
 });
 const tabCount: React.CSSProperties = { position: "absolute", top: -4, insetInlineEnd: 2 };
 
-export function TabBar({ view, go, needs }: { view: View; go: (v: View) => void; needs: number }) {
+export function TabBar({ view, go, needs }: { view: View; go: (v: View) => void; needs: number | null }) {
   const tabs: [string, React.ComponentType<React.SVGProps<SVGSVGElement>>, View][] = [
     ["Today", HomeGlyph, "today"],
     ["Leads", InboxGlyph, "leads"],
@@ -354,10 +355,64 @@ export function TabBar({ view, go, needs }: { view: View; go: (v: View) => void;
   );
 }
 
+const MailGlyph = glyph(
+  <>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M3 7l9 6 9-6" />
+  </>,
+);
+
+/** The new look's menu (lib/flags/leadlook.ts), at every size but a phone: all that `Nav` reaches, as icons with their names in a tooltip. */
+export function IconRail({
+  needs,
+  view,
+  go,
+  find,
+  mail,
+}: {
+  needs: number | null;
+  view: View;
+  go: (v: View) => void;
+  find: () => void;
+  /** The reply desk is on. */
+  mail: boolean;
+}) {
+  const [exporting, setExporting] = React.useState(false);
+  const cell = (label: string, icon: React.ComponentType<React.SVGProps<SVGSVGElement>>, to: (() => void) | string, on = false, count?: number | null) => (
+    <span key={label}>
+      <IconButton
+        label={count ? `${label}, ${count} on you` : label}
+        tooltip={label}
+        variant="ghost"
+        icon={<Icon icon={icon} />}
+        aria-current={on ? "page" : undefined}
+        {...(typeof to === "string" ? { href: to } : { onClick: to })}
+      />
+      {count ? <b aria-hidden>{count}</b> : null}
+    </span>
+  );
+  return (
+    <nav aria-label="Desk" className="jgl-rail">
+      {exporting ? <ExportDialog isOpen onOpenChange={setExporting} /> : null}
+      {cell("New lead", PlusGlyph, () => go("new"), view === "new")}
+      {cell("Search", FindGlyph, find)}
+      {cell("Today", HomeGlyph, () => go("today"), view === "today")}
+      {sections().map(([to, label]) => (
+        <React.Fragment key={to}>
+          {cell(label, GLYPH[to]!, () => go(to), sectionOf(view)?.[0] === to && view !== "mail", to === "leads" ? needs : undefined)}
+          {to === "leads" && mail ? cell("Mail", MailGlyph, () => go("mail"), view === "mail") : null}
+        </React.Fragment>
+      ))}
+      {cell("Export CSV", DownloadGlyph, () => setExporting(true))}
+      {links().map(([label, href, icon]) => cell(label, icon, href))}
+    </nav>
+  );
+}
+
 /* The iPad's nav: the tab bar's cells stood on end, 84 wide, so the page keeps the width. */
 const railCell: React.CSSProperties = { ...tabCell, flex: "none", width: 76, minHeight: 58, textDecoration: "none" };
 
-export function Rail({ needs, view, go }: { needs: number; view: View; go: (v: View) => void }) {
+export function Rail({ needs, view, go }: { needs: number | null; view: View; go: (v: View) => void }) {
   const face = (label: string, glyph: React.ComponentType<React.SVGProps<SVGSVGElement>>, on: boolean, count?: number) => (
     <>
       <span style={tabPill(on)}>
@@ -401,7 +456,7 @@ export function Rail({ needs, view, go }: { needs: number; view: View; go: (v: V
     >
       {items.map(([label, glyph, to, on]) => (
         <button key={to} type="button" style={railCell} aria-current={on ? "page" : undefined} onClick={() => go(to)}>
-          {face(label, glyph, on, to === "leads" ? needs : undefined)}
+          {face(label, glyph, on, to === "leads" ? (needs ?? undefined) : undefined)}
         </button>
       ))}
       <span style={{ flex: 1 }} />

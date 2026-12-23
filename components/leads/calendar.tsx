@@ -25,11 +25,14 @@ import { EVENTS, windowOn, type Hours } from "@/lib/booking/rules";
 import { TZ, DAY_MS } from "@/lib/time-zone";
 import { startsFor, instantIn } from "@/lib/booking/slots";
 import type { LeadSummary } from "@/lib/leads/leads";
-import { type Size } from "@/lib/leads/lead-desk";
+import { shootIso } from "@/lib/leads/shoot-day";
+import { stageLabel, type Size } from "@/lib/leads/lead-desk";
 import { iosPhone, LeadRow } from "@/components/leads/lead-row";
 import { adminCall } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
+import { DeskCalendar } from "@/components/leads/desk-calendar/page";
+import { deskCalOn } from "@/lib/flags/deskcal";
 
 /* The calendar's data and day maths. */
 export type Ev = {
@@ -117,18 +120,26 @@ function useRange(from: string, to: string, tick: number) {
   return { data, error, byDay, retry: () => (setError(false), setAgain((n) => n + 1)) };
 }
 
-export function CalendarDesk({
+/** The Calendar page: the new one behind `?deskcal=1`, else the one below. */
+export function CalendarDesk(props: React.ComponentProps<typeof ClassicCalendar>) {
+  return deskCalOn() ? <DeskCalendar {...props} Reads={Calendars} /> : <ClassicCalendar {...props} />;
+}
+
+function ClassicCalendar({
   leads,
   size,
   open,
   tab,
   setTab,
+  failed,
 }: {
   leads: LeadSummary[];
   size: Size;
   open: (l: LeadSummary) => void;
   tab: "bookings" | "availability";
   setTab: (t: "bookings" | "availability") => void;
+  /** Set when the leads did not load: said over the week, which still has the calendar's own events. */
+  failed?: React.ReactNode;
 }) {
   const [now] = React.useState(() => Date.now());
   const today = dayOf(now);
@@ -150,7 +161,7 @@ export function CalendarDesk({
       }
       content={
         tab === "bookings" ? (
-          <Bookings leads={leads} size={size} open={open} today={today} />
+          <Bookings leads={leads} size={size} open={open} today={today} failed={failed} />
         ) : (
           <Availability size={size} today={today} now={now} />
         )
@@ -161,9 +172,28 @@ export function CalendarDesk({
 
 /* ── Bookings: the week from the picked day ─────────────────────── */
 
-type Item = { at: number; end: number; lead?: LeadSummary; ev?: Ev; busy?: Busy };
+type Item = {
+  at: number;
+  end: number;
+  lead?: LeadSummary;
+  /** A shoot date set by hand; `timed` when it has an hour. */ hand?: { timed: boolean };
+  ev?: Ev;
+  busy?: Busy;
+};
 
-function Bookings({ leads, size, open, today }: { leads: LeadSummary[]; size: Size; open: (l: LeadSummary) => void; today: string }) {
+function Bookings({
+  leads,
+  size,
+  open,
+  today,
+  failed,
+}: {
+  leads: LeadSummary[];
+  size: Size;
+  open: (l: LeadSummary) => void;
+  today: string;
+  failed?: React.ReactNode;
+}) {
   const [pick, setPick] = React.useState(today);
   const to = plus(pick, 6);
   const { error, data, byDay, retry } = useRange(pick, to, 0);
@@ -174,12 +204,21 @@ function Bookings({ leads, size, open, today }: { leads: LeadSummary[]; size: Si
       .filter((l) => l.when && dayOf(Date.parse(l.when)) === d)
       .map((l) => ({ at: Date.parse(l.when!), end: Date.parse(l.when!), lead: l }));
     const taken = new Set(mine.map((i) => Math.round(i.at / 6e4)));
+    // A date set by hand has no calendar event of its own, so it hides none.
+    const byHand = leads
+      .filter((l) => l.shootOn?.startsWith(d))
+      .map((l) => ({
+        at: Date.parse(shootIso(l.shootOn!)),
+        end: Date.parse(shootIso(l.shootOn!)),
+        lead: l,
+        hand: { timed: l.shootOn!.includes("T") },
+      }));
     const on = byDay.get(d);
     const evs = (on?.events ?? [])
       .filter((e) => !taken.has(Math.round(Date.parse(e.start) / 6e4)))
       .map((e) => ({ at: Date.parse(e.start), end: Date.parse(e.end), ev: e }));
     const busy = (on?.busy ?? []).map((b) => ({ at: Date.parse(b.start), end: Date.parse(b.end), busy: b }));
-    return ([...mine, ...evs, ...busy] as Item[]).sort((a, b) => Number(!a.ev?.allDay) - Number(!b.ev?.allDay) || a.at - b.at);
+    return ([...mine, ...byHand, ...evs, ...busy] as Item[]).sort((a, b) => Number(!a.ev?.allDay) - Number(!b.ev?.allDay) || a.at - b.at);
   };
   const picker = (
     <VStack gap={3}>
@@ -194,6 +233,7 @@ function Bookings({ leads, size, open, today }: { leads: LeadSummary[]; size: Si
   );
   const list = (
     <VStack gap={5}>
+      {failed}
       {error ? <FailedRetry what="the calendar" rows={1} onRetry={retry} /> : null}
       {!data && !error ? <LoadingRows kind="agenda" rows={5} /> : null}
       {(!data && !error ? [] : week).map((d) => {
@@ -209,27 +249,27 @@ function Bookings({ leads, size, open, today }: { leads: LeadSummary[]; size: Si
                 {its.map((it, i) =>
                   it.lead && iosPhone(size) ? (
                     <LeadRow
-                      key={`l${it.lead.id}`}
+                      key={`l${it.lead.id}${it.hand ? "h" : ""}`}
                       l={it.lead}
                       open={open}
                       right={
                         <Text type="code" size="sm" color="accent">
-                          {time(it.at)}
+                          {it.hand && !it.hand.timed ? "Shoot" : time(it.at)}
                         </Text>
                       }
-                      meta={`${it.lead.stage === "Call booked" ? "Call" : (it.lead.kind ?? "Session")} · ${it.lead.stage}`}
+                      meta={`${it.lead.stage === "Call booked" && !it.hand ? "Call" : (it.lead.kind ?? "Session")} · ${stageLabel(it.lead)}`}
                     />
                   ) : it.lead ? (
                     <ListItem
-                      key={`l${it.lead.id}`}
+                      key={`l${it.lead.id}${it.hand ? "h" : ""}`}
                       onClick={() => open(it.lead!)}
                       startContent={
                         <Text type="code" size="sm" color="accent">
-                          {time(it.at)}
+                          {it.hand && !it.hand.timed ? "Shoot" : time(it.at)}
                         </Text>
                       }
                       label={it.lead.name || it.lead.email}
-                      description={`${it.lead.stage === "Call booked" ? "Call" : (it.lead.kind ?? "Session")} · ${it.lead.stage}`}
+                      description={`${it.lead.stage === "Call booked" && !it.hand ? "Call" : (it.lead.kind ?? "Session")} · ${stageLabel(it.lead)}`}
                     />
                   ) : it.ev ? (
                     <ListItem

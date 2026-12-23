@@ -62,6 +62,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   const [on, setOn] = React.useState(false); // frames are moving
   const [live, setLive] = React.useState(false); // they have moved: the still comes off
   const [sound, setSound] = React.useState(false);
+  const [hushed, setHushed] = React.useState(false); // asked for sound, and the browser said no: the word asks for a press
   const [cc, setCc] = React.useState(false);
   const [full, setFull] = React.useState(false);
   const [idle, setIdle] = React.useState(false);
@@ -78,6 +79,8 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   const going = React.useRef(false); // a press to play waits for its film's still: pointing at another title does not cancel it
   const seekOnPlay = React.useRef(0);
   const unmutedAt = React.useRef(0);
+  // An iPhone will not start a film with sound, but lets it on once one plays: "ask" while it starts silent, "asked" after.
+  const loudLater = React.useRef<"" | "ask" | "asked">("");
 
   const v = films[i];
   const { marks, dur: known, cc: hasCc } = chaptersOf(v);
@@ -118,12 +121,14 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     going.current = false;
     keep(".fr-over, .fr-films");
     seekOnPlay.current = from;
+    loudLater.current = loud && matchMedia("(hover:none)").matches ? "ask" : "";
     setSound(loud);
+    setHushed(false);
     setAt(from);
     setLive(false);
     setHandOff(false);
     setPhase("started");
-    setRun({ key: ++runs.current, src: srcOf(film, loud, from) });
+    setRun({ key: ++runs.current, src: srcOf(film, loud && !loudLater.current, from) });
   };
   const open = async (to: number, play: boolean, { loud = sound, anchor = true } = {}) => {
     const mine = ++turn.current;
@@ -174,9 +179,11 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     if (!on) resume();
   };
   const switchSound = () => {
+    loudLater.current = "";
     if (run) mute(sound);
     unmutedAt.current = !sound && on ? now() : 0;
     setSound(!sound);
+    setHushed(false);
   };
   const switchCc = () => {
     const w = frame.current?.contentWindow;
@@ -209,6 +216,14 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     setPhase("done");
   };
 
+  const quietly = () => {
+    loudLater.current = "";
+    setSound(false);
+    setHushed(true);
+    mute(true);
+    resume();
+  };
+
   /* ── the player's own reports ── */
   const playing = React.useEffectEvent(() => {
     setLive(true);
@@ -218,11 +233,18 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
       post("seekTo", [seekOnPlay.current, true], "setCurrentTime", seekOnPlay.current);
       seekOnPlay.current = 0;
     }
+    if (loudLater.current === "ask") {
+      loudLater.current = "asked";
+      unmutedAt.current = now();
+      mute(false);
+    }
   });
   const paused = React.useEffectEvent(() => {
     setOn(false);
     // Paused by the browser the moment the sound came on: only a press on the player itself is allowed to play it.
-    if (now() - unmutedAt.current < 1000) setHandOff(true);
+    if (now() - unmutedAt.current > 1000) return;
+    if (loudLater.current) quietly();
+    else setHandOff(true);
   });
   const ended = React.useEffectEvent(() => void over());
   const time = React.useEffectEvent((t: number, d?: number) => {
@@ -236,15 +258,12 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     else vimeoCaptionsOff(w);
   });
   /* A press on Sound before the player was up went unheard: say it again. */
-  const settle = React.useEffectEvent(() => mute(!sound));
+  const settle = React.useEffectEvent(() => mute(!sound || loudLater.current === "ask"));
   const refused = React.useEffectEvent(() => {
     if (live) return;
     // It would not start with sound: start it without. Not even that: the player's own button takes the press.
-    if (sound) {
-      setSound(false);
-      mute(true);
-      resume();
-    } else setHandOff(true);
+    if (sound && !loudLater.current) quietly();
+    else setHandOff(true);
   });
   const key = run?.key;
   const yt = v.provider === "youtube";
@@ -513,8 +532,8 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
                 ))}
               </div>
             </div>
-            <button type="button" className="fr-w fr-sn" onClick={switchSound} aria-pressed={sound}>
-              <span>{sound ? "Sound on" : "Sound off"}</span>
+            <button type="button" className="fr-w fr-sn" onClick={switchSound} aria-pressed={sound} data-hushed={hushed || undefined}>
+              <span>{sound ? "Sound on" : hushed ? "Unmute" : "Sound off"}</span>
             </button>
             {hasCc ? (
               <button type="button" className="fr-w" onClick={switchCc} aria-pressed={cc}>

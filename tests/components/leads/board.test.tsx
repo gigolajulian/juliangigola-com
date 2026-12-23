@@ -26,4 +26,14 @@ describe("BoardDesk", () => {
     fireEvent.drop(screen.getByRole("region", { name: "Quoted" }), { dataTransfer });
     expect(onMove).toHaveBeenCalledWith(ana, "Quoted");
   });
+
+  it("marks a card for the new look only with the look on", async () => {
+    const { container } = render(<BoardDesk leads={[ana]} onMove={() => {}} open={() => {}} />);
+    expect(container.querySelector("[data-lead-card]")).toBeNull();
+    vi.resetModules();
+    vi.doMock("@/lib/flags/leadlook", () => ({ LEAD_LOOK: true }));
+    const on = await import("@/components/leads/board");
+    vi.doUnmock("@/lib/flags/leadlook");
+    expect(render(<on.BoardDesk leads={[ana]} onMove={() => {}} open={() => {}} />).container.querySelector("[data-lead-card]")).toBeTruthy();
+  });
 });

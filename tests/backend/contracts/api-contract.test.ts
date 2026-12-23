@@ -28,6 +28,8 @@ const lead: Lead = {
   unread: false,
   when: "2026-12-05T18:00:00Z",
   quote: 1200,
+  // Paid before amounts were logged: $100.
+  deposit: "https://dashboard.stripe.com/payments/pi_OLD",
   licence: { use: "Web and social", end: "2027-12-31" },
   events: [],
 };
@@ -164,6 +166,31 @@ describe("/api/contract", () => {
     expect(client.sent.length).toBe(0);
   });
 
+  it("holds a brand contract whose deposit and usage nobody set, then sends once he fills them", async () => {
+    await writeLead(kv as never, await seal(), LEAD, { ...lead, kind: "campaign", licence: undefined, deposit: undefined }, null);
+    await PUT(admin("PUT", { templates: [{ id: "x", name: "Short", body: "Deposit: {deposit}\nUsage: {usage}" }] }));
+    const { contract: c } = await made();
+    expect(c.text).toBe("Deposit: to be set\nUsage: to be set");
+    expect((await send(c)).status).toBe(400);
+    expect((await send({ ...c, text: "Deposit: $2,500\nUsage: to be set" })).status).toBe(400);
+    expect(client.sent).toHaveLength(0);
+    expect((await readLead(kv as never, await seal(), LEAD))!.contract).toBeUndefined();
+    expect((await send({ ...c, text: "Deposit: $2,500\nUsage: Web and social, 1 year" })).status).toBe(200);
+    expect(client.sent).toHaveLength(1);
+  });
+
+  it("holds an edit or a refill of a sent contract that would leave a term to be set", async () => {
+    await writeLead(kv as never, await seal(), LEAD, { ...lead, kind: "portraits", licence: undefined, deposit: undefined }, null);
+    await PUT(admin("PUT", { templates: [{ id: "x", name: "Short", body: "Deposit: {deposit}\nUsage: {usage}" }] }));
+    const { contract: c } = await made();
+    expect(c.text).toBe("Deposit: $250\nUsage: Personal use");
+    expect((await send(c)).status).toBe(200);
+    expect((await PATCH(admin("PATCH", { ...c, text: "Deposit: to be set" }))).status).toBe(400);
+    await writeLead(kv as never, await seal(), LEAD, { ...lead, kind: "campaign", licence: undefined }, null);
+    expect((await POST(admin("POST", { lead: LEAD }))).status).toBe(409);
+    expect((await readContract(kv as never, await seal(), c.id))!.text).toBe(c.text);
+  });
+
   it("sends: mails the link, marks the lead's contract Sent, and opens the page", async () => {
     const { contract: c } = await make();
     const res = await send({ ...c, text: `${c.text}\n\nEdited.` });
@@ -256,6 +283,29 @@ describe("/api/contract", () => {
 describe("fillContract / signedCopy", () => {
   it("leaves readable blanks when the lead has no date or quote", () => {
     expect(fillContract("{date} {fee}", { name: "A" })).toBe("to be set to be set");
+  });
+  it("never guesses a deposit or a usage for work with no listed terms", () => {
+    const terms = (l: object) => fillContract("{deposit} | {usage}", { name: "A", ...l });
+    for (const kind of [undefined, "", "campaign", "editorial", "music", "Brand lookbook", "Portrait of the CEO"])
+      expect(terms({ kind, quote: 5000 })).toBe("to be set | to be set");
+    expect(terms({ kind: "portrait" })).toBe("to be set | Personal use");
+    expect(terms({ kind: "portraits" })).toBe("$250 | Personal use");
+    expect(terms({ kind: "model-test" })).toBe("$100 | Personal use");
+    // As the service pages and the home card store them.
+    expect(terms({ kind: "Portraits" })).toBe("$250 | Personal use");
+    expect(terms({ kind: "Weddings: Engagement · When: June 2027" })).toBe("to be set | Personal use");
+  });
+  it("states the licence on the lead, and the deposit they paid, but not on a later job of another kind", () => {
+    const paid = { name: "A", licence: { use: "Web and social", end: "2027-12-31" } };
+    const events = [{ at: "2026-11-01T00:00:00Z", kind: "payment" as const, note: "Deposit", amount: 900 }];
+    expect(fillContract("{deposit} | {usage}", { ...paid, events })).toBe("$900 | Web and social, until December 31, 2027");
+    expect(fillContract("{deposit}", { ...paid, kind: "portraits", events })).toBe("$900");
+    expect(fillContract("{deposit}", { ...paid, kind: "campaign", events })).toBe("to be set");
+    expect(fillContract("{deposit}", { ...paid, kind: "campaign", deposit: "https://dashboard.stripe.com/payments/pi_OLD" })).toBe(
+      "to be set",
+    );
+    // An old booking: a Stripe link, no amount on the log. Every deposit was $100 then.
+    expect(fillContract("{deposit}", { ...paid, deposit: "https://dashboard.stripe.com/payments/pi_OLD" })).toBe("$100");
   });
   it("shows the record on the copy", () => {
     const c = {
