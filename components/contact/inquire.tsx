@@ -14,6 +14,7 @@ import { Icon } from "@/components/site/icon";
 import { Failed, Field, FlowShell, FoundMe, Hidden, NEED_MSG, checkYou, emailBlur, first, SendButton, useEnquiry } from "@/components/enquiry/flow";
 import { useDraft } from "@/components/enquiry/draft";
 import { usePlanForm } from "@/lib/flags/planform";
+import { takeAnswers, type Answers } from "@/lib/booking/call-questions";
 import { CALL_CARD, DOORS } from "@/lib/photos";
 
 /* Its own chunk: nothing of the planner loads while its flag is off. */
@@ -276,6 +277,19 @@ const TYPE: Record<string, string> = {
   "Event coverage": "event",
 };
 
+/** The call's questions, answered with a budget under the minimum, as this form words them ("Write to me instead"). */
+const fromCall = ({ kind, budget, when }: Answers) => {
+  const usd = Number(budget.replace(/\D/g, ""));
+  return {
+    kinds: [kind === "Event" ? "Event coverage" : KINDS.includes(kind) ? kind : "Something else"],
+    pick: {
+      when: when === "No date yet" ? "Flexible" : when === "Later" ? "Later this year" : when,
+      budget: BUDGET[!usd ? 4 : usd < 2000 ? 0 : usd < 5000 ? 1 : usd < 10000 ? 2 : 3],
+    },
+    msg: kind === "Wedding" ? "A wedding." : "",
+  };
+};
+
 export function CommissionForm() {
   const router = useRouter();
   const { state, pending, sent, st, send, ts } = useEnquiry();
@@ -295,6 +309,16 @@ export function CommissionForm() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration, the page is static
     if (kind) setKinds([kind]);
     setSeen(q.get("ref")?.slice(0, 80) ?? "");
+    const asked = takeAnswers();
+    if (!asked) return;
+    // before useDraft's own read: an older draft must not replace the answers just given
+    try {
+      sessionStorage.removeItem("jg-commission");
+    } catch {}
+    const a = fromCall(asked);
+    setKinds(a.kinds);
+    setPick(a.pick);
+    setV((v) => ({ ...v, msg: a.msg }));
   }, []);
   React.useEffect(() => {
     if (sent) scrollTo(0, 0);

@@ -5791,13 +5791,23 @@
     ],
     "sago": [
       {
+        "role": "Video director",
+        "name": "Tristan",
+        "instagram": "trizzzztannnn"
+      },
+      {
+        "role": "Camera operator",
+        "name": "Seanie Tsunami",
+        "instagram": "seanietsunami300"
+      },
+      {
         "role": "Photographer",
         "name": "Julian Gigola",
         "instagram": "juliangigola"
       },
       {
         "role": "Client",
-        "name": "SAGO",
+        "name": "SAGO Studio",
         "instagram": "sagoxstudio"
       }
     ],
@@ -6176,7 +6186,7 @@
     "diesel": [
       {
         "role": "Creative direction",
-        "name": "Lynette",
+        "name": "Lynette Esparza",
         "instagram": "lyn3ett3"
       },
       {
@@ -6439,6 +6449,11 @@
         "role": "Model",
         "name": "xanubis",
         "instagram": "xanubis"
+      },
+      {
+        "role": "Gaffer",
+        "name": "Alireza Sanayei",
+        "instagram": "alirezahope"
       },
       {
         "role": "Grip",
@@ -7295,7 +7310,7 @@
       ]
     },
     "valgur": {
-      "by": "ozwzrd",
+      "by": "aramar.mp4",
       "frames": [
         {
           "src": "/work/valgur/bts/10.jpg",
@@ -7375,7 +7390,7 @@
       ]
     },
     "paranoia": {
-      "by": null,
+      "by": "lightbender_mark",
       "frames": [
         {
           "src": "/work/paranoia/bts/01.mp4",

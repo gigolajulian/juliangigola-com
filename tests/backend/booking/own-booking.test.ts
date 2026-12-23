@@ -3,6 +3,7 @@ import { FakeEmail, FakeKV, FakeStore, fakeLock, LEADS_KEY, refusesTargets } fro
 import { readLog } from "@/lib/leads/activity-log";
 import { readLead, writeLead } from "@/lib/leads/lead-store";
 import { depositOfLead } from "@/lib/leads/invoice";
+import { clientView, type BookingRecord } from "@/lib/booking/engine";
 import { applyLeadEvent } from "@/lib/leads/leads";
 import { priceOfEvent } from "@/lib/booking/catalog";
 import { sealer } from "@/lib/seal";
@@ -124,6 +125,71 @@ describe("POST /api/book (a free call)", () => {
     expect(await kv.row(kv.puts.find((k) => k.startsWith("msg:"))!)).toMatchObject({ type: "booking", name: "QA Test" });
     expect(client.sent).toHaveLength(1);
     expect(String(client.sent[0].html)).not.toContain("cal.com");
+  });
+
+  describe("what was asked before the call", () => {
+    const ASKED = { ...CALL, slug: "consultation", answers: { kind: "Brand campaign", budget: "$5,000", when: "Next month" } };
+    const lead = async () => {
+      const s = (await sealer(LEADS_KEY))!;
+      return (await readLead(kv, s, await s.id(CALL.email)))!;
+    };
+    const told = "For: Brand campaign\nBudget: $5,000\nWhen: Next month (December)";
+
+    it("goes through the lock to the record, the Inbox, hello@'s alert and the lead, and a new lead takes the kind", async () => {
+      const out = await (await post({ ...ASKED, notes: "Two looks" })).json();
+      await settled();
+      expect(store.data.get(`b:${out.id}`)).toMatchObject({ answers: ASKED.answers, notes: "Two looks" });
+      expect(JSON.stringify(mail.sent)).toContain("Budget: $5,000");
+      expect((await kv.row(kv.puts.find((k) => k.startsWith("msg:"))!)).message).toContain(told);
+      const l = await lead();
+      expect(l).toMatchObject({ kind: "brand campaign", when: START, stage: "Call booked" });
+      expect(l.events.find((e) => e.kind === "call")?.note).toBe("Consultation | Brand campaign, $5,000, next month (Dec)");
+      expect(l.quote).toBeUndefined();
+    });
+
+    it("never reaches the client: not the event they are a guest on, their mail or the page to manage it", async () => {
+      const out = await (await post({ ...ASKED, notes: "Two looks" })).json();
+      await settled();
+      expect(inserts[0].body.description).toContain("\nTwo looks\n");
+      expect(client.sent).toHaveLength(1);
+      for (const seen of [JSON.stringify(inserts[0].body), JSON.stringify(client.sent[0]), JSON.stringify(clientView(store.data.get(`b:${out.id}`) as BookingRecord))])
+        expect(seen).not.toMatch(/5,000|Budget|Brand campaign|Next month/);
+    });
+
+    it("fills in a kind that only says consultation", async () => {
+      const at = new Date(now - 864e5).toISOString();
+      const s = (await sealer(LEADS_KEY))!;
+      const had = applyLeadEvent(null, CALL.email, { event: { at, kind: "call" }, name: "QA", kind: "consultation" });
+      await writeLead(kv, s, await s.id(CALL.email), had);
+      await post(ASKED);
+      await settled();
+      expect((await lead()).kind).toBe("brand campaign");
+    });
+
+    it("leaves the kind, quote and notes a lead already has", async () => {
+      const at = new Date(now - 864e5).toISOString();
+      const had = applyLeadEvent(null, CALL.email, { event: { at, kind: "inquiry" }, name: "QA", kind: "editorial" });
+      const s = (await sealer(LEADS_KEY))!;
+      await writeLead(kv, s, await s.id(CALL.email), { ...had, quote: 3200, notes: "Likes daylight" });
+      await post(ASKED);
+      await settled();
+      const l = await lead();
+      expect(l).toMatchObject({ kind: "editorial", quote: 3200, notes: "Likes daylight", when: START });
+      expect(l.events.find((e) => e.kind === "call")?.note).toContain("$5,000");
+    });
+
+    it("a bad or missing answer never stops the booking, and none leaves everything as it was", async () => {
+      const bad = await post({ ...ASKED, answers: { kind: "Heist", budget: "$1", when: 4 } });
+      expect(bad.status).toBe(200);
+      await settled();
+      const { id } = await bad.json();
+      expect(store.data.get(`b:${id}`)).not.toHaveProperty("answers");
+      expect(store.data.get(`b:${id}`)).not.toHaveProperty("notes");
+      expect(inserts[0].body.description).not.toMatch(/Heist|Budget|For:/);
+      const l = await lead();
+      expect(l.kind).toBe("consultation");
+      expect(l.events.find((e) => e.kind === "call")?.note).toBe("Consultation");
+    });
   });
 
   it("without LEADS_KEY still books and mails, and writes no Inbox row, plain or sealed", async () => {

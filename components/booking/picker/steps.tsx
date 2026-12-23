@@ -411,7 +411,8 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 ) : null}
                 {asking ? f("detail", asking) : null}
                 {needsWhere && !WHERE[slug] ? f("where", "Where") : null}
-                {paid ? null : (
+                {/* answered before the calendar (call-questions.tsx): not asked twice */}
+                {paid || skin.answers ? null : (
                   <div className="fld" role="group" aria-label="What's it for?">
                     <span className="lbl mute">What&rsquo;s it for?</span>
                     <div className="wrapopts lbl">
