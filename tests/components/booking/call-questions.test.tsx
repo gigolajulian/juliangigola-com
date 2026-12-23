@@ -39,6 +39,7 @@ beforeEach(() => {
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const dial = () => screen.getByRole("slider", { name: "Budget" });
+const squeeze = (ruler: HTMLElement) => Number(ruler.style.getPropertyValue("--sq"));
 const keys = (...k: string[]) => k.forEach((key) => fireEvent.keyDown(dial(), { key }));
 const heading = (name: string) => screen.getByRole("heading", { level: 1, name });
 
@@ -113,6 +114,32 @@ describe("the questions before the free call", () => {
     expect(document.querySelector(".cq-ruler")?.getAttribute("aria-hidden")).toBe("true");
     fireEvent.change(dial(), { target: { value: "16" } });
     expect(dial().getAttribute("aria-valuetext")).toBe("$2,500");
+  });
+
+  it("squeezes as the ticks travel, comes back to rest, and changes no amount", async () => {
+    render(<SessionBook slug="consultation" />);
+    const ruler = document.querySelector<HTMLElement>(".cq-ruler")!;
+    fireEvent.scroll(ruler); // where the page placed it
+    await new Promise(requestAnimationFrame);
+    expect(squeeze(ruler)).toBe(0);
+    keys("PageUp");
+    const [said, left] = [dial().getAttribute("aria-valuetext"), ruler.scrollLeft];
+    fireEvent.scroll(ruler);
+    await waitFor(() => expect(squeeze(ruler)).toBeGreaterThan(0.05));
+    await waitFor(() => expect(squeeze(ruler)).toBe(0), { timeout: 3000 });
+    expect([dial().getAttribute("aria-valuetext"), ruler.scrollLeft]).toEqual([said, left]);
+  });
+
+  it("does not squeeze with reduced motion", async () => {
+    const mm = window.matchMedia;
+    const spy = vi.spyOn(window, "matchMedia").mockImplementation((q) => ({ ...mm(q), matches: q.includes("prefers-reduced-motion") }));
+    render(<SessionBook slug="consultation" />);
+    const ruler = document.querySelector<HTMLElement>(".cq-ruler")!;
+    keys("PageUp");
+    fireEvent.scroll(ruler);
+    for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame);
+    expect(squeeze(ruler)).toBe(0);
+    spy.mockRestore();
   });
 
   it("leaves the wheel to the page unless the dial has the focus", () => {
