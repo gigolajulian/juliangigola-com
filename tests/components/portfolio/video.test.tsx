@@ -138,6 +138,18 @@ describe("the film room (?filmroom=1)", () => {
     expect(said.mock.calls.some(([m]) => m === JSON.stringify({ method: "setMuted", value: false }))).toBe(true);
   });
 
+  it("starts silent on a phone when sound was asked for, and offers Unmute when the browser will not allow it", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(hover:none)", addEventListener() {}, removeEventListener() {} }));
+    room();
+    fireEvent.click(screen.getByRole("button", { name: "Play with sound" }));
+    expect(document.querySelector("iframe")!.src).toContain("muted=1");
+    await tell({ event: "playProgress", data: { seconds: 1, duration: 64 } });
+    expect(screen.getByRole("button", { name: "Sound on" })).toBeTruthy();
+    await tell({ event: "pause" }); // an iPhone stops the film the moment the page turns the sound on
+    fireEvent.click(screen.getByRole("button", { name: "Unmute" }));
+    expect(screen.getByRole("button", { name: "Sound on" })).toBeTruthy();
+  });
+
   it("keeps a chapter pressed while an ended film waits for the next still", async () => {
     let go = () => {};
     room();

@@ -64,6 +64,7 @@
 .fr-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;column-gap:8px;font-variant-numeric:tabular-nums}
 .v3 .film-room button.fr-w{display:inline-flex;align-items:center;min-height:44px;font-weight:500;white-space:nowrap;transition:color var(--ds-hover) var(--ds-out)}
 .fr-w span{border-bottom:1px solid currentColor;padding-bottom:4px}
+.v3 .film-room button.fr-w[data-hushed]{color:var(--accent)}
 @media (hover:hover){.v3 .film-room button.fr-w:hover{color:var(--accent)}}
 .v3 .film-room :is(.fr-w,.fr-films button):active{opacity:.6}
 .fr-tm{order:-2;white-space:nowrap;padding-bottom:5px!important}
@@ -88,7 +89,7 @@
   .fr-scr,.fr-ctl{transition:translate var(--ds-page) var(--ds-move,ease-in-out)}
   :root[data-lights]:not([data-film-full]) :is(.fr-scr,.fr-ctl){translate:0 14svh}
   .fr-ttl{transition:opacity var(--ds-small) var(--ds-out)}
-  :root[data-lights] .fr-ttl{opacity:0;animation:none}
+  :root[data-lights] .fr-ttl{opacity:0;animation:none;pointer-events:none} /* unseen, it lies over the line of time */
 }
 
 /* ── from 700: the film is the screen ── */
@@ -140,6 +141,11 @@
 [data-film-full] .film-room section>.fr-ctl{position:fixed;inset:auto 0 0;z-index:51;padding:64px var(--gr) max(4px,env(safe-area-inset-bottom)) var(--g);color:rgb(var(--on-photo));--ink:rgb(var(--on-photo));--accent:var(--fr-lift);pointer-events:none;background:linear-gradient(transparent,rgb(var(--scrim) / .72) 64px);transition:opacity var(--ds-small) var(--ds-out)}
 [data-film-full] .fr-bar{pointer-events:auto}
 [data-film-full] .fr-over{padding-bottom:160px} /* clear of the bar, two lines of it on a phone */
+/* a phone held upright has room under the film, and Safari's own bar floats over the foot of the page: the bar goes under the film */
+@media (max-width:699.98px) and (orientation:portrait){
+  [data-film-full] .film-room section>.fr-ctl{inset:calc(50% + 28.125vw) 0 auto;padding-block:8px 0;background:none}
+  [data-film-full] .fr-over{bottom:calc(50% - 28.125vw);padding-bottom:16px}
+}
 @media (min-width:700px){.film-room[data-idle] .fr-ctl:not(:has(:focus-visible)){opacity:0}}
 .film-room[data-full][data-idle] .fr-ctl:not(:has(:focus-visible)){opacity:0}
 .v3 .film-room[data-idle] button.fr-hit{cursor:none}

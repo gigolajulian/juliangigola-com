@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.646
+
+The Leads desk gains the new mail and plan tools, the desk calendar and the film room are in, each behind its own switch.
+
 ## v3.0.645
 
 Two more Contact plan form changes are in the code, off by default.

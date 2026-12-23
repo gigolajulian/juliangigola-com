@@ -1,6 +1,7 @@
 import { sealedGate } from "@/lib/admin/gate";
 import { mailable } from "@/lib/leads/lead-crm";
 import type { InboxKV } from "@/lib/kv";
+import type { Sealer } from "@/lib/seal";
 import { readLead } from "@/lib/leads/lead-store";
 import { FROM_KEY, type InvoiceFrom } from "@/lib/leads/invoice";
 import {
@@ -16,10 +17,14 @@ import {
   signedCopy,
   writeContract,
   CONTRACT_TEMPLATES,
+  type Contract,
   UNSET,
 } from "@/lib/contracts/contract";
 import { contractStep } from "@/lib/contracts/contract-lead";
 import { contractMail, sendClient } from "@/lib/proofs/proof-mail";
+import { confirmNeeds } from "@/lib/leads/job";
+import { yesAsked } from "@/lib/leads/deal-rules";
+import { quoteOk, WON, type Lead } from "@/lib/leads/leads";
 import { attachment } from "@/lib/proofs/delivery-serve";
 import { bodyOf, json, NO_STORE } from "@/lib/http";
 import { parseOr } from "@/lib/json";
@@ -27,10 +32,14 @@ import { logged } from "@/lib/utils";
 
 /* ── contracts, Julian's side ─────────────────────────────────────
  * Behind the /admin gate. GET ?templates, ?lead=<lead id>
- * (its contract), ?copy=<contract id> (the signed copy as an HTML file).
+ * (its contract), ?copy=<contract id> (the signed copy as an HTML file),
+ * ?link=<contract id> (a sent one's link, to copy again).
  * PUT {templates}. POST {lead, template}: a contract filled from the lead.
  * PATCH {id, to, text, send?: "mail" | "link"}: the draft saved, then sent
  * by mail or marked sent when he copies the link himself.
+ * With lib/flags/leadrules.ts or leadlook.ts on (`yesAsked`), sending one and copying its link wait
+ * for a yes to the quote (`quoteOk`); making and editing one never do.
+ * A change with no yes closes a link already sent (`shut`), until he sends it again.
  * ─────────────────────────────────────────────────────────────── */
 
 export const dynamic = "force-dynamic";
@@ -45,6 +54,25 @@ async function openOr<T>(label: string, read: Promise<T>, refused = broken): Pro
   const v = await read.catch(logged(label));
   return v === undefined ? refused() : v;
 }
+
+/** The lead a contract is for, or the answer when it is gone or will not open. */
+async function leadFor(kv: InboxKV, s: Sealer, id: string) {
+  const lead = await openOr("contract lead", readLead(kv, s, id), () =>
+    json({ error: "That lead cannot be opened. LEADS_KEY may have changed." }, 500),
+  );
+  return lead ?? json({ error: "Gone." }, 404);
+}
+
+/** Why this lead's contract cannot go to the client yet, or null. */
+async function notYet(kv: InboxKV, s: Sealer, id: string) {
+  if (!yesAsked()) return null;
+  const lead = await leadFor(kv, s, id);
+  if (lead instanceof Response) return lead;
+  return quoteOk(lead) ? null : json({ error: "They haven't said yes to the quote yet." }, 409);
+}
+
+/** The contract with its link closed: the client's page and the signature both ask for `sentAt`. */
+const shut = (c: Contract): Contract => ({ ...c, sentAt: undefined });
 
 /** The desk's sealed gate with this route's messages for a missing INBOX and LEADS_KEY. */
 const contractGate = (request: Request) =>
@@ -79,6 +107,14 @@ export async function GET(request: Request) {
       },
     });
   }
+  const link = q.get("link");
+  if (link) {
+    const c = await openOr("contract link", readContract(g.kv, g.s, link));
+    if (c instanceof Response) return c;
+    if (!c) return json({ error: "Gone." }, 404);
+    if (!c.sentAt) return json({ error: "This contract has not been sent yet." }, 409);
+    return (await notYet(g.kv, g.s, c.lead)) ?? json({ url: contractUrl(c.id) });
+  }
   const lead = q.get("lead");
   if (!lead) return json({ error: "Unknown." }, 400);
   const c = await openOr("contract of lead", contractOf(g.kv, g.s, lead));
@@ -102,26 +138,29 @@ export async function POST(request: Request) {
   if (g.error) return g.error;
   const b = await bodyOf(request);
   if (typeof b?.lead !== "string") return json({ error: "Not JSON." }, 400);
-  const lead = await openOr("contract lead", readLead(g.kv, g.s, b.lead), () =>
-    json({ error: "That lead cannot be opened. LEADS_KEY may have changed." }, 500),
-  );
+  const lead = await leadFor(g.kv, g.s, b.lead);
   if (lead instanceof Response) return lead;
-  if (!lead) return json({ error: "Gone." }, 404);
   const t = (await templates(g.kv)).find((x) => x.id === b.template) ?? (await templates(g.kv))[0];
   if (!t) return json({ error: "Add a contract template first." }, 400);
   const before = await openOr("contract before new", contractOf(g.kv, g.s, b.lead));
   if (before instanceof Response) return before;
   const email = mailable(lead.email) ? lead.email : "";
+  // A call's time, or the last job's day, is not this shoot's: {date} stays to be set.
   const c = draft(
     before?.signed ? null : before,
     b.lead,
-    { to: { name: lead.name, email }, text: fillContract(t.body, lead), template: t.id },
+    {
+      to: { name: lead.name, email },
+      text: fillContract(t.body, yesAsked() && !WON.includes(lead.stage) && confirmNeeds(lead).date ? { ...lead, when: undefined } : lead),
+      template: t.id,
+    },
     new Date().toISOString(),
   );
   if ("error" in c) return json(c, 409);
-  if (c.sentAt && UNSET.test(c.text)) return json({ error: "This contract is already with the client. Edit it instead." }, 409);
-  await writeContract(g.kv, g.s, c);
-  return json({ contract: c, url: contractUrl(c.id) });
+  const made = yesAsked() && !quoteOk(lead) ? shut(c) : c;
+  if (made.sentAt && UNSET.test(made.text)) return json({ error: "This contract is already with the client. Edit it instead." }, 409);
+  await writeContract(g.kv, g.s, made);
+  return json({ contract: made, url: contractUrl(made.id) });
 }
 
 export async function PATCH(request: Request) {
@@ -141,6 +180,9 @@ export async function PATCH(request: Request) {
   // Sent means the client can sign it, so a plain save is held too.
   if ((send || c.sentAt) && UNSET.test(c.text)) return json({ error: 'Fill in every line marked "to be set" first.' }, 400);
   if (send === "mail" && !c.to.email) return json({ error: "Add the client's email to send it." }, 400);
+  const wait = await notYet(g.kv, g.s, before.lead);
+  if (wait && send) return wait;
+  if (wait) c = shut(c);
   if (send) {
     const raw = await g.kv.get(FROM_KEY);
     const from = raw ? ((await g.s.open<InvoiceFrom>(raw).catch(logged("contract: sender block"))) ?? null) : null;
@@ -149,8 +191,10 @@ export async function PATCH(request: Request) {
   await writeContract(g.kv, g.s, c);
   let mailed: boolean | undefined;
   if (send === "mail") mailed = await sendClient(g.env.CLIENT_EMAIL, c.to.email, contractMail(c));
+  // The lead as it stands after the send: the page takes it, so its next change is not an old version's.
+  let lead: Lead | null = null;
   if (send && (send === "link" || mailed)) {
-    await contractStep(
+    lead = await contractStep(
       g.kv,
       g.s,
       c.lead,
@@ -162,5 +206,5 @@ export async function PATCH(request: Request) {
   }
   if (mailed === false)
     return json({ contract: c, url: contractUrl(c.id), error: "Saved, but the mail did not go out. Copy the link instead." }, 502);
-  return json({ contract: c, url: contractUrl(c.id), ...(mailed ? { mailed } : {}) });
+  return json({ contract: c, url: contractUrl(c.id), ...(mailed ? { mailed } : {}), ...(lead ? { lead } : {}) });
 }
