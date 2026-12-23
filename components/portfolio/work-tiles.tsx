@@ -14,6 +14,8 @@ export type WorkPayload = {
   d: string[];
   /** Its credits as one line of @handles and names, for the search. */
   c: string;
+  /** How many frames it has, for the index (lib/flags/pfindex.ts). */
+  f: number;
   cover: string;
 };
 
@@ -25,11 +27,12 @@ export type WorkItem = {
   disciplines: string[];
   /** Its credits as one line of @handles and names, for the search. */
   credits: string;
+  frames: number;
   cover: string;
 };
 
 /** The payload's keys as names, once, at the WorkIndex boundary. */
-export const workItem = (p: WorkPayload): WorkItem => ({ slug: p.s, name: p.n, disciplines: p.d, credits: p.c, cover: p.cover });
+export const workItem = (p: WorkPayload): WorkItem => ({ slug: p.s, name: p.n, disciplines: p.d, credits: p.c, frames: p.f, cover: p.cover });
 
 export const STRIP_SIZES = "(max-width: 767px) 82vw, 50vh";
 /* Phone: two columns less the page gutters, (100vw - 42px) / 2, measured at 320 to 700. 50vw sent a 2x phone the 640 rung for a 348px tile. */

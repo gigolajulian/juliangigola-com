@@ -6,6 +6,30 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.640
+
+Muse's Instagram leads reach the Leads desk as suggestions to pick from, and each lead can be marked paid or collab with a Collab view.
+
+## v3.0.639
+
+The photo viewer holds the page still behind it, the credits more button has a 44 pixel tap area, the desk calendar reads the saved hours, and saved replies can no longer be erased by an early save.
+
+## v3.0.638
+
+Pages show one footer instead of two, the brand inquiry headings are fixed, and the home page no longer downloads its wall photos twice.
+
+## v3.0.637
+
+Project pages get an Inquire bar on every set on phones, plus spacing and contrast fixes.
+
+## v3.0.636
+
+The graduation photos page shows its 14 photos again.
+
+## v3.0.635
+
+The Book a session bar on portfolio pages is removed, and three stale leads tests have their clock pinned.
+
 ## v3.0.634
 
 Leads desk: Instagram lead import and a Source filter

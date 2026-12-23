@@ -160,11 +160,11 @@ html[data-ds] .v3 .ds-more {
     color var(--ds-hover) var(--ds-out),
     border-color var(--ds-hover) var(--ds-out);
 }
-/* a 44px target around the 26px button */
+/* a 44px target around the 26px button: 24 inside its border, and 10 each side */
 html[data-ds] .v3 .ds-more::after {
   content: "";
   position: absolute;
-  inset: -9px 0;
+  inset: -10px 0;
 }
 @media (hover: hover) {
   html[data-ds] .v3 .ds-more:hover {
@@ -260,12 +260,23 @@ html[data-ds] .v3 .ds-full .ds-fr:not(.w) {
 html[data-ds] .v3 .ds-cap {
   margin: 8px 0 0;
 }
+/* A lone portrait's number starts at the photo's left edge, not at the page's: the photo is centered. */
+@media (min-width: 701px) {
+  html[data-ds] .v3 .ds-full:has(.ds-fr:not(.w)) .ds-cap {
+    width: min(calc(92svh * var(--ar)), calc(100vw - var(--g) - var(--gr)));
+    margin-inline: auto;
+  }
+}
 html[data-ds][data-v4pages~="view"] .v3 .ds-fr {
   cursor: zoom-in;
 }
 html[data-ds] .v3 .ds-fr:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
+}
+/* The sheet ends on the same gap as the spreads: its own foot was for the credits that followed it. */
+html[data-ds] .v3 #p-project .pj-flow {
+  padding-bottom: 0;
 }
 /* frames are square */
 html[data-ds] .v3 #p-project :is(.pj-r img, .pj-bts .grid > div) {
@@ -386,6 +397,21 @@ html[data-ds]:root .v3 .pj-next:has(.ds-nx-top) > b {
   line-height: 0.84;
   text-wrap: balance;
 }
+/* Beside its cover the Next band opens on a hairline, so the ask above it does not close on a second one. */
+@media (min-width: 1024px) and (min-height: 600px) {
+  html[data-ds] .v3 .pj-ask:has(+ .pj-next .ds-nx-top) {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  html[data-ds] .v3 .pj-next .ds-nx-top {
+    transition: color var(--ds-hover) var(--ds-out);
+  }
+  @media (hover: hover) {
+    html[data-ds]:root .v3 .pj-next:hover .ds-nx-top {
+      color: var(--ink);
+    }
+  }
+}
 @media (max-width: 1023px), (max-height: 599px) {
   html[data-ds]:root .v3 .pj-next:has(.ds-nx-top) {
     height: auto;
@@ -403,7 +429,7 @@ html[data-ds]:root .v3 .pj-next:has(.ds-nx-top) > b {
   html[data-ds]:root .v3 .pj-next:has(.ds-nx-top) .pj-stage::after {
     content: "";
     background:
-      linear-gradient(to bottom, rgb(var(--scrim) / 0.6), rgb(var(--scrim) / 0) 28%),
+      linear-gradient(to bottom, rgb(var(--scrim) / 0.76), rgb(var(--scrim) / 0) 28%),
       linear-gradient(to top, rgb(var(--scrim) / 0.72), rgb(var(--scrim) / 0) 50%);
   }
   html[data-ds]:root .v3 .pj-next .ds-nx-top {
@@ -1237,8 +1263,9 @@ html[data-ds] .v3 :is(.lg-clause h3, .nf-list .row .t, .ab-steps b, .kind b) {
 html[data-ds] .v3 .pj-case {
   display: grid;
   grid-template-columns: auto 1fr;
+  align-items: baseline;
   gap: 6px 18px;
-  margin: 18px 0 0;
+  margin: 0;
   max-width: 60ch;
 }
 html[data-ds] .v3 .pj-case dt {

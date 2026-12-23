@@ -21,7 +21,7 @@ import { List, ListItem } from "@astryxdesign/core/List";
 import { Calendar, type DateRange, type ISODateString } from "@astryxdesign/core/Calendar";
 import { Token } from "@astryxdesign/core/Token";
 import { Divider } from "@astryxdesign/core/Divider";
-import { EVENTS, HOURS } from "@/lib/booking/rules";
+import { EVENTS, windowOn, type Hours } from "@/lib/booking/rules";
 import { TZ, DAY_MS } from "@/lib/time-zone";
 import { startsFor, instantIn } from "@/lib/booking/slots";
 import type { LeadSummary } from "@/lib/leads/leads";
@@ -54,9 +54,9 @@ export function daysOf(start: string, end: string) {
   return out;
 }
 
-/** The open stretches of `day` within Julian's hours, minus what is busy. */
-export function openSpans(day: string, busy: { start: number; end: number }[], now: number) {
-  const h = HOURS[weekday(day)];
+/** The open stretches of `day` within Julian's saved hours, minus what is busy. */
+export function openSpans(day: string, busy: { start: number; end: number }[], now: number, hours: Hours) {
+  const h = windowOn(hours, day, weekday(day));
   if (!h) return [];
   let spans = [[instantIn(...ymd(day), h[0]), instantIn(...ymd(day), h[1])]];
   for (const b of busy)
@@ -304,7 +304,20 @@ function Availability({ size, today, now }: { size: Size; today: string; now: nu
   const month = sel.start.slice(0, 7);
   const from = `${month}-01`;
   const to = plus(`${plus(`${month}-01`, 62).slice(0, 7)}-01`, -1);
-  const { data, error, byDay, retry } = useRange(from, to, tick);
+  const { data, error: calError, byDay, retry } = useRange(from, to, tick);
+  // The hours the booking page offers, never the defaults in the code.
+  const [hours, setHours] = React.useState<Hours | null>(null);
+  const [hoursError, setHoursError] = React.useState(false);
+  const readHours = React.useCallback(
+    () =>
+      adminCall<{ hours?: Hours }>("/api/booking/hours").then(
+        (o) => (o.hours ? (setHours(o.hours), setHoursError(false)) : setHoursError(true)),
+        () => setHoursError(true),
+      ),
+    [],
+  );
+  React.useEffect(() => void readHours(), [readHours]);
+  const error = calError || hoursError;
   const day = sel.start;
   const many = sel.end > sel.start;
   const past = day < today;
@@ -330,13 +343,13 @@ function Availability({ size, today, now }: { size: Size; today: string; now: nu
     ...events.filter((e) => !e.free).map((e) => ({ start: Date.parse(e.start), end: Date.parse(e.end) })),
     ...(on?.busy ?? []).map((b) => ({ start: Date.parse(b.start), end: Date.parse(b.end) })),
   ];
-  const spans = openSpans(day, busy, now);
+  const spans = hours ? openSpans(day, busy, now, hours) : [];
   const startOf = (d: string) => instantIn(...ymd(d), 0);
-  const starts = startsFor(EVENTS.portraits, busy, startOf(day), startOf(plus(day, 1)), now);
+  const starts = hours ? startsFor(EVENTS.portraits, busy, startOf(day), startOf(plus(day, 1)), now, hours) : [];
   const blocks = (data?.events ?? []).filter((e) => e.block).sort((a, b) => a.start.localeCompare(b.start));
   const status = past
     ? "Past"
-    : !HOURS[weekday(day)]
+    : hours && !windowOn(hours, day, weekday(day))
       ? "Closed"
       : spans.length
         ? `Open ${spans.map(([a, b]) => range(a, b)).join(", ")}`
@@ -347,7 +360,7 @@ function Availability({ size, today, now }: { size: Size; today: string; now: nu
       <Eyebrow>{many ? `${spoken(sel.start).toUpperCase()} TO ${spoken(sel.end).toUpperCase()}` : spoken(day).toUpperCase()}</Eyebrow>
       {many ? null : (
         <Text type="code" size="sm" color={status.startsWith("Open") ? "accent" : "secondary"}>
-          {data ? status : "Reading the calendar"}
+          {data && hours ? status : error ? "Could not read this day" : "Reading the calendar"}
         </Text>
       )}
       {!many && (events.length || on?.busy.length) ? (
@@ -438,7 +451,8 @@ function Availability({ size, today, now }: { size: Size; today: string; now: nu
   const reads = <Calendars extras={data?.extras} post={post} working={working} />;
   const main = (
     <VStack gap={6}>
-      {error ? <FailedRetry what="the calendar" rows={1} onRetry={retry} /> : null}
+      {calError ? <FailedRetry what="the calendar" rows={1} onRetry={retry} /> : null}
+      {hoursError ? <FailedRetry what="your hours" rows={1} onRetry={readHours} /> : null}
       <HStack gap={6} vAlign="start" wrap="wrap">
         <Calendar
           mode="range"
@@ -471,9 +485,9 @@ function Availability({ size, today, now }: { size: Size; today: string; now: nu
               />
             ))}
           </List>
-        ) : !data && !error ? (
+        ) : !data && !calError ? (
           <LoadingRows kind="agenda" rows={1} />
-        ) : error ? null : (
+        ) : calError ? null : (
           <EmptyLine rows={1}>Nothing blocked these two months.</EmptyLine>
         )}
       </VStack>

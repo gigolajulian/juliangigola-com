@@ -3,8 +3,6 @@ import { shareOg } from "@/lib/og/share";
 import { LdJson } from "@/components/site/ld-json";
 import { portfolioGraph } from "@/lib/og/seo";
 import { WorkIndex } from "@/components/portfolio/work";
-import { BookCta } from "@/components/portfolio/book-cta";
-import { ctaLine } from "@/lib/booking/cta-line";
 import type { WorkPayload } from "@/components/portfolio/work-tiles";
 import type { FrameItem } from "@/components/portfolio/frame-view";
 import { CATEGORIES, PROJECTS, categoryLabel } from "@/lib/work/work";
@@ -31,6 +29,7 @@ const WORK: WorkPayload[] = PROJECTS.map((p, i) => [p, i] as const)
     n: p.name,
     d: p.categories.map(categoryLabel),
     c: p.credits.map((c) => (c.handle ? `@${c.handle}` : c.name)).join(" "),
+    f: p.images.length,
     cover: p.cover.src,
   }));
 
@@ -73,7 +72,6 @@ export default function WorkPage() {
     <>
       <LdJson data={portfolioGraph()} />
       <WorkIndex work={WORK} chip={CHIP} frames={FRAMES} />
-      <BookCta line={ctaLine()} />
     </>
   );
 }

@@ -7,6 +7,7 @@ import { PROJECTS, categoryLabel } from "@/lib/work/work";
 const list: WorkItem[] = PROJECTS.slice(0, 8).map((p) => ({
   slug: p.slug,
   name: p.name,
+  frames: p.images.length,
   disciplines: p.categories.map(categoryLabel),
   credits: "",
   cover: p.cover.src,

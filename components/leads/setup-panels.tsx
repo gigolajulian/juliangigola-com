@@ -203,15 +203,19 @@ export function HoursDesk() {
   );
 }
 
-/** The saved replies. `error`: why the list did not load, shown above it. */
+/** The saved replies. `ready`: the list is in; until then nothing here can be saved, since a save replaces the whole list. `error`: why it did not load. */
 export function TemplatesDesk({
   templates,
   saved,
+  ready = true,
   error,
+  retry,
 }: {
   templates: Template[];
   saved: (t: Template[]) => void;
+  ready?: boolean;
   error?: string | null;
+  retry?: () => void;
 }) {
   const [list, setList] = React.useState(templates);
   const [note, setNote] = React.useState<string | null>(null);
@@ -228,9 +232,12 @@ export function TemplatesDesk({
     <Page gap={6} maxWidth={640} meta="Saved replies" title="Settings">
       <Text color="secondary">{"{first}, {name}, {kind} and {when} fill in for each lead."}</Text>
       {error ? (
-        <Text type="code" size="sm" color="secondary" role="status">
-          {error}
-        </Text>
+        <HStack gap={3} vAlign="center">
+          <Text type="code" size="sm" color="secondary" role="status">
+            {error}
+          </Text>
+          {retry ? <Button label="Retry" variant="secondary" size="sm" onClick={retry} /> : null}
+        </HStack>
       ) : null}
       {list.map((t, i) => (
         <Card key={t.id + i} padding={4}>
@@ -248,9 +255,10 @@ export function TemplatesDesk({
         <Button
           label="Add a template"
           variant="secondary"
+          isDisabled={!ready}
           onClick={() => setList([...list, { id: `t${Date.now()}`, name: "New template", subject: "", body: "Hi {first},\n\n\n\nJulian" }])}
         />
-        <Button label="Save templates" variant="primary" onClick={save} />
+        <Button label="Save templates" variant="primary" isDisabled={!ready} onClick={save} />
       </HStack>
       {note ? (
         <Text type="code" size="sm" color="secondary" role="status">
