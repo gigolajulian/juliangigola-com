@@ -24,7 +24,7 @@ const jobStart = (all: LeadEvent[]) =>
     return opensJob({ stage: was.at, outcome: was.outcome }, e.kind, isStage(e.note) ? e.note : undefined);
   });
 
-/** What the site booked and nothing cancelled: the sessions, and whether the lead's `when` is a call's (the last thing booked was one). */
+/** What the site booked and nothing cancelled: the sessions, the kind of the last thing booked, and whether the lead's `when` is a call's (that was one). */
 function booked(all: LeadEvent[]) {
   const cancelled = new Set(all.filter((e) => e.kind === "cancel").map((e) => e.ref));
   const stand = all.filter((e) => (e.kind === "booking" || e.kind === "call") && !cancelled.has(`cancel:${e.ref}`));
@@ -33,11 +33,23 @@ function booked(all: LeadEvent[]) {
     (e) => stand.includes(e) || (e.kind === "reschedule" && stand.some((b) => b.ref && b.ref === e.ref?.split(":")[0])),
   );
   const by = last?.kind === "reschedule" ? stand.find((b) => b.ref === last.ref?.split(":")[0]) : last;
-  return { sessions: stand.filter((e) => e.kind === "booking"), call: by?.kind === "call" };
+  return { sessions: stand.filter((e) => e.kind === "booking"), kind: by?.kind, call: by?.kind === "call" };
 }
 
 /** The whole log and the lead's own events, oldest first. */
 const events = (l: Lead, log: LeadEvent[]) => [...log, ...newEvents(log, l.events)].sort((a, b) => ms(a.at) - ms(b.at));
+
+/**
+ * The job at hand: the whole log oldest first, the Pacific day a new job opened after one that closed (none on a first
+ * job), whether a date is this job's, and what kind of booking still stands.
+ */
+export function jobOf(l: Lead, log: LeadEvent[] = []) {
+  const all = events(l, log);
+  // By the Pacific day: money logged by hand carries a day, not an hour.
+  const start = jobStart(all);
+  const from = start && day(start.at, GRACE_MS);
+  return { all, from, ours: (at: string) => !from || day(at) >= from, booked: booked(all).kind };
+}
 
 /** A session booked on the site still stands, so the shoot date is that booking's and never one set by hand. */
 export function siteBooked(l: Lead, log: LeadEvent[] = [], now = Date.now()): boolean {
@@ -52,16 +64,13 @@ export function siteBooked(l: Lead, log: LeadEvent[] = [], now = Date.now()): bo
 
 /** What a move to Confirmed is missing. `log`: the client's whole activity log, since a lead keeps only its last 50 events. */
 export function confirmNeeds(l: Lead, log: LeadEvent[] = [], now = Date.now()): { date: boolean; paid: boolean } {
-  const all = events(l, log);
-  // By the Pacific day: money logged by hand carries a day, not an hour.
-  const start = jobStart(all);
-  const from = start && day(start.at, GRACE_MS);
+  const { all, from, ours: since } = jobOf(l, log);
   // A cancelled call is not a cancelled job.
   const cancel = all.findLast(
     (e) => e.kind === "cancel" && !all.some((c) => c.kind === "call" && c.ref && e.ref === `cancel:${c.ref}`),
   )?.at;
   const ours = (at: string, ref?: string) =>
-    (!from || day(at) >= from) &&
+    since(at) &&
     // A payment logged for a past day sits at noon UTC (`cleanPayment`), so on the day of a cancel it may be either side of it.
     (!cancel || ms(at) > ms(cancel) || (!!ref?.startsWith(HAND_PAY) && at.endsWith("T12:00:00.000Z") && day(at) === day(cancel)));
 

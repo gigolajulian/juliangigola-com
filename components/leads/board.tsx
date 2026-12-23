@@ -13,6 +13,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
 import { daysInStage, overStage, STAGE_DAYS, STAGES, shootTag, type LeadSummary, type Stage } from "@/lib/leads/leads";
 import { dollarsLabel, nextStep } from "@/lib/leads/lead-desk";
+import { LEAD_LOOK } from "@/lib/flags/leadlook";
 import { DAY_MS } from "@/lib/time-zone";
 
 const COLUMNS: readonly Stage[] = STAGES.filter((s) => s !== "Lost");
@@ -98,7 +99,7 @@ export function BoardDesk({
                     }}
                     style={{ cursor: "grab" }}
                   >
-                    <Card padding={3} data-lead-card="">
+                    <Card padding={3} {...(LEAD_LOOK ? { "data-lead-card": "" } : {})}>
                       <VStack gap={1}>
                         <Text type="label">{l.name || l.email}</Text>
                         <HStack gap={2} vAlign="center">

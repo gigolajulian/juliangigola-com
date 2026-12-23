@@ -29,10 +29,26 @@ describe("lastWrote", () => {
     expect(lastWrote(lead({ events }), null)).toBe("2026-12-10T10:00:00Z");
   });
   it("says never only when the whole log is in and nothing was dropped", () => {
-    const booking = ev("booking", "2026-12-18T10:00:00Z");
-    expect(lastWrote(lead({ events: [booking] }), [])).toBeNull();
-    expect(lastWrote(lead({ events: [booking] }), null)).toBeUndefined();
-    expect(lastWrote(lead({ events: Array(50).fill(booking) }), [])).toBeUndefined();
+    const replied = ev("replied", "2026-12-18T10:00:00Z");
+    expect(lastWrote(lead({ events: [replied] }), [])).toBeNull();
+    expect(lastWrote(lead({ events: [replied] }), null)).toBeUndefined();
+    expect(lastWrote(lead({ events: Array(50).fill(replied) }), [])).toBeUndefined();
+  });
+  it.each(["added", "booking", "call"] as const)("never says never of a lead whose record starts with %s", (kind) => {
+    const e = ev(kind, "2026-12-18T10:00:00Z", { ref: "x1" });
+    expect(lastWrote(lead({ events: [e] }), [])).toBeUndefined();
+    expect(lastWrote(lead(), [e])).toBeUndefined();
+  });
+  it("never takes the first DM for the last, nor a day before one he answered", () => {
+    const first = ev("inquiry", "2026-12-10T10:00:00Z", { ref: "dm:instagram:t1" });
+    const later = (kind: LeadEvent["kind"], at: string) => ev(kind, at, { ref: `dm:instagram:t1:${at}` });
+    const dm = (...events: LeadEvent[]) => lastWrote(lead({ dm: "instagram", events }), []);
+    expect(dm()).toBeUndefined();
+    expect(dm(first)).toBeUndefined();
+    expect(dm(first, later("wrote", "2026-12-15T10:00:00Z"))).toBe("2026-12-15T10:00:00Z");
+    expect(dm(first, later("wrote", "2026-12-15T10:00:00Z"), later("replied", "2026-12-17T10:00:00Z"))).toBeUndefined();
+    // A site lead who also sent a DM: the form is older than the DM, so it is not the last either.
+    expect(lastWrote(lead({ events: [ev("inquiry", "2026-12-01T10:00:00Z", { ref: "msg:1" }), first] }), [])).toBeUndefined();
   });
 });
 
@@ -67,7 +83,6 @@ describe("standingOf", () => {
     ["money in", { invoices: [invoice({ paidAt: "2026-12-21T20:00:00Z" })] }, "Invoiced $900, paid in full."],
     ["a call to come", { when: "2027-01-05T18:00:00Z", events: [ev("call", "2026-12-20T20:00:00Z", { ref: "c1" })] }, "The call is on Jan 5, 2027."],
     ["a session gone", { when: "2026-12-21T18:00:00Z", events: [ev("booking", "2026-12-20T20:00:00Z", { ref: "b1" })] }, "The session was on Dec 21."],
-    ["a booking the last events no longer name", { when: "2026-12-21T18:00:00Z" }, "The booking was on Dec 21."],
     ["his own date", { when: "2026-12-21T18:00:00Z", shootOn: "2026-12-30" }, "The shoot is on Dec 30."],
     ["a contract", { contract: "Signed" }, "The contract is signed."],
     ["edits due", { deliver: { due: "2026-12-30", count: 20 } }, "20 edits are due Dec 30."],
@@ -81,6 +96,66 @@ describe("standingOf", () => {
     expect(says({ deposit, events: [paid, back] })).not.toContain("deposit");
     // The refund may be on the whole log only.
     expect(standingOf(lead({ deposit, events: [paid] }), now, [back])).not.toContain("deposit");
+  });
+
+  it("leaves out a time nothing on the record booked, and finds a booking on the whole log", () => {
+    const when = "2026-12-21T18:00:00Z";
+    expect(says({ when })).toBe("Noor has been at Quoted since Dec 19.");
+    expect(standingOf(lead({ when }), now, [ev("booking", "2026-12-20T20:00:00Z", { ref: "b1" })])).toContain("The session was on Dec 21.");
+    const cancelled = [ev("call", "2026-12-20T20:00:00Z", { ref: "c1" }), ev("cancel", "2026-12-20T21:00:00Z", { ref: "cancel:c1" })];
+    expect(says({ when, events: cancelled })).not.toContain("Dec 21");
+  });
+
+  it("never calls a refunded invoice paid in full", () => {
+    const at = "2026-12-20T21:00:00Z";
+    const paid = invoice({ payments: [{ at, amount: 700, how: "Stripe", ref: "pi_9" }] });
+    const events = [ev("payment", at, { ref: "pi_9", amount: 700 })];
+    const back = ev("refund", "2026-12-21T20:00:00Z", { ref: "refund-pi_9", amount: 700 });
+    expect(says({ invoices: [paid], events })).toContain("Invoiced $900, paid in full.");
+    expect(says({ invoices: [paid], events: [...events, back] })).toMatch(/ Invoiced \$900\.$/);
+    expect(standingOf(lead({ invoices: [paid], events }), now, [back])).toMatch(/ Invoiced \$900\.$/);
+    // One from before the invoice was not its money.
+    expect(says({ invoices: [paid], events: [{ ...back, at: "2026-12-15T20:00:00Z" }, ...events] })).toContain("paid in full");
+  });
+
+  describe("for a client back with a new job", () => {
+    const OLD = "2026-11-20T20:00:00Z";
+    const NEW = "2026-12-21T20:00:00Z";
+    const past = [ev("inquiry", "2026-11-15T20:00:00Z", { ref: "m1" }), ev("stage", "2026-12-01T20:00:00Z", { note: "Delivered" })];
+    const again = ev("inquiry", "2026-12-19T20:00:00Z", { ref: "m2" });
+    const only = "Noor has been at Quoted since Dec 19.";
+    const quoteDoc = (at: string) => ({ ...invoice({ no: "Q1126", at }), sentAt: at });
+    // The fact, and what the log says of it when it has a line.
+    it.each<[string, (at: string) => Partial<Lead>, (at: string) => LeadEvent[], string]>([
+      ["a signed contract", () => ({ contract: "Signed" }), (at) => [ev("contract", at, { ref: "signed:k1" })], "The contract is signed."],
+      ["a sent contract", () => ({ contract: "Sent" }), (at) => [ev("mail", at, { mail: { to: "client", kind: "contract" } })], "The contract is sent."],
+      ["a gift", () => ({ paidInFull: "gift" }), (at) => [ev("booking", at, { ref: "b1" })], "A gift paid for the session in full."],
+      ["an invoice", (at) => ({ invoices: [invoice({ at })] }), () => [], "Invoiced $900, $700 still owed."],
+      ["a price", () => ({ quote: 950 }), (at) => [ev("quote", at, { note: "950" })], "The quoted price is $950."],
+      ["a quote", (at) => ({ quotes: [quoteDoc(at)] }), () => [], "Quote Q1126 went out Dec 21."],
+      ["edits due", () => ({ deliver: { due: "2026-12-30" } }), (at) => [ev("edit", at, { note: "delivery" })], "The edits are due Dec 30."],
+      ["a session", (at) => ({ when: at }), (at) => [ev("booking", at, { ref: "b1" })], "The session was on Dec 21."],
+    ])("says %s only when it is this job's", (_, fact, trace, text) => {
+      const at = (day: string) =>
+        says({ ...fact(day), events: [...past, again, ...trace(day)].sort((a, b) => a.at.localeCompare(b.at)) });
+      expect(at(OLD)).toBe(only);
+      expect(at(NEW)).toBe(`${only} ${text}`);
+      // The start of the new job may be on the whole log only.
+      expect(standingOf(lead(fact(OLD)), now, [...past, ...trace(OLD), again])).toBe(only);
+    });
+
+    it("leaves out what has no date", () => {
+      const facts: Partial<Lead> = { kind: "portrait", contract: "Signed", paidInFull: "gift", quote: 950, deliver: { due: "2026-12-30" } };
+      expect(says({ ...facts, events: [...past, again] })).toBe(only);
+      expect(says({ stage: "Lost", lostReason: "Price", events: [...past, again] })).toBe("This was lost on Dec 19.");
+    });
+
+    it("says the stage alone while a full list may have dropped the new job's start", () => {
+      const events = Array.from({ length: 50 }, (_, i) => ev("proofs", again.at, { ref: `p${i}` }));
+      const l = lead({ contract: "Signed", kind: "portrait", events });
+      expect(standingOf(l, now, null)).toBe(only);
+      expect(standingOf(l, now, [])).toContain("The contract is signed.");
+    });
   });
 
   it("says who wrote last only when it was him", () => {

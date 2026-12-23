@@ -955,7 +955,7 @@ export function LeadDesk({
         content={
           <LayoutContent role="main" label="Lead" padding={4}>
             <VStack gap={4}>
-              {LEAD_LOOK && lead ? <Standing text={standingOf(lead, now(), log ?? [])} /> : null}
+              {LEAD_LOOK && lead ? <Standing text={standingOf(lead, now(), log)} /> : null}
               {nextCard}
               {/* Conversation first: both sides of the mail, the words where the reply desk holds them. */}
               {lead ? (
