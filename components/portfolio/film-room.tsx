@@ -20,6 +20,8 @@ const STILL_SIZES = "(min-width: 700px) 150px, 40vw";
 
 const clock = (s: number) => `${pad(Math.floor(s / 60))}:${pad(Math.floor(s % 60))}`;
 const now = () => Date.now();
+/** The bar, which from 700 hides until a film has started (film-room.css). */
+const BAR = ".fr-ctl";
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lineOf = (v: Video) => (v.id === "reel" ? "Reel" : [sectionName(v.section), creditOf(v), v.year].filter(Boolean).join(" · "));
 /** Never offered as the next film: an hour long (Julian). */
@@ -119,6 +121,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   const runs = React.useRef(0); // a new frame for every start: a reused one still carries the last player's messages
   const ending = React.useRef(0); // a film that ended waits for the next still; any press since then calls that off
   const aimed = React.useRef(0); // the title last pointed at, or the film last opened
+  const going = React.useRef(false); // a press to play waits for its film's still: pointing at another title does not cancel it
   const seekOnPlay = React.useRef(0);
   const unmutedAt = React.useRef(0);
 
@@ -136,7 +139,14 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
       JSON.stringify(v.provider === "youtube" ? { event: "command", func: yt, args } : { method: vimeo, value }),
       "*",
     );
-  const resume = () => post("playVideo", [], "play");
+  /* A control about to hide hands the focus to the film, so it never falls back to the top of the page. */
+  const keep = (parts: string) => {
+    if (document.activeElement?.closest(parts)) hit.current?.focus({ preventScroll: true });
+  };
+  const resume = () => {
+    keep(".fr-films"); // the titles leave as it plays
+    post("playVideo", [], "play");
+  };
   const pause = () => {
     unmutedAt.current = 0; // this pause is the visitor's, not the browser's
     post("pauseVideo", [], "pause");
@@ -151,8 +161,8 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     turn.current++;
     ending.current++;
     mark(film);
-    // The buttons and titles over the film leave with the lights: a focus on one moves to the film.
-    if (document.activeElement?.closest(".fr-over, .fr-films")) hit.current?.focus({ preventScroll: true });
+    going.current = false;
+    keep(".fr-over, .fr-films");
     seekOnPlay.current = from;
     setSound(loud);
     setAt(from);
@@ -164,8 +174,10 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   const open = async (to: number, play: boolean, { loud = sound, anchor = true } = {}) => {
     const mine = ++turn.current;
     aimed.current = to;
+    going.current = play;
     await ready(posterFor(films[to]));
     if (mine !== turn.current) return;
+    if (!play) keep(BAR);
     ending.current++;
     setI(to);
     setRun(null);
@@ -179,15 +191,13 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   };
   /* Pointing at a title shows its film. On a move, never on the list appearing under a still pointer. */
   const aim = (k: number) => {
-    if (phase !== "started" && k !== aimed.current) void open(k, false, { anchor: false });
+    if (phase !== "started" && !going.current && k !== aimed.current) void open(k, false, { anchor: false });
   };
   const pick = (k: number) => {
     scrollTop();
     if (k !== i || phase === "done") void open(k, true);
-    else if (run) {
-      hit.current?.focus({ preventScroll: true }); // the titles leave as it plays
-      resume();
-    } else mount(v, at, sound);
+    else if (run) resume();
+    else mount(v, at, sound);
   };
   const toggle = () => {
     if (phase === "done") void open(n, true);
@@ -224,6 +234,8 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
   /* The browser's own full screen where it is allowed; the whole window where it is not (iPhone). */
   const switchFull = () => {
     const to = !full;
+    if (to) keep(".fr-films, .fr-st");
+    else if (phase !== "started") keep(BAR);
     setFull(to);
     if (to) document.documentElement.requestFullscreen?.().catch(() => {});
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -235,6 +247,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     await ready(posterFor(next));
     if (mine !== ending.current) return;
+    keep(BAR);
     aimed.current = -1; // the picture is the next film's now
     setRun(null);
     setLive(false);
@@ -383,12 +396,11 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
       kinds.forEach((k) => removeEventListener(k, poke));
     };
   }, [on]);
-  /* While the wall lies under the site header, the header sits clear on it (ds.css, `data-ds-over`), as on the homepage. */
-  const wall = React.useRef<HTMLElement>(null);
+  /* While the film lies under the site header, the header sits clear on it (ds.css, `data-ds-over`), as on the homepage. */
   React.useEffect(() => {
     const html = document.documentElement;
     const wide = matchMedia("(min-width: 700px)");
-    const lie = () => html.toggleAttribute("data-ds-over", wide.matches && (wall.current?.getBoundingClientRect().bottom ?? 0) > 60);
+    const lie = () => html.toggleAttribute("data-ds-over", wide.matches && (hit.current?.getBoundingClientRect().bottom ?? 0) > 60);
     lie();
     addEventListener("scroll", lie, { passive: true });
     addEventListener("resize", lie);
@@ -452,7 +464,7 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
       data-full={full || undefined}
       data-idle={(idle && on) || undefined}
     >
-      <section className="fr-wall" aria-label="Film" ref={wall}>
+      <section className="fr-wall" aria-label="Film">
         <div className="fr-g fr-hd">
           <h1>Motion</h1>
           <p className="lbl mute">{films.length} films</p>
@@ -591,7 +603,8 @@ export function FilmRoom({ films, slugOf, children }: { films: Video[]; slugOf: 
           ))}
         </ol>
       </section>
-      {children}
+      {/* Only this sinks as the footer comes up (foot.tsx), never the wall: the header is still on it. */}
+      <div data-sink>{children}</div>
     </div>
   );
 }

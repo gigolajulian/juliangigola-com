@@ -97,6 +97,28 @@ describe("the film room (?filmroom=1)", () => {
     expect(document.querySelector(".fr-films [aria-current]")!.textContent).toBe("04The Description");
   });
 
+  it("plays the title that was pressed, though the pointer crosses another while its still loads", async () => {
+    const go: (() => void)[] = [];
+    HTMLImageElement.prototype.decode = () => new Promise<void>((r) => go.push(r));
+    room();
+    fireEvent.click(screen.getByRole("button", { name: /05 ?Wonderland/ }));
+    fireEvent.pointerMove(screen.getByRole("button", { name: /06 ?Pear VC/ }), { pointerType: "mouse" });
+    await act(async () => go.forEach((g) => g()));
+    expect(document.querySelector("iframe")!.src).toContain("9QGO20Jgz7s");
+  });
+
+  it("hands the focus to the film when the control that has it hides", async () => {
+    room();
+    fireEvent.click(screen.getByRole("button", { name: "Play Director’s Reel" }));
+    await tell({ event: "playProgress", data: { seconds: 8, duration: 64 } });
+    await tell({ event: "pause" });
+    const next = screen.getByRole("button", { name: "Next film" });
+    next.focus();
+    fireEvent.click(next);
+    await screen.findByRole("heading", { level: 2, name: "Clean" });
+    expect(document.activeElement!.className).toBe("fr-hit");
+  });
+
   it("gives every start its own frame, so the last player's messages are not taken for the new one's", async () => {
     room();
     fireEvent.click(screen.getByRole("button", { name: "Play Director’s Reel" }));

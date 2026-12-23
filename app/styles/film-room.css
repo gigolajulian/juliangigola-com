@@ -118,12 +118,13 @@
   .film-room section>.fr-scr{display:block;height:100%;padding:0}
   .fr-scr>.fr-box{height:calc(100% - var(--s));aspect-ratio:auto}
   /* the ground for the titles and the header, gone while it plays */
-  .fr-box::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgb(var(--scrim) / .8),rgb(var(--scrim) / .6) 26%,transparent 64%),linear-gradient(rgb(var(--scrim) / .7),transparent 26%);transition:opacity var(--ds-small) var(--ds-out)}
+  .fr-box::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgb(var(--scrim) / .8),rgb(var(--scrim) / .6) 26%,transparent 64%),linear-gradient(rgb(var(--scrim) / .8),rgb(var(--scrim) / .66) 110px,transparent 260px);transition:opacity var(--ds-small) var(--ds-out)}
   [data-lights] .fr-box::before{opacity:0}
   /* under the header, while it shows over a playing film */
   .fr-box::after{content:"";position:absolute;inset:0 0 auto;z-index:1;height:128px;pointer-events:none;background:linear-gradient(rgb(var(--scrim) / .8),rgb(var(--scrim) / .55) 45%,transparent);opacity:0;transition:opacity var(--ds-small) var(--ds-out)}
   [data-lights] .film-room:not([data-idle],[data-full]) .fr-box::after{opacity:1}
   .v3 .film-room .fr-films{position:absolute;z-index:6;left:var(--g);bottom:calc(var(--s) + 16px);--ink:rgb(var(--on-photo));--mute:rgb(var(--on-photo) / .62);--accent:var(--fr-lift)}
+  .fr-films button:not([aria-current]) .lbl{color:rgb(var(--on-photo) / .8)}
   [data-phase=started] .fr-films{translate:0 -56px}
   .v3 .film-room .fr-films button{min-height:var(--rows)}
   .fr-over{justify-items:end;text-align:right;padding:128px 16px 16px;background:linear-gradient(transparent,rgb(var(--scrim) / .8) 60%)}
@@ -144,7 +145,8 @@
 @media (min-width:700px) and (max-height:560px){
   .film-room .fr-wall{height:calc(100svh + var(--s));min-height:0}
   .v3 .film-room .fr-films{display:grid;grid:repeat(5,auto)/auto-flow max-content;column-gap:24px}
-  .fr-films b{font-size:1.25rem}
+  .fr-films b{font-size:20px}
+  .fr-box::before{background:linear-gradient(90deg,rgb(var(--scrim) / .8),rgb(var(--scrim) / .72) 55%,transparent 90%),linear-gradient(rgb(var(--scrim) / .8),rgb(var(--scrim) / .66) 100px,transparent 200px)}
   [data-phase=started] .fr-hd{opacity:0} /* the titles have moved up for the bar */
 }
 @media (min-width:700px){
@@ -168,4 +170,4 @@
 @media (min-width:1024px){[data-film-full] .fr-cn{display:block;width:40ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 
 @media (max-width:299.98px){.fr-btns .btn{width:100%}}
-@media (prefers-reduced-motion:reduce){:root:has(.film-room),:root:has(.film-room) :is(body,.v4f,.site-hdr.show),.film-room,.film-room *{transition:none!important;animation:none!important}:root[data-lit] :is(.fr-ttl,.mo-end){animation:none!important}}
+@media (prefers-reduced-motion:reduce){:root:has(.film-room),:root:has(.film-room) :is(body,.v4f,.site-hdr.show),.film-room,.film-room *,.film-room *::before,.film-room *::after{transition:none!important;animation:none!important}:root[data-lit] :is(.fr-ttl,.mo-end){animation:none!important}}
