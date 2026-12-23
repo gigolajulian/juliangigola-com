@@ -374,6 +374,8 @@ export type Change = {
   source?: string;
   /** The company they wrote from (the brand inquiry); only the first one sticks, and never over what he typed. */
   company?: string;
+  /** An inquiry's brief as a plan (`lib/leads/shoot-brief.ts`): only while the lead has none, never over his. */
+  plan?: ShootPlan;
   /** Kind "abandoned": the session (event slug) and the time they had picked, and the number they typed. */
   abandoned?: { slug: string; slot?: string };
   phone?: string;
@@ -509,6 +511,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   if (c.snippet !== undefined) Object.assign(next, { snippet: c.snippet.replace(/\s+/g, " ").trim().slice(0, 140), refs: c.refs });
   if (c.source && !next.source) next.source = c.source.slice(0, 40);
   if (c.company && !next.company) next.company = c.company.slice(0, 80);
+  if (c.plan && !next.plan) next.plan = c.plan;
 
   const want = asks[event.kind];
   if (want && (rank(want) > rank(next.stage) || (want === "Inquiry" && closed(next.stage)) || !lead)) {
