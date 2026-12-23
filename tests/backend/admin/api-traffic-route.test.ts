@@ -105,14 +105,14 @@ describe("GET /api/traffic", () => {
       { step: "other", n: 99 },
     ];
     const o = await (await get("signed-in")).json();
-    expect(o.funnel).toEqual({ book: 40, time: 20, pay: 8, paid: 4, contact: 6, sent: 0 });
+    expect(o.funnel).toEqual({ book: 40, time: 20, pay: 8, paid: 4, contact: 6, sent: 0, plan: 0, plansent: 0 });
     const sql = queries.find((q) => q.includes("jg_beacon"))!;
     expect(sql).toContain("blob2 = 'event'");
     expect(sql).toContain("INTERVAL '7' DAY");
   });
 
   it("shows zeros for an empty range and for a dataset with no data yet", async () => {
-    const zeros = { book: 0, time: 0, pay: 0, paid: 0, contact: 0, sent: 0 };
+    const zeros = { book: 0, time: 0, pay: 0, paid: 0, contact: 0, sent: 0, plan: 0, plansent: 0 };
     expect((await (await get("signed-in")).json()).funnel).toEqual(zeros);
     funnelRows = new Error("unknown table jg_beacon");
     const res = await get("signed-in");

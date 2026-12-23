@@ -24,6 +24,8 @@ import {
 } from "@/lib/work/videos";
 import { noSubscribe, pad } from "@/lib/utils";
 import { Icon } from "@/components/site/icon";
+import { FilmRoom } from "@/components/portfolio/film-room";
+import { filmRoomOn, useFilmRoom } from "@/lib/flags/filmroom";
 
 /* JG V3 Motion (Julian): A as an index over one full-screen stage;
    scrolling swaps the film and its title, bottom left. Phones get the same
@@ -57,9 +59,12 @@ const rank = (v: Video) => ORDER.indexOf(v.id) + 1 || 99;
    Dide O Del under Paydar (Julian). */
 const markOf = (client: string) =>
   client === "Sammy Shiblaq" ? "empire" : client === "Imanemun" ? "paydar" : client.toLowerCase().replace(/\s+/g, "-");
+/** A film's anchor on this page, its client's slug: client logos and the home's film list link to it. */
+const anchorOf = (v: Video) => (v.client ? markOf(v.client) : "");
 const subOf = (v: Video) => (v.id === "reel" ? "Reel" : [creditOf(v), v.year ?? sectionName(v.section)].filter(Boolean).join(" · "));
 /* What the film is, in one line: "Music video · Artist" or "Brand film · Client". The reel is the reel. */
-const tagOf = (v: Video) => (v.id === "reel" ? "Reel" : [v.section === "music" ? "Music video" : "Brand film", creditOf(v)].filter(Boolean).join(" · "));
+const tagOf = (v: Video) =>
+  v.id === "reel" ? "Reel" : [v.section === "music" ? "Music video" : "Brand film", creditOf(v)].filter(Boolean).join(" · ");
 const still = () => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* A muted preview. YouTube draws its own controls while a film loads, is
@@ -280,13 +285,17 @@ function Player({ v, list, onGo, onClose }: { v: Video | null; list: Video[]; on
           {/* Paused (Julian): the outer thirds step to the film before and after. */}
           {paused && prev ? (
             <button type="button" className="pl-step prev" onClick={() => onGo(prev)}>
-              <span className="lbl"><Icon name="left" /> {pad(n - 1 + k)}</span>
+              <span className="lbl">
+                <Icon name="left" /> {pad(n - 1 + k)}
+              </span>
               <b>{prev.title}</b>
             </button>
           ) : null}
           {paused && next ? (
             <button type="button" className="pl-step next" onClick={() => onGo(next)}>
-              <span className="lbl">{pad(n + 1 + k)} <Icon name="right" /></span>
+              <span className="lbl">
+                {pad(n + 1 + k)} <Icon name="right" />
+              </span>
               <b>{next.title}</b>
             </button>
           ) : null}
@@ -573,11 +582,45 @@ export function VideoIndex({ videos, onwards }: { videos: Video[]; onwards?: { h
   const close = React.useCallback(() => setPlaying(null), []);
   /* A client logo links here as #<client slug>: open on that client's film. */
   React.useEffect(() => {
+    if (filmRoomOn()) return; // the room opens its own
     const j = all.findIndex((f) => f.client && `#${markOf(f.client)}` === location.hash);
     if (j < 1) return;
     const phone = matchMedia("(max-width: 800px)").matches;
     document.querySelectorAll(phone ? ".mo-stack .mo-row" : ".mo-steps > div")[j]?.scrollIntoView({ block: phone ? "center" : "start" });
   }, [all]);
+  const room = useFilmRoom();
+  /* The page ends on an ask, as a project page does: the job it is for (music video) and the next discipline. */
+  const ask = (
+    <div className="mo-end">
+      <div className="pj-ask">
+        <div>
+          <h2>Make a film with me</h2>
+          <p className="mute">Music videos, brand films and BTS. Tell me the song or the brief.</p>
+        </div>
+        <div className="pj-ask-b">
+          <Link className="btn fill" href="/contact/form?type=video&ref=Motion">
+            Inquire
+          </Link>
+          {onwards ? (
+            <Link className="btn" href={onwards.href}>
+              Next · {onwards.name}
+            </Link>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+  if (room)
+    return (
+      <div className="v3 contents">
+        <section className="v3page" id="p-video">
+          <FilmRoom films={all} slugOf={anchorOf}>
+            {ask}
+          </FilmRoom>
+          <PageFoot />
+        </section>
+      </div>
+    );
   return (
     <div className="v3 contents">
       <section className="v3page" id="p-video">
@@ -594,25 +637,7 @@ export function VideoIndex({ videos, onwards }: { videos: Video[]; onwards?: { h
         </div>
         <Desk films={all} onPlay={setPlaying} />
         <Stack films={all} />
-        {/* The page ends on an ask, as a project page does: the job it is for (music video) and the next discipline. */}
-        <div className="mo-end">
-          <div className="pj-ask">
-            <div>
-              <h2>Make a film with me</h2>
-              <p className="mute">Music videos, brand films and BTS. Tell me the song or the brief.</p>
-            </div>
-            <div className="pj-ask-b">
-              <Link className="btn fill" href="/contact/form?type=video&ref=Motion">
-                Inquire
-              </Link>
-              {onwards ? (
-                <Link className="btn" href={onwards.href}>
-                  Next · {onwards.name}
-                </Link>
-              ) : null}
-            </div>
-          </div>
-        </div>
+        {ask}
         <PageFoot />
       </section>
       <Player v={playing} list={all} onGo={setPlaying} onClose={close} />

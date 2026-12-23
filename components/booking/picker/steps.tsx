@@ -20,6 +20,7 @@ import {
   STEP_AT,
   WHERE,
   clock,
+  clockIn,
   zoneAbbr,
   type PickedTime,
   type Step,
@@ -29,6 +30,9 @@ import type { CardCtx, Full } from "@/components/booking/picker/use-picker";
 import { forgetTimes } from "@/components/booking/picker/use-slots";
 import { SkyTimes, SkyWeather } from "@/components/booking/picker/sky-times";
 import { skyOn } from "@/lib/flags/sky-flag";
+import { daypickOn } from "@/lib/flags/daypick";
+import { DayPicker, PickHead, type View } from "@/components/booking/picker/day-picker";
+import { hourLabel, longDay } from "@/components/booking/picker/day-grid";
 import { partOf, pacific, sunsetLabel, skyColors } from "@/lib/booking/sky";
 import { DAY_MS } from "@/lib/time-zone";
 import { TurnstilePanel } from "@/components/turnstile";
@@ -102,7 +106,10 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
   const [what, setWhat] = React.useState<string | null>(null);
   // The deposit was a gift code's: the booked screen says so.
   const [gift, setGift] = React.useState<"deposit" | "full" | null>(null);
-  return { swipeX, wheelGate, bad, setBad, stripRef, more, setMore, v3root, what, setWhat, gift, setGift };
+  /* `day-picker.tsx`: why the time on show is not the hour asked for, said in the bar. */
+  const [note, setNote] = React.useState("");
+  const [dayView, setDayView] = React.useState<View>("day");
+  return { dayView, setDayView, note, setNote, swipeX, wheelGate, bad, setBad, stripRef, more, setMore, v3root, what, setWhat, gift, setGift };
 }
 
 /* The V3 stepper: Time, You, (Deposit), Booked. The same
@@ -142,7 +149,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     date,
     full,
   } = c;
-  const { swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, what, setWhat, gift, setGift } = l;
+  const { dayView, setDayView, note, setNote, swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, what, setWhat, gift, setGift } = l;
   const { v3steps, v3sub } = stepsCopy(paid, slug, full);
   const end = pick.min + length;
   const usd = full?.price ?? depositFor(slug);
@@ -465,6 +472,57 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
         })}
       </form>
     );
+  }
+  /* ?daypick (lib/flags/daypick.ts): the day, the week or the month in one picker. The first open time counts as picked
+     (Julian: "Keep it"), so Continue is ready at once; a time taken meanwhile holds it until another is picked. */
+  if (daypickOn()) {
+    const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const mine = clockIn(pick.start, here);
+    const taken = !days[pick.date]?.some((x) => minutesOf(x) === pick.min);
+    return shell({
+      head: taken ? "Pick a time" : <PickHead pick={pick} />,
+      sub: v3sub,
+      body: (
+        <div className="f-in">
+          <DayPicker
+            days={days}
+            pick={pick}
+            view={dayView}
+            setView={setDayView}
+            slug={slug}
+            full={!!full}
+            away={Math.round(pacific(Date.parse(pick.start)).hour * 60) !== pick.min}
+            onPick={(d, m, why) => {
+              choose(d, m, true);
+              setNote(why);
+            }}
+          />
+        </div>
+      ),
+      bar: (
+        <>
+          <p className="dp-sum">
+            <b>{longDay(pick.date)}</b>
+            <span role="status">
+              {taken
+                ? `${hourLabel(pick.min)} was just taken. Pick another.`
+                : `${note ? `${note} ` : ""}${hourLabel(pick.min)} to ${hourLabel(end)} ${abbr}${mine ? `, ${mine.replace(":00", "")} your time` : ""}`}
+            </span>
+          </p>
+          <button
+            type="button"
+            className="btn fill"
+            disabled={taken}
+            onClick={() => {
+              choose(pick.date, pick.min, true);
+              setStep("form");
+            }}
+          >
+            Continue
+          </button>
+        </>
+      ),
+    });
   }
   const monday = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
   const sky = skyOn();

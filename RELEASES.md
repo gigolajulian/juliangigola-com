@@ -6,6 +6,26 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.645
+
+Two more Contact plan form changes are in the code, off by default.
+
+## v3.0.644
+
+Case studies, leads fixes, the white client logo, the Brand inquiry links and the new email signature are live.
+
+## v3.0.643
+
+The client gallery, the booking time picker, a contract send guard and a Vite update are live.
+
+## v3.0.642
+
+The film room is in the code behind a flag that stays off.
+
+## v3.0.641
+
+The Brand campaigns page title is shorter.
+
 ## v3.0.640
 
 Muse's Instagram leads reach the Leads desk as suggestions to pick from, and each lead can be marked paid or collab with a Collab view.

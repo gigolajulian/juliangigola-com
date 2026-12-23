@@ -203,6 +203,7 @@ export function Field({
   area,
   req,
   onBlur,
+  ph,
 }: {
   k: string;
   label: string;
@@ -216,6 +217,7 @@ export function Field({
   /** Required: an asterisk after the label. */
   req?: boolean;
   onBlur?: () => void;
+  ph?: string;
 }) {
   const id = `f-${k}`;
   return (
@@ -237,6 +239,7 @@ export function Field({
           id={id}
           name={k}
           rows={3}
+          placeholder={ph}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
@@ -250,6 +253,7 @@ export function Field({
           name={k}
           type={type}
           autoComplete={ac}
+          placeholder={ph}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}

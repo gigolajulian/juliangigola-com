@@ -8,6 +8,7 @@ import { sessionGet } from "@/lib/storage";
 import { DS_HEAD } from "@/lib/flags/ds";
 import { HOMEFIX_HEAD } from "@/lib/flags/homefix";
 import { SKY_HEAD } from "@/lib/flags/sky-flag";
+import { DAYPICK_HEAD } from "@/lib/flags/daypick";
 import { V4PAGES_HEAD } from "@/lib/flags/v4pages";
 
 /* ── the numerals, and the hand that focuses them ──────────────────
@@ -42,7 +43,7 @@ export function NotFoundScene({ children }: { children: React.ReactNode }) {
      reads the URL and the tab's storage, so running it twice is harmless. */
   React.useLayoutEffect(() => {
     const html = document.documentElement;
-    for (const src of [V4PAGES_HEAD, SKY_HEAD, HOMEFIX_HEAD, DS_HEAD]) {
+    for (const src of [V4PAGES_HEAD, SKY_HEAD, DAYPICK_HEAD, HOMEFIX_HEAD, DS_HEAD]) {
       const s = document.createElement("script");
       s.textContent = src;
       document.head.append(s);

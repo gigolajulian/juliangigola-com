@@ -67,7 +67,7 @@ describe("pingReplyOwed", () => {
     const l = lead();
     const at = T0 + 25 * H;
     expect(await pingReplyOwed(kv, "vapid", [l], at)).toBe(1);
-    expect(pushed.calls).toEqual([{ title: "Reply owed", body: "Ana Lee · portrait session · waiting 25 h", url: "/admin/leads" }]);
+    expect(pushed.calls).toEqual([{ title: "Reply owed", body: "Ana Lee · portrait session · waiting 25 h", url: "/admin/leads?lead=a1" }]);
     expect(await pingReplyOwed(kv, "vapid", [l], at + H)).toBe(0);
     expect(await pingReplyOwed(kv, "vapid", [l], at + 22 * H)).toBe(0);
     expect(await pingReplyOwed(kv, "vapid", [l], at + 24 * H)).toBe(1);

@@ -181,7 +181,7 @@ export const goItems = (): Found[] =>
     auxiliaryData: { group: "Go to" },
   }));
 
-export function Nav({ needs, view, go, find }: { needs: number; view: View; go: (v: View) => void; find: () => void }) {
+export function Nav({ needs, view, go, find }: { needs: number | null; view: View; go: (v: View) => void; find: () => void }) {
   const [exporting, setExporting] = React.useState(false);
   return (
     <SideNav header={<SideNavHeading heading="Desk" subheading="juliangigola.com" />}>
@@ -214,7 +214,7 @@ export function Nav({ needs, view, go, find }: { needs: number; view: View; go: 
               endContent={
                 to === "leads" ? (
                   <Text type="code" size="xsm">
-                    {needs}
+                    {needs ?? "–"}
                   </Text>
                 ) : undefined
               }
@@ -318,7 +318,7 @@ const tabPill = (on: boolean): React.CSSProperties => ({
 });
 const tabCount: React.CSSProperties = { position: "absolute", top: -4, insetInlineEnd: 2 };
 
-export function TabBar({ view, go, needs }: { view: View; go: (v: View) => void; needs: number }) {
+export function TabBar({ view, go, needs }: { view: View; go: (v: View) => void; needs: number | null }) {
   const tabs: [string, React.ComponentType<React.SVGProps<SVGSVGElement>>, View][] = [
     ["Today", HomeGlyph, "today"],
     ["Leads", InboxGlyph, "leads"],
@@ -357,7 +357,7 @@ export function TabBar({ view, go, needs }: { view: View; go: (v: View) => void;
 /* The iPad's nav: the tab bar's cells stood on end, 84 wide, so the page keeps the width. */
 const railCell: React.CSSProperties = { ...tabCell, flex: "none", width: 76, minHeight: 58, textDecoration: "none" };
 
-export function Rail({ needs, view, go }: { needs: number; view: View; go: (v: View) => void }) {
+export function Rail({ needs, view, go }: { needs: number | null; view: View; go: (v: View) => void }) {
   const face = (label: string, glyph: React.ComponentType<React.SVGProps<SVGSVGElement>>, on: boolean, count?: number) => (
     <>
       <span style={tabPill(on)}>
@@ -401,7 +401,7 @@ export function Rail({ needs, view, go }: { needs: number; view: View; go: (v: V
     >
       {items.map(([label, glyph, to, on]) => (
         <button key={to} type="button" style={railCell} aria-current={on ? "page" : undefined} onClick={() => go(to)}>
-          {face(label, glyph, on, to === "leads" ? needs : undefined)}
+          {face(label, glyph, on, to === "leads" ? (needs ?? undefined) : undefined)}
         </button>
       ))}
       <span style={{ flex: 1 }} />

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "@/app/styles/proof.css"; // the client pages only, never the public site
+import "@/app/styles/gallery-nine.css";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { getCloudflareContext } from "@opennextjs/cloudflare";

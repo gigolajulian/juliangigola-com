@@ -31,11 +31,14 @@ const sizes = (kind: SpreadBlock["kind"], f: DsFrame, k: number) =>
 export function DsSpreads({
   frames,
   blocks,
+  notes = [],
   ask,
   book,
 }: {
   frames: DsFrame[];
   blocks: SpreadBlock[];
+  /** A case study's text (lib/work/case-studies.ts), each set after that many blocks. */
+  notes?: { after: number; node: React.ReactNode }[];
   ask: string;
   book?: { href: string; label: string };
 }) {
@@ -70,39 +73,43 @@ export function DsSpreads({
   }, [on, blocks.length]);
 
   if (!on) return null;
+  const said = (i: number) => notes.filter((s) => s.after === i).map((s) => s.node);
   return (
     <>
       {blocks.length ? (
         <div className="ds-sp">
-          {blocks.map((b) => (
-            <div
-              key={b.frames[0]}
-              className={`ds-b ds-${b.kind}`}
-              style={{ "--ar": (frames[b.frames[0]].width / frames[b.frames[0]].height).toFixed(4) } as React.CSSProperties}
-            >
-              <div className="ds-b-r">
-                {b.frames.map((i, k) => {
-                  const f = frames[i];
-                  return (
-                    <figure
-                      key={f.src}
-                      className={f.width > f.height ? "ds-fr w" : "ds-fr"}
-                      style={{ "--ar": (f.width / f.height).toFixed(4) } as React.CSSProperties}
-                      {...(opens ? { tabIndex: 0, role: "button", "aria-label": `Open frame ${i + 1} of ${n}: ${f.alt}` } : {})}
-                    >
-                      <Image
-                        src={f.src}
-                        alt={f.alt}
-                        fill
-                        sizes={sizes(b.kind, f, k)}
-                        style={{ objectFit: "cover", background: f.color }}
-                      />
-                    </figure>
-                  );
-                })}
+          {said(0)}
+          {blocks.map((b, bi) => (
+            <React.Fragment key={b.frames[0]}>
+              <div
+                className={`ds-b ds-${b.kind}`}
+                style={{ "--ar": (frames[b.frames[0]].width / frames[b.frames[0]].height).toFixed(4) } as React.CSSProperties}
+              >
+                <div className="ds-b-r">
+                  {b.frames.map((i, k) => {
+                    const f = frames[i];
+                    return (
+                      <figure
+                        key={f.src}
+                        className={f.width > f.height ? "ds-fr w" : "ds-fr"}
+                        style={{ "--ar": (f.width / f.height).toFixed(4) } as React.CSSProperties}
+                        {...(opens ? { tabIndex: 0, role: "button", "aria-label": `Open frame ${i + 1} of ${n}: ${f.alt}` } : {})}
+                      >
+                        <Image
+                          src={f.src}
+                          alt={f.alt}
+                          fill
+                          sizes={sizes(b.kind, f, k)}
+                          style={{ objectFit: "cover", background: f.color }}
+                        />
+                      </figure>
+                    );
+                  })}
+                </div>
+                <p className="ds-cap lbl mute">{b.frames.map((i) => nn(i + 1)).join(" · ")}</p>
               </div>
-              <p className="ds-cap lbl mute">{b.frames.map((i) => nn(i + 1)).join(" · ")}</p>
-            </div>
+              {said(bi + 1)}
+            </React.Fragment>
           ))}
         </div>
       ) : null}
@@ -110,7 +117,14 @@ export function DsSpreads({
       {here &&
         createPortal(
           <div className="v3 contents">
-            <div className="ds-bar" role="region" aria-label="Frame count and inquire" data-end={end ? "" : undefined} inert={end} data-book={book ? "" : undefined}>
+            <div
+              className="ds-bar"
+              role="region"
+              aria-label="Frame count and inquire"
+              data-end={end ? "" : undefined}
+              inert={end}
+              data-book={book ? "" : undefined}
+            >
               <span className="lbl mute">
                 <b>{nn(at)}</b> / {nn(n)}
               </span>

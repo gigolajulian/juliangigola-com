@@ -119,6 +119,7 @@ export async function POST(request: Request) {
     new Date().toISOString(),
   );
   if ("error" in c) return json(c, 409);
+  if (c.sentAt && UNSET.test(c.text)) return json({ error: "This contract is already with the client. Edit it instead." }, 409);
   await writeContract(g.kv, g.s, c);
   return json({ contract: c, url: contractUrl(c.id) });
 }
@@ -137,7 +138,8 @@ export async function PATCH(request: Request) {
   let c = draft(before, before.lead, d, at);
   if ("error" in c) return json(c, 409);
   const send = b.send === "mail" || b.send === "link" ? b.send : null;
-  if (send && UNSET.test(c.text)) return json({ error: 'Fill in every line marked "to be set" first.' }, 400);
+  // Sent means the client can sign it, so a plain save is held too.
+  if ((send || c.sentAt) && UNSET.test(c.text)) return json({ error: 'Fill in every line marked "to be set" first.' }, 400);
   if (send === "mail" && !c.to.email) return json({ error: "Add the client's email to send it." }, 400);
   if (send) {
     const raw = await g.kv.get(FROM_KEY);
