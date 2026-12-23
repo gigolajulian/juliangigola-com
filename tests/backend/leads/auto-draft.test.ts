@@ -74,6 +74,6 @@ describe("a stranger's first email", () => {
     ctx.env = { INBOX: kv, LEADS_KEY, WORKER_KEY: SECRET, GCAL_OAUTH: OAUTH, VAPID_KEY: "v" };
     expect((await run()).status).toBe(200);
     expect(posts).toEqual([]);
-    expect(pushes).toEqual([expect.objectContaining({ title: "New inquiry", body: "Kaelyn Abeyta" })]);
+    expect(pushes).toEqual([expect.objectContaining({ title: "New inquiry", body: "Kaelyn Abeyta", url: expect.stringMatching(/^\/admin\/leads\?lead=\w+/) })]);
   });
 });

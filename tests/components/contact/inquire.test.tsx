@@ -25,6 +25,7 @@ describe("Contact", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Get in touch" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Book a consultation" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Schedule a call" }).getAttribute("href")).toBe("/book/consultation");
+    expect(screen.getByRole("link", { name: "Brand campaign inquiry" }).getAttribute("href")).toBe("/brand-inquiry");
   });
 
   it("an empty note shows its errors instead of sending", () => {

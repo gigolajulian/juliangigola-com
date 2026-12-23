@@ -252,7 +252,7 @@ export const logMail = (env: LeadStore, email: string | undefined, subject: stri
  * written (with the lead as stored), same (already there), skipped (no inbox
  * or no address), or failed (no key, or the read or write threw; logged).
  */
-export type Recorded = { status: "written"; lead: Lead } | { status: "same" | "skipped" | "failed" };
+export type Recorded = { status: "written"; lead: Lead; id: string } | { status: "same" | "skipped" | "failed" };
 /** Past a failed lead write, the wait before reading and writing again: KV takes one write a second to a key. */
 export const LEAD_RETRY_MS = 1100;
 
@@ -270,7 +270,7 @@ export async function recordLead(env: LeadStore, email: string, change: Change |
     const after = changes.reduce<Lead | null>((l, c) => applyLeadEvent(l, email, c), before);
     if (!after || after === before) return { status: "same" } as const;
     await writeLead(env.INBOX!, seal, id, after, before);
-    return { status: "written", lead: after } as const;
+    return { status: "written", lead: after, id } as const;
   };
   let out: Awaited<ReturnType<typeof once>>;
   try {
@@ -291,7 +291,7 @@ export async function recordLead(env: LeadStore, email: string, change: Change |
   if (out.status === "written") {
     // Something reached the site: ping his devices (`lib/leads/lead-push.ts`).
     for (const c of changes) {
-      const push = pushFor(out.lead, c.event);
+      const push = pushFor(out.lead, c.event, out.id);
       if (push && env.VAPID_KEY) await later(notify(env.INBOX, env.VAPID_KEY, push));
     }
   }

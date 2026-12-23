@@ -14,7 +14,7 @@ import { openMail, type HeldDraft } from "../reply/desk";
 import { draftReply, saveDraft as keepDraft } from "../reply/draft";
 import { unmark } from "../reply/rules";
 import { saveDraft as saveGmailDraft } from "../mail/drafts";
-import { notify } from "../lead-push";
+import { leadUrl, notify } from "../lead-push";
 import { isAdminEmail } from "@/lib/admin/access";
 
 /* ── hello@'s Gmail on the lead timeline ─────────────────────────
@@ -142,7 +142,7 @@ async function noteDesk(d: Desk | null, s: Sealer, kv: KV, m: Msg) {
 /** A stranger's first email: with the reply desk on, a reply is drafted into hello@'s Gmail in their thread (never
     sent) and kept on the desk, so his Send reuses it. Then one ping, "Draft ready" or "New inquiry" (Julian,
     2026-12-14: one ping). Never throws: a failed draft still pings, and must not stall the cursor. */
-async function draftFirst(env: SyncEnv, kv: KV, d: Desk | null, s: Sealer, m: Msg, name: string) {
+async function draftFirst(env: SyncEnv, kv: KV, d: Desk | null, s: Sealer, m: Msg, name: string, id: string) {
   let title = "New inquiry";
   let what = "";
   try {
@@ -161,7 +161,7 @@ async function draftFirst(env: SyncEnv, kv: KV, d: Desk | null, s: Sealer, m: Ms
   } catch (e) {
     console.error("gmail sync draft", String(e));
   }
-  await notify(kv, env.VAPID_KEY, { title, body: [name, what].filter(Boolean).join(", "), url: "/admin/leads" });
+  await notify(kv, env.VAPID_KEY, { title, body: [name, what].filter(Boolean).join(", "), url: leadUrl(id) });
 }
 
 /** Hands a sent copy or a bounce to the tracker. Never throws: the lock failing must not stall the cursor. */
@@ -241,7 +241,7 @@ export async function syncGmail(env: SyncEnv): Promise<number> {
               const r = await recordLead(known ? env : { ...env, VAPID_KEY: undefined }, email, change);
               if (r.status !== "written") continue;
               folded++;
-              if (!known) await draftFirst(env, kv, desk, s, m, r.lead.name || email);
+              if (!known) await draftFirst(env, kv, desk, s, m, r.lead.name || email, r.id);
             } catch (e) {
               console.error("gmail sync lead", String(e));
             }
