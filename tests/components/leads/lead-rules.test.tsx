@@ -68,3 +68,36 @@ describe("They said yes", () => {
     expect(screen.queryByRole("heading", { name: "Paperwork" })).toBeNull();
   });
 });
+
+describe("If they don't reply, back on", () => {
+  it.each([
+    ["2027-01-15", "2027-01-15T17:00:00.000Z"],
+    // Summer time.
+    ["2027-07-15", "2027-07-15T16:00:00.000Z"],
+  ])("puts the quote off until 9:00 Pacific on %s", async (day, snoozeUntil) => {
+    const sent = setup(quoted, (b) => ({ snoozeUntil: b.snoozeUntil as string }));
+    const box = await screen.findByLabelText("If they don't reply, back on");
+    fireEvent.change(box, { target: { value: day } });
+    fireEvent.blur(box);
+    await waitFor(() => expect(sent).toEqual([{ snoozeUntil }]));
+    expect(await screen.findByText(/^Back on (Jan|Jul) 15 if they don't reply\.$/)).toBeTruthy();
+  });
+
+  it("is brought into view by a move to Quoted, and only then", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    setup({ ...quoted, stage: "Replied" }, (b) => b as Partial<Lead>);
+    await screen.findByRole("heading", { name: "Conversation" });
+    expect(screen.queryByLabelText("If they don't reply, back on")).toBeNull();
+    fireEvent.keyDown(window, { key: "4" });
+    await screen.findByLabelText("If they don't reply, back on");
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+  });
+
+  it("is not there with the flag off", async () => {
+    flag.on = false;
+    setup(quoted);
+    await screen.findByRole("heading", { name: "Conversation" });
+    expect(screen.queryByLabelText("If they don't reply, back on")).toBeNull();
+  });
+});

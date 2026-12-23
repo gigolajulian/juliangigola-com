@@ -65,7 +65,7 @@ import {
 import { fillTemplate, mailable, type Template } from "@/lib/leads/lead-crm";
 import { leadKey, typingIn } from "@/lib/leads/lead-keys";
 import { depositOfLead, usd } from "@/lib/leads/invoice";
-import { ago, dateTimeLabel, dayLabel, deskCall, now, needsRenewal, isSnoozed, sendLeadPatch, ymdPT } from "@/lib/leads/lead-desk";
+import { ago, dateTimeLabel, dayLabel, deskCall, now, needsRenewal, isSnoozed, plusDays, sendLeadPatch, ymdPT } from "@/lib/leads/lead-desk";
 import { statusOf } from "@/lib/http";
 import { DAY_MS } from "@/lib/time-zone";
 import { FailedRetry } from "@/components/leads/states";
@@ -76,6 +76,7 @@ import { People } from "@/components/leads/people";
 import { ComposeSheet } from "@/components/leads/compose";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
+import { instantIn } from "@/lib/booking/slots";
 import type { DeskMail } from "@/components/leads/reply";
 import { MailLine, refreshMail } from "@/components/leads/mail-state";
 import { Galleries } from "@/components/leads/galleries";
@@ -317,7 +318,17 @@ function useLeadActions({
   const { l, booked, which, first } = view;
   const snoozeFor = (d: number) => run(patch({ snoozeUntil: new Date(now() + d * DAY_MS).toISOString() }), "Snoozed.");
   const archive = () => run(patch({ archive: !l.archivedAt }), l.archivedAt ? "Back in the list." : "Archived.");
-  const setStage = (s: Stage) => l.stage !== s && run(patch({ stage: s }));
+  // A lead just moved to Quoted: the page brings up its "back on" day.
+  const [justQuoted, setJustQuoted] = React.useState(false);
+  const setStage = (s: Stage) => {
+    if (l.stage === s) return;
+    const p = patch({ stage: s });
+    run(p);
+    p.then(
+      () => setJustQuoted(s === "Quoted"),
+      () => {},
+    );
+  };
 
   const replyLink = React.useRef<HTMLAnchorElement>(null);
   React.useEffect(() => {
@@ -354,7 +365,7 @@ function useLeadActions({
     )
       desk("no-show", "Marked a no-show.");
   };
-  return { editing, setEditing, addingTask, setAddingTask, run, snoozeFor, archive, setStage, replyLink, cancelMine, noShow };
+  return { editing, setEditing, addingTask, setAddingTask, run, snoozeFor, archive, setStage, justQuoted, replyLink, cancelMine, noShow };
 }
 type LeadActions = ReturnType<typeof useLeadActions>;
 type SnoozeItem = { label: string; onClick: () => void } | { type: "divider" };
@@ -586,16 +597,44 @@ function LeadTimeline({
   );
 }
 
+/** A quote's own snooze, beside its follow-up marks: the morning (9:00 Pacific) it comes back if they have not written.
+    `show`: the quote was just sent, so the page scrolls to it. */
+function BackOn({ until, show, onPick }: { until?: string; show: boolean; onPick: (iso: string) => void }) {
+  const box = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (show) box.current?.scrollIntoView?.({ block: "center" });
+  }, [show]);
+  return (
+    <div ref={box}>
+      <DateInput
+        label="If they don't reply, back on"
+        size="sm"
+        format="date"
+        value={until && Date.parse(until) > now() ? (ymdPT(Date.parse(until)) as never) : undefined}
+        min={plusDays(ymdPT(), 1) as never}
+        onChange={(v) => {
+          if (!v) return;
+          const [y, m, d] = v.split("-").map(Number);
+          onPick(new Date(instantIn(y, m, d, 9 * 60)).toISOString());
+        }}
+      />
+    </div>
+  );
+}
+
 /** What to do now, first on the page, with how long it has waited. `reply` sits beside it (none on a phone, where it is the bottom bar). */
 function LeadNextCard({
   view,
   reply,
   lead,
+  backOn,
   phone,
 }: {
   view: LeadView;
   reply: React.ReactNode;
   lead: Lead | null;
+  /** The quote's "back on" day (`BackOn`), under its marks. */
+  backOn?: React.ReactNode;
   /** On a phone the card carries the step's button and Snooze itself; `do` is the step, `snoozeItems` the menu. */
   phone?: { do: (() => void) | null; label: string; snoozeItems: SnoozeItem[] };
 }) {
@@ -622,6 +661,7 @@ function LeadNextCard({
               </HStack>
             ) : null}
             {lead ? <Cadence l={lead} /> : null}
+            {backOn}
             {phone ? (
               <HStack gap={2}>
                 {phone.do ? <Button label={phone.label} variant="secondary" onClick={phone.do} /> : null}
@@ -678,7 +718,7 @@ export function LeadDesk({
     report: (p, ok) => p.then(() => setNote(ok ?? null)).catch((e: unknown) => setNote(errorText(e))),
     reload,
   });
-  const { editing, setEditing, addingTask, setAddingTask, run, snoozeFor, setStage, replyLink } = actions;
+  const { editing, setEditing, addingTask, setAddingTask, run, snoozeFor, setStage, justQuoted, replyLink } = actions;
 
   // A new ask from the palette opens its form, once (state adjusted in render, not an effect).
   const [seenAsk, setSeenAsk] = React.useState(ask?.n);
@@ -772,6 +812,15 @@ export function LeadDesk({
         view={view}
         reply={phoneSize ? null : reply}
         lead={lead}
+        backOn={
+          LEAD_RULES && lead && l.stage === "Quoted" ? (
+            <BackOn
+              until={l.snoozeUntil}
+              show={justQuoted}
+              onPick={(iso) => run(patch({ snoozeUntil: iso }), `Back on ${dayLabel(iso)} if they don't reply.`)}
+            />
+          ) : null
+        }
         phone={phoneSize ? { do: doStep, label: primary?.label ?? "Write reply", snoozeItems } : undefined}
       />
     ) : null;

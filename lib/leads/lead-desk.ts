@@ -5,15 +5,18 @@
  */
 import { adminCall } from "@/lib/admin/admin-call";
 import { DAY_MS, TZ, WEEK_MS } from "@/lib/time-zone";
+import { LEAD_RULES } from "@/lib/flags/leadrules";
 import {
   isLate,
   isStage,
+  lastMail,
   myMove,
   paperDue,
   quietStep,
   quoteNudge,
   renewDue,
   type Lead,
+  type LeadEvent,
   type LeadPatch,
   type LeadSummary,
   type Stage,
@@ -60,6 +63,18 @@ export const plusDays = (iso: string, n: number) => {
 };
 
 export const isSnoozed = (l: LeadSummary) => !!l.snoozeUntil && Date.parse(l.snoozeUntil) > now();
+/** The step of a quote whose snooze ran out with no word from them. */
+export const NO_REPLY = "No reply: follow up";
+/** A quote he put off until a day that has come: they did not write (that clears the snooze) and he has not mailed since.
+    A snooze from before the quote went out says nothing about it. */
+const noReply = (l: LeadSummary & { events?: LeadEvent[] }) => {
+  if (!LEAD_RULES || l.stage !== "Quoted" || !l.snoozeUntil) return false;
+  const until = Date.parse(l.snoozeUntil);
+  if (until > now() || until < Date.parse(l.stageAt)) return false;
+  // The list has `mail`; the whole lead has its events.
+  const mail = l.mail ?? (l.events && lastMail(l.events));
+  return !(mail && !mail.in && Date.parse(mail.at) > until);
+};
 export const isFinishedStage = (s: Stage) => s === "Delivered" || s === "Lost";
 /** Archived or in the trash: out of every list but its own. */
 export const isSetAside = (l: LeadSummary) => !!(l.archivedAt || l.trashedAt);
@@ -80,7 +95,7 @@ export function needsMe(l: LeadSummary) {
   if (isSetAside(l) || isFinishedStage(l.stage)) return false;
   if (due(l)) return true;
   if (isSnoozed(l)) return false;
-  return l.unread || !!l.mail?.in || isLate(l, now()) || !!l.flags?.length || !!paperDue(l, now()) || !!myMove(l, now()) || !!quietStep(l, now());
+  return noReply(l) || l.unread || !!l.mail?.in || isLate(l, now()) || !!l.flags?.length || !!paperDue(l, now()) || !!myMove(l, now()) || !!quietStep(l, now());
 }
 
 /** Days of silence after his last mail before a lead counts as gone quiet. */
@@ -122,6 +137,7 @@ export function nextStep(l: LeadSummary): string | null {
   if (l.abandoned && !l.mail?.in) return "Follow up";
   // They wrote last: answering beats the stage's own step.
   if (l.stage === "Inquiry" || l.mail?.in) return "Reply";
+  if (noReply(l)) return NO_REPLY;
   if (l.stage === "Quoted") return quoteNudge(l, now());
   return myMove(l, now()) ?? quietStep(l, now());
 }
