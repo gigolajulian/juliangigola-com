@@ -30,6 +30,7 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
+import { deskCalOn } from "@/lib/flags/deskcal";
 import { LockedGate } from "@/components/desk/sign-in";
 import { MailDot } from "@/components/leads/mail-state";
 import { LeadDesk, type LeadAsk } from "@/components/leads/lead";
@@ -727,7 +728,18 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     stats: <StatsDesk />,
     traffic: <PanelDesk which="traffic" />,
     seo: <PanelDesk which="seo" />,
-    hours: <HoursDesk />,
+    // The new Calendar holds the hours itself: a jump to Hours lands on its Availability tab.
+    hours: deskCalOn() ? (
+      <CalendarDesk
+        leads={live.filter((l) => !l.archivedAt)}
+        size={size}
+        open={openLead}
+        tab="availability"
+        setTab={(t) => (setCalTab(t), show("calendar"))}
+      />
+    ) : (
+      <HoursDesk />
+    ),
     templates: (
       // Keyed: the page copies the list on mount, so it starts again once the list is in.
       <TemplatesDesk key={String(templatesReady)} templates={templates} saved={setTemplates} ready={templatesReady} error={templatesError} retry={loadTemplates} />

@@ -1,0 +1,878 @@
+/* The desk's Calendar (page.tsx), on the desk's own tokens (leadsTheme in components/leads/desk.tsx).
+   Grounds are solid here: the desk's dark glass makes the body color clear, and a sticky header needs something to cover with. */
+.dkc {
+  --bg: light-dark(oklch(0.945 0.003 250), oklch(0.145 0.003 70));
+  --shut: light-dark(oklch(0.92 0.003 250), oklch(0.12 0.003 70));
+  --open: light-dark(#fff, oklch(0.18 0.003 70));
+  --fill: light-dark(oklch(0.88 0.003 250), oklch(0.285 0.003 70));
+  --ink: var(--color-text-primary);
+  --mut: var(--color-text-secondary);
+  --hl: light-dark(oklch(0 0 0 / 13%), oklch(1 0 0 / 12%));
+  --ac: var(--color-accent);
+  --on: var(--color-on-accent);
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  /* the glass makes these clear too, and a switch's knob is drawn with one */
+  --color-background-body: var(--bg);
+  --color-background-card: light-dark(#fff, oklch(0.185 0.003 70));
+  --color-background-surface: light-dark(#fff, oklch(0.185 0.003 70));
+  --color-background-muted: light-dark(oklch(0.92 0.003 250), oklch(0.21 0.003 70));
+  color: var(--ink);
+  font: 400 14px/1.45 var(--font-family-body);
+  letter-spacing: normal;
+}
+.dkc-page {
+  position: relative;
+  height: 100%;
+  background: var(--bg);
+}
+.dkc-page:focus {
+  outline: none;
+}
+.dkc *,
+.dkc *::before,
+.dkc *::after {
+  box-sizing: border-box;
+}
+.dkc :is(h2, h3, p) {
+  margin: 0;
+}
+.dkc h2 {
+  font: 700 18px/1.2 var(--font-family-heading);
+  letter-spacing: -0.025em;
+}
+.dkc h2 small,
+.dkc-m {
+  font: 400 12px/1.4 var(--font-family-code);
+  letter-spacing: 0;
+  color: var(--mut);
+}
+.dkc h2 small {
+  display: block;
+  margin-top: 4px;
+}
+.dkc h3 {
+  font: 600 15px/1.3 var(--font-family-heading);
+  letter-spacing: -0.01em;
+}
+.dkc p,
+.dkc-s {
+  font-size: 13px;
+  color: var(--mut);
+}
+.dkc-i {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:is(.dkc-gridw, .dkc-strip, .dkc-allr, .dkc-list, .dkc-said) button {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+:is(.dkc-gridw, .dkc-strip, .dkc-allr, .dkc-list, .dkc-said) button:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+
+/* the page's frame */
+.dkc-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.dkc-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--hl);
+}
+.dkc-tools h2 {
+  margin-right: auto;
+}
+.dkc-body > [role="alert"] {
+  padding: 12px 16px;
+}
+.dkc-cw {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  flex: 1;
+  min-height: 0;
+}
+/* room for "10 AM" in both of a day's fields */
+.dkc-av {
+  grid-template-columns: minmax(0, 1fr) 376px;
+}
+.dkc-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.dkc-side {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  overflow: auto;
+  padding: 16px;
+  border-left: 1px solid var(--hl);
+  scrollbar-width: thin;
+}
+.dkc-side > section,
+.dkc-sheet > section {
+  display: grid;
+  gap: 8px;
+}
+.dkc-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.dkc-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dkc-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.dkc-sheet {
+  display: grid;
+  gap: 16px;
+}
+.dkc-wait {
+  display: grid;
+  gap: 24px;
+  max-width: 480px;
+  padding: 16px;
+  overflow: auto;
+}
+
+/* the hours grid */
+.dkc-gridw {
+  --h: 46px;
+  --g: 56px;
+  --min: 0px;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  animation: dkc-in 300ms var(--ease);
+}
+@keyframes dkc-in {
+  from {
+    opacity: 0;
+  }
+}
+.dkc-gh,
+.dkc-gb {
+  display: grid;
+  grid-template-columns: var(--g) repeat(var(--c), minmax(var(--min), 1fr));
+  width: max(100%, calc(var(--g) + var(--min) * var(--c)));
+}
+.dkc-gh {
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  background: var(--bg);
+  border-bottom: 1px solid var(--hl);
+}
+.dkc-gh > * {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+  padding: 8px;
+  border-left: 1px solid var(--hl);
+}
+.dkc-gh > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  border: 0;
+  background: var(--bg);
+}
+.dkc-gh button:not(.dkc-ad) {
+  min-height: 26px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.dkc-gh button span,
+.dkc-strip span {
+  font: 400 12px/1.4 var(--font-family-code);
+}
+.dkc-gh button span {
+  margin-right: 6px;
+}
+.dkc-gh small {
+  min-height: 17px;
+}
+.dkc .dkc-today {
+  color: var(--ac);
+}
+.dkc .dkc-ad {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 26px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.dkc-ad b,
+.dkc-ch b,
+.dkc-in b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dkc-gb {
+  position: relative;
+}
+.dkc-hrs {
+  position: sticky;
+  left: 0;
+  z-index: 6;
+  background: var(--bg);
+}
+.dkc-hrs span {
+  display: block;
+  height: var(--h);
+  padding-right: 8px;
+  transform: translateY(-8px);
+  font: 400 12px/1.4 var(--font-family-code);
+  text-align: right;
+  white-space: nowrap;
+  color: var(--mut);
+}
+.dkc-hrs span:first-child {
+  visibility: hidden;
+}
+.dkc-dc {
+  position: relative;
+  min-width: 0;
+  height: calc(var(--h) * var(--n));
+  border-left: 1px solid var(--hl);
+  background:
+    repeating-linear-gradient(transparent 0 calc(var(--h) - 1px), var(--hl) calc(var(--h) - 1px) var(--h)),
+    var(--shut);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.dkc-dc[data-d] {
+  cursor: cell;
+}
+.dkc-op,
+.dkc-tv,
+.dkc-nl {
+  position: absolute;
+  pointer-events: none;
+}
+.dkc-op {
+  left: 0;
+  right: 0;
+  background: var(--open);
+  opacity: 0.75;
+}
+.dkc-tv {
+  left: 3px;
+  border-left: 2px dotted var(--mut);
+  opacity: 0.75;
+}
+.dkc-nl {
+  left: 0;
+  right: 0;
+  z-index: 3;
+  height: 2px;
+  background: var(--ac);
+}
+.dkc-nl::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ac);
+}
+
+/* four kinds, four shapes: solid, ringed, filled, and a line with type for what is only read */
+.dkc .dkc-k-shoot {
+  background: var(--ink);
+  color: var(--bg);
+}
+.dkc .dkc-k-call {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.dkc .dkc-k-block {
+  background: var(--fill);
+}
+.dkc .dkc-k-other {
+  border-left: 2px solid var(--mut);
+  border-radius: 0;
+  background: none;
+  color: var(--mut);
+}
+.dkc-dc .dkc-ev,
+.dkc-gb > .dkc-lift {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.25;
+  transition:
+    top 300ms var(--ease),
+    height 200ms var(--ease);
+}
+.dkc-dc .dkc-k-other {
+  border-radius: 0;
+}
+.dkc-in {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  padding: 5px 7px;
+}
+.dkc-in b {
+  flex: none;
+  font-size: 13px;
+}
+.dkc-in > span {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.dkc-sm .dkc-in {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 0 7px;
+}
+.dkc-sm .dkc-in b {
+  flex: 0 1 auto;
+  font-size: 12px;
+}
+:is(.dkc-in, .dkc-ad, .dkc-ch) .dkc-i {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2;
+}
+.dkc :is(.dkc-ev, .dkc-ad)[aria-pressed="true"] {
+  z-index: 4;
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--ac);
+}
+.dkc-dc .dkc-ev:focus-visible {
+  z-index: 5;
+  outline-offset: 3px;
+}
+.dkc-dc .dkc-ghost {
+  opacity: 0.32;
+}
+.dkc-gb > .dkc-lift {
+  z-index: 6;
+  transform: scale(1.03);
+  transition: none;
+  pointer-events: none;
+}
+.dkc-rz {
+  position: absolute;
+  inset: auto 0 0;
+  height: 10px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.dkc-rz::after,
+.dkc-band i::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 18px;
+  height: 3px;
+  margin-left: -9px;
+  border-radius: 9px;
+  background: var(--mut);
+}
+.dkc-rz::after {
+  bottom: 3px;
+  opacity: 0;
+}
+.dkc-ev:hover .dkc-rz::after,
+.dkc-ev[aria-pressed="true"] .dkc-rz::after {
+  opacity: 1;
+}
+.dkc-mk {
+  position: absolute;
+  z-index: 5;
+  overflow: hidden;
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: var(--fill);
+  box-shadow: inset 0 0 0 2px var(--ac);
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 1.3;
+  pointer-events: none;
+}
+.dkc-gb > .dkc-cur {
+  position: absolute;
+  z-index: 3;
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+}
+.dkc-gb > .dkc-cur:focus-visible {
+  opacity: 1;
+  outline-offset: -1px;
+  background: var(--fill);
+}
+
+/* the days over Day */
+.dkc-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--hl);
+}
+.dkc-strip button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 58px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.dkc-strip [aria-current] {
+  background: var(--fill);
+}
+.dkc-strip i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+.dkc-strip [data-has] {
+  background: currentColor;
+}
+.dkc-allr {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--hl);
+}
+.dkc-allr .dkc-ad {
+  min-height: 44px;
+  font-size: 13px;
+}
+
+/* the month */
+.dkc-mth {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(96px, 1fr);
+  grid-template-rows: auto;
+  min-height: 100%;
+}
+.dkc-mth > .dkc-m {
+  padding: 8px;
+  border-bottom: 1px solid var(--hl);
+}
+.dkc-mth .dkc-md {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 5px;
+  border-right: 1px solid var(--hl);
+  border-bottom: 1px solid var(--hl);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.dkc-mth .dkc-md:nth-child(7n) {
+  border-right: 0;
+}
+.dkc-d {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-weight: 600;
+  font-size: 13px;
+}
+.dkc-now .dkc-d {
+  background: var(--ac);
+  color: var(--on);
+}
+.dkc-mth .dkc-shut {
+  background: var(--shut);
+}
+.dkc-out .dkc-d {
+  color: var(--mut);
+  font-weight: 400;
+}
+.dkc-mth :is(.dkc-md[aria-pressed="true"], .dkc-rg) {
+  box-shadow: inset 0 0 0 2px var(--ac);
+}
+.dkc-mth .dkc-md:focus-visible {
+  outline-offset: -4px;
+}
+.dkc-cs {
+  display: contents;
+}
+.dkc-ch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  padding: 2px 5px;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.dkc-ch b {
+  font-weight: 500;
+}
+.dkc .dkc-ch.dkc-k-call {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+/* the side */
+.dkc-list {
+  border-bottom: 1px solid var(--hl);
+}
+.dkc-list > * {
+  border-top: 1px solid var(--hl);
+}
+.dkc-list > p {
+  padding: 12px 0;
+}
+.dkc-list .dkc-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hl);
+}
+.dkc-row b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dkc-row .dkc-i {
+  width: 16px;
+  height: 16px;
+}
+.dkc-row small {
+  grid-column: 2 / -1;
+  font-size: 12px;
+  color: var(--mut);
+}
+.dkc-key {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.dkc-key > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.dkc-sw {
+  flex: none;
+  width: 16px;
+  height: 14px;
+  border-radius: 4px;
+}
+.dkc-sw-tv {
+  border-left: 2px dotted var(--mut);
+  border-radius: 0;
+}
+
+/* the weekly hours */
+.dkc-hd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 208px;
+  gap: 8px;
+  align-items: center;
+  min-height: 48px;
+  padding: 4px 0;
+  border-top: 1px solid var(--hl);
+}
+.dkc-date {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.dkc-date > b {
+  font-weight: 600;
+}
+.dkc-date > :last-child {
+  grid-column: 1 / -1;
+}
+.dkc-times {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.dkc-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.dkc-av .dkc-gh b {
+  font-weight: 600;
+}
+.dkc-band {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  overflow: hidden;
+  padding: 12px 8px;
+  border-radius: 8px;
+  background: light-dark(#fff, oklch(0.25 0.003 70));
+  box-shadow: inset 0 0 0 2px var(--ac);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: grab;
+  touch-action: none;
+  transition:
+    top 200ms var(--ease),
+    height 200ms var(--ease);
+}
+.dkc-band[data-lift] {
+  cursor: grabbing;
+  transition: none;
+}
+.dkc-band :is(b, span) {
+  display: block;
+  pointer-events: none;
+}
+.dkc-band b {
+  font-weight: 600;
+}
+.dkc-band i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 14px;
+  cursor: ns-resize;
+}
+.dkc-band i:first-child {
+  top: 0;
+}
+.dkc-band i:last-child {
+  bottom: 0;
+}
+.dkc-band i::after {
+  top: 5px;
+  width: 26px;
+  height: 4px;
+  margin-left: -13px;
+  background: var(--ac);
+}
+.dkc-off {
+  position: absolute;
+  top: calc(var(--h) * 2);
+  left: 6px;
+  font-size: 13px;
+  color: var(--mut);
+}
+
+/* what just happened, with a way back */
+.dkc-said {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 500;
+  animation: dkc-up 300ms var(--ease);
+}
+.dkc-page > .dkc-said {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  z-index: 9;
+  width: max-content;
+  max-width: min(520px, calc(100% - 32px));
+  translate: -50% 0;
+}
+@keyframes dkc-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.dkc-said button {
+  min-height: 32px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .dkc-row:hover b,
+  .dkc-gh button:not(.dkc-ad):hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+/* not wide: the grid has the page and the details rise from the bottom (BottomSheet) */
+.dkc:not([data-size="wide"]) .dkc-cw {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dkc:not([data-size="wide"]) .dkc-av {
+  display: block;
+  overflow: auto;
+}
+.dkc:not([data-size="wide"]) .dkc-av .dkc-side {
+  overflow: visible;
+  border: 0;
+}
+.dkc:not([data-size="wide"]) .dkc-av .dkc-gridw {
+  overflow: hidden;
+  border-bottom: 1px solid var(--hl);
+}
+.dkc:not([data-size="wide"]) :is(.dkc-said button, .dkc-gh button:not(.dkc-ad)) {
+  min-height: 44px;
+}
+.dkc:not([data-size="wide"]) :is([class*="astryx-button"], [class*="astryx-selector"], [class*="astryx-text-input"], [class*="astryx-date-input"]) {
+  min-height: 44px;
+}
+.dkc:not([data-size="wide"]) .dkc-gh .dkc-ad {
+  min-height: 32px;
+}
+/* a 15 minute call is 22px tall: its tap area reaches past it */
+.dkc:not([data-size="wide"]) .dkc-sm::after {
+  content: "";
+  position: absolute;
+  inset: -11px 0;
+}
+.dkc[data-size="phone"] .dkc-gridw {
+  --h: 52px;
+  --g: 50px;
+}
+.dkc[data-size="phone"] .dkc-gridw[data-week] {
+  --min: 112px;
+}
+.dkc[data-size="phone"] .dkc-tools h2 {
+  flex: 1 1 40%;
+}
+.dkc[data-size="phone"] .dkc-tools > :nth-child(3) {
+  order: 6;
+  margin-left: auto;
+}
+.dkc[data-size="phone"] .dkc-tools > :nth-child(5) {
+  order: 5;
+}
+.dkc[data-size="phone"] .dkc-mth {
+  grid-auto-rows: 64px;
+  min-height: 0;
+}
+.dkc[data-size="phone"] .dkc-md {
+  align-items: center;
+  padding: 4px 2px;
+}
+.dkc[data-size="phone"] .dkc-cs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+}
+.dkc[data-size="phone"] .dkc-ch {
+  justify-content: center;
+  width: 20px;
+  height: 14px;
+  padding: 0;
+  border-radius: 4px;
+}
+.dkc[data-size="phone"] .dkc-ch.dkc-k-other {
+  border-radius: 0;
+}
+.dkc[data-size="phone"] .dkc-hd:not(.dkc-date) {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 8px 0;
+}
+.dkc[data-size="phone"] .dkc-ch b,
+.dkc[data-size="phone"] .dkc-md > .dkc-m {
+  display: none;
+}
+.dkc[data-size="phone"] .dkc-ch .dkc-i {
+  width: 10px;
+  height: 10px;
+}
+.dkc[data-size="phone"] .dkc-av .dkc-gridw {
+  --h: 28px;
+  --g: 48px;
+}
+.dkc[data-size="phone"] .dkc-av .dkc-hrs span {
+  padding-right: 5px;
+  font-size: 11px;
+}
+.dkc[data-size="phone"] .dkc-av .dkc-gh > * {
+  padding: 8px 0 8px 4px;
+  font-size: 13px;
+}
+.dkc[data-size="phone"] .dkc-band {
+  left: 2px;
+  right: 2px;
+  padding: 14px 3px;
+  font-size: 11px;
+}
+.dkc[data-size="phone"] .dkc-off {
+  writing-mode: vertical-rl;
+}
+.dkc-page[data-size="phone"] > .dkc-said {
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  width: calc(100% - 32px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dkc,
+  .dkc *,
+  .dkc *::before,
+  .dkc *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
