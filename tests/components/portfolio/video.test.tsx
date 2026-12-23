@@ -84,14 +84,14 @@ describe("the film room (?filmroom=1)", () => {
   it("shows a film when its title is pointed at, plays it on a press, and leaves a playing film alone", async () => {
     history.replaceState(null, "", "/portfolio/video");
     room();
-    const title = (name: string) => screen.getByRole("button", { name });
-    fireEvent.pointerMove(title("04 The Description"), { pointerType: "mouse" });
+    const title = (name: string) => screen.getByRole("button", { name: new RegExp(name) });
+    fireEvent.pointerMove(title("04 ?The Description"), { pointerType: "mouse" });
     await screen.findByRole("heading", { level: 2, name: "The Description" });
     expect(document.querySelector("iframe")).toBeNull();
     expect(location.hash).toBe(""); // looking is not opening
-    fireEvent.click(title("04 The Description"));
+    fireEvent.click(title("04 ?The Description"));
     expect(document.querySelector("iframe")!.src).toContain("E7N7HDnQjfI");
-    fireEvent.pointerMove(title("02 Clean"), { pointerType: "mouse" });
+    fireEvent.pointerMove(title("02 ?Clean"), { pointerType: "mouse" });
     await act(async () => {});
     expect(document.querySelector("iframe")!.src).toContain("E7N7HDnQjfI");
     expect(document.querySelector(".fr-films [aria-current]")!.textContent).toBe("04The Description");
