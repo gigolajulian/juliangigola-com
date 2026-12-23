@@ -81,6 +81,32 @@ describe("the questions before the free call", () => {
     expect(at()).toBe("Not sure yet");
   });
 
+  it("rolls only the digits that changed, up for more and down for less", () => {
+    render(<SessionBook slug="consultation" />);
+    const amount = () => document.querySelector(".cq-amt b [aria-hidden]")!.textContent;
+    const rolled = () =>
+      [...document.querySelectorAll<HTMLElement>(".cq-place")].map((e) => `${e.dataset.was ?? ""}${e.dataset.roll === "up" ? "^" : e.dataset.roll ? "v" : "="}${e.textContent}`);
+    expect(rolled()).toEqual(["=Slide to set"]);
+    keys("Home"); // $500: from words, all of it rolls in
+    expect(rolled()).toEqual(["Slide to set^$", "^5", "^0", "^0"]);
+    const zero = document.querySelectorAll(".cq-place")[3];
+    keys("ArrowRight");
+    expect(rolled()).toEqual(["Slide to set^$", "5^6", "^0", "^0"]);
+    // the same element, so its own roll is not started over
+    expect(document.querySelectorAll(".cq-place")[3]).toBe(zero);
+    keys("ArrowLeft");
+    expect(rolled()[1]).toBe("6v5");
+    keys("PageUp"); // $1,000: a place more
+    expect(amount()).toBe("$1,000");
+    expect(document.querySelectorAll(".cq-place")[5]).toBe(zero);
+    keys("End");
+    expect(amount()).toBe("$20,000+");
+    press("Not sure yet");
+    expect(rolled()).toEqual(["=Open"]);
+    // read out whole, once
+    expect(document.querySelector(".cq-amt b .sr-only")!.textContent).toBe("Open");
+  });
+
   it("is a real range input, so VoiceOver can move it, with the ruler out of its way", () => {
     render(<SessionBook slug="consultation" />);
     expect(dial()).toMatchObject({ tagName: "INPUT", type: "range" });

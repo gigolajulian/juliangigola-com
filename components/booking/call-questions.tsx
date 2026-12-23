@@ -143,7 +143,7 @@ export function CallQuestions({
                     <span className="lbl mute">Budget</span>
                     <div className="cq-amt">
                       <b className={budget === null ? "mute" : undefined}>
-                        {budget === null ? "Slide to set" : budget === NOT_SURE ? "Open" : money(budget)}
+                        <Amount value={budget} />
                       </b>
                       <button
                         type="button"
@@ -293,6 +293,48 @@ function Kinds({ picked, onPick }: { picked: Kind | null; onPick: (k: Kind) => v
         </button>
       ))}
     </div>
+  );
+}
+
+const said = (v: Budget) => (v === null ? "Slide to set" : v === NOT_SURE ? "Open" : money(v));
+/** One place of the amount, and what it last rolled from. `n` counts its rolls, so a new one starts over. */
+type Place = { now: string; was?: string; up?: boolean; n: number };
+const places = (v: Budget): Place[] => (typeof v === "number" ? [...said(v).replace("+", "")] : [said(v)]).map((now) => ({ now, n: 0 }));
+
+/** The amount rolls as it changes: only the places that changed, up for more and down for less, and the old ones blur
+    out. A place still rolling from the last stop is left to finish. Words are swapped in place. */
+function Amount({ value }: { value: Budget }) {
+  const [at, setAt] = React.useState(() => ({ value, row: places(value) }));
+  if (at.value !== value) {
+    const next = places(value);
+    const cash = typeof at.value === "number";
+    const up = cash && typeof value === "number" ? value > (at.value as number) : true;
+    const off = at.row.length - next.length;
+    setAt({
+      value,
+      row:
+        typeof value !== "number"
+          ? next
+          : next.map((p, i) => {
+              // counted from the right, so $900 to $1,000 keeps its last two zeros still
+              const old = cash ? at.row[i + off] : undefined;
+              if (old?.now === p.now) return old;
+              return { now: p.now, was: cash ? old?.now : i ? undefined : said(at.value), up, n: (old?.n ?? 0) + 1 };
+            }),
+    });
+  }
+  return (
+    <>
+      <span className="sr-only">{said(value)}</span>
+      <span aria-hidden>
+        {at.row.map((p, i) => (
+          <span key={`${at.row.length - i}.${p.n}`} className="cq-place" data-roll={p.n ? (p.up ? "up" : "down") : undefined} data-was={p.was}>
+            <span>{p.now}</span>
+          </span>
+        ))}
+        {said(value).endsWith("+") && "+"}
+      </span>
+    </>
   );
 }
 
