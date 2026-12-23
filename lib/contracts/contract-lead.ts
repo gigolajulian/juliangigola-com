@@ -15,8 +15,8 @@ export async function contractStep(kv: InboxKV, s: Sealer, leadId: string, paper
     if (!before) return null;
     // Sent is his own mail (a line, not news); Signed is from the client (news).
     const lead = { ...applyLeadEvent(before, before.email, { event }), contract: paper };
-    await writeLead(kv, s, leadId, lead, before);
-    return lead;
+    // As written, with its new version: the desk takes it.
+    return writeLead(kv, s, leadId, lead, before);
   };
   try {
     return await once();

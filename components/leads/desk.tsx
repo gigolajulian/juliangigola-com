@@ -30,24 +30,36 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
+import { deskCalOn } from "@/lib/flags/deskcal";
 import { LockedGate } from "@/components/desk/sign-in";
 import { MailDot } from "@/components/leads/mail-state";
 import { LeadDesk, type LeadAsk } from "@/components/leads/lead";
 import { FROST_ROOM, frostBar, GLASS, setUnreadBadge, WIN_CSS } from "@/components/leads/shared";
-import { deskCall, groupAt, inFilter, type Group, isSetAside, isSnoozed, matches, sendLeadPatch, stageWord, type Size } from "@/lib/leads/lead-desk";
+import { deskCall, groupAt, inFilter, type Group, isSetAside, isSnoozed, matches, nextDate, sendLeadPatch, stageLabel, stageWord, type Size } from "@/lib/leads/lead-desk";
 import { loadErrorText, LOCKED } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { useSiteThemeRead } from "@/lib/site-theme";
 import type { Template } from "@/lib/leads/lead-crm";
 import { localGet, localSet } from "@/lib/storage";
-import { dealOf, isStage, leadIdOf, leadStoreKey, leadSummary, shootTag, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
+import { dealOf, isClosed, isStage, leadIdOf, leadStoreKey, leadSummary, listStage, shootTag, type Lead, type LeadPatch, type LeadSummary, type Stage } from "@/lib/leads/leads";
 import { TodayDesk } from "@/components/leads/today";
+import { DeskToast, DONE_DAYS, KEYS_CSS, usePutOff, type Sel } from "@/components/leads/triage";
+import { FindInput, useFinder } from "@/components/leads/finder";
+import { LEAD_KEYS } from "@/lib/flags/leadkeys";
+import { LEAD_LOOK } from "@/lib/flags/leadlook";
+import { keyTaken } from "@/lib/leads/lead-keys";
 import { EdgeBack, isStandalone, STILL_CSS, swipeBackOn, useLeadHistory } from "@/components/leads/swipe-back";
 import { PullRefresh, RefreshButton, RefreshContext, RefreshNote, refreshLine, type Refresh } from "@/components/leads/pull-refresh";
-import { SkeletonText } from "@/components/leads/skeletons";
+import { SkeletonText, WAIT_CSS } from "@/components/leads/skeletons";
 import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
 import { NewLeadDesk } from "@/components/leads/new-lead";
-import { BoardDesk } from "@/components/leads/board";
+import { BoardDesk, BoardLook } from "@/components/leads/board";
+import { LOOK_CSS, Pill } from "@/components/leads/look";
+import { UnsavedProvider, useHeld, useUnsavedDesk } from "@/components/leads/unsaved";
+import { YourMove } from "@/components/leads/your-move";
+import { StageRulesCtx } from "@/components/leads/stage-box";
+import { StageRulesPanel, useStageRules } from "@/components/leads/stage-rules";
+import { ALL_RULES, stageRulesOn } from "@/lib/leads/deal-rules";
 import { CalendarDesk } from "@/components/leads/calendar";
 import { MoneyDesk } from "@/components/leads/money";
 import { ASIDE, AsideDesk, LicencesDesk } from "@/components/leads/lists";
@@ -69,6 +81,7 @@ import {
   FIND_KEY,
   FindGlyph,
   goItems,
+  IconRail,
   isView,
   Nav,
   More,
@@ -79,9 +92,41 @@ import {
   type Found,
   type View,
 } from "@/components/leads/desk-nav";
-import { date, OpenLeadPanel } from "@/components/leads/lead-panel";
+import { sessionIso, sessionLabel } from "@/lib/leads/shoot-day";
+import { OpenLeadPanel } from "@/components/leads/lead-panel";
 import { DAY_MS, pacificFormat } from "@/lib/time-zone";
 
+
+/* One fill per state, for rows, cards and menus (lib/flags/leadlook.ts): color only, 120 ms. KEYS_CSS (triage.tsx) has the same three.
+   Set on those parts and not on the theme, so a button, a switch and a pressed toggle keep theirs. */
+const ink = (pct: number, on = "transparent") => `color-mix(in oklab, var(--color-text-primary) ${pct}%, ${on})`;
+const STATES = {
+  "--color-overlay-hover": ink(3),
+  "--color-overlay-pressed": ink(6),
+  "--duration-fast-min": "120ms",
+  "--duration-fast": "120ms",
+  "--duration-exit": "120ms",
+};
+const FADE = { transitionProperty: "background-color", transitionDuration: "120ms" };
+const SELECTED = { backgroundColor: "color-mix(in oklab, var(--color-accent) 8%, transparent)" };
+const LOOK = {
+  // A row's teal and red words are a step darker in light: at the theme's own, a hovered, pressed or selected row took them under 4.5:1.
+  item: {
+    base: {
+      ...STATES,
+      "--color-text-accent": "light-dark(oklch(0.45 0.09 195), oklch(0.72 0.095 195))",
+      "--color-text-error": "light-dark(#a82127, #ffaea7)",
+    },
+    selected: SELECTED,
+  },
+  "clickable-card": { base: STATES },
+  "side-nav-item": { base: STATES },
+  "dropdown-menu-item": { base: { ...STATES, ...FADE } },
+  "command-palette-item": { base: { ...STATES, ...FADE }, selected: SELECTED },
+  "selector-option-row": { base: { ...STATES, ...FADE, ":active": { backgroundColor: ink(6) } }, selected: SELECTED },
+};
+/* A board card is dragged, not pressed, so Astryx gives it no states of its own. */
+const CARD_CSS = `[data-lead-card]{transition:background-color 120ms}@media (hover:hover){[data-lead-card]:hover{background-color:${ink(3, "var(--color-background-card)")}}}[data-lead-card]:active{background-color:${ink(6, "var(--color-background-card)")}}`;
 
 /* The site's tokens (app/styles/tokens.css): warm near-black, one teal accent; the site's own Inter Tight and Plex Mono. */
 const leadsTheme = defineTheme({
@@ -98,6 +143,7 @@ const leadsTheme = defineTheme({
     "--font-family-heading": 'var(--font-display), "Inter Tight", system-ui, sans-serif',
     "--font-family-code": 'var(--font-mono), "IBM Plex Mono", ui-monospace, monospace',
   },
+  ...(LEAD_LOOK ? { components: LOOK } : {}),
 });
 
 const GROUPS: [Group, string][] = [
@@ -106,8 +152,6 @@ const GROUPS: [Group, string][] = [
   ["waiting", "Waiting on them"],
 ];
 /** A day from the moment of the swipe or press. */
-/** How long Done quiets a lead: my move is done, so it waits on them for a month unless they write first. */
-const DONE_DAYS = 30;
 const dayOn = () => new Date(Date.now() + DAY_MS).toISOString();
 const BOARD_STORE = "jg-leads-board";
 
@@ -142,8 +186,8 @@ function finderItems(leads: LeadSummary[] | null, openName: string | undefined, 
         label: l.name || l.email,
         auxiliaryData: {
           group: "Leads",
-          words: [l.email, l.kind ?? "", l.stage],
-          note: [l.stage, l.when ? pacificFormat({ month: "short", day: "numeric" }).format(new Date(l.when)) : null]
+          words: [l.email, l.kind ?? "", stageLabel(l)],
+          note: [stageLabel(l), sessionIso(l) ? pacificFormat({ month: "short", day: "numeric" }).format(new Date(sessionIso(l)!)) : null]
             .filter(Boolean)
             .join(" · "),
         },
@@ -184,6 +228,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const [query, setQuery] = React.useState("");
   const [pick, setPick] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState<string | null>(null);
+  // The row the keys are on, or the lead beside Your move.
+  const [keySel, setKeySel] = React.useState<Sel>(null);
   // The desk opens on Today.
   const [screen, setScreen] = React.useState<View>("today");
   const [fresh, setFresh] = React.useState<Lead | null>(null);
@@ -211,16 +257,34 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const [ask, setAsk] = React.useState<LeadAsk | null>(null);
   // The phone's bottom sheets (lib/flags/leadsios.ts): Move stage, Reply, Call, New lead.
   const [sheet, setSheet] = React.useState<SheetReq>(null);
-  const [undo, setUndo] = React.useState<{ id: string; name: string; prev: string; unread: boolean } | null>(null);
+  const [undo, setUndo] = React.useState<{ id: string; name: string; prev: string; ifNoReply?: true; unread: boolean } | null>(null);
   React.useEffect(() => {
     if (!undo) return;
     const t = setTimeout(() => setUndo(null), 6000);
     return () => clearTimeout(t);
   }, [undo]);
-  const isPhone = useMediaQuery("(max-width: 760px)");
+  // Text typed on a lead and not saved: what would close the lead asks, and the layout waits (components/leads/unsaved.tsx).
+  const unsaved = useUnsavedDesk();
+  const isPhone = useHeld(useMediaQuery("(max-width: 760px)"), unsaved.any);
   // Wide from 1180, an iPad on its side: the rail below is what leaves room for the open lead.
   const isMid = useMediaQuery("(max-width: 1179px)");
   const railed = useMediaQuery("(max-width: 1279px)");
+  // The new look: under 960 there is no room for the lead beside Your move, so the list is the page.
+  const noRoom = useMediaQuery("(max-width: 959px)");
+  const narrow = useHeld(noRoom, unsaved.any);
+  const beside = LEAD_LOOK && !narrow;
+  // The rest of Today, behind the list's Day button: beside the list, or a page over it.
+  const [day, setDay] = React.useState(false);
+  const dayPage = LEAD_LOOK && day && screen === "today" && !beside;
+  const moveScroll = React.useRef(0);
+  const [filtering, setFiltering] = React.useState(false);
+  const stageRules = useStageRules();
+  // The text is saved or let go, and there is no longer room beside the list: the lead he was on takes the page.
+  const [waited, setWaited] = React.useState(false);
+  if (waited !== (noRoom && beside)) {
+    setWaited(!waited);
+    if (waited && noRoom && screen === "today" && !day && !open && keySel) setOpen(keySel.id);
+  }
   // desk motion (off with ?swipeback=0): a lead, or a page opened from More on a phone, pushes in over the page below and is a history entry;
   // in the installed app it drags off from the left edge (components/leads/swipe-back.tsx)
   const swipe = swipeBackOn();
@@ -234,15 +298,16 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   }, []);
   const stepBack = React.useCallback(() => {
     if (open) setOpen(null);
+    else if (dayPage) setDay(false);
     else if (pagesEditing) setPagesEditing(false);
     else if (screen === "pages" && !leavePages()) setRearm((n) => n + 1);
     else {
       setScreen("more");
       setProofPick(null);
     }
-  }, [open, pagesEditing, screen, leavePages]);
+  }, [open, dayPage, pagesEditing, screen, leavePages]);
   // the editor on Pages and work is a step of its own, so Back returns to the list, then to More
-  useLeadHistory(swipe, open ?? (sub ? (screen === "pages" ? `pages${pagesEditing ? ":edit" : ""}:${rearm}` : screen) : null), stepBack);
+  useLeadHistory(swipe, open ?? (sub ? (screen === "pages" ? `pages${pagesEditing ? ":edit" : ""}:${rearm}` : screen) : dayPage ? "day" : null), stepBack);
   // the animated back a lead's own back button runs, set by EdgeBack
   const edgePop = React.useRef<(() => void) | null>(null);
   const size: Size = isPhone ? "phone" : isMid ? "mid" : "wide";
@@ -281,9 +346,10 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     // The page he is on may hold typing: another lead, or a new one half filled in.
     mayLeave.current = (id) =>
       open === id ||
-      ((!(open || sheet || screen === "new") || window.confirm("Open the lead from the notification? Anything typed here and not saved is lost.")) &&
+      // One it asks about itself is not asked about twice.
+      ((unsaved.any ? unsaved.leave() : !(open || sheet || screen === "new") || window.confirm("Open the lead from the notification? Anything typed here and not saved is lost.")) &&
         (screen !== "pages" || leavePages()));
-  }, [open, sheet, screen, leavePages]);
+  }, [open, sheet, screen, leavePages, unsaved]);
   const openAsked = React.useCallback(
     async (rows: LeadSummary[] | null) => {
       const id = asked.current;
@@ -333,7 +399,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     const on = (e: Event) => {
       const { id, stage } = (e as CustomEvent<{ id?: unknown; stage?: unknown }>).detail ?? {};
       const l = leads?.find((r) => r.id === id);
-      if (!l || !isStage(stage) || l.stage === stage) return;
+      if (!l || !isStage(stage) || listStage(l) === stage) return;
       sendLeadPatch(l.id!, { stage }, l.rev)
         .then((n) => setLeads((rs) => rs?.map((r) => (r.email === n.email ? { ...r, ...leadSummary(n), id: r.id } : r)) ?? null))
         .catch((err: unknown) => {
@@ -382,7 +448,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   React.useEffect(loadTemplates, [loadTemplates]);
   React.useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "k") return;
+      const slash = LEAD_KEYS && e.key === "/" && !(e.metaKey || e.ctrlKey || e.altKey || e.repeat) && !keyTaken(e);
+      if (!slash && (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "k")) return;
       e.preventDefault();
       setFinding((v) => !v);
     };
@@ -390,10 +457,9 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     return () => removeEventListener("keydown", on);
   }, []);
   const openName = leads?.find((l) => l.id === open)?.name;
-  const finder = React.useMemo(
-    () => createStaticSource<Found>(finderItems(leads, openName, site), { keywords: (i) => i.auxiliaryData?.words ?? [] }),
-    [leads, openName, site],
-  );
+  const items = React.useMemo(() => finderItems(leads, openName, site), [leads, openName, site]);
+  const plainFinder = React.useMemo(() => createStaticSource<Found>(items, { keywords: (i) => i.auxiliaryData?.words ?? [] }), [items]);
+  const wide = useFinder({ on: LEAD_KEYS, isOpen: finding, items, leads, mail });
   // Astryx follows the site's own light/dark (html[data-theme], dark when unset), so the ink matches the page behind it.
   // Unknown until read: Astryx's root Theme writes data-theme onto <html> itself, so mounting it with a guess would lock that guess in.
   const mode = useSiteThemeRead();
@@ -402,6 +468,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // so its own fetches (money, visits, galleries) run again.
   const pullOk = React.useRef(false);
   const [tick, setTick] = React.useState(0);
+  const holds = React.useRef(false);
+  React.useEffect(() => void (holds.current = unsaved.any), [unsaved.any]);
   const bump = React.useCallback(() => setTick((t) => t + 1), []);
   // The check the pull and the ↻ share: reload, remount the page (money, visits, galleries), and say by name
   // which rows were not there before. New rows get a teal edge that fades (`fresh`).
@@ -416,7 +484,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     setChecking(say); // the ↻ turns and its note shows only for its own check
     const after = await load();
     void openAsked(after);
-    bump();
+    // A page drawn again would drop what he is typing.
+    if (!holds.current) bump();
     setChecking(false);
     const line = after
       ? refreshLine(
@@ -466,31 +535,40 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
           rows
             .filter(([l, gg]) => gg === g && inDeal(l))
             .map(([l]) => l)
-            .sort((a, b) => (g === "week" ? a.when!.localeCompare(b.when!) : b.lastAt.localeCompare(a.lastAt))),
+            .sort((a, b) => (g === "week" ? nextDate(a)!.localeCompare(nextDate(b)!) : b.lastAt.localeCompare(a.lastAt))),
         ] as const,
     );
     return { allLive, live, groupOf, rows, grouped, inDeal };
   }, [leads, listed, at, words, size, deal]);
 
   const show = (v: View) => {
+    if (!unsaved.leave()) return;
     // New lead is a sheet over the page you are on, not a page of its own
     if (v === "new" && iosPhone(size)) return setSheet({ kind: "new" });
     if (screen === "pages" && v !== "pages" && !leavePages()) return;
     setScreen(v);
     setPagesEditing(false);
     setOpen(null);
+    setDay(false);
     setProofPick(null);
     setMailPick(null);
   };
+
+  // The row becomes the lead's summary, as the list's own rows are: a merge kept a field the write cleared (the server drops an
+  // emptied snoozeUntil), so Undo after Done left the lead snoozed here.
+  const changed = React.useCallback(
+    (l: Lead) => setLeads((rs) => rs?.map((r) => (r.email === l.email ? { ...leadSummary(l), id: r.id } : r)) ?? null),
+    [],
+  );
+  // Done and Snooze by key on Today.
+  const putOff = usePutOff({ leads, changed, reload: load });
+  const keyed = LEAD_KEYS && size !== "phone";
 
   if (error === LOCKED) return <LockedGate desk="Leads" />;
 
   const needs = leads ? allLive.filter((l) => groupOf(l) === "now").length : null;
   const sel = live.find((l) => l.id === pick) ?? rows[0]?.[0];
   const current = allLive.find((l) => l.id === open);
-  // The row becomes the lead's summary, as the list's own rows are: a merge kept a field the write cleared (the server drops an
-  // emptied snoozeUntil), so Undo after Done left the lead snoozed here.
-  const changed = (l: Lead) => setLeads((rs) => rs?.map((r) => (r.email === l.email ? { ...leadSummary(l), id: r.id } : r)) ?? null);
   /** A swipe or a button here: the same PATCH the lead's own Snooze, Archive and stage buttons send. */
   const act = (l: LeadSummary, body: LeadPatch) =>
     sendLeadPatch(l.id!, body, l.rev)
@@ -503,7 +581,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // Done is my move done: snooze for 30 days, and a new message from them wakes it (applyLeadEvent clears snoozeUntil).
   const done = (l: LeadSummary) => {
     act(l, { snoozeUntil: new Date(Date.now() + DONE_DAYS * DAY_MS).toISOString() });
-    setUndo({ id: l.id!, name: l.name || l.email, prev: l.snoozeUntil ?? "", unread: !!l.unread });
+    setUndo({ id: l.id!, name: l.name || l.email, prev: l.snoozeUntil ?? "", ifNoReply: l.ifNoReply, unread: !!l.unread });
   };
   const rowSwipe = (l: LeadSummary) =>
     createSwipe({
@@ -513,8 +591,23 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         { id: "done", label: "Done", variant: "accent", hasRemoval: true, onActivate: () => done(l) },
       ],
     });
-  // The board is for a laptop: a phone keeps the list.
-  const boarding = board && size !== "phone";
+  /** A card moved on the new board: the toast says so and takes it back. A move the server refuses says why. */
+  const moveTo = (l: LeadSummary, stage: Stage) => {
+    const name = l.name || l.email;
+    const send = (to: Stage, said: string, undo?: () => void) =>
+      putOff.send(l.id!, { stage: to }).then(
+        () => putOff.say(said, undo),
+        (e: unknown) => {
+          putOff.say(`${name}: ${errorText(e)}`);
+          void load();
+        },
+      );
+    // The move opens a closed lead as a new job, and drops its flags and a left booking: a second move would not bring those back.
+    const back = !isClosed(l) && !l.flags?.length && !l.abandoned;
+    void send(stage, `${name} moved to ${stage}`, back ? () => void send(l.stage, `${name} is back at ${l.stage}`) : undefined);
+  };
+  // The board is for a laptop: a phone keeps the list. In the new look its cards have a menu to move them, so a phone has it too.
+  const boarding = board && (LEAD_LOOK || size !== "phone");
   // desk motion: counts read "–" until the list lands, not 0
   const wait = swipe && !leads && !error;
   // No list at all, still loading or failed: a count says "–", never 0.
@@ -597,11 +690,55 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       }}
     />
   );
-  const home = (
+  const filtered = [from === "all" ? "All sources" : from === "website" ? "Website" : "Instagram", deal === "all" ? "all deals" : deal, words ? "search" : null].filter(Boolean).join(", ");
+  // The new look's head: the view, what is filtered, New. The switch, the filters and the search fold out under it.
+  const lookHead = (
+    <div className="jgl-bd">
+      <header>
+        <h1>Leads</h1>
+        <Pill label="Board" aria-pressed={board} onClick={() => setBoard(true)} />
+        <Pill label="List" aria-pressed={!board} onClick={() => setBoard(false)} />
+        {/* It holds Put aside, Mail and Contacts too, not only the filters. */}
+        <Pill label={`Lists and filters: ${filtered}`} aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
+          {size === "phone" ? "Lists and filters" : undefined}
+        </Pill>
+        <span className="jgl-grow" />
+        {stageRulesOn() ? <StageRulesPanel {...stageRules} /> : null}
+        <Pill label="New" aria-label="New lead" onClick={() => show("new")} />
+        <RefreshButton />
+      </header>
+      {filtering ? (
+        <div className="jgl-filters">
+          {switcher}
+          {source}
+          {dealControl}
+          {search}
+        </div>
+      ) : null}
+      <RefreshNote />
+    </div>
+  );
+  const home = LEAD_LOOK && boarding ? (
+    <div className="jgl-board" role="main" aria-label="Leads">
+      {lookHead}
+      <DmSuggestions reload={load} />
+      {leads ? (
+        <BoardLook
+          leads={live.filter((l) => inDeal(l) && !l.archivedAt && listStage(l) !== "Lost" && matches(l, words))}
+          onMove={moveTo}
+          open={(l) => setOpen(l.id ?? null)}
+        />
+      ) : error ? (
+        loadFailed
+      ) : (
+        <LoadingRows rows={5} />
+      )}
+    </div>
+  ) : (
     <Layout
       height="fill"
-      defaultHasDividers
-      header={
+      defaultHasDividers={!LEAD_LOOK}
+      header={LEAD_LOOK ? lookHead : (
         <PageHead
           title="Leads"
           meta={
@@ -633,7 +770,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
             </>
           }
         />
-      }
+      )}
       content={
         <LayoutContent role="main" label="Leads" padding={4}>
           <VStack gap={6}>
@@ -649,7 +786,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               : null}
             {boarding && leads ? (
               <BoardDesk
-                leads={live.filter((l) => inDeal(l) && !l.archivedAt && l.stage !== "Lost" && matches(l, words))}
+                leads={live.filter((l) => inDeal(l) && !l.archivedAt && listStage(l) !== "Lost" && matches(l, words))}
                 onMove={(l, stage) => act(l, { stage })}
                 open={(l) => setOpen(l.id ?? null)}
               />
@@ -709,7 +846,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                           }
                           description={
                             <VStack gap={1}>
-                              <About>{joinParts([l.kind ? shootTag(l.kind) : null, stageWord(l), l.when ? date(l.when) : null])}</About>
+                              <About>{joinParts([l.kind ? shootTag(l.kind) : null, stageWord(l), sessionLabel(l) ?? null])}</About>
                               {/* Their last words stay beside the list on wider screens; a phone row is three lines. */}
                               {/* The last line between them: his subject when he wrote last, else their words. */}
                               {size !== "phone" && (l.snippet || l.mail?.note) ? (
@@ -742,27 +879,33 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   );
 
   // The lead page: its own Astryx layout (components/leads/lead.tsx).
+  const leadProps = (l: LeadSummary) => ({
+    summary: l,
+    initial: fresh?.email === l.email ? fresh : null,
+    onChange: changed,
+    reload: load,
+    draft: draftFor(mail, l.email),
+    openDraft: (id: string) => {
+      show("mail");
+      setMailPick(id);
+    },
+    templates,
+    others: allLive.filter((o) => o.id !== l.id),
+    putOff: LEAD_KEYS ? putOff : undefined,
+    quick: LEAD_LOOK ? putOff : undefined,
+    toProofs: (token?: string) => {
+      show("proofs");
+      setProofPick(token ?? null);
+    },
+  });
   const lead = current ? (
     <LeadDesk
       key={current.id}
       ask={ask}
-      summary={current}
-      initial={fresh?.email === current.email ? fresh : null}
-      onChange={changed}
+      {...leadProps(current)}
       onBack={swipe ? () => (edgePop.current ? edgePop.current() : closeLead()) : closeLead}
-      reload={load}
-      draft={draftFor(mail, current.email)}
-      openDraft={(id) => {
-        show("mail");
-        setMailPick(id);
-      }}
-      templates={templates}
-      others={allLive.filter((o) => o.id !== current.id)}
+      backTo={screen === "today" ? (day ? "Day" : "Your move") : "Leads"}
       size={size}
-      toProofs={(token) => {
-        show("proofs");
-        setProofPick(token ?? null);
-      }}
     />
   ) : null;
 
@@ -772,7 +915,9 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     setScreen("leads");
     setOpen(id);
   };
-  const openLead = (l: LeadSummary) => setOpen(l.id ?? null);
+  const openLead = (l: LeadSummary) => {
+    if (l.id === open || unsaved.leave()) setOpen(l.id ?? null);
+  };
   /** What a held row's menu does: Open is the row's own tap, the rest open a sheet. */
   const peekAct = (a: PeekAct, l: LeadSummary) => (a === "open" ? openLead(l) : setSheet({ kind: a, lead: l }));
   // Cloudflare Access's own sign-out: it drops the CF_Authorization cookie.
@@ -790,6 +935,16 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         }
       />
     ) : null;
+  const dayDesk = (
+    <TodayDesk
+      leads={allLive.map(putOff.mask)}
+      size={size}
+      open={openLead}
+      show={() => show("leads")}
+      loading={wait}
+      day={{ back: beside ? undefined : () => (swipe && edgePop.current ? edgePop.current() : setDay(false)) }}
+    />
+  );
   const pages: Partial<Record<View, React.ReactNode>> = {
     invoices: noList("Money") ?? <InvoicesDesk leads={allLive} open={openLead} changed={changed} />,
     licences: noList("Money") ?? <LicencesDesk leads={allLive} open={openLead} />,
@@ -807,11 +962,22 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       />
     ),
     mail: mail ? <MailDesk key={mailPick ?? ""} open={mailPick} mail={mail} reload={loadMail} top={switcher} size={size} /> : undefined,
-    contacts: contacts ? <ContactsDesk contacts={contacts} setContacts={setContacts} top={switcher} size={size} open={(id) => setOpen(id)} /> : undefined,
+    contacts: contacts ? <ContactsDesk contacts={contacts} setContacts={setContacts} top={switcher} size={size} open={(id) => unsaved.leave() && setOpen(id)} /> : undefined,
     stats: <StatsDesk />,
     traffic: <PanelDesk which="traffic" />,
     seo: <PanelDesk which="seo" />,
-    hours: <HoursDesk />,
+    // The new Calendar holds the hours itself: a jump to Hours lands on its Availability tab.
+    hours: deskCalOn() ? (
+      <CalendarDesk
+        leads={live.filter((l) => !l.archivedAt)}
+        size={size}
+        open={openLead}
+        tab="availability"
+        setTab={(t) => (setCalTab(t), show("calendar"))}
+      />
+    ) : (
+      <HoursDesk />
+    ),
     templates: (
       // Keyed: the page copies the list on mount, so it starts again once the list is in.
       <TemplatesDesk key={String(templatesReady)} templates={templates} saved={setTemplates} ready={templatesReady} error={templatesError} retry={loadTemplates} />
@@ -826,11 +992,32 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     calendar: <CalendarDesk failed={!leads && error ? loadFailed : null} leads={allLive.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
     new: <NewLeadDesk leads={allLive} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
     today:
-      leads || wait ? (
+      LEAD_LOOK && (leads || wait) ? (
+        <YourMove
+          leads={allLive.map(putOff.mask)}
+          loading={wait}
+          beside={beside}
+          sel={keySel}
+          setSel={setKeySel}
+          open={openLead}
+          pane={(l, picked) => (
+            <LeadDesk key={l.id} {...leadProps(l)} beside={{ picked, openPage: () => openLead(l) }} onBack={() => {}} size="mid" />
+          )}
+          day={beside ? dayDesk : null}
+          dayOn={day}
+          setDay={setDay}
+          add={() => show("new")}
+          find={size === "phone" ? () => setFinding(true) : undefined}
+          scrollRef={moveScroll}
+          keys={keyed ? putOff : undefined}
+        />
+      ) : leads || wait ? (
         <TodayDesk
-          leads={allLive}
+          leads={keyed ? allLive.map(putOff.mask) : allLive}
           size={size}
           open={openLead}
+          keys={keyed ? { sel: keySel, setSel: setKeySel, done: putOff.done, snooze: putOff.snooze, undo: putOff.undo } : undefined}
+          find={LEAD_KEYS ? () => setFinding(true) : undefined}
           snoozeWeek={(l) => act(l, { snoozeUntil: new Date(Date.now() + 7 * DAY_MS).toISOString() })}
           show={() => show("leads")}
           loading={wait}
@@ -860,10 +1047,12 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     );
   };
   const base = framed(screen);
-  const shown = lead ?? base;
+  const over = dayPage ? dayDesk : base;
+  const shown = lead ?? over;
   // The editor on Pages and work holds an unpublished draft: a pull would remount it.
+  // So may the lead open beside Your move.
   // eslint-disable-next-line react-hooks/refs -- only the touch handlers read it; set after the sign-in return, so no hook can
-  pullOk.current = !lead && screen !== "pages";
+  pullOk.current = !lead && screen !== "pages" && !(beside && screen === "today" && !day);
   if (!mode) return null;
   // A phone: the page, and the tab bar unless a lead brings its own action bar.
   const phoneShell = (
@@ -875,9 +1064,9 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
             <React.Fragment key={tick}>
               {swipe ? (
                 <EdgeBack
-                  under={!lead && sub ? framed("more") : base}
-                  top={lead ?? (sub ? base : null)}
-                  depth={lead ? 2 : sub ? 1 : 0}
+                  under={lead ? over : sub ? framed("more") : base}
+                  top={lead ?? (sub || dayPage ? over : null)}
+                  depth={lead ? 2 : sub || dayPage ? 1 : 0}
                   pop={stepBack}
                   popRef={edgePop}
                   live={isStandalone()}
@@ -898,6 +1087,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   );
   return (
     <Theme theme={leadsTheme} mode={mode}>
+      <UnsavedProvider value={LEAD_LOOK ? unsaved : null}>
+      <StageRulesCtx.Provider value={stageRules.rules ?? ALL_RULES}>
       <RefreshContext.Provider value={refresh}>
         {/* New rows from the last check: a teal inside edge that fades. */}
         {newRows.length ? (
@@ -905,15 +1096,18 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         ) : null}
         {/* The site sets mono capitals everywhere; Astryx sets its own type inside. */}
         {/* The site's capitals are unlayered element rules, so they beat Astryx's layers; this beats them inside the desk. */}
-        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${TURN_CSS}${swipe ? STILL_CSS : ""}`}</style>
+        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${TURN_CSS}${swipe ? STILL_CSS : ""}${keyed ? KEYS_CSS : ""}${LEAD_LOOK ? WAIT_CSS + CARD_CSS + LOOK_CSS : ""}`}</style>
         <div
           data-astryx-desk=""
           data-bars={size === "phone" ? "" : undefined}
           data-motion={swipe ? "" : undefined}
-          data-glass={mode === "dark" ? "" : undefined}
+          data-glass={mode === "dark" && !LEAD_LOOK ? "" : undefined}
+          data-look={LEAD_LOOK ? "" : undefined}
           // Enter takes the first result when none is marked yet: the palette marks one only after an arrow key.
           onKeyDownCapture={(e) => {
             if (e.key !== "Enter" || !finding) return;
+            // Enter on a filter chip is the chip's, and one that ends a word in an input method is its own.
+            if (LEAD_KEYS && (!(e.target instanceof HTMLInputElement) || e.nativeEvent.isComposing)) return;
             const rows = e.currentTarget.querySelectorAll<HTMLElement>(".astryx-command-palette-item");
             if (rows.length && ![...rows].some((r) => r.hasAttribute("data-highlighted") && r.dataset.highlighted !== "false"))
               rows[0].click();
@@ -928,8 +1122,9 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
           <CommandPalette
             isOpen={finding}
             onOpenChange={setFinding}
-            searchSource={finder}
+            searchSource={LEAD_KEYS ? wide.source : plainFinder}
             label="Jump to a lead or page, or do something"
+            {...(LEAD_KEYS ? { input: <FindInput phone={size === "phone"} missed={wide.missed} all={wide.all} />, emptySearchText: wide.empty } : {})}
             // A phone gets the whole screen, as a sheet.
             {...(size === "phone"
               ? {
@@ -943,7 +1138,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                 }
               : {})}
             renderItem={(i) => (
-              <HStack gap={3} vAlign="center">
+              // With the papers in, a phone's row is too narrow for both: the note drops under the name.
+              <HStack gap={LEAD_KEYS && size === "phone" ? 1 : 3} vAlign="center" wrap={LEAD_KEYS && size === "phone" ? "wrap" : undefined}>
                 <Text>{i.label}</Text>
                 {i.auxiliaryData?.note ? (
                   <Text type="supporting" color="secondary" maxLines={1}>
@@ -955,11 +1151,24 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
             onValueChange={(id) => {
               setFinding(false);
               const page = id.slice(3);
+              const to = LEAD_KEYS ? wide.to(id) : undefined;
+              if (to) {
+                if (screen === "pages" && !leavePages()) return;
+                if ("lead" in to) {
+                  if (to.lead === open || unsaved.leave()) setOpen(to.lead);
+                }
+                else {
+                  show(to.view);
+                  if (to.view === "mail") setMailPick(to.pick);
+                  if (to.view === "proofs") setProofPick(to.pick);
+                }
+                return;
+              }
               if (id.startsWith("site:")) window.open(id.slice(5), "_blank", "noopener");
               else if (id.startsWith("go:")) {
                 if (isView(page)) show(page);
               } else if (id.startsWith("do:")) setAsk({ do: id.slice(3) as LeadAsk["do"], n: Date.now() });
-              else if (screen !== "pages" || leavePages()) setOpen(leadIdOf(id));
+              else if ((leadIdOf(id) === open || unsaved.leave()) && (screen !== "pages" || leavePages())) setOpen(leadIdOf(id));
             }}
           />
           {iosPhone(size) ? (
@@ -974,42 +1183,50 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                 setMailPick(id);
               }}
               move={(l, stage) => act(l, { stage })}
+              end={(l, outcome) => act(l, { outcome })}
               added={added}
               openLead={openLead}
             />
           ) : null}
           {iosPhone(size) && undo ? (
-            <div
+            <DeskToast
               role="status"
-              style={{
-                position: "fixed",
-                left: "50%",
-                transform: "translateX(-50%)",
-                bottom: "calc(80px + env(safe-area-inset-bottom))",
-                zIndex: 30,
-                width: "min(420px, calc(100vw - 32px))",
-                padding: "10px 10px 10px 16px",
-                borderRadius: 16,
-                display: "flex",
-                alignItems: "center",
-                gap: 12,
-                background: "var(--color-background-popover)",
-                boxShadow: "0 12px 30px -10px rgb(0 0 0 / 0.6), inset 0 0 0 1px var(--color-border)",
+              text={`${undo.name} is done`}
+              bottom="calc(80px + env(safe-area-inset-bottom))"
+              onUndo={() => {
+                const now = leads?.find((r) => r.id === undo.id);
+                // Clearing a snooze flags the lead unread; `seen` after it puts the read state back as it was.
+                if (now) act(now, { snoozeUntil: undo.prev, ifNoReply: undo.ifNoReply, seen: !undo.unread });
+                setUndo(null);
               }}
-            >
-              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                <Text type="body">{undo.name} is done</Text>
-              </span>
-              <Button
-                label="Undo"
-                variant="primary"
-                onClick={() => {
-                  const now = leads?.find((r) => r.id === undo.id);
-                  // Clearing a snooze flags the lead unread; `seen` after it puts the read state back as it was.
-                  if (now) act(now, { snoozeUntil: undo.prev, seen: !undo.unread });
-                  setUndo(null);
-                }}
-              />
+            />
+          ) : null}
+          {/* What a key did, said in one place that is always there, so a screen reader hears it. */}
+          {keyed || LEAD_LOOK ? (
+            <div role="status">
+              {putOff.said ? (
+                <DeskToast
+                  text={putOff.said.text}
+                  // Over the phone's tab bar, and over the reply bar of a lead in the new look.
+                  bottom={
+                    LEAD_LOOK && (lead || (beside && screen === "today"))
+                      ? "calc(92px + env(safe-area-inset-bottom))"
+                      : size === "phone"
+                        ? "calc(80px + env(safe-area-inset-bottom))"
+                        : "24px"
+                  }
+                  onUndo={
+                    putOff.said.undo
+                      ? () => {
+                          if (typeof putOff.said?.undo === "function") return putOff.said.undo();
+                          if (!unsaved.leave()) return;
+                          const id = putOff.undo();
+                          if (id) setKeySel({ id, at: 0, focus: true });
+                        }
+                      : undefined
+                  }
+                />
+              ) : null}
             </div>
           ) : null}
           {size === "phone" ? (
@@ -1020,7 +1237,11 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
             <Layout
               height="fill"
               start={
-                railed ? (
+                LEAD_LOOK ? (
+                  <LayoutPanel width={56} padding={0} label="Desk">
+                    <IconRail needs={needs} view={screen} go={show} find={() => setFinding(true)} mail={!!mail} />
+                  </LayoutPanel>
+                ) : railed ? (
                   <LayoutPanel width={84} padding={0} hasDivider label="Desk">
                     <Rail needs={needs} view={screen} go={show} />
                   </LayoutPanel>
@@ -1046,6 +1267,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
           Turn your phone upright
         </div>
       </RefreshContext.Provider>
+      </StageRulesCtx.Provider>
+      </UnsavedProvider>
     </Theme>
   );
 }

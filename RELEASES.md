@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.645
+
+Two more Contact plan form changes are in the code, off by default.
+
 ## v3.0.644
 
 Case studies, leads fixes, the white client logo, the Brand inquiry links and the new email signature are live.
