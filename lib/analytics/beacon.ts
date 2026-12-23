@@ -23,8 +23,8 @@ export const BEACON_DATASET = "jg_beacon";
 export const MAX_CLICKS = 50;
 const DEVICES = ["desktop", "tablet", "phone"] as const;
 export const MAX_EVENTS = 10;
-/** The booking and contact funnel, in order: a paid session opened, a time picked, the deposit step, paid; a note started, sent. */
-export const EVENTS = ["book", "time", "pay", "paid", "contact", "sent"] as const;
+/** The booking and contact funnel, in order: a paid session opened, a time picked, the deposit step, paid; a note started, sent; the planner on /contact answered, its brief sent. */
+export const EVENTS = ["book", "time", "pay", "paid", "contact", "sent", "plan", "plansent"] as const;
 export type FunnelEvent = (typeof EVENTS)[number];
 const SLUG = /^[a-z0-9-]{0,30}$/;
 const PATH = /^\/[\w\-/.#]{0,200}$/;
