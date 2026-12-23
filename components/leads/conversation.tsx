@@ -16,6 +16,8 @@ import { formFacts } from "@/lib/leads/form-facts";
 import { cadenceOf, lastMail, STAGES, type Lead, type LeadEvent, type LeadSummary, type Stage } from "@/lib/leads/leads";
 import type { Enquiry } from "@/lib/leads/enquiry";
 import type { Said } from "@/lib/leads/reply/thread";
+import { LEAD_LOOK } from "@/lib/flags/leadlook";
+import { Initial } from "@/components/leads/look";
 
 const ROAD: readonly Stage[] = STAGES.filter((s) => s !== "Lost");
 
@@ -85,6 +87,21 @@ export function foldLines(lines: Line[]): Line[][] {
 }
 
 function Mail({ m }: { m: Line }) {
+  if (LEAD_LOOK)
+    return (
+      <div className="jgl-msg">
+        <Initial name={m.side === "them" ? m.head : "JG"} me={m.side === "me"} />
+        <div>
+          <p>
+            <b>{m.head}</b>
+            <time className="jgl-ag" dateTime={m.at} title={dateTimeLabel(m.at)}>
+              {ago(m.at)}
+            </time>
+          </p>
+          <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.subjectOnly ? `Subject: ${m.text}` : m.text}</p>
+        </div>
+      </div>
+    );
   return (
     <Card variant={m.side === "them" ? "muted" : "default"} padding={3}>
       <VStack gap={1}>

@@ -49,6 +49,7 @@ import {
   handPayments,
   dealOf,
   isStage,
+  leadSummary,
   listStage,
   outcomeOf,
   PAPER,
@@ -71,18 +72,21 @@ import {
   dateTimeLabel,
   dayLabel,
   deskCall,
+  dollarsLabel,
   now,
   needsRenewal,
+  nextStep,
   isSnoozed,
   plusDays,
   reminderDue,
   sendLeadPatch,
+  shootDay,
   stageLabel,
   ymdPT,
 } from "@/lib/leads/lead-desk";
 import { statusOf } from "@/lib/http";
 import { DAY_MS } from "@/lib/time-zone";
-import { FailedRetry } from "@/components/leads/states";
+import { FailedRetry, LoadingRows } from "@/components/leads/states";
 import { adminBlob, adminCall } from "@/lib/admin/admin-call";
 import { glyph } from "@/components/desk/chrome";
 import { compose, eventSentence, frostBar, isIosDevice, mailto } from "@/components/leads/shared";
@@ -94,6 +98,9 @@ import { StageBox } from "@/components/leads/stage-box";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { LEAD_LOOK } from "@/lib/flags/leadlook";
+import { yesAsked } from "@/lib/leads/deal-rules";
+import { useHeld, useHeldText, useUnsaved } from "@/components/leads/unsaved";
+import { ChevronGlyph, Fold as LookFold, Initial, Pill, SectionTitle, StageMark } from "@/components/leads/look";
 import { LeadMeta, Standing } from "@/components/leads/standing";
 import { DONE_DAYS, morningOf, REMINDER_FIRST, type PutOff } from "@/components/leads/triage";
 import type { DeskMail } from "@/components/leads/reply";
@@ -138,7 +145,7 @@ function Head({ title, children }: { title: string; children?: React.ReactNode }
     // Wraps rather than squeezes: on a phone the actions drop under the title at full size (QA #1748, 390px).
     <HStack gap={2} vAlign="center" wrap="wrap">
       <StackItem size="fill">
-        <Heading level={2}>{title}</Heading>
+        <SectionTitle>{title}</SectionTitle>
       </StackItem>
       {children}
     </HStack>
@@ -200,12 +207,9 @@ function useLeadDetail({
   initial,
   onChange,
   reload,
-}: {
-  summary: LeadSummary;
-  initial?: Lead | null;
-  onChange: (l: Lead) => void;
-  reload: () => void;
-}) {
+  quick,
+  beside,
+}: Pick<LeadDeskProps, "summary" | "initial" | "onChange" | "reload" | "quick" | "beside">) {
   // A lead added a moment ago comes in whole: KV may not serve its key yet.
   const [lead, setLead] = React.useState<Lead | null>(initial ?? null);
   const [message, setMessage] = React.useState<Enquiry | null>(null);
@@ -229,11 +233,16 @@ function useLeadDetail({
   React.useEffect(() => {
     rev.current = lead?.rev;
   }, [lead]);
+  // Marked opened or not once here, by the clock below or by hand: the clock leaves it be.
+  const read = React.useRef(false);
+  // In the desk's own queue where there is one: a Done pressed beside this page waits for what the page is saving.
+  const send = quick?.send;
   const patch = React.useCallback(
     async (body: LeadPatch) => {
+      if (body.seen !== undefined) read.current = true;
       let next: Lead;
       try {
-        next = await sendLeadPatch(id, body, rev.current);
+        next = await (send ? send(id, body, () => rev.current) : sendLeadPatch(id, body, rev.current));
       } catch (e) {
         // Another screen or the server wrote since this one read: take the stored lead, and let the note say so.
         if (statusOf(e) === 409)
@@ -248,7 +257,7 @@ function useLeadDetail({
       if (body.mergeFrom) reload();
       return next;
     },
-    [id, onChange, reload],
+    [id, onChange, reload, send],
   );
   // The whole activity log (`lib/leads/activity-log.ts`); the lead itself keeps only its last 50 events.
   const [log, setLog] = React.useState<Lead["events"] | null>(null);
@@ -281,7 +290,7 @@ function useLeadDetail({
           adminCall<{ enquiry: Enquiry }>(`/api/inbox?key=${encodeURIComponent(ref)}`)
             .then((m) => live && (setMessage(m.enquiry), setMsgKey(ref)))
             .catch(() => live && loaded("their message", false));
-        if (l.unread) patch({ seen: true }).catch(() => {});
+        if (l.unread && !beside) patch({ seen: true }).catch(() => {});
       })
       .catch(() => live && !initial && loaded("this lead", false));
     proofApi<{ proofs: ProofRow[] }>({ path: "/list" })
@@ -292,6 +301,29 @@ function useLeadDetail({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, again]);
 
+  // Beside the list it is read once he has picked it and stayed: the first one shows on its own, and the keys pass over many.
+  const reading = !!beside?.picked && !!lead?.unread;
+  React.useEffect(() => {
+    if (!reading || read.current) return;
+    const t = setTimeout(() => {
+      if (read.current) return;
+      patch({ seen: true }).catch(() => {});
+    }, READ_MS);
+    return () => clearTimeout(t);
+  }, [reading, patch]);
+
+  // The list has a newer one: an Undo that landed after this page read it. A read that lags the write is not taken.
+  const behind = LEAD_LOOK && lead?.rev !== undefined && (summary.rev ?? 0) > lead.rev ? summary.rev : undefined;
+  React.useEffect(() => {
+    if (behind === undefined) return;
+    let live = true;
+    deskCall<{ lead: Lead }>({ path: `?id=${encodeURIComponent(id)}` }).then(
+      ({ lead: l }) => live && (l.rev ?? 0) >= behind && setLead(l),
+      () => {},
+    );
+    return () => void (live = false);
+  }, [behind, id]);
+
   /** The lead as another route just wrote it (a contract sent): this screen holds that version now. */
   const take = (l: Lead) => {
     setLead(l);
@@ -299,6 +331,9 @@ function useLeadDetail({
   };
   return { lead, message, said, msgKey, proofs, log, missed, retry, patch, take };
 }
+
+/** How long a lead picked beside the list is looked at before it counts as opened. */
+const READ_MS = 800;
 
 type Editing =
   "contact" | "quote" | "remind" | "licence" | "snooze" | "merge" | "invoice" | "quoteDoc" | "deliver" | "payment" | `pay:${string}` | null;
@@ -322,7 +357,10 @@ function useLeadActions({
   reload,
   putOff,
   summary,
+  beside,
 }: {
+  /** Beside the list the keys are the list's. */
+  beside: boolean;
   view: LeadView;
   summary: LeadSummary;
   lead: Lead | null;
@@ -336,10 +374,12 @@ function useLeadActions({
   const [editing, setEditing] = React.useState<Editing>(null);
   const [addingTask, setAddingTask] = React.useState(false);
   // `report`, then close the open editor once the change lands.
-  const run = (p: Promise<unknown>, ok?: string) => {
+  // Any other change (a stage, a yes) leaves a form with text in it open. `form`: the change is that form's own save.
+  const { any: typed } = useHeldText();
+  const run = (p: Promise<unknown>, ok?: string, form = false) => {
     const out = report(p, ok);
     p.then(
-      () => setEditing(null),
+      () => (form || !typed) && setEditing(null),
       () => {},
     );
     return out;
@@ -384,6 +424,7 @@ function useLeadActions({
 
   const replyLink = React.useRef<HTMLAnchorElement>(null);
   React.useEffect(() => {
+    if (beside) return;
     const on = (e: KeyboardEvent) => {
       if (e.defaultPrevented || (putOff && (e.repeat || keyTaken(e)))) return;
       const k = leadKey(e, typingIn(e.target), editing === "snooze", !!putOff);
@@ -436,7 +477,10 @@ function LeadMoreMenu({
   canMerge,
   onBack,
   setNote,
+  openPage,
 }: {
+  /** Beside the list: the same lead on a page of its own. */
+  openPage?: () => void;
   view: LeadView;
   lead: Lead | null;
   actions: LeadActions;
@@ -461,10 +505,11 @@ function LeadMoreMenu({
                 title: "Snooze",
                 items: snoozeItems.filter((i): i is { label: string; onClick: () => void } => "label" in i),
               },
-              // Under the rules, who said no is picked beside the stage.
-              ...(LEAD_RULES ? [] : [{ label: "Mark as lost", onClick: () => setStage("Lost") }]),
             ]
           : []),
+        ...(openPage ? [{ label: "Open on its own page", onClick: openPage }] : []),
+        // Under the rules, who said no is picked beside the stage.
+        ...((phone || LEAD_LOOK) && !LEAD_RULES ? [{ label: "Mark as lost", onClick: () => setStage("Lost") }] : []),
         ...(l.trashedAt ? [] : [{ label: l.archivedAt ? "Unarchive" : "Archive", onClick: archive }]),
         { label: "Mark unread", onClick: () => patch({ seen: false }).then(onBack, (e: unknown) => setNote(errorText(e))) },
         ...(canMerge ? [{ label: "Merge with another record", onClick: () => setEditing("merge") }] : []),
@@ -541,10 +586,12 @@ function LeadReplyBar({
     <HStack gap={2} wrap="wrap">
       {primary ? (
         <Win label={primary.label} win={primary.win} onClick={() => onWrite({ subject: primary.mail[1], text: primary.mail[2] })} />
-      ) : (
+      ) : null}
+      {/* Beside a step's own mail, a plain reply too. */}
+      {primary && !LEAD_LOOK ? null : (
         <Button
           label="Write reply"
-          variant="primary"
+          variant={primary ? "secondary" : "primary"}
           icon={<Icon icon={PlaneGlyph} />}
           onClick={() =>
             draft && openDraft
@@ -622,7 +669,7 @@ function LeadTimeline({
   const { l } = view;
   return (
     <VStack gap={4}>
-      {wide ? <Heading level={2}>Timeline</Heading> : null}
+      {wide ? <SectionTitle>Timeline</SectionTitle> : null}
       {lead ? (
         <VStack gap={4}>
           {history(log, lead.events)
@@ -749,6 +796,28 @@ function LeadNextCard({
 /** An action asked for from the ⌘K palette; `n` makes each ask new. */
 export type LeadAsk = { do: "task" | "invoice"; n: number };
 
+type LeadDeskProps = {
+  putOff?: Pick<PutOff, "remember" | "take">;
+  /** The new look (lib/flags/leadlook.ts): Done and Snooze with the desk's undo, and its queue for this page's saves. */
+  quick?: Pick<PutOff, "done" | "snooze" | "send">;
+  /** Shown beside Your move, not on its own page. `picked`: he chose it, so it counts as opened. */
+  beside?: { picked: boolean; openPage: () => void };
+  /** The page Back goes to. */
+  backTo?: string;
+  draft?: DeskMail | null;
+  openDraft?: (id: string) => void;
+  ask?: LeadAsk | null;
+  toProofs?: (token?: string) => void;
+  summary: LeadSummary;
+  initial?: Lead | null;
+  onChange: (l: Lead) => void;
+  onBack: () => void;
+  reload: () => void;
+  templates: Template[];
+  others: LeadSummary[];
+  size: Size;
+};
+
 export function LeadDesk({
   summary,
   initial,
@@ -763,26 +832,18 @@ export function LeadDesk({
   draft,
   openDraft,
   putOff,
-}: {
-  putOff?: Pick<PutOff, "remember" | "take">;
-  draft?: DeskMail | null;
-  openDraft?: (id: string) => void;
-  ask?: LeadAsk | null;
-  toProofs?: (token?: string) => void;
-  summary: LeadSummary;
-  initial?: Lead | null;
-  onChange: (l: Lead) => void;
-  onBack: () => void;
-  reload: () => void;
-  templates: Template[];
-  others: LeadSummary[];
-  size: Size;
-}) {
+  quick,
+  beside,
+  backTo = "Leads",
+}: LeadDeskProps) {
+  const { any: typed, leave } = useHeldText();
   const [asked, setAsked] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
   const [writing, setWriting] = React.useState<{ subject: string; text: string; n: number } | null>(null);
-  const { lead, message, said, msgKey, proofs, log, missed, retry, patch, take } = useLeadDetail({ summary, initial, onChange, reload });
-  const view = leadView(lead, summary, templates, now());
+  const { lead, message, said, msgKey, proofs, log, missed, retry, patch, take } = useLeadDetail({ summary, initial, onChange, reload, quick, beside });
+  const read = leadView(lead, summary, templates, now());
+  // The record does not say who wrote last, its summary does: beside the list this step and the row's are the same.
+  const view = LEAD_LOOK && lead ? { ...read, step: nextStep(leadSummary(lead)) } : read;
   const actions = useLeadActions({
     view,
     lead,
@@ -791,6 +852,7 @@ export function LeadDesk({
     reload,
     putOff,
     summary,
+    beside: !!beside,
   });
   const { editing, setEditing, addingTask, setAddingTask, run, snoozeFor, setStage, justQuoted, replyLink } = actions;
 
@@ -826,7 +888,8 @@ export function LeadDesk({
       actions={actions}
       patch={patch}
       snoozeItems={snoozeItems}
-      phone={phoneSize}
+      phone={phoneSize && !LEAD_LOOK}
+      openPage={beside?.openPage}
       canMerge={others.length > 0}
       onBack={onBack}
       setNote={setNote}
@@ -864,7 +927,7 @@ export function LeadDesk({
         }}
       />
     ) : null;
-  const timeline = <LeadTimeline view={view} lead={lead} log={log} message={message} wide={size === "wide"} triage={!!putOff} />;
+  const timeline = <LeadTimeline view={view} lead={lead} log={log} message={message} wide={size === "wide" && !beside} triage={!!putOff} />;
 
   const at0 = ROAD.indexOf(listStage(l) as (typeof ROAD)[number]);
 
@@ -884,7 +947,7 @@ export function LeadDesk({
     step || late || listStage(l) === "Quoted" ? (
       <LeadNextCard
         view={view}
-        reply={phoneSize ? null : reply}
+        reply={phoneSize && !LEAD_LOOK ? null : reply}
         lead={lead}
         backOn={
           LEAD_RULES && lead && listStage(l) === "Quoted" ? (
@@ -895,9 +958,738 @@ export function LeadDesk({
             />
           ) : null
         }
-        phone={phoneSize ? { do: doStep, label: primary?.label ?? "Write reply", snoozeItems } : undefined}
+        phone={phoneSize && !LEAD_LOOK ? { do: doStep, label: primary?.label ?? "Write reply", snoozeItems } : undefined}
       />
     ) : null;
+  // The page's parts, laid out twice below: as it was, and as the new look (lib/flags/leadlook.ts).
+  const notices = (
+    <>
+      {note ? (
+        <Text type="code" size="sm" color="secondary" role="status">
+          {note}
+        </Text>
+      ) : null}
+      {missed.length ? <FailedRetry what={missed.join(", ")} rows={0} onRetry={retry} /> : null}
+      {l.trashedAt ? (
+        <Banner
+          status="warning"
+          title="In the trash"
+          description={`Deleted for good in ${Math.max(1, trashDaysLeft(l.trashedAt, now()))} days unless recovered.`}
+          endContent={
+            <Button label="Recover" variant="secondary" size="sm" onClick={() => run(patch({ trash: false }), "Recovered.")} />
+          }
+        />
+      ) : null}
+      {l.flags?.includes("stuck") ? (
+        <Banner
+          status="error"
+          title="A deposit was paid but not booked"
+          description="Refund or rebook it in Stripe, or send the booking link."
+          endContent={
+            lead?.deposit ? (
+              <Button label="Open Stripe" variant="secondary" size="sm" href={lead.deposit} target="_blank" rel="noreferrer" />
+            ) : undefined
+          }
+        />
+      ) : null}
+      {l.abandoned ? (
+        <Banner
+          status="info"
+          title="Left the booking"
+          description={`${abandonNote(l.abandoned.slug, l.abandoned.slot)}. They typed their email on the details step and did not go on to the deposit.${
+            l.abandoned.mailed ? ` The follow-up email went out ${dayLabel(l.abandoned.mailed)}.` : ""
+          }`}
+        />
+      ) : null}
+      {needsRenewal(l) && l.licence ? (
+        <Banner status="info" title={`Licence ends ${endDay(l.licence.end)}`} description={l.licence.use} />
+      ) : null}
+      {asked && listStage(l) === "Inquiry" ? (
+        <Banner
+          status="info"
+          title="Sent it?"
+          endContent={
+            <Button
+              label="Mark as Replied"
+              variant="secondary"
+              size="sm"
+              onClick={() => run(patch({ stage: "Replied" }).then(() => setAsked(false)))}
+            />
+          }
+        />
+      ) : null}
+      {editing === "snooze" ? (
+        <Banner
+          status="info"
+          title="Snooze until"
+          isDismissable
+          onDismiss={() => setEditing(null)}
+          endContent={
+            <DateInput
+              label="Snooze until"
+              isLabelHidden
+              size="sm"
+              min={new Date(now() + DAY_MS).toISOString().slice(0, 10) as never}
+              onChange={(v) => v && run(patch({ snoozeUntil: new Date(`${v}T09:00:00`).toISOString() }), "Snoozed.")}
+            />
+          }
+        />
+      ) : null}
+      {editing === "merge" ? (
+        <Merge others={others} onMerge={(other) => run(patch({ mergeFrom: other }), "Merged.")} onClose={() => setEditing(null)} />
+      ) : null}
+    </>
+  );
+  const stageRow = (
+    <VStack gap={3}>
+      {LEAD_RULES && lead ? (
+        <StageBox lead={lead} log={log} setStage={setStage} setShoot={(on) => patch({ shootOn: on })} />
+      ) : null}
+      <HStack gap={4} vAlign="end" wrap="wrap">
+        {LEAD_RULES ? null : (
+          <>
+            <StackItem size="fill">
+              <VStack gap={1}>
+                <HStack gap={2} vAlign="center">
+                  <StackItem size="fill">
+                    <Text type="label">{stageLabel(l)}</Text>
+                  </StackItem>
+                  {at0 >= 0 ? (
+                    <Text type="code" size="xsm" color="secondary">
+                      {at0 + 1} of {ROAD.length}
+                    </Text>
+                  ) : null}
+                </HStack>
+                {at0 >= 0 ? <ProgressBar label="Stage" isLabelHidden value={at0 + 1} max={ROAD.length} /> : null}
+              </VStack>
+            </StackItem>
+            <Selector
+              label="Stage"
+              isLabelHidden
+              size="sm"
+              variant="secondary"
+              value={l.stage}
+              onChange={(v) => isStage(v) && setStage(v)}
+              options={[...STAGES]}
+            />
+          </>
+        )}
+        {/* A stored outcome can be opened again with the rules off too. */}
+        {l.stage === "Lost" ? null : l.outcome ? (
+          <Button label="Reopen" variant="secondary" size="sm" onClick={() => run(patch({ outcome: null }), "Reopened.")} />
+        ) : LEAD_RULES ? (
+          ENDS.map(([outcome, label]) => (
+            <Button key={outcome} label={label} variant="ghost" size="sm" onClick={() => run(patch({ outcome }), "Closed.")} />
+          ))
+        ) : null}
+        <Selector
+          label="Deal"
+          isLabelHidden
+          size="sm"
+          variant="secondary"
+          value={dealOf(l) === "collab" ? "Collab" : "Paid"}
+          onChange={(v) => {
+            const d = v === "Collab" ? "collab" : "paid";
+            if (d !== dealOf(l)) run(patch({ deal: d }), `Marked ${d}.`);
+          }}
+          options={["Paid", "Collab"]}
+        />
+        {LEAD_RULES && !LEAD_LOOK && lead && listStage(l) === "Quoted" ? (
+          <Button
+            label={lead.quoteYes ? `Said yes ${dayLabel(lead.quoteYes)}` : "They said yes"}
+            variant={lead.quoteYes ? "ghost" : "secondary"}
+            size="sm"
+            onClick={() => run(patch({ quoteYes: !lead.quoteYes }), lead.quoteYes ? "Yes taken back." : "They said yes.")}
+          />
+        ) : null}
+        {listStage(l) === "Lost" ? (
+          <Selector
+            label={l.outcome === "declined" ? "Why I said no" : "Why it was lost"}
+            isLabelHidden
+            size="sm"
+            variant="secondary"
+            placeholder={l.outcome === "declined" ? "Why I said no" : "Why it was lost"}
+            value={lead?.lostReason || undefined}
+            onChange={(v) => run(patch({ lostReason: v }), "Saved.")}
+            options={LOST_REASONS}
+          />
+        ) : null}
+      </HStack>
+    </VStack>
+  );
+  // The message itself reads first in Conversation once the lead is in; its uploads stay here.
+  const uploads = message && (!lead || (msgKey && (message.files?.length || message.picks?.length))) ? (
+    <VStack gap={3}>
+      <Head title={lead ? "Their uploads" : "Their message"}>
+        <Eyebrow>{dateTimeLabel(message.at).toUpperCase()}</Eyebrow>
+      </Head>
+      {!lead && message.detail ? (
+        <Text type="body" color="secondary">
+          {message.detail}
+        </Text>
+      ) : null}
+      {lead ? null : <Text type="body">{message.message}</Text>}
+      {/* Their uploads come through /api/inbox with the same key as everything here; never a public URL. */}
+      {msgKey && (message.files?.length || message.picks?.length) ? <References msgKey={msgKey} enquiry={message} /> : null}
+    </VStack>
+  ) : null;
+  const money = (
+    <VStack gap={3}>
+      <Head title="Money">
+        <Button
+          // The price he quoted, a number on the lead; "New quote" below is the document.
+          label="Quoted price"
+          variant="ghost"
+          size="sm"
+          isDisabled={!lead}
+          onClick={() => setEditing("quote")}
+        />
+        <Button label="Log payment" variant="ghost" size="sm" isDisabled={!lead} onClick={() => setEditing("payment")} />
+        <Button label="New quote" variant="ghost" size="sm" isDisabled={!lead} onClick={() => setEditing("quoteDoc")} />
+        <Button label="New invoice" variant="secondary" size="sm" isDisabled={!lead} onClick={() => setEditing("invoice")} />
+      </Head>
+      {editing === "payment" ? (
+        <PaymentForm onSave={(p) => run(patch({ payment: p }), "Payment logged.", true)} onCancel={() => setEditing(null)} />
+      ) : null}
+      {editing === "quote" ? (
+        <QuoteForm
+          value={lead?.quote}
+          onSave={(n) => run(patch({ quote: n }), "Quote saved.", true)}
+          onCancel={() => setEditing(null)}
+        />
+      ) : null}
+      <MetadataList>
+        <MetadataListItem label="Quoted price">
+          {lead?.quote !== undefined ? <Text type="code">{usd(lead.quote)}</Text> : <Text color="secondary">None yet</Text>}
+        </MetadataListItem>
+        <MetadataListItem label="Deposit">
+          {lead?.deposit ? (
+            <HStack gap={2} vAlign="center">
+              <StackItem size="fill">
+                <Text type="code">
+                  {giftFull ? "Paid in full by gift" : `${usd(depositOfLead(lead))} paid`}
+                  {paidAt ? `, ${dayLabel(paidAt)}` : ""}
+                </Text>
+              </StackItem>
+              <Button label="Stripe" variant="ghost" size="sm" href={lead.deposit} target="_blank" rel="noreferrer" />
+            </HStack>
+          ) : (
+            <Text color="secondary">None</Text>
+          )}
+        </MetadataListItem>
+        {lead
+          ? handPayments(lead.events).map((e) => (
+              <MetadataListItem key={e.ref} label="Paid">
+                <HStack gap={2} vAlign="center">
+                  <StackItem size="fill">
+                    <Text type="code">
+                      {usd(e.amount ?? 0)}, {e.note}, {dayLabel(e.at)}
+                    </Text>
+                  </StackItem>
+                  <StackItem size="static">
+                    <Button
+                      label="Undo"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => run(patch({ payment: { undo: e.ref } }), "Payment undone.")}
+                    />
+                  </StackItem>
+                </HStack>
+              </MetadataListItem>
+            ))
+          : null}
+        {invoiced !== undefined ? (
+          <MetadataListItem label="Invoiced">
+            <Text type="code">{usd(invoiced)}</Text>
+          </MetadataListItem>
+        ) : null}
+        {owed !== undefined ? (
+          <MetadataListItem label="Balance">
+            <Text type="code" weight="bold" color="accent">
+              {usd(owed)}
+            </Text>
+          </MetadataListItem>
+        ) : null}
+        <MetadataListItem label="Licence">
+          {editing === "licence" ? null : lead?.licence ? (
+            <HStack gap={2} vAlign="center">
+              <StackItem size="fill">
+                <Text>
+                  {lead.licence.use || "Licence"}, ends {endDay(lead.licence.end)}
+                </Text>
+              </StackItem>
+              <Button label="Edit" variant="ghost" size="sm" onClick={() => setEditing("licence")} />
+            </HStack>
+          ) : (
+            <HStack gap={2} vAlign="center">
+              <StackItem size="fill">
+                <Text color="secondary">None</Text>
+              </StackItem>
+              <Button
+                label="Add a licence"
+                variant="ghost"
+                size="sm"
+                isDisabled={!lead}
+                onClick={() => setEditing("licence")}
+              />
+            </HStack>
+          )}
+        </MetadataListItem>
+      </MetadataList>
+      {editing === "licence" ? (
+        <LicenceForm
+          has={lead?.licence}
+          onSave={(v) => run(patch({ licence: v }), v ? "Licence saved." : "Licence cleared.", true)}
+          onCancel={() => setEditing(null)}
+        />
+      ) : null}
+      {/* Invoices and quotes, newest first. The rows and design B are plain components: the sheet is its own page. */}
+      {lead && (lead.invoices?.length || lead.quotes?.length) ? (
+        <ul>
+          {[...(lead.invoices ?? []), ...(lead.quotes ?? [])]
+            .sort((a, b) => b.at.localeCompare(a.at))
+            .map((inv) => {
+              const chip = stateChip(inv, ymdPT(), dayLabel);
+              // Paid down by its payment rows: undo a payment to open it again, never "Mark unpaid".
+              const byRows = isSettled(inv) && !inv.paidAt && !!inv.payments?.length;
+              return (
+                <React.Fragment key={inv.no}>
+                  <InvoiceRow inv={inv} l={l} full={lead} />
+                  <li style={{ listStyle: "none" }}>
+                    <VStack gap={2}>
+                      {!isQuote(inv) && (inv.paid || inv.payments?.length) ? (
+                        <Text type="code" color="secondary">
+                          {payLine(inv)}
+                        </Text>
+                      ) : null}
+                      <HStack gap={2} vAlign="center" wrap="wrap">
+                        <Badge label={chip.label} variant={CHIP[chip.s]} />
+                        {isQuote(inv) ? (
+                          (inv as Quote).invoicedAs ? null : (
+                            <Button
+                              label="Make invoice"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => run(patch({ quoteToInvoice: inv.no }), "Invoice made.")}
+                            />
+                          )
+                        ) : (
+                          <>
+                            {isSettled(inv) ? null : (
+                              <Button
+                                label="Add payment"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setEditing(`pay:${inv.no}`)}
+                              />
+                            )}
+                            {byRows ? null : (
+                              <Button
+                                label={isSettled(inv) ? "Mark unpaid" : "Mark paid"}
+                                variant="ghost"
+                                size="sm"
+                                onClick={() =>
+                                  run(
+                                    patch({ invoicePaid: { no: inv.no, paid: !isSettled(inv) } }),
+                                    isSettled(inv) ? "Unpaid again." : "Marked paid.",
+                                  )
+                                }
+                              />
+                            )}
+                          </>
+                        )}
+                      </HStack>
+                      {editing === `pay:${inv.no}` ? (
+                        <PaymentForm
+                          amount={balance(inv)}
+                          onSave={(p) => run(patch({ payment: { ...p, invoice: inv.no } }), "Payment logged.", true)}
+                          onCancel={() => setEditing(null)}
+                        />
+                      ) : null}
+                    </VStack>
+                  </li>
+                </React.Fragment>
+              );
+            })}
+        </ul>
+      ) : null}
+      {editing === "invoice" && lead ? <InvoiceSheetB l={l} full={lead} patch={patch} done={() => setEditing(null)} /> : null}
+      {editing === "quoteDoc" && lead ? (
+        <InvoiceSheetB quote l={l} full={lead} patch={patch} done={() => setEditing(null)} />
+      ) : null}
+    </VStack>
+  );
+  const session = (
+    <VStack gap={3}>
+      <Head title="Session">
+        {editing === "remind" ? null : lead?.remind ? (
+          <Button
+            label="Clear reminder"
+            variant="ghost"
+            size="sm"
+            onClick={() => run(patch({ remind: null }), "Reminder cleared.")}
+          />
+        ) : (
+          <Button label="Set reminder" variant="ghost" size="sm" isDisabled={!lead} onClick={() => setEditing("remind")} />
+        )}
+      </Head>
+      <MetadataList>
+        <MetadataListItem label="Shoot">
+          {shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind) ?? <Text color="secondary">Not set</Text>}
+        </MetadataListItem>
+        <MetadataListItem label="Date">
+          {sessionLabel(l) ? (
+            sessionLabel(l)
+          ) : form.date ? (
+            <Text>
+              {formDateLabel(form.date)} <Text color="secondary">from their message, not booked</Text>
+            </Text>
+          ) : (
+            <Text color="secondary">Not booked</Text>
+          )}
+        </MetadataListItem>
+        <MetadataListItem label="Delivery">
+          {editing === "deliver" ? null : (
+            <HStack gap={2} vAlign="center">
+              <StackItem size="fill">
+                {lead?.deliver ? (
+                  <Text>
+                    {[
+                      lead.deliver.due ? `Due ${endDay(lead.deliver.due)}` : null,
+                      lead.deliver.count ? `${lead.deliver.count} edits` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </Text>
+                ) : (
+                  <Text color="secondary">Not set</Text>
+                )}
+              </StackItem>
+              <Button
+                label={lead?.deliver ? "Edit" : "Set"}
+                variant="ghost"
+                size="sm"
+                isDisabled={!lead}
+                onClick={() => setEditing("deliver")}
+              />
+            </HStack>
+          )}
+        </MetadataListItem>
+        <MetadataListItem label="Reminder">
+          {lead?.remind ? (
+            `${dateTimeLabel(lead.remind.at)}${lead.remind.text ? `: ${lead.remind.text}` : ""}`
+          ) : (
+            <Text color="secondary">None</Text>
+          )}
+        </MetadataListItem>
+      </MetadataList>
+      {editing === "deliver" ? (
+        <DeliverForm
+          has={lead?.deliver}
+          onSave={(v) => run(patch({ deliver: v }), v ? "Delivery saved." : "Delivery cleared.", true)}
+          onCancel={() => setEditing(null)}
+        />
+      ) : null}
+      {editing === "remind" ? (
+        <RemindForm
+          onSave={(iso, text) => run(patch({ remind: { at: iso, text } }), "Reminder set.", true)}
+          onCancel={() => setEditing(null)}
+        />
+      ) : null}
+    </VStack>
+  );
+  // A plan is for a shoot in sight: from the quote on, or once one exists.
+  // A stage that has no plan or paperwork does not take one half typed.
+  const planned = !!lead?.plan || (["Quoted", "Confirmed", "Shot"] as Stage[]).includes(listStage(l));
+  const planHeld = useHeld(planned, typed);
+  const plan = planned || planHeld ? (
+    <PlanSection
+      plan={lead?.plan}
+      people={lead?.people ?? []}
+      isDisabled={!lead}
+      phone={phoneSize}
+      onSave={(plan) => patch({ plan })}
+    />
+  ) : null;
+  const tasks = (
+    <TaskSection
+      tasks={lead?.tasks ?? []}
+      people={lead?.people ?? []}
+      isDisabled={!lead}
+      adding={addingTask && !!lead}
+      setAdding={setAddingTask}
+      keys={size === "wide" && !beside}
+      onSave={(tasks) => patch({ tasks })}
+    />
+  );
+  // Prepared before the yes, sent after it: the server refuses it sooner.
+  const contract = summary.id ? (
+    <ContractBlock
+      leadId={summary.id}
+      changed={(l) => (l ? take(l) : reload())}
+      waits={yesAsked() && !!lead && !quoteOk(lead)}
+      line={LEAD_LOOK}
+    />
+  ) : null;
+  // Paperwork from Confirmed on; once a yes is asked for, on a quote too: its contract is prepared before the yes and sent after it.
+  const paperwork = outcomeOf(l) === "won" || (yesAsked() && listStage(l) === "Quoted" && lead) ? (
+    <VStack gap={3}>
+      <SectionTitle>Paperwork</SectionTitle>
+      <MetadataList>
+        {(["contract", "release"] as const).map((k) => (
+          <MetadataListItem key={k} label={k === "contract" ? "Contract" : "Model release"}>
+            <Selector
+              label={k === "contract" ? "Contract" : "Model release"}
+              isLabelHidden
+              size="sm"
+              variant="ghost"
+              value={l[k] ?? "Not sent"}
+              onChange={(v) => run(patch({ [k]: v }))}
+              options={[...PAPER]}
+              renderValue={(o) => (
+                <HStack gap={2} vAlign="center">
+                  <StatusDot
+                    variant={o.value === "Signed" ? "success" : o.value === "Sent" ? "accent" : "neutral"}
+                    label={String(o.value)}
+                  />
+                  <Text>{String(o.label)}</Text>
+                </HStack>
+              )}
+            />
+          </MetadataListItem>
+        ))}
+      </MetadataList>
+      {LEAD_LOOK ? null : contract}
+    </VStack>
+  ) : null;
+  const papers = useHeld(!!paperwork, typed);
+  const shared = galleries.length ? (
+    <Galleries galleries={galleries} lead={l.email} open={(t) => toProofs?.(t)} />
+  ) : null;
+  const contact = (
+    <VStack gap={3}>
+      <HStack hAlign="end">
+        {editing === "contact" ? null : (
+          <Button label="Edit details" variant="ghost" size="sm" onClick={() => setEditing("contact")} />
+        )}
+      </HStack>
+      {editing === "contact" ? (
+        <ContactForm
+          l={l}
+          full={lead}
+          onSave={(d) => run(patch({ details: d }), "Saved.", true)}
+          onCancel={() => setEditing(null)}
+        />
+      ) : (
+        <MetadataList>
+          {mailOk ? <MetadataListItem label="Email">{l.email}</MetadataListItem> : null}
+          {phone ? (
+            <MetadataListItem label="Phone">
+              <a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>
+                <Text color="accent">{phone}</Text>
+              </a>
+              {view.phone ? null : <Text color="secondary"> from their message</Text>}
+            </MetadataListItem>
+          ) : null}
+          {ig ? (
+            <MetadataListItem label="Instagram">
+              <a href={`https://instagram.com/${ig.replace(/^@/, "")}`} target="_blank" rel="noreferrer">
+                <Text color="accent">{ig}</Text>
+              </a>
+            </MetadataListItem>
+          ) : null}
+          {lead?.company ? <MetadataListItem label="Company">{lead.company}</MetadataListItem> : null}
+          {lead?.source ? <MetadataListItem label="Came from">{lead.source}</MetadataListItem> : null}
+        </MetadataList>
+      )}
+    </VStack>
+  );
+  const people = (
+    <People people={lead?.people ?? []} isDisabled={!lead} onSave={(people) => patch({ people })} />
+  );
+  const notes = (
+    <Notes
+      key={lead ? "loaded" : "loading"}
+      value={lead?.notes ?? ""}
+      onSave={(notes) => {
+        const p = patch({ notes });
+        run(p, "Notes saved.");
+        return p;
+      }}
+    />
+  );
+
+  if (LEAD_LOOK) {
+    // Done and Snooze leave this lead for the next one: beside the list that is the row under it, on its own page the list.
+    const away = (put: () => boolean) => {
+      if (leave() && put() && !beside) onBack();
+    };
+    const snooze = (days: number) => (quick ? away(() => quick.snooze(summary, days)) : snoozeFor(days));
+    const stage = listStage(l);
+    const shoot = shootDay(l);
+    const openTasks = (lead?.tasks ?? []).filter((t) => !t.doneAt).length;
+    const inMoney = !!editing && (["quote", "payment", "invoice", "quoteDoc", "licence"].includes(editing) || editing.startsWith("pay:"));
+    return (
+      <div className="jgl-rec">
+        <div className="jgl-scroll" role={beside ? "region" : "main"} aria-label="Lead">
+          <div className="jgl-rin">
+            <div className="jgl-crumb">
+              {beside ? <span>Your move</span> : <Pill label={backTo} icon={<Icon icon={ChevronGlyph} />} onClick={onBack} />}
+              <span className="jgl-grow" />
+              <div className="jgl-acts">
+              <DropdownMenu
+                button={{
+                  label: isSnoozed(l) ? `Snoozed to ${dayLabel(l.snoozeUntil!)}` : "Snooze",
+                  variant: "ghost",
+                  size: "sm",
+                  className: "jgl-pill",
+                }}
+                hasChevron={false}
+                alignment="end"
+                items={[
+                  { label: "1 day", onClick: () => snooze(1) },
+                  { label: "3 days", onClick: () => snooze(3) },
+                  { label: "1 week", onClick: () => snooze(7) },
+                  ...snoozeItems.slice(3),
+                ]}
+              />
+              {l.trashedAt ? null : <Pill label="Done" onClick={() => (quick ? away(() => quick.done(summary)) : snoozeFor(DONE_DAYS))} />}
+              {more}
+              </div>
+            </div>
+            <header>
+              <Initial big name={l.name || l.email} />
+              <div>
+                <h1>{l.name || l.email}</h1>
+                <LeadMeta lead={lead} log={log} />
+              </div>
+            </header>
+            {lead ? <Standing text={standingOf(lead, now(), log)} /> : null}
+            <div className="jgl-notes">{notices}</div>
+
+            <LookFold id="deal" title="Deal" open>
+              <div className="jgl-pan">
+                <div className="jgl-cells">
+                  <div>
+                    <span>Stage</span>
+                    <div className="jgl-pick">
+                    <Selector
+                      label="Stage"
+                      isLabelHidden
+                      size="sm"
+                      variant="ghost"
+                      value={l.stage}
+                      onChange={(v) => isStage(v) && setStage(v)}
+                      options={LEAD_RULES && l.stage !== "Lost" ? ROAD : [...STAGES]}
+                      renderValue={() => (
+                        <b>
+                          <StageMark stage={stage} />
+                          {stageLabel(l)}
+                        </b>
+                      )}
+                    />
+                    </div>
+                  </div>
+                  <div>
+                    <span>Shoot</span>
+                    <b>{shoot ? dayLabel(shoot) : l.when ? `Call ${dayLabel(l.when)}` : "No date"}</b>
+                  </div>
+                  <div>
+                    <span>Amount</span>
+                    <b>{invoiced !== undefined ? dollarsLabel(invoiced) : l.quote !== undefined ? dollarsLabel(l.quote) : "Not set"}</b>
+                  </div>
+                  <div>
+                    <span>Kind</span>
+                    <b>
+                      {[shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind), dealOf(l) === "collab" ? "Collab" : null]
+                        .filter(Boolean)
+                        .join(", ") || "Not set"}
+                    </b>
+                  </div>
+                </div>
+                {lead && stage === "Quoted" ? (
+                  <div className="jgl-ln">
+                    <span>Quote</span>
+                    <b>{lead.quoteYes ? `They said yes ${dayLabel(lead.quoteYes)}` : `Sent ${dayLabel(l.stageAt)}`}</b>
+                    <Pill
+                      label="They said yes"
+                      aria-pressed={!!lead.quoteYes}
+                      onClick={() => run(patch({ quoteYes: !lead.quoteYes }), lead.quoteYes ? "Yes taken back." : "They said yes.")}
+                    />
+                  </div>
+                ) : null}
+                {paperwork || papers ? contract : null}
+              </div>
+            </LookFold>
+
+            <LookFold id="talk" title="Conversation" open>
+              {lead ? <Conversation lines={threadOf(l.name, lead.events, said, message)} /> : missed.length ? null : <LoadingRows rows={2} />}
+              {mailOk ? <MailLine email={l.email} /> : null}
+            </LookFold>
+
+            {nextCard || reply ? (
+              <LookFold id="next" title="Next step" note={step ?? (stage === "Quoted" ? "Waiting on them" : "Reply")} hold={justQuoted}>
+                {nextCard ?? reply}
+              </LookFold>
+            ) : null}
+            <LookFold id="stage" title="Stage" note={stageLabel(l)}>
+              {stageRow}
+            </LookFold>
+            {uploads ? (
+              <LookFold id="uploads" title={lead ? "Their uploads" : "Their message"} open={!lead}>
+                {uploads}
+              </LookFold>
+            ) : null}
+            <LookFold id="money" title="Money" note={owed ? `${dollarsLabel(owed)} left` : undefined} hold={inMoney}>
+              {money}
+            </LookFold>
+            <LookFold id="session" title="Session" note={sessionLabel(l)} hold={editing === "remind" || editing === "deliver"}>
+              {session}
+            </LookFold>
+            {plan ? (
+              <LookFold id="plan" title="Shoot plan">
+                {plan}
+              </LookFold>
+            ) : null}
+            <LookFold id="tasks" title="Tasks" note={openTasks ? `${openTasks} open` : undefined} hold={addingTask}>
+              {tasks}
+            </LookFold>
+            {paperwork ? (
+              <LookFold id="paper" title="Paperwork" note={`Contract ${(l.contract ?? "Not sent").toLowerCase()}`}>
+                {paperwork}
+              </LookFold>
+            ) : null}
+            {shared ? (
+              <LookFold id="galleries" title="Galleries" note={String(galleries.length)}>
+                {shared}
+              </LookFold>
+            ) : null}
+            <LookFold id="contact" title="Contact" note={[mailOk ? l.email : null, ig, phone].filter(Boolean).join(" · ")} hold={editing === "contact"}>
+              {contact}
+            </LookFold>
+            <LookFold id="people" title="People" note={lead?.people?.length ? String(lead.people.length) : undefined}>
+              {people}
+            </LookFold>
+            <LookFold key={lead ? "loaded" : "loading"} id="notes" title="Notes" note={lead?.notes ? "1 note" : "None"} open={!!lead?.notes}>
+              {notes}
+            </LookFold>
+            <LookFold id="timeline" title="Timeline" note={lead ? many(history(log, lead.events).length, "event") : ""}>
+              {timeline}
+            </LookFold>
+          </div>
+        </div>
+        {sheet}
+        {doStep ? (
+          <div className="jgl-cmp">
+            <button type="button" className="jgl-cb" onClick={doStep}>
+              Reply to {view.first}
+              {primary || draft ? <span className="jgl-ag">{primary ? primary.label : "Draft ready"}</span> : null}
+            </button>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <>
@@ -968,576 +1760,34 @@ export function LeadDesk({
               ) : null}
               {mailOk ? <MailLine email={l.email} /> : null}
               {sheet}
-              {note ? (
-                <Text type="code" size="sm" color="secondary" role="status">
-                  {note}
-                </Text>
-              ) : null}
-              {missed.length ? <FailedRetry what={missed.join(", ")} rows={0} onRetry={retry} /> : null}
-              {l.trashedAt ? (
-                <Banner
-                  status="warning"
-                  title="In the trash"
-                  description={`Deleted for good in ${Math.max(1, trashDaysLeft(l.trashedAt, now()))} days unless recovered.`}
-                  endContent={
-                    <Button label="Recover" variant="secondary" size="sm" onClick={() => run(patch({ trash: false }), "Recovered.")} />
-                  }
-                />
-              ) : null}
-              {l.flags?.includes("stuck") ? (
-                <Banner
-                  status="error"
-                  title="A deposit was paid but not booked"
-                  description="Refund or rebook it in Stripe, or send the booking link."
-                  endContent={
-                    lead?.deposit ? (
-                      <Button label="Open Stripe" variant="secondary" size="sm" href={lead.deposit} target="_blank" rel="noreferrer" />
-                    ) : undefined
-                  }
-                />
-              ) : null}
-              {l.abandoned ? (
-                <Banner
-                  status="info"
-                  title="Left the booking"
-                  description={`${abandonNote(l.abandoned.slug, l.abandoned.slot)}. They typed their email on the details step and did not go on to the deposit.${
-                    l.abandoned.mailed ? ` The follow-up email went out ${dayLabel(l.abandoned.mailed)}.` : ""
-                  }`}
-                />
-              ) : null}
-              {needsRenewal(l) && l.licence ? (
-                <Banner status="info" title={`Licence ends ${endDay(l.licence.end)}`} description={l.licence.use} />
-              ) : null}
-              {asked && listStage(l) === "Inquiry" ? (
-                <Banner
-                  status="info"
-                  title="Sent it?"
-                  endContent={
-                    <Button
-                      label="Mark as Replied"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => run(patch({ stage: "Replied" }).then(() => setAsked(false)))}
-                    />
-                  }
-                />
-              ) : null}
-              {editing === "snooze" ? (
-                <Banner
-                  status="info"
-                  title="Snooze until"
-                  isDismissable
-                  onDismiss={() => setEditing(null)}
-                  endContent={
-                    <DateInput
-                      label="Snooze until"
-                      isLabelHidden
-                      size="sm"
-                      min={new Date(now() + DAY_MS).toISOString().slice(0, 10) as never}
-                      onChange={(v) => v && run(patch({ snoozeUntil: new Date(`${v}T09:00:00`).toISOString() }), "Snoozed.")}
-                    />
-                  }
-                />
-              ) : null}
-              {editing === "merge" ? (
-                <Merge others={others} onMerge={(other) => run(patch({ mergeFrom: other }), "Merged.")} onClose={() => setEditing(null)} />
-              ) : null}
+              {notices}
 
-              <Section>
-                <VStack gap={3}>
-                  {LEAD_RULES && lead ? (
-                    <StageBox lead={lead} log={log} setStage={setStage} setShoot={(on) => patch({ shootOn: on })} />
-                  ) : null}
-                  <HStack gap={4} vAlign="end" wrap="wrap">
-                    {LEAD_RULES ? null : (
-                      <>
-                        <StackItem size="fill">
-                          <VStack gap={1}>
-                            <HStack gap={2} vAlign="center">
-                              <StackItem size="fill">
-                                <Text type="label">{stageLabel(l)}</Text>
-                              </StackItem>
-                              {at0 >= 0 ? (
-                                <Text type="code" size="xsm" color="secondary">
-                                  {at0 + 1} of {ROAD.length}
-                                </Text>
-                              ) : null}
-                            </HStack>
-                            {at0 >= 0 ? <ProgressBar label="Stage" isLabelHidden value={at0 + 1} max={ROAD.length} /> : null}
-                          </VStack>
-                        </StackItem>
-                        <Selector
-                          label="Stage"
-                          isLabelHidden
-                          size="sm"
-                          variant="secondary"
-                          value={l.stage}
-                          onChange={(v) => isStage(v) && setStage(v)}
-                          options={[...STAGES]}
-                        />
-                      </>
-                    )}
-                    {/* A stored outcome can be opened again with the rules off too. */}
-                    {l.stage === "Lost" ? null : l.outcome ? (
-                      <Button label="Reopen" variant="secondary" size="sm" onClick={() => run(patch({ outcome: null }), "Reopened.")} />
-                    ) : LEAD_RULES ? (
-                      ENDS.map(([outcome, label]) => (
-                        <Button key={outcome} label={label} variant="ghost" size="sm" onClick={() => run(patch({ outcome }), "Closed.")} />
-                      ))
-                    ) : null}
-                    <Selector
-                      label="Deal"
-                      isLabelHidden
-                      size="sm"
-                      variant="secondary"
-                      value={dealOf(l) === "collab" ? "Collab" : "Paid"}
-                      onChange={(v) => {
-                        const d = v === "Collab" ? "collab" : "paid";
-                        if (d !== dealOf(l)) run(patch({ deal: d }), `Marked ${d}.`);
-                      }}
-                      options={["Paid", "Collab"]}
-                    />
-                    {LEAD_RULES && lead && listStage(l) === "Quoted" ? (
-                      <Button
-                        label={lead.quoteYes ? `Said yes ${dayLabel(lead.quoteYes)}` : "They said yes"}
-                        variant={lead.quoteYes ? "ghost" : "secondary"}
-                        size="sm"
-                        onClick={() => run(patch({ quoteYes: !lead.quoteYes }), lead.quoteYes ? "Yes taken back." : "They said yes.")}
-                      />
-                    ) : null}
-                    {listStage(l) === "Lost" ? (
-                      <Selector
-                        label={l.outcome === "declined" ? "Why I said no" : "Why it was lost"}
-                        isLabelHidden
-                        size="sm"
-                        variant="secondary"
-                        placeholder={l.outcome === "declined" ? "Why I said no" : "Why it was lost"}
-                        value={lead?.lostReason || undefined}
-                        onChange={(v) => run(patch({ lostReason: v }), "Saved.")}
-                        options={LOST_REASONS}
-                      />
-                    ) : null}
-                  </HStack>
-                </VStack>
-              </Section>
-
-              {/* The message itself reads first in Conversation once the lead is in; its uploads stay here. */}
-              {message && (!lead || (msgKey && (message.files?.length || message.picks?.length))) ? (
-                <Section>
-                  <VStack gap={3}>
-                    <Head title={lead ? "Their uploads" : "Their message"}>
-                      <Eyebrow>{dateTimeLabel(message.at).toUpperCase()}</Eyebrow>
-                    </Head>
-                    {!lead && message.detail ? (
-                      <Text type="body" color="secondary">
-                        {message.detail}
-                      </Text>
-                    ) : null}
-                    {lead ? null : <Text type="body">{message.message}</Text>}
-                    {/* Their uploads come through /api/inbox with the same key as everything here; never a public URL. */}
-                    {msgKey && (message.files?.length || message.picks?.length) ? <References msgKey={msgKey} enquiry={message} /> : null}
-                  </VStack>
-                </Section>
-              ) : null}
-
-              <Section>
-                <VStack gap={3}>
-                  <Head title="Money">
-                    <Button
-                      // The price he quoted, a number on the lead; "New quote" below is the document.
-                      label="Quoted price"
-                      variant="ghost"
-                      size="sm"
-                      isDisabled={!lead}
-                      onClick={() => setEditing("quote")}
-                    />
-                    <Button label="Log payment" variant="ghost" size="sm" isDisabled={!lead} onClick={() => setEditing("payment")} />
-                    <Button label="New quote" variant="ghost" size="sm" isDisabled={!lead} onClick={() => setEditing("quoteDoc")} />
-                    <Button label="New invoice" variant="secondary" size="sm" isDisabled={!lead} onClick={() => setEditing("invoice")} />
-                  </Head>
-                  {editing === "payment" ? (
-                    <PaymentForm onSave={(p) => run(patch({ payment: p }), "Payment logged.")} onCancel={() => setEditing(null)} />
-                  ) : null}
-                  {editing === "quote" ? (
-                    <QuoteForm
-                      value={lead?.quote}
-                      onSave={(n) => run(patch({ quote: n }), "Quote saved.")}
-                      onCancel={() => setEditing(null)}
-                    />
-                  ) : null}
-                  <MetadataList>
-                    <MetadataListItem label="Quoted price">
-                      {lead?.quote !== undefined ? <Text type="code">{usd(lead.quote)}</Text> : <Text color="secondary">None yet</Text>}
-                    </MetadataListItem>
-                    <MetadataListItem label="Deposit">
-                      {lead?.deposit ? (
-                        <HStack gap={2} vAlign="center">
-                          <StackItem size="fill">
-                            <Text type="code">
-                              {giftFull ? "Paid in full by gift" : `${usd(depositOfLead(lead))} paid`}
-                              {paidAt ? `, ${dayLabel(paidAt)}` : ""}
-                            </Text>
-                          </StackItem>
-                          <Button label="Stripe" variant="ghost" size="sm" href={lead.deposit} target="_blank" rel="noreferrer" />
-                        </HStack>
-                      ) : (
-                        <Text color="secondary">None</Text>
-                      )}
-                    </MetadataListItem>
-                    {lead
-                      ? handPayments(lead.events).map((e) => (
-                          <MetadataListItem key={e.ref} label="Paid">
-                            <HStack gap={2} vAlign="center">
-                              <StackItem size="fill">
-                                <Text type="code">
-                                  {usd(e.amount ?? 0)}, {e.note}, {dayLabel(e.at)}
-                                </Text>
-                              </StackItem>
-                              <StackItem size="static">
-                                <Button
-                                  label="Undo"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => run(patch({ payment: { undo: e.ref } }), "Payment undone.")}
-                                />
-                              </StackItem>
-                            </HStack>
-                          </MetadataListItem>
-                        ))
-                      : null}
-                    {invoiced !== undefined ? (
-                      <MetadataListItem label="Invoiced">
-                        <Text type="code">{usd(invoiced)}</Text>
-                      </MetadataListItem>
-                    ) : null}
-                    {owed !== undefined ? (
-                      <MetadataListItem label="Balance">
-                        <Text type="code" weight="bold" color="accent">
-                          {usd(owed)}
-                        </Text>
-                      </MetadataListItem>
-                    ) : null}
-                    <MetadataListItem label="Licence">
-                      {editing === "licence" ? null : lead?.licence ? (
-                        <HStack gap={2} vAlign="center">
-                          <StackItem size="fill">
-                            <Text>
-                              {lead.licence.use || "Licence"}, ends {endDay(lead.licence.end)}
-                            </Text>
-                          </StackItem>
-                          <Button label="Edit" variant="ghost" size="sm" onClick={() => setEditing("licence")} />
-                        </HStack>
-                      ) : (
-                        <HStack gap={2} vAlign="center">
-                          <StackItem size="fill">
-                            <Text color="secondary">None</Text>
-                          </StackItem>
-                          <Button
-                            label="Add a licence"
-                            variant="ghost"
-                            size="sm"
-                            isDisabled={!lead}
-                            onClick={() => setEditing("licence")}
-                          />
-                        </HStack>
-                      )}
-                    </MetadataListItem>
-                  </MetadataList>
-                  {editing === "licence" ? (
-                    <LicenceForm
-                      has={lead?.licence}
-                      onSave={(v) => run(patch({ licence: v }), v ? "Licence saved." : "Licence cleared.")}
-                      onCancel={() => setEditing(null)}
-                    />
-                  ) : null}
-                  {/* Invoices and quotes, newest first. The rows and design B are plain components: the sheet is its own page. */}
-                  {lead && (lead.invoices?.length || lead.quotes?.length) ? (
-                    <ul>
-                      {[...(lead.invoices ?? []), ...(lead.quotes ?? [])]
-                        .sort((a, b) => b.at.localeCompare(a.at))
-                        .map((inv) => {
-                          const chip = stateChip(inv, ymdPT(), dayLabel);
-                          // Paid down by its payment rows: undo a payment to open it again, never "Mark unpaid".
-                          const byRows = isSettled(inv) && !inv.paidAt && !!inv.payments?.length;
-                          return (
-                            <React.Fragment key={inv.no}>
-                              <InvoiceRow inv={inv} l={l} full={lead} />
-                              <li style={{ listStyle: "none" }}>
-                                <VStack gap={2}>
-                                  {!isQuote(inv) && (inv.paid || inv.payments?.length) ? (
-                                    <Text type="code" color="secondary">
-                                      {payLine(inv)}
-                                    </Text>
-                                  ) : null}
-                                  <HStack gap={2} vAlign="center" wrap="wrap">
-                                    <Badge label={chip.label} variant={CHIP[chip.s]} />
-                                    {isQuote(inv) ? (
-                                      (inv as Quote).invoicedAs ? null : (
-                                        <Button
-                                          label="Make invoice"
-                                          variant="ghost"
-                                          size="sm"
-                                          onClick={() => run(patch({ quoteToInvoice: inv.no }), "Invoice made.")}
-                                        />
-                                      )
-                                    ) : (
-                                      <>
-                                        {isSettled(inv) ? null : (
-                                          <Button
-                                            label="Add payment"
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() => setEditing(`pay:${inv.no}`)}
-                                          />
-                                        )}
-                                        {byRows ? null : (
-                                          <Button
-                                            label={isSettled(inv) ? "Mark unpaid" : "Mark paid"}
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() =>
-                                              run(
-                                                patch({ invoicePaid: { no: inv.no, paid: !isSettled(inv) } }),
-                                                isSettled(inv) ? "Unpaid again." : "Marked paid.",
-                                              )
-                                            }
-                                          />
-                                        )}
-                                      </>
-                                    )}
-                                  </HStack>
-                                  {editing === `pay:${inv.no}` ? (
-                                    <PaymentForm
-                                      amount={balance(inv)}
-                                      onSave={(p) => run(patch({ payment: { ...p, invoice: inv.no } }), "Payment logged.")}
-                                      onCancel={() => setEditing(null)}
-                                    />
-                                  ) : null}
-                                </VStack>
-                              </li>
-                            </React.Fragment>
-                          );
-                        })}
-                    </ul>
-                  ) : null}
-                  {editing === "invoice" && lead ? <InvoiceSheetB l={l} full={lead} patch={patch} done={() => setEditing(null)} /> : null}
-                  {editing === "quoteDoc" && lead ? (
-                    <InvoiceSheetB quote l={l} full={lead} patch={patch} done={() => setEditing(null)} />
-                  ) : null}
-                </VStack>
-              </Section>
-
-              <Section>
-                <VStack gap={3}>
-                  <Head title="Session">
-                    {editing === "remind" ? null : lead?.remind ? (
-                      <Button
-                        label="Clear reminder"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => run(patch({ remind: null }), "Reminder cleared.")}
-                      />
-                    ) : (
-                      <Button label="Set reminder" variant="ghost" size="sm" isDisabled={!lead} onClick={() => setEditing("remind")} />
-                    )}
-                  </Head>
-                  <MetadataList>
-                    <MetadataListItem label="Shoot">
-                      {shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind) ?? <Text color="secondary">Not set</Text>}
-                    </MetadataListItem>
-                    <MetadataListItem label="Date">
-                      {sessionLabel(l) ? (
-                        sessionLabel(l)
-                      ) : form.date ? (
-                        <Text>
-                          {formDateLabel(form.date)} <Text color="secondary">from their message, not booked</Text>
-                        </Text>
-                      ) : (
-                        <Text color="secondary">Not booked</Text>
-                      )}
-                    </MetadataListItem>
-                    <MetadataListItem label="Delivery">
-                      {editing === "deliver" ? null : (
-                        <HStack gap={2} vAlign="center">
-                          <StackItem size="fill">
-                            {lead?.deliver ? (
-                              <Text>
-                                {[
-                                  lead.deliver.due ? `Due ${endDay(lead.deliver.due)}` : null,
-                                  lead.deliver.count ? `${lead.deliver.count} edits` : null,
-                                ]
-                                  .filter(Boolean)
-                                  .join(", ")}
-                              </Text>
-                            ) : (
-                              <Text color="secondary">Not set</Text>
-                            )}
-                          </StackItem>
-                          <Button
-                            label={lead?.deliver ? "Edit" : "Set"}
-                            variant="ghost"
-                            size="sm"
-                            isDisabled={!lead}
-                            onClick={() => setEditing("deliver")}
-                          />
-                        </HStack>
-                      )}
-                    </MetadataListItem>
-                    <MetadataListItem label="Reminder">
-                      {lead?.remind ? (
-                        `${dateTimeLabel(lead.remind.at)}${lead.remind.text ? `: ${lead.remind.text}` : ""}`
-                      ) : (
-                        <Text color="secondary">None</Text>
-                      )}
-                    </MetadataListItem>
-                  </MetadataList>
-                  {editing === "deliver" ? (
-                    <DeliverForm
-                      has={lead?.deliver}
-                      onSave={(v) => run(patch({ deliver: v }), v ? "Delivery saved." : "Delivery cleared.")}
-                      onCancel={() => setEditing(null)}
-                    />
-                  ) : null}
-                  {editing === "remind" ? (
-                    <RemindForm
-                      onSave={(iso, text) => run(patch({ remind: { at: iso, text } }), "Reminder set.")}
-                      onCancel={() => setEditing(null)}
-                    />
-                  ) : null}
-                </VStack>
-              </Section>
-
-              {/* A plan is for a shoot in sight: from the quote on, or once one exists. */}
-              {lead?.plan || (["Quoted", "Confirmed", "Shot"] as Stage[]).includes(listStage(l)) ? (
-                <Section>
-                  <PlanSection
-                    plan={lead?.plan}
-                    people={lead?.people ?? []}
-                    isDisabled={!lead}
-                    phone={phoneSize}
-                    onSave={(plan) => patch({ plan })}
-                  />
-                </Section>
-              ) : null}
-
-              <Section>
-                <TaskSection
-                  tasks={lead?.tasks ?? []}
-                  people={lead?.people ?? []}
-                  isDisabled={!lead}
-                  adding={addingTask && !!lead}
-                  setAdding={setAddingTask}
-                  keys={size === "wide"}
-                  onSave={(tasks) => patch({ tasks })}
-                />
-              </Section>
-
-              {/* Paperwork from Confirmed on; under the rules, on a quote too: its contract is prepared before the yes and sent after it. */}
-              {outcomeOf(l) === "won" || (LEAD_RULES && listStage(l) === "Quoted" && lead) ? (
-                <Section>
-                  <VStack gap={3}>
-                    <Heading level={2}>Paperwork</Heading>
-                    <MetadataList>
-                      {(["contract", "release"] as const).map((k) => (
-                        <MetadataListItem key={k} label={k === "contract" ? "Contract" : "Model release"}>
-                          <Selector
-                            label={k === "contract" ? "Contract" : "Model release"}
-                            isLabelHidden
-                            size="sm"
-                            variant="ghost"
-                            value={l[k] ?? "Not sent"}
-                            onChange={(v) => run(patch({ [k]: v }))}
-                            options={[...PAPER]}
-                            renderValue={(o) => (
-                              <HStack gap={2} vAlign="center">
-                                <StatusDot
-                                  variant={o.value === "Signed" ? "success" : o.value === "Sent" ? "accent" : "neutral"}
-                                  label={String(o.value)}
-                                />
-                                <Text>{String(o.label)}</Text>
-                              </HStack>
-                            )}
-                          />
-                        </MetadataListItem>
-                      ))}
-                    </MetadataList>
-                    {summary.id ? (
-                      <ContractBlock
-                        leadId={summary.id}
-                        changed={(l) => (l ? take(l) : reload())}
-                        waits={LEAD_RULES && !!lead && !quoteOk(lead)}
-                      />
-                    ) : null}
-                  </VStack>
-                </Section>
-              ) : null}
-
-              {galleries.length ? (
-                <Section>
-                  <Galleries galleries={galleries} lead={l.email} open={(t) => toProofs?.(t)} />
-                </Section>
-              ) : null}
-
+              <Section>{stageRow}</Section>
+              {uploads ? <Section>{uploads}</Section> : null}
+              <Section>{money}</Section>
+              <Section>{session}</Section>
+              {plan ? <Section>{plan}</Section> : null}
+              <Section>{tasks}</Section>
+              {paperwork ? <Section>{paperwork}</Section> : null}
+              {shared ? <Section>{shared}</Section> : null}
               <Section>
                 <Collapsible
                   isOpen={contactOpen || editing === "contact"}
                   onOpenChange={setContactOpen}
                   trigger={<Fold title="Contact" note={[lead?.company, lead?.source].filter(Boolean).join(" · ")} />}
                 >
-                  <VStack gap={3}>
-                    <HStack hAlign="end">
-                      {editing === "contact" ? null : (
-                        <Button label="Edit details" variant="ghost" size="sm" onClick={() => setEditing("contact")} />
-                      )}
-                    </HStack>
-                    {editing === "contact" ? (
-                      <ContactForm
-                        l={l}
-                        full={lead}
-                        onSave={(d) => run(patch({ details: d }), "Saved.")}
-                        onCancel={() => setEditing(null)}
-                      />
-                    ) : (
-                      <MetadataList>
-                        {mailOk ? <MetadataListItem label="Email">{l.email}</MetadataListItem> : null}
-                        {phone ? (
-                          <MetadataListItem label="Phone">
-                            <a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>
-                              <Text color="accent">{phone}</Text>
-                            </a>
-                            {view.phone ? null : <Text color="secondary"> from their message</Text>}
-                          </MetadataListItem>
-                        ) : null}
-                        {ig ? (
-                          <MetadataListItem label="Instagram">
-                            <a href={`https://instagram.com/${ig.replace(/^@/, "")}`} target="_blank" rel="noreferrer">
-                              <Text color="accent">{ig}</Text>
-                            </a>
-                          </MetadataListItem>
-                        ) : null}
-                        {lead?.company ? <MetadataListItem label="Company">{lead.company}</MetadataListItem> : null}
-                        {lead?.source ? <MetadataListItem label="Came from">{lead.source}</MetadataListItem> : null}
-                      </MetadataList>
-                    )}
-                  </VStack>
+                  {contact}
                 </Collapsible>
               </Section>
 
-              <Section>
-                <People people={lead?.people ?? []} isDisabled={!lead} onSave={(people) => patch({ people })} />
-              </Section>
-
+              <Section>{people}</Section>
               <Section>
                 <Collapsible
                   key={lead ? "loaded" : "loading"}
                   defaultIsOpen={!!lead?.notes}
                   trigger={<Fold title="Notes" note={lead?.notes ? "1 note" : "None"} />}
                 >
-                  <Notes
-                    key={lead ? "loaded" : "loading"}
-                    value={lead?.notes ?? ""}
-                    onSave={(notes) => run(patch({ notes }), "Notes saved.")}
-                  />
+                  {notes}
                 </Collapsible>
               </Section>
 
@@ -1572,6 +1822,7 @@ function RemindForm({ onSave, onCancel }: { onSave: (iso: string, text: string) 
   const [d, setD] = React.useState(d0);
   const [t, setT] = React.useState(t0);
   const [text, setText] = React.useState("");
+  useUnsaved([d, t, text]);
   return (
     <form
       onSubmit={(e) => {
@@ -1606,6 +1857,7 @@ function RemindForm({ onSave, onCancel }: { onSave: (iso: string, text: string) 
 
 function QuoteForm({ value, onSave, onCancel }: { value?: number; onSave: (n: number | null) => void; onCancel: () => void }) {
   const [n, setN] = React.useState<number | null>(value ?? null);
+  useUnsaved(n);
   return (
     <HStack gap={2} vAlign="end" wrap="wrap">
       <NumberInput
@@ -1636,6 +1888,7 @@ function DeliverForm({
 }) {
   const [due, setDue] = React.useState(has?.due ?? "");
   const [count, setCount] = React.useState<number | null>(has?.count ?? null);
+  useUnsaved([due, count]);
   return (
     <HStack gap={2} vAlign="end" wrap="wrap">
       <DateInput label="Due" size="sm" value={(due || undefined) as never} onChange={(v) => setDue(v ?? "")} />
@@ -1667,6 +1920,7 @@ function PaymentForm({
   const [date, setDate] = React.useState(() => new Date().toLocaleDateString("en-CA"));
   const [method, setMethod] = React.useState<string>("Zelle");
   const [ref, setRef] = React.useState("");
+  useUnsaved([amount, date, method, ref]);
   const ok = !!amount && amount > 0 && !!date;
   const save = () => ok && onSave({ amount: amount!, date, method, ref });
   return (
@@ -1703,6 +1957,7 @@ function LicenceForm({
 }) {
   const [use, setUse] = React.useState(has?.use ?? "");
   const [end, setEnd] = React.useState(has?.end ?? "");
+  useUnsaved([use, end]);
   return (
     <HStack gap={2} vAlign="end" wrap="wrap">
       <StackItem size="fill">
@@ -1735,6 +1990,7 @@ function ContactForm({
     kind: l.kind ?? "",
     source: full?.source ?? "",
   });
+  useUnsaved(d);
   const names = {
     name: "Name",
     phone: "Phone",
@@ -1763,9 +2019,11 @@ function ContactForm({
   );
 }
 
-/** Saved when he leaves the box. */
-function Notes({ value, onSave }: { value: string; onSave: (v: string) => void }) {
+/** Saved when he leaves the box. While that save is on its way the text is not held as unsaved; one that fails is again. */
+function Notes({ value, onSave }: { value: string; onSave: (v: string) => Promise<unknown> }) {
   const [v, setV] = React.useState(value);
+  const [saving, setSaving] = React.useState<string | null>(null);
+  useUnsaved(v, saving ?? value);
   return (
     <TextArea
       label="Notes"
@@ -1773,7 +2031,12 @@ function Notes({ value, onSave }: { value: string; onSave: (v: string) => void }
       description="Only you see these. Saved when you leave the box."
       value={v}
       onChange={setV}
-      onBlur={() => v !== value && onSave(v)}
+      onBlur={() => {
+        if (v === value) return;
+        setSaving(v);
+        const end = () => setSaving(null);
+        onSave(v).then(end, end);
+      }}
       rows={5}
       placeholder="Anything worth remembering"
     />

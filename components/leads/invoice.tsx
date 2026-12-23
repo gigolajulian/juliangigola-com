@@ -29,6 +29,7 @@ import { adminCall } from "@/lib/admin/admin-call";
 import { btn, primary } from "@/components/desk/chrome";
 import { compose, fieldClass, fieldLabelClass, kindOf } from "@/components/leads/shared";
 import type { Patch } from "@/lib/leads/lead-desk";
+import { useUnsaved } from "@/components/leads/unsaved";
 
 /** A document's chip colour: the loud ones only for what needs him (Overdue), the rest tinted. */
 export const CHIP: Record<DocState, "neutral" | "blue" | "purple" | "success" | "error"> = {
@@ -447,6 +448,8 @@ export function InvoiceSheetB({
   const [made, setMade] = React.useState<{ inv: Invoice; file: File } | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
+  const [typed, setTyped] = React.useState(false);
+  useUnsaved(typed && !made);
   const img = React.useRef<HTMLImageElement | null>(null);
 
   React.useEffect(() => {
@@ -580,6 +583,7 @@ export function InvoiceSheetB({
   return (
     <form
       className="grid gap-5 rounded-xl border border-border p-3.5 @container"
+      onInput={() => setTyped(true)}
       onSubmit={(e) => {
         e.preventDefault();
         save();

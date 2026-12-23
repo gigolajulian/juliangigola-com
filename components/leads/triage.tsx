@@ -32,8 +32,8 @@ export const morningOf = (ymd: string) => {
 const inDays = (n: number) => new Date(now() + n * DAY_MS).toISOString();
 export const REMINDER_FIRST = "A reminder is due on it. Clear that first, or it stays here.";
 
-/** The row the keys are on, by id: when it leaves on its own nothing is selected. `at`: its place, where J and K go on from. `focus`: a key put it there, so focus goes with it. */
-export type Sel = { id: string; at: number; focus?: true } | null;
+/** The row the keys are on, by id: when it leaves on its own nothing is selected. `at`: its place, where J and K go on from. `focus`: a key put it there, so focus goes with it. `chosen`: he picked it; it did not just come next. */
+export type Sel = { id: string; at: number; focus?: true; chosen?: true } | null;
 /** A snooze from the menu: days, or until they reply. */
 export type SnoozeFor = number | "reply";
 
@@ -102,11 +102,11 @@ export function useTriageKeys({
       if (k.do === "move") {
         const next = cur === undefined ? Math.max(0, Math.min(ids.length - 1, sel?.at ?? 0)) : Math.max(0, Math.min(ids.length - 1, at + k.by));
         if (!ids.length) return;
-        setSel({ id: ids[next], at: next, focus: true });
+        setSel({ id: ids[next], at: next, focus: true, chosen: true });
       } else if (e.repeat) return;
       else if (k.do === "done" && cur) leave(done(cur));
       else if (k.do === "snooze" && cur) {
-        setSel({ id: cur, at, focus: true });
+        setSel({ id: cur, at, focus: true, chosen: sel?.chosen });
         setMenu(true);
       } else if (k.do === "undo") {
         const back = undo();
@@ -120,7 +120,7 @@ export function useTriageKeys({
       // Arrows only from inside the list; Enter on a row is the row's own press, so here only with nothing focused.
       if (row && cur && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
         const next = Math.max(0, Math.min(ids.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)));
-        setSel({ id: ids[next], at: next, focus: true });
+        setSel({ id: ids[next], at: next, focus: true, chosen: true });
       } else if (e.key === "Enter" && !e.repeat && cur && (e.target === document.body || e.target === window)) open(cur);
       else return;
       e.preventDefault();
@@ -169,7 +169,7 @@ const undoOf = (l: LeadSummary) => ({
 /** Done and Snooze by key, with an undo for each. `mask` lays what is still being saved over a lead. */
 export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | null; changed: (l: Lead) => void; reload: () => void }) {
   const [over, setOver] = React.useState<Record<string, Partial<LeadSummary>>>({});
-  const [said, setSaid] = React.useState<{ text: string; undo?: true } | null>(null);
+  const [said, setSaid] = React.useState<{ text: string; /** `true`: the last one put off. */ undo?: true | (() => void) } | null>(null);
   const stack = React.useRef<Off[]>([]);
   const queue = React.useRef(new Map<string, Promise<unknown>>());
   const revs = React.useRef(new Map<string, number>());
@@ -186,12 +186,12 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
   const lay = (id: string, part: Partial<LeadSummary>) => setOver((o) => ({ ...o, [id]: part }));
   const lift = (id: string, part: Partial<LeadSummary>) =>
     setOver((o) => (o[id] === part ? Object.fromEntries(Object.entries(o).filter(([k]) => k !== id)) : o));
-  /** One lead's saves go one after the other, each with the rev the one before it left. */
-  const send = (id: string, body: LeadPatch) => {
+  /** One lead's saves go one after the other, each with the rev the one before it left. `held`: the rev the page that sends it reads. */
+  const send = React.useCallback((id: string, body: LeadPatch, held?: () => number | undefined) => {
     const p = (queue.current.get(id) ?? Promise.resolve())
       .catch(() => {})
       .then(() => {
-        const rev = Math.max(rows.current?.find((r) => r.id === id)?.rev ?? -1, revs.current.get(id) ?? -1);
+        const rev = Math.max((held ? held() : rows.current?.find((r) => r.id === id)?.rev) ?? -1, revs.current.get(id) ?? -1);
         return sendLeadPatch(id, body, rev < 0 ? undefined : rev);
       })
       .then((n) => {
@@ -201,7 +201,7 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
       });
     queue.current.set(id, p);
     return p;
-  };
+  }, [changed]);
 
   const put = (l: LeadSummary, until: string, text: string, ifNoReply?: true) => {
     const id = l.id!;
@@ -260,6 +260,9 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
 
   return {
     said,
+    /** A line of its own in the same place, with its own undo. */
+    say: (text: string, undo?: () => void) => setSaid({ text, undo }),
+    send,
     undo,
     done: (l: LeadSummary) => put(l, inDays(DONE_DAYS), `${nameOf(l)} is done`),
     snooze: (l: LeadSummary, how: SnoozeFor) => {

@@ -6,6 +6,7 @@
  * ─────────────────────────────────────────────────────────────── */
 import { newEvents, paidTotal } from "@/lib/leads/activity-log";
 import { dealOf, HAND_PAY, isStage, opensJob, replay, type Lead, type LeadEvent } from "@/lib/leads/leads";
+import { ALL_RULES, type StageRules } from "@/lib/leads/deal-rules";
 import { TZ } from "@/lib/time-zone";
 
 const ms = (iso: string) => Date.parse(iso);
@@ -110,6 +111,6 @@ export function confirmNeeds(l: Lead, log: LeadEvent[] = [], now = Date.now()): 
   };
 }
 
-/** The same in words: "a shoot date and a paid deposit", or "" when nothing is missing. */
-export const needsText = (n: { date: boolean; paid: boolean }) =>
-  [n.date && "a shoot date", n.paid && "a paid deposit"].filter(Boolean).join(" and ");
+/** The same in words: "a shoot date and a paid deposit", or "" when nothing is missing. `asks`: the checks he left on. */
+export const needsText = (n: { date: boolean; paid: boolean }, asks: StageRules = ALL_RULES) =>
+  [n.date && asks.date && "a shoot date", n.paid && asks.paid && "a paid deposit"].filter(Boolean).join(" and ");

@@ -28,6 +28,7 @@ import { fillTemplate, type Template } from "@/lib/leads/lead-crm";
 import type { LeadSummary } from "@/lib/leads/leads";
 import { bodyHtml, SIGNATURE_FALLBACK } from "@/lib/leads/mail/html";
 import { errorText } from "@/lib/utils";
+import { useUnsaved } from "@/components/leads/unsaved";
 
 /** One undo window for every send in the desk (this sheet and the Mail screen). */
 export const UNDO_S = 20;
@@ -71,6 +72,7 @@ export function ComposeSheet({
 }) {
   const first = lead.name?.split(" ")[0] || "there";
   const [mail, setMail] = React.useState<Mail>({ to: lead.email, ...start });
+  useUnsaved(mail);
   const [track, setTrack] = React.useState(true);
   const [tab, setTab] = React.useState("write");
   const [saved, setSaved] = React.useState<string>("Not saved yet");
