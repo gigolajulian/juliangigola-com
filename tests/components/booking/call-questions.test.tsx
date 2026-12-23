@@ -196,6 +196,21 @@ describe("the questions before the free call", () => {
     expect(screen.getByRole("button", { name: /Brand campaign/ }).getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("a mouse drag moves the row of kinds and picks nothing, and a click still picks", () => {
+    render(<SessionBook slug="consultation" />);
+    const row = screen.getByRole("group", { name: "What are you planning?" }).querySelector<HTMLElement>(".cq-kinds")!;
+    row.setPointerCapture = () => {};
+    const card = within(row).getByRole("button", { name: "Editorial" });
+    fireEvent.pointerDown(card, { pointerType: "mouse", button: 0, clientX: 300 });
+    fireEvent.pointerMove(card, { pointerType: "mouse", buttons: 1, clientX: 180 });
+    expect(row.scrollLeft).toBe(120);
+    fireEvent.click(card, { detail: 1 });
+    expect(card.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.pointerDown(card, { pointerType: "mouse", button: 0, clientX: 180 });
+    fireEvent.click(card, { detail: 1 });
+    expect(card.getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("portraits, headshots and grad are three cards before cover art, each to its own session with no more questions", () => {
     render(<SessionBook slug="consultation" />);
     const cards = within(screen.getByRole("group", { name: "What are you planning?" })).getAllByRole("button");
