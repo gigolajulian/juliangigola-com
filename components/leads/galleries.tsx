@@ -10,7 +10,8 @@
 import * as React from "react";
 import { HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
 import { Button } from "@astryxdesign/core/Button";
-import { Heading, Text } from "@astryxdesign/core/Text";
+import { Text } from "@astryxdesign/core/Text";
+import { SectionTitle } from "@/components/leads/look";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Divider } from "@astryxdesign/core/Divider";
 import { canonicalEmail } from "@/lib/seal";
@@ -56,7 +57,7 @@ export function Galleries({ galleries, lead, open }: { galleries: ProofRow[]; le
     <VStack gap={3}>
       <HStack gap={2} vAlign="center">
         <StackItem size="fill">
-          <Heading level={2}>Galleries</Heading>
+          <SectionTitle>Galleries</SectionTitle>
         </StackItem>
         <Button label="All proofs" variant="ghost" size="sm" onClick={() => open()} />
       </HStack>

@@ -11,12 +11,14 @@
 import * as React from "react";
 import { HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
 import { Button } from "@astryxdesign/core/Button";
-import { Heading, Text } from "@astryxdesign/core/Text";
+import { Text } from "@astryxdesign/core/Text";
+import { SectionTitle } from "@/components/leads/look";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Divider } from "@astryxdesign/core/Divider";
 import type { Person } from "@/lib/leads/leads";
 import { errorText } from "@/lib/utils";
+import { useUnsaved } from "@/components/leads/unsaved";
 
 const BLANK: Person = { name: "", email: "", role: "", phone: "" };
 
@@ -45,7 +47,7 @@ export function People({
     <VStack gap={3}>
       <HStack gap={2} vAlign="center">
         <StackItem size="fill">
-          <Heading level={2}>People</Heading>
+          <SectionTitle>People</SectionTitle>
         </StackItem>
         {open === "new" ? null : (
           <Button
@@ -152,6 +154,7 @@ function PersonForm({
   onCancel: () => void;
 }) {
   const [d, setD] = React.useState({ name: value.name, role: value.role ?? "", email: value.email, phone: value.phone ?? "" });
+  useUnsaved(d);
   const set = (k: keyof typeof d) => (v: string) => setD({ ...d, [k]: v });
   return (
     <form

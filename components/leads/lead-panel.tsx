@@ -11,12 +11,13 @@ import { Cadence, Conversation, LeadStrip, threadOf } from "@/components/leads/c
 import { ago, dateTimeLabel, deskCall, nextStep, now } from "@/lib/leads/lead-desk";
 import { leadView } from "@/lib/leads/lead-view";
 import { formDateLabel, formFacts } from "@/lib/leads/form-facts";
+import { sessionLabel } from "@/lib/leads/shoot-day";
 import { usd } from "@/lib/leads/invoice";
 import { adminCall } from "@/lib/admin/admin-call";
 import { FailedRetry, LoadingRows } from "@/components/leads/states";
 import { proofApi, proofStatus, type ProofRow } from "@/lib/proofs/proof-desk";
 import { pacificFormat } from "@/lib/time-zone";
-import { shootTag, STAGES, type Lead, type LeadSummary, type Stage as StageName } from "@/lib/leads/leads";
+import { listStage, shootTag, STAGES, type Lead, type LeadSummary, type Stage as StageName } from "@/lib/leads/leads";
 import type { Enquiry } from "@/lib/leads/enquiry";
 import type { Said } from "@/lib/leads/reply/thread";
 
@@ -24,8 +25,9 @@ const ROAD: readonly StageName[] = STAGES.filter((s) => s !== "Lost");
 export const date = (iso: string) =>
   pacificFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
-function Stage({ l }: { l: LeadSummary }) {
-  const at = ROAD.indexOf(l.stage);
+/** Where it is on the way to Delivered; none once it is lost or turned down. */
+export function Stage({ l }: { l: LeadSummary }) {
+  const at = ROAD.indexOf(listStage(l));
   return at >= 0 ? <ProgressBar label="Stage" isLabelHidden value={at + 1} max={ROAD.length} /> : null;
 }
 
@@ -79,7 +81,7 @@ function Facts({ sel, full }: { sel: LeadSummary; full: Full }) {
     <VStack gap={4}>
       {group("BOOKING", [
         ["Shoot", shootTag(lead.kind === "session" && form.shoot ? form.shoot : lead.kind) ?? "Not set"],
-        ["Date", lead.when ? dateTimeLabel(lead.when) : form.date ? `${formDateLabel(form.date)}, from their message` : "Not booked"],
+        ["Date", sessionLabel(lead) ? sessionLabel(lead) : form.date ? `${formDateLabel(form.date)}, from their message` : "Not booked"],
       ])}
       {group("MONEY", [
         ["Quote", lead.quote !== undefined ? usd(lead.quote) : "None yet"],
@@ -122,7 +124,7 @@ export function OpenLeadPanel({
       <VStack gap={5}>
         <VStack gap={2}>
           <Eyebrow>
-            {[sel.kind ? shootTag(sel.kind)?.toUpperCase() : null, sel.when ? date(sel.when) : null].filter(Boolean).join(" · ") || "LEAD"}
+            {[sel.kind ? shootTag(sel.kind)?.toUpperCase() : null, sessionLabel(sel) ?? null].filter(Boolean).join(" · ") || "LEAD"}
           </Eyebrow>
           <Heading level={2}>{sel.name}</Heading>
           <LeadStrip l={full?.lead ?? sel} events={full?.lead.events} />

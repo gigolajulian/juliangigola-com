@@ -15,7 +15,8 @@ import { Grid } from "@astryxdesign/core/Grid";
 import { Button } from "@astryxdesign/core/Button";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
-import { Heading, Text } from "@astryxdesign/core/Text";
+import { Text } from "@astryxdesign/core/Text";
+import { SectionTitle } from "@/components/leads/look";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { DateInput } from "@astryxdesign/core/DateInput";
@@ -28,6 +29,7 @@ import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList"
 import type { Person, ShootPlan, Task } from "@/lib/leads/leads";
 import { now, ymdPT } from "@/lib/leads/lead-desk";
 import { errorText } from "@/lib/utils";
+import { useUnsaved } from "@/components/leads/unsaved";
 
 const XGlyph = (p: React.SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true" {...p}>
@@ -89,7 +91,7 @@ export function PlanSection({
     <VStack gap={4}>
       <HStack gap={2} vAlign="center">
         <StackItem size="fill">
-          <Heading level={2}>Shoot plan</Heading>
+          <SectionTitle>Shoot plan</SectionTitle>
         </StackItem>
         {editing ? null : (
           <Button
@@ -230,6 +232,7 @@ function PlanForm({
     bring: sh.bring ?? "",
   });
   const [team, setTeam] = React.useState<string[]>(sh.team ?? []);
+  useUnsaved([d, team]);
   const set = (k: keyof typeof d) => (v: string) => setD({ ...d, [k]: v });
   const lines = (s: string) =>
     s
@@ -372,7 +375,7 @@ export function TaskSection({
     <VStack gap={3}>
       <HStack gap={2} vAlign="center">
         <StackItem size="fill">
-          <Heading level={2}>Tasks</Heading>
+          <SectionTitle>Tasks</SectionTitle>
         </StackItem>
         {tasks.length ? (
           <Text type="code" size="sm" color="secondary">
@@ -455,6 +458,7 @@ function TaskForm({ people, onAdd, onCancel }: { people: Person[]; onAdd: (t: Ta
   const [text, setText] = React.useState("");
   const [due, setDue] = React.useState("");
   const [who, setWho] = React.useState(ME);
+  useUnsaved([text, due]);
   // Opened from the Cmd K palette, the palette hands focus back to the page as it closes: take it after that, and bring the form into view.
   const form = React.useRef<HTMLFormElement>(null);
   React.useEffect(() => {

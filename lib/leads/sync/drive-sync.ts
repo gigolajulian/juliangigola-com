@@ -17,7 +17,7 @@ import type { InboxKV as KV } from "@/lib/kv";
 import { googleApi } from "@/lib/google";
 import { HttpError } from "@/lib/http";
 import { leadSummaries, openLead, writeLead } from "../lead-store";
-import { STAGES, type Lead, type LeadSummary } from "../leads";
+import { listStage, STAGES, type Lead, type LeadSummary } from "../leads";
 
 const FILES = "https://www.googleapis.com/drive/v3/files";
 const DRIVES = "https://www.googleapis.com/drive/v3/drives";
@@ -35,17 +35,17 @@ export const CREW_FOLDERS = ["Call sheet", "Moodboard", "Working selects", "Reto
 
 const from = (s: string) => STAGES.indexOf(s as Lead["stage"]);
 /** A folder from Call booked on, never for a lost lead. */
-export const wantsFolder = (l: Pick<LeadSummary, "stage">) => l.stage !== "Lost" && from(l.stage) >= from("Call booked");
+export const wantsFolder = (l: Pick<LeadSummary, "stage" | "outcome">) => listStage(l) !== "Lost" && from(l.stage) >= from("Call booked");
 /** A crew drive while the shoot is ahead or just shot. */
-export const wantsCrew = (l: Pick<LeadSummary, "stage">) => l.stage === "Confirmed" || l.stage === "Shot";
+export const wantsCrew = (l: Pick<LeadSummary, "stage" | "outcome">) => ["Confirmed", "Shot"].includes(listStage(l));
 
 /** `Myah - Portraits 2026-12`: Drive's name rules allow anything but a slash reads as a path to people. */
-export const folderName = (l: Pick<Lead, "name" | "kind" | "when" | "firstAt">) => {
+export const folderName = (l: Pick<Lead, "name" | "kind" | "when" | "shootOn" | "firstAt">) => {
   const kind = (l.kind ?? "")
     .replace(/[-_]/g, " ")
     .replace(/\b\w/g, (c) => c.toUpperCase())
     .trim();
-  const month = (l.when ?? l.firstAt).slice(0, 7);
+  const month = (l.shootOn ?? l.when ?? l.firstAt).slice(0, 7);
   return `${l.name.replace(/\//g, "-").trim()} - ${[kind, month].filter(Boolean).join(" ")}`;
 };
 

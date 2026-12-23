@@ -15,10 +15,11 @@ import { useHoverCard } from "@astryxdesign/core/HoverCard";
 import { WordFit } from "@/components/leads/word-fit";
 import { glyph } from "@/components/desk/chrome";
 import { DESK_HOVER } from "@/lib/flags/deskhover";
-import { ago, deskCall, nextStep, now } from "@/lib/leads/lead-desk";
+import { LEAD_LOOK } from "@/lib/flags/leadlook";
+import { ago, deskCall, nextStep, now, stageLabel } from "@/lib/leads/lead-desk";
 import { leadView } from "@/lib/leads/lead-view";
 import { usdTrim } from "@/lib/leads/invoice";
-import { STAGES, shootTag, type Lead, type LeadSummary } from "@/lib/leads/leads";
+import { listStage, STAGES, shootTag, type Lead, type LeadSummary } from "@/lib/leads/leads";
 import { canVibrate, primeHaptic, switchTick, tick } from "@/lib/haptic";
 import { frameDt, RESPONSE, stepSpring } from "@/lib/motion/spring";
 
@@ -116,7 +117,7 @@ function PeekBody({ l, full, moreRef }: { l: LeadSummary; full: { lead: Lead | n
   const paid = view?.invoiced != null ? view.invoiced - (view.owed ?? 0) : 0;
   const step = nextStep(l) ?? "Waiting on them";
   const heard = l.mail ? `${l.mail.in ? "They wrote" : "You wrote"} ${ago(l.mail.at)} ago${l.mail.in && l.snippet ? `: ${l.snippet}` : ""}` : `Last heard ${ago(l.lastAt)} ago`;
-  const lost = l.stage === "Lost";
+  const lost = listStage(l) === "Lost";
   const at9 = ROAD.indexOf(l.stage as (typeof ROAD)[number]);
   const money =
     view?.invoiced != null
@@ -136,7 +137,7 @@ function PeekBody({ l, full, moreRef }: { l: LeadSummary; full: { lead: Lead | n
             <WordFit text={l.name || l.email} lines={2} />
           </div>
           <div style={{ font: "400 13px var(--font-family-code)", color: "var(--color-text-secondary)", marginTop: 2 }}>
-            {[l.kind ? shootTag(l.kind) : null, l.stage].filter(Boolean).join(" · ")}
+            {[l.kind ? shootTag(l.kind) : null, stageLabel(l)].filter(Boolean).join(" · ")}
           </div>
         </div>
       </div>
@@ -155,7 +156,7 @@ function PeekBody({ l, full, moreRef }: { l: LeadSummary; full: { lead: Lead | n
           ))}
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", font: "400 12px var(--font-family-code)", color: "var(--color-text-secondary)", marginTop: 6 }}>
-          <span>{lost ? "Lost" : `Step ${at9 + 1} of ${ROAD.length}`}</span>
+          <span>{lost ? (l.outcome === "declined" ? "Declined" : "Lost") : `Step ${at9 + 1} of ${ROAD.length}`}</span>
           <span>{l.stage}</span>
         </div>
         <div style={pkLabel}>Your next step</div>
@@ -312,7 +313,7 @@ export function PeekLayer({
 
   const layer = (
     <div className="jg-peek" style={{ position: "fixed", inset: 0, zIndex: 60 }}>
-      <style>{".jg-peek-bd{background:color-mix(in oklab,oklch(.145 .003 70) 72%,transparent)}@media (prefers-color-scheme:light){.jg-peek-bd{background:color-mix(in oklab,oklch(.945 .003 250) 72%,transparent)}}.jg-peek [data-peek-item]:focus{outline:0}.jg-peek [data-hi]{background:color-mix(in oklab,var(--color-text-primary) 14%,transparent)!important}"}</style>
+      <style>{`.jg-peek-bd{background:color-mix(in oklab,oklch(.145 .003 70) 72%,transparent)}@media (prefers-color-scheme:light){.jg-peek-bd{background:color-mix(in oklab,oklch(.945 .003 250) 72%,transparent)}}.jg-peek [data-peek-item]:focus{outline:0}.jg-peek [data-hi]{background:color-mix(in oklab,var(--color-text-primary) ${LEAD_LOOK ? 6 : 14}%,transparent)!important}`}</style>
       <div
         ref={bd}
         className="jg-peek-bd"
@@ -365,7 +366,7 @@ export function PeekLayer({
       >
         {item("reply", "Write reply", undefined, ReplyGlyph)}
         {item("call", "Call", full && !phone ? "No number" : phone || undefined, PhoneGlyph, { off: !!full && !phone })}
-        {item("move", "Move stage", `Now ${l.stage}`, MoveGlyph)}
+        {item("move", "Move stage", `Now ${stageLabel(l)}`, MoveGlyph)}
         {item("open", "Open", undefined, OpenGlyph, { gap: true })}
       </div>
     </div>
