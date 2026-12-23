@@ -701,6 +701,11 @@ export const BOOKING_PAGES: BookingPage[] = [
     service: "Brand campaign photography",
     back: PORTFOLIO,
     blocks: [
+      {
+        heading: "Send a brief",
+        body: "If you would rather write than book a call, send me the campaign, the timeline, and the budget through the brand campaign inquiry.",
+        link: { href: "/brand-inquiry", label: "the brand campaign inquiry" },
+      },
       PROCESS,
       {
         // About's list, in its order.
