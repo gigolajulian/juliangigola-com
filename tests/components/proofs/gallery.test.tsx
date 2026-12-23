@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ProofGallery } from "@/components/proofs/gallery";
+import { crc32 } from "@/lib/proofs/zip";
 import type { PublicProof } from "@/lib/proofs/proof-model";
 
 const proof = (over: Partial<PublicProof> = {}): PublicProof => ({
@@ -187,7 +188,7 @@ describe("ProofGallery with ?gallerynine=1", () => {
 
   it("welcomes a client back with their picks, and takes them to the frame they stopped at", async () => {
     fetchMock.mockImplementation(async () => new Response(JSON.stringify({ picks: ["b"] }), { status: 200 }));
-    localStorage.setItem("proof-at:t1", "c");
+    localStorage.setItem(`proof-at:t1:${crc32(new TextEncoder().encode("a@b.co")).toString(16)}`, "c");
     await enter();
     expect(screen.getByRole("heading", { name: "Welcome back, Maya. 1 picked, 1 left." })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Go to where you stopped, frame 003" })).toBeTruthy();
@@ -220,6 +221,22 @@ describe("ProofGallery with ?gallerynine=1", () => {
     expect(await screen.findByRole("heading", { name: "Selects are in." })).toBeTruthy();
     const send = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([u]) => u.endsWith("/send"))!;
     expect(JSON.parse(send[1].body as string)).toEqual({ email: "a@b.co", selects: ["a"], method: "bank" });
+  });
+
+  it("sends an undo made while the pick was still on its way", async () => {
+    await enter();
+    const answers: (() => void)[] = [];
+    const bodies = () =>
+      (fetchMock.mock.calls as unknown as [string, RequestInit][])
+        .filter(([, r]) => r.method === "PATCH")
+        .map(([, r]) => JSON.parse(r.body as string).selects);
+    fetchMock.mockImplementation(() => new Promise((done) => answers.push(() => done(new Response("{}", { status: 200 })))));
+    pick(1);
+    await waitFor(() => expect(bodies()).toEqual([["a"]]), { timeout: 2000 });
+    pick(1);
+    await waitFor(() => expect(bodies()).toEqual([["a"], []]), { timeout: 2000 });
+    answers.forEach((a) => a());
+    await waitFor(() => expect(screen.getByText("Saved")).toBeTruthy());
   });
 
   it("extras go to payment, with no free Send button", async () => {

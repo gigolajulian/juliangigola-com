@@ -25,7 +25,8 @@ export function Rows<T extends Size>({
   const el = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState(0);
   React.useLayoutEffect(() => {
-    const read = () => setWidth(el.current?.clientWidth ?? 0);
+    // Whole pixels, rounded down: `clientWidth` rounds up on a 392.7px phone, and every full row would wrap.
+    const read = () => setWidth(Math.floor(el.current?.getBoundingClientRect().width ?? 0));
     read();
     if (typeof ResizeObserver === "undefined") return; // jsdom
     const ro = new ResizeObserver(read);
@@ -59,7 +60,9 @@ export function LookBar({ at, count, size, picked }: { at: number; count: number
   return (
     <div className="g9-look">
       <nav aria-label={`Look ${at + 1} of ${count}, go to another`}>
-        <span aria-hidden="true">Look</span>
+        <span className="g9-w" aria-hidden="true">
+          Look
+        </span>
         {Array.from({ length: count }, (_, k) => (
           <button
             key={k}
@@ -73,8 +76,12 @@ export function LookBar({ at, count, size, picked }: { at: number; count: number
           </button>
         ))}
       </nav>
-      <span>
+      <span className="g9-l">
         {size} {size === 1 ? "frame" : "frames"} · {picked} picked
+      </span>
+      {/* A phone has room for the numbers alone, as Selects writes them. */}
+      <span className="g9-s">
+        {picked} of {size}
       </span>
     </div>
   );

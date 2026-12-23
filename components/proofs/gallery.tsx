@@ -14,6 +14,7 @@ import { useGridwall } from "@/lib/proofs/gridwall";
 import { looksLikeEmail, noSubscribe } from "@/lib/utils";
 import { localGet, localRemove, localSet, sessionGet, sessionRemove, sessionSet } from "@/lib/storage";
 import { postJson } from "@/lib/http";
+import { crc32 } from "@/lib/proofs/zip";
 import { TZ } from "@/lib/time-zone";
 import { Icon } from "@/components/site/icon";
 
@@ -128,17 +129,22 @@ function useAutosave({
   setSavedKey: (k: string) => void;
 }) {
   const saved = React.useRef<string | null>(null);
+  // The picks on their way to the server: undoing one before the answer still has to be sent.
+  const flying = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (!ready || !email || locked) return;
     const key = selects.join(",");
-    if (saved.current === null || saved.current === key) {
+    if (saved.current === null || (saved.current === key && (flying.current === null || flying.current === key))) {
       saved.current = key;
       setSavedKey(key);
       return;
     }
     // A failed save says so in the bar and tries again on the next change.
     const t = setTimeout(() => {
+      flying.current = key;
       void postJson(`/api/proof/${token}`, { email, selects }, "PATCH").then((r) => {
+        if (flying.current !== key) return; // a newer save is out: its answer is the one that counts
+        flying.current = null;
         if (r.ok) {
           saved.current = key;
           setSavedKey(key);
@@ -421,9 +427,11 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
   // Coming back (`nine`): the picks under this address were here, and this browser knows the frame they stopped at.
   const [back, setBack] = React.useState(false);
   const [stop, setStop] = React.useState<number | null>(null);
-  const stopKey = `proof-at:${token}`;
+  // Per address, so two people on one device each keep their own place. A hash: the address itself is never stored.
+  const stopKeyOf = (address: string) => `proof-at:${token}:${crc32(new TextEncoder().encode(address.trim().toLowerCase())).toString(16)}`;
+  const stopKey = email ? stopKeyOf(email) : null;
   React.useEffect(() => {
-    if (!nine || !ready || locked) return;
+    if (!nine || !ready || locked || !stopKey) return;
     const keep = () => {
       if (document.visibilityState !== "hidden") return;
       const at =
@@ -452,7 +460,7 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
     if (!initial.submitted && r.ok && r.data?.picks) setSelects(r.data.picks);
     if (r.ok && r.data?.picks?.length) {
       setBack(true);
-      setStop(byId.get(localGet(stopKey) ?? "") ?? null);
+      setStop(byId.get(localGet(stopKeyOf(address)) ?? "") ?? null);
     }
     setReady(true);
   }
@@ -470,6 +478,7 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
     if (email) void post("track", { email, kind: "review" });
   };
   const finish = (done: Sent) => {
+    if (stopKey) localRemove(stopKey);
     setSent(done);
     setStep("done");
     scrollTo({ top: 0 });
@@ -495,7 +504,7 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
       due={due}
       ordered={ordered}
       byId={byId}
-      nine={nine ? { frames, owes: owed.n * price, more: () => setView("all") } : undefined}
+      nine={nine ? { frames, unpaid: owed.n, more: () => setView("all") } : undefined}
     />
   );
 
@@ -648,6 +657,11 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
         Go to where you stopped, frame {ordinal(stop)}
       </button>
     ) : null;
+  /** Selects swaps a frame's heart for Put back, and back again: the keyboard stays on that frame. */
+  const refocus = (from: HTMLElement, to: string) => {
+    const c = from.closest(".proof-cell");
+    requestAnimationFrame(() => c?.querySelector<HTMLElement>(to)?.focus({ preventScroll: true }));
+  };
   /** One photo of the grid: it opens on a tap, its corner picks it. `k` is its place on the page; `box` its size in a row (`nine`). */
   const cell = (i: number, k: number, box?: React.CSSProperties) => {
     const f = frames[i];
@@ -701,13 +715,22 @@ export function ProofGallery({ token, initial, notice }: { token: string; initia
             // The heart beats only for a pick made here, never for picks restored on load (icons.css).
             e.currentTarget.dataset.beat = "";
             toggle(f.id);
+            if (nine && view === "selects") refocus(e.currentTarget, ".g9-undo");
           }}
         >
           <Icon name="heart" />
           <i>{at >= 0 ? at + 1 : ""}</i>
         </button>
         {gone ? (
-          <button type="button" className="g9-undo" aria-label={`Put frame ${i + 1} back`} onClick={() => toggle(f.id)}>
+          <button
+            type="button"
+            className="g9-undo"
+            aria-label={`Put frame ${i + 1} back`}
+            onClick={(e) => {
+              toggle(f.id);
+              refocus(e.currentTarget, ".proof-mark");
+            }}
+          >
             Put back
           </button>
         ) : null}
@@ -1054,7 +1077,13 @@ function Lightbox({
       ) : null}
       <div className="proof-lf">
         <span>{nine ? (n ? `${n} picked · ${nine.left}` : nine.left) : `${n} / ${included} selected`}</span>
-        <button type="button" className={`proof-btn${on ? " ghost" : ""}`} onClick={() => toggle(frames[open].id)}>
+        <button
+          type="button"
+          className={`proof-btn${on ? " ghost" : ""}`}
+          aria-pressed={nine ? on : undefined}
+          aria-label={nine ? `Pick frame ${open + 1}` : undefined}
+          onClick={() => toggle(frames[open].id)}
+        >
           {nine ? (on ? "Picked ✓" : "Pick") : on ? "Selected ✓" : "Select"}
         </button>
       </div>
@@ -1107,7 +1136,7 @@ function Checkout({
   ordered: string[];
   byId: Map<string, number>;
   /** The photos first, then what sending means: every frame with its size, what the extras still cost, and the way back to pick more. */
-  nine?: { frames: { id: string; w?: number; h?: number }[]; owes: number; more: () => void };
+  nine?: { frames: { id: string; w?: number; h?: number }[]; unpaid: number; more: () => void };
 }) {
   const [busy, setBusy] = React.useState(false);
   const [via, setVia] = React.useState<"bank" | "card">("bank");
@@ -1191,14 +1220,16 @@ function Checkout({
           </div>
         </div>
         <div className="g9-rev">
-          <Rows items={ordered.map((id) => nine.frames[byId.get(id) ?? 0])} target={innerWidth > 520 ? 210 : 120}>
+          <Rows items={ordered.flatMap((id) => nine.frames[byId.get(id) ?? -1] ?? [])} target={innerWidth > 520 ? 210 : 120}>
             {(f, box) => (
               // eslint-disable-next-line @next/next/no-img-element -- private frame
               <img key={f.id} src={thumb(f.id)} style={box} loading="lazy" decoding="async" alt={`Frame ${(byId.get(f.id) ?? 0) + 1}`} />
             )}
           </Rows>
           <div className="g9-rcpt">
-            <p className="g9-say">{free > 0 ? `You still have ${free} included. ` : ""}Your picks lock when you send.</p>
+            <p className="g9-say">
+              {free > 0 ? `You still have ${free} included. ` : ""}Your picks lock when you {due ? "pay" : "send"}.
+            </p>
             <dl>
               {balDue ? (
                 <div>
@@ -1216,8 +1247,9 @@ function Checkout({
                 <div>
                   <dt>
                     {extra} extra at ${price}
+                    {nine.unpaid < extra ? `, ${extra - nine.unpaid} paid before` : ""}
                   </dt>
-                  <dd>{nine.owes || !price ? `$${nine.owes}` : "Paid"}</dd>
+                  <dd>${nine.unpaid * price}</dd>
                 </div>
               ) : null}
               <div>

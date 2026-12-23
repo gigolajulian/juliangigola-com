@@ -11,6 +11,9 @@
 .proof[data-nine] .proof-cell[data-light-ring] .proof-mark .ic{filter:drop-shadow(0 0 2px rgb(255 255 255/.45))}
 .proof[data-nine] .proof-cell[data-on] .proof-mark .ic{color:var(--accent)}
 .proof[data-nine] .proof-mark:focus-visible{outline:2px solid var(--foreground);outline-offset:-6px}
+/* the drawn cursor keeps its arrow over the heart: its + and x were made for the empty ring */
+body:has(.proof[data-nine]) .proof-cur[data-ring] .proof-cur-a{opacity:1;transform:rotate(16deg)}
+body:has(.proof[data-nine]) .proof-cur[data-ring] .proof-cur-p{opacity:0}
 
 /* 2. no holes: the grid keeps its columns for the gate's wall to read, each look runs across all of them */
 .proof[data-nine] .proof-grid{row-gap:0;padding-inline:4px}
@@ -22,6 +25,7 @@
 /* 3. the look stays in view, under the header (61px tall, 53 on a phone) */
 .g9-look{position:sticky;top:61px;z-index:6;display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 -4px;padding:0 28px;min-height:44px;background:color-mix(in srgb,var(--background) 92%,transparent);font:12px var(--p-mono);color:var(--muted-foreground);white-space:nowrap}
 .g9-look nav{position:relative;display:flex;align-items:center;min-width:0;overflow-x:auto;scrollbar-width:none}
+.g9-s{display:none}
 .g9-look nav::-webkit-scrollbar{display:none}
 .proof .g9-look button{flex:none;min-width:44px;height:44px;font:12px var(--p-mono);color:var(--muted-foreground);transition:color .15s}
 .proof .g9-look button:focus-visible{outline:2px solid var(--foreground);outline-offset:-4px}
@@ -39,16 +43,18 @@ html:has(.proof[data-nine]){scroll-padding-top:105px}
 
 @container (max-width:520px){
   .proof[data-nine] .g9-look{top:53px;padding:0 18px}
+  .g9-l{display:none}
+  .g9-s{display:inline}
 }
 
 /* 5. full screen: the look along the bottom, a tap looks closer, and the frame just viewed is marked where the viewer lands */
 .g9-strip{display:flex;gap:4px;justify-content:safe center;overflow-x:auto;padding:12px 22px;position:relative;scrollbar-width:none;opacity:var(--lbv,1)}
 .g9-strip::-webkit-scrollbar{display:none}
 .proof .g9-strip button{position:relative;flex:none;height:64px;min-width:44px}
-.proof .g9-strip button[aria-current]{box-shadow:0 0 0 1px var(--dark-ink)}
 .proof .g9-strip button:focus-visible{outline:2px solid var(--dark-ink);outline-offset:2px}
 .g9-strip img{display:block;opacity:.5;transition:opacity .2s var(--ease-out-strong);height:100%;width:auto;max-width:none;margin-inline:auto}
 .g9-strip button:is([aria-current],:focus-visible) img{opacity:1}
+.g9-strip button[aria-current] img{box-shadow:0 0 0 1px var(--dark-ink)}
 @media (hover:hover){.g9-strip button:hover img{opacity:1}}
 .g9-strip i{position:absolute;inset:auto 0 -6px;height:3px;background:var(--accent)}
 .proof-li[data-zoom]{overflow:clip}
@@ -85,11 +91,12 @@ html:has(.proof[data-nine]){scroll-padding-top:105px}
 .g9-rcpt .proof-acts>*{flex:1}
 .proof .g9-rcpt .proof-opt{flex-direction:column;align-items:stretch;gap:12px}
 .g9-rcpt .proof-amt{justify-content:flex-start;white-space:normal}
-.g9-rcpt .proof-amt i{text-align:left}
+.g9-rcpt .proof-amt i{text-align:left;color:var(--muted-foreground)}
 @container (max-width:900px){.g9-rev{grid-template-columns:minmax(0,1fr);gap:28px}.g9-rcpt{position:static}}
 
 /* 8. coming back */
-.proof .g9-resume{min-height:44px;margin-top:6px;text-align:left;text-transform:none;font:13px var(--p-mono);text-decoration:underline;text-underline-offset:4px}
+.proof[data-nine] .proof-intro:has(.g9-resume) h1{min-height:0}
+.proof .g9-resume{text-wrap:balance;min-height:44px;margin-top:6px;text-align:left;text-transform:none;font:13px var(--p-mono);text-decoration:underline;text-underline-offset:4px}
 
 /* 9. a closed gallery still helps */
 .g9-shut{display:grid;align-content:center;justify-items:start;gap:18px;min-height:calc(100svh - 61px);max-width:720px;padding:40px 28px}
@@ -101,3 +108,4 @@ html:has(.proof[data-nine]){scroll-padding-top:105px}
   .proof[data-nine] .g9-sum,.proof[data-nine] .proof-sel .proof-look{padding-inline:14px}
   .g9-shut{padding-inline:18px}
 }
+@container (max-width:340px){.g9-w{display:none}}
