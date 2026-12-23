@@ -342,12 +342,13 @@ export const categoryLabel = (category: Category): string =>
  */
 export const avatarFor = (handle: string | null | undefined): string | undefined => (handle ? AVATARS[handle.toLowerCase()] : undefined);
 
-/** Julian's own photo credit goes last, after the crew. */
+/** Julian's own photo credit goes last, after the crew. On these two the client closes the list, right after it (Julian, 2026-12-23). */
 const MINE = /^photo(grapher|graphy)?$/i;
-const ownLast = (project: Project): Project => ({
-  ...project,
-  credits: [...project.credits.filter((c) => !MINE.test(c.role.trim())), ...project.credits.filter((c) => MINE.test(c.role.trim()))],
-});
+const CLIENT_LAST = new Set(["wired-magazine", "sago"]);
+const ownLast = (project: Project): Project => {
+  const rank = (role: string) => (MINE.test(role.trim()) ? 1 : CLIENT_LAST.has(project.slug) && /^client$/i.test(role.trim()) ? 2 : 0);
+  return { ...project, credits: [...project.credits].sort((a, b) => rank(a.role) - rank(b.role)) };
+};
 
 /**
  * The face and the handle on every credit, worked out here.
