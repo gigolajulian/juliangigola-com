@@ -158,6 +158,25 @@ describe("the questions before the free call", () => {
     expect(dial().getAttribute("aria-valuetext")).toBe("$500");
   });
 
+  it("the answers just given win over an older inquiry draft", () => {
+    const nav = vi.spyOn(performance, "getEntriesByType").mockReturnValue([{ type: "reload" } as unknown as PerformanceEntry]);
+    sessionStorage.setItem("jg-commission", JSON.stringify({ k: 0, kinds: ["Editorial"], pick: {}, v: { name: "", email: "", org: "", msg: "" } }));
+    const a = render(<SessionBook slug="consultation" />);
+    press("Brand campaign");
+    keys("Home");
+    press(/^Later/);
+    press("Continue");
+    const link = screen.getByRole("link", { name: "Write to me instead" });
+    link.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(link);
+    a.unmount();
+    render(<CommissionForm />);
+    expect(screen.getByRole("button", { name: /Brand campaign/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: /Editorial/ }).getAttribute("aria-pressed")).toBe("false");
+    nav.mockRestore();
+    sessionStorage.clear();
+  });
+
   it("Write to me instead fills in the inquiry form, once", () => {
     const a = render(<SessionBook slug="consultation" />);
     press("Brand campaign");

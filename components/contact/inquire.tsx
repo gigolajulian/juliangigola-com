@@ -299,6 +299,10 @@ export function CommissionForm() {
     setSeen(q.get("ref")?.slice(0, 80) ?? "");
     const asked = takeAnswers();
     if (!asked) return;
+    // before useDraft's own read: an older draft must not replace the answers just given
+    try {
+      sessionStorage.removeItem("jg-commission");
+    } catch {}
     const a = fromCall(asked);
     setKinds(a.kinds);
     setPick(a.pick);
