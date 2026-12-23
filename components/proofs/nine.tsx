@@ -3,7 +3,7 @@
 import * as React from "react";
 import { rowBoxes } from "@/lib/proofs/rows";
 
-/* ── the client gallery's nine changes, the parts of their own (`?gallerynine=1`, lib/flags/gallerynine.ts) ──
+/* ── the client gallery's nine changes, the parts of their own (off with `?gallerynine=0`, lib/flags/gallerynine.ts) ──
  * Rows with no holes, the look line that stays in view, and the viewer's strip of neighbors. Used by gallery.tsx.
  * ─────────────────────────────────────────────────────────────── */
 

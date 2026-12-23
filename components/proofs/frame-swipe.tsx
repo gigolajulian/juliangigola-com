@@ -12,7 +12,7 @@ import { releaseStep } from "@/lib/motion/release";
  * step at once and the strip springs the rest of the way with the finger's speed, so a hand put down mid-settle
  * catches it where it is. Down lets go of the viewer: the frame shrinks with the distance and the room fades, and a
  * lift past a fifth of the height (or a flick) closes it. Arrows and keys spring the same strip.
- * `zoom` (the proofs' viewer, `?gallerynine=1`): a tap on the photo looks closer where it landed, a drag then moves the
+ * `zoom` (the proofs' viewer, off with `?gallerynine=0`): a tap on the photo looks closer where it landed, a drag then moves the
  * photo instead of the strip, and another tap, a step or Close puts it back.
  * Reduced motion: nothing tracks the finger; a swipe steps with a plain fade.
  * ─────────────────────────────────────────────────────────────── */

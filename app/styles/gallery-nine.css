@@ -1,5 +1,5 @@
-/* ── the client galleries' nine changes (`?gallerynine=1`, lib/flags/gallerynine.ts) ──
-   After proof.css, on top of it. Everything under `.proof[data-nine]`: off the flag nothing here applies. */
+/* ── the client galleries' nine changes (off with `?gallerynine=0`, lib/flags/gallerynine.ts) ──
+   After proof.css, on top of it. Everything under `.proof[data-nine]`: with it off nothing here applies. */
 
 /* 1. a pick stays bright: the photo keeps its light, one line and one filled heart; teal is for the picks, so labels go quiet */
 .proof[data-nine] .proof-lab{color:var(--muted-foreground)}

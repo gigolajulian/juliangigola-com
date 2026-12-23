@@ -1,4 +1,4 @@
-/* Photos in rows of one height that fill the width, whole and in order (the client gallery's grid, `?gallerynine=1`). */
+/* Photos in rows of one height that fill the width, whole and in order (the client gallery's grid, off with `?gallerynine=0`). */
 
 export type RowBox = { w: number; h: number; /** Room left after the last photo of a row held at its tallest. */ rest: number };
 

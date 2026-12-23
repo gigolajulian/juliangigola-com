@@ -358,6 +358,11 @@ Design system, second pass (approved by Julian 2026-12-03, his picks A1 B1 C1 D1
 - The Spacing Scale Rule. Gaps, margins and padding under 100px come from 4, 8, 12, 16, 24, 32, 48, 64, 96.
 - The Three Breakpoints Rule. New media queries use only 700px (phone), 1024px (tablet) and 1700px (wide). Old widths move when a file is touched.
 - The Stepper Gap Rule. From the stepper to the page title: 20px up to 700px, 30px above.
+- Client galleries (approved by Julian 2026-12-22, "Build all nine"; the default for everyone since 2026-12-23, lib/flags/gallerynine.ts and app/styles/gallery-nine.css). Rollback: `?gallerynine=0` puts one tab back. The watermark, password and closing rules are the server's and never depend on it.
+- The Bright Pick Rule. A picked photo keeps its full light: one 3px accent line and a filled heart, never dimmed. In a proof gallery the accent marks picks only; labels stay muted.
+- The Full Rows Rule. Proofs sit whole, in shot order, in rows of one height that fill the width, 4px apart. No holes, no crops.
+- The Look In View Rule. The look on screen and how many picks are left stay in view while scrolling, and Close lands on the photo just viewed.
+- The Say It Before Send Rule. What Send or Pay locks is written beside the button, before the tap.
 - The No Sideways Scroll Rule. `scrollWidth` equals the window width at 390, 820, 1180, 1440 and 1920.
 - The One Clock Rule, check added. No computed `transition-duration` outside 120, 200, 300, 500, 700, 1200ms and no plain `ease` in new work. Kept one-offs stay as listed above.
 - The Contrast Rule, check added. Ink, mute, accent and error on the ground are 4.5:1 or better in both themes (2026-12-03: dark 17.4 / 6.2 / 8.3 / 4.9, light 15.9 / 6.6 / 5.4 / 5.4).

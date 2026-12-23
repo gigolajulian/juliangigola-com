@@ -38,8 +38,12 @@ afterEach(() => {
 
 describe("ProofGallery", () => {
   // The grid wall gate is the default since #884; these cover the plain gate, kept behind ?proofwall=0.
-  beforeEach(() => history.replaceState(null, "", "/?proofwall=0"));
-  afterEach(() => history.replaceState(null, "", "/"));
+  // The nine changes are the default since 2026-12-23; these cover the gallery from before, kept behind ?gallerynine=0.
+  beforeEach(() => history.replaceState(null, "", "/?proofwall=0&gallerynine=0"));
+  afterEach(() => {
+    sessionStorage.clear();
+    history.replaceState(null, "", "/");
+  });
 
   it("opens on the email gate", () => {
     render(<ProofGallery token="t1" initial={proof()} />);
@@ -248,7 +252,13 @@ describe("ProofGallery with ?gallerynine=1", () => {
     expect(screen.queryByRole("button", { name: /^Send/ })).toBeNull();
   });
 
-  it("stays off without the flag", () => {
+  it("is on for everyone, with nothing in the address", () => {
+    history.replaceState(null, "", "/?proofwall=0");
+    render(<ProofGallery token="t1" initial={proof()} />);
+    expect(document.querySelector("[data-nine]")).toBeTruthy();
+  });
+
+  it("?gallerynine=0 shows the gallery from before", () => {
     history.replaceState(null, "", "/?proofwall=0&gallerynine=0");
     render(<ProofGallery token="t1" initial={proof()} />);
     expect(document.querySelector("[data-nine]")).toBeNull();
