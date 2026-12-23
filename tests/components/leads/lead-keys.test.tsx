@@ -403,7 +403,8 @@ describe("the search with filters", () => {
     await waitFor(() => expect(found().join()).toMatch(/Theo Brandt.*Who owns the images.*Invoice 11262/));
     expect(found().join()).not.toMatch(/Noor|Today|New lead/);
     type("from:ig");
-    expect(await screen.findByText(/Nothing matches/)).toBeTruthy();
+    // In the palette: the same words are also read out from the page's live region.
+    expect(await within(screen.getByRole("dialog")).findByText(/Nothing matches/)).toBeTruthy();
   });
 
   it("leaves out the papers and galleries of a trashed lead", async () => {
@@ -417,7 +418,7 @@ describe("the search with filters", () => {
     for (const q of ["11262", "Q1226", "contract", "jackets"]) {
       type(q);
       await settle();
-      expect(await screen.findByText(/Nothing matches/)).toBeTruthy();
+      expect(await within(screen.getByRole("dialog")).findByText(/Nothing matches/)).toBeTruthy();
       expect(found()).toEqual([]);
     }
   });
