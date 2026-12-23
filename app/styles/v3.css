@@ -962,7 +962,7 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 .v3 .sv-row summary{cursor:pointer;list-style:none;padding:14px 0;font:800 clamp(1.125rem,calc(1.6*var(--v3u)),1.5rem)/1.15 var(--display);letter-spacing:-.03em}
 .v3 .sv-row summary::-webkit-details-marker{display:none}
 .v3 .sv-row details p{padding:0 0 16px}
-.v3 .sv-row details p a{text-decoration:underline;text-underline-offset:3px}
+.v3 .sv-row>p a,.v3 .sv-row details p a{text-decoration:underline;text-underline-offset:3px}
 @media (hover:hover){.v3 .sv-row summary:hover,.v3 .sv-row li a:hover{color:var(--accent)}}
 @media (max-width:800px){.v3 .sv-top{padding-top:64px}
 .v3 .sv-row{grid-template-columns:minmax(0,1fr);gap:14px}
@@ -1116,9 +1116,9 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 @media (min-width:901px){.v3 .pj-lead{display:flex;gap:20px}
 .v3 .pj-lead .pj-r{height:100%;min-width:0}}
 /* Julian: the logo sits at the right of its row; the second lead frame steps down. */
-/* A feathered 45° gradient of the page ground from the corner under the logo, so it parts from the frame in either theme (Julian). */
-.v3 .pj-big .pj-mark{position:absolute;right:clamp(16px,2vw,32px);bottom:clamp(16px,2vw,32px);z-index:2;line-height:0;color:var(--ink)}
-.v3 .pj-big:has(.pj-mark)::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(315deg,color-mix(in oklab,var(--bg) 62%,transparent) 0%,color-mix(in oklab,var(--bg) 28%,transparent) 14%,transparent 34%)}
+/* The logo is white in both themes, over a feathered 45° shade from its corner: the photo is always night (Julian). */
+.v3 .pj-big .pj-mark{position:absolute;right:clamp(16px,2vw,32px);bottom:clamp(16px,2vw,32px);z-index:2;line-height:0;color:rgb(var(--on-photo))}
+.v3 .pj-big:has(.pj-mark)::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(315deg,rgb(var(--scrim) / .62) 0%,rgb(var(--scrim) / .28) 14%,rgb(var(--scrim) / 0) 34%)}
 @media (min-width:901px){.v3 .pj-lead{justify-content:space-between}
 .v3 .pj-lead:has(.pj-r:nth-child(2)){padding-right:0}
 /* No step; both frames under the title sit on the hero's bottom edge. */

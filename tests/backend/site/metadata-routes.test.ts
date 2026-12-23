@@ -43,6 +43,31 @@ describe("the Leads service worker", () => {
     expect(() => new Function(src)).not.toThrow();
   });
 
+  it("opens a tapped notification's lead: told to an open desk, in the address of a new one, always on this app", async () => {
+    const src = await leadsWorker().text();
+    const tap = async (url: string | undefined, open?: { url: string; postMessage: unknown; focus: () => void }) => {
+      const on: Record<string, (e: unknown) => void> = {};
+      const openWindow = vi.fn();
+      const self = {
+        registration: { scope: "https://leads.test/" },
+        addEventListener: (k: string, f: (e: unknown) => void) => void (on[k] = f),
+        clients: { matchAll: async () => (open ? [open] : []), openWindow },
+      };
+      new Function("self", src)(self);
+      let done: unknown;
+      on.notificationclick({ notification: { close() {}, data: url }, waitUntil: (p: unknown) => void (done = p) });
+      await done;
+      return openWindow.mock.calls[0]?.[0];
+    };
+    expect(await tap("/admin/leads?lead=a1")).toBe("https://leads.test/?lead=a1");
+    expect(await tap("https://elsewhere.test/?lead=a1")).toBe("https://leads.test/?lead=a1");
+    expect(await tap(undefined)).toBe("https://leads.test/");
+    const open = { url: "https://leads.test/", postMessage: vi.fn(), focus: vi.fn() };
+    expect(await tap("/admin/leads?lead=a1", open)).toBeUndefined();
+    expect(open.postMessage).toHaveBeenCalledWith({ lead: "a1" });
+    expect(open.focus).toHaveBeenCalled();
+  });
+
   it("keeps the offline shell out of next dev, and never caches the API", async () => {
     vi.stubEnv("NODE_ENV", "development");
     expect(await leadsWorker().text()).not.toContain('addEventListener("fetch"');

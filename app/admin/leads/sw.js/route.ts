@@ -1,5 +1,5 @@
 /* ── the Leads app's service worker ───────────────────────────────
- * Shows a push as a notification and opens the desk when it is tapped,
+ * Shows a push as a notification and opens its lead on the desk when it is tapped,
  * keeps the unread count on the app icon, and keeps an offline shell so
  * the installed app opens without a connection.
  * Served from a route, not public/, so it can carry Service-Worker-Allowed:
@@ -27,15 +27,20 @@ self.addEventListener("push", (e) => {
   let d = { title: "Leads", body: "Something new on the desk." };
   try { if (e.data) d = e.data.json(); } catch {}
   e.waitUntil(Promise.all([
-    self.registration.showNotification(d.title, { body: d.body, tag: d.tag, icon: "/leads-app/icon-192.png?v=2", badge: "/leads-app/badge-96.png" }),
+    self.registration.showNotification(d.title, { body: d.body, tag: d.tag, data: d.url, icon: "/leads-app/icon-192.png?v=2", badge: "/leads-app/badge-96.png" }),
     bump().catch(() => {}),
   ]));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
+  /* Only the lead is read from the push: the page is always this app's own. */
+  const lead = new URL(e.notification.data || HOME, HOME).searchParams.get("lead");
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((all) => {
     const open = all.find((w) => w.url.startsWith(HOME));
-    return open ? open.focus() : self.clients.openWindow(HOME);
+    if (!open) return self.clients.openWindow(lead ? HOME + "?lead=" + encodeURIComponent(lead) : HOME);
+    /* An open desk is told, not reloaded: it may hold typing. */
+    if (lead) open.postMessage({ lead });
+    return open.focus();
   }));
 });
 ${

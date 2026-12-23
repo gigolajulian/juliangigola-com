@@ -263,6 +263,7 @@ export function Contact() {
           <a href="https://instagram.com/juliangigola" rel="noopener">
             @juliangigola
           </a>
+          <Link href="/brand-inquiry">Brand campaign inquiry</Link>
         </div>
         <PageFoot bare />
       </section>

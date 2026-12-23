@@ -6,7 +6,7 @@
  * Never mails anyone. The marker is `owed:<lead id>` in INBOX, its value the ping's time.
  * ─────────────────────────────────────────────────────────────── */
 import type { InboxKV as KV } from "@/lib/kv";
-import { notify } from "@/lib/leads/lead-push";
+import { leadUrl, notify } from "@/lib/leads/lead-push";
 import { isSetAside, isTest } from "@/lib/leads/lead-desk";
 import { isLate, type LeadSummary } from "@/lib/leads/leads";
 import { DAY_MS } from "@/lib/time-zone";
@@ -31,7 +31,7 @@ export async function pingReplyOwed(kv: KV, secret: string | undefined, leads: L
     const key = `owed:${l.id}`;
     const last = Date.parse((await kv.get(key)) ?? "");
     if (now - last < GAP_MS) continue;
-    await notify(kv, secret, { title: "Reply owed", body: owedBody(l, now), url: "/admin/leads" });
+    await notify(kv, secret, { title: "Reply owed", body: owedBody(l, now), url: leadUrl(l.id) });
     await kv.put(key, new Date(now).toISOString(), { expirationTtl: 3 * DAY_MS / 1000 });
     sent++;
   }
