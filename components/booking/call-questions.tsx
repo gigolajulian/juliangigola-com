@@ -446,7 +446,7 @@ function Whens({ month, picked, onPick }: { month: string; picked: When | null; 
     () => true,
     () => false,
   );
-  const names = here ? [monthName(month, 0), monthName(month, 1), `${monthName(month, 2)}+`, "Open"] : [];
+  const names = here ? [monthName(month, 0), monthName(month, 1), `${monthName(month, 2)}...`, "Open"] : [];
   return (
     <div role="group" aria-label="When">
       <span className="lbl mute">When</span>
