@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.642
+
+The film room is in the code behind a flag that stays off.
+
 ## v3.0.641
 
 The Brand campaigns page title is shorter.
