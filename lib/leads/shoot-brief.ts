@@ -13,6 +13,8 @@ export const ASKS = {
   looks: { label: "Looks", options: ["One", "Two", "Three or more", UNSURE] },
   when: { label: "When", options: ["In the next month", "In two or three months", "Later on", "Flexible"] },
 } as const;
+/** A few share links, whole: the field stops where the server does. */
+export const LINK_MAX = 1000;
 export type Ask = keyof typeof ASKS;
 export const WEDDING_PLACES = ["City hall", "Outdoors", "A venue", UNSURE] as const;
 export type Answers = Partial<Record<Ask, string>>;
@@ -45,7 +47,7 @@ export function takeBrief(raw: string): ShootBrief | undefined {
     const v = optionsFor(k, session).find((a) => a === o[k]);
     if (v) out[k] = v;
   }
-  const link = typeof o.link === "string" ? o.link.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+  const link = typeof o.link === "string" ? o.link.replace(/\s+/g, " ").trim().slice(0, LINK_MAX) : "";
   if (link) out.link = link;
   return Object.keys(out).length ? out : undefined;
 }

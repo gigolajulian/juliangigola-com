@@ -220,6 +220,17 @@ describe("POST /api/book (a free call)", () => {
     expect((await post({ ...CALL, start: at(2), email: "someone-else@example.com" })).status).toBe(200);
   });
 
+  it("refuses a consultation 5h59m away and books one 6 hours away", async () => {
+    // 6 PM today; the clock is pinned at noon.
+    const soon = { ...CALL, slug: "consultation", start: new Date(now + 6 * 36e5).toISOString() };
+    vi.setSystemTime(now + 6e4);
+    // An `at` in the body cannot backdate the request.
+    expect((await post({ ...soon, at: now })).status).toBe(409);
+    expect(inserts).toEqual([]);
+    vi.setSystemTime(now);
+    expect((await post(soon)).status).toBe(200);
+  });
+
   it("on the live site, books nothing without a Turnstile token", async () => {
     ctx.env = { ...ctx.env, TURNSTILE_SECRET: "real" };
     const r = await post(CALL);
