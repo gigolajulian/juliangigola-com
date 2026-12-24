@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOOKING_PAGES } from "@/lib/booking/service-pages";
-import { DISCIPLINE_SEO, projectGraph, projectDescription, projectTitle, ldJson, serviceGraph, siteGraph, breadcrumbGraph, portfolioGraph, SITE } from "@/lib/og/seo";
+import { DISCIPLINE_SEO, projectGraph, projectDescription, projectTitle, ldJson, serviceGraph, siteGraph, breadcrumbGraph, portfolioGraph, aboutGraph, SITE } from "@/lib/og/seo";
 import { formatPrice, SESSION_TYPES } from "@/lib/booking/catalog";
 import { projectFacts, shareMeta, shareOg } from "@/lib/og/share";
 import { BOOKING_URL, RESPONSE_TIME } from "@/lib/site";
@@ -151,6 +151,13 @@ describe("breadcrumbGraph", () => {
       [2, "Portfolio", `${SITE}/portfolio`],
       [3, "Wired", `${SITE}/portfolio/wired-magazine`],
     ]);
+  });
+  it("makes /about the ProfilePage of the one Person in the site graph", () => {
+    const [page, crumbs] = aboutGraph()["@graph"] as Record<string, unknown>[];
+    const people = (siteGraph()["@graph"] as Record<string, unknown>[]).filter((n) => n["@type"] === "Person");
+    expect(page["@type"]).toBe("ProfilePage");
+    expect(people.map((p) => ({ "@id": p["@id"] }))).toEqual([page.mainEntity]);
+    expect(page.breadcrumb).toEqual({ "@id": crumbs["@id"] });
   });
   it("gives /portfolio a CollectionPage that points at its breadcrumb", () => {
     const [page, crumbs] = portfolioGraph()["@graph"] as Record<string, unknown>[];

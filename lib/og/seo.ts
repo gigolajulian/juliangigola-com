@@ -32,6 +32,7 @@ export const PROFILES = [
   "https://instagram.com/juliangigola",
   "https://www.linkedin.com/in/juliangigola",
   "https://vimeo.com/filmedbyjulian",
+  "https://www.youtube.com/@juliangigola",
 ];
 
 /** The places a search names. San Francisco and San Jose carry the most
@@ -438,6 +439,21 @@ export function projectGraph(p: { slug: string; name: string; description: strin
     creator: { "@id": `${SITE}/#julian` },
     isPartOf: { "@id": `${SITE}/#website` },
     breadcrumb: { "@id": `${url}#breadcrumb` },
+  } as never);
+  return g;
+}
+
+/** /about as the ProfilePage of the Person in the site graph, beside its breadcrumb. */
+export function aboutGraph() {
+  const g = breadcrumbGraph([{ name: "About", href: "/about" }]);
+  g["@graph"].unshift({
+    "@type": "ProfilePage",
+    "@id": `${SITE}/about#page`,
+    url: `${SITE}/about`,
+    name: "About Julian Gigola",
+    isPartOf: { "@id": `${SITE}/#website` },
+    mainEntity: { "@id": `${SITE}/#julian` },
+    breadcrumb: { "@id": `${SITE}/about#breadcrumb` },
   } as never);
   return g;
 }
