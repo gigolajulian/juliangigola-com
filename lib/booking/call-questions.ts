@@ -6,7 +6,7 @@ import { TZ } from "@/lib/time-zone";
  * next; `parseBooking` (`lib/booking/engine.ts`) checks them against the same lists. No React and no DOM.
  * ─────────────────────────────────────────────────────────────── */
 
-export const KINDS = ["Brand campaign", "Editorial", "Wedding", "Event", "Portraits", "Headshots", "Grad", "Cover art"] as const;
+export const KINDS = ["Brand campaign", "Editorial", "Event", "Portraits", "Headshots", "Grad", "Cover art", "Wedding"] as const;
 export type Kind = (typeof KINDS)[number];
 /** The kinds with a set price, and the session each books online, so they need no call. */
 export const PRICED: Partial<Record<Kind, "portraits" | "headshots" | "graduation">> = {
