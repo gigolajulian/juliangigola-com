@@ -31,7 +31,7 @@ import { cn, noSubscribe } from "@/lib/utils";
 
 const PHOTO: Record<Kind, string> = {
   "Brand campaign": "/work/oakley-x-nike/cover.jpg",
-  Editorial: "/work/aegis/cover.jpg",
+  Editorial: "/work/aegis/02.jpg",
   Wedding: "/work/weddings/03.jpg",
   Event: "/work/events/01.jpg",
   Portraits: "/work/channel-orange/05.jpg",
