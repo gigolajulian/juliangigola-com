@@ -21,6 +21,7 @@ import {
   type Kind,
   type When,
 } from "@/lib/booking/call-questions";
+import { frameDt, springSettled, stepSpring } from "@/lib/motion/spring";
 import { cn, noSubscribe } from "@/lib/utils";
 
 /* ── before the free call: kind of shoot, budget, when ─────────────
@@ -31,7 +32,7 @@ import { cn, noSubscribe } from "@/lib/utils";
 
 const PHOTO: Record<Kind, string> = {
   "Brand campaign": "/work/oakley-x-nike/cover.jpg",
-  Editorial: "/work/aegis/cover.jpg",
+  Editorial: "/work/aegis/02.jpg",
   Wedding: "/work/weddings/03.jpg",
   Event: "/work/events/01.jpg",
   Portraits: "/work/channel-orange/05.jpg",
@@ -393,6 +394,38 @@ const KEYS: Record<string, (i: number) => number> = {
   End: () => STOPS.length - 1,
 };
 
+/** The squeeze, in thousandths: its limit, the push a pixel of travel gives it, the most pixels one
+    event counts for (End jumps the whole row), and how loosely it springs back. */
+const SQUEEZE = { max: 180, push: 70, cap: 48, zeta: 0.38 };
+
+/** Squeezes the ticks towards the mark as they travel, and springs them back once they stop. Only what is drawn moves
+    (`--sq` and `--at` in call-questions.css): a scale on the row or a tick would move the stops, or how far a finger scrolls. */
+function squeezer(r: HTMLElement) {
+  let s = { x: 0, v: 0 };
+  let raf = 0;
+  let prev = 0;
+  const frame = (now: number) => {
+    s = stepSpring(s, 0, SQUEEZE.zeta, frameDt(now, prev));
+    prev = now;
+    const done = springSettled(s, 0);
+    if (done) s = { x: 0, v: 0 };
+    r.style.setProperty("--at", String(r.scrollLeft / TICK));
+    r.style.setProperty("--sq", String(Math.min(s.x, SQUEEZE.max) / 1000));
+    raf = done ? 0 : requestAnimationFrame(frame);
+  };
+  return {
+    push: (px: number) => {
+      if (!px || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      // less the tighter it already is, so a flick leans on the limit and does not hit it
+      s.v += SQUEEZE.push * Math.min(Math.abs(px), SQUEEZE.cap) * Math.max(0, 1 - s.x / SQUEEZE.max);
+      if (raf) return;
+      prev = 0;
+      raf = requestAnimationFrame(frame);
+    },
+    stop: () => cancelAnimationFrame(raf),
+  };
+}
+
 /** The budget as a row of ticks under a fixed mark: swipe it, drag it, or use the keys. The control itself is a range input
     laid over it unseen, since VoiceOver on an iPhone moves only a real one. */
 function Dial({ value, onSet }: { value: Budget; onSet: (n: number) => void }) {
@@ -414,8 +447,16 @@ function Dial({ value, onSet }: { value: Budget; onSet: (n: number) => void }) {
 
   React.useLayoutEffect(() => {
     const r = el.current!;
+    const squeeze = squeezer(r);
+    let seen = 0;
     const place = () => {
       if (!drag.current) r.scrollLeft = at.current * TICK;
+      // the page's own placing is not travel
+      seen = r.scrollLeft;
+    };
+    const travel = () => {
+      squeeze.push(r.scrollLeft - seen);
+      seen = r.scrollLeft;
     };
     place();
     // The call card opens after this runs, and only then has a width to scroll in.
@@ -440,11 +481,14 @@ function Dial({ value, onSet }: { value: Budget; onSet: (n: number) => void }) {
       if (n) move(at.current + n);
     };
     r.addEventListener("wheel", wheel, { passive: false });
+    r.addEventListener("scroll", travel, { passive: true });
     // A scroll that set nothing goes back to the value.
     r.addEventListener("scrollend", place);
     return () => {
       ro.disconnect();
+      squeeze.stop();
       r.removeEventListener("wheel", wheel);
+      r.removeEventListener("scroll", travel);
       r.removeEventListener("scrollend", place);
     };
   }, [move]);
@@ -507,8 +551,8 @@ function Dial({ value, onSet }: { value: Budget; onSet: (n: number) => void }) {
         onPointerCancel={drop}
       >
         <div>
-          {STOPS.map((n) => (
-            <i key={n} className={cn(MARKS.includes(n) && "big", n === STOPS[REST] && "rest")}>
+          {STOPS.map((n, i) => (
+            <i key={n} style={{ "--i": i } as React.CSSProperties} className={cn(MARKS.includes(n) && "big", n === STOPS[REST] && "rest")}>
               {MARKS.includes(n) ? <em>${n / 1000}k</em> : null}
             </i>
           ))}
