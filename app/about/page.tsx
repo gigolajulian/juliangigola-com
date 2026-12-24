@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/about" },
   ...shareOg(
     "About",
-    "I’m Julian Gigola, a photographer and creative director with a studio in San Jose. I shoot fashion editorials, music campaigns, and brand work for clients including Wired.",
+    "I’m Julian Gigola, a photographer and creative director based in San Jose, California. Since 2014 I’ve shot and directed fashion editorials, brand campaigns, cover art, and music videos.",
   ),
 };
 
