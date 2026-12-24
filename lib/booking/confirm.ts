@@ -24,7 +24,6 @@ import { SIG_DARK, SIG_HTML, SIG_TEXT } from "@/lib/email/email-signature";
  * it (prefers-color-scheme). Gmail ignores the query and stays light.
  * ─────────────────────────────────────────────────────────────── */
 
-import { NAME_INK, NAME_W } from "@/lib/email/email-logo";
 import { CLIENT_FROM, clientReplyTo } from "@/lib/email/client-mail";
 
 const FROM = CLIENT_FROM;
@@ -230,13 +229,12 @@ ${paid.rows.map(([k, v]) => `<tr><td class="muted" style="${muted};padding:3px 0
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
 <title>You’re booked: ${esc(c.session)}</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>body{margin:0;padding:0;background:#ebedef}.mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}.ink-d{display:none}
-@media (prefers-color-scheme: dark){body,.page{background:#0b0a09!important}.fg{color:#f1f0ed!important}.muted{color:#92908d!important}.accent{color:#50b7b7!important}.rule{border-color:rgba(255,255,255,0.11)!important}.ink-l{display:none!important}.ink-d{display:block!important}${SIG_DARK}}</style>
+<style>body{margin:0;padding:0;background:#ebedef}.mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme: dark){body,.page{background:#0b0a09!important}.fg{color:#f1f0ed!important}.muted{color:#92908d!important}.accent{color:#50b7b7!important}.rule{border-color:rgba(255,255,255,0.11)!important}${SIG_DARK}}</style>
 </head><body>
 <div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</div>
 <table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" style="background:#ebedef"><tr><td align="center" style="padding:40px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px" class="mono">
-<tr><td style="padding-bottom:36px"><img class="ink-l" src="cid:name-ink" width="189" height="34" alt="Julian Gigola" style="display:block;border:0"><img class="ink-d" src="cid:name-w" width="189" height="34" alt="Julian Gigola" style="border:0"></td></tr>
 <tr><td class="mono accent" style="${label};padding-bottom:10px">${remind ? "Tomorrow" : soon ? "In three days" : "Booked"}</td></tr>
 <tr><td class="mono fg" style="font-size:22px;line-height:1.3;${fg};padding-bottom:16px">${head}</td></tr>
 <tr><td class="mono muted" style="font-size:13px;line-height:1.65;${muted};padding-bottom:32px">${esc(lead)}</td></tr>
@@ -259,18 +257,10 @@ ${links ? `<tr><td class="rule" style="${rule};padding:22px 0 0"><a href="${link
     SIG_TEXT,
   ].join("\n");
 
-  const logo = (contentId: string, b64: string) => ({
-    content: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)),
-    filename: `${contentId}.png`,
-    type: "image/png",
-    disposition: "inline" as const,
-    contentId,
-  });
   return {
     subject: remind ? `Tomorrow: ${c.session}, ${hour}` : soon ? `Coming up: ${c.session}, ${at}` : `Booked: ${c.session}, ${at}`,
     html,
     text,
-    attachments: [logo("name-w", NAME_W), logo("name-ink", NAME_INK)],
   };
 }
 
@@ -278,18 +268,18 @@ ${links ? `<tr><td class="rule" style="${rule};padding:22px 0 0"><a href="${link
 export async function sendConfirm(mailer: CloudflareEnv["CLIENT_EMAIL"] | undefined, c: Confirm): Promise<string | null> {
   if (!mailer || !c.email) return null;
   const head = { to: { email: c.email, name: c.name }, from: FROM, replyTo: REPLY_TO };
-  const { attachments, ...mail } = confirmMail(c);
+  const mail = confirmMail(c);
   try {
-    await mailer.send({ ...head, ...mail, attachments });
+    await mailer.send({ ...head, ...mail });
     return mail.subject;
   } catch (e) {
     console.error("confirm mail", String(e));
-    // Inline parts refused: the client still gets the mail, with the logo linked as before.
+    // Once more: it is the client's only word that they are booked.
     try {
-      await mailer.send({ ...head, ...mail, html: mail.html.replace(/cid:(name-w|name-ink)/g, `${SITE}/email-$1.png`) });
+      await mailer.send({ ...head, ...mail });
       return mail.subject;
     } catch (e2) {
-      console.error("confirm mail, no logo", String(e2));
+      console.error("confirm mail, again", String(e2));
       return null;
     }
   }

@@ -6,7 +6,7 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import { TZ } from "@/lib/time-zone";
-import { NAME_INK, NAME_W } from "@/lib/email/email-logo";
+import { CONTRACT_INK, CONTRACT_SIZE, CONTRACT_W } from "@/lib/email/contract-headline";
 import { CLIENT_FROM, clientReplyTo } from "@/lib/email/client-mail";
 import { SIG_DARK, SIG_HTML, SIG_TEXT } from "@/lib/email/email-signature";
 import { clientOrder, extraFrames, isTestEmail, publicId, type Proof, type ViewerEvent } from "@/lib/proofs/proof-model";
@@ -35,13 +35,13 @@ const png = (id: string, b64: string): Inline => ({
   disposition: "inline",
   contentId: id,
 });
-const logos = () => [png("name-ink", NAME_INK), png("name-w", NAME_W)];
 const DARK = `@media (prefers-color-scheme: dark){body,.page{background:#0b0a09!important}.fg{color:#f1f0ed!important}.mu{color:#92908d!important}.ac{color:#50b7b7!important}.rule{border-color:rgba(255,255,255,0.11)!important}.cta{background:#f1f0ed!important;color:#0b0a09!important}.ink-l{display:none!important}.ink-d{display:block!important}${SIG_DARK}}`;
 
 // Spacers after the preheader, so inbox previews stop there instead of running into the body text.
 const PAD = "&#847;&zwnj;&nbsp;".repeat(80);
 
-function page(title: string, preheader: string, body: string) {
+/** `close`: the line above the signature, `above` px under the body. */
+function page(title: string, preheader: string, body: string, close = "Questions? Reply to this email.", above = 40) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
 <title>${esc(title)}</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -50,9 +50,8 @@ function page(title: string, preheader: string, body: string) {
 <div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}${PAD}</div>
 <table class="page" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg}"><tr><td align="center" style="padding:40px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px" class="mono">
-<tr><td style="padding-bottom:36px"><img class="ink-l" src="cid:name-ink" width="189" height="34" alt="Julian Gigola" style="display:block;border:0"><img class="ink-d" src="cid:name-w" width="189" height="34" alt="Julian Gigola" style="border:0"></td></tr>
 ${body}
-<tr><td class="mono mu" style="font-size:12px;line-height:1.65;color:${C.mu};padding-top:40px">Questions? Reply to this email.<br>${SIG_HTML}</td></tr>
+<tr><td class="mono mu" style="font-size:12px;line-height:1.65;color:${C.mu};padding-top:${above}px">${close}<br>${SIG_HTML}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -60,7 +59,7 @@ const rows = (r: [string, string][]) =>
   `<tr><td class="rule" style="${C.rule}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="mono" style="font-size:13px;line-height:1.5">${r
     .map(
       ([k, v], i) =>
-        `<tr><td class="mu rule" style="color:${C.mu};padding:12px 16px 12px 0;width:38%;white-space:nowrap${i ? `;${C.rule}` : ""}">${k}</td><td class="fg rule" style="color:${C.fg};padding:12px 0;overflow-wrap:anywhere;word-break:break-word${i ? `;${C.rule}` : ""}">${esc(v)}</td></tr>`,
+        `<tr><td class="mu rule" style="color:${C.mu};padding:12px 16px 12px 0;width:38%;vertical-align:top;white-space:nowrap${i ? `;${C.rule}` : ""}">${k}</td><td class="fg rule" style="color:${C.fg};padding:12px 0;overflow-wrap:anywhere;word-break:break-word${i ? `;${C.rule}` : ""}">${esc(v)}</td></tr>`,
     )
     .join("")}</table></td></tr>`;
 
@@ -109,16 +108,13 @@ ${rows(terms)}
     "Questions? Reply to this email.",
     SIG_TEXT,
   ].join("\n");
-  const attachments: Inline[] = [
-    ...logos(),
-    ...strip.map((f) => ({
-      content: f.bytes,
-      filename: `${f.id}.jpg`,
-      type: "image/jpeg",
-      disposition: "inline" as const,
-      contentId: `f-${f.id}`,
-    })),
-  ];
+  const attachments: Inline[] = strip.map((f) => ({
+    content: f.bytes,
+    filename: `${f.id}.jpg`,
+    type: "image/jpeg",
+    disposition: "inline",
+    contentId: `f-${f.id}`,
+  }));
   return { subject: "Your proofs are ready", html, text, attachments };
 }
 
@@ -165,7 +161,7 @@ ${rows(terms)}
     "Questions? Reply to this email.",
     SIG_TEXT,
   ].join("\n");
-  return { subject: title, html, text, attachments: logos() };
+  return { subject: title, html, text, attachments: [] };
 }
 
 const shortDay = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric" }).format(new Date(iso));
@@ -190,7 +186,7 @@ export function reminderMail(p: Proof, stage: "proofs" | "finals") {
 <tr><td style="padding:0 0 30px"><a href="${url}" class="mono cta" style="display:inline-block;padding:14px 20px;background:${C.fg};color:${C.bg};text-decoration:none;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase">${cta}</a></td></tr>`,
   );
   const text = [`${subject}.`, "", lead, "", `${cta}: ${url}`, "", "Questions? Reply to this email.", SIG_TEXT].join("\n");
-  return { subject, html, text, attachments: logos() };
+  return { subject, html, text, attachments: [] };
 }
 
 // The client's copy names frames by proof number, as the gallery does; Lightroom names stay Julian's.
@@ -238,7 +234,7 @@ ${rows(summary)}
     "Questions? Reply to this email.",
     SIG_TEXT,
   ].join("\n");
-  return { subject: "Selects are in", html, text, attachments: logos() };
+  return { subject: "Selects are in", html, text, attachments: [] };
 }
 
 /** Julian's alert to hello@: plain lines for `alertHello()` in `lib/email/hello-mail.ts`. */
@@ -326,9 +322,8 @@ export function subjectOr(given: unknown, fallback: string): string {
   return v || fallback;
 }
 
-/** The wordmark's inline parts (`cid:name-ink`, `cid:name-w`) as the site's files, under `base`. */
-export const webImages = (html: string, base = "") =>
-  html.replace("cid:name-ink", `${base}/email-name-ink.png`).replace("cid:name-w", `${base}/email-name-w.png`);
+/** The inline pictures of type (the contract headline, and the wordmark in older mail) as the site's files, under `base`. */
+export const webImages = (html: string, base = "") => html.replace(/cid:(name|contract)-(ink|w)\b/g, `${base}/email-$1-$2.png`);
 
 /** `cc`: the other people on the lead with "copy on gallery mail" ticked (`copiesFor` in lib/leads/lead-store). */
 export async function sendClient(
@@ -340,13 +335,14 @@ export async function sendClient(
   if (!mailer) return false;
   // Plain addresses: Cloudflare refuses an EmailAddress without a name, which fails every client mail.
   const head = { to, from: FROM, replyTo: REPLY_TO, ...(cc.length ? { cc } : {}) };
+  const { attachments, ...plain } = m;
   try {
-    await mailer.send({ ...head, ...m });
+    await mailer.send({ ...head, ...plain, ...(attachments.length ? { attachments } : {}) });
     return true;
   } catch (e) {
     // The error only: the mail's heading names the client.
     console.error("proof mail", String(e));
-    // Inline parts refused: send without the frames, the logo linked.
+    // Inline parts refused: send without the frames, the headline linked.
     try {
       await mailer.send({
         ...head,
@@ -375,20 +371,57 @@ type ContractMailIn = {
 const contractLink = (id: string) => `${SITE}/contract/${id}`;
 const first = (name: string) => name.split(/\s+/)[0] ?? "";
 
-/** "Your contract": the link to read and sign it. */
+/** The shoot as the contract states it, read from its own lines so the mail matches what they sign. A missing line drops its row. */
+const shootRows = (text: string): [string, string][] =>
+  (
+    [
+      ["Shoot", "Type of services"],
+      ["When and where", "Date, time and location"],
+      ["Total", "Total payment"],
+    ] as const
+  ).flatMap(([k, line]): [string, string][] => {
+    const v = text.match(new RegExp(`^${line}:[ \\t]*(\\S.*)$`, "m"))?.[1].trim();
+    return v ? [[k, v]] : [];
+  });
+
+/** "Your contract": the link to read and sign it. The headline is a picture of the site's Inter Tight: Gmail drops web fonts. */
 export function contractMail(c: ContractMailIn) {
   const url = contractLink(c.id);
-  const lead = `Hi ${first(c.to.name)}, here is the contract for the shoot. Read it, type your name and sign online. It takes a minute.`;
+  const hi = `Hi ${first(c.to.name)},`;
+  const lead =
+    "Thank you for booking with me. Here is the contract for your shoot. Please take your time reading it, and sign online when you're ready.";
+  const ask = "If you have any questions, or you want something changed, please let me know before you sign. You can reply to this email.";
+  const shoot = shootRows(c.text);
+  const said = (t: string, below: number) =>
+    `<tr><td class="mono fg" style="font-size:13px;line-height:1.65;color:${C.fg};padding-bottom:${below}px">${esc(t)}</td></tr>`;
+  const headline = (mode: "l" | "d", cid: string, color: string) =>
+    `<img class="ink-${mode}" src="cid:${cid}" width="${CONTRACT_SIZE.w}" height="${CONTRACT_SIZE.h}" alt="Your contract" style="${mode === "l" ? "display:block;" : ""}border:0;color:${color};font:900 32px Helvetica,Arial,sans-serif">`;
   const html = page(
     "Your contract",
     "Read and sign the contract online.",
-    `<tr><td class="mono ac" style="${label};padding-bottom:10px">Contract</td></tr>
-<tr><td class="mono fg" style="font-size:22px;line-height:1.3;color:${C.fg};padding-bottom:16px">Your contract.</td></tr>
-<tr><td class="mono mu" style="font-size:13px;line-height:1.65;color:${C.mu};padding-bottom:30px">${esc(lead)}</td></tr>
-<tr><td style="padding:0 0 30px"><a href="${url}" class="mono cta" style="display:inline-block;padding:14px 20px;background:${C.fg};color:${C.bg};text-decoration:none;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase">Read and sign</a></td></tr>`,
+    `<tr><td style="padding-bottom:22px">${headline("l", "contract-ink", C.fg)}${headline("d", "contract-w", "#f1f0ed")}</td></tr>
+${said(hi, 12)}
+${said(lead, 28)}
+${shoot.length ? rows(shoot) : ""}
+<tr><td style="padding:${shoot.length ? 28 : 0}px 0 30px"><a href="${url}" class="mono cta" style="display:inline-block;padding:14px 20px;background:${C.fg};color:${C.bg};text-decoration:none;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase">Read and sign</a></td></tr>
+${said(ask, 0)}`,
+    `<span class="fg" style="font-size:13px;color:${C.fg}">Thanks again,</span>`,
+    14,
   );
-  const text = ["Your contract.", "", lead, "", `Read and sign: ${url}`, "", "Questions? Reply to this email.", SIG_TEXT].join("\n");
-  return { subject: "Your contract", html, text, attachments: logos() };
+  const text = [
+    hi,
+    "",
+    lead,
+    ...(shoot.length ? ["", ...shoot.map(([k, v]) => `${k}: ${v}`)] : []),
+    "",
+    `Read and sign: ${url}`,
+    "",
+    ask,
+    "",
+    "Thanks again,",
+    SIG_TEXT,
+  ].join("\n");
+  return { subject: "Your contract", html, text, attachments: [png("contract-ink", CONTRACT_INK), png("contract-w", CONTRACT_W)] };
 }
 
 /** The client's copy once signed: the whole text and the signature record, with the signed copy (and its drawn signature) attached. */
@@ -427,5 +460,5 @@ ${rows(record)}
   const file: Attached[] = copy
     ? [{ content: new TextEncoder().encode(copy.html), filename: copy.filename, type: "text/html", disposition: "attachment" }]
     : [];
-  return { subject: "Contract signed", html, text, attachments: [...logos(), ...file] };
+  return { subject: "Contract signed", html, text, attachments: file };
 }
