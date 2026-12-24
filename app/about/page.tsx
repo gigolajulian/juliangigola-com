@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { shareOg } from "@/lib/og/share";
+import { aboutGraph } from "@/lib/og/seo";
+import { LdJson } from "@/components/site/ld-json";
 import { About } from "@/components/about/about";
 
 export const metadata: Metadata = {
@@ -15,5 +17,10 @@ export const metadata: Metadata = {
 };
 
 export default function AboutPage() {
-  return <About />;
+  return (
+    <>
+      <LdJson data={aboutGraph()} />
+      <About />
+    </>
+  );
 }
