@@ -44,7 +44,7 @@ import {
   type Item,
 } from "@/components/leads/desk-calendar/model";
 import { MonthGrid } from "@/components/leads/desk-calendar/month";
-import { Close, Info, KIND, Legend, NextGlyph, Plus, Prev, Row, spoken } from "@/components/leads/desk-calendar/parts";
+import { Close, Info, KIND, Legend, NextGlyph, Plus, Prev, Row, spoken, whole } from "@/components/leads/desk-calendar/parts";
 import { BlockPanel, Head, ReadPanel } from "@/components/leads/desk-calendar/side";
 import { useCalendar, useHours } from "@/components/leads/desk-calendar/use-calendar";
 import { PageHead, SectionTabs } from "@/components/leads/page-head";
@@ -309,11 +309,10 @@ export function DeskCalendar({
     );
   };
   const weekSide = () => {
-    const next = leads
-      .filter((l) => l.when && Date.parse(l.when) >= now)
-      .sort((a, b) => Date.parse(a.when!) - Date.parse(b.when!))
+    const known = itemsOf(null, leads)
+      .filter((i) => i.day > today || (i.day === today && (i.allDay || i.s >= clock.min)))
+      .sort((a, b) => a.day.localeCompare(b.day) || a.s - b.s)
       .slice(0, 4);
-    const known = itemsOf(null, next).sort((a, b) => a.day.localeCompare(b.day) || a.s - b.s);
     const sum = starts && Object.values(starts).reduce((a, b) => a + b, 0);
     return (
       <>
@@ -323,7 +322,7 @@ export function DeskCalendar({
           <div className="dkc-list">
             {known.map((i) => {
               // The calendar's own event knows the kind better than the stage does, when it is on show.
-              return <Row key={i.id} item={items.find((x) => x.id === i.id) ?? i} when={`${monthDay(i.day)}, ${tm(i.s)}`} open={openItem} />;
+              return <Row key={i.id} item={items.find((x) => x.id === i.id) ?? i} when={i.allDay ? monthDay(i.day) : `${monthDay(i.day)}, ${tm(i.s)}`} open={openItem} />;
             })}
             {known.length ? null : <p>Nothing booked.</p>}
           </div>
@@ -410,7 +409,7 @@ export function DeskCalendar({
                   {allDay.map((i) => (
                     <button key={i.id} type="button" className={`dkc-ad dkc-k-${i.kind}`} data-ev={i.id} aria-pressed={sel === i.id} aria-label={spoken(i)} onClick={() => openItem(i)}>
                       {KIND[i.kind].icon}
-                      <b>{i.title}, all day</b>
+                      <b>{`${i.title}, ${whole(i)}`}</b>
                     </button>
                   ))}
                 </div>

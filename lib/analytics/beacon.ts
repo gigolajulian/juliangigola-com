@@ -17,9 +17,13 @@ import { cleanTag, isSource, type Source } from "@/lib/analytics/source";
  * A view that began a session also carries, when known: blob9 country (two letters) · blob10 city · blob11 region,
  * from Cloudflare's own placing of the request (`placeOf`), never the address; and blob12 'app' when it opened in
  * Instagram's in-app browser. Real visits only: a bot's user agent writes no place.
+ * Every row since 2026-12-23 has double4 1: my own browsers stopped sending then (`lib/analytics/own.ts`), so
+ * /admin reads only those rows (`COUNTED`) and the mixed ones before them age out on their own.
  * ─────────────────────────────────────────────────────────────── */
 
 export const BEACON_DATASET = "jg_beacon";
+/** SQL for the rows written since my own visits were left out. */
+export const COUNTED = "double4 = 1";
 export const MAX_CLICKS = 50;
 const DEVICES = ["desktop", "tablet", "phone"] as const;
 export const MAX_EVENTS = 10;

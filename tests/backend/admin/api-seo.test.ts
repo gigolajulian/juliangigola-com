@@ -106,6 +106,28 @@ describe("/api/seo: the gate, the token and the map path", async () => {
       expect((await get("", "signed-in")).status).toBe(503);
     });
 
+    it("maps phones or desktops, and reads only the rows without my own visits", async () => {
+      const sql: string[] = [];
+      vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+        if (url.includes("/analytics_engine/sql")) sql.push(String(init?.body));
+        return reply({ data: [] });
+      });
+      const asked = async (q: string) => {
+        sql.length = 0;
+        expect((await get(q, "signed-in")).status).toBe(200);
+        expect(sql).toHaveLength(3);
+        expect(sql.every((s) => s.includes("double4 = 1"))).toBe(true);
+        return sql.every((s) => s.includes("blob4 = 'phone'"))
+          ? "phone"
+          : sql.every((s) => s.includes("blob4 = 'desktop'"))
+            ? "desktop"
+            : "mixed";
+      };
+      expect(await asked("?map=/book&dev=phone")).toBe("phone");
+      expect(await asked("?map=/book")).toBe("desktop");
+      expect(await asked("?map=/book&dev=x' OR 1=1")).toBe("desktop");
+    });
+
     it("answers pages, sources and beacon views, never the token", async () => {
       const res = await get("?days=7", "signed-in");
       expect(res.status).toBe(200);
