@@ -241,7 +241,7 @@ describe("the questions before the free call", () => {
   it("portraits, headshots and grad are three cards before cover art, each to its own session with no more questions", () => {
     render(<SessionBook slug="consultation" />);
     const cards = within(screen.getByRole("group", { name: "What are you planning?" })).getAllByRole("button");
-    expect(cards.map((c) => c.textContent).slice(-4)).toEqual(["Portraits", "Headshots", "Grad", "Cover art"]);
+    expect(cards.map((c) => c.textContent).slice(-5)).toEqual(["Portraits", "Headshots", "Grad", "Cover art", "Wedding"]);
     for (const [card, name, href] of [
       ["Portraits", "Book portraits", "/book/portraits"],
       ["Headshots", "Book headshots", "/book/headshots"],
