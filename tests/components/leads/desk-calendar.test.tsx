@@ -105,6 +105,22 @@ describe("what is on the calendar", () => {
       ["Day job", "other", 540],
     ]);
   });
+  it("shows a shoot date set by hand, with or without a time, beside the lead's own call", () => {
+    const call = pt("2026-12-22", "15:00");
+    const month = { events: [ev("g1", "Studio visit", pt("2026-12-24", "13:00"), pt("2026-12-24", "14:00"))], busy: [], extras: [] };
+    const items = itemsOf(month, [
+      lead("Ana", { when: call, stage: "Call booked", shootOn: "2026-12-24T13:00" }),
+      lead("Bo", { when: undefined, shootOn: "2026-12-26" }),
+    ]);
+    expect(items.map((i) => [i.title, i.kind, i.day, i.allDay || i.s, i.free]).sort()).toEqual([
+      ["Ana", "call", "2026-12-22", 900, false],
+      ["Ana", "shoot", "2026-12-24", 780, true],
+      ["Bo", "shoot", "2026-12-26", true, true],
+      ["Studio visit", "other", "2026-12-24", 780, false],
+    ]);
+    expect(new Set(items.map((i) => i.id)).size).toBe(4);
+  });
+
   it("counts starts by the booking page's rule: busy hours out, what is marked free in", () => {
     const hours: Hours = { week: Array.from({ length: 7 }, () => [600, 720] as const) };
     const now = Date.parse(pt("2026-12-20", "08:00"));
@@ -207,6 +223,14 @@ describe("the page", () => {
     fireEvent.click(box);
     expect(open).toHaveBeenCalledWith(ana);
     expect(posts).toHaveLength(0);
+  });
+
+  it("opens the lead of a shoot date set by hand, which says it has no time", async () => {
+    const bo = lead("Bo", { when: undefined, shootOn: "2026-12-26" });
+    const open = vi.fn();
+    render(<CalendarDesk leads={[bo]} size="wide" open={open} tab="bookings" setTab={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Shoot: Bo, .*date set by you, no time set$/ }));
+    expect(open).toHaveBeenCalledWith(bo);
   });
 
   it("moves a block by making the new one before it clears the old", async () => {
