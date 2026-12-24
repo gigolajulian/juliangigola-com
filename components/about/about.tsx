@@ -11,7 +11,7 @@ import { LogoBand } from "@/components/about/logo-band";
 /* Locked copy (DESIGN.md, Bio). No soft hyphens: words stay whole, and the place names carry
    no-break spaces so they never split. */
 const BIO =
-  "I’m a photographer and creative director based in the Bay Area. Since 2014 I’ve shot and directed fashion editorials, music campaigns, and brand work, for clients including Wired. I’m Assyrian and came to the US from Iran, and living between cultures and seeing different parts of the world shaped how I look at people and how I photograph them. On most shoots I lead the creative direction, including casting and styling, and handle the retouching and color grading myself. I’m available for commissions worldwide.";
+  "I’m Julian Gigola, a photographer and creative director based in San Jose, California, specializing in editorial, commercial, and lifestyle photography. Since 2014 I’ve shot and directed fashion editorials, brand campaigns, cover art, and music videos. My work has been published in Wired. I’m Assyrian and came to the US from Iran, and living between cultures and seeing different parts of the world shaped how I look at people and how I photograph them. On most shoots I lead the creative direction, including casting and styling, and handle the retouching and color grading myself. I’m available for commissions worldwide.";
 
 export function About() {
   return (
@@ -19,7 +19,7 @@ export function About() {
       <section className="v3page" id="p-about">
         <div className="about">
           <header className="ab-top">
-            <h1 className="pg-t ab-say">About me</h1>
+            <h1 className="pg-t ab-say">Julian Gigola</h1>
           </header>
           <AboutGallery />
           <div className="ab-text">

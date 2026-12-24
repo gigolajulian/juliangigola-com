@@ -370,7 +370,7 @@ A near-achromatic ground (chroma 0.003 to 0.005) in two tuned themes, with a sin
 
 ### Hierarchy
 - **Hero name** (900, `min(13vw, 10rem)`, 0.86, -0.05em): "Julian Gigola" on the cover, one line.
-- **Page title** (900, 3rem to 7rem, 0.86, -0.05em): Portfolio, About me, Get in touch.
+- **Page title** (900, 3rem to 7rem, 0.86, -0.05em): Portfolio, Julian Gigola (About), Get in touch.
 - **Section title** (900, 2.5rem to 5.5rem, 0.9): homepage and page sections.
 - **Project title** (900, 3rem to 6.5rem): a project page's name.
 - **Index row** (900, 2.75rem to 5.25rem): the Sessions index names.
