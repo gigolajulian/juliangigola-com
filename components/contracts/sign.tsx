@@ -34,9 +34,13 @@ export function ContractSign({ id, initial }: { id: string; initial: PublicContr
   // The bar goes once the fields are on screen, or above it.
   React.useEffect(() => {
     if (signed || !form.current) return;
-    const seen = new IntersectionObserver(([e]) => setAtForm(e.isIntersecting || e.boundingClientRect.top < 0), {
-      rootMargin: "0px 0px -120px",
-    });
+    const seen = new IntersectionObserver(
+      (all) => {
+        const e = all[all.length - 1]; // a fast scroll can report several crossings at once: the last one is now
+        setAtForm(e.isIntersecting || e.boundingClientRect.top < 0);
+      },
+      { rootMargin: "0px 0px -120px" },
+    );
     seen.observe(form.current);
     return () => seen.disconnect();
   }, [signed]);

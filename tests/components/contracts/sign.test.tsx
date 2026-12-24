@@ -90,6 +90,13 @@ describe("ContractSign", () => {
     expect(bar.hasAttribute("data-off"), "past the fields").toBe(true);
     at(false, 3000);
     expect(bar.hasAttribute("data-off")).toBe(false);
+    act(() =>
+      tell([
+        { isIntersecting: false, boundingClientRect: { top: 3000 } },
+        { isIntersecting: true, boundingClientRect: { top: 200 } },
+      ]),
+    );
+    expect(bar.hasAttribute("data-off"), "two crossings at once: the last counts").toBe(true);
   });
 
   it("signs with the typed name: posts name, email, agree, hash and typed, then shows the record", async () => {
