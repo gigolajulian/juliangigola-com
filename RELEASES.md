@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.649
+
+The budget dial on the call questions moves more smoothly, Editorial has a full body photo, and Wedding is last.
+
 ## v3.0.648
 
 Booking a call now starts with a few short questions, and visitor counts are cleaner.
