@@ -63,6 +63,8 @@ export type Rule = {
 
 /* An hour each side of a shoot, to travel between locations on the same day. */
 const SHOOT = { notice: 2880, before: 60, after: 60, ahead: 180 };
+/** Minutes a call needs ahead: 6 hours, so a same-day call only with that much warning (Julian, 2026-12-24). */
+const CALL_NOTICE = 360;
 const CALL = { length: 15, after: 0, interval: 30, call: true };
 
 /** Every bookable event, by its slug: the part after the slash in a session's `cal` ("juliangigola/portraits").
@@ -75,9 +77,9 @@ export const EVENTS: Record<string, Rule> = Object.assign(Object.create(null) as
   "model-test": { title: "Model test", length: 60, ...SHOOT },
   editorial: { title: "Editorial call", notice: 1440, ahead: 180, ...CALL },
   campaign: { title: "Brand & Campaign Call", notice: 1440, ahead: 180, ...CALL },
-  consultation: { title: "Consultation", notice: 120, ...CALL },
-  "music-call": { title: "Music call", notice: 120, ...CALL },
-  "wedding-call": { title: "Wedding call", notice: 120, ...CALL },
+  consultation: { title: "Consultation", notice: CALL_NOTICE, ...CALL },
+  "music-call": { title: "Music call", notice: CALL_NOTICE, ...CALL },
+  "wedding-call": { title: "Wedding call", notice: CALL_NOTICE, ...CALL },
 });
 
 /** Adds a mini (`lib/booking/minis.ts`) to EVENTS under its slug. */

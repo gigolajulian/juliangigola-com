@@ -71,6 +71,12 @@ describe("startsFor", () => {
     expect(startsFor(EVENTS.portraits, [], WED10, WED10 + 36e5, WED10 - 181 * 864e5)).toEqual([]);
   });
 
+  it.each(["consultation", "music-call", "wedding-call"])("offers a %s 6 hours away, never 5h59m", (slug) => {
+    const at = (ahead: number) => startsFor(EVENTS[slug], [], WED10, WED10 + 1, WED10 - ahead * 6e4);
+    expect(at(359)).toEqual([]);
+    expect(at(360)).toEqual([WED10]);
+  });
+
   it("follows Julian's hours: the week he set, and single dates", () => {
     const hm = (xs: number[]) => xs.map((s) => localIso(s, "America/Los_Angeles").slice(5, 16));
     const hours = {
