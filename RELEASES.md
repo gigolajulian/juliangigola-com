@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.648
+
+Booking a call now starts with a few short questions, and visitor counts are cleaner.
+
 ## v3.0.647
 
 The booking page can ask each client a few extra questions, and the desk shows them.
