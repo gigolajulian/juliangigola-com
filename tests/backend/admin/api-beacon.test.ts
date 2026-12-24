@@ -22,6 +22,8 @@ describe("POST /api/beacon", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(writeDataPoint).toHaveBeenCalledTimes(2);
     expect(writeDataPoint.mock.calls[1][0].blobs).toEqual(["/portfolio", "click", "See the work", "phone"]);
+    // double4: every row since my own visits were left out (COUNTED), which is all /admin reads
+    expect(writeDataPoint.mock.calls.map(([d]) => d.doubles[3])).toEqual([1, 1]);
   });
 
   it("writes each funnel step as an event row with the session slug, no more", async () => {
@@ -32,7 +34,7 @@ describe("POST /api/beacon", () => {
     expect(writeDataPoint.mock.calls[0][0]).toEqual({
       indexes: ["/portfolio"],
       blobs: ["/portfolio", "event", "book", "phone", "portraits"],
-      doubles: [0, 0, 0.4],
+      doubles: [0, 0, 0.4, 1],
     });
     expect(writeDataPoint.mock.calls[1][0].blobs[2]).toBe("pay");
   });
