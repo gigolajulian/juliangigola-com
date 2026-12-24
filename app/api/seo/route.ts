@@ -2,7 +2,7 @@ import { errorText } from "@/lib/utils";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { refuseAdmin } from "@/lib/admin/vouch";
 import { SITE_HOST, engineSql, rumVisits, searchConsole, sitePath } from "@/lib/analytics";
-import { BEACON_DATASET } from "@/lib/analytics/beacon";
+import { BEACON_DATASET, COUNTED } from "@/lib/analytics/beacon";
 import { json, upstreamError } from "@/lib/http";
 import { DAY_MS } from "@/lib/time-zone";
 
@@ -13,12 +13,14 @@ import { DAY_MS } from "@/lib/time-zone";
  *   ?days=7|28|90   pages by day (Cloudflare visits, Google clicks and
  *                   impressions), totals against the window before, queries
  *   &map=/path      clicks and scroll depth on one page, from the site's own
- *                   beacon (`lib/analytics/beacon.ts`) in Analytics Engine
+ *                   beacon (`lib/analytics/beacon.ts`) in Analytics Engine;
+ *                   &dev=phone for phones, else desktop
  * ─────────────────────────────────────────────────────────────── */
 
 export const dynamic = "force-dynamic";
 
 const MAX_PAGES = 20;
+type MapDevice = "phone" | "desktop";
 // Only what the beacon itself would accept, so a path can go into SQL as is.
 const PATH = /^\/[\w\-/.#]{0,200}$/;
 
@@ -34,7 +36,7 @@ export async function GET(request: Request) {
   if (map !== null) {
     if (!PATH.test(map)) return json({ error: "Not a page path." }, 400);
     try {
-      return json(await clickMap(key, map));
+      return json(await clickMap(key, map, url.searchParams.get("dev") === "phone" ? "phone" : "desktop"));
     } catch (e) {
       return upstreamError("seo map", e, errorText(e));
     }
@@ -69,7 +71,7 @@ async function windowStats(key: string, gsc: string | undefined, days: number) {
     searchStats(gsc, days),
     engineSql<{ path: string; views: number }>(
       key,
-      `SELECT blob1 AS path, SUM(_sample_interval) AS views FROM ${BEACON_DATASET} WHERE blob2 = 'view' AND timestamp > NOW() - INTERVAL '${days}' DAY GROUP BY path ORDER BY views DESC LIMIT 12`,
+      `SELECT blob1 AS path, SUM(_sample_interval) AS views FROM ${BEACON_DATASET} WHERE ${COUNTED} AND blob2 = 'view' AND timestamp > NOW() - INTERVAL '${days}' DAY GROUP BY path ORDER BY views DESC LIMIT 12`,
     ).catch((e: Error) => ({ error: /unknown|not found|does not exist/i.test(e.message) ? "No beacon data yet." : e.message })),
   ]);
 
@@ -181,10 +183,10 @@ async function searchStats(secret: string | undefined, days: number) {
 
 /* One page's clicks on a desktop window, as a 48 x 30 grid of counts over
    the viewport, the controls clicked most, and how far down the page views
-   got. Desktop only, so every point lands on the same 16:10 frame the
-   overlay shows; phones and tablets lay the page out differently. */
-async function clickMap(key: string, path: string) {
-  const where = `blob1 = '${path}' AND blob4 = 'desktop' AND timestamp > NOW() - INTERVAL '28' DAY`;
+   got. One kind of device at a time, since a phone lays the page out
+   differently; the overlay shows it in a frame of that size. */
+async function clickMap(key: string, path: string, dev: MapDevice) {
+  const where = `blob1 = '${path}' AND blob4 = '${dev}' AND ${COUNTED} AND timestamp > NOW() - INTERVAL '28' DAY`;
   const [grid, targets, depth] = await Promise.all([
     engineSql<{ gx: number; gy: number; n: number }>(
       key,

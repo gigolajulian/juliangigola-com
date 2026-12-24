@@ -313,7 +313,7 @@ export function HoursGrid({
             >
               {w && !shut ? <div className="dkc-op" style={{ top: y(w[0]), height: tall(w[0], w[1] + 60) }} /> : null}
               {on
-                .filter((x) => x.kind === "shoot")
+                .filter((x) => x.kind === "shoot" && !x.free)
                 .map((x) => (
                   <React.Fragment key={x.id}>
                     <div className="dkc-tv" style={{ top: y(x.s - 60), height: tall(x.s - 60, x.s) }} />
