@@ -326,7 +326,7 @@ function Kinds({ picked, onPick }: { picked: Kind | null; onPick: (k: Kind) => v
             r.scrollTo?.({ left, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
           }}
         >
-          <Image src={PHOTO[k]} alt="" fill sizes="(max-width: 800px) 138px, 290px" loading="eager" draggable={false} />
+          <Image src={PHOTO[k]} alt="" fill sizes="(max-width: 800px) 138px, 240px" loading="eager" draggable={false} />
           <b>{k}</b>
         </button>
       ))}
