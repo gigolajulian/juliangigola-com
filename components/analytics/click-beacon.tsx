@@ -4,6 +4,7 @@ import * as React from "react";
 import { usePathname } from "next/navigation";
 import { MAX_CLICKS, type Beacon } from "@/lib/analytics/beacon";
 import { beaconOff, endView, takeEvents } from "@/lib/analytics/track";
+import { ownVisit } from "@/lib/analytics/own";
 import { takeFresh, touch } from "@/lib/analytics/source";
 
 /* ── click beacon ─────────────────────────────────────────────────
@@ -12,7 +13,8 @@ import { takeFresh, touch } from "@/lib/analytics/source";
  * page got, and sends that once, when the page is left. No cookie, no id.
  *
  * Off for: frames (the SEO tab shows pages in one), automated browsers,
- * and anyone who asks not to be tracked (Global Privacy Control, DNT).
+ * anyone who asks not to be tracked (Global Privacy Control, DNT), and my
+ * own browsers (`lib/analytics/own.ts`).
  * The homepage's screens count as pages of their own (`/#sessions`), since
  * each is its own window. Renders nothing.
  *
@@ -26,7 +28,8 @@ export function ClickBeacon() {
   const pathname = usePathname();
 
   React.useEffect(() => {
-    if (beaconOff()) return;
+    // Asked first, so opening /admin marks the browser even though the beacon is off there.
+    if (ownVisit() || beaconOff()) return;
     // The landing's first touch, taken before any navigation changes the URL.
     touch();
 
@@ -62,7 +65,8 @@ export function ClickBeacon() {
     const press = (e: PointerEvent) => {
       if (clicks.length >= MAX_CLICKS) return;
       const t = (e.target as Element | null)?.closest("a, button, [role=button], input, select, textarea, label, img");
-      const label = t
+      // `data-private`: a choice that is not for the numbers (a budget). The press counts, its words do not.
+      const label = t && !t.closest("[data-private]")
         ? (t.getAttribute("aria-label") || (t as HTMLImageElement).alt || t.textContent || t.tagName).replace(/\s+/g, " ").trim()
         : "";
       const r = (n: number) => Math.round(n * 1000) / 1000;

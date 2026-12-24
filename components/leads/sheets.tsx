@@ -18,7 +18,8 @@ import { refreshMail } from "@/components/leads/mail-state";
 import type { DeskMail } from "@/components/leads/reply";
 import { deskCall } from "@/lib/leads/lead-desk";
 import { mailable, type Template } from "@/lib/leads/lead-crm";
-import { STAGES, type Lead, type LeadSummary, type Stage } from "@/lib/leads/leads";
+import { STAGES, type Lead, type LeadSummary, type Outcome, type Stage } from "@/lib/leads/leads";
+import { LEAD_RULES } from "@/lib/flags/leadrules";
 
 export type SheetReq = { kind: "move" | "reply" | "call"; lead: LeadSummary } | { kind: "new" } | null;
 
@@ -43,8 +44,26 @@ const Head = ({ children }: { children: React.ReactNode }) => (
   </Heading>
 );
 
-/** Every stage, the current one marked; a pick sends the stage PATCH. */
-function MoveSheet({ lead, close, move }: { lead: LeadSummary; close: () => void; move: (l: LeadSummary, stage: Stage) => void }) {
+/** The two ways a lead ends, in his words. */
+export const ENDS: [Outcome, string][] = [
+  ["lost", "They said no"],
+  ["declined", "I said no"],
+];
+
+/** Every stage, the current one marked; a pick sends the stage PATCH. Under lib/flags/leadrules.ts Lost is not a stage:
+    who said no is picked under the list, and a stage picked on a closed lead opens it again. */
+function MoveSheet({
+  lead,
+  close,
+  move,
+  end,
+}: {
+  lead: LeadSummary;
+  close: () => void;
+  move: (l: LeadSummary, stage: Stage) => void;
+  end?: (l: LeadSummary, outcome: Outcome) => void;
+}) {
+  const now = <Text type="code" size="xsm" color="secondary">Now</Text>;
   return (
     <BottomSheet isOpen onOpenChange={(o) => !o && close()} label="Move stage" height="capped">
       <VStack gap={3}>
@@ -55,18 +74,35 @@ function MoveSheet({ lead, close, move }: { lead: LeadSummary; close: () => void
           </Text>
         </VStack>
         <List hasDividers>
-          {STAGES.map((s) => (
-            <ListItem
-              key={s}
-              label={s}
-              isSelected={s === lead.stage}
-              endContent={s === lead.stage ? <Text type="code" size="xsm" color="secondary">Now</Text> : undefined}
-              onClick={() => {
-                if (s !== lead.stage) move(lead, s);
-                close();
-              }}
-            />
-          ))}
+          {STAGES.filter((s) => !LEAD_RULES || s !== "Lost" || lead.stage === "Lost").map((s) => {
+            const here = s === lead.stage && !lead.outcome;
+            return (
+              <ListItem
+                key={s}
+                label={s}
+                isSelected={here}
+                endContent={here ? now : undefined}
+                onClick={() => {
+                  if (!here) move(lead, s);
+                  close();
+                }}
+              />
+            );
+          })}
+          {LEAD_RULES && lead.stage !== "Lost"
+            ? ENDS.map(([o, label]) => (
+                <ListItem
+                  key={o}
+                  label={label}
+                  isSelected={o === lead.outcome}
+                  endContent={o === lead.outcome ? now : undefined}
+                  onClick={() => {
+                    if (o !== lead.outcome) end?.(lead, o);
+                    close();
+                  }}
+                />
+              ))
+            : null}
         </List>
       </VStack>
     </BottomSheet>
@@ -163,6 +199,7 @@ export function LeadSheets({
   draftOf,
   openDraft,
   move,
+  end,
   added,
   openLead,
 }: {
@@ -175,12 +212,14 @@ export function LeadSheets({
   openDraft: (id: string) => void;
   /** Sends the stage PATCH (the desk's `act`). */
   move: (l: LeadSummary, stage: Stage) => void;
+  /** Sends the outcome PATCH: who said no. */
+  end?: (l: LeadSummary, outcome: Outcome) => void;
   added: (id: string, l: Lead) => void;
   openLead: (l: LeadSummary) => void;
 }) {
   if (!req) return null;
   const key = req.kind === "new" ? "new" : `${req.kind}:${req.lead.id}`;
-  if (req.kind === "move") return <MoveSheet key={key} lead={req.lead} close={close} move={move} />;
+  if (req.kind === "move") return <MoveSheet key={key} lead={req.lead} close={close} move={move} end={end} />;
   if (req.kind === "call") return <CallSheet key={key} lead={req.lead} close={close} />;
   if (req.kind === "reply")
     return <ReplySheet key={key} lead={req.lead} close={close} templates={templates} draft={draftOf(req.lead)} openDraft={openDraft} />;

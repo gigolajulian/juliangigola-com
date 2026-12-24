@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { takeYou } from "@/lib/booking/handoff";
 import type { DepositBody } from "@/components/booking/deposit-step";
 import { ORB_ROUND } from "@/components/effects/orb";
 import { TZ } from "@/lib/time-zone";
@@ -218,6 +219,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
           phone: f.phone,
           via: f.via,
           ...extra,
+          ...(skin?.answers ? { answers: skin.answers } : {}),
           ...sourceField(),
         });
         ts.reset();
@@ -247,6 +249,8 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
      components' own (a file input refuses a typed value). */
   const refill = React.useCallback((f: HTMLFormElement | null) => {
     if (!f) return;
+    // the planner on /contact hands over the name and email (lib/booking/handoff.ts)
+    typed.current = { ...takeYou(), ...typed.current };
     for (const [k, v] of Object.entries(typed.current)) {
       const el = f.elements.namedItem(k);
       if ((el instanceof HTMLInputElement && !["radio", "file", "hidden"].includes(el.type)) || el instanceof HTMLTextAreaElement) el.value = v;

@@ -21,15 +21,18 @@ import { List, ListItem } from "@astryxdesign/core/List";
 import { Calendar, type DateRange, type ISODateString } from "@astryxdesign/core/Calendar";
 import { Token } from "@astryxdesign/core/Token";
 import { Divider } from "@astryxdesign/core/Divider";
-import { EVENTS, HOURS } from "@/lib/booking/rules";
+import { EVENTS, windowOn, type Hours } from "@/lib/booking/rules";
 import { TZ, DAY_MS } from "@/lib/time-zone";
 import { startsFor, instantIn } from "@/lib/booking/slots";
 import type { LeadSummary } from "@/lib/leads/leads";
-import { type Size } from "@/lib/leads/lead-desk";
+import { shootIso } from "@/lib/leads/shoot-day";
+import { stageLabel, type Size } from "@/lib/leads/lead-desk";
 import { iosPhone, LeadRow } from "@/components/leads/lead-row";
 import { adminCall } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
+import { DeskCalendar } from "@/components/leads/desk-calendar/page";
+import { deskCalOn } from "@/lib/flags/deskcal";
 
 /* The calendar's data and day maths. */
 export type Ev = {
@@ -54,9 +57,9 @@ export function daysOf(start: string, end: string) {
   return out;
 }
 
-/** The open stretches of `day` within Julian's hours, minus what is busy. */
-export function openSpans(day: string, busy: { start: number; end: number }[], now: number) {
-  const h = HOURS[weekday(day)];
+/** The open stretches of `day` within Julian's saved hours, minus what is busy. */
+export function openSpans(day: string, busy: { start: number; end: number }[], now: number, hours: Hours) {
+  const h = windowOn(hours, day, weekday(day));
   if (!h) return [];
   let spans = [[instantIn(...ymd(day), h[0]), instantIn(...ymd(day), h[1])]];
   for (const b of busy)
@@ -117,18 +120,26 @@ function useRange(from: string, to: string, tick: number) {
   return { data, error, byDay, retry: () => (setError(false), setAgain((n) => n + 1)) };
 }
 
-export function CalendarDesk({
+/** The Calendar page: the new one behind `?deskcal=1`, else the one below. */
+export function CalendarDesk(props: React.ComponentProps<typeof ClassicCalendar>) {
+  return deskCalOn() ? <DeskCalendar {...props} Reads={Calendars} /> : <ClassicCalendar {...props} />;
+}
+
+function ClassicCalendar({
   leads,
   size,
   open,
   tab,
   setTab,
+  failed,
 }: {
   leads: LeadSummary[];
   size: Size;
   open: (l: LeadSummary) => void;
   tab: "bookings" | "availability";
   setTab: (t: "bookings" | "availability") => void;
+  /** Set when the leads did not load: said over the week, which still has the calendar's own events. */
+  failed?: React.ReactNode;
 }) {
   const [now] = React.useState(() => Date.now());
   const today = dayOf(now);
@@ -150,7 +161,7 @@ export function CalendarDesk({
       }
       content={
         tab === "bookings" ? (
-          <Bookings leads={leads} size={size} open={open} today={today} />
+          <Bookings leads={leads} size={size} open={open} today={today} failed={failed} />
         ) : (
           <Availability size={size} today={today} now={now} />
         )
@@ -161,9 +172,28 @@ export function CalendarDesk({
 
 /* ── Bookings: the week from the picked day ─────────────────────── */
 
-type Item = { at: number; end: number; lead?: LeadSummary; ev?: Ev; busy?: Busy };
+type Item = {
+  at: number;
+  end: number;
+  lead?: LeadSummary;
+  /** A shoot date set by hand; `timed` when it has an hour. */ hand?: { timed: boolean };
+  ev?: Ev;
+  busy?: Busy;
+};
 
-function Bookings({ leads, size, open, today }: { leads: LeadSummary[]; size: Size; open: (l: LeadSummary) => void; today: string }) {
+function Bookings({
+  leads,
+  size,
+  open,
+  today,
+  failed,
+}: {
+  leads: LeadSummary[];
+  size: Size;
+  open: (l: LeadSummary) => void;
+  today: string;
+  failed?: React.ReactNode;
+}) {
   const [pick, setPick] = React.useState(today);
   const to = plus(pick, 6);
   const { error, data, byDay, retry } = useRange(pick, to, 0);
@@ -174,12 +204,21 @@ function Bookings({ leads, size, open, today }: { leads: LeadSummary[]; size: Si
       .filter((l) => l.when && dayOf(Date.parse(l.when)) === d)
       .map((l) => ({ at: Date.parse(l.when!), end: Date.parse(l.when!), lead: l }));
     const taken = new Set(mine.map((i) => Math.round(i.at / 6e4)));
+    // A date set by hand has no calendar event of its own, so it hides none.
+    const byHand = leads
+      .filter((l) => l.shootOn?.startsWith(d))
+      .map((l) => ({
+        at: Date.parse(shootIso(l.shootOn!)),
+        end: Date.parse(shootIso(l.shootOn!)),
+        lead: l,
+        hand: { timed: l.shootOn!.includes("T") },
+      }));
     const on = byDay.get(d);
     const evs = (on?.events ?? [])
       .filter((e) => !taken.has(Math.round(Date.parse(e.start) / 6e4)))
       .map((e) => ({ at: Date.parse(e.start), end: Date.parse(e.end), ev: e }));
     const busy = (on?.busy ?? []).map((b) => ({ at: Date.parse(b.start), end: Date.parse(b.end), busy: b }));
-    return ([...mine, ...evs, ...busy] as Item[]).sort((a, b) => Number(!a.ev?.allDay) - Number(!b.ev?.allDay) || a.at - b.at);
+    return ([...mine, ...byHand, ...evs, ...busy] as Item[]).sort((a, b) => Number(!a.ev?.allDay) - Number(!b.ev?.allDay) || a.at - b.at);
   };
   const picker = (
     <VStack gap={3}>
@@ -194,6 +233,7 @@ function Bookings({ leads, size, open, today }: { leads: LeadSummary[]; size: Si
   );
   const list = (
     <VStack gap={5}>
+      {failed}
       {error ? <FailedRetry what="the calendar" rows={1} onRetry={retry} /> : null}
       {!data && !error ? <LoadingRows kind="agenda" rows={5} /> : null}
       {(!data && !error ? [] : week).map((d) => {
@@ -209,27 +249,27 @@ function Bookings({ leads, size, open, today }: { leads: LeadSummary[]; size: Si
                 {its.map((it, i) =>
                   it.lead && iosPhone(size) ? (
                     <LeadRow
-                      key={`l${it.lead.id}`}
+                      key={`l${it.lead.id}${it.hand ? "h" : ""}`}
                       l={it.lead}
                       open={open}
                       right={
                         <Text type="code" size="sm" color="accent">
-                          {time(it.at)}
+                          {it.hand && !it.hand.timed ? "Shoot" : time(it.at)}
                         </Text>
                       }
-                      meta={`${it.lead.stage === "Call booked" ? "Call" : (it.lead.kind ?? "Session")} · ${it.lead.stage}`}
+                      meta={`${it.lead.stage === "Call booked" && !it.hand ? "Call" : (it.lead.kind ?? "Session")} · ${stageLabel(it.lead)}`}
                     />
                   ) : it.lead ? (
                     <ListItem
-                      key={`l${it.lead.id}`}
+                      key={`l${it.lead.id}${it.hand ? "h" : ""}`}
                       onClick={() => open(it.lead!)}
                       startContent={
                         <Text type="code" size="sm" color="accent">
-                          {time(it.at)}
+                          {it.hand && !it.hand.timed ? "Shoot" : time(it.at)}
                         </Text>
                       }
                       label={it.lead.name || it.lead.email}
-                      description={`${it.lead.stage === "Call booked" ? "Call" : (it.lead.kind ?? "Session")} · ${it.lead.stage}`}
+                      description={`${it.lead.stage === "Call booked" && !it.hand ? "Call" : (it.lead.kind ?? "Session")} · ${stageLabel(it.lead)}`}
                     />
                   ) : it.ev ? (
                     <ListItem
@@ -304,7 +344,20 @@ function Availability({ size, today, now }: { size: Size; today: string; now: nu
   const month = sel.start.slice(0, 7);
   const from = `${month}-01`;
   const to = plus(`${plus(`${month}-01`, 62).slice(0, 7)}-01`, -1);
-  const { data, error, byDay, retry } = useRange(from, to, tick);
+  const { data, error: calError, byDay, retry } = useRange(from, to, tick);
+  // The hours the booking page offers, never the defaults in the code.
+  const [hours, setHours] = React.useState<Hours | null>(null);
+  const [hoursError, setHoursError] = React.useState(false);
+  const readHours = React.useCallback(
+    () =>
+      adminCall<{ hours?: Hours }>("/api/booking/hours").then(
+        (o) => (o.hours ? (setHours(o.hours), setHoursError(false)) : setHoursError(true)),
+        () => setHoursError(true),
+      ),
+    [],
+  );
+  React.useEffect(() => void readHours(), [readHours]);
+  const error = calError || hoursError;
   const day = sel.start;
   const many = sel.end > sel.start;
   const past = day < today;
@@ -330,13 +383,13 @@ function Availability({ size, today, now }: { size: Size; today: string; now: nu
     ...events.filter((e) => !e.free).map((e) => ({ start: Date.parse(e.start), end: Date.parse(e.end) })),
     ...(on?.busy ?? []).map((b) => ({ start: Date.parse(b.start), end: Date.parse(b.end) })),
   ];
-  const spans = openSpans(day, busy, now);
+  const spans = hours ? openSpans(day, busy, now, hours) : [];
   const startOf = (d: string) => instantIn(...ymd(d), 0);
-  const starts = startsFor(EVENTS.portraits, busy, startOf(day), startOf(plus(day, 1)), now);
+  const starts = hours ? startsFor(EVENTS.portraits, busy, startOf(day), startOf(plus(day, 1)), now, hours) : [];
   const blocks = (data?.events ?? []).filter((e) => e.block).sort((a, b) => a.start.localeCompare(b.start));
   const status = past
     ? "Past"
-    : !HOURS[weekday(day)]
+    : hours && !windowOn(hours, day, weekday(day))
       ? "Closed"
       : spans.length
         ? `Open ${spans.map(([a, b]) => range(a, b)).join(", ")}`
@@ -347,7 +400,7 @@ function Availability({ size, today, now }: { size: Size; today: string; now: nu
       <Eyebrow>{many ? `${spoken(sel.start).toUpperCase()} TO ${spoken(sel.end).toUpperCase()}` : spoken(day).toUpperCase()}</Eyebrow>
       {many ? null : (
         <Text type="code" size="sm" color={status.startsWith("Open") ? "accent" : "secondary"}>
-          {data ? status : "Reading the calendar"}
+          {data && hours ? status : error ? "Could not read this day" : "Reading the calendar"}
         </Text>
       )}
       {!many && (events.length || on?.busy.length) ? (
@@ -438,7 +491,8 @@ function Availability({ size, today, now }: { size: Size; today: string; now: nu
   const reads = <Calendars extras={data?.extras} post={post} working={working} />;
   const main = (
     <VStack gap={6}>
-      {error ? <FailedRetry what="the calendar" rows={1} onRetry={retry} /> : null}
+      {calError ? <FailedRetry what="the calendar" rows={1} onRetry={retry} /> : null}
+      {hoursError ? <FailedRetry what="your hours" rows={1} onRetry={readHours} /> : null}
       <HStack gap={6} vAlign="start" wrap="wrap">
         <Calendar
           mode="range"
@@ -471,9 +525,9 @@ function Availability({ size, today, now }: { size: Size; today: string; now: nu
               />
             ))}
           </List>
-        ) : !data && !error ? (
+        ) : !data && !calError ? (
           <LoadingRows kind="agenda" rows={1} />
-        ) : error ? null : (
+        ) : calError ? null : (
           <EmptyLine rows={1}>Nothing blocked these two months.</EmptyLine>
         )}
       </VStack>

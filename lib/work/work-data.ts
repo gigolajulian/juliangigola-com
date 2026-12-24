@@ -5923,7 +5923,7 @@ export const PROJECTS: Project[] = [
   },
   {
     slug: "sago",
-    name: "SAGO",
+    name: "SAGO Studio",
     headline: null,
     intent: null,
     credits: [],

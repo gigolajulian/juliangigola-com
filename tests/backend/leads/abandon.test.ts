@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEmail, FakeKV, LEADS_KEY, leadOf, refusesTargets } from "../fakes";
 import { parseAbandon } from "@/lib/booking/abandon";
 import { ABANDON_DAILY_CAP, abandonMail, recordAbandon, sendAbandonMails, type AbandonEnv } from "@/lib/leads/abandon";
@@ -17,7 +17,7 @@ const { POST: follow } = await import("@/app/api/leads/abandon/route");
 
 const HOUR = 3600e3;
 const T0 = Date.parse("2026-12-15T20:00:00Z");
-const SLOT = "2026-12-20T18:00:00.000Z";
+const SLOT = new Date(Math.ceil(Date.now() / 864e5) * 864e5 + 3 * 864e5 + 18 * 36e5).toISOString();
 const BODY = { slug: "portraits", email: "ana@example.com", name: "Ana B", slot: SLOT };
 const post = (body: unknown) => beacon(new Request("https://juliangigola.com/api/book/abandon", { method: "POST", body: JSON.stringify(body) }));
 
@@ -63,6 +63,10 @@ describe("parseAbandon", () => {
 });
 
 describe("POST /api/book/abandon", () => {
+  // The route reads the real clock: pin it to T0 so SLOT stays in the future.
+  beforeEach(() => vi.useFakeTimers({ now: T0, toFake: ["Date"] }));
+  afterEach(() => vi.useRealTimers());
+
   it("keeps a new lead marked left the booking, at Inquiry, and always answers ok", async () => {
     const res = await post(BODY);
     expect(await res.json()).toEqual({ ok: true });

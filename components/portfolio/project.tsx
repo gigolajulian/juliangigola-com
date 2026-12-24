@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Mark } from "@/components/site/duo";
 import { BtsCredit, BtsPageGrid } from "@/components/bts/bts";
 import { BackLink } from "@/components/site/back-link";
-import { billing, titleCase } from "@/lib/work/work";
+import { billing, getProject, titleCase } from "@/lib/work/work";
 import { markFor } from "@/lib/work/press";
 import { sheetRows } from "@/lib/work/sheet";
 import { DS_DEFAULT } from "@/lib/flags/ds";
@@ -13,6 +13,8 @@ import { DsCredits, DsSpreads } from "@/components/portfolio/ds-project";
 import { CreditsHover } from "@/components/portfolio/credits-hover";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { CASE_NOTES } from "@/lib/work/case-notes";
+import { CASE_STUDIES, nextCase } from "@/lib/work/case-studies";
+import { LightPlan } from "@/components/portfolio/light-plan";
 import { BRANDS } from "@/lib/work/brand-blocks";
 import { creditsFold } from "@/lib/work/credits-fold";
 import { spreadFor } from "@/lib/work/spreads";
@@ -83,7 +85,7 @@ export function ProjectView({
 }) {
   const mark = markFor(project.slug);
   const client = billing(project);
-  const sub = [client, project.categories[0] && titleCase(project.categories[0].name)].filter(Boolean).join(" · ");
+  const sub = [client, project.categories[0] && titleCase(project.categories[0].name)].filter(Boolean).join("\u00a0· ");
   const name = titleCase(project.headline ?? project.name);
   const alt = (a: string) => a || `${name} by Julian Gigola`;
   /* The hero (Julian): a vertical full bleed on the right, two verticals under
@@ -171,6 +173,21 @@ export function ProjectView({
   const book = bookOf(project);
   const ask = `/contact/form?${new URLSearchParams({ ...(kindOf(project) ? { type: kindOf(project)! } : {}), ref: name })}`;
   const fold = creditsFold(project.credits);
+  const note = CASE_NOTES[project.slug];
+  /* A case study's text, set between the photo blocks it belongs to. */
+  const notes = (CASE_STUDIES[project.slug] ?? []).map((s) => {
+    const text = <p className="cs-p">{s.text}</p>;
+    return {
+      after: s.after,
+      node: (
+        <section key={s.title} className={s.plan ? "cs lit" : "cs"}>
+          <h2>{s.title}</h2>
+          {s.plan ? <LightPlan>{text}</LightPlan> : <div className="cs-tx">{text}</div>}
+        </section>
+      ),
+    };
+  });
+  const nextStudy = getProject(nextCase(project.slug) ?? "");
   const row = (c: Credit) => (
     <React.Fragment key={`${c.role}${c.name}`}>
       <dt>{c.role}</dt>
@@ -204,25 +221,35 @@ export function ProjectView({
               </Link>
             ) : null}
             {project.intent ? <p className="sv-lead">{project.intent}</p> : null}
-            {CASE_NOTES[project.slug] ? (
+            {note ? (
               <dl className="pj-case">
                 <dt>Brief</dt>
-                <dd>{CASE_NOTES[project.slug].brief}</dd>
-                {CASE_NOTES[project.slug].where ? (
+                <dd>{note.brief}</dd>
+                {(["where", "delivered", "frames"] as const).map((k) =>
+                  note[k] ? (
+                    <React.Fragment key={k}>
+                      <dt>{k[0].toUpperCase() + k.slice(1)}</dt>
+                      <dd>{note[k]}</dd>
+                    </React.Fragment>
+                  ) : null,
+                )}
+                {note.published ? (
                   <>
-                    <dt>Where</dt>
-                    <dd>{CASE_NOTES[project.slug].where}</dd>
+                    <dt>Published</dt>
+                    <dd>
+                      <a className="cs-a" href={note.published.href} target="_blank" rel="noopener noreferrer">
+                        {note.published.text}
+                      </a>
+                    </dd>
                   </>
                 ) : null}
-                <dt>Delivered</dt>
-                <dd>{CASE_NOTES[project.slug].delivered}</dd>
               </dl>
             ) : null}
             {/* ds: the meta row with the action pair, then the credits, on the first screen. */}
             <div className="ds-pj">
               <div className="ds-mt">
                 <p className="lbl mute">
-                  {sub ? `${sub} · ` : null}
+                  {sub ? `${sub}\u00a0· ` : null}
                   {imgs.length} frames
                 </p>
                 <div className="ds-acts">
@@ -330,14 +357,13 @@ export function ProjectView({
             real, and it marks them before the first paint rather than after hydration, which on a slow phone left the
             first lead frame empty for seconds under the hero. `data-open` drops the transition (motion-plan.css). */}
         <script dangerouslySetInnerHTML={{ __html: OPEN_NOW }} />
-        {blocks ? (
-          <DsSpreads
-            frames={imgs.map((f) => ({ src: f.src, width: f.width, height: f.height, color: f.color, alt: alt(f.alt) }))}
-            blocks={blocks}
-            ask={ask}
-            book={book}
-          />
-        ) : null}
+        <DsSpreads
+          frames={imgs.map((f) => ({ src: f.src, width: f.width, height: f.height, color: f.color, alt: alt(f.alt) }))}
+          blocks={blocks ?? []}
+          notes={notes}
+          ask={ask}
+          book={book}
+        />
         <div className="sv-info">
           {/* m2p: behind the scenes after the frames and before the credits, smaller than the work.
               Credits that sit in the sheet's hole get a second copy here, swapped in by v4pages.css. */}
@@ -356,6 +382,11 @@ export function ProjectView({
             <div>
               <h2>Want something like this?</h2>
               <p className="mute">Tell me what you have in mind and I’ll reply with an approach and a quote.</p>
+              {nextStudy ? (
+                <Link className="cs-a cs-next" href={`/portfolio/${nextStudy.slug}`}>
+                  Next case study: {titleCase(nextStudy.headline ?? nextStudy.name)}
+                </Link>
+              ) : null}
             </div>
             <div className="pj-ask-b">
               {book ? (

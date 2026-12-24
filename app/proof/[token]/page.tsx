@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "@/app/styles/proof.css"; // the client pages only, never the public site
+import "@/app/styles/gallery-nine.css";
 import { redirect } from "next/navigation";
 import { sealedStore } from "@/lib/kv";
 import { checkPaid, finalize, settleTransfer } from "@/lib/proofs/submit";

@@ -102,14 +102,18 @@ function read(src: CanvasImageSource): Uint8ClampedArray | null {
     return null;
   }
 }
+/** A resized address at 256 wide (the largest look is 128px); any other address as it is. */
+export const smallSrc = (url: string) => url.replace(/(\/cdn-cgi\/image\/width=)\d+/, "$1256");
 /** `?homefix`: a photo or film frame shrunk to w by h off the main thread, then read. Drawn whole on the page's thread, a
     1000 to 1600px photo cost 110 to 157ms a read at 2x CPU (its decode lands on the readback); the small bitmap reads in
     well under a millisecond. Resolves null when its pixels cannot be read. */
 export async function bake(src: HTMLImageElement | HTMLVideoElement, w: number, h: number) {
   try {
     /* A photo goes in as its file (from the HTTP cache): a blob is decoded off the main thread, where Chromium decodes
-       an <img> handed to createImageBitmap on the page's thread (measured: up to 254ms a call). A film hands over its frame. */
-    const from = src instanceof HTMLImageElement ? await (await fetch(src.currentSrc || src.src)).blob() : src;
+       an <img> handed to createImageBitmap on the page's thread (measured: up to 254ms a call). A film hands over its frame.
+       The resizer varies by Accept and fetch() sends its own, so the shown size never came from the cache: every wall
+       photo came down twice (2.8 MB more on the home at 1440). A small copy is asked for instead. */
+    const from = src instanceof HTMLImageElement ? await (await fetch(smallSrc(src.currentSrc || src.src))).blob() : src;
     const bm = await createImageBitmap(from, { resizeWidth: w, resizeHeight: h, resizeQuality: "high" });
     const c = document.createElement("canvas");
     c.width = w;

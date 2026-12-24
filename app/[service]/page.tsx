@@ -3,7 +3,7 @@ import { shareOg } from "@/lib/og/share";
 import { notFound } from "next/navigation";
 import { LdJson } from "@/components/site/ld-json";
 import { BOOKING_PAGES, bookingHref, bookingPage } from "@/lib/booking/service-pages";
-import { LINKABLE, getProject, projectsIn } from "@/lib/work/work";
+import { LINKABLE, getProject } from "@/lib/work/work";
 import { serviceGraph } from "@/lib/og/seo";
 import { ServiceBook } from "@/components/booking/service";
 
@@ -51,28 +51,13 @@ export default async function BookingPage(props: PageProps<"/[service]">) {
       const project = getProject(t.href.split("/").pop() ?? "");
       return project ? [{ ...project, cover: t.frame }] : [];
     });
-  /* A session carries its gallery as a screen of its own: the frames
-     chosen for it where the gallery is large (`picks`,
-     `lib/booking/service-pages.ts`), all of it where it fits in four rows of five,
-     and otherwise fourteen, taken in turn from each of the
-     discipline's projects or spread through the one gallery. */
-  const slug = page.gallery.href.split("/").pop() ?? "";
-  const one = getProject(slug);
-  const sets = (one ? [one] : projectsIn(slug)).map((p) => p.images);
-  const total = sets.reduce((n, s) => n + s.length, 0);
-  const all = sets.flat();
+  /* A session carries its gallery as a screen of its own: the frames chosen for it (`picks`,
+     `lib/booking/service-pages.ts`; a pick may come from any set), otherwise its own tiles. */
   const sheet = !page.session
     ? undefined
     : page.picks
-      ? /* A pick may come from any set (Portraits). */
-        page.picks.flatMap((src) => [...all, ...LINKABLE.flatMap((p) => p.images)].filter((f) => f.src === src).slice(0, 1))
-      : total <= 19
-        ? all
-        : sets.length === 1
-          ? Array.from({ length: 14 }, (_, i) => sets[0][Math.floor((i * total) / 14)])
-          : Array.from({ length: Math.max(...sets.map((s) => s.length)) }, (_, k) => sets.flatMap((s) => (s[k] ? [s[k]] : [])))
-              .flat()
-              .slice(0, 14);
+      ? page.picks.flatMap((src) => LINKABLE.flatMap((p) => p.images).filter((f) => f.src === src).slice(0, 1))
+      : page.tiles.map((t) => t.frame);
   const graph = (
     <LdJson
       data={serviceGraph({

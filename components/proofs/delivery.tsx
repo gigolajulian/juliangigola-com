@@ -23,6 +23,7 @@ import { ProofCursor } from "@/components/proofs/cursor";
 import { ProofWall, wallOn } from "@/components/proofs/wall";
 import { FrameSwipe, type Slide, type SwipeApi } from "@/components/proofs/frame-swipe";
 import { useProofSwipe } from "@/lib/flags/proofswipe";
+import { useGalleryNine } from "@/lib/flags/gallerynine";
 import { useGridwall } from "@/lib/proofs/gridwall";
 import { isEmail, noSubscribe, pad } from "@/lib/utils";
 import { TZ } from "@/lib/time-zone";
@@ -198,6 +199,7 @@ export function DeliveryGallery({
   const [open, setOpen] = React.useState<number | null>(null);
   const swipe = React.useRef<number | null>(null);
   const swiping = useProofSwipe();
+  const nine = useGalleryNine(); // the two save buttons say what each is for
   const room = React.useRef<HTMLDivElement>(null);
   const api = React.useRef<SwipeApi>(null);
   // `v` changes when Lightroom republishes an edit, so a cached old copy is never shown.
@@ -791,37 +793,41 @@ export function DeliveryGallery({
           )}
           <div className="proof-lf">
             <span>
-              {shown[open].file} · {size(shown[open].bytes)}
+              {shown[open].file} · {nine ? "2000px or " : ""}
+              {size(shown[open].bytes)}
             </span>
             <div className="proof-acts">
               {/* The 2000px copy, for posting and texting. */}
               <button
                 type="button"
                 className="proof-btn ghost"
+                aria-label={nine ? "Save for Instagram, 2000 pixels" : undefined}
                 onClick={() => download(shown[open].id, `/delivery/${id}/web/${shown[open].id}`)}
               >
-                Save for web
+                {nine ? "For Instagram" : "Save for web"}
               </button>
               {/* An iPhone's download lands in Files: there the original goes through the share sheet into Photos. */}
               {phone ? (
                 <button
                   type="button"
                   className="proof-btn"
+                  aria-label={nine && share?.k !== shown[open].id ? "Save full size to Photos" : undefined}
                   onClick={() => {
                     const f = shown[open];
                     const dl = (x: { id: string }) => `/delivery/${id}/dl/${x.id}`;
                     toPhotos(f.id, [f], { url: dl, fallback: dl(f) });
                   }}
                 >
-                  {photosLabel(shown[open].id, 1)}
+                  {photosLabel(shown[open].id, 1, nine ? "Full size" : undefined)}
                 </button>
               ) : (
                 <button
                   type="button"
                   className="proof-btn"
+                  aria-label={nine ? "Save full size" : undefined}
                   onClick={() => download(shown[open].id, `/delivery/${id}/dl/${shown[open].id}`)}
                 >
-                  Save
+                  {nine ? "Full size" : "Save"}
                 </button>
               )}
             </div>

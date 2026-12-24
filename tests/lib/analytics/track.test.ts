@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { endView, takeEvents, track } from "@/lib/analytics/track";
+import { beaconOff, endView, takeEvents, track } from "@/lib/analytics/track";
 
 /* The funnel queue behind the beacon: each step once per page view, nothing where the beacon is off. */
 
@@ -9,6 +9,7 @@ beforeEach(() => {
   takeEvents();
 });
 afterEach(() => {
+  localStorage.clear();
   Object.defineProperty(navigator, "doNotTrack", { value: null, configurable: true });
   history.replaceState(null, "", "/");
 });
@@ -43,5 +44,14 @@ describe("track", () => {
     history.replaceState(null, "", "/admin/leads");
     track("book", "portraits");
     expect(takeEvents()).toEqual([]);
+  });
+
+  it("queues nothing on my own browser, while the booking form's own beacon stays on", () => {
+    history.replaceState(null, "", "/?count=off");
+    track("book", "portraits");
+    history.replaceState(null, "", "/book/portraits");
+    track("time", "portraits");
+    expect(takeEvents()).toEqual([]);
+    expect(beaconOff()).toBe(false);
   });
 });

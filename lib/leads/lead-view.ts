@@ -4,9 +4,12 @@
  * the page turns `primary.mail` into a link (Mail on iOS, Gmail elsewhere).
  */
 import { callSheet, fillTemplate, mailable, TEMPLATES, type Template } from "@/lib/leads/lead-crm";
-import { balance, depositOfLead, isSettled, subtotal } from "@/lib/leads/invoice";
-import { dateTimeLabel, dayLabel, needsRenewal, nextStep } from "@/lib/leads/lead-desk";
-import { handPayments, isLate, NUDGES, quoteNudge, WON, type Lead, type LeadEvent, type LeadSummary } from "@/lib/leads/leads";
+import { ANSWERS_SEP } from "@/lib/booking/call-questions";
+import { balance, depositOfLead, isSettled, subtotal, usdTrim } from "@/lib/leads/invoice";
+import { confirmNeeds, jobOf } from "@/lib/leads/job";
+import { sessionIso, shootIso } from "@/lib/leads/shoot-day";
+import { agoLong, dateTimeLabel, dayLabel, needsRenewal, nextStep, stageLabel, ymdPT } from "@/lib/leads/lead-desk";
+import { dealOf, handPayments, isClosed, isLate, KEEP, lastMail, listStage, NUDGES, outcomeOf, quoteNudge, shootTag, type Lead, type LeadEvent, type LeadSummary } from "@/lib/leads/leads";
 
 /** A mail to write: to, subject, body. */
 export type MailParts = [to: string, subject: string, body: string];
@@ -52,7 +55,7 @@ export function leadView(lead: Lead | null, summary: LeadSummary, templates: Tem
   const nudgeStep = quoteNudge(l, now);
   const nudge = templates.find((t) => t.id === `nudge${NUDGES.indexOf(nudgeStep as (typeof NUDGES)[number]) + 1}`);
   const renewTemplate = templates.find((x) => x.id === "renew") ?? TEMPLATES.find((x) => x.id === "renew")!;
-  const sheet = full?.plan && l.when && l.stage === "Confirmed" ? callSheet(full) : null;
+  const sheet = full?.plan && sessionIso(l) && listStage(l) === "Confirmed" ? callSheet(full) : null;
   const primary = !mailOk
     ? null
     : needsRenewal(l)
@@ -75,7 +78,8 @@ export function leadView(lead: Lead | null, summary: LeadSummary, templates: Tem
   const bookedEvent = l.when
     ? [...(full?.events ?? [])].reverse().find((e) => (e.kind === "booking" || e.kind === "call") && e.ref)
     : undefined;
-  const which = `${bookedEvent?.note ?? "the booking"} on ${l.when ? dateTimeLabel(l.when) : ""}`;
+  // A call's line also carries its answers: the prompt names the session alone.
+  const which = `${bookedEvent?.note?.split(ANSWERS_SEP)[0] ?? "the booking"} on ${l.when ? dateTimeLabel(l.when) : ""}`;
   const ahead = !!l.when && Date.parse(l.when) > now;
 
   // One invoice total per client, lines as needed. Once invoiced, the balance is what the open invoices still owe.
@@ -122,15 +126,125 @@ export function leadHistory(l: Lead): string {
   const invoices = l.invoices ?? [];
   const money = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
   const owed = invoices.filter((v) => !isSettled(v)).reduce((n, v) => n + balance(v), 0);
+  const shoot = sessionIso(l);
   const facts = [
-    l.when && `Session: ${day(l.when)}.`,
+    shoot && `Session: ${day(shoot)}.`,
     invoices.length && `Invoiced ${money(subtotal(invoices.flatMap((v) => v.lines)))}${owed > 0 ? `, still owed ${money(owed)}` : ", paid in full"}.`,
     (l.stage === "Delivered" || l.events.some((e) => e.kind === "download")) && "Gallery delivered.",
   ].filter(Boolean);
-  if (!facts.length && !WON.includes(l.stage)) return "";
+  if (!facts.length && outcomeOf(l) !== "won") return "";
   const last = l.events.at(-1);
-  return [`Stage: ${l.stage}.`, l.kind && `Kind of shoot: ${l.kind.slice(0, 60)}.`, ...facts, last && `Last event: ${last.kind}, ${day(last.at)}.`]
+  return [`Stage: ${stageLabel(l)}.`, l.kind && `Kind of shoot: ${l.kind.slice(0, 60)}.`, ...facts, last && `Last event: ${last.kind}, ${day(last.at)}.`]
     .filter(Boolean)
     .join("\n")
     .slice(0, HISTORY_MAX);
+}
+
+/** When they last wrote, by the form or by mail. Null: they never did. Undefined: not known, because the lead keeps only its
+    last events and the whole `log` is not in. */
+export function lastWrote(l: Lead, log: LeadEvent[] | null): string | null | undefined {
+  const all = [...(log ?? []), ...l.events];
+  // Muse's import (`lib/leads/dm-import.ts`) knows a thread's first DM and who wrote its last, not what came between.
+  const dm = (e: LeadEvent) => !!e.ref?.startsWith("dm:");
+  const words = all.filter((e) => e.kind === "wrote" || e.kind === "inquiry" || dm(e));
+  if (words.length) {
+    const last = words.reduce((a, b) => (Date.parse(b.at) > Date.parse(a.at) ? b : a));
+    return dm(last) && last.kind !== "wrote" ? undefined : last.at;
+  }
+  // He added them by hand, or they booked or called, or they came by DM: they did get in touch, on a day not known here.
+  if (l.dm || all.some((e) => e.kind === "added" || e.kind === "booking" || e.kind === "call")) return undefined;
+  // The log only starts at the day it shipped, so a full list may have dropped an older word.
+  return log && l.events.length < KEEP ? null : undefined;
+}
+
+/** `shootTag`'s own names, as they read after "for". Any other kind is left out. */
+const SHOOTS: Record<string, string> = {
+  Music: "a music shoot",
+  Digitals: "digitals",
+  Headshots: "headshots",
+  Portraits: "portraits",
+  Wedding: "a wedding",
+  Editorial: "an editorial",
+  Brand: "a brand shoot",
+  Event: "an event",
+};
+
+/**
+ * Where a lead stands, in plain sentences for the top of its page. From the record only, and only what it holds: a missing
+ * field is left out, never guessed or said to be missing. For a client back with a new job (`jobOf`), only what the log
+ * dates to that job. `log`: the whole activity log, null until it loads.
+ */
+export function standingOf(l: Lead, now: number, log: LeadEvent[] | null = []): string {
+  const { all, from, ours, booked } = jobOf(l, log ?? []);
+  // A full list may have dropped the new job's start: until the log is in, the stage is all that is known to be current.
+  const unsure = !log && l.events.length >= KEEP;
+  /** A fact with no date of its own is this job's when the line that set it is; on a first job it needs no line. */
+  const set = (by: (e: LeadEvent) => boolean) => {
+    if (!from) return true;
+    const e = all.findLast(by);
+    return !!e && ours(e.at);
+  };
+  const day = (iso: string) => {
+    const year = ymdPT(Date.parse(iso)).slice(0, 4);
+    return `${dayLabel(iso)}${year === ymdPT(now).slice(0, 4) ? "" : `, ${year}`}`;
+  };
+  const is = (iso: string) => (Date.parse(iso) > now ? "is" : "was");
+  const first = l.name.split(" ")[0];
+  // A lead with no name goes by its address or handle.
+  const who = !first || first.includes("@") ? "They have" : `${first} has`;
+  const shoot = SHOOTS[shootTag(l.kind) ?? ""];
+  const kind = shoot && !from && !unsure ? `, for ${shoot}` : "";
+  const ended = l.outcomeAt ? ` on ${day(l.outcomeAt)}` : "";
+  const stage = l.outcome
+    ? `${l.outcome === "lost" ? "They" : "You"} said no${l.stage === "Lost" ? "" : ` at ${l.stage}`}${ended}${kind}.`
+    : l.stage === "Lost"
+      ? `This was lost on ${day(l.stageAt)}${kind}.`
+      : l.abandoned
+        ? `They left the booking on ${day(l.abandoned.at)}${kind}.`
+        : `${who} been at ${l.stage} since ${day(l.stageAt)}${kind}.`;
+
+  if (unsure) return stage;
+
+  const invoices = (l.invoices ?? []).filter((v) => ours(v.at));
+  const owed = invoices.filter((v) => !isSettled(v)).reduce((n, v) => n + balance(v), 0);
+  // The invoice does not say money went back, so a refund since it was made leaves what was paid unsaid.
+  const refunded = all.some((e) => e.kind === "refund" && invoices.some((v) => Date.parse(e.at) >= Date.parse(v.at)));
+  const paid = owed > 0 ? `, ${usdTrim(owed)} still owed` : refunded ? "" : ", paid in full";
+  const sent = l.quotes?.findLast((q) => q.sentAt && ours(q.sentAt));
+  const gift = l.paidInFull && set((e) => e.kind === "booking");
+  const shootOn = l.shootOn && ours(shootIso(l.shootOn)) ? shootIso(l.shootOn) : undefined;
+  const said = lastMail(l.events);
+  return [
+    stage,
+    listStage(l) === "Lost" && !from && l.lostReason && `Reason: ${l.lostReason}.`,
+    // Once there is an invoice, that is the money.
+    ...(invoices.length
+      ? [`Invoiced ${usdTrim(subtotal(invoices.flatMap((v) => v.lines)))}${paid}.`]
+      : [
+          l.quote !== undefined && set((e) => e.kind === "quote") && `The quoted price is ${usdTrim(l.quote)}.`,
+          sent && `Quote ${sent.no} went out ${day(sent.sentAt!)}.`,
+          l.quoteYes && ours(l.quoteYes) && `They said yes on ${day(l.quoteYes)}.`,
+          gift
+            ? "A gift paid for the session in full."
+            : // A gift no booking on the log places is not this job's deposit either.
+              !(l.paidInFull && !all.some((e) => e.kind === "booking")) && !confirmNeeds(l, log ?? []).paid && dealOf(l) !== "collab" && "The deposit is paid.",
+        ]),
+    // A time nothing on the record booked could be anything: Muse's guess from a DM, or an old import.
+    l.when &&
+      ours(l.when) &&
+      (booked === "call"
+        ? `The call ${is(l.when)} on ${day(l.when)}.`
+        : booked === "booking" && !shootOn && `The session ${is(l.when)} on ${day(l.when)}.`),
+    shootOn && `The shoot ${is(shootOn)} on ${day(shootOn)}.`,
+    l.contract === "Signed"
+      ? set((e) => e.kind === "contract") && "The contract is signed."
+      : l.contract === "Sent" && set((e) => e.kind === "mail" && e.mail?.kind === "contract") && "The contract is sent.",
+    !isClosed(l) &&
+      l.deliver?.due &&
+      set((e) => e.kind === "edit" && e.note === "delivery") &&
+      `${l.deliver.count ? `${l.deliver.count} edit${l.deliver.count === 1 ? "" : "s"}` : "The edits"} ${l.deliver.count === 1 ? "is" : "are"} due ${day(`${l.deliver.due}T12:00:00Z`)}.`,
+    said && !said.in && `You wrote last, ${agoLong(said.at)}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

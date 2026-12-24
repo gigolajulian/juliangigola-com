@@ -37,12 +37,12 @@ export async function POST(request: Request) {
   const place = placeOf(cf, ua);
   const app = inInstagramApp(ua) ? "app" : "";
   const where = b.ns ? (place ? [...place, app] : app ? ["", "", "", app] : []) : [];
-  if (b.v) env.BEACON.writeDataPoint({ indexes: [b.p], blobs: [b.p, "view", "", b.dev, ...(b.s ? [b.ns ? "new" : "", ...touch, ...where] : [])], doubles: [0, 0, b.d] });
+  if (b.v) env.BEACON.writeDataPoint({ indexes: [b.p], blobs: [b.p, "view", "", b.dev, ...(b.s ? [b.ns ? "new" : "", ...touch, ...where] : [])], doubles: [0, 0, b.d, 1] });
   for (const [x, y, label] of b.c) {
-    env.BEACON.writeDataPoint({ indexes: [b.p], blobs: [b.p, "click", label, b.dev], doubles: [x, y, b.d] });
+    env.BEACON.writeDataPoint({ indexes: [b.p], blobs: [b.p, "click", label, b.dev], doubles: [x, y, b.d, 1] });
   }
   for (const [name, slug] of b.e ?? []) {
-    env.BEACON.writeDataPoint({ indexes: [b.p], blobs: [b.p, "event", name, b.dev, slug, ...touch], doubles: [0, 0, b.d] });
+    env.BEACON.writeDataPoint({ indexes: [b.p], blobs: [b.p, "event", name, b.dev, slug, ...touch], doubles: [0, 0, b.d, 1] });
   }
   return done();
 }

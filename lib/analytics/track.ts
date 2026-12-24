@@ -1,10 +1,11 @@
+import { ownVisit } from "@/lib/analytics/own";
 import { MAX_EVENTS, type Beacon, type FunnelEvent } from "@/lib/analytics/beacon";
 
 /* ── funnel events ────────────────────────────────────────────────
  * `track("book", slug)` queues a funnel step on the page view's beacon
  * (`components/analytics/click-beacon.tsx` sends it when the page is left).
  * Each step counts once per page view; the beacon ends the view with
- * `endView`. Nothing is queued where the beacon itself is off.
+ * `endView`. Nothing is queued where the beacon itself is off, or on my own browsers (`own.ts`).
  * ─────────────────────────────────────────────────────────────── */
 
 /** Where the beacon stays off: frames, automated browsers, Global Privacy Control, DNT, /admin and /api. */
@@ -19,7 +20,7 @@ const seen = new Set<FunnelEvent>();
 let queue: NonNullable<Beacon["e"]> = [];
 
 export function track(name: FunnelEvent, slug = "") {
-  if (typeof window === "undefined" || seen.has(name) || beaconOff()) return;
+  if (typeof window === "undefined" || seen.has(name) || beaconOff() || ownVisit()) return;
   seen.add(name);
   queue.push([name, slug]);
 }

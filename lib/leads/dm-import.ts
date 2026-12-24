@@ -4,7 +4,7 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import { clip, identity } from "@/lib/leads/lead-crm";
-import { isStage, type Lead, type LeadEvent, type Stage } from "@/lib/leads/leads";
+import { dealOf, isDeal, isStage, type Deal, type Lead, type LeadEvent, type Stage } from "@/lib/leads/leads";
 import { asRecord } from "@/lib/json";
 
 /** Items one file may hold. */
@@ -33,6 +33,8 @@ export type DmItem = {
   warmth?: "hot" | "warm" | "cold";
   snippet?: string;
   changed?: string;
+  /** Muse's call, paid or collab; none when Muse did not say. */
+  deal?: Deal;
 };
 
 /** A date as full ISO, or undefined when it does not parse. */
@@ -71,6 +73,7 @@ function one(raw: unknown): DmItem | null {
     warmth: x.warmth === "hot" || x.warmth === "warm" || x.warmth === "cold" ? x.warmth : undefined,
     snippet: clip(x.snippet, 300),
     changed: clip(x.changed, 200),
+    deal: isDeal(x.deal) ? x.deal : undefined,
   };
 }
 
@@ -97,7 +100,9 @@ export function dmLead(before: Lead | null, d: DmItem): Lead | null {
       ? null
       : { at: d.lastAt, kind: d.lastFrom === "julian" ? "replied" : "wrote", ref: `${ref}:${d.lastAt}`, note: d.changed || "Instagram DM" };
   const fresh = [asked, ...(last ? [last] : [])].filter((e) => !have.has(e.ref));
-  if (!fresh.length) return null;
+  // His own choice of deal wins: Muse's only counts until he flips it, and only when it differs from what is there.
+  const deal = d.deal && !before?.dealSet && d.deal !== dealOf(before ?? {}) ? d.deal : undefined;
+  if (!fresh.length) return before && deal ? { ...before, deal } : null;
   const events = [...(before?.events ?? []), ...fresh].sort((a, b) => a.at.localeCompare(b.at)).slice(-KEEP);
   const lastAdded = !!last && fresh.includes(last);
   const incoming = lastAdded && d.lastFrom === "lead";
@@ -112,6 +117,7 @@ export function dmLead(before: Lead | null, d: DmItem): Lead | null {
       unread: d.lastFrom === "lead",
       source: "Instagram",
       dm: d.platform,
+      ...(d.deal ? { deal: d.deal } : {}),
       ...(d.ig ? { ig: d.ig } : {}),
       ...(d.kind ? { kind: d.kind } : {}),
       ...(d.when ? { when: d.when } : {}),
@@ -126,6 +132,7 @@ export function dmLead(before: Lead | null, d: DmItem): Lead | null {
     events,
     lastAt: Date.parse(d.lastAt) > Date.parse(before.lastAt) ? d.lastAt : before.lastAt,
     unread: before.unread || incoming,
+    ...(deal ? { deal } : {}),
     ...(lastAdded && d.snippet ? { snippet: d.snippet } : {}),
     ...(!before.ig && d.ig ? { ig: d.ig } : {}),
     ...(before.quote === undefined && d.quote ? { quote: d.quote } : {}),

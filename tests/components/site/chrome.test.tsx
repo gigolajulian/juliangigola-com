@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { render, screen } from "@testing-library/react";
 import { MotionGate, NAV, FootLine, SiteFooter, SiteHeader } from "@/components/site/chrome";
+
+const nav = vi.hoisted(() => ({ path: "/" }));
+vi.mock("next/navigation", () => ({ usePathname: () => nav.path, useRouter: () => ({ prefetch: () => {}, push: () => {} }) }));
 
 describe("chrome", () => {
   it("NAV lists the four pages", () => {
@@ -30,6 +33,16 @@ describe("chrome", () => {
     const { container } = render(<SiteFooter />);
     expect(container.innerHTML).toBe("");
   });
+
+  it.each(["/headshots/linkedin", "/headshots/actors", "/headshots/teams", "/graduation-photos/sjsu", "/brand-inquiry", "/book"])(
+    "SiteFooter stays out on %s, which draws its own footer",
+    (path) => {
+      nav.path = path;
+      const { container } = render(<SiteFooter />);
+      nav.path = "/";
+      expect(container.innerHTML).toBe("");
+    },
+  );
 
   it("SiteHeader renders on the homepage", () => {
     const { container } = render(<SiteHeader />);

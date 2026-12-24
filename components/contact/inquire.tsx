@@ -11,6 +11,8 @@ import { CallDialog } from "@/components/booking/book";
 import { Duo } from "@/components/site/duo";
 import { Icon } from "@/components/site/icon";
 import { Failed, Field, FlowShell, FoundMe, Hidden, NEED_MSG, checkYou, emailBlur, first, SendButton, useEnquiry } from "@/components/enquiry/flow";
+import { useDraft } from "@/components/enquiry/draft";
+import { takeAnswers, type Answers } from "@/lib/booking/call-questions";
 import { CALL_CARD, DOORS } from "@/lib/photos";
 
 /* JG V3 Inquire (/inquire and /inquire/form). Both forms post
@@ -28,35 +30,6 @@ function useFrom() {
     if (/^[A-Za-z &]{1,40}$/.test(f)) setFrom(f);
   }, []);
   return ds ? from : "";
-}
-
-/** The draft through a reload (a phone's theme flip reloads the page): kept in the tab on the way out, given back
- *  only when this load is that reload, and never after Sent. */
-function useDraft<T>(key: string, value: T, restore: (d: T) => void, sent: boolean) {
-  const last = React.useRef(value);
-  React.useEffect(() => {
-    last.current = value;
-  });
-  React.useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem(key);
-      const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-      // kept, not taken, on a reload: the form can mount twice in one load
-      if (raw && nav?.type === "reload") restore(JSON.parse(raw));
-      else sessionStorage.removeItem(key);
-    } catch {}
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on load
-  }, []);
-  React.useEffect(() => {
-    const save = () => {
-      try {
-        if (sent) sessionStorage.removeItem(key);
-        else sessionStorage.setItem(key, JSON.stringify(last.current));
-      } catch {}
-    };
-    addEventListener("pagehide", save);
-    return () => removeEventListener("pagehide", save);
-  }, [key, sent]);
 }
 
 function Note({ from = "" }: { from?: string }) {
@@ -263,6 +236,7 @@ export function Contact() {
           <a href="https://instagram.com/juliangigola" rel="noopener">
             @juliangigola
           </a>
+          <Link href="/brand-inquiry">Brand campaign inquiry</Link>
         </div>
         <PageFoot bare />
       </section>
@@ -291,6 +265,19 @@ const TYPE: Record<string, string> = {
   "Event coverage": "event",
 };
 
+/** The call's questions, answered with a budget under the minimum, as this form words them ("Write to me instead"). */
+const fromCall = ({ kind, budget, when }: Answers) => {
+  const usd = Number(budget.replace(/\D/g, ""));
+  return {
+    kinds: [kind === "Event" ? "Event coverage" : KINDS.includes(kind) ? kind : "Something else"],
+    pick: {
+      when: when === "No date yet" ? "Flexible" : when === "Later" ? "Later this year" : when,
+      budget: BUDGET[!usd ? 4 : usd < 2000 ? 0 : usd < 5000 ? 1 : usd < 10000 ? 2 : 3],
+    },
+    msg: kind === "Wedding" ? "A wedding." : "",
+  };
+};
+
 export function CommissionForm() {
   const router = useRouter();
   const { state, pending, sent, st, send, ts } = useEnquiry();
@@ -310,6 +297,16 @@ export function CommissionForm() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration, the page is static
     if (kind) setKinds([kind]);
     setSeen(q.get("ref")?.slice(0, 80) ?? "");
+    const asked = takeAnswers();
+    if (!asked) return;
+    // before useDraft's own read: an older draft must not replace the answers just given
+    try {
+      sessionStorage.removeItem("jg-commission");
+    } catch {}
+    const a = fromCall(asked);
+    setKinds(a.kinds);
+    setPick(a.pick);
+    setV((v) => ({ ...v, msg: a.msg }));
   }, []);
   React.useEffect(() => {
     if (sent) scrollTo(0, 0);

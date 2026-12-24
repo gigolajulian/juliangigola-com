@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TodayDesk } from "@/components/leads/today";
 import { lead } from "./leads-fixtures";
@@ -131,6 +131,9 @@ describe("TodayDesk numbers while refreshing", () => {
 });
 
 describe("Gone quiet", () => {
+  // stageAt is NOW_ISO, so the desk's clock must read NOW_ISO too.
+  beforeEach(() => vi.useFakeTimers({ now: Date.parse(NOW_ISO), toFake: ["Date"] }));
+  afterEach(() => vi.useRealTimers());
   const quietLead = (id: string, name: string, days: number) =>
     lead(id, { name, stage: "Replied", stageAt: NOW_ISO, mail: { in: false, at: new Date(Date.now() - days * 86400e3).toISOString() } });
 

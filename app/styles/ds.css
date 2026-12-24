@@ -160,11 +160,11 @@ html[data-ds] .v3 .ds-more {
     color var(--ds-hover) var(--ds-out),
     border-color var(--ds-hover) var(--ds-out);
 }
-/* a 44px target around the 26px button */
+/* a 44px target around the 26px button: 24 inside its border, and 10 each side */
 html[data-ds] .v3 .ds-more::after {
   content: "";
   position: absolute;
-  inset: -9px 0;
+  inset: -10px 0;
 }
 @media (hover: hover) {
   html[data-ds] .v3 .ds-more:hover {
@@ -260,12 +260,23 @@ html[data-ds] .v3 .ds-full .ds-fr:not(.w) {
 html[data-ds] .v3 .ds-cap {
   margin: 8px 0 0;
 }
+/* A lone portrait's number starts at the photo's left edge, not at the page's: the photo is centered. */
+@media (min-width: 701px) {
+  html[data-ds] .v3 .ds-full:has(.ds-fr:not(.w)) .ds-cap {
+    width: min(calc(92svh * var(--ar)), calc(100vw - var(--g) - var(--gr)));
+    margin-inline: auto;
+  }
+}
 html[data-ds][data-v4pages~="view"] .v3 .ds-fr {
   cursor: zoom-in;
 }
 html[data-ds] .v3 .ds-fr:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
+}
+/* The sheet ends on the same gap as the spreads: its own foot was for the credits that followed it. */
+html[data-ds] .v3 #p-project .pj-flow {
+  padding-bottom: 0;
 }
 /* frames are square */
 html[data-ds] .v3 #p-project :is(.pj-r img, .pj-bts .grid > div) {
@@ -386,6 +397,21 @@ html[data-ds]:root .v3 .pj-next:has(.ds-nx-top) > b {
   line-height: 0.84;
   text-wrap: balance;
 }
+/* Beside its cover the Next band opens on a hairline, so the ask above it does not close on a second one. */
+@media (min-width: 1024px) and (min-height: 600px) {
+  html[data-ds] .v3 .pj-ask:has(+ .pj-next .ds-nx-top) {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  html[data-ds] .v3 .pj-next .ds-nx-top {
+    transition: color var(--ds-hover) var(--ds-out);
+  }
+  @media (hover: hover) {
+    html[data-ds]:root .v3 .pj-next:hover .ds-nx-top {
+      color: var(--ink);
+    }
+  }
+}
 @media (max-width: 1023px), (max-height: 599px) {
   html[data-ds]:root .v3 .pj-next:has(.ds-nx-top) {
     height: auto;
@@ -403,7 +429,7 @@ html[data-ds]:root .v3 .pj-next:has(.ds-nx-top) > b {
   html[data-ds]:root .v3 .pj-next:has(.ds-nx-top) .pj-stage::after {
     content: "";
     background:
-      linear-gradient(to bottom, rgb(var(--scrim) / 0.6), rgb(var(--scrim) / 0) 28%),
+      linear-gradient(to bottom, rgb(var(--scrim) / 0.76), rgb(var(--scrim) / 0) 28%),
       linear-gradient(to top, rgb(var(--scrim) / 0.72), rgb(var(--scrim) / 0) 50%);
   }
   html[data-ds]:root .v3 .pj-next .ds-nx-top {
@@ -1237,8 +1263,9 @@ html[data-ds] .v3 :is(.lg-clause h3, .nf-list .row .t, .ab-steps b, .kind b) {
 html[data-ds] .v3 .pj-case {
   display: grid;
   grid-template-columns: auto 1fr;
+  align-items: baseline;
   gap: 6px 18px;
-  margin: 18px 0 0;
+  margin: 0;
   max-width: 60ch;
 }
 html[data-ds] .v3 .pj-case dt {
@@ -1251,4 +1278,176 @@ html[data-ds] .v3 .pj-case dd {
   margin: 0;
   line-height: 1.55;
   text-wrap: pretty;
+}
+
+/* Case studies (lib/work/case-studies.ts): text between the photo blocks, the heading on the left and the words on the right. */
+html[data-ds] .v3 .cs {
+  display: grid;
+  gap: 24px 48px;
+  padding-block: var(--ds-rhythm);
+}
+html[data-ds] .v3 .cs h2 {
+  margin: 0;
+  font: 900 var(--ds-t-section) / 0.92 var(--display);
+  letter-spacing: var(--ds-track-title);
+  text-wrap: balance;
+}
+html[data-ds] .v3 .cs-p {
+  margin: 0;
+  max-width: 68ch;
+  font-size: 15px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+@media (min-width: 1024px) {
+  html[data-ds] .v3 .cs {
+    grid-template-columns: 1fr 1fr;
+  }
+  html[data-ds] .v3 .cs.lit h2 {
+    grid-column: 1 / -1;
+  }
+}
+html[data-ds] .v3 .cs-a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color var(--ds-hover) var(--ds-out);
+}
+html[data-ds] .v3 .cs-next {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 12px;
+}
+@media (hover: hover) {
+  html[data-ds] .v3 .cs-a:hover {
+    color: var(--accent);
+  }
+}
+
+/* Valgur's lighting setup (components/portfolio/light-plan.tsx). `--e` is how far it has tilted, 0 to 1. */
+html[data-ds] .v3 .lp {
+  --beam: var(--ink);
+  position: relative;
+  container-type: inline-size;
+  align-self: start;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--line);
+  overflow: clip;
+}
+html[data-ds][data-theme="light"] .v3 .lp {
+  --beam: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+html[data-ds] .v3 .lp svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+html[data-ds] .v3 .lp path {
+  vector-effect: non-scaling-stroke;
+}
+html[data-ds] .v3 .lp > .lbl {
+  position: absolute;
+  white-space: nowrap;
+}
+/* under a 390px phone (and at 200% zoom) the labels shrink with the box, so none is cut or meets another */
+@container (max-width: 356px) {
+  html[data-ds] .v3 .lp > .lbl {
+    font-size: clamp(9px, 3.07cqw, 11px);
+    letter-spacing: 0.06em;
+  }
+}
+html[data-ds] .v3 .lp .solid {
+  fill: var(--bg);
+}
+html[data-ds] .v3 .lp .head {
+  fill: var(--ink);
+  stroke: var(--bg);
+}
+html[data-ds] .v3 .lp .faint {
+  stroke-opacity: 0.4;
+}
+html[data-ds] .v3 .lp .stand {
+  stroke-opacity: 0.65;
+}
+html[data-ds] .v3 .lp .rock {
+  stroke-opacity: 0.5;
+}
+html[data-ds] .v3 .lp .dash {
+  stroke-dasharray: 4 5;
+}
+html[data-ds] .v3 .lp .edge {
+  stroke-width: 3;
+  stroke-opacity: calc(1 - var(--e, 0) * 0.5);
+}
+/* the room, there once the view tilts */
+html[data-ds] .v3 .lp .floor {
+  stroke-opacity: calc(var(--e, 0) * 0.18);
+}
+html[data-ds] .v3 .lp .screen {
+  stroke-opacity: calc(var(--e, 0) * 0.55);
+}
+html[data-ds] .v3 .lp .cloud {
+  stroke-opacity: calc(var(--e, 0) * 0.4);
+}
+html[data-ds] .v3 .lp .bm {
+  stroke: none;
+}
+html[data-ds] .v3 .lp .bm.off {
+  opacity: 0.08;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-ds] .v3 .lp .bm {
+    transition: opacity var(--ds-photo) var(--ds-out) calc(100ms + var(--i) * 350ms);
+  }
+  html[data-ds] .v3 .lp[data-wait] .bm {
+    opacity: 0;
+  }
+  html[data-ds] .v3 .lp[data-lit] .bm {
+    transition: opacity var(--ds-hover) var(--ds-out);
+  }
+}
+html[data-ds] .v3 .lp-list {
+  margin-top: 32px;
+  border-bottom: 1px solid var(--line);
+}
+html[data-ds] .v3 .lp-list button {
+  display: grid;
+  grid-template-columns: minmax(0, 10em) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+html[data-ds] .v3 .lp-list span:last-child {
+  color: var(--mute);
+  transition: color var(--ds-hover) var(--ds-out);
+}
+html[data-ds] .v3 .lp-list [aria-pressed="true"] span:last-child {
+  color: var(--ink);
+}
+html[data-ds] .v3 .lp-list [aria-pressed="true"] .lbl {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (hover: hover) {
+  html[data-ds] .v3 .lp-list button:hover span:last-child {
+    color: var(--ink);
+  }
+}
+html[data-ds] .v3 .lp-list button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }

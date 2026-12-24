@@ -53,6 +53,7 @@
 @import "./styles/editorial.css";
 @import "./styles/devices.css";
 @import "./styles/v3.css";
+@import "./styles/daypick.css"; /* the Day, Week, Month time picker (lib/flags/daypick.ts) */
 @import "./styles/motion-plan.css"; /* Motion plan items (docs/decisions.md) */
 @import "./styles/mtscroll.css"; /* v4 homepage (html[data-mtscroll], static in app/layout.tsx) */
 @import "./styles/v4pages.css"; /* inner pages plan (lib/flags/v4pages.ts) */
@@ -63,6 +64,9 @@
 @import "./styles/credits-hover.css"; /* credit hover card (?crhover=1, lib/flags/crhover.ts) */
 @import "./styles/icons.css"; /* icon motion (components/site/icon.tsx) */
 @import "./styles/wall.css"; /* the Wall, /portfolio's lens front end (lib/flags/wall.ts) */
+@import "./styles/call-questions.css"; /* before the free call (components/booking/call-questions.tsx) */
+@import "./styles/film-room.css"; /* /portfolio/video as the film room (?filmroom=1, lib/flags/filmroom.ts) */
+@import "./styles/work-list.css"; /* the portfolio index (?pfindex=1, lib/flags/pfindex.ts) */
 
 /* The booking status (`time-picker.tsx`): orbs circle while it is sent, then
    fold into a green ring and check. */

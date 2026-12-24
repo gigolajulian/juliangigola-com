@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import { BrandBlocks } from "@/components/portfolio/brand-blocks";
-import { BookCta } from "@/components/portfolio/book-cta";
-import { ctaLine } from "@/lib/booking/cta-line";
 import { BRANDS, brandBlocks } from "@/lib/work/brand-blocks";
 import { DISCIPLINE_SEO, brandCampaignsGraph } from "@/lib/og/seo";
 import { LdJson } from "@/components/site/ld-json";
@@ -26,7 +24,6 @@ export default function BrandCampaignsPage() {
     <>
       <LdJson data={graph} />
       <BrandBlocks next={onwards} />
-      <BookCta line={ctaLine()} />
     </>
   );
 }

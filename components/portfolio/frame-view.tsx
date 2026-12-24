@@ -334,6 +334,7 @@ export function FrameView({
     <dialog
       ref={ref}
       className="v3 fv"
+      data-lenis-prevent // the page behind holds still under the wheel (v3.css locks the native scroll)
       aria-label={f.alt}
       onClose={onClose}
       onCancel={(e) => {
@@ -459,7 +460,7 @@ export function FrameView({
         })}
       </div>
       <div className="fv-bar lbl">
-        <span>
+        <span aria-live="polite" aria-atomic="true">
           {pad((toward ?? at) + 1)} / {pad(n)}
         </span>
         {ask ? (

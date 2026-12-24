@@ -1,6 +1,6 @@
 "use client";
 
-import { errorText } from "@/lib/utils";
+import { cn, errorText } from "@/lib/utils";
 import * as React from "react";
 import { adminCall } from "@/lib/admin/admin-call";
 
@@ -55,6 +55,10 @@ type ClickMap = {
   targets: [string, number][];
   depth: number[];
 };
+
+/* The window each device's presses are laid over: they are kept as fractions of the visitor's own. */
+const FRAMES = { phone: { label: "Phone", w: 390, h: 844 }, desktop: { label: "Desktop", w: 1440, h: 900 } } as const;
+type Dev = keyof typeof FRAMES;
 
 const SHADES = { visits: "Visits", clicks: "Search clicks", impr: "Impressions" } as const;
 type Shade = keyof typeof SHADES;
@@ -275,12 +279,14 @@ function List({ title, rows }: { title: string; rows: string[][] }) {
   );
 }
 
-/* The page itself, live in a frame at 1440 x 900 and scaled to fit, with
+/* The page itself, live in a frame at a phone's or a desktop's size and scaled to fit, with
    the presses over it and the share of views that got 25/50/75/100% down
    the page beside it. The frame's own beacon stays off (`click-beacon`). */
 function ClickMapBlock({ tracked }: { tracked: Data["tracked"] }) {
   const paths = "error" in tracked ? [] : tracked;
   const [path, setPath] = React.useState("");
+  const [dev, setDev] = React.useState<Dev>("phone");
+  const frame = FRAMES[dev];
   const [map, setMap] = React.useState<ClickMap | null>(null);
   const [error, setError] = React.useState("");
   const [width, setWidth] = React.useState(0);
@@ -291,11 +297,11 @@ function ClickMapBlock({ tracked }: { tracked: Data["tracked"] }) {
   React.useEffect(() => {
     if (!current) return;
     let live = true;
-    ask<ClickMap>(`/api/seo?map=${encodeURIComponent(current)}`)
+    ask<ClickMap>(`/api/seo?map=${encodeURIComponent(current)}&dev=${dev}`)
       .then((m) => live && (setMap({ ...m, grid: m.grid ?? [] }), setError("")))
       .catch((e: Error) => live && setError(e.message));
     return () => void (live = false);
-  }, [current]);
+  }, [current, dev]);
 
   React.useEffect(() => {
     const el = box.current;
@@ -310,7 +316,7 @@ function ClickMapBlock({ tracked }: { tracked: Data["tracked"] }) {
     const c = canvas.current;
     if (!c || !map || !width) return;
     const w = (c.width = width);
-    const h = (c.height = (width * 900) / 1440);
+    const h = (c.height = (width * frame.h) / frame.w);
     const ctx = c.getContext("2d")!;
     const accent = getComputedStyle(c).getPropertyValue("--accent");
     const top = Math.max(1, ...map.grid.filter(([, y]) => y < 30).map(([, , n]) => n));
@@ -319,20 +325,33 @@ function ClickMapBlock({ tracked }: { tracked: Data["tracked"] }) {
       if (y >= 30) continue;
       const cx = ((x + 0.5) / 48) * w,
         cy = ((y + 0.5) / 30) * h,
-        r = w / 24;
+        r = (w * 60) / frame.w;
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
       g.addColorStop(0, `color-mix(in oklch, ${accent} ${Math.round(25 + (n / top) * 75)}%, transparent)`);
       g.addColorStop(1, "transparent");
       ctx.fillStyle = g;
       ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
     }
-  }, [map, width]);
+  }, [map, width, frame]);
 
   const src = current ? current.replace(/^([^#]*)/, "$1?intro=0") : "";
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-display text-lg uppercase tracking-[0]">Clicks and scroll</h3>
+        <div className="flex flex-wrap" role="group" aria-label="Device">
+          {(Object.keys(FRAMES) as Dev[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={dev === k}
+              onClick={() => dev !== k && (setMap(null), setDev(k))}
+              className={seg(dev === k)}
+            >
+              {FRAMES[k].label}
+            </button>
+          ))}
+        </div>
         <div className="flex flex-wrap" role="group" aria-label="Page">
           {paths.slice(0, 8).map((p) => (
             <button
@@ -349,20 +368,20 @@ function ClickMapBlock({ tracked }: { tracked: Data["tracked"] }) {
       </div>
       {"error" in tracked || error ? (
         <p className="label border border-border px-4 py-3 text-muted-foreground">
-          {"error" in tracked ? tracked.error : error} Desktop presses show up here once the beacon has run for a while.
+          {"error" in tracked ? tracked.error : error} Presses show up here once the beacon has run for a while.
         </p>
       ) : null}
       {current ? (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-          <div className="flex border border-border">
-            <div ref={box} className="relative min-w-0 flex-1 overflow-hidden" style={{ height: (width * 900) / 1440 || undefined }}>
+          <div className={cn("flex w-full border border-border", dev === "phone" && "max-w-[27rem]")}>
+            <div ref={box} className="relative min-w-0 flex-1 overflow-hidden" style={{ height: (width * frame.h) / frame.w || undefined }}>
               <iframe
-                key={src}
+                key={src + dev}
                 src={src}
-                title={`${current} at 1440 by 900`}
+                title={`${current} at ${frame.w} by ${frame.h}`}
                 tabIndex={-1}
                 className="pointer-events-none absolute left-0 top-0 origin-top-left opacity-50 grayscale"
-                style={{ width: 1440, height: 900, transform: `scale(${width / 1440})` }}
+                style={{ width: frame.w, height: frame.h, transform: `scale(${width / frame.w})` }}
               />
               <canvas ref={canvas} className="absolute inset-0 size-full" aria-label={`Where presses land on ${current}`} />
             </div>

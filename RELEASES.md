@@ -6,6 +6,66 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.649
+
+The budget dial on the call questions moves more smoothly, Editorial has a full body photo, and Wedding is last.
+
+## v3.0.648
+
+Booking a call now starts with a few short questions, and visitor counts are cleaner.
+
+## v3.0.647
+
+The booking page can ask each client a few extra questions, and the desk shows them.
+
+## v3.0.646
+
+The Leads desk gains the new mail and plan tools, the desk calendar and the film room are in, each behind its own switch.
+
+## v3.0.645
+
+Two more Contact plan form changes are in the code, off by default.
+
+## v3.0.644
+
+Case studies, leads fixes, the white client logo, the Brand inquiry links and the new email signature are live.
+
+## v3.0.643
+
+The client gallery, the booking time picker, a contract send guard and a Vite update are live.
+
+## v3.0.642
+
+The film room is in the code behind a flag that stays off.
+
+## v3.0.641
+
+The Brand campaigns page title is shorter.
+
+## v3.0.640
+
+Muse's Instagram leads reach the Leads desk as suggestions to pick from, and each lead can be marked paid or collab with a Collab view.
+
+## v3.0.639
+
+The photo viewer holds the page still behind it, the credits more button has a 44 pixel tap area, the desk calendar reads the saved hours, and saved replies can no longer be erased by an early save.
+
+## v3.0.638
+
+Pages show one footer instead of two, the brand inquiry headings are fixed, and the home page no longer downloads its wall photos twice.
+
+## v3.0.637
+
+Project pages get an Inquire bar on every set on phones, plus spacing and contrast fixes.
+
+## v3.0.636
+
+The graduation photos page shows its 14 photos again.
+
+## v3.0.635
+
+The Book a session bar on portfolio pages is removed, and three stale leads tests have their clock pinned.
+
 ## v3.0.634
 
 Leads desk: Instagram lead import and a Source filter
