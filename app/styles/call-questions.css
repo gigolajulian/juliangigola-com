@@ -5,10 +5,10 @@
 .v3 .cq button{padding:0;background:none;border:0;border-radius:0;color:var(--ink);text-align:left;cursor:pointer}
 .v3 .cq-priced{margin:0;padding:12px 0;border-block:1px solid var(--line)}
 
-/* kinds: a row that swipes, 4:3 on a computer (a cut tile shows there is more) and tall on a phone; the words are on the photo in both themes */
+/* kinds: a row that swipes, tall like the photos (a cut tile shows there is more); the words are on the photo in both themes */
 .v3 .cq-kinds{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
 .v3 .cq-kinds button:focus-visible{outline-offset:-3px}
-.v3 .cq-kinds button{position:relative;flex:none;width:calc((100% - 24px)/3.3);aspect-ratio:4/3;overflow:hidden;background:var(--night);color:rgb(var(--on-photo))}
+.v3 .cq-kinds button{position:relative;flex:none;width:max(108px,calc((100% - 40px)/5.4));aspect-ratio:3/4;overflow:hidden;background:var(--night);color:rgb(var(--on-photo))}
 .v3 .cq-kinds img{object-fit:cover;object-position:50% 30%;opacity:.72;transition:opacity var(--ds-hover) var(--ds-out)}
 .v3 .cq-kinds button::after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,rgb(var(--scrim) / .87))}
 .v3 .cq-kinds b{position:absolute;z-index:1;left:10px;right:6px;bottom:11px;font:800 1rem/1.08 var(--display);letter-spacing:-.025em}
@@ -75,7 +75,7 @@
 @media (max-width:800px){
   .v3 .cq{gap:20px}
   .v3 .cq-kinds{scroll-snap-type:x proximity;scroll-padding-inline:var(--g);margin-inline:calc(-1 * var(--g)) calc(-1 * var(--gr));padding-inline:var(--g) var(--gr)}
-  .v3 .cq-kinds button{width:138px;aspect-ratio:3/4;scroll-snap-align:start}
+  .v3 .cq-kinds button{width:138px;scroll-snap-align:start}
   .v3 .cq-kinds b{font-size:1.375rem;line-height:1;letter-spacing:-.045em}
   .v3 .cq-amt b{font-size:1.625rem}
   .v3 .cq-ruler{height:60px}
