@@ -6,6 +6,14 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.651
+
+Calls now need at least 6 hours' notice, and a new plan your shoot form is in, off by default.
+
+## v3.0.650
+
+The cards on the call questions are tall again on a computer, and search engines read the About page as my profile.
+
 ## v3.0.649
 
 The budget dial on the call questions moves more smoothly, Editorial has a full body photo, and Wedding is last.

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ReferencePicks } from "@/components/reference-picks";
@@ -12,8 +13,12 @@ import { Duo } from "@/components/site/duo";
 import { Icon } from "@/components/site/icon";
 import { Failed, Field, FlowShell, FoundMe, Hidden, NEED_MSG, checkYou, emailBlur, first, SendButton, useEnquiry } from "@/components/enquiry/flow";
 import { useDraft } from "@/components/enquiry/draft";
+import { usePlanForm } from "@/lib/flags/planform";
 import { takeAnswers, type Answers } from "@/lib/booking/call-questions";
 import { CALL_CARD, DOORS } from "@/lib/photos";
+
+/* Its own chunk: nothing of the planner loads while its flag is off. */
+const PlanForm = dynamic(() => import("@/components/contact/plan-form").then((m) => m.PlanForm));
 
 /* JG V3 Inquire (/inquire and /inquire/form). Both forms post
    through the site's enquiry action (`lib/leads/enquiry-action.ts`) with its
@@ -175,29 +180,36 @@ function Note({ from = "" }: { from?: string }) {
 
 export function Contact() {
   const from = useFrom();
+  const plan = usePlanForm();
   return (
     <div className="v3 contents">
       <section className="v3page" id="p-inquire">
-        <div className="pg-head">
-          {from ? <DsEye path={`Contact · from ${from}`} /> : null}
-          <h1 className="pg-t">Get in touch</h1>
-          <DsMeta>
-            <span>Write to me, or book a call</span>
-          </DsMeta>
-        </div>
-        <div className="reach">
-          <Note from={from} />
-          <div className="reach-call">
-            <Duo dark={CALL_CARD.d} light={CALL_CARD.l} alt="" sizes="(max-width: 800px) 100vw, 40vw" />
-            <div className="rc-in">
-              <h2>Book a consultation</h2>
-              <p>15 minutes, phone or video. Pick a time on my calendar.</p>
-              <div>
-                <CallDialog />
+        {plan ? (
+          <PlanForm from={from} />
+        ) : (
+          <>
+            <div className="pg-head">
+              {from ? <DsEye path={`Contact · from ${from}`} /> : null}
+              <h1 className="pg-t">Get in touch</h1>
+              <DsMeta>
+                <span>Write to me, or book a call</span>
+              </DsMeta>
+            </div>
+            <div className="reach">
+              <Note from={from} />
+              <div className="reach-call">
+                <Duo dark={CALL_CARD.d} light={CALL_CARD.l} alt="" sizes="(max-width: 800px) 100vw, 40vw" />
+                <div className="rc-in">
+                  <h2>Book a consultation</h2>
+                  <p>15 minutes, phone or video. Pick a time on my calendar.</p>
+                  <div>
+                    <CallDialog />
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
+          </>
+        )}
         <div className="ab-steps in-steps">
           <h2 className="lbl mute">How a commission runs</h2>
           <ol>

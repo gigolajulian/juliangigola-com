@@ -77,7 +77,9 @@ export function useReferences(resync: unknown) {
   const add = async (list: FileList | null) => {
     const files = [...(list ?? [])].filter((f) => f.type.startsWith("image/") || /\.hei[cf]$/i.test(f.name)).slice(0, room);
     const shrunk = await Promise.all(files.map(shrink));
-    setUploads((u) => [...u, ...shrunk.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+    const more = shrunk.map((file) => ({ file, url: URL.createObjectURL(file) }));
+    // photos picked while these shrank have taken room since
+    setUploads((u) => [...u, ...more.slice(0, Math.max(0, MAX_REFS - u.length - keep.current.picks.length))]);
   };
   const drop = (i: number) =>
     setUploads((u) => {
