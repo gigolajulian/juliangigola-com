@@ -65,6 +65,14 @@ describe("the name", () => {
   });
 });
 
+describe("the button", () => {
+  it("sits on the right in every client mail that has one", () => {
+    const c = { id: "c1", to: { name: "Ana Reyes" }, text: "The terms." };
+    for (const m of [proofMail(proof(), []), deliveryMail(proof()), deliveryMail(proof(), 2), reminderMail(proof(), "proofs"), reminderMail(proof(), "finals"), contractMail(c)])
+      expect(m.html, m.subject).toMatch(/<td align="right" style="text-align:right;[^>]*><a href="https:[^>]*class="mono cta"/);
+  });
+});
+
 describe("contractMail", () => {
   const text =
     "Agreement\n\nType of services: Portrait <session>\nDate, time and location: Saturday, January 16, 2027, Baker Beach\n\nTotal payment: $650\nDeposit: $150";

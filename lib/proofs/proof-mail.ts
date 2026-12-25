@@ -63,6 +63,10 @@ const rows = (r: [string, string][]) =>
     )
     .join("")}</table></td></tr>`;
 
+/** The mail's one button, on the right edge of the text (`align` too: some mail apps drop the style). `above` px under what precedes it. */
+const button = (url: string, text: string, above: number) =>
+  `<tr><td align="right" style="text-align:right;padding:${above}px 0 30px"><a href="${url}" class="mono cta" style="display:inline-block;padding:14px 20px;background:${C.fg};color:${C.bg};text-decoration:none;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase">${text}</a></td></tr>`;
+
 /** The "Your proofs are ready" mail. `strip` is up to four frames sent inline. */
 export function proofMail(p: Proof, strip: { id: string; bytes: Uint8Array }[]) {
   const url = proofUrl(publicId(p));
@@ -92,7 +96,7 @@ export function proofMail(p: Proof, strip: { id: string; bytes: Uint8Array }[]) 
 ${p.note ? `<tr><td class="mono fg rule" style="font-size:13px;line-height:1.65;color:${C.fg};padding:0 0 30px 14px;border-left:1px solid ${C.ac}">${esc(p.note)}</td></tr>` : ""}
 ${imgs}
 ${rows(terms)}
-<tr><td style="padding:28px 0 30px"><a href="${url}" class="mono cta" style="display:inline-block;padding:14px 20px;background:${C.fg};color:${C.bg};text-decoration:none;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase">Open proofs</a></td></tr>
+${button(url, "Open proofs", 28)}
 <tr><td class="mono mu" style="font-size:13px;line-height:1.9;color:${C.mu}">1. Tap the ring on a frame to select it. Tap the photo to see it large.<br>2. Hit Send selects. Extras are paid at checkout.<br>3. I retouch your selects and email you the finals.</td></tr>`,
   );
   const text = [
@@ -145,7 +149,7 @@ export function deliveryMail(p: Proof, added = 0) {
 <tr><td class="mono mu" style="font-size:13px;line-height:1.65;color:${C.mu};padding-bottom:${p.note ? 18 : 30}px">${esc(lead)}</td></tr>
 ${p.note ? `<tr><td class="mono fg rule" style="font-size:13px;line-height:1.65;color:${C.fg};padding:0 0 30px 14px;border-left:1px solid ${C.ac}">${esc(p.note)}</td></tr>` : ""}
 ${rows(terms)}
-<tr><td style="padding:28px 0 30px"><a href="${url}" class="mono cta" style="display:inline-block;padding:14px 20px;background:${C.fg};color:${C.bg};text-decoration:none;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase">See your photos</a></td></tr>
+${button(url, "See your photos", 28)}
 <tr><td class="mono mu" style="font-size:13px;line-height:1.9;color:${C.mu}">Save a copy somewhere safe. The link closes${closes ? ` on ${closes}` : ""}.</td></tr>`,
   );
   const text = [
@@ -183,7 +187,7 @@ export function reminderMail(p: Proof, stage: "proofs" | "finals") {
     `<tr><td class="mono ac" style="${label};padding-bottom:10px">${finals ? "Finals" : "Proofs"}</td></tr>
 <tr><td class="mono fg" style="font-size:22px;line-height:1.3;color:${C.fg};padding-bottom:16px">${esc(subject)}.</td></tr>
 <tr><td class="mono mu" style="font-size:13px;line-height:1.65;color:${C.mu};padding-bottom:30px">${esc(lead)}</td></tr>
-<tr><td style="padding:0 0 30px"><a href="${url}" class="mono cta" style="display:inline-block;padding:14px 20px;background:${C.fg};color:${C.bg};text-decoration:none;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase">${cta}</a></td></tr>`,
+${button(url, cta, 0)}`,
   );
   const text = [`${subject}.`, "", lead, "", `${cta}: ${url}`, "", "Questions? Reply to this email.", SIG_TEXT].join("\n");
   return { subject, html, text, attachments: [] };
@@ -403,7 +407,7 @@ export function contractMail(c: ContractMailIn) {
 ${said(hi, 12)}
 ${said(lead, 28)}
 ${shoot.length ? rows(shoot) : ""}
-<tr><td align="right" style="text-align:right;padding:${shoot.length ? 28 : 0}px 0 30px"><a href="${url}" class="mono cta" style="display:inline-block;padding:14px 20px;background:${C.fg};color:${C.bg};text-decoration:none;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase">Read and sign</a></td></tr>
+${button(url, "Read and sign", shoot.length ? 28 : 0)}
 ${said(ask, 0)}`,
     `<span class="fg" style="font-size:13px;color:${C.fg}">Thanks again,</span>`,
     14,
