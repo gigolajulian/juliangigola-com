@@ -146,6 +146,39 @@ describe("LeadsDesk", () => {
     expect(screen.getAllByRole("heading", { name: "Noor" }).length).toBeGreaterThan(0);
   });
 
+  it("asks before a notification leaves a lead that has only just come up", async () => {
+    const sw = new EventTarget();
+    Object.defineProperty(navigator, "serviceWorker", { value: sw, configurable: true });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) =>
+        Promise.resolve(
+          Response.json(
+            url.includes("templates")
+              ? { templates: [] }
+              : url.includes("traffic")
+                ? { visits: 0, days: [] }
+                : url.includes("?id=new") || init?.method === "PATCH"
+                  ? { lead: { ...lead, id: undefined, email: "new@x.com", name: "Noor", events: [] } }
+                  : { leads: [lead] },
+          ),
+        ),
+      ),
+    );
+    vi.stubGlobal("confirm", vi.fn(() => false));
+    history.replaceState(null, "", "/admin/leads?lead=new");
+    // In the same turn as the change to the page, before anything React has left for later.
+    const seen = new MutationObserver(() => {
+      if (!screen.queryAllByRole("heading", { name: "Noor" }).length) return;
+      seen.disconnect();
+      sw.dispatchEvent(new MessageEvent("message", { data: { lead: "a" } }));
+    });
+    seen.observe(document.body, { childList: true, subtree: true, characterData: true });
+    render(<LeadsDesk />);
+    await waitFor(() => expect(window.confirm).toHaveBeenCalled(), { timeout: 4000 });
+    expect(screen.getAllByRole("heading", { name: "Noor" }).length).toBeGreaterThan(0);
+  });
+
   it("opens the notification's lead after a failed load, on Retry", async () => {
     let down = true;
     vi.stubGlobal(
