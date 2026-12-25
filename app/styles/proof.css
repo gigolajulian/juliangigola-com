@@ -396,23 +396,33 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 .proof-no{max-width:calc(100% - 64px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* /contract/<id>: the delivery gate's type and fields, one reading column. */
-.ctr{max-width:760px;padding:0 28px 120px}
+.ctr{padding:0 28px 120px}
+.ctr>*{max-width:704px}
 .ctr-who{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:22px 0;border-top:1px solid var(--p-hl);border-bottom:1px solid var(--p-hl);font:13px/1.65 var(--p-mono);color:var(--muted-foreground)}
 .ctr-who p{margin:0}
 .ctr-who b{display:block;font-weight:400;color:var(--foreground)}
 .ctr-text{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.75 var(--p-mono);margin:32px 0 48px}
-.ctr-sign{display:flex;flex-direction:column;gap:22px;max-width:460px;padding-top:32px;border-top:1px solid var(--p-hl)}
+.ctr-sign{display:flex;flex-direction:column;gap:22px;max-width:460px;padding-top:32px;border-top:1px solid var(--p-hl);scroll-margin-top:72px}
+.ctr-sign:focus{outline:none}
+/* Go to signature. Sticky and in the flow between the text and the fields, so it can never cover the last line or a field. */
+.ctr>.ctr-bar{position:sticky;bottom:0;z-index:7;max-width:none;margin:0 -28px;padding:12px max(28px,100% - 676px) calc(12px + env(safe-area-inset-bottom)) 28px;background:var(--background);border-top:1px solid var(--p-hl);transition:opacity .2s ease-out,visibility .2s}
+.ctr>.ctr-bar[data-off]{opacity:0;visibility:hidden}
+/* The right padding ends the button where the 704px text ends. */
+.ctr-bar .proof-btn{display:block;width:max-content;margin-left:auto;text-align:center;text-decoration:none}
+@media (prefers-reduced-motion:reduce){.ctr>.ctr-bar{transition:none}}
 .ctr-sign label{display:flex;flex-direction:column;gap:6px}
 .ctr-sign input:not([type=checkbox]){text-transform:none;width:100%;background:none;border:0;border-bottom:1px solid var(--foreground);color:var(--foreground);font:16px var(--p-mono);padding:10px 0;outline:none;border-radius:0}
 .ctr-sign .ctr-agree{flex-direction:row;align-items:center;gap:12px;font:13px var(--p-mono);min-height:44px;cursor:pointer}
 .ctr-agree input{width:20px;height:20px;accent-color:var(--foreground);margin:0}
 .ctr-sign .proof-err{margin:0}
-.ctr-sign>.proof-btn{align-self:flex-start;transition:opacity .25s ease}
+.ctr-sign>.proof-btn{align-self:flex-end;transition:opacity .25s ease}
 .ctr-sign>.proof-btn[data-off]{opacity:.35}
 .ctr-done{font:13px/1.8 var(--p-mono);color:var(--muted-foreground);padding-top:32px;border-top:1px solid var(--p-hl);overflow-wrap:anywhere}
 .ctr-done b{font-weight:500;color:var(--foreground)}
 @media (max-width:767px){
   .ctr{padding:0 22px 96px}
+  .ctr>.ctr-bar{margin:0 -22px;padding-inline:22px}
+  .ctr-bar .proof-btn{width:auto}
   .ctr-who{grid-template-columns:1fr;gap:16px}
   .ctr-sign>.proof-btn{align-self:stretch}
 }
@@ -423,10 +433,11 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
   html:has(.ctr),html:has(.ctr) body,.proof{--background:#fff;--foreground:#111;--muted-foreground:#444;--border:#bbb;--accent:#111;background:#fff!important;color:#111!important}
   html:has(.ctr) body>*:not(:has(.proof)):not(.proof){display:none!important}
   .proof{min-height:0}
-  .proof-top,.ctr-sign,.ctr-print{display:none!important}
+  .proof-top,.ctr-sign,.ctr-bar,.ctr-print{display:none!important}
   .proof-intro{padding:0 0 20px!important}
   .proof-intro .proof-lab{margin-bottom:10px}
-  .ctr{max-width:none;padding:0}
+  .ctr{padding:0}
+  .ctr>*{max-width:none}
   .ctr-who{padding:16px 0}
   .ctr-text{font-size:10.5pt;line-height:1.6;margin:24px 0 32px}
   .ctr-mark,.ctr-done{break-inside:avoid}
