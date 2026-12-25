@@ -128,6 +128,8 @@
   flex: none;
   display: flex;
   align-items: center;
+  /* the 44px tools in the 40px row: as they came in the bar grew 4px and the whole page under it jumped */
+  margin-block: -2px;
 }
 .v3 #p-work.wall-on .wtslot:empty {
   display: none;
@@ -140,6 +142,8 @@
   background: none;
   border: 0;
   translate: none;
+  /* they fade in with the scroll, without the header's 18px rise: in this 40px row it carried them over the bar's line */
+  transform: none;
   pointer-events: auto;
 }
 @media (min-width: 701px) {

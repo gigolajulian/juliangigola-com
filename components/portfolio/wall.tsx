@@ -104,7 +104,8 @@ export function LensBar({
       hdr = document.querySelector<HTMLElement>(".site-hdr");
     if (!el || !host || !hdr) return;
     const set = () => {
-      host.style.setProperty("--wh", `${hdr.offsetHeight}px`);
+      // the fraction too: offsetHeight rounds 60.67 up to 61, and the photos showed through the line left between them
+      host.style.setProperty("--wh", `${hdr.getBoundingClientRect().height}px`);
     };
     set();
     const ro = new ResizeObserver(set);
