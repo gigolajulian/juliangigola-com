@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ContractSign } from "@/components/contracts/sign";
 import type { PublicContract } from "@/lib/contracts/contract";
 
@@ -45,6 +45,58 @@ describe("ContractSign", () => {
     agree();
     expect(off()).toBe(false);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("goes to the signature without agreeing or filling anything, and the bar leaves once signed", async () => {
+    const { fetch, sign, off } = setup();
+    const form = screen.getByRole("form", { name: "Sign the contract" });
+    form.scrollIntoView = vi.fn();
+    fireEvent.click(screen.getByRole("link", { name: "Go to signature" }));
+    expect(form.scrollIntoView).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(form);
+    expect(screen.getByRole<HTMLInputElement>("checkbox").checked).toBe(false);
+    expect(off()).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
+    fill("Ana Reyes", "ana@x.com");
+    typedName();
+    agree();
+    fireEvent.click(sign);
+    await waitFor(() => screen.getByRole("status"));
+    expect(screen.queryByRole("link", { name: "Go to signature" })).toBeNull();
+  });
+
+  it("hides the bar while the fields are on screen or above, and brings it back above them", () => {
+    let tell: (e: object[]) => void = () => {};
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private f: typeof tell) {}
+        // The header's link has an observer of its own; only the form's is told here.
+        observe(el: Element) {
+          if (el.id === "sign") tell = this.f;
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    setup();
+    const bar = screen.getByRole("link", { name: "Go to signature" }).parentElement!;
+    const at = (isIntersecting: boolean, top: number) => act(() => tell([{ isIntersecting, boundingClientRect: { top } }]));
+    at(false, 3000);
+    expect(bar.hasAttribute("data-off")).toBe(false);
+    at(true, 400);
+    expect(bar.hasAttribute("data-off")).toBe(true);
+    at(false, -900);
+    expect(bar.hasAttribute("data-off"), "past the fields").toBe(true);
+    at(false, 3000);
+    expect(bar.hasAttribute("data-off")).toBe(false);
+    act(() =>
+      tell([
+        { isIntersecting: false, boundingClientRect: { top: 3000 } },
+        { isIntersecting: true, boundingClientRect: { top: 200 } },
+      ]),
+    );
+    expect(bar.hasAttribute("data-off"), "two crossings at once: the last counts").toBe(true);
   });
 
   it("signs with the typed name: posts name, email, agree, hash and typed, then shows the record", async () => {

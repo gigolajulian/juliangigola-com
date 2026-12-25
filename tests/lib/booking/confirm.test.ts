@@ -36,7 +36,8 @@ describe("confirmMail", () => {
     expect(m.text).toContain("When: Sat, Nov 21, 10:00 to 11:00 AM PST, 60 minutes");
     expect(m.text).toContain("Booking: abcdef12");
     expect(m.text).toContain("https://juliangigola.com/booking/t?do=reschedule");
-    expect(m.attachments.map((a) => a.contentId)).toEqual(["name-w", "name-ink"]);
+    expect(m.html).not.toContain("<img");
+    expect(m.html.match(/>Julian Gigola</g), "the name, in the signature only").toHaveLength(1);
   });
 
   it("escapes what the client typed", () => {
@@ -146,17 +147,17 @@ describe("sendConfirm", () => {
     });
   });
 
-  it("retries without the inline logo, linking it instead", async () => {
+  it("tries once more when the first send fails", async () => {
     const sent: Record<string, unknown>[] = [];
     const mailer = {
       send: async (m: Record<string, unknown>) => {
-        if (m.attachments) throw new Error("inline parts refused");
         sent.push(m);
+        if (sent.length === 1) throw new Error("mail is down");
       },
     };
     expect(await sendConfirm(mailer as never, base)).toBe(confirmMail(base).subject);
-    expect(sent[0].html).toContain("https://juliangigola.com/email-name-w.png");
-    expect(sent[0].html).not.toContain("cid:name-w");
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
   });
 
   it("answers false when the mail cannot go at all", async () => {

@@ -300,19 +300,17 @@ describe("the client's confirmation", () => {
     expect(sent).toEqual([]);
   });
 
-  it("sends the client's mail with linked logos when the inline ones are refused", async () => {
-    const tries: { html: string; attachments?: unknown[] }[] = [];
+  it("sends the client's mail again when the first send fails", async () => {
+    const tries: { html: string }[] = [];
     ctx.env.CLIENT_EMAIL = {
-      send: async (m: { html: string; attachments?: unknown[] }) => {
+      send: async (m: { html: string }) => {
         tries.push(m);
-        if (m.attachments) throw new Error("bad shape");
+        if (tries.length === 1) throw new Error("mail is down");
       },
     };
     expect((await deliver(paid())).status).toBe(200);
     expect(tries).toHaveLength(2);
-    expect(tries[1].html).toContain('src="https://juliangigola.com/email-name-w.png"');
-    expect(tries[1].html).toContain('src="https://juliangigola.com/email-name-ink.png"');
-    expect(tries[1].html).not.toContain("cid:");
+    expect(tries[1].html).toBe(tries[0].html);
   });
 
   it("keeps the booking when the client's mail fails, and escapes what they typed", async () => {
@@ -324,7 +322,7 @@ describe("the client's confirmation", () => {
     expect((await deliver(paid())).status).toBe(200);
     expect(kv().json(`deposit:${PI}`).status).toBe("booked");
     const { confirmMail } = await import("@/lib/booking/confirm");
-    const { html, attachments } = confirmMail({
+    const { html } = confirmMail({
       name: "<b>x</b>",
       email: "x@example.com",
       session: "Portraits",
@@ -333,8 +331,8 @@ describe("the client's confirmation", () => {
       uid: "u",
       manage: null,
     });
-    // The name rides inline: a remote logo showed broken in Gmail.
-    for (const { contentId } of attachments) expect(html).toContain(`src="cid:${contentId}"`);
+    // The name is the signature's live text: a remote logo showed broken in Gmail.
+    expect(html).not.toContain("<img");
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("<b>x</b>");
     expect(
@@ -518,7 +516,10 @@ describe("the notice rule", () => {
     const now = Date.parse(START) - 48 * 3600e3 + 3 * 6e4;
     vi.useFakeTimers({ now, toFake: ["Date"] });
     try {
-      const body = JSON.stringify({ ...JSON.parse(paid()), data: { object: { ...JSON.parse(paid()).data.object, created: Math.floor((now - 5 * 6e4) / 1000) } } });
+      const body = JSON.stringify({
+        ...JSON.parse(paid()),
+        data: { object: { ...JSON.parse(paid()).data.object, created: Math.floor((now - 5 * 6e4) / 1000) } },
+      });
       expect((await deliver(body)).status).toBe(200);
       expect(calls.filter(inserted)).toHaveLength(1);
       expect(calls.some((c) => c.url.endsWith("/refunds"))).toBe(false);
