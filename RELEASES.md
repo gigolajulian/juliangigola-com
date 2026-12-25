@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.653
+
+On the portfolio page the search and view buttons fade in once as they meet the header, the page no longer jumps 4px, and the header and toolbar share one sheet of frost (#2481).
+
 ## v3.0.652
 
 The contract email has a new look, client emails show the name once with the button on the right, and the contract page has a Go to signature bar (#2476).
