@@ -10,6 +10,9 @@ for (const width of [1440, 900, 390])
     await page.waitForFunction(() => Object.keys(document.body).some((k) => k.startsWith("__reactFiber")));
     // what a display scale or a zoom gives: no whole pixels
     await page.addStyleTag({ content: ".v3 .site-hdr.site-hdr.site-hdr{height:60.4px!important;box-sizing:border-box}" });
+    // settled first: the fonts move the row, and the smooth scroll starts once the page is idle
+    await page.locator("html.lenis").waitFor({ state: "attached" });
+    await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
     const row = await page.evaluate(() => document.querySelector("#p-work .wtools")!.getBoundingClientRect().top + scrollY);
     const at = async (y: number) => {
       await page.evaluate((to) => scrollTo({ top: to, behavior: "instant" }), y);
