@@ -75,6 +75,7 @@ describe("contractMail", () => {
     expect(m.text).toContain("Hi Ana,\n\nThank you for booking with me.");
     expect(m.text).toContain("Shoot: Portrait <session>\nWhen and where: Saturday, January 16, 2027, Baker Beach\nTotal: $650\n");
     expect(m.text).toContain("Read and sign: https://juliangigola.com/contract/abc");
+    expect(m.html).toMatch(/<td align="right"[^>]*><a href="https:\/\/juliangigola\.com\/contract\/abc"/); // mail apps keep the attribute
     expect(m.html).not.toContain("<session>");
     expect(m.html).toContain('href="https://juliangigola.com/contract/abc"');
   });

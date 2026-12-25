@@ -405,16 +405,17 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 .ctr-sign{display:flex;flex-direction:column;gap:22px;max-width:460px;padding-top:32px;border-top:1px solid var(--p-hl);scroll-margin-top:72px}
 .ctr-sign:focus{outline:none}
 /* Go to signature. Sticky and in the flow between the text and the fields, so it can never cover the last line or a field. */
-.ctr>.ctr-bar{position:sticky;bottom:0;z-index:7;max-width:none;margin:0 -28px;padding:12px 28px calc(12px + env(safe-area-inset-bottom));background:var(--background);border-top:1px solid var(--p-hl);transition:opacity .2s ease-out,visibility .2s}
+.ctr>.ctr-bar{position:sticky;bottom:0;z-index:7;max-width:none;margin:0 -28px;padding:12px max(28px,100% - 676px) calc(12px + env(safe-area-inset-bottom)) 28px;background:var(--background);border-top:1px solid var(--p-hl);transition:opacity .2s ease-out,visibility .2s}
 .ctr>.ctr-bar[data-off]{opacity:0;visibility:hidden}
-.ctr-bar .proof-btn{display:block;width:max-content;text-align:center;text-decoration:none}
+/* The right padding ends the button where the 704px text ends. */
+.ctr-bar .proof-btn{display:block;width:max-content;margin-left:auto;text-align:center;text-decoration:none}
 @media (prefers-reduced-motion:reduce){.ctr>.ctr-bar{transition:none}}
 .ctr-sign label{display:flex;flex-direction:column;gap:6px}
 .ctr-sign input:not([type=checkbox]){text-transform:none;width:100%;background:none;border:0;border-bottom:1px solid var(--foreground);color:var(--foreground);font:16px var(--p-mono);padding:10px 0;outline:none;border-radius:0}
 .ctr-sign .ctr-agree{flex-direction:row;align-items:center;gap:12px;font:13px var(--p-mono);min-height:44px;cursor:pointer}
 .ctr-agree input{width:20px;height:20px;accent-color:var(--foreground);margin:0}
 .ctr-sign .proof-err{margin:0}
-.ctr-sign>.proof-btn{align-self:flex-start;transition:opacity .25s ease}
+.ctr-sign>.proof-btn{align-self:flex-end;transition:opacity .25s ease}
 .ctr-sign>.proof-btn[data-off]{opacity:.35}
 .ctr-done{font:13px/1.8 var(--p-mono);color:var(--muted-foreground);padding-top:32px;border-top:1px solid var(--p-hl);overflow-wrap:anywhere}
 .ctr-done b{font-weight:500;color:var(--foreground)}

@@ -403,7 +403,7 @@ export function contractMail(c: ContractMailIn) {
 ${said(hi, 12)}
 ${said(lead, 28)}
 ${shoot.length ? rows(shoot) : ""}
-<tr><td style="padding:${shoot.length ? 28 : 0}px 0 30px"><a href="${url}" class="mono cta" style="display:inline-block;padding:14px 20px;background:${C.fg};color:${C.bg};text-decoration:none;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase">Read and sign</a></td></tr>
+<tr><td align="right" style="text-align:right;padding:${shoot.length ? 28 : 0}px 0 30px"><a href="${url}" class="mono cta" style="display:inline-block;padding:14px 20px;background:${C.fg};color:${C.bg};text-decoration:none;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase">Read and sign</a></td></tr>
 ${said(ask, 0)}`,
     `<span class="fg" style="font-size:13px;color:${C.fg}">Thanks again,</span>`,
     14,
