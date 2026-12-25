@@ -110,9 +110,10 @@ export function ContractBlock({
     api<Got>({ method: "PATCH", body: JSON.stringify({ id: c.id, ...edit, send }) })
       .then(async (o) => {
         shown(o);
+        // Before the clipboard, which may wait on him: the lead's new version is on the page with the sent line.
+        if (send) changed(o.lead);
         if (send === "link" && o.url) await navigator.clipboard.writeText(o.url).catch(() => undefined);
         setNote(send === "mail" ? `Sent to ${o.contract?.to.email}.` : send === "link" ? "Link copied." : "Saved.");
-        if (send) changed(o.lead);
       })
       .catch((e: unknown) => setNote(errorText(e)));
   };

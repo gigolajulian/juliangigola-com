@@ -229,8 +229,9 @@ function useLeadDetail({
   );
 
   // The rev this screen holds, read at send time (a ref, so `patch` stays stable for the lead).
+  // A layout effect: set before the page can be clicked, so a quick click never sends the rev before this one.
   const rev = React.useRef<number | undefined>(undefined);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     rev.current = lead?.rev;
   }, [lead]);
   // Marked opened or not once here, by the clock below or by hand: the clock leaves it be.
