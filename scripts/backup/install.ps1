@@ -7,6 +7,9 @@ $ErrorActionPreference = "Stop"
 $dest = Join-Path $env:USERPROFILE ".jg-backup\bin"
 New-Item -ItemType Directory -Force $dest | Out-Null
 Copy-Item (Join-Path $PSScriptRoot "*.mjs") $dest -Force
+# kv.mjs runs this exact wrangler, so nothing is downloaded at 1 AM
+npm install --prefix (Join-Path $env:USERPROFILE ".jg-backup") --save-exact --no-audit --no-fund wrangler@4.177.0
+if ($LASTEXITCODE) { throw "wrangler did not install" }
 $node = (Get-Command node).Source
 $action = New-ScheduledTaskAction -Execute $node -Argument "`"$dest\nightly.mjs`""
 $trigger = New-ScheduledTaskTrigger -Daily -At 1:00AM
