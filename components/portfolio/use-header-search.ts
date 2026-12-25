@@ -45,6 +45,8 @@ export function useHeaderSearch(canvas: boolean, at: number | null) {
       const r = tools.getBoundingClientRect();
       const p = Math.min(1, Math.max(0, (60 - r.top) / (r.height || 1)));
       slot()?.style.setProperty("--pp", p.toFixed(3));
+      // The Wall: from here the header and the lens row stand on one sheet of glass (wall.css).
+      document.documentElement.toggleAttribute("data-pfglass", p >= 1 && !!document.querySelector("#p-work .wtslot"));
       const on = p > 0;
       // iOS scrolls the page as the keyboard rises: with nothing typed yet, the open header bar stays (QA).
       const f = document.activeElement as HTMLInputElement | null;
@@ -73,6 +75,7 @@ export function useHeaderSearch(canvas: boolean, at: number | null) {
       removeEventListener("scroll", tick);
       removeEventListener("resize", tick);
       slot()?.style.removeProperty("--pp");
+      document.documentElement.removeAttribute("data-pfglass");
     };
   }, [tools]);
   /* / or Ctrl/Cmd+K jumps to search, never while typing somewhere else; with the row

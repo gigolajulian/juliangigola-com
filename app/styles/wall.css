@@ -43,6 +43,37 @@
   }
 }
 
+/* Once the search row is away (data-pfglass, use-header-search.ts) the header and the bar are one sheet of glass, drawn
+   once by the bar and reaching up under the header: two blurs would meet in a line. A little less frosted than the
+   header alone (navfx.css: 47%). Julian's pick, 2026-12-24. 70% keeps the words at 4.5:1 over any cover only in the
+   page's own ink and with the quiet ones at 85%, so both are set here. */
+:root[data-navfx][data-pfglass] .v3 .site-hdr.site-hdr.site-hdr {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-pfglass] .v3 #p-work.wall-on .wlens {
+  background: none;
+  --mute: color-mix(in srgb, var(--ink) 85%, var(--bg));
+}
+:root[data-pfglass] .v3 #p-work.wall-on .wlens::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--wh, 60px)) 0 0;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+  pointer-events: none;
+}
+/* nav-ink.ts writes --nav-ink on each word, for the thinner glass */
+:root[data-pfglass] .v3 .site-hdr :is(.site-wm, .links a, .tbtn, .menu-btn) {
+  --nav-ink: var(--ink) !important;
+}
+:root[data-navfx][data-pfglass] .v3 .site-hdr .links.links > a {
+  --nav-dim: 0.85;
+}
+
 /* Row 1: the lenses as tabs, the lens's ask, then the search and the view buttons once their row has scrolled away. */
 .v3 #p-work.wall-on .wr1 {
   position: relative;

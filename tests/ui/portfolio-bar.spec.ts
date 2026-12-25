@@ -24,6 +24,8 @@ for (const width of [1440, 900, 390])
           bar: box("#p-work .wlens").height,
           grid: box("#p-work .wgrid").top + scrollY,
           gap: box("#p-work .wlens").top - box(".site-hdr").bottom,
+          glass: [".site-hdr", "#p-work .wlens"].map((s) => getComputedStyle(document.querySelector(s)!).backdropFilter),
+          sheet: getComputedStyle(document.querySelector("#p-work .wlens")!, "::before").backdropFilter,
           tools: tools ? Number(getComputedStyle(tools).opacity) : null,
         };
       });
@@ -35,6 +37,10 @@ for (const width of [1440, 900, 390])
     expect(half.tools, "half way in, half faded").toBeGreaterThan(0.1);
     expect(half.tools).toBeLessThan(0.9);
     expect(stuck.tools).toBe(1);
+    // header and bar on one sheet: two blurs side by side show a join
+    // blur(0px): what the header's finished fade-in (navfx-in) leaves of a "none"
+    for (const g of stuck.glass) expect(g).toMatch(/^(none|blur\(0px\).*)$/);
+    expect(stuck.sheet).toContain("blur(24px)");
     for (const s of [half, stuck]) {
       expect(s.bar, "the bar's height").toBeCloseTo(before.bar, 1);
       expect(s.grid, "the page under the bar").toBeCloseTo(before.grid, 1);
