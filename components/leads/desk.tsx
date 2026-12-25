@@ -342,7 +342,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // A tapped notification (app/admin/leads/sw.js) opens its lead: `?lead=` when it started the desk, a message when the desk was open.
   const asked = React.useRef<string | null>(null);
   const mayLeave = React.useRef<(id: string) => boolean>(() => true);
-  React.useEffect(() => {
+  // Layout, not passive: a notification can land right after a lead opens, before passive effects run.
+  React.useLayoutEffect(() => {
     // The page he is on may hold typing: another lead, or a new one half filled in.
     mayLeave.current = (id) =>
       open === id ||
@@ -469,14 +470,14 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const pullOk = React.useRef(false);
   const [tick, setTick] = React.useState(0);
   const holds = React.useRef(false);
-  React.useEffect(() => void (holds.current = unsaved.any), [unsaved.any]);
+  React.useLayoutEffect(() => void (holds.current = unsaved.any), [unsaved.any]);
   const bump = React.useCallback(() => setTick((t) => t + 1), []);
   // The check the pull and the ↻ share: reload, remount the page (money, visits, galleries), and say by name
   // which rows were not there before. New rows get a teal edge that fades (`fresh`).
   const [checking, setChecking] = React.useState(false);
   const [newRows, setNewRows] = React.useState<string[]>([]);
   const seen = React.useRef<{ ids: Set<string>; at: number | null }>({ ids: new Set(), at: null });
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (leads) seen.current = { ids: new Set(leads.map((l) => l.id!)), at };
   }, [leads, at]);
   const run = React.useCallback(async (say = true) => {
