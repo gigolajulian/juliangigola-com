@@ -1,6 +1,9 @@
 // The live INBOX namespace through Cloudflare's REST API, with the token wrangler is signed in with
 // (`wrangler auth token`). Read only. Shared by `nightly.mjs` and `restore.mjs --verify`.
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 
 /** INBOX (wrangler.jsonc): leads, enquiries, galleries, contracts, invoices all live here. */
 export const NAMESPACE = "e88c837945d84ec4b4fdb889c09149fe";
@@ -8,10 +11,24 @@ const API = "https://api.cloudflare.com/client/v4";
 
 /** wrangler's current token, refreshed by wrangler when it has expired. Never printed. */
 export function token() {
-  // --prefer-offline skips the registry check that broke on a half-written npm cache (2026-12-11); one retry for any other blip
-  const run = () => execSync("npx --yes --prefer-offline wrangler@4 auth token --json", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  // A fixed wrangler that install.ps1 puts here, run without npx: npx reinstalls `wrangler@4` after each release,
+  // and that step failed on 5 nights in December 2026. One retry for a blip.
+  const cwd = join(homedir(), ".jg-backup");
+  const bin = join(cwd, "node_modules", "wrangler", "bin", "wrangler.js");
+  const run = () => execFileSync(process.execPath, [bin, "auth", "token", "--json"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   let out;
-  try { out = run(); } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10_000); out = run(); }
+  try {
+    out = run();
+  } catch {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10_000);
+    try {
+      out = run();
+    } catch (e) {
+      // stderr only: stdout can hold the token
+      const lines = stripVTControlCharacters(String(e.stderr ?? "")).split("\n").map((l) => l.trim()).filter(Boolean);
+      throw new Error(`wrangler sign-in: ${lines.find((l) => /error/i.test(l)) ?? lines.at(-1) ?? e.code ?? `exit ${e.status}`}`);
+    }
+  }
   const json = JSON.parse(out.slice(out.indexOf("{")));
   if (!json.token) throw new Error("wrangler gave no token: run `npx wrangler login` once.");
   return json.token;

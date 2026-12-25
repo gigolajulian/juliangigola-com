@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.654
+
+Thirteen packages updated, including Next.js 16.5.3 and the smooth scroll library (#2395). The nightly site backup runs a fixed copy of wrangler (#2480).
+
 ## v3.0.653
 
 On the portfolio page the search and view buttons fade in once as they meet the header, the page no longer jumps 4px, and the header and toolbar share one sheet of frost (#2481). New project page openers are in the code, off for visitors, with a preview at /portfolio/<slug>/preview (#2430).
