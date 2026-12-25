@@ -154,6 +154,22 @@ describe("the questions before the free call", () => {
     expect(dial().getAttribute("aria-valuetext")).toBe("$2,500");
   });
 
+  it("marks a press, which draws no ring, until a key or the focus leaving", () => {
+    render(<SessionBook slug="consultation" />);
+    const ruler = document.querySelector(".cq-ruler")!;
+    fireEvent.mouseDown(ruler);
+    expect(document.activeElement).toBe(dial());
+    expect(dial().hasAttribute("data-pressed")).toBe(true);
+    // another window took the focus: the input is still the page's active element
+    fireEvent.blur(dial());
+    expect(dial().hasAttribute("data-pressed")).toBe(true);
+    fireEvent.keyDown(dial(), { key: "ArrowRight" });
+    expect(dial().hasAttribute("data-pressed")).toBe(false);
+    fireEvent.mouseDown(ruler);
+    act(() => dial().blur());
+    expect(dial().hasAttribute("data-pressed")).toBe(false);
+  });
+
   it("a fit goes to the calendar, is not asked what it is for again, and sends its answers", async () => {
     render(<SessionBook slug="consultation" />);
     press("Brand campaign");

@@ -174,7 +174,8 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
   const queue = React.useRef(new Map<string, Promise<unknown>>());
   const revs = React.useRef(new Map<string, number>());
   const rows = React.useRef(leads);
-  React.useEffect(() => {
+  // Layout: a save or an undo can read it before passive effects run.
+  React.useLayoutEffect(() => {
     rows.current = leads;
   }, [leads]);
   React.useEffect(() => {

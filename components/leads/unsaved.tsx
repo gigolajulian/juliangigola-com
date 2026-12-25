@@ -42,7 +42,8 @@ export function useUnsaved(value: unknown, saved?: unknown) {
   const text = JSON.stringify(value);
   const [first] = React.useState(text);
   const typed = text !== (saved === undefined ? first : JSON.stringify(saved));
-  React.useEffect(() => {
+  // Layout: a refresh or a notification can land before passive effects run, and would drop the text.
+  React.useLayoutEffect(() => {
     if (!mark || !typed) return;
     mark(id, true);
     return () => mark(id, false);
