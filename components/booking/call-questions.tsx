@@ -512,10 +512,15 @@ function Dial({ value, onSet }: { value: Budget; onSet: (n: number) => void }) {
         onChange={(e) => move(Number(e.currentTarget.value))}
         // By hand: a browser's own Page keys move another distance, and its keys set nothing where the thumb already is.
         onKeyDown={(e) => {
+          delete e.currentTarget.dataset.pressed;
           const to = KEYS[e.key];
           if (!to || e.altKey || e.ctrlKey || e.metaKey) return;
           e.preventDefault();
           move(to(at.current));
+        }}
+        // a window that loses the focus blurs it too, and gives it back: still a press
+        onBlur={(e) => {
+          if (document.activeElement !== e.currentTarget) delete e.currentTarget.dataset.pressed;
         }}
       />
       <div
@@ -525,10 +530,11 @@ function Dial({ value, onSet }: { value: Budget; onSet: (n: number) => void }) {
         // a row that scrolls takes the Tab key in Chrome
         tabIndex={-1}
         data-lenis-prevent
-        // a press puts the focus on the input, not on this hidden row
+        // a press puts the focus on the input, not on this hidden row, and draws no ring: a browser can take a script's focus for the keyboard's
         onMouseDown={(e) => {
           e.preventDefault();
-          input.current?.focus({ preventScroll: true });
+          input.current!.dataset.pressed = "";
+          input.current!.focus({ preventScroll: true });
         }}
         onScroll={(e) => {
           const i = Math.max(0, Math.min(STOPS.length - 1, Math.round(e.currentTarget.scrollLeft / TICK)));

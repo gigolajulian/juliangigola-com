@@ -101,6 +101,11 @@ const NATIVE = ["/proof/", "/delivery/", "/contract/", "/admin"];
  *  The home is ten screens tall with its holds, about 80 notches at 1x (Julian: "needs more effort"). `?wheel=1.4` tries another value. */
 const HOME_NOTCH = 1.6;
 
+/** On a Mac /portfolio follows the fingers instead of gliding behind them. The glide steps by each frame's timestamp, and
+ *  Julian's Mac showed steps of 20px, then a leap of 220px (recording, 2026-12-25); at 1 they said it is smooth.
+ *  Not native there: the page then draws a third of the frames, and the drifting columns with it. */
+const followsHand = () => /^\/portfolio(\/|$)/.test(location.pathname) && /Macintosh/.test(navigator.userAgent);
+
 export function SmoothScroll() {
   const pathname = usePathname();
   const lenisRef = React.useRef<Lenis | null>(null);
@@ -131,8 +136,9 @@ export function SmoothScroll() {
         const wheelAsked = parseFloat(q.get("wheel") ?? "");
         const notchBoost = wheelAsked >= 1 && wheelAsked <= 4 ? wheelAsked : HOME_NOTCH;
         const isNotch = notchStream();
+        const fixed = asked > 0.02 && asked <= 1 ? asked : 0;
         const lenis = new Lenis({
-          lerp: asked > 0.02 && asked <= 1 ? asked : 0.13,
+          lerp: fixed || 0.13,
           orientation: "vertical",
           gestureOrientation: "vertical",
           smoothWheel: true,
@@ -141,6 +147,8 @@ export function SmoothScroll() {
           autoRaf: true,
           // Lenis reads deltaY back after this returns, so scaling it here is the whole boost
           virtualScroll: (d) => {
+            // and the lerp after it too, so a client hop on or off /portfolio needs no new Lenis
+            lenis.options.lerp = fixed || (followsHand() ? 1 : 0.13);
             if (d.event instanceof WheelEvent && isNotch(d.event, devicePixelRatio) && location.pathname === "/") d.deltaY *= notchBoost;
             return true;
           },

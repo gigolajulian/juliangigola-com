@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, waitFor } from "@testing-library/react";
 
-const lenis = vi.hoisted(() => ({ made: 0, destroyed: 0, to: [] as number[], log: [] as string[] }));
+type Opts = { lerp: number; virtualScroll: (d: { deltaY: number; event: Event }) => boolean };
+const lenis = vi.hoisted(() => ({ options: null as unknown as Opts, made: 0, destroyed: 0, to: [] as number[], log: [] as string[] }));
 vi.mock("lenis", () => ({
   default: class {
     animatedScroll = 0;
     targetScroll = 0;
-    constructor() {
+    constructor(public options: Opts) {
+      lenis.options = options;
       lenis.made++;
     }
     on() {}
@@ -53,6 +55,24 @@ describe("smooth-scroll", () => {
     expect(lenis.log).toEqual(["resize", "to 2220"]);
     unmount();
     expect(lenis.destroyed).toBe(1);
+  });
+
+  it.each([
+    ["Macintosh", "/portfolio", 1],
+    ["Macintosh", "/portfolio/paradox", 1],
+    ["Macintosh", "/", 0.13],
+    ["Windows NT 10.0", "/portfolio", 0.13],
+  ])("on %s, a wheel on %s scrolls at lerp %d", async (os, path, lerp) => {
+    const ua = vi.spyOn(navigator, "userAgent", "get").mockReturnValue(`Mozilla/5.0 (${os}) Chrome/159`);
+    const made = lenis.made;
+    const { unmount } = render(<SmoothScroll />);
+    await waitFor(() => expect(lenis.made).toBe(made + 1));
+    history.pushState(null, "", path); // a client hop, after Lenis started
+    lenis.options.virtualScroll({ deltaY: 40, event: new Event("wheel") });
+    expect(lenis.options.lerp).toBe(lerp);
+    unmount();
+    history.pushState(null, "", "/");
+    ua.mockRestore();
   });
 
   it("SmoothScroll leaves touch screens native and never loads Lenis", async () => {
