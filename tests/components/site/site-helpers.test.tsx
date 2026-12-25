@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { projectHref } from "@/lib/work/project-href";
 import { THEME_COLOR } from "@/lib/theme-color";
-import { NAME_INK, NAME_W } from "@/lib/email/email-logo";
+import { CONTRACT_INK, CONTRACT_SIZE, CONTRACT_W } from "@/lib/email/contract-headline";
 import { sleeveTilt } from "@/components/cover/sleeve-tilt";
 import { JG_COVER, mountCover } from "@/components/splash/jg-cover";
 import { inkGround, inkWord, smallSrc } from "@/components/site/nav-ink";
@@ -34,14 +34,14 @@ describe("THEME_COLOR", () => {
   });
 });
 
-describe("email logo", () => {
-  it("is two PNGs of the same size, the name in white and in ink", () => {
-    const dims = [NAME_W, NAME_INK].map((b64) => {
+describe("contract mail headline", () => {
+  it("is two PNGs of the same size, in white and in ink, three times the size the mail shows", () => {
+    const dims = [CONTRACT_W, CONTRACT_INK].map((b64) => {
       const png = Buffer.from(b64, "base64");
       expect(png.subarray(1, 4).toString()).toBe("PNG");
       return [png.readUInt32BE(16), png.readUInt32BE(20)];
     });
-    expect(dims[0]).toEqual([378, 67]);
+    expect(dims[0]).toEqual([CONTRACT_SIZE.w * 3, CONTRACT_SIZE.h * 3]);
     expect(dims[1]).toEqual(dims[0]);
   });
 });

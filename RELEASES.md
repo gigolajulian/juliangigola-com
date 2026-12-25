@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.652
+
+The contract email has a new look, client emails show the name once with the button on the right, and the contract page has a Go to signature bar (#2476).
+
 ## v3.0.651
 
 Calls now need at least 6 hours' notice, and a new plan your shoot form is in, off by default.
