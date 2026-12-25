@@ -236,7 +236,11 @@ export function PageFly() {
     /* A link opens the next page at its top, flag or not: the V3 pages sit in
        a `display: contents` wrapper whose empty box Next reads as already in
        view, so it kept the old scroll. Back and forward keep theirs. */
-    if (pushed.current === path) scrollTop();
+    if (pushed.current === path) {
+      scrollTop();
+      // a link opened it, not Back: a project's photo may pull into focus (lib/motion/rack.ts)
+      document.querySelector<HTMLElement>(".pj-rack")?.setAttribute("data-go", "");
+    }
     pushed.current = null;
     here.current = path;
     const box = (r: DOMRect) => ({ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
@@ -328,7 +332,7 @@ export function PageFly() {
              stepped out when the file arrived. Left in place; the file loads over the same picture. */
           hero.style.background = `url("${f.src}") center / cover no-repeat`;
         } else document.documentElement.dataset.fly = "away";
-        if (!cover) slideUp(hero, 0);
+        if (!cover && !hero.querySelector(".pj-rack")) slideUp(hero, 0); // with the new opening the hero pulls into focus instead (lib/motion/rack.ts)
         const trip = (document as Document & { activeViewTransition?: { finished: Promise<void> } | null }).activeViewTransition;
         if (trip) trip.finished.finally(settle);
         else window.setTimeout(settle, 1500);
