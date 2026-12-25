@@ -261,6 +261,33 @@ describe("the Stage box", () => {
     await waitFor(() => expect(revs).toEqual([5]));
   });
 
+  it.each([
+    ["Send", "the moment the sent line is on the page"],
+    ["Copy link", "while the browser still asks about the clipboard"],
+  ])("carries the version %s left, clicked %s", async (press) => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: () => new Promise(() => {}) }, configurable: true });
+    const draft = { id: "c1", to: { name: "Ana Ruiz", email: "ana@example.test" }, text: "Words" };
+    const revs: unknown[] = [];
+    setup({ ...quoted, quoteYes: iso, rev: 4 }, undefined, { contract: draft });
+    const was = fetch;
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+      if (init?.method === "PATCH" && path.includes("/api/contract"))
+        return Response.json({ contract: { ...draft, sentAt: iso }, url: "https://x.test/c1", lead: { ...quoted, quoteYes: iso, contract: "Sent", rev: 5 } });
+      if (init?.method === "PATCH") revs.push(JSON.parse(String(init.body)).rev);
+      return was(path, init);
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    // In the same turn as the change to the page, before anything React has left for later.
+    const seen = new MutationObserver(() => {
+      if (!screen.queryByText(/not signed yet/)) return;
+      seen.disconnect();
+      fireEvent.click(screen.getByRole("button", { name: "They said no" }));
+    });
+    seen.observe(document.body, { childList: true, subtree: true, characterData: true });
+    fireEvent.click(screen.getByRole("button", { name: press }));
+    await waitFor(() => expect(revs).toEqual([5]));
+  });
+
   it("has every stage behind its name, and says when there is no next one", async () => {
     const sent = setup(quoted, (b) => b as Partial<Lead>);
     const box = await screen.findByRole("combobox", { name: /Stage/ });

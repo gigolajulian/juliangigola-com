@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.655
+
+On the Leads desk, a click right after sending a contract or copying its link is no longer lost (#2487). An admin page that opens with a stylesheet missing reloads itself once (#2489).
+
 ## v3.0.654
 
 Thirteen packages updated, including Next.js 16.5.3 and the smooth scroll library (#2395). The nightly site backup runs a fixed copy of wrangler (#2480).
