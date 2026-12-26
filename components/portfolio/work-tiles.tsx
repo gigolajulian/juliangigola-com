@@ -94,10 +94,12 @@ export function Tile({ p, swatch, first, dim }: { p: WorkItem; swatch?: string[]
               ))}
             </span>
           ) : null}
-          <Cap p={p} cls="wt-n" label={false} />
         </div>
-        {/* The discipline sits off the photo, under it on the right, so it reads on any cover (Julian, 2026-12-05). */}
-        {discOf(p) ? <span className="wt-l">{discOf(p)}</span> : null}
+        {/* Both off the photo, so it stays clean and they read on any cover (Julian, 2026-12-25): the name left, the discipline right, stacked on small screens. */}
+        <div className="wt-c">
+          <Cap p={p} cls="wt-n" label={false} />
+          {discOf(p) ? <span className="wt-l">{discOf(p)}</span> : null}
+        </div>
       </Link>
     </figure>
   );

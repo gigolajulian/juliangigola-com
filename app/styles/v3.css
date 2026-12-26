@@ -290,27 +290,20 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .wt .ph{aspect-ratio:3/4;overflow:hidden;background:var(--card);border-radius:4px}
 .v3 .wt img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .6s cubic-bezier(.2,.7,.2,1),opacity var(--oc-400,.4s)}
 @media (hover:hover){.v3 .wt:hover img{transform:scale(1.03)}}
-/* Name over discipline at every width: side by side, a tile's discipline
-   sat flush right, 12px from the next tile's name, and the row read as
-   one line ("BRAND CAMPAIGNS I WANNA BE A HUMAN", iPad). */
-/* Cover captions, grid and strip: name, then discipline, over a scrim. pretty: no lone word ("VOL. 1") on a last line. */
-.v3 :is(.wt-n,.sc-n){position:absolute;inset:auto 0 0;display:flex;flex-direction:column;pointer-events:none;color:rgb(var(--on-photo));background:linear-gradient(to top,rgb(var(--scrim) / .74),rgb(var(--scrim) / .6) 16%,rgb(var(--scrim) / .4) 34%,rgb(var(--scrim) / .22) 52%,rgb(var(--scrim) / .09) 72%,rgb(var(--scrim) / .02) 88%,rgb(var(--scrim) / 0));text-shadow:0 1px 14px rgb(var(--scrim) / .4)}
-.v3 :is(.wt-n,.sc-n) b{font-family:var(--display);font-weight:900;line-height:.88;letter-spacing:-.05em;text-transform:uppercase;text-wrap:pretty}
+/* Cover captions in the strip: name, then discipline, over a scrim. pretty: no lone word ("VOL. 1") on a last line. */
+.v3 .sc-n{position:absolute;inset:auto 0 0;display:flex;flex-direction:column;pointer-events:none;color:rgb(var(--on-photo));background:linear-gradient(to top,rgb(var(--scrim) / .74),rgb(var(--scrim) / .6) 16%,rgb(var(--scrim) / .4) 34%,rgb(var(--scrim) / .22) 52%,rgb(var(--scrim) / .09) 72%,rgb(var(--scrim) / .02) 88%,rgb(var(--scrim) / 0));text-shadow:0 1px 14px rgb(var(--scrim) / .4)}
+.v3 .sc-n b{font-family:var(--display);font-weight:900;line-height:.88;letter-spacing:-.05em;text-transform:uppercase;text-wrap:pretty}
 /* A name fits about two lines of its cover (width x 2.6 / letters) and its longest word fits one
    line (width x 1.4 / letters, a 900 cap is about .7em wide), never above the base size. */
-.v3 :is(.wt .ph,.sc>a){container-type:inline-size}
-/* Grid titles: no ground under the type, a shadow round the title and its label instead, pushed down and to the left
-   where the label sits, and the label one weight up at 12px, tracked in to .12em under 380px so BRAND CAMPAIGNS
-   stays one line on 360 phones (Julian, 2026-12-05, "12", and pick 4 after "add a spread more towards the
-   bottom and left"; it replaced the 11-09 gradient). Titles hold 3:1 on every cover (lowest 3.9, ZOE); the small label
-   dips under 4.5 on the white ones, accepted (DESIGN.md). */
-/* The title alone on the photo: an even pool pushed down-left, no tight core, so a white cover gets a soft spread and not a hard blob (Julian: "needs to spread more").
-   Three blurs, none over 24px: it had three more, up to 110px, and drawing them for every cover made the graphics
-   chip wait 1.5s over 6 flicks on an M4 Mac, so the page froze, then leapt (2026-12-25). */
-.v3 .wt-n{padding:76px 14px 12px;background:none;text-shadow:0 0 5px rgb(var(--scrim) / .85),-2px 3px 10px rgb(var(--scrim) / .85),-6px 10px 24px rgb(var(--scrim) / .95)}
-/* The discipline, off the photo: under it, right aligned, in the page's muted ink. */
-.v3 .wt-l{display:block;margin-top:8px;font:500 11px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;text-align:right;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.v3 .wt-n b{font-size:min(clamp(1.25rem,calc(1.6*var(--v3u)),1.75rem),calc((100cqi - 28px) * 2.6 / var(--n)),calc((100cqi - 28px) * 1.4 / var(--w)))}
+.v3 .sc>a{container-type:inline-size}
+/* Grid captions, off the photo (Julian, 2026-12-25, pick C): the name left, its discipline right, in the page's inks,
+   no shadow. It was on the photo with six wide text shadows, which made a Mac freeze and leap as it scrolled.
+   Side by side from 1280px (Julian, 2026-12-25: "actually side by side"); under that long names wrap beside the label, so they stack. */
+.v3 .wt-c{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:10px}
+.v3 .wt-n{min-width:0;color:var(--ink)}
+.v3 .wt-n b{display:block;font:900 15px/1.05 var(--display);letter-spacing:-.03em;text-transform:uppercase;text-wrap:pretty;overflow-wrap:anywhere}
+.v3 .wt-l{flex:none;max-width:60%;font:500 11px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1279px){.v3 .wt-c{flex-direction:column;align-items:stretch;gap:5px}.v3 .wt-l{max-width:none}}
 .v3 .sc-n{gap:10px;padding:64px 24px 22px}.v3 .sc-n b{font-size:min(clamp(2.5rem,calc(4.6*var(--v3u)),5rem),calc((100cqi - 48px) * 2.6 / var(--n)),calc((100cqi - 48px) * 1.4 / var(--w)))}
 /* Covers leaving on a chip or view change (work.tsx): put back where they stood, still, while the layer fades. */
 .v3 .wghost{position:absolute!important;left:0;top:0;width:0!important;height:0!important;display:block!important;margin:0!important;padding:0!important;overflow:visible!important;pointer-events:none}
@@ -918,13 +911,13 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 .v3 #p-work.color-on .sc-panel canvas{width:min(100%,calc(100svh - 380px))}
 .v3 #p-work.color-on .sc-res{grid-template-rows:repeat(2,minmax(0,1fr));min-height:0;gap:16px 12px}
 .v3 #p-work.color-on .sc-res .wt{display:flex;flex-direction:column;min-height:0}
-.v3 #p-work.color-on .sc-res .wt>a{flex:1;min-height:0;display:block}
-.v3 #p-work.color-on .sc-res .ph{height:100%;aspect-ratio:auto}
+.v3 #p-work.color-on .sc-res .wt>a{flex:1;min-height:0;display:flex;flex-direction:column}
+.v3 #p-work.color-on .sc-res .ph{flex:1;min-height:0;aspect-ratio:auto}
 @media (max-width:900px){.v3 #p-work.color-on{height:auto;min-height:100svh;overflow:visible}
 .v3 #p-work.color-on .sc-panel canvas{width:min(100%,34svh)}
 .v3 #p-work.color-on .sc-res{display:flex;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory}
 .v3 #p-work.color-on .sc-res .wt{flex:none;width:42vw;scroll-snap-align:start}
-.v3 #p-work.color-on .sc-res .ph{aspect-ratio:4/5;height:auto}}
+.v3 #p-work.color-on .sc-res .ph{flex:none;aspect-ratio:4/5}}
 /* One-screen modes keep the screen for the photos: no footer line, tools pulled up. */
 .v3 #p-work:is(.strip-on,.color-on) .foot-line{display:none}
 .v3 #p-work:is(.strip-on,.color-on) .wtools{margin-top:8px}
