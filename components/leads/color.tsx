@@ -55,7 +55,10 @@ export function CardFace({ l, late, reason, level }: { l: LeadSummary; late?: bo
   const next = reason ?? nextStep(l) ?? (l.quote ? dollarsLabel(l.quote) : null);
   return (
     <>
-      <span className="jgc-tag">{stageWord(l)}</span>
+      <span className="jgc-tag">
+        {stageWord(l)}
+        {red ? ", late" : null}
+      </span>
       {day ? (
         <span className="jgc-big">
           <small>{month}</small>
@@ -132,7 +135,7 @@ export function LeadCard({
 }
 
 /** Every open lead as a card, by the five colors. */
-export function CoversDesk({ leads, open, onMove, lateIds, none }: BoardProps & { lateIds: ReadonlySet<string>; none: string }) {
+export function CoversDesk({ leads, open, onMove, lateIds, none, phone }: BoardProps & { lateIds: ReadonlySet<string>; none: string; phone: boolean }) {
   const [pick, setPick] = React.useState<StageGroup | "All">("All");
   const box = React.useRef<HTMLDivElement>(null);
   const shown = leads.filter((l) => pick === "All" || stageGroup(listStage(l)) === pick);
@@ -140,7 +143,7 @@ export function CoversDesk({ leads, open, onMove, lateIds, none }: BoardProps & 
   return (
     <div>
       <div className="jgc-stages">
-        <SegmentedControl label="Stage" value={pick} onChange={(v) => setPick(v as StageGroup | "All")} size="sm">
+        <SegmentedControl label="Stage" value={pick} onChange={(v) => setPick(v as StageGroup | "All")} size={phone ? "lg" : "sm"}>
           <SegmentedControlItem value="All" label="All" />
           {STAGE_GROUPS.map(([g]) => (
             <SegmentedControlItem key={g} value={g} label={g} />
@@ -224,23 +227,19 @@ export function shrink(id: string, go: () => void) {
 
 /** Cards that stay move to their new place, and new ones fade in, when `key` changes. */
 function useGlide(box: React.RefObject<HTMLElement | null>, key: string) {
-  const was = React.useRef<Map<string, DOMRect> | null>(null);
+  // Places inside the page, which a scroll does not change; a new width moves every card, and that is no glide.
+  const was = React.useRef<{ w: number; at: Map<string, [number, number]> } | null>(null);
   React.useLayoutEffect(() => {
     const cards = [...(box.current?.querySelectorAll<HTMLElement>(CARD) ?? [])];
     const old = was.current;
-    was.current = null;
-    if (old && !still() && typeof Element.prototype.animate === "function")
-      for (const c of cards) {
-        const o = old.get(c.dataset.card!);
-        const r = c.getBoundingClientRect();
-        if (!o) c.animate([{ opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1 }], { duration: 260, easing: EASE });
-        else if (Math.abs(o.left - r.left) + Math.abs(o.top - r.top) > 2)
-          c.animate([{ translate: `${o.left - r.left}px ${o.top - r.top}px` }, { translate: "0 0" }], { duration: 380, easing: EASE });
-      }
-    // Read on the way out, so a scroll or a resize in between is not taken for a move.
-    return () => {
-      was.current = new Map(cards.map((c) => [c.dataset.card!, c.getBoundingClientRect()]));
-    };
+    was.current = { w: innerWidth, at: new Map(cards.map((c) => [c.dataset.card!, [c.offsetLeft, c.offsetTop]])) };
+    if (!old || old.w !== innerWidth || still() || typeof Element.prototype.animate !== "function") return;
+    for (const c of cards) {
+      const o = old.at.get(c.dataset.card!);
+      const [x, y] = o ? [o[0] - c.offsetLeft, o[1] - c.offsetTop] : [0, 0];
+      if (!o) c.animate([{ opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1 }], { duration: 260, easing: EASE });
+      else if (Math.abs(x) + Math.abs(y) > 2) c.animate([{ translate: `${x}px ${y}px` }, { translate: "0 0" }], { duration: 380, easing: EASE });
+    }
   }, [box, key]);
 }
 
@@ -324,6 +323,7 @@ ${D} .astryx-side-nav{height:calc(100% - 28px);margin:14px 0 14px 14px;width:aut
 ${D} .astryx-side-nav-item[data-selected=selected],${D} nav [aria-current=page]>span:first-child{background-color:oklch(from var(--c) var(--nav) calc(c*.6) h)!important;transition:background-color .3s}
 ${D} .astryx-button[data-variant=primary]:not([data-plain] *){background-color:var(--color-text-primary);color:light-dark(#fff,#111)}
 ${D} .astryx-section:not([data-plain] *){margin-inline:0!important;width:auto!important;max-width:100%;border-radius:18px}
+${D} .astryx-layout-content div:has(>.astryx-section):not([data-plain] *){margin-inline:0!important}
 ${D} .jgc-tabs{margin:0 12px calc(12px + env(safe-area-inset-bottom));padding:0 0 4px!important;border:0!important;border-radius:24px;overflow:hidden}
 
 .jgc{position:relative;aspect-ratio:1;min-width:0;container:jgc/inline-size}

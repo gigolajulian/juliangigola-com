@@ -968,7 +968,7 @@ export function LeadDesk({
       />
     ) : null;
   // Red on its card in the list, so red on its card here.
-  const billLate = !!lead?.invoices?.some((i) => overdue(i, ymdPT()));
+  const billLate = !!lead?.invoices?.some((i) => overdue(i, ymdPT())) || !!lead?.tasks?.some((t) => !t.doneAt && t.due && t.due < ymdPT());
   // The page's parts, laid out twice below: as it was, and as the new look (lib/flags/leadlook.ts).
   const notices = (
     <>

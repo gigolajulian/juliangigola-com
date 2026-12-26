@@ -56,7 +56,7 @@ import { NewLeadDesk } from "@/components/leads/new-lead";
 import { BoardDesk, BoardLook } from "@/components/leads/board";
 import { LOOK_CSS, Pill } from "@/components/leads/look";
 import { COLOR_CSS, ColorBoard, CoversDesk, shrink, tabColor, useColorMotion } from "@/components/leads/color";
-import { carded } from "@/lib/leads/stage-color";
+import { carded, lateLeads } from "@/lib/leads/stage-color";
 import { deskColorOn, setDeskColor } from "@/lib/flags/deskcolor";
 import { UnsavedProvider, useHeld, useUnsavedDesk } from "@/components/leads/unsaved";
 import { YourMove } from "@/components/leads/your-move";
@@ -159,6 +159,7 @@ const dayOn = () => new Date(Date.now() + DAY_MS).toISOString();
 const BOARD_STORE = "jg-leads-board";
 /** The desk in color has a third way to see Leads, so it keeps its own. */
 const VIEW_STORE = "jg-leads-view";
+const MAIL_STORE = "jg-leads-mail";
 type LeadsView = "covers" | "board" | "list";
 
 /* A phone held sideways: the app is portrait only (the manifest says so; Safari tabs ignore that), so a line over the desk asks for the phone upright. */
@@ -172,10 +173,10 @@ const SHEET_CSS =
 /** A yes or no kept on this device under `key`. Read on first render, so only for a component that draws nothing on the server. */
 function useStoredFlag(key: string): [boolean, (on: boolean) => void] {
   const [on, setOn] = React.useState(() => typeof window !== "undefined" && localGet(key) === "1");
-  const set = (next: boolean) => {
+  const set = React.useCallback((next: boolean) => {
     setOn(next);
     localSet(key, next ? "1" : "0");
-  };
+  }, [key]);
   return [on, set];
 }
 
@@ -220,10 +221,11 @@ const roots = () => (LEADS_IOS ? [...ROOTS, "money", "invoices", "licences"] : R
 /** How long a KV list can miss a lead just written. */
 const LAG_MS = 60_000;
 
-/** Covers or the board in color. A lead with an unpaid bill past its day is late here too, as on Today. */
+/** Covers or the board in color. A lead with an unpaid bill or a task past its day is late here too, as on Today. */
 function ColorLeads({ as, none, ...props }: { as: LeadsView; none: string } & Omit<React.ComponentProps<typeof CoversDesk>, "lateIds" | "none">) {
-  const { pastDue } = useDue(ymdPT(now()));
-  const lateIds = React.useMemo(() => new Set(Array.isArray(pastDue) ? pastDue.map((b) => b.lead) : []), [pastDue]);
+  const today = ymdPT(now());
+  const { pastDue, taskRows } = useDue(today);
+  const lateIds = React.useMemo(() => lateLeads(Array.isArray(pastDue) ? pastDue : [], Array.isArray(taskRows) ? taskRows : [], today), [pastDue, taskRows, today]);
   return as === "board" ? <ColorBoard {...props} lateIds={lateIds} /> : <CoversDesk {...props} lateIds={lateIds} none={none} />;
 }
 
@@ -310,7 +312,9 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const swipe = swipeBackOn();
   // In color the phone's bar has Mail where Calendar was, once Mail is on: Calendar is then opened from More.
   const [mail, setMail] = React.useState<DeskMail[] | null>(null);
-  const mailTab = color && !!mail;
+  // Remembered, so the bar opens as it was left and does not change under his thumb once the mail answers.
+  const [mailOn, setMailOn] = useStoredFlag(MAIL_STORE);
+  const mailTab = color && mailOn;
   const sub = isPhone && (!roots().includes(screen) || (mailTab && screen === "calendar"));
   const closeLead = React.useCallback(() => setOpen(null), []);
   /** Leaving Pages and work: true when nothing unpublished is there, or when asked and told to go. */
@@ -446,10 +450,10 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // The reply desk's mail (`mail`); null while it is off (the route answers 404), and then Mail is not offered.
   const loadMail = React.useCallback(() => {
     deskCall<{ mail: DeskMail[] }>({ path: "/desk" }).then(
-      (o) => setMail(o.mail),
-      () => setMail(null),
+      (o) => (setMail(o.mail), setMailOn(true)),
+      () => (setMail(null), setMailOn(false)),
     );
-  }, []);
+  }, [setMailOn]);
   React.useEffect(loadMail, [loadMail]);
   // The contacts the reply desk keeps; null while it is off (404), and then Contacts is not offered.
   const [contacts, setContacts] = React.useState<Contact[] | null>(null);
@@ -841,6 +845,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                 leads={live.filter((l) => inDeal(l) && carded(l, at) && matches(l, words)).sort(byMove)}
                 onMove={moveTo}
                 open={openLead}
+                phone={size === "phone"}
                 none={words ? "No leads match that." : "No leads here yet."}
               />
             ) : boarding && leads ? (
@@ -1019,7 +1024,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         top={switcher}
       />
     ),
-    mail: mail ? <MailDesk key={mailPick ?? ""} open={mailPick} mail={mail} reload={loadMail} top={switcher} size={size} /> : undefined,
+    mail: mail ? <MailDesk key={mailPick ?? ""} open={mailPick} mail={mail} title={color ? "Mail" : undefined} reload={loadMail} top={switcher} size={size} /> : undefined,
     contacts: contacts ? <ContactsDesk contacts={contacts} setContacts={setContacts} top={switcher} size={size} open={(id) => unsaved.leave() && setOpen(id)} /> : undefined,
     stats: <StatsDesk />,
     traffic: <PanelDesk which="traffic" />,
@@ -1089,7 +1094,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
           leads={keyed || color ? allLive.map(putOff.mask) : allLive}
           size={size}
           open={openLead}
-          keys={keyed ? { sel: keySel, setSel: setKeySel, done: putOff.done, snooze: putOff.snooze, undo: putOff.undo } : undefined}
+          keys={keyed && !color ? { sel: keySel, setSel: setKeySel, done: putOff.done, snooze: putOff.snooze, undo: putOff.undo } : undefined}
           find={LEAD_KEYS ? () => setFinding(true) : undefined}
           snoozeWeek={(l) => act(l, { snoozeUntil: new Date(Date.now() + 7 * DAY_MS).toISOString() })}
           show={() => show("leads")}

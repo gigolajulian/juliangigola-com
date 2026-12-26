@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STAGES, type LeadSummary, type Stage } from "@/lib/leads/leads";
-import { carded, leadColor, stageColor, stageGroup } from "@/lib/leads/stage-color";
+import { carded, lateLeads, leadColor, stageColor, stageGroup } from "@/lib/leads/stage-color";
 
 const NOW = Date.parse("2026-12-25T20:00:00Z");
 const ago = (h: number) => new Date(NOW - h * 3600e3).toISOString();
@@ -16,6 +16,11 @@ describe("stage colors", () => {
     expect(fine).toBe(stageColor("Inquiry"));
     expect(leadColor(l("Inquiry", { stageAt: ago(400) }), NOW)).not.toBe(fine);
     expect(leadColor(l("Shot"), NOW, true)).not.toBe(stageColor("Shot"));
+  });
+  it("counts an unpaid bill or a task past its day as late, not one due today or done", () => {
+    const task = (lead: string, due?: string, doneAt?: string) => ({ lead, due, doneAt });
+    const late = lateLeads([{ lead: "bill" }], [task("old", "2026-12-24"), task("today", "2026-12-25"), task("done", "2026-12-01", "2026-12-02"), task("open")], "2026-12-25");
+    expect([...late].sort()).toEqual(["bill", "old"]);
   });
   it("gives no card to a lead that is lost, put aside, or delivered a month ago", () => {
     expect(carded(l("Delivered"), NOW)).toBe(true);

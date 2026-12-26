@@ -116,6 +116,16 @@ describe("the desk in color", () => {
     expect(await screen.findByText("Undo")).toBeTruthy();
   });
 
+  it("says late in words on a card, not by red alone", async () => {
+    desk([wrote("ana", 1, { stage: "Inquiry", stageAt: at(60 * 24 * 20) }), wrote("bo", 2, { stage: "Quoted", stageAt: at(1) })]);
+    await find(".jgc-hi");
+    await go("Leads");
+    await find(".jgc-wall");
+    const tag = (id: string) => document.querySelector(`[data-card="${id}"] .jgc-tag`)!.textContent;
+    expect(tag("ana")).toBe("Inquiry, late");
+    expect(tag("bo")).toBe("Quoted");
+  });
+
   it("draws each open lead as a card, narrows by stage, and says when a stage is empty", async () => {
     desk([wrote("ana", 1), wrote("bo", 2, { stage: "Quoted" }), wrote("cy", 3, { stage: "Selecting" }), wrote("dee", 4, { outcome: "lost" } as Partial<LeadSummary>)]);
     await find(".jgc-hi");
@@ -168,6 +178,8 @@ describe("the desk in color", () => {
     await find(".jgc-hi");
     await waitFor(() => expect(text("Mail", "nav button, nav a")).toBeTruthy());
     expect(text("Calendar", "nav button, nav a")).toBeUndefined();
+    // Remembered for the next visit, before the mail has answered.
+    expect(localStorage.getItem("jg-leads-mail")).toBe("1");
     await go("More");
     expect(screen.getByText("Calendar")).toBeTruthy();
   });

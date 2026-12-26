@@ -30,6 +30,10 @@ export const stageColor = (s: Stage) => {
 /** A lead's: its stage's, or red once it is late (a reply past its time, or `late`: an unpaid bill or a task past its day). */
 export const leadColor = (l: LeadSummary, at: number, late = false) => (late || isLate(l, at) ? LATE : stageColor(listStage(l)));
 
+/** Who is late by more than a reply: an unpaid bill past its day, or an open task past its own. */
+export const lateLeads = (bills: { lead: string }[], tasks: { lead: string; due?: string; doneAt?: string }[], today: string) =>
+  new Set([...bills.map((b) => b.lead), ...tasks.filter((t) => !t.doneAt && t.due && t.due < today).map((t) => t.lead)]);
+
 /** The leads that get a card: Delivered for 30 days, as the board keeps it, and never one that is lost or put aside. */
 export const carded = (l: LeadSummary, at: number) =>
   !l.archivedAt && !l.trashedAt && listStage(l) !== "Lost" && (l.stage !== "Delivered" || at - Date.parse(l.stageAt) < 30 * DAY_MS);

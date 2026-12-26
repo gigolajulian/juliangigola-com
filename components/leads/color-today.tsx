@@ -16,7 +16,7 @@ import { EmptyLine, LoadingRows } from "@/components/leads/states";
 import { nextStep, now, shootDay, stageWord, ymdPT } from "@/lib/leads/lead-desk";
 import { type LeadSummary, type TaskRow } from "@/lib/leads/leads";
 import type { InvoiceRow } from "@/components/leads/invoices";
-import { carded } from "@/lib/leads/stage-color";
+import { carded, lateLeads } from "@/lib/leads/stage-color";
 import { yourMove, type MoveRow } from "@/lib/leads/your-move";
 import { TZ } from "@/lib/time-zone";
 import { balance, dueOf, shortDate, usd } from "@/lib/leads/invoice";
@@ -122,7 +122,7 @@ export function ColorHero({ leads, due, open, loading, mail, putOff, add, find }
 /** Shoots by day, the next one first, then the ones already shot, newest first. */
 export function ColorJobs({ leads, due, open, all }: { leads: LeadSummary[]; due: Due; open: (l: LeadSummary) => void; all: () => void }) {
   const today = ymdPT(now());
-  const lateIds = new Set(due.bills.map((b) => b.lead));
+  const lateIds = lateLeads(due.bills, due.tasks, today);
   const jobs = leads
     .filter((l) => carded(l, now()) && shootDay(l))
     .map((l) => ({ l, d: ymdPT(Date.parse(shootDay(l)!)) }))
