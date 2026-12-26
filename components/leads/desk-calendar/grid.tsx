@@ -265,7 +265,7 @@ export function HoursGrid({
       onContextMenu={(e) => live.current && e.preventDefault()}
     >
       {strip ? null : (
-        <div className="dkc-gh" style={{ "--c": days.length } as React.CSSProperties}>
+        <div className="dkc-gh" style={{ "--cols": days.length } as React.CSSProperties}>
           <div />
           {days.map((d) => {
             const all = items.filter((i) => i.day === d && i.allDay);
@@ -291,7 +291,7 @@ export function HoursGrid({
           })}
         </div>
       )}
-      <div className="dkc-gb" style={{ "--c": days.length, "--n": (Z - A) / 60 } as React.CSSProperties}>
+      <div className="dkc-gb" style={{ "--cols": days.length, "--n": (Z - A) / 60 } as React.CSSProperties}>
         <Hours range={[A, Z]} />
         {days.map((d, i) => {
           const on = items.filter((x) => x.day === d && !x.allDay);

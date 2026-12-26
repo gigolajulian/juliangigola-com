@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { CalendarDesk, type Busy, type Ev } from "@/components/leads/calendar";
+import { COLOR_CSS } from "@/components/leads/color";
 import {
   blockBody,
   bounds,
@@ -144,6 +146,17 @@ describe("what is on the calendar", () => {
   });
 });
 
+// 2026-12-26: the color skin registered `--c` as a color, which threw away the calendar's column count and stacked its days.
+it("sets no variable the desk's color skin has registered as a type", () => {
+  const typed = [...COLOR_CSS.matchAll(/@property (--[\w-]+)/g)].map((m) => m[1]);
+  expect(typed).toContain("--c");
+  const dir = "components/leads/desk-calendar";
+  const code = readdirSync(dir).map((f) => readFileSync(`${dir}/${f}`, "utf8")).join("\n");
+  const set = new Set([...code.matchAll(/(--[\w-]+)"?\s*:/g)].map((m) => m[1]));
+  expect(set).toContain("--cols");
+  expect(typed.filter((v) => set.has(v))).toEqual([]);
+});
+
 describe("the page", () => {
   const NOW = Date.parse(pt("2026-12-22", "08:20"));
   type Body = { block?: { from: string; to: string; start?: string; end?: string; note?: string }; unblock?: string };
@@ -212,6 +225,13 @@ describe("the page", () => {
     const { container } = render(<CalendarDesk leads={[]} size="wide" open={() => {}} tab="bookings" setTab={() => {}} />);
     expect(container.querySelector(".dkc")).toBeNull();
     expect(screen.getByText("Calls and sessions · Pacific")).toBeTruthy();
+  });
+
+  it("keeps Shoot day in its row", () => {
+    const toShoot = vi.fn();
+    render(<CalendarDesk leads={[]} size="wide" open={() => {}} tab="bookings" setTab={() => {}} toShoot={toShoot} />);
+    fireEvent.click(screen.getAllByText("Shoot day")[0]); // a tab draws its label twice
+    expect(toShoot).toHaveBeenCalledOnce();
   });
 
   it("opens a client's lead and offers no move on it", async () => {

@@ -121,8 +121,8 @@ function useRange(from: string, to: string, tick: number) {
 }
 
 /** The Calendar page: the new one, or the one below on `?deskcal=0`. */
-export function CalendarDesk(props: React.ComponentProps<typeof ClassicCalendar>) {
-  return deskCalOn() ? <DeskCalendar {...props} Reads={Calendars} /> : <ClassicCalendar {...props} />;
+export function CalendarDesk({ toShoot, ...props }: React.ComponentProps<typeof ClassicCalendar> & { toShoot?: () => void }) {
+  return deskCalOn() ? <DeskCalendar {...props} toShoot={toShoot} Reads={Calendars} /> : <ClassicCalendar {...props} />;
 }
 
 function ClassicCalendar({
