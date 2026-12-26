@@ -13,6 +13,8 @@
 .v3 .pf-ti small { font: 400 16px/1 var(--mono); white-space: nowrap; opacity: 0; transition: opacity var(--ds-small) var(--ds-out); }
 .v3 .pf-ti .lit { color: var(--ink); }
 .v3 .pf-ti .lit small { opacity: 1; }
+/* no pointer to light the others with: every price shows */
+@media (hover: none) { .v3 .pf-ti small { opacity: 1; } }
 .v3 .pf-ti.hit button { pointer-events: none; }
 .v3 .pf-ti.hit button:not(.lit) { opacity: 0.2; }
 .v3 .pf-op .pf-write { min-height: 44px; font-size: 14px; font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
@@ -135,6 +137,10 @@ html:has(.v3 .pf-bar) { scroll-padding-block: 80px 112px; }
   .v3 .pf-bar > .btn { flex: 1; justify-content: center; padding: 0 12px; }
   .v3 .pf-bar > .btn.fill { flex: 2; }
   html:has(.v3 .pf-bar) { scroll-padding-bottom: 152px; }
+}
+/* typing on a phone: Send waits at the end of the form, or Safari floats it mid-screen above the keyboard */
+@media (hover: none) and (max-width: 700px) {
+  .v3 .pf:has(:is(input:not([type="file"]), textarea):focus) .pf-bar { position: relative; bottom: auto; }
 }
 /* an upright tablet, a phone on its side: a full-width photo is too short there for a whole face */
 @media (min-width: 701px) and (max-width: 1023.98px) {
