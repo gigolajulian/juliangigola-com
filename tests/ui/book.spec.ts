@@ -3,13 +3,14 @@ import { CONFIRM, errorsOn, open, pickTime, RATIOS, SHORT, upright } from "./rat
 
 /* The /book time picker, at the six ratios and the short desktop where
    it draws at 80%. Times come from fixtures (`open`, ratios.ts). Never submitted: the
-   form is opened and filled "QA TEST", then Change takes it back. */
+   form is opened and filled "QA TEST", then Change takes it back. The Month calendar is what visitors get;
+   the picker before it stays the way back (`?daypick=0`, lib/flags/daypick.ts), so both are driven. */
 
 for (const r of [...RATIOS, SHORT]) {
-  test(`/book picks a time at ${r.name}`, async ({ browser, browserName }) => {
+  test(`/book picks a time on the old picker at ${r.name}`, async ({ browser, browserName }) => {
     const { ctx, page } = await open(browser, browserName, r);
     const errors = errorsOn(page);
-    await page.goto("/book?session=headshots", { waitUntil: "load" });
+    await page.goto("/book?session=headshots&daypick=0", { waitUntil: "load" });
     if (await upright(page, r, browserName)) return ctx.close();
     const confirm = page.getByRole("button", { name: CONFIRM });
     await page.locator("[data-day]").first().waitFor({ timeout: 30_000 });
@@ -101,6 +102,79 @@ for (const r of [...RATIOS, SHORT]) {
     await page.locator(".stabs button[aria-checked=false]").first().click();
     await page.locator("[data-day]").first().waitFor({ timeout: 30_000 });
     await expect(confirm).toBeDisabled();
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
+  test(`/book picks a time on the Month calendar at ${r.name}`, async ({ browser, browserName }) => {
+    const { ctx, page } = await open(browser, browserName, r);
+    const errors = errorsOn(page);
+    await page.goto("/book?session=headshots", { waitUntil: "load" });
+    if (await upright(page, r, browserName)) return ctx.close();
+    const confirm = page.getByRole("button", { name: CONFIRM });
+    await page.locator("[data-day]").first().waitFor({ timeout: 30_000 });
+
+    // The soonest time counts as picked (Julian: "Keep it"), and Continue names it.
+    await expect(confirm).toBeEnabled();
+    const soonest = await confirm.innerText();
+
+    // Another day opens its times in place and folds the other weeks out of reach.
+    const day = page.locator("[data-day][aria-pressed=false]:visible").first();
+    const date = (await day.getAttribute("data-day"))!;
+    await day.click();
+    await expect(page.locator(`[data-day="${date}"]`)).toHaveAttribute("aria-expanded", "true");
+    await pickTime(page, true);
+    // the fixtures' last time is 5:30 PM; the pill names that and the day tapped
+    const named = new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    await expect(confirm).toHaveAccessibleName(`Continue ${named}, 5:30 PM`);
+    const picked = await page.locator("[data-slot][aria-pressed=true]").getAttribute("aria-label");
+
+    // Nothing scrolls inside the picker, nor the page sideways.
+    const inner = await page
+      .locator(".flow .f-main")
+      .first()
+      .evaluate(
+        (e) =>
+          [e, ...e.querySelectorAll("*")].filter(
+            (n) => /(auto|scroll)/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 1,
+          ).length,
+      );
+    expect(inner, "picker scrolls inside").toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "sideways scroll").toBe(true);
+
+    // Continue follows the times: under the last one, above the footer, with nothing over it once scrolled to.
+    await confirm.scrollIntoViewIfNeeded();
+    const reach = () =>
+      confirm.evaluate((b) => {
+        const q = b.getBoundingClientRect();
+        const hit = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2);
+        const slots = [...document.querySelectorAll("[data-slot]")].map((n) => n.getBoundingClientRect().bottom);
+        const foot = document.querySelector("footer")?.getBoundingClientRect().top ?? Infinity;
+        return {
+          inView: q.top >= 0 && q.bottom <= innerHeight + 1,
+          onTop: !!hit && b.contains(hit),
+          underTimes: q.top - Math.max(...slots) >= 12,
+          aboveFooter: q.bottom <= foot + 1,
+        };
+      });
+    await expect.poll(reach).toEqual({ inView: true, onTop: true, underTimes: true, aboveFooter: true });
+
+    // Back from the form keeps the pick, and the day as it was left.
+    await confirm.click();
+    const name = page.locator('input[name="first"], input[name="name"]').first();
+    await expect(name).toBeVisible({ timeout: 5000 });
+    await name.fill("QA TEST");
+    await page.getByRole("button", { name: /^(change|back)$/i }).click();
+    await expect(page.locator("[data-slot][aria-pressed=true]")).toHaveAttribute("aria-label", picked!);
+    await expect(confirm).toHaveAccessibleName(`Continue ${named}, 5:30 PM`);
+
+    // Another session starts over, on its soonest time.
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.locator(".sline-chg").click();
+    await page.locator(".stabs button[aria-checked=false]").first().click();
+    await page.locator("[data-day]").first().waitFor({ timeout: 30_000 });
+    await expect.poll(() => confirm.innerText()).toBe(soonest);
+    await expect(page.locator("[data-slot]:visible")).toHaveCount(0);
     expect(errors).toEqual([]);
     await ctx.close();
   });

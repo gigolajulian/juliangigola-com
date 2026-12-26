@@ -13,8 +13,9 @@ export const RATIOS: Ratio[] = [
   { name: "laptop", width: 1440, height: 900, scale: 2, touch: false },
   { name: "wide", width: 2560, height: 1080, scale: 1, touch: false },
 ];
-/** The card's go-ahead: "Continue" on the editorial card (the default since #204). */
-export const CONFIRM = /^(Continue|Confirm this time)$/;
+/** The card's go-ahead: "Continue" on the editorial card (the default since #204), and on the Month calendar
+    "Continue" with the picked day and time, "Continue Thu, Jan 14, 1 PM". */
+export const CONFIRM = /^(Continue( \w{3}, \w{3} \d{1,2}, \d{1,2}(:\d\d)? [AP]M)?|Confirm this time)$/;
 
 export const SHORT: Ratio = { name: "short", width: 1280, height: 720, scale: 1, touch: false };
 
