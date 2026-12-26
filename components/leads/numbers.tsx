@@ -18,6 +18,7 @@ import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { deskCall, dollarsLabel } from "@/lib/leads/lead-desk";
 import { FailedRetry, LoadingRows } from "@/components/leads/states";
 import { Page } from "@/components/leads/lists";
+import { deskColorOn } from "@/lib/flags/deskcolor";
 
 const AdminTraffic = React.lazy(() => import("@/components/admin/admin-traffic").then((m) => ({ default: m.AdminTraffic })));
 const AdminSeo = React.lazy(() => import("@/components/admin/admin-seo").then((m) => ({ default: m.AdminSeo })));
@@ -151,7 +152,7 @@ export function StatsDesk() {
               ))}
             </div>
             <Text type="code" size="sm" color="secondary">
-              Grey: inquiries. Teal: booked.
+              Grey: inquiries. {deskColorOn() ? "In color" : "Teal"}: booked.
             </Text>
           </VStack>
           <VStack gap={2}>

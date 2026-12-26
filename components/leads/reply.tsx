@@ -104,7 +104,7 @@ const DraftBox = React.forwardRef<HTMLDivElement, { text: string; disabled: bool
 });
 const readBox = (el: HTMLDivElement | null) => (el ? (el.innerText ?? el.textContent ?? "") : "");
 
-export function MailDesk({ mail, reload, top, size, open }: { mail: DeskMail[]; reload: () => void; top?: React.ReactNode; size: Size; open?: string | null }) {
+export function MailDesk({ mail, reload, top, size, open, title = "Leads" }: { title?: string; mail: DeskMail[]; reload: () => void; top?: React.ReactNode; size: Size; open?: string | null }) {
   const [pick, setPick] = React.useState<string | null>(open ?? null);
   const [opened, setOpened] = React.useState<(Opened & { id: string }) | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -374,7 +374,7 @@ export function MailDesk({ mail, reload, top, size, open }: { mail: DeskMail[]; 
 
   const shown = mail.filter(waiting).length;
   return (
-    <Page meta={`${shown} waiting`} title="Leads" tabs={top}>
+    <Page meta={`${shown} waiting`} title={title} tabs={top}>
       {size === "phone" ? (
         m ? pane : list
       ) : (

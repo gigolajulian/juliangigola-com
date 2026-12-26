@@ -235,7 +235,7 @@ export function Nav({ needs, view, go, find }: { needs: number | null; view: Vie
 }
 
 /** The phone's More tab: everything the side nav holds below the four tabs. */
-export function More({ go, find }: { go: (v: View) => void; find: () => void }) {
+export function More({ go, find, calendar }: { go: (v: View) => void; find: () => void; /** It has no tab of its own (the desk in color, with Mail on). */ calendar?: boolean }) {
   const [exporting, setExporting] = React.useState(false);
   return (
     <>
@@ -260,7 +260,7 @@ export function More({ go, find }: { go: (v: View) => void; find: () => void }) 
                   onClick={find}
                 />
                 <ListItem label="New lead" startContent={<Icon icon={PlusGlyph} color="secondary" />} onClick={() => go("new")} />
-                {SECTIONS.filter(([to]) => to !== "leads" && to !== "calendar" && to !== "pages" && !(LEADS_IOS && to === "money")).map(([to, label]) => (
+                {SECTIONS.filter(([to]) => to !== "leads" && (calendar || to !== "calendar") && to !== "pages" && !(LEADS_IOS && to === "money")).map(([to, label]) => (
                   <ListItem key={to} label={label} startContent={<Icon icon={GLYPH[to]!} color="secondary" />} onClick={() => go(to)} />
                 ))}
                 <ListItem label="Put aside" startContent={<Icon icon={InboxGlyph} color="secondary" />} onClick={() => go("aside")} />
@@ -319,11 +319,11 @@ const tabPill = (on: boolean): React.CSSProperties => ({
 });
 const tabCount: React.CSSProperties = { position: "absolute", top: -4, insetInlineEnd: 2 };
 
-export function TabBar({ view, go, needs }: { view: View; go: (v: View) => void; needs: number | null }) {
+export function TabBar({ view, go, needs, mail }: { view: View; go: (v: View) => void; needs: number | null; /** Mail in Calendar's place (the desk in color). */ mail?: boolean }) {
   const tabs: [string, React.ComponentType<React.SVGProps<SVGSVGElement>>, View][] = [
     ["Today", HomeGlyph, "today"],
     ["Leads", InboxGlyph, "leads"],
-    ["Calendar", CalendarGlyph, "calendar"],
+    mail ? ["Mail", MailGlyph, "mail"] : ["Calendar", CalendarGlyph, "calendar"],
     ...(LEADS_IOS ? [["Money", MoneyGlyph, "money"] as [string, React.ComponentType<React.SVGProps<SVGSVGElement>>, View]] : []),
     ["More", MoreGlyph, "more"],
   ];
@@ -333,7 +333,7 @@ export function TabBar({ view, go, needs }: { view: View; go: (v: View) => void;
         // The Leads tab stays on for its pages (Put aside, Mail, Contacts); More for what it opens.
         const on =
           to === view ||
-          (to === "leads" && (view === "aside" || view === "mail" || view === "contacts")) ||
+          (to === "leads" && (view === "aside" || (view === "mail" && !mail) || view === "contacts")) ||
           (to === "money" && (view === "invoices" || view === "licences"));
         return (
           <button key={label} type="button" style={tabCell} aria-current={on ? "page" : undefined} onClick={() => go(to)}>
