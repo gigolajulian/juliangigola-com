@@ -270,7 +270,7 @@ export function PeekLayer({
     act(a);
     if (!closing.current) leave();
   };
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const on = (e: KeyboardEvent) => e.key === "Escape" && leave();
     addEventListener("keydown", on);
     return () => removeEventListener("keydown", on);
@@ -417,7 +417,8 @@ export function usePeek(l: LeadSummary, act: (a: PeekAct, l: LeadSummary) => voi
   React.useEffect(primeHaptic, []);
   // The finger lifts off anywhere but an action: the card stays, and now a tap on it opens the lead and a tap outside closes it.
   const held = !!open?.held;
-  React.useEffect(() => {
+  // Layout: a finger that lifts as the card comes up is heard, and the card is not left waiting for it.
+  React.useLayoutEffect(() => {
     if (!held) return;
     const up = () => setOpen((o) => o && { ...o, held: false });
     document.addEventListener("pointerup", up);
@@ -542,7 +543,7 @@ export function useHoverPeek(l: LeadSummary, open: (l: LeadSummary) => void, ena
   };
   React.useEffect(() => () => clearTimeout(timer.current), []);
   // a scroll under the card, or Escape, closes it
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!shown) return;
     const esc = (e: KeyboardEvent) => e.key === "Escape" && hide();
     addEventListener("scroll", hide, { capture: true, passive: true });

@@ -8,11 +8,12 @@ import * as React from "react";
  */
 export function useReport<T>(key: string | boolean, value: T, cb?: (v: T) => void) {
   const latest = React.useRef({ value, cb });
-  React.useEffect(() => {
+  // Layout: the desk asks before leaving unpublished edits, and may be left right after one.
+  React.useLayoutEffect(() => {
     latest.current = { value, cb };
   });
   const last = React.useRef(key);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (last.current === key) return;
     last.current = key;
     latest.current.cb?.(latest.current.value);
