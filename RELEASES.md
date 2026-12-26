@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.665
+
+The contact page opens on the sessions, then the form, for every visitor; NEXT_PUBLIC_PLANFORM=0 brings the plain form back (#2442).
+
 ## v3.0.664
 
 The Month calendar is on for every visitor on every booking page; the old picker is at ?daypick=0 (#2517).
