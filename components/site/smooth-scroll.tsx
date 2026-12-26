@@ -24,8 +24,9 @@ export function scrollTop(glide = false) {
   else scrollTo({ top: 0, behavior: glide ? "smooth" : "instant" });
 }
 
-/** Glides to `y` with the same 1.2s ease as the wordmark's trip to the top, then calls `done` (once, also if the glide is cut short). */
-export function glideTo(y: number, done: () => void, seconds = 1.2) {
+/** Glides to `y` with the same 1.2s ease as the wordmark's trip to the top, then calls `done` (once, also if the glide is cut short).
+ *  Touch has no Lenis: there the browser's own smooth scroll runs, unless `seconds` is given. */
+export function glideTo(y: number, done: () => void, seconds?: number) {
   let over = false;
   const end = () => {
     if (over) return;
@@ -38,13 +39,27 @@ export function glideTo(y: number, done: () => void, seconds = 1.2) {
   }
   if (live)
     live.scrollTo(y, {
-      duration: seconds,
+      duration: seconds ?? 1.2,
       easing: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2),
       force: true,
       onComplete: end,
       userData: { goal: y },
     });
-  else {
+  else if (seconds) {
+    const from = scrollY;
+    const t0 = performance.now();
+    const cut = new AbortController(); // a finger, a wheel or a key takes the page back
+    for (const t of ["touchstart", "wheel", "keydown"]) addEventListener(t, () => cut.abort(), { signal: cut.signal, passive: true });
+    const step = (now: number) => {
+      if (cut.signal.aborted) return end();
+      const t = Math.min(1, Math.max(0, (now - t0) / (seconds * 1000)));
+      scrollTo({ top: from + (y - from) * (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2), behavior: "instant" });
+      if (t < 1) return void requestAnimationFrame(step);
+      cut.abort();
+      end();
+    };
+    requestAnimationFrame(step);
+  } else {
     scrollTo({ top: y, behavior: "smooth" });
     addEventListener("scrollend", end, { once: true });
   }
@@ -122,7 +137,9 @@ export function SmoothScroll() {
     let off = false;
     let stop = () => void (off = true);
     // Once idle: the chunk's <script> landing in <head> during the first frame restyled the whole page (~20ms) (/portfolio profile).
-    void new Promise<void>((r) => ("requestIdleCallback" in window ? requestIdleCallback(() => r(), { timeout: 1000 }) : setTimeout(r, 200)))
+    void new Promise<void>((r) =>
+      "requestIdleCallback" in window ? requestIdleCallback(() => r(), { timeout: 1000 }) : setTimeout(r, 200),
+    )
       .then(() => import("lenis"))
       .then(({ default: Lenis }) => {
         if (off) return;
