@@ -81,7 +81,7 @@ export function useOwn<K extends OwnKind>(...kinds: K[]) {
   }, [want]);
   React.useEffect(read, [read]);
   // Back on this tab: what the other device changed meanwhile.
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const back = () => document.visibilityState === "visible" && read();
     document.addEventListener("visibilitychange", back);
     return () => document.removeEventListener("visibilitychange", back);
