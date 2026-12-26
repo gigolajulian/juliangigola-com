@@ -1,7 +1,7 @@
-import type { Ask } from "@/lib/leads/shoot-brief";
+import type { ASKS } from "@/lib/leads/shoot-brief";
 
 /* The planner's photographs (components/contact/plan-form.tsx): the wall, four to six a look, mixed so no two
-   neighbours match, and the picture on each answer. Julian's own frames, by path; `r` is height over width. */
+   neighbours match, and the picture beside each session. Julian's own frames, by path; `r` is height over width. */
 export type Look = "Chroma" | "Night" | "White studio" | "Gray studio" | "Daylight";
 export const LOOKS: Look[] = ["Chroma", "Night", "White studio", "Gray studio", "Daylight"];
 const w = (p: string) => `/work/${p}.jpg`;
@@ -95,28 +95,13 @@ export const wallFor = (picks: string[]): string[] => {
   return picks.reduce((wall, p) => follow(wall, picks, Math.max(0, wall.indexOf(p))).wall, start);
 };
 
-/** The picture on an answer; an answer with none is set in type. */
-const SHOTS: Partial<Record<Ask, Record<string, string>>> = {
-  session: {
-    Portraits: w("gilt/03"),
-    Headshots: w("headshots/06"),
-    Graduation: w("graduation/cover"),
-    "Studio digitals": w("sian/01"),
-    Weddings: w("weddings/02"),
-  },
-  place: {
-    "My studio, San Jose": w("sonder/01"),
-    Outdoors: w("lost-relic/cover"),
-    "In the city": w("noct/01"),
-    "City hall": w("weddings/03"),
-  },
-  wear: {
-    "Clean and simple": w("abril/03"),
-    "All black": w("i-wanna-be-a-human/01"),
-    "Texture and fur": w("fleece/05"),
-    Costume: w("valgur/02"),
-  },
+/** The photo beside each session's title at the top of /contact, and where a phone's wide crop sits on it. */
+export const SESSION_SHOTS: Record<(typeof ASKS.session.options)[number], { src: string; at?: string }> = {
+  Portraits: { src: w("gilt/03") },
+  Headshots: { src: w("fun-xyz/01") },
+  Graduation: { src: w("graduation/01") },
+  "Studio digitals": { src: w("sian/01") },
+  "Artist presskit": { src: w("valgur/02") },
+  Weddings: { src: w("weddings/02"), at: "50% 48%" },
+  Consultation: { src: w("channel-orange/01") },
 };
-export const shotFor = (k: Ask, answer: string, session?: string): string | undefined =>
-  // the sea and a sword are not a wedding's outdoors
-  k === "place" && session === "Weddings" && answer === "Outdoors" ? undefined : SHOTS[k]?.[answer];
