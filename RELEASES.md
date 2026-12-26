@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.666
+
+The homepage sessions show as titles in two groups for every visitor; NEXT_PUBLIC_HOMESESSIONS=0 brings the old list back (#2513).
+
 ## v3.0.665
 
 The contact page opens on the sessions, then the form, for every visitor; NEXT_PUBLIC_PLANFORM=0 brings the plain form back (#2442).
