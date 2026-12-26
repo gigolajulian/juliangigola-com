@@ -29,6 +29,30 @@ export function ContractSign({ id, initial }: { id: string; initial: PublicContr
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   const full = isFullName(name.trim());
+  const form = React.useRef<HTMLFormElement>(null);
+  const [atForm, setAtForm] = React.useState(false);
+  // The bar goes once the fields are on screen, or above it.
+  React.useEffect(() => {
+    if (signed || !form.current) return;
+    const seen = new IntersectionObserver(
+      (all) => {
+        const e = all[all.length - 1]; // a fast scroll can report several crossings at once: the last one is now
+        setAtForm(e.isIntersecting || e.boundingClientRect.top < 0);
+      },
+      { rootMargin: "0px 0px -120px" },
+    );
+    seen.observe(form.current);
+    return () => seen.disconnect();
+  }, [signed]);
+  // Moves there and no more: it never fills a field or ticks "I agree". The form takes focus, not a field, so no keyboard opens over it.
+  const toForm = (e: React.MouseEvent) => {
+    e.preventDefault();
+    form.current?.scrollIntoView({
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      block: "start",
+    });
+    form.current?.focus({ preventScroll: true });
+  };
   const ready = full && (typed || !!mark) && isEmail(email) && agree;
 
   const submit = async (e: React.FormEvent) => {
@@ -93,6 +117,13 @@ export function ContractSign({ id, initial }: { id: string; initial: PublicContr
           </p>
         </div>
         <div className="ctr-text">{initial.text}</div>
+        {signed ? null : (
+          <div className="ctr-bar" data-off={atForm || undefined}>
+            <a className="proof-btn" href="#sign" onClick={toForm}>
+              Go to signature
+            </a>
+          </div>
+        )}
         {signed ? (
           <div className="ctr-done" role="status">
             <div className="ctr-mark">
@@ -117,7 +148,7 @@ export function ContractSign({ id, initial }: { id: string; initial: PublicContr
           </div>
         ) : (
           // No `name` on the fields: a tap before the script runs would put them in the URL.
-          <form className="ctr-sign" onSubmit={submit} noValidate>
+          <form className="ctr-sign" id="sign" ref={form} tabIndex={-1} aria-label="Sign the contract" onSubmit={submit} noValidate>
             <label>
               <span className="proof-lab">Full name</span>
               <input

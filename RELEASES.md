@@ -6,6 +6,54 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.659
+
+On the Leads desk a status picked from the LEADS app's right-click menu, a key or a Back right after the page changes is no longer lost (#2504).
+
+## v3.0.658
+
+On the portfolio page cover names sit under the photos with no shadow, name left and discipline right (#2499). The wide shadows that made the page freeze and leap on a Mac are gone (#2497).
+
+## v3.0.657
+
+The Leads desk has a new color look, off until a device turns it on in Settings > This device (#2498).
+
+## v3.0.656
+
+On a Mac the portfolio pages scroll with the fingers instead of gliding behind them (#2494). The budget dial draws no focus outline on a mouse or touch press (#2490). On the Leads desk a notification always asks before leaving an open lead (#2493).
+
+## v3.0.655
+
+On the Leads desk, a click right after sending a contract or copying its link is no longer lost (#2487). An admin page that opens with a stylesheet missing reloads itself once (#2489).
+
+## v3.0.654
+
+Thirteen packages updated, including Next.js 16.5.3 and the smooth scroll library (#2395). The nightly site backup runs a fixed copy of wrangler (#2480).
+
+## v3.0.653
+
+On the portfolio page the search and view buttons fade in once as they meet the header, the page no longer jumps 4px, and the header and toolbar share one sheet of frost (#2481). New project page openers are in the code, off for visitors, with a preview at /portfolio/<slug>/preview (#2430).
+
+## v3.0.652
+
+The contract email has a new look, client emails show the name once with the button on the right, and the contract page has a Go to signature bar (#2476).
+
+## v3.0.651
+
+Calls now need at least 6 hours' notice, and a new plan your shoot form is in, off by default.
+
+## v3.0.650
+
+The cards on the call questions are tall again on a computer, and search engines read the About page as my profile.
+
+## v3.0.649
+
+The budget dial on the call questions moves more smoothly, Editorial has a full body photo, and Wedding is last.
+
+## v3.0.648
+
+Booking a call now starts with a few short questions, and visitor counts are cleaner.
+
 ## v3.0.647
 
 The booking page can ask each client a few extra questions, and the desk shows them.

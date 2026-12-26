@@ -1,10 +1,32 @@
-/* Plan your shoot: /contact's form as one sentence and a wall of photos (components/contact/plan-form.tsx, ?planform=1).
-   Desktop: the form on the left with Send pinned, the wall on the right in its own scroll. One column under 1024. */
-.v3 .pf { --pf-spring: linear(0, 0.042, 0.15, 0.297, 0.462, 0.626, 0.777, 0.906, 1.009, 1.084, 1.132, 1.157, 1.163, 1.154, 1.135, 1.111, 1.084, 1.057, 1.033, 1.012, 0.996, 0.985, 0.978, 0.974, 0.974, 0.975, 0.978, 0.983, 1); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 48px; align-items: start; padding-left: var(--g); font-size: 14px; line-height: 1.6; }
+/* Plan your shoot: the top of /contact and its form (components/contact/plan-form.tsx, ?planform=1).
+   The sessions as titles beside a photo, then the form on the left with Send pinned and the wall on the right in its own
+   scroll. One column under 1024. */
+.v3 .pf-op { display: grid; grid-template-columns: minmax(0, 1fr) auto; height: calc(100svh - 64px); min-height: 600px; }
+.v3 .pf-list { display: flex; flex-direction: column; padding: 20px 56px 20px var(--g); }
+.v3 .pf-list h1 { margin: auto 0 0; font: 400 clamp(0.75rem, min(1.333vw, 2.167vh), 1.333rem) / 1.2 var(--mono); word-spacing: -0.1em; text-transform: uppercase; text-wrap: balance; }
+.v3 .pf-list p { margin: auto 0 0; }
+.v3 .pf-ti { display: grid; margin-top: 24px; }
+.v3 .pf-op button { padding: 0; border: 0; background: none; color: var(--ink); font-family: inherit; text-align: left; cursor: pointer; }
+.v3 .pf-op button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.v3 .pf-ti button { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; min-height: 44px; color: var(--mute); transition: color var(--ds-small) var(--ds-out), opacity var(--ds-small) var(--ds-out); }
+.v3 .pf-ti b { font: 800 clamp(2.25rem, min(6vw, 9.4vh), 7.5rem) / 1 var(--display); letter-spacing: -0.04em; word-spacing: 0.02em; white-space: nowrap; }
+.v3 .pf-ti small { font: 400 16px/1 var(--mono); white-space: nowrap; opacity: 0; transition: opacity var(--ds-small) var(--ds-out); }
+.v3 .pf-ti .lit { color: var(--ink); }
+.v3 .pf-ti .lit small { opacity: 1; }
+.v3 .pf-ti.hit button { pointer-events: none; }
+.v3 .pf-ti.hit button:not(.lit) { opacity: 0.2; }
+.v3 .pf-op .pf-write { min-height: 44px; font-size: 14px; font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.v3 .pf-faces { position: relative; height: 100%; max-width: 44vw; aspect-ratio: 3 / 4; overflow: hidden; background: var(--card); }
+/* the one before stays whole until the new one has covered it */
+.v3 .pf-faces span { position: absolute; inset: 0; opacity: 0; transform-origin: 50% 40%; transition: opacity 0s var(--ds-show); }
+.v3 .pf-faces .lit { opacity: 1; transition: none; }
+.v3 .pf-faces img { object-fit: cover; object-position: 50% 20%; }
+@media (min-width: 1024px) and (max-width: 1279.98px) { .v3 .pf-list { padding-right: 28px; } .v3 .pf-ti b { font-size: min(5.4vw, 9.4vh); } }
+
+.v3 .pf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 48px; align-items: start; padding-left: var(--g); font-size: 14px; line-height: 1.6; }
 .v3 .pf[hidden], .v3 .pf-sent[hidden], .v3 .pf [hidden] { display: none; }
 .v3 :is(.pf, .pf-sent) p { margin: 0; }
-.v3 .pf-in { grid-area: 1 / 1; display: grid; gap: 24px; padding: 48px 0 104px; }
-.v3 .pf-in > .pg-t { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+.v3 .pf-in { grid-area: 1 / 1; display: grid; gap: 24px; padding: 112px 0 104px; }
 .v3 .pf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .v3 .pf .fld :is(input, textarea) { font-size: 16px; }
 .v3 .pf .fld textarea { min-height: 56px; padding: 8px 0; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 48%, transparent); field-sizing: content; overflow-wrap: anywhere; }
@@ -12,18 +34,28 @@
 .v3 .pf .fld .fe { text-align: left; font-size: 14px; }
 .v3 .pf .fld ::placeholder { color: var(--mute); opacity: 1; }
 
-/* the sentence. A blank stays grey until it is filled; --k is how far the scroll has lit a word (plan-form.tsx, useLight) */
-.v3 .pf-say { font: 900 clamp(2.375rem, 4vw, 4.25rem) / 1.06 var(--display); letter-spacing: -0.05em; word-spacing: 0.12em; text-wrap: balance; }
-.v3 .pf-say.long { font-size: clamp(1.875rem, 3.1vw, 3.25rem); line-height: 1.1; }
-.v3 .pf-say .x { color: color-mix(in oklch, var(--ink) calc(var(--k, 1) * 100%), var(--mute)); transition: color var(--ds-hover) var(--ds-out); }
-.v3 .pf-say .w { cursor: pointer; text-decoration: underline dotted; text-decoration-thickness: 0.06em; text-underline-offset: 0.13em; text-decoration-color: color-mix(in oklch, var(--ink) calc(var(--k, 1) * 100%), color-mix(in srgb, var(--mute) 60%, transparent)); -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: text-decoration-color var(--ds-hover) var(--ds-out); }
-.v3 .pf-say .w .x { color: var(--mute); }
-.v3 .pf-say .w.on { text-decoration-style: solid; text-decoration-thickness: 0.045em; text-decoration-color: var(--ink); }
-.v3 .pf-say .w.on .x { color: var(--ink); }
-.v3 .pf-say .w:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.v3 .pf-say .w[aria-expanded="true"] { text-decoration-style: solid; text-decoration-thickness: 0.09em; text-decoration-color: var(--accent); }
-@media (hover: hover) { .v3 .pf-say .w[aria-expanded="false"]:hover { text-decoration-color: var(--ink); } }
-.v3 .pf-help { margin-top: 12px !important; color: var(--mute); font-size: 12px; line-height: 1.5; }
+/* the call sheet: one line a question */
+.v3 .pf-sheet h2 { margin: 0 0 20px; font: 800 clamp(1.75rem, 2.6vw, 2.5rem) / 1.05 var(--display); letter-spacing: -0.025em; word-spacing: 0.03em; }
+.v3 .pf-ln { border-top: 1px solid var(--line); }
+.v3 .pf-ln:last-child { border-bottom: 1px solid var(--line); }
+.v3 .pf-sheet button { padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.v3 .pf-sheet button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.v3 .pf-sheet .pf-lh { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; width: 100%; min-height: 60px; padding: 8px 0; }
+.v3 .pf-lh[aria-expanded="true"] { min-height: 48px; }
+.v3 .pf-sheet .lbl { font-size: 12px; letter-spacing: 0.08em; }
+.v3 .pf-sheet :is(b, dd), .v3 .pf-ops button { font: 800 clamp(1.375rem, 1.8vw, 1.75rem) / 1.1 var(--display); letter-spacing: -0.025em; word-spacing: 0.03em; }
+.v3 .pf-lh small { color: var(--mute); font: 400 14px/1.3 var(--mono); }
+.v3 .pf-lh .add { transition: color var(--ds-hover) var(--ds-out); }
+.v3 .pf-ops { display: flex; flex-wrap: wrap; gap: 0 18px; padding: 0 0 20px 124px; }
+.v3 .pf-ops button { min-height: 38px; color: var(--mute); letter-spacing: -0.04em; word-spacing: -0.02em; transform-origin: 0 50%; transition: color var(--ds-hover) var(--ds-out), opacity var(--ds-hover) var(--ds-out); }
+.v3 .pf-ops [aria-pressed="true"] { position: relative; z-index: 1; color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 3px; text-underline-offset: 7px; }
+.v3 .pf-ops .off { opacity: 0.25; }
+@media (pointer: coarse) { .v3 .pf-ops button { min-height: 44px; } }
+@media (hover: hover) { .v3 .pf-lh:hover .add, .v3 .pf-ops button:hover { color: var(--ink); } }
+.v3 dl.pf-sheet { width: min(640px, 100%); margin: 0; }
+.v3 dl.pf-sheet > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: center; min-height: 56px; border-top: 1px solid var(--line); }
+.v3 dl.pf-sheet > div:last-child { border-bottom: 1px solid var(--line); }
+.v3 dl.pf-sheet dd { margin: 0; }
 
 .v3 .pf .found { margin: 0; padding: 0; }
 
@@ -38,33 +70,24 @@
 .v3 .pf-up { flex: none; }
 .v3 .pf-up.full { opacity: 0.4; cursor: default; }
 .v3 .pf-file { display: block; height: 100%; padding: 4px; overflow: hidden; color: var(--mute); font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
-.v3 .pf-talk { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; line-height: 44px; }
-.v3 .pf-talk a, .v3 .pf .pf-back { font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 
-/* the wall, and a question's answers in its place */
-.v3 .pf-side { grid-area: 1 / 2; position: sticky; top: 64px; height: calc(100svh - 64px); margin-left: -16px; padding: 0 8px 8px 16px; overflow-y: auto; scrollbar-width: none; }
+/* the wall */
+.v3 .pf-side { grid-area: 1 / 2; position: sticky; top: 64px; height: calc(100svh - 64px); margin: 64px 0 0 -16px; padding: 0 8px 8px 16px; overflow-y: auto; scrollbar-width: none; }
 .v3 .pf-side::-webkit-scrollbar { display: none; }
 .v3 .pf-top { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 56px; background: var(--bg); }
 .v3 .pf-top b { font-weight: 500; }
 .v3 .pf-top .mute { font-weight: 400; }
-.v3 .pf .pf-back { min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font-family: inherit; font-size: 14px; cursor: pointer; }
-.v3 .pf-wall, .v3 .pf-asks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
-.v3 .pf-asks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.v3 :is(.pf-wall, .pf-asks) > div { display: grid; gap: 8px; }
+.v3 .pf-wall { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
+.v3 .pf-wall > div { display: grid; gap: 8px; }
 .v3 .pf .ph { position: relative; display: block; width: 100%; padding: 0; border: 0; overflow: hidden; background: var(--card); color: var(--ink); text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: scale var(--ds-hover) var(--ds-out), opacity var(--ds-hover) var(--ds-out); }
 .v3 .pf .ph img { object-fit: cover; object-position: 50% 22%; }
 .v3 .pf .ph[aria-pressed="true"] { z-index: 1; }
 .v3 .pf .ph[aria-pressed="true"]::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--accent); }
 .v3 .pf .ph:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 2; }
 .v3 .pf .ph:disabled { opacity: 0.4; cursor: default; }
-.v3 .pf .ph.off { opacity: 0.35; }
 .v3 .pf .num { position: absolute; z-index: 1; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; background: var(--night); color: rgb(var(--on-photo)); font: 500 13px/1 var(--mono); }
 .v3 .pf .old { position: absolute; inset: -1px; background: var(--bg); }
 .v3 .pf .old img { filter: grayscale(1); opacity: 0.4; }
-.v3 .pf .cap { position: absolute; inset: auto 0 0; z-index: 1; padding: 64px 16px 12px; background: linear-gradient(transparent, rgb(10 10 9 / 85%) 70%); color: rgb(var(--on-photo)); }
-.v3 .pf .cap, .v3 .pf .ph.no { font: 900 clamp(1.5rem, 2.2vw, 2.25rem) / 1 var(--display); letter-spacing: -0.045em; word-spacing: 0.12em; text-wrap: balance; }
-.v3 .pf .cap small { display: block; margin-top: 8px; font: 400 14px/1.3 var(--mono); letter-spacing: 0; word-spacing: 0; }
-.v3 .pf .ph.no { display: grid; align-items: end; padding: 16px; }
 .v3 .pf-more { display: none; }
 
 /* Send, pinned: a short note never has to pass the photos */
@@ -75,24 +98,33 @@
 html:has(.v3 .pf-bar) { scroll-padding-block: 80px 112px; }
 
 /* two buttons and the price don't fit one line here */
-@media (min-width: 1024px) and (max-width: 1279.98px) { .v3 .pf-bar:has(> .btn ~ .btn) > p { flex: 1 0 100%; } }
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .v3 .pf-bar:has(> .btn ~ .btn) > p { flex: 1 0 100%; }
+  .v3 .pf-in { padding-bottom: 136px; }
+  html:has(.v3 .pf-bar) { scroll-padding-bottom: 144px; }
+}
 
 /* Sent */
 .v3 .pf-sent { padding: 96px var(--gr) 64px var(--g); font-size: 14px; line-height: 1.6; }
 .v3 .pf-sent > div { display: grid; gap: 24px; justify-items: start; max-width: 1100px; }
-.v3 .pf-sent h1 { margin: 0; font: 900 clamp(2.5rem, 7vw, 6rem) / 0.92 var(--display); letter-spacing: -0.05em; word-spacing: 0.12em; overflow-wrap: anywhere; outline: 0; }
-.v3 .pf-sent p:not(.pf-say) { font-weight: 400; }
+.v3 .pf-sent h2 { margin: 0; font: 900 clamp(2.5rem, 7vw, 6rem) / 0.92 var(--display); letter-spacing: -0.05em; word-spacing: 0.12em; overflow-wrap: anywhere; outline: 0; }
+.v3 .pf-sent p { font-weight: 400; }
 .v3 .pf-kept { display: flex; flex-wrap: wrap; gap: 8px; }
 .v3 .pf-kept > span { position: relative; width: 88px; height: 112px; overflow: hidden; background: var(--card); }
 
 @media (max-width: 1023px) {
+  .v3 .pf-op { display: flex; flex-direction: column-reverse; height: auto; min-height: calc(100svh - 64px); }
+  .v3 .pf-faces { flex: 1 0 280px; width: 100%; height: auto; max-width: none; aspect-ratio: auto; }
+  .v3 .pf-faces img { object-position: var(--at, 50% 14%); }
+  .v3 .pf-list { gap: 10px; padding: 16px var(--gr) 8px var(--g); }
+  .v3 :is(.pf-list h1, .pf-ti, .pf-list p) { margin: 0; }
+  .v3 .pf-ti b { font-size: clamp(1.75rem, 10.4vw, 4.5rem); line-height: 1.08; }
+  .v3 .pf-ti small { font-size: 14px; opacity: 1; }
+  .v3 .pf-sheet .pf-lh { grid-template-columns: 92px minmax(0, 1fr) auto; }
+  .v3 .pf-ops { padding-left: 0; }
+  .v3 .pf-ops button { min-height: 44px; }
   .v3 .pf { display: flex; flex-direction: column; align-items: stretch; padding: 0 var(--gr) 0 var(--g); }
-  .v3 .pf-in { padding: 32px 0 0; }
-  .v3 .pf-strip { display: flex; gap: 8px; margin: 0 calc(-1 * var(--gr)) 0 calc(-1 * var(--g)); padding: 8px var(--gr) 8px var(--g); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: var(--g); }
-  .v3 .pf-strip::-webkit-scrollbar { display: none; }
-  .v3 .pf-strip .ph { flex: 0 0 168px; height: 212px; scroll-snap-align: start; }
-  .v3 .pf-strip:not(:has(img)) .ph { flex-basis: 136px; height: 88px; }
-  .v3 .pf-strip .ph:is(.no, :has(.cap)), .v3 .pf-strip .cap { font-size: 1.375rem; }
+  .v3 .pf-in { padding: 96px 0 0; }
   .v3 .pf-side { position: static; height: auto; margin: 0 calc(8px - var(--gr)) 0 calc(8px - var(--g)); padding: 0 0 24px; overflow: visible; }
   /* its text changing on a pick is not what the page scrolls by */
   .v3 .pf-top { position: static; padding: 0 8px; overflow-anchor: none; }
@@ -104,6 +136,14 @@ html:has(.v3 .pf-bar) { scroll-padding-block: 80px 112px; }
   .v3 .pf-bar > .btn.fill { flex: 2; }
   html:has(.v3 .pf-bar) { scroll-padding-bottom: 152px; }
 }
+/* an upright tablet, a phone on its side: a full-width photo is too short there for a whole face */
+@media (min-width: 701px) and (max-width: 1023.98px) {
+  .v3 .pf-op { display: grid; grid-template-columns: minmax(0, 1fr) 48vw; min-height: 0; }
+  .v3 .pf-faces { aspect-ratio: 3 / 4; }
+  .v3 .pf-faces img { object-position: 50% 20%; }
+  .v3 .pf-list { justify-content: center; padding-right: 24px; }
+  .v3 .pf-ti b { font-size: 5vw; }
+}
 @media (max-width: 700px) {
   .v3 .pf-two { grid-template-columns: minmax(0, 1fr); }
   .v3 .pf-tray { flex-direction: column; align-items: stretch; }
@@ -112,14 +152,18 @@ html:has(.v3 .pf-bar) { scroll-padding-block: 80px 112px; }
   .v3 .pf-wall .num { width: 24px; height: 24px; top: 4px; right: 4px; font-size: 12px; }
 }
 /* a small phone, then 200% zoom on a phone */
+@media (max-width: 380px) { .v3 .pf-lh small { grid-column: 2; } }
 @media (max-width: 359.98px) {
-  .v3 .pf-say { font-size: 1.875rem; }
-  .v3 .pf-say.long { font-size: 1.625rem; }
+  .v3 .pf-ti b { font-size: 8.6vw; }
   .v3 .pf-bar > .btn, .v3 .pf-bar > .btn.fill { flex: 1 1 auto; padding: 0 8px; letter-spacing: 0.06em; }
 }
 @media (max-width: 299.98px) {
-  .v3 .pf-say:nth-child(n) { font-size: 1.5rem; }
-  .v3 .pf-in > .pg-t, .v3 .pf-sent h1 { font-size: 2rem; overflow-wrap: anywhere; }
+  .v3 .pf-ti button { flex-wrap: wrap; gap: 0 16px; padding-bottom: 8px; }
+  .v3 .pf-sheet .pf-lh { grid-template-columns: minmax(0, 1fr) auto; }
+  .v3 .pf-lh :is(b, small) { grid-column: 1 / -1; }
+  .v3 .pf-lh > span:empty { display: none; }
+  .v3 dl.pf-sheet > div { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 8px 0; }
+  .v3 .pf-sent h2 { font-size: 2rem; overflow-wrap: anywhere; }
   .v3 .pf .fld label > span:first-child { white-space: normal; }
   .v3 .pf-bar > .btn, .v3 .pf-bar > .btn.fill { flex: 1 0 100%; letter-spacing: 0.02em; }
   .v3 .pf-up { height: auto; min-height: 44px; }
@@ -127,13 +171,29 @@ html:has(.v3 .pf-bar) { scroll-padding-block: 80px 112px; }
 /* the tap's own spring lives in components/contact/plan-feel.ts */
 @media (prefers-reduced-motion: no-preference) {
   .v3 .pf .ph:not(:disabled):active { scale: 0.94; transition-duration: var(--ds-press); }
-  .v3 .pf-asks .ph, .v3 .pf-strip .ph { animation: pf-up 620ms var(--pf-spring) both; }
-  .v3 .pf-say .w.on { animation: pf-in var(--ds-small) var(--ds-out); }
   .v3 .pf .ph[aria-pressed="true"]::after { animation: pf-in var(--ds-small) var(--ds-out); }
+  .v3 .pf-ti button { --up: 40px; animation: pf-up var(--ds-photo) var(--ds-out) calc(var(--i) * 50ms) backwards; }
+  .v3 .pf-lh b, .v3 .pf-ops button { --up: 10px; animation: pf-up var(--ds-small) var(--ds-out) backwards; }
+  .v3 .pf-ops button:nth-child(2) { animation-delay: 40ms; }
+  .v3 .pf-ops button:nth-child(3) { animation-delay: 80ms; }
+  .v3 .pf-ops button:nth-child(4) { animation-delay: 120ms; }
+  .v3 .pf-ops button:nth-child(n + 5) { animation-delay: 160ms; }
+  /* after a pick at the top, the call sheet arrives line by line as the page reaches it */
+  .v3 .pf.in :is(.pf-sheet h2, .pf-ln, .pf-two, .pf-in > .fld, .pf-own) { animation: pf-up var(--ds-photo) var(--ds-out) 550ms backwards; }
+  .v3 .pf.in .pf-sheet h2 { animation-delay: 250ms; }
+  .v3 .pf.in .pf-ln { animation-delay: 300ms; }
+  .v3 .pf.in .pf-ln:nth-child(3) { animation-delay: 350ms; }
+  .v3 .pf.in .pf-ln:nth-child(4) { animation-delay: 400ms; }
+  .v3 .pf.in .pf-ln:nth-child(5) { animation-delay: 450ms; }
+  .v3 .pf.in .pf-ln:nth-child(6) { animation-delay: 500ms; }
   .v3 .pf .old img { animation: pf-grey var(--ds-page) var(--ds-move) both; }
   /* own layers from the start, so the first tap never waits on them */
   .v3 .pf-wall .ph, .v3 .pf-wall .ph > img { will-change: scale, opacity; }
 }
 @keyframes pf-in { from { opacity: 0; } }
-@keyframes pf-up { 0% { opacity: 0; transform: translateY(28px) scale(0.9); } 35% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes pf-up { from { opacity: 0; transform: translateY(var(--up, 24px)); } }
 @keyframes pf-grey { from { filter: none; opacity: 1; } }
+
+/* the page under it: the sessions are at the top already, so Commissions is the one door left */
+.v3 .doors.solo { grid-template-columns: minmax(0, 1fr); }
+.v3 .doors.solo .door > img { object-position: 50% 24%; }

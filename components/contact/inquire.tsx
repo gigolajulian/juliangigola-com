@@ -11,7 +11,19 @@ import { PageFoot } from "@/components/site/foot";
 import { CallDialog } from "@/components/booking/book";
 import { Duo } from "@/components/site/duo";
 import { Icon } from "@/components/site/icon";
-import { Failed, Field, FlowShell, FoundMe, Hidden, NEED_MSG, checkYou, emailBlur, first, SendButton, useEnquiry } from "@/components/enquiry/flow";
+import {
+  Failed,
+  Field,
+  FlowShell,
+  FoundMe,
+  Hidden,
+  NEED_MSG,
+  checkYou,
+  emailBlur,
+  first,
+  SendButton,
+  useEnquiry,
+} from "@/components/enquiry/flow";
 import { useDraft } from "@/components/enquiry/draft";
 import { usePlanForm } from "@/lib/flags/planform";
 import { takeAnswers, type Answers } from "@/lib/booking/call-questions";
@@ -222,9 +234,9 @@ export function Contact() {
             ))}
           </ol>
         </div>
-        <div className="doors ch-doors">
+        <div className={plan ? "doors ch-doors solo" : "doors ch-doors"}>
           <Link className="door" href="/contact/form">
-            <Duo dark={DOORS.commissions.d} light={DOORS.commissions.l} alt="" sizes="(max-width: 800px) 100vw, 50vw" />
+            <Duo dark={DOORS.commissions.d} light={DOORS.commissions.l} alt="" sizes={plan ? "100vw" : "(max-width: 800px) 100vw, 50vw"} />
             <span className="lbl mute">For art directors and artists</span>
             <h3>Commissions</h3>
             <p>Campaigns, editorial, cover art, and press kits. Three short steps.</p>
@@ -232,15 +244,18 @@ export function Contact() {
               <span className="btn fill">Start an inquiry</span>
             </div>
           </Link>
-          <Link className="door" href="/book">
-            <Duo dark={DOORS.book.d} light={DOORS.book.l} alt="" sizes="(max-width: 800px) 100vw, 50vw" />
-            <span className="lbl mute">For private clients</span>
-            <h3>Book a session</h3>
-            <p>Portraits, graduation, headshots, studio digitals, and weddings.</p>
-            <div>
-              <span className="btn fill">Pick a session</span>
-            </div>
-          </Link>
+          {/* the planner opens on the sessions already */}
+          {plan ? null : (
+            <Link className="door" href="/book">
+              <Duo dark={DOORS.book.d} light={DOORS.book.l} alt="" sizes="(max-width: 800px) 100vw, 50vw" />
+              <span className="lbl mute">For private clients</span>
+              <h3>Book a session</h3>
+              <p>Portraits, graduation, headshots, studio digitals, and weddings.</p>
+              <div>
+                <span className="btn fill">Pick a session</span>
+              </div>
+            </Link>
+          )}
         </div>
         <div className="direct lbl">
           <span className="mute">Or write directly</span>

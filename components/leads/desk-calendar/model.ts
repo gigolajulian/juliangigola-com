@@ -2,6 +2,7 @@ import type { Busy, Ev, Month } from "@/components/leads/calendar";
 import { EVENTS, windowOn, type Hours, type Window } from "@/lib/booking/rules";
 import { instantIn, startsFor } from "@/lib/booking/slots";
 import type { LeadSummary } from "@/lib/leads/leads";
+import { shootIso } from "@/lib/leads/shoot-day";
 import { DAY_MS, TZ } from "@/lib/time-zone";
 import { byCodeUnit, pad } from "@/lib/utils";
 
@@ -26,7 +27,7 @@ export type Item = {
   title: string;
   sub: string;
   lead?: LeadSummary;
-  /** Marked free, so clients can still book over it. */
+  /** Clients can still book over it: marked free, or a shoot date set by hand, which the site never sees. */
   free: boolean;
 };
 /** His own blocked time, as the block call takes it. A timed one is a single day. */
@@ -105,6 +106,7 @@ const slot = (iso: string) => Math.round(Date.parse(iso) / 6e4);
 /**
  * Everything on the calendar as one list, all day first, then by time. A lead's booking and its calendar event are the same
  * thing: the event gives the length and the kind, the lead gives the name and opens. A lead's time with no event still shows.
+ * A shoot date set by hand has no event, so it hides none; it can stand beside the same lead's call.
  */
 export function itemsOf(month: Month | null, leads: LeadSummary[]): Item[] {
   const out: Item[] = [];
@@ -114,6 +116,13 @@ export function itemsOf(month: Month | null, leads: LeadSummary[]): Item[] {
     for (const p of perDay(start, end)) out.push({ ...x, ...p, allDay: x.allDay || (p.s === 0 && p.e === WHOLE) });
   };
   for (const l of leads) {
+    if (l.shootOn) {
+      const at = shootIso(l.shootOn);
+      const allDay = !l.shootOn.includes("T");
+      const sub = [l.kind, "date set by you"].filter(Boolean).join(", ");
+      const end = new Date(Date.parse(at) + 60 * 6e4).toISOString();
+      add({ id: `hand:${l.id ?? l.email}`, kind: "shoot", allDay, title: l.name || l.email, sub, lead: l, free: true }, at, end);
+    }
     if (!l.when) continue;
     const same = events.filter((e) => !e.allDay && !e.block && !taken.has(e.id) && slot(e.start) === slot(l.when!));
     const ev = same.find((e) => e.booking && l.name && e.title.endsWith(`: ${l.name}`)) ?? same.find((e) => e.booking) ?? same[0];

@@ -44,9 +44,9 @@ describe("AdminTraffic", () => {
     pull({ book: 40, time: 20, pay: 8, paid: 4, contact: 6, sent: 3 });
     render(<AdminTraffic />);
     expect(await screen.findByRole("heading", { name: /Booking funnel/ })).toBeTruthy();
-    const steps = ["Book started", "Time picked", "Deposit step", "Paid", "Contact started", "Contact sent"];
+    const steps = ["Saw open times", "Time picked", "Deposit step", "Paid", "Contact started", "Contact sent"];
     const items = steps.map((s) => li(s));
-    expect(items.map((li) => li.textContent)).toEqual(["Book started40", "Time picked20 · 50%", "Deposit step8 · 40%", "Paid4 · 50%", "Contact started6", "Contact sent3 · 50%"]);
+    expect(items.map((li) => li.textContent)).toEqual(["Saw open times40", "Time picked20 · 50%", "Deposit step8 · 40%", "Paid4 · 50%", "Contact started6", "Contact sent3 · 50%"]);
     for (let i = 1; i < 4; i++) expect(items[i - 1].compareDocumentPosition(items[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -54,7 +54,7 @@ describe("AdminTraffic", () => {
     pull({ book: 0, time: 0, pay: 0, paid: 0, contact: 0, sent: 0 });
     render(<AdminTraffic />);
     await screen.findByRole("heading", { name: /Booking funnel/ });
-    expect(row("Book started")).toBe("Book started0");
+    expect(row("Saw open times")).toBe("Saw open times0");
     expect(row("Time picked")).toBe("Time picked0 · –");
     expect(row("Contact sent")).toBe("Contact sent0 · –");
   });

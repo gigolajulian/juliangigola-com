@@ -33,8 +33,9 @@ export function useHeaderSearch(canvas: boolean, at: number | null) {
   };
   React.useEffect(() => {
     if (!tools) return;
-    // On the header slot, not <html>: a root custom property changing per frame restyles the whole grid.
-    const root = document.getElementById("hdr-tools") ?? document.documentElement;
+    /* On the slot the tools ride in (the Wall's lens row, else the header), not <html>: a root custom property changing
+       per frame restyles the whole grid. Read each time: the lens row can mount after this. */
+    const slot = () => document.querySelector<HTMLElement>("#p-work .wtslot") ?? document.getElementById("hdr-tools");
     let raf = 0;
     /* The header tools join 1:1 with the scroll: --pp runs 0 to 1 while the row slides
        under the 60px header, and v3.css rises and fades them on it. No timer, so a
@@ -43,7 +44,9 @@ export function useHeaderSearch(canvas: boolean, at: number | null) {
       raf = 0;
       const r = tools.getBoundingClientRect();
       const p = Math.min(1, Math.max(0, (60 - r.top) / (r.height || 1)));
-      root.style.setProperty("--pp", p.toFixed(3));
+      slot()?.style.setProperty("--pp", p.toFixed(3));
+      // The Wall: from here the header and the lens row stand on one sheet of glass (wall.css).
+      document.documentElement.toggleAttribute("data-pfglass", p >= 1 && !!document.querySelector("#p-work .wtslot"));
       const on = p > 0;
       // iOS scrolls the page as the keyboard rises: with nothing typed yet, the open header bar stays (QA).
       const f = document.activeElement as HTMLInputElement | null;
@@ -71,7 +74,8 @@ export function useHeaderSearch(canvas: boolean, at: number | null) {
       cancelAnimationFrame(raf);
       removeEventListener("scroll", tick);
       removeEventListener("resize", tick);
-      root.style.removeProperty("--pp");
+      slot()?.style.removeProperty("--pp");
+      document.documentElement.removeAttribute("data-pfglass");
     };
   }, [tools]);
   /* / or Ctrl/Cmd+K jumps to search, never while typing somewhere else; with the row

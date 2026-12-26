@@ -24,8 +24,9 @@ export function scrollTop(glide = false) {
   else scrollTo({ top: 0, behavior: glide ? "smooth" : "instant" });
 }
 
-/** Glides to `y` with the same 1.2s ease as the wordmark's trip to the top, then calls `done` (once, also if the glide is cut short). */
-export function glideTo(y: number, done: () => void, seconds = 1.2) {
+/** Glides to `y` with the same 1.2s ease as the wordmark's trip to the top, then calls `done` (once, also if the glide is cut short).
+ *  Touch has no Lenis: there the browser's own smooth scroll runs, unless `seconds` is given. */
+export function glideTo(y: number, done: () => void, seconds?: number) {
   let over = false;
   const end = () => {
     if (over) return;
@@ -38,13 +39,27 @@ export function glideTo(y: number, done: () => void, seconds = 1.2) {
   }
   if (live)
     live.scrollTo(y, {
-      duration: seconds,
+      duration: seconds ?? 1.2,
       easing: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2),
       force: true,
       onComplete: end,
       userData: { goal: y },
     });
-  else {
+  else if (seconds) {
+    const from = scrollY;
+    const t0 = performance.now();
+    const cut = new AbortController(); // a finger, a wheel or a key takes the page back
+    for (const t of ["touchstart", "wheel", "keydown"]) addEventListener(t, () => cut.abort(), { signal: cut.signal, passive: true });
+    const step = (now: number) => {
+      if (cut.signal.aborted) return end();
+      const t = Math.min(1, Math.max(0, (now - t0) / (seconds * 1000)));
+      scrollTo({ top: from + (y - from) * (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2), behavior: "instant" });
+      if (t < 1) return void requestAnimationFrame(step);
+      cut.abort();
+      end();
+    };
+    requestAnimationFrame(step);
+  } else {
     scrollTo({ top: y, behavior: "smooth" });
     addEventListener("scrollend", end, { once: true });
   }
@@ -101,6 +116,11 @@ const NATIVE = ["/proof/", "/delivery/", "/contract/", "/admin"];
  *  The home is ten screens tall with its holds, about 80 notches at 1x (Julian: "needs more effort"). `?wheel=1.4` tries another value. */
 const HOME_NOTCH = 1.6;
 
+/** On a Mac /portfolio follows the fingers instead of gliding behind them. The glide steps by each frame's timestamp, and
+ *  Julian's Mac showed steps of 20px, then a leap of 220px (recording, 2026-12-25); at 1 they said it is smooth.
+ *  Not native there: the page then draws a third of the frames, and the drifting columns with it. */
+const followsHand = () => /^\/portfolio(\/|$)/.test(location.pathname) && /Macintosh/.test(navigator.userAgent);
+
 export function SmoothScroll() {
   const pathname = usePathname();
   const lenisRef = React.useRef<Lenis | null>(null);
@@ -117,7 +137,9 @@ export function SmoothScroll() {
     let off = false;
     let stop = () => void (off = true);
     // Once idle: the chunk's <script> landing in <head> during the first frame restyled the whole page (~20ms) (/portfolio profile).
-    void new Promise<void>((r) => ("requestIdleCallback" in window ? requestIdleCallback(() => r(), { timeout: 1000 }) : setTimeout(r, 200)))
+    void new Promise<void>((r) =>
+      "requestIdleCallback" in window ? requestIdleCallback(() => r(), { timeout: 1000 }) : setTimeout(r, 200),
+    )
       .then(() => import("lenis"))
       .then(({ default: Lenis }) => {
         if (off) return;
@@ -131,8 +153,9 @@ export function SmoothScroll() {
         const wheelAsked = parseFloat(q.get("wheel") ?? "");
         const notchBoost = wheelAsked >= 1 && wheelAsked <= 4 ? wheelAsked : HOME_NOTCH;
         const isNotch = notchStream();
+        const fixed = asked > 0.02 && asked <= 1 ? asked : 0;
         const lenis = new Lenis({
-          lerp: asked > 0.02 && asked <= 1 ? asked : 0.13,
+          lerp: fixed || 0.13,
           orientation: "vertical",
           gestureOrientation: "vertical",
           smoothWheel: true,
@@ -141,6 +164,8 @@ export function SmoothScroll() {
           autoRaf: true,
           // Lenis reads deltaY back after this returns, so scaling it here is the whole boost
           virtualScroll: (d) => {
+            // and the lerp after it too, so a client hop on or off /portfolio needs no new Lenis
+            lenis.options.lerp = fixed || (followsHand() ? 1 : 0.13);
             if (d.event instanceof WheelEvent && isNotch(d.event, devicePixelRatio) && location.pathname === "/") d.deltaY *= notchBoost;
             return true;
           },

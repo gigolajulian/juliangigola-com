@@ -26,6 +26,7 @@ import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { SkeletonRows, WAIT } from "@/components/leads/skeletons";
 import { FailedRetry } from "@/components/leads/states";
 import { Meta, PageHead } from "@/components/leads/page-head";
+import { ColorHero, ColorJobs, type ColorTop } from "@/components/leads/color-today";
 import { RefreshButton, RefreshNote } from "@/components/leads/pull-refresh";
 import { dueTasks, HIT_UP, isClosed, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
 import { dayShort } from "@/components/leads/plan";
@@ -257,6 +258,7 @@ export function TodayDesk({
   keys,
   find,
   day,
+  top,
 }: {
   leads: LeadSummary[];
   size: Size;
@@ -272,6 +274,8 @@ export function TodayDesk({
   find?: () => void;
   /** Everything here but the queue, which is Your move's own list (lib/flags/leadlook.ts). `back`: on a page of its own. */
   day?: { back?: () => void };
+  /** The desk in color (lib/flags/deskcolor.ts): the people waiting in place of the four cards and the queue. */
+  top?: ColorTop;
 }) {
   const today = ymdPT(now());
   const monday = plusDays(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7));
@@ -532,22 +536,132 @@ export function TodayDesk({
   const waiting = leads
     .filter((l) => !l.trashedAt && groupAt(now())(l) === "waiting" && !quietIds.has(l.id))
     .sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+  const waitingList = waiting.length ? (
+    <VStack gap={1}>
+      <Title count={waiting.length}>Waiting on them</Title>
+      <List hasDividers>
+        {waiting.slice(0, SHOWN).map((l) => (
+          <LeadRow key={l.id} l={l} open={open} waiting />
+        ))}
+      </List>
+      {waiting.length > SHOWN ? <Button label="All leads" variant="ghost" onClick={() => show()} /> : null}
+    </VStack>
+  ) : null;
   const side = (
     <VStack gap={6}>
       {rail}
-      {waiting.length ? (
-        <VStack gap={1}>
-          <Title count={waiting.length}>Waiting on them</Title>
-          <List hasDividers>
-            {waiting.slice(0, SHOWN).map((l) => (
-              <LeadRow key={l.id} l={l} open={open} waiting />
-            ))}
-          </List>
-          {waiting.length > SHOWN ? <Button label="All leads" variant="ghost" onClick={() => show()} /> : null}
-        </VStack>
-      ) : null}
+      {waitingList}
     </VStack>
   );
+
+  const nextUp = (
+    <Glance
+      label="Next up today"
+      name="Next up today"
+      small
+      phone={size === "phone"}
+      loading={loading}
+      big={todayLeft[0] ? timeOf(todayLeft[0].ms) : "Nothing booked"}
+      sub={
+        todayLeft[0] ? (
+          <>
+            {todayLeft[0].e.text} · {callOrShoot(todayLeft[0].e.l)}
+            {todayLeft[1] ? (
+              <>
+                <br />
+                then a {callOrShoot(todayLeft[1].e.l).toLowerCase()} at {timeOf(todayLeft[1].ms)}
+              </>
+            ) : null}
+          </>
+        ) : nextDayEv ? (
+          `${dayName(nextDay!.d)}: ${nextDayEv.text} · ${callOrShoot(nextDayEv.l)}`
+        ) : (
+          "Nothing else this week"
+        )
+      }
+    />
+  );
+  const figures = (
+    <Text type="code" size="sm" color="secondary">
+      {[
+        typeof owed === "number" ? `Owed ${usd(owed).replace(/\.00$/, "")}` : typeof owed === "string" ? owed : "Asking the desk",
+        t ? `Visits, 7 d ${t.visits.toLocaleString("en-US")}` : typeof traffic === "string" ? traffic : "Asking Cloudflare",
+        due.length ? `Tasks due ${due.length}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </Text>
+  );
+  const owedLists = (
+    <>
+      {typeof pastDue === "string" ? <FailedRetry what="overdue invoices" rows={0} onRetry={retry} /> : null}
+      {Array.isArray(pastDue) && pastDue.length ? (
+        <VStack gap={1}>
+          <Title count={pastDue.length}>Overdue invoices</Title>
+          <List hasDividers>{pastDue.map(billRow)}</List>
+        </VStack>
+      ) : null}
+      {due.length ? (
+        <VStack gap={1}>
+          <Title count={due.length}>Tasks due</Title>
+          <List hasDividers>{due.map(taskRow)}</List>
+        </VStack>
+      ) : null}
+    </>
+  );
+  const quietList = quiet.length ? (
+    <VStack gap={1}>
+      <Title count={quiet.length}>Gone quiet</Title>
+      <List hasDividers>
+        {quiet.slice(0, SHOWN).map((l) => (
+          <LeadRow
+            key={l.id}
+            l={l}
+            open={open}
+            right={
+              <Text type="code" size="xsm" color="secondary" hasTabularNumbers>
+                {ago(l.mail!.at)}
+              </Text>
+            }
+          />
+        ))}
+      </List>
+      {quiet.length > SHOWN ? <Button label="All leads" variant="ghost" onClick={() => show()} /> : null}
+    </VStack>
+  ) : null;
+
+  if (top) {
+    const owes = { bills: Array.isArray(pastDue) ? pastDue : [], tasks: due };
+    return (
+      <Layout
+        height="fill"
+        content={
+          <LayoutContent role="main" label="Today" padding={4}>
+            <div className="jgc-day">
+              <ColorHero {...top} leads={leads} due={owes} open={open} loading={loading} />
+              <div className="jgc-two">
+                <div>
+                  {loading ? null : (
+                    <>
+                      <ColorJobs leads={leads} due={owes} open={open} all={() => show()} />
+                      {owedLists}
+                      {waitingList}
+                      {quietList}
+                    </>
+                  )}
+                </div>
+                <div>
+                  {nextUp}
+                  {rail}
+                  {figures}
+                </div>
+              </div>
+            </div>
+          </LayoutContent>
+        }
+      />
+    );
+  }
 
   return (
     <Layout
@@ -621,42 +735,10 @@ export function TodayDesk({
                 sub="unread since last visit"
               />
               <div style={{ gridColumn: size === "phone" ? "1 / -1" : undefined, minWidth: 0 }}>
-                <Glance
-                  label="Next up today"
-                  name="Next up today"
-                  small
-                  phone={size === "phone"}
-                  loading={loading}
-                  big={todayLeft[0] ? timeOf(todayLeft[0].ms) : "Nothing booked"}
-                  sub={
-                    todayLeft[0] ? (
-                      <>
-                        {todayLeft[0].e.text} · {callOrShoot(todayLeft[0].e.l)}
-                        {todayLeft[1] ? (
-                          <>
-                            <br />
-                            then a {callOrShoot(todayLeft[1].e.l).toLowerCase()} at {timeOf(todayLeft[1].ms)}
-                          </>
-                        ) : null}
-                      </>
-                    ) : nextDayEv ? (
-                      `${dayName(nextDay!.d)}: ${nextDayEv.text} · ${callOrShoot(nextDayEv.l)}`
-                    ) : (
-                      "Nothing else this week"
-                    )
-                  }
-                />
+                {nextUp}
               </div>
             </div>
-            <Text type="code" size="sm" color="secondary">
-              {[
-                typeof owed === "number" ? `Owed ${usd(owed).replace(/\.00$/, "")}` : typeof owed === "string" ? owed : "Asking the desk",
-                t ? `Visits, 7 d ${t.visits.toLocaleString("en-US")}` : typeof traffic === "string" ? traffic : "Asking Cloudflare",
-                due.length ? `Tasks due ${due.length}` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </Text>
+            {figures}
             {size === "phone" && !day ? rail : null}
             {/* Loading: Your move's header and grey rows, nothing under them. The real sections then mount as new
                 elements, so however many rows land, nothing that was on screen moves (a layout shift counts only
@@ -675,19 +757,7 @@ export function TodayDesk({
               <React.Fragment key="ready">
                 {day ? (
                   <>
-                    {typeof pastDue === "string" ? <FailedRetry what="overdue invoices" rows={0} onRetry={retry} /> : null}
-                    {Array.isArray(pastDue) && pastDue.length ? (
-                      <VStack gap={1}>
-                        <Title count={pastDue.length}>Overdue invoices</Title>
-                        <List hasDividers>{pastDue.map(billRow)}</List>
-                      </VStack>
-                    ) : null}
-                    {due.length ? (
-                      <VStack gap={1}>
-                        <Title count={due.length}>Tasks due</Title>
-                        <List hasDividers>{due.map(taskRow)}</List>
-                      </VStack>
-                    ) : null}
+                    {owedLists}
                     {side}
                   </>
                 ) : (
@@ -737,26 +807,7 @@ export function TodayDesk({
                   )}
                 </VStack>
                 )}
-                {quiet.length ? (
-                  <VStack gap={1}>
-                    <Title count={quiet.length}>Gone quiet</Title>
-                    <List hasDividers>
-                      {quiet.slice(0, SHOWN).map((l) => (
-                        <LeadRow
-                          key={l.id}
-                          l={l}
-                          open={open}
-                          right={
-                            <Text type="code" size="xsm" color="secondary" hasTabularNumbers>
-                              {ago(l.mail!.at)}
-                            </Text>
-                          }
-                        />
-                      ))}
-                    </List>
-                    {quiet.length > SHOWN ? <Button label="All leads" variant="ghost" onClick={() => show()} /> : null}
-                  </VStack>
-                ) : null}
+                {quietList}
               </React.Fragment>
             )}
           </VStack>

@@ -23,14 +23,14 @@ import { DAY_MS } from "@/lib/time-zone";
 const COLUMNS: readonly Stage[] = STAGES.filter((s) => s !== "Lost");
 const RECENT = 30 * DAY_MS;
 
-type BoardProps = {
+export type BoardProps = {
   leads: LeadSummary[];
   onMove: (l: LeadSummary, stage: Stage) => void;
   open: (l: LeadSummary) => void;
 };
 
 /** The columns' rows and the drag between them. Native drop targets: the drag events live on plain elements. */
-function useBoard({ leads, onMove }: BoardProps) {
+export function useBoard({ leads, onMove }: BoardProps) {
   const [over, setOver] = React.useState<Stage | null>(null);
   const dragged = React.useRef<LeadSummary | null>(null);
   // Read once: "the last 30 days" does not need to move while the board is open.

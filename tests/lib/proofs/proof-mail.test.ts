@@ -1,5 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { alertLines, proofMail, proofUrl, receiptMail, sendClient, webImages } from "@/lib/proofs/proof-mail";
+import {
+  alertLines,
+  contractMail,
+  deliveryMail,
+  proofMail,
+  proofUrl,
+  receiptMail,
+  reminderMail,
+  sendClient,
+  signedMail,
+  webImages,
+} from "@/lib/proofs/proof-mail";
 import type { Proof } from "@/lib/proofs/proof-model";
 
 /* The proof mails: what the client and Julian read, and the send that
@@ -32,7 +43,63 @@ describe("proofMail", () => {
     expect(m.text).toContain("Open until: Fri, Nov 20");
     expect(m.text).toContain("Open proofs: https://juliangigola.com/proof/tok123");
     expect(m.html).not.toContain("<script>x");
-    expect(m.attachments.map((a) => a.contentId)).toEqual(["name-ink", "name-w", "f-a"]);
+    expect(m.attachments.map((a) => a.contentId)).toEqual(["f-a"]);
+  });
+});
+
+describe("the name", () => {
+  it("shows once, in the signature, on every client mail", () => {
+    const c = { id: "c1", to: { name: "Ana Reyes" }, text: "The terms." };
+    const signed = { name: "Ana Reyes", at: "2026-11-20T20:00:00.000Z", hash: "abc", email: "ana@x.co" };
+    for (const m of [
+      proofMail(proof(), []),
+      deliveryMail(proof()),
+      reminderMail(proof(), "proofs"),
+      receiptMail(proof({ selects: ["a"] })),
+      contractMail(c),
+      signedMail({ ...c, signed }),
+    ]) {
+      expect(m.html, m.subject).not.toContain('alt="Julian Gigola"');
+      expect(m.html.match(/>Julian Gigola</g), m.subject).toHaveLength(1);
+    }
+  });
+});
+
+describe("the button", () => {
+  it("sits on the right in every client mail that has one", () => {
+    const c = { id: "c1", to: { name: "Ana Reyes" }, text: "The terms." };
+    for (const m of [proofMail(proof(), []), deliveryMail(proof()), deliveryMail(proof(), 2), reminderMail(proof(), "proofs"), reminderMail(proof(), "finals"), contractMail(c)])
+      expect(m.html, m.subject).toMatch(/<td align="right" style="text-align:right;[^>]*><a href="https:[^>]*class="mono cta"/);
+  });
+});
+
+describe("contractMail", () => {
+  const text =
+    "Agreement\n\nType of services: Portrait <session>\nDate, time and location: Saturday, January 16, 2027, Baker Beach\n\nTotal payment: $650\nDeposit: $150";
+  const mail = (t: string) => contractMail({ id: "abc", to: { name: "Ana Reyes" }, text: t });
+
+  it("greets by first name and states the shoot as the contract does", () => {
+    const m = mail(text);
+    expect(m.text).toContain("Hi Ana,\n\nThank you for booking with me.");
+    expect(m.text).toContain("Shoot: Portrait <session>\nWhen and where: Saturday, January 16, 2027, Baker Beach\nTotal: $650\n");
+    expect(m.text).toContain("Read and sign: https://juliangigola.com/contract/abc");
+    expect(m.html).toMatch(/<td align="right"[^>]*><a href="https:\/\/juliangigola\.com\/contract\/abc"/); // mail apps keep the attribute
+    expect(m.html).not.toContain("<session>");
+    expect(m.html).toContain('href="https://juliangigola.com/contract/abc"');
+  });
+  it("drops a row whose line is empty or gone, and never reads the next line for it", () => {
+    const m = mail(text.replace("Portrait <session>", "").replace(/Total payment.*\n/, ""));
+    expect(m.text).not.toContain("Shoot:");
+    expect(m.text).not.toContain("Total:");
+    expect(m.text).toContain("When and where: Saturday");
+    expect(mail("My own terms.").text).toContain("when you're ready.\n\nRead and sign:");
+  });
+  it("sends the headline inline, and links it when inline parts are refused", async () => {
+    const m = mail(text);
+    expect(m.attachments.map((a) => a.contentId)).toEqual(["contract-ink", "contract-w"]);
+    for (const a of m.attachments) expect(m.html).toContain(`cid:${a.contentId}`);
+    expect(webImages(m.html, "https://x.co")).toContain('src="https://x.co/email-contract-ink.png"');
+    expect(webImages(m.html)).not.toContain("cid:");
   });
 });
 
@@ -76,6 +143,11 @@ describe("sendClient", () => {
     attachments: [],
   };
 
+  it("leaves attachments off a mail that has none", async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    await sendClient({ send } as never, "a@b.c", m);
+    expect(send.mock.calls[0][0]).not.toHaveProperty("attachments");
+  });
   it("is false with no mailer", async () => {
     expect(await sendClient(undefined, "a@b.c", m)).toBe(false);
   });

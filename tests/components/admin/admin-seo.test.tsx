@@ -29,4 +29,18 @@ describe("AdminSeo", () => {
     await waitFor(() => expect((fetchMock.mock.calls as unknown[][]).some((c) => c[0] === "/api/seo?days=7")).toBe(true));
     expect(screen.getByRole("button", { name: "7d" }).getAttribute("aria-pressed")).toBe("true");
   });
+
+  it("opens the click map on phones and switches it to desktop", async () => {
+    const map = { path: "/book", views: 4, clicks: 2, grid: [], targets: [], depth: [1, 0.5, 0, 0] };
+    const data = { visits: 7, google: { error: "not linked" }, dates: [], pages: [], sources: [], tracked: [{ path: "/book", views: 4 }] };
+    const fetchMock = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("map=") ? map : data), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AdminSeo />);
+    expect(await screen.findByTitle("/book at 390 by 844")).toBeTruthy();
+    const asked = () => fetchMock.mock.calls.map((c) => c[0]);
+    await waitFor(() => expect(asked()).toContain("/api/seo?map=%2Fbook&dev=phone"));
+    fireEvent.click(screen.getByRole("button", { name: "Desktop" }));
+    expect(screen.getByTitle("/book at 1440 by 900")).toBeTruthy();
+    await waitFor(() => expect(asked()).toContain("/api/seo?map=%2Fbook&dev=desktop"));
+  });
 });

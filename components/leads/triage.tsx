@@ -81,7 +81,8 @@ export function useTriageKeys({
     if (cur) leave(snooze(cur, how));
   };
 
-  React.useEffect(() => {
+  // Layout: a key pressed right after the list changes acts on the row selected now, not the one before.
+  React.useLayoutEffect(() => {
     if (!on) return;
     const press = (e: KeyboardEvent) => {
       const k = leadKey(e, false, menu, true);
@@ -174,7 +175,8 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
   const queue = React.useRef(new Map<string, Promise<unknown>>());
   const revs = React.useRef(new Map<string, number>());
   const rows = React.useRef(leads);
-  React.useEffect(() => {
+  // Layout: a save or an undo can read it before passive effects run.
+  React.useLayoutEffect(() => {
     rows.current = leads;
   }, [leads]);
   React.useEffect(() => {

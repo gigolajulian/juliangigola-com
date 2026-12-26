@@ -2,7 +2,7 @@ import { errorText } from "@/lib/utils";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { refuseAdmin } from "@/lib/admin/vouch";
 import { SITE_HOST, ZONE, cloudflare, engineSql, rumVisits, searchConsole as gsc, sitePath } from "@/lib/analytics";
-import { BEACON_DATASET, BOT_UA, EVENTS } from "@/lib/analytics/beacon";
+import { BEACON_DATASET, BOT_UA, COUNTED, EVENTS } from "@/lib/analytics/beacon";
 import { readTaps } from "@/lib/analytics/ig-taps";
 import { foldSources, type SourceRow } from "@/lib/analytics/source";
 import { foldWhere, type WhereRow } from "@/lib/analytics/where";
@@ -111,7 +111,7 @@ async function bookingFunnel(key: string) {
   try {
     const rows = await engineSql<{ step: string; n: number | string }>(
       key,
-      `SELECT blob3 AS step, SUM(_sample_interval) AS n FROM ${BEACON_DATASET} WHERE blob2 = 'event' AND timestamp > NOW() - INTERVAL '7' DAY GROUP BY step`,
+      `SELECT blob3 AS step, SUM(_sample_interval) AS n FROM ${BEACON_DATASET} WHERE ${COUNTED} AND blob2 = 'event' AND timestamp > NOW() - INTERVAL '7' DAY GROUP BY step`,
     );
     for (const r of rows) if (r.step in counts) counts[r.step as keyof typeof counts] = Math.round(Number(r.n)) || 0;
     return counts;
@@ -130,9 +130,9 @@ async function funnelBySource(key: string) {
     const [rows, first] = await Promise.all([
       engineSql<SourceRow & { d7: number | string; d28: number | string }>(
         key,
-        `SELECT blob6 AS src, blob2 AS kind, blob3 AS step, SUM(IF(timestamp > NOW() - INTERVAL '7' DAY, _sample_interval, 0)) AS d7, SUM(_sample_interval) AS d28 FROM ${BEACON_DATASET} WHERE blob6 != '' AND timestamp > NOW() - INTERVAL '28' DAY AND (blob2 = 'event' OR (blob2 = 'view' AND blob5 = 'new')) GROUP BY src, kind, step`,
+        `SELECT blob6 AS src, blob2 AS kind, blob3 AS step, SUM(IF(timestamp > NOW() - INTERVAL '7' DAY, _sample_interval, 0)) AS d7, SUM(_sample_interval) AS d28 FROM ${BEACON_DATASET} WHERE ${COUNTED} AND blob6 != '' AND timestamp > NOW() - INTERVAL '28' DAY AND (blob2 = 'event' OR (blob2 = 'view' AND blob5 = 'new')) GROUP BY src, kind, step`,
       ),
-      engineSql<{ since: string | null }>(key, `SELECT MIN(timestamp) AS since FROM ${BEACON_DATASET} WHERE blob6 != ''`),
+      engineSql<{ since: string | null }>(key, `SELECT MIN(timestamp) AS since FROM ${BEACON_DATASET} WHERE ${COUNTED} AND blob6 != ''`),
     ]);
     const at = (field: "d7" | "d28") => foldSources(rows.map((r) => ({ ...r, n: r[field] })));
     return { since: first[0]?.since ? String(first[0].since) : null, d7: at("d7"), d28: at("d28") };
@@ -177,9 +177,9 @@ async function visitorsWhere(key: string) {
     const [rows, first] = await Promise.all([
       engineSql<WhereRow>(
         key,
-        `SELECT blob9 AS country, blob10 AS city, blob11 AS region, SUM(_sample_interval) AS n FROM ${BEACON_DATASET} WHERE blob2 = 'view' AND blob5 = 'new' AND blob9 != '' AND timestamp > NOW() - INTERVAL '7' DAY GROUP BY country, city, region ORDER BY n DESC LIMIT 500`,
+        `SELECT blob9 AS country, blob10 AS city, blob11 AS region, SUM(_sample_interval) AS n FROM ${BEACON_DATASET} WHERE ${COUNTED} AND blob2 = 'view' AND blob5 = 'new' AND blob9 != '' AND timestamp > NOW() - INTERVAL '7' DAY GROUP BY country, city, region ORDER BY n DESC LIMIT 500`,
       ),
-      engineSql<{ since: string | null }>(key, `SELECT MIN(timestamp) AS since FROM ${BEACON_DATASET} WHERE blob9 != ''`),
+      engineSql<{ since: string | null }>(key, `SELECT MIN(timestamp) AS since FROM ${BEACON_DATASET} WHERE ${COUNTED} AND blob9 != ''`),
     ]);
     return { since: first[0]?.since ? String(first[0].since) : null, ...foldWhere(rows) };
   } catch (e) {

@@ -103,6 +103,28 @@ describe("LeadsDesk", () => {
     expect(JSON.parse(String(patches()[0][1]!.body))).toMatchObject({ id: "a", stage: "Quoted" });
   });
 
+  it("moves a lead asked for the moment the list is in", async () => {
+    const fetchMock = vi.fn((url: string, init?: RequestInit) =>
+      Promise.resolve(
+        init?.method === "PATCH"
+          ? Response.json({ lead: { ...lead, stage: "Quoted", events: [] } })
+          : Response.json(
+              url.includes("templates") ? { templates: [] } : url.includes("traffic") ? { visits: 0, days: [] } : { leads: [lead] },
+            ),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    // In the same turn as the change to the page, before anything React has left for later.
+    const seen = new MutationObserver(() => {
+      if (!screen.queryAllByText("Ana").length) return;
+      seen.disconnect();
+      dispatchEvent(new CustomEvent("leads:stage", { detail: { id: "a", stage: "Quoted" } }));
+    });
+    seen.observe(document.body, { childList: true, subtree: true, characterData: true });
+    render(<LeadsDesk />);
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1));
+  });
+
   it("says which parts of Today did not load instead of showing them empty", async () => {
     vi.stubGlobal(
       "fetch",
@@ -143,6 +165,39 @@ describe("LeadsDesk", () => {
     act(() => void sw.dispatchEvent(new MessageEvent("message", { data: { lead: "a" } })));
     await waitFor(() => expect(window.confirm).toHaveBeenCalled());
     expect(lists()).toBeGreaterThan(before);
+    expect(screen.getAllByRole("heading", { name: "Noor" }).length).toBeGreaterThan(0);
+  });
+
+  it("asks before a notification leaves a lead that has only just come up", async () => {
+    const sw = new EventTarget();
+    Object.defineProperty(navigator, "serviceWorker", { value: sw, configurable: true });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) =>
+        Promise.resolve(
+          Response.json(
+            url.includes("templates")
+              ? { templates: [] }
+              : url.includes("traffic")
+                ? { visits: 0, days: [] }
+                : url.includes("?id=new") || init?.method === "PATCH"
+                  ? { lead: { ...lead, id: undefined, email: "new@x.com", name: "Noor", events: [] } }
+                  : { leads: [lead] },
+          ),
+        ),
+      ),
+    );
+    vi.stubGlobal("confirm", vi.fn(() => false));
+    history.replaceState(null, "", "/admin/leads?lead=new");
+    // In the same turn as the change to the page, before anything React has left for later.
+    const seen = new MutationObserver(() => {
+      if (!screen.queryAllByRole("heading", { name: "Noor" }).length) return;
+      seen.disconnect();
+      sw.dispatchEvent(new MessageEvent("message", { data: { lead: "a" } }));
+    });
+    seen.observe(document.body, { childList: true, subtree: true, characterData: true });
+    render(<LeadsDesk />);
+    await waitFor(() => expect(window.confirm).toHaveBeenCalled(), { timeout: 4000 });
     expect(screen.getAllByRole("heading", { name: "Noor" }).length).toBeGreaterThan(0);
   });
 

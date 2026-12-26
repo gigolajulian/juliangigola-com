@@ -80,8 +80,10 @@ export const KIND: Record<Kind, { word: string; key: string; icon: React.ReactNo
 };
 
 /** What a screen reader hears for one thing on the calendar. */
+/** A shoot date with no hour is not a shoot that takes the day. */
+export const whole = (i: Item) => (i.kind === "shoot" ? "no time set" : "all day");
 export const spoken = (i: Item) =>
-  [`${KIND[i.kind].word}: ${i.title}`, i.sub, i.allDay ? "all day" : span(i.s, i.e)].filter(Boolean).join(", ");
+  [`${KIND[i.kind].word}: ${i.title}`, i.sub, i.allDay ? whole(i) : span(i.s, i.e)].filter(Boolean).join(", ");
 
 /** One line of the side list. */
 export function Row({ item, when, open }: { item: Item; when?: string; open: (i: Item) => void }) {
@@ -89,7 +91,7 @@ export function Row({ item, when, open }: { item: Item; when?: string; open: (i:
     <button type="button" className="dkc-row" onClick={() => open(item)}>
       {KIND[item.kind].icon}
       <b>{item.title}</b>
-      <span className="dkc-m">{when ?? (item.allDay ? "All day" : tm(item.s))}</span>
+      <span className="dkc-m">{when ?? (item.allDay ? whole(item).replace(/^./, (c) => c.toUpperCase()) : tm(item.s))}</span>
       <small>{[KIND[item.kind].word, item.sub].filter(Boolean).join(", ")}</small>
     </button>
   );

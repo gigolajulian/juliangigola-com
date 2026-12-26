@@ -8,7 +8,7 @@ export type FullView = "map" | "work" | "preview";
    Escape brings the three back. */
 export function useFullView() {
   const [full, setFull] = React.useState<FullView | null>(null);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!full) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setFull(null);
