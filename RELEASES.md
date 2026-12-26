@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.658
+
+On the portfolio page cover names sit under the photos with no shadow, name left and discipline right (#2499). The wide shadows that made the page freeze and leap on a Mac are gone (#2497).
+
 ## v3.0.657
 
 The Leads desk has a new color look, off until a device turns it on in Settings > This device (#2498).
