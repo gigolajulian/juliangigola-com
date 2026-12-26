@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { CONFIRM, errorsOn, open, RATIOS, upright } from "./ratios";
 
-/* The homepage's Sessions (V4, `components/home/book-online.tsx`): a row opens
+/* The homepage's Sessions (`components/home/session-titles.tsx`): a title opens
    its session's booking card in place, "All sessions" goes to /book. The old
    links land here too (/sessions 308s to /#sessions). Never submitted. */
 
@@ -12,9 +12,9 @@ for (const r of RATIOS) {
     await page.goto("/#sessions", { waitUntil: "load" });
     if (await upright(page, r, browserName)) return ctx.close();
     const sec = page.locator("#sessions");
-    const rows = sec.locator(".mt-br");
-    // Portraits, Headshots, Graduation, Studio digitals.
-    await expect(rows).toHaveCount(4);
+    const rows = sec.locator(".mt-ti a");
+    // Portraits, Headshots, Studio digitals, then the calls: Artist presskit, Consultation.
+    await expect(rows).toHaveCount(5);
     // the anchor lands on the block: its top is on screen, under the header at most.
     // Both bounds in one poll: the browser's own jump can land far past the block (top -1239 at wide)
     // before the screens take their heights and the home lands again (home.tsx, 300ms later), and a poll on "under 80" alone passed on that first jump.
@@ -24,7 +24,7 @@ for (const r of RATIOS) {
       })
       .toBe(true);
     const portraits = rows.filter({ hasText: /Portraits/i }).first();
-    // a finger picks a row first, then books it: Portraits is the row already picked, so one tap books
+    // one tap books
     await (r.touch ? portraits.tap() : portraits.click());
     await expect(sec).toHaveAttribute("data-open", "");
     await sec.locator("[data-day]").first().waitFor({ state: "visible", timeout: 30_000 });
@@ -39,7 +39,7 @@ for (const r of RATIOS) {
 test("All sessions goes to /book", async ({ browser, browserName }) => {
   const { ctx, page } = await open(browser, browserName, RATIOS[4]);
   await page.goto("/#sessions", { waitUntil: "load" });
-  await page.locator('#sessions a.mt-link[href="/book"]').click();
+  await page.locator('#sessions a[href="/book"]').click();
   await page.waitForURL(/\/book$/);
   await ctx.close();
 });
@@ -48,13 +48,13 @@ test("keyboard: a row takes focus and Enter opens its session", async ({ browser
   const { ctx, page } = await open(browser, browserName, RATIOS[4]);
   await page.goto("/#sessions", { waitUntil: "load" });
   const sec = page.locator("#sessions");
-  await sec.locator(".mt-br").first().waitFor();
+  await sec.locator(".mt-ti a").first().waitFor();
   // Tab from the page, so the focus is a keyboard's (:focus-visible)
   const row = sec
-    .locator(".mt-br")
+    .locator(".mt-ti a")
     .filter({ hasText: /Headshots/i })
     .first();
-  await sec.locator(".mt-br").first().focus();
+  await sec.locator(".mt-ti a").first().focus();
   await page.keyboard.press("Tab");
   await expect(row).toBeFocused();
   expect(await row.evaluate((e) => getComputedStyle(e).outlineStyle)).not.toBe("none");
