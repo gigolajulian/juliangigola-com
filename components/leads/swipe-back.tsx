@@ -296,6 +296,7 @@ export function EdgeBack({
       {has ? (
         <div
           ref={over}
+          data-layer=""
           style={{
             position: "absolute",
             inset: 0,

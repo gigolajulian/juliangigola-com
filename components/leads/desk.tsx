@@ -72,6 +72,11 @@ import { LeadSheets, type SheetReq } from "@/components/leads/sheets";
 import { PeekCtx, type PeekAct } from "@/components/leads/peek";
 import { InvoicesDesk } from "@/components/leads/invoices";
 import { ContactsDesk } from "@/components/leads/contacts";
+import { LINE_CSS, OwnToast } from "@/components/leads/own";
+import { TodoDesk } from "@/components/leads/todo";
+import { PitchesDesk, TouchDesk } from "@/components/leads/outreach";
+import { EditingDesk, ShootDesk } from "@/components/leads/shoot";
+import { ContractsDesk, CostsDesk, GearDesk } from "@/components/leads/paperwork";
 import type { Contact } from "@/lib/leads/reply/contacts";
 import { draftFor, MailDesk, waiting, type DeskMail } from "@/components/leads/reply";
 import { PanelDesk, StatsDesk } from "@/components/leads/numbers";
@@ -214,9 +219,15 @@ function finderItems(leads: LeadSummary[] | null, openName: string | undefined, 
 }
 
 /** A phone's tab roots, and the pages beside them; anything else on a phone is opened from More and pushes over it. */
-const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "mail", "contacts", "new"];
+const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "mail", "contacts", "touch", "pitches", "new"];
 /** With lib/flags/leadsios.ts on, Money is a tab of its own, and its Invoices and Licences are its tab row: not pushed over More. */
-const roots = () => (LEADS_IOS ? [...ROOTS, "money", "invoices", "licences"] : ROOTS);
+const roots = () => (LEADS_IOS ? [...ROOTS, "money", "invoices", "contracts", "costs", "licences"] : ROOTS);
+
+/** A row of tabs wider than the screen opens with the one that is on in view. */
+const onTab = (row: HTMLElement | null) => {
+  const on = row?.querySelector<HTMLElement>("[aria-current],[aria-selected=true],[aria-checked=true]");
+  if (row && on) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2;
+};
 
 /** How long a KV list can miss a lead just written. */
 const LAG_MS = 60_000;
@@ -664,20 +675,31 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // Open or Put aside, under the title and search on both pages (it was a tab row above the title).
   const openCount = live.filter((l) => inDeal(l) && groupOf(l) !== null).length;
   const asideCount = (leads ?? []).filter((l) => ASIDE.some(([f]) => inFilter(l, f))).length;
-  const switcher = (
+  const switchRow = (
     <SegmentedControl
       label="Open or put aside"
-      value={screen === "aside" || screen === "mail" || screen === "contacts" ? screen : "leads"}
+      value={sectionOf(screen)?.[0] === "leads" ? screen : "leads"}
       onChange={(v) => isView(v) && show(v)}
-      layout={size === "wide" || (color && size === "phone") ? "hug" : "fill"}
+      layout={size === "wide" || size === "phone" ? "hug" : "fill"}
       size={size === "phone" ? "lg" : "md"}
     >
       <SegmentedControlItem value="leads" label={`Open ${none ? "–" : openCount}`} />
       <SegmentedControlItem value="aside" label={`Put aside ${none ? "–" : asideCount}`} />
       {mail ? <SegmentedControlItem value="mail" label={`Mail ${mail.filter(waiting).length}`} /> : null}
       {contacts ? <SegmentedControlItem value="contacts" label="Contacts" /> : null}
+      <SegmentedControlItem value="touch" label="Keep in touch" />
+      <SegmentedControlItem value="pitches" label="Pitches" />
     </SegmentedControl>
   );
+  // Six names are wider than a phone: the row scrolls sideways, to the one that is on.
+  const switcher =
+    size === "phone" ? (
+      <div key={screen} className="jg-tabscroll" ref={onTab}>
+        {switchRow}
+      </div>
+    ) : (
+      switchRow
+    );
   const source = (
     <SegmentedControl
       label="Source"
@@ -802,7 +824,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               switcher
             ) : (
               <VStack gap={3}>
-                {color && size === "phone" ? <div className="jgc-lists">{switcher}</div> : switcher}
+                {switcher}
                 {/* In color a phone keeps one row of tabs; the rest is behind Filter, in the head. */}
                 {size === "phone" && color && filtering ? view : null}
                 {size === "phone" && (!color || filtering) ? source : null}
@@ -1027,6 +1049,24 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     ),
     mail: mail ? <MailDesk key={mailPick ?? ""} open={mailPick} mail={mail} title={color ? "Mail" : undefined} reload={loadMail} top={switcher} size={size} /> : undefined,
     contacts: contacts ? <ContactsDesk contacts={contacts} setContacts={setContacts} top={switcher} size={size} open={(id) => unsaved.leave() && setOpen(id)} /> : undefined,
+    todo: noList("To do") ?? <TodoDesk leads={allLive} size={size} open={openLead} changed={changed} />,
+    touch: noList("Leads", switcher) ?? <TouchDesk leads={leads ?? []} size={size} open={openLead} top={switcher} />,
+    pitches: <PitchesDesk size={size} top={switcher} />,
+    shoot: noList("Calendar") ?? <ShootDesk leads={allLive} size={size} open={openLead} changed={changed} />,
+    editing: noList("Proofs") ?? (
+      <EditingDesk
+        leads={allLive}
+        size={size}
+        open={openLead}
+        gallery={(token) => {
+          show("proofs");
+          setProofPick(token);
+        }}
+      />
+    ),
+    contracts: noList("Money") ?? <ContractsDesk leads={leads ?? []} size={size} open={openLead} />,
+    costs: noList("Money") ?? <CostsDesk leads={allLive} size={size} />,
+    gear: <GearDesk size={size} />,
     stats: <StatsDesk />,
     traffic: <PanelDesk which="traffic" />,
     seo: <PanelDesk which="seo" />,
@@ -1113,11 +1153,13 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     return section && section[2].length > 1 && section[0] !== "leads" ? (
       <SectionTabs.Provider
         value={
+          <div key={v} className="jg-tabscroll" ref={onTab}>
           <TabList value={v} onChange={(to) => isView(to) && show(to)} hasDivider layout="hug">
             {section[2].map(([label, to]) => (
               <Tab key={to} value={to} label={label} />
             ))}
           </TabList>
+          </div>
         }
       >
         {page}
@@ -1176,7 +1218,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         ) : null}
         {/* The site sets mono capitals everywhere; Astryx sets its own type inside. */}
         {/* The site's capitals are unlayered element rules, so they beat Astryx's layers; this beats them inside the desk. */}
-        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${SHEET_CSS}${TURN_CSS}${swipe ? STILL_CSS : ""}${keyed ? KEYS_CSS : ""}${LEAD_LOOK ? WAIT_CSS + CARD_CSS + LOOK_CSS : ""}${color ? COLOR_CSS : ""}`}</style>
+        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${LINE_CSS}${SHEET_CSS}${TURN_CSS}${swipe ? STILL_CSS : ""}${keyed ? KEYS_CSS : ""}${LEAD_LOOK ? WAIT_CSS + CARD_CSS + LOOK_CSS : ""}${color ? COLOR_CSS : ""}`}</style>
         <div
           data-astryx-desk=""
           ref={rootRef}
@@ -1284,6 +1326,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               }}
             />
           ) : null}
+          <OwnToast bottom={size === "phone" ? "calc(80px + env(safe-area-inset-bottom))" : "24px"} />
           {/* What a key did, said in one place that is always there, so a screen reader hears it. */}
           {keyed || LEAD_LOOK || color ? (
             <div role="status">
