@@ -21,9 +21,9 @@ import { depositOfLead, type InvoiceFrom } from "@/lib/leads/invoice";
 import { takesDeposit } from "@/lib/leads/deposit-terms";
 import type { Lead } from "@/lib/leads/leads";
 import { sessionIso } from "@/lib/leads/shoot-day";
-import type { InboxKV as KV } from "@/lib/kv";
+import { everyKey, type InboxKV as KV } from "@/lib/kv";
 import type { Seal } from "@/lib/seal";
-import { isEmail } from "@/lib/utils";
+import { isEmail, logged } from "@/lib/utils";
 import { newToken, sha256Hex } from "@/lib/token";
 import { asRecord } from "@/lib/json";
 
@@ -194,6 +194,20 @@ export async function readContract(kv: KV, s: Seal, id: string): Promise<Contrac
 export async function writeContract(kv: KV, s: Seal, c: Contract): Promise<void> {
   await kv.put(contractKey(c.id), await s.seal(c));
   await kv.put(leadContractKey(c.lead), c.id);
+}
+
+/** One contract in the list of all of them: never the signature's IP or browser. */
+export type ContractRow = Pick<Contract, "id" | "lead" | "text" | "updatedAt" | "sentAt"> & { name: string; signedAt?: string };
+
+/** Every contract, newest first. One that will not open is logged and left out. */
+export async function allContracts(kv: KV, s: Seal): Promise<ContractRow[]> {
+  const ids: string[] = [];
+  for await (const k of everyKey(kv, contractKey(""))) ids.push(k.name.slice(contractKey("").length));
+  const all = await Promise.all(ids.map((id) => readContract(kv, s, id).catch(logged("contract skipped", id))));
+  return all
+    .filter((c): c is Contract => !!c)
+    .map((c) => ({ id: c.id, lead: c.lead, name: c.to.name, text: c.text, updatedAt: c.updatedAt, sentAt: c.sentAt, signedAt: c.signed?.at }))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export async function contractOf(kv: KV, s: Seal, lead: string): Promise<Contract | null> {

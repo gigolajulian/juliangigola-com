@@ -16,10 +16,16 @@ import { LEADS_IOS } from "@/lib/flags/leadsios";
 /** Every page of the desk. */
 const VIEWS = [
   "today",
+  "todo",
   "leads",
   "new",
+  "touch",
+  "pitches",
   "calendar",
+  "shoot",
   "money",
+  "costs",
+  "contracts",
   "invoices",
   "licences",
   "aside",
@@ -30,9 +36,11 @@ const VIEWS = [
   "seo",
   "hours",
   "templates",
+  "gear",
   "device",
   "more",
   "proofs",
+  "editing",
   "pages",
 ] as const;
 export type View = (typeof VIEWS)[number];
@@ -40,6 +48,7 @@ export type View = (typeof VIEWS)[number];
 export const isView = (v: unknown): v is View => (VIEWS as readonly unknown[]).includes(v);
 /** One nav item per group, each with an icon; a group with more than one page gets a tab row on top. */
 export const SECTIONS: [View, string, [string, View][]][] = [
+  ["todo", "To do", [["To do", "todo"]]],
   [
     "leads",
     "Leads",
@@ -48,6 +57,8 @@ export const SECTIONS: [View, string, [string, View][]][] = [
       ["Put aside", "aside"],
       ["Mail", "mail"],
       ["Contacts", "contacts"],
+      ["Keep in touch", "touch"],
+      ["Pitches", "pitches"],
     ],
   ],
   [
@@ -56,6 +67,7 @@ export const SECTIONS: [View, string, [string, View][]][] = [
     [
       ["Calendar", "calendar"],
       ["Hours", "hours"],
+      ["Shoot day", "shoot"],
     ],
   ],
   [
@@ -64,6 +76,8 @@ export const SECTIONS: [View, string, [string, View][]][] = [
     [
       ["Stripe", "money"],
       ["Invoices", "invoices"],
+      ["Contracts", "contracts"],
+      ["Costs", "costs"],
       ["Licences", "licences"],
     ],
   ],
@@ -81,10 +95,14 @@ export const SECTIONS: [View, string, [string, View][]][] = [
     "Settings",
     [
       ["Templates", "templates"],
+      ["Gear", "gear"],
       ["This device", "device"],
     ],
   ],
-  ["proofs", "Proofs", [["Galleries", "proofs"]]],
+  ["proofs", "Proofs", [
+      ["Galleries", "proofs"],
+      ["Editing", "editing"],
+    ]],
   // Only with lib/flags/deskpages.ts on (`sections()`).
   ["pages", "Pages and work", [["Pages and work", "pages"]]],
 ];
@@ -140,6 +158,12 @@ export const FindGlyph = glyph(
     <path d="M20 20l-4.5-4.5" />
   </>,
 );
+const TickGlyph = glyph(
+  <>
+    <rect x="4" y="4" width="16" height="16" rx="4" />
+    <path d="M8.5 12l2.5 2.5 4.5-5" />
+  </>,
+);
 const SiteGlyph = glyph(
   <>
     <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -148,6 +172,7 @@ const SiteGlyph = glyph(
 );
 const GLYPH: Partial<Record<View, React.ComponentType<React.SVGProps<SVGSVGElement>>>> = {
   proofs: PhotoGlyph,
+  todo: TickGlyph,
   leads: InboxGlyph,
   calendar: CalendarGlyph,
   money: MoneyGlyph,
@@ -169,7 +194,7 @@ export function Eyebrow({ children }: { children: React.ReactNode }) {
 
 /* The side nav in the order of the work: what to do, what it earns, how it is set up. */
 const NAV: [string, View[]][] = [
-  ["Work", ["leads", "calendar", "proofs"]],
+  ["Work", ["todo", "leads", "calendar", "proofs"]],
   ["Business", ["money", "stats"]],
   ["Setup", ["templates"]],
 ];
@@ -327,14 +352,14 @@ export function TabBar({ view, go, needs, mail }: { view: View; go: (v: View) =>
     ...(LEADS_IOS ? [["Money", MoneyGlyph, "money"] as [string, React.ComponentType<React.SVGProps<SVGSVGElement>>, View]] : []),
     ["More", MoreGlyph, "more"],
   ];
+  // The Leads tab stays on for its pages (Put aside, Mail, Contacts), Money for its own; More for all it opens.
+  const has = (to: View) => tabs.some(([, , t]) => t === to);
+  const section = sectionOf(view)?.[0];
+  const lit = has(view) ? view : section && has(section) ? section : "more";
   return (
     <nav aria-label="Desk" style={{ display: "flex", paddingInline: 8, paddingBlockStart: 4 }}>
       {tabs.map(([label, glyph, to]) => {
-        // The Leads tab stays on for its pages (Put aside, Mail, Contacts); More for what it opens.
-        const on =
-          to === view ||
-          (to === "leads" && (view === "aside" || (view === "mail" && !mail) || view === "contacts")) ||
-          (to === "money" && (view === "invoices" || view === "licences"));
+        const on = to === lit;
         return (
           <button key={label} type="button" style={tabCell} aria-current={on ? "page" : undefined} onClick={() => go(to)}>
             <span style={tabPill(on)}>
