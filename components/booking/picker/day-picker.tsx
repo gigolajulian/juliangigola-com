@@ -16,7 +16,7 @@ import { DAY_MS } from "@/lib/time-zone";
 /* ── the time picker, one month ───────────────────────────────────
  * Julian, 2026-12-26: "Month". A day tapped keeps its week, the other weeks fold away and its open times come under it;
  * the day again, or the month's name, brings the month back. Another day keeps the hour, or takes the nearest and says
- * so. On with ?daypick=1 (lib/flags/daypick.ts).
+ * so. On unless ?daypick=0 (lib/flags/daypick.ts).
  * It only shows and picks: the times, the pick and the booking stay `use-picker.tsx`'s.
  * ─────────────────────────────────────────────────────────────── */
 
