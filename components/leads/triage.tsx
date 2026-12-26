@@ -81,7 +81,8 @@ export function useTriageKeys({
     if (cur) leave(snooze(cur, how));
   };
 
-  React.useEffect(() => {
+  // Layout: a key pressed right after the list changes acts on the row selected now, not the one before.
+  React.useLayoutEffect(() => {
     if (!on) return;
     const press = (e: KeyboardEvent) => {
       const k = leadKey(e, false, menu, true);

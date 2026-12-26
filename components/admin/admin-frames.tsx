@@ -340,7 +340,7 @@ function FrameZoom({
     moved: boolean;
   } | null>(null);
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
       else if (e.key === "ArrowRight") onStep(1);
