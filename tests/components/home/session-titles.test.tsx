@@ -10,6 +10,9 @@ vi.stubGlobal(
   vi.fn(() => Promise.reject(new Error("offline"))),
 );
 
+const planner = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/flags/planform", () => ({ usePlanForm: () => planner.on }));
+
 import { ABOUT } from "@/components/home/book-online";
 import { Home } from "@/components/home/home";
 import { SESSIONS } from "@/lib/booking/catalog";
@@ -41,9 +44,20 @@ describe("Sessions as titles (?homesessions=1)", () => {
     fireEvent.click(title("Headshots"));
     expect(sec().hasAttribute("data-open")).toBe(true);
     expect(sec().dataset.on).toBe("headshots");
-    expect(within(sec()).getByRole("link", { name: "Plan the look first" }).getAttribute("href")).toBe("/contact?from=Headshots");
+    expect(within(sec()).getByRole("link", { name: "Write to me instead" }).getAttribute("href")).toBe("/contact?from=Headshots");
     fireEvent.click(within(sec()).getByRole("button", { name: "Back" }));
     expect(document.activeElement).toBe(title("Headshots"));
+  });
+
+  it("offers the planner only where /contact has it, and never for a call", () => {
+    planner.on = true;
+    render(<Home data={HOME_DATA} />);
+    fireEvent.click(title("Headshots"));
+    expect(within(sec()).getByRole("link", { name: "Plan the look first" })).toBeTruthy();
+    fireEvent.click(within(sec()).getByRole("button", { name: "Back" }));
+    fireEvent.click(title("Consultation"));
+    expect(within(sec()).getByRole("link", { name: "Write to me instead" })).toBeTruthy();
+    planner.on = false;
   });
 
   it("a click with Ctrl held is left to the browser", () => {

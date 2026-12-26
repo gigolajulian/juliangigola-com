@@ -7,6 +7,7 @@ import { Duo } from "@/components/site/duo";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { matches } from "@/lib/device";
 import { useHomeSessions } from "@/lib/flags/homesessions";
+import { usePlanForm } from "@/lib/flags/planform";
 import { BOOK_ROWS, TITLE_ROWS, type BookRow, type TitleRow } from "@/lib/home/data";
 import { warmGsap } from "@/lib/motion/gsap-lazy";
 import { useNextOpen } from "./next-open";
@@ -72,6 +73,7 @@ export function BookOnline({
   const cards = React.useContext(CardsCtx);
   const [sel, setSel] = React.useState(0);
   const titled = useHomeSessions();
+  const planner = usePlanForm();
   const list: (BookRow | TitleRow)[] = titled ? TITLE_ROWS : BOOK_ROWS;
   const at = list.findIndex((x) => x.slug === open);
   const shownIdx = open ? Math.max(0, at) : sel;
@@ -149,7 +151,7 @@ export function BookOnline({
     <section
       id="sessions"
       className="mt-book"
-      aria-label="Book online"
+      aria-label={titled ? "Sessions" : "Book online"}
       data-mt="book"
       data-on={r.slug}
       data-open={open ? "" : undefined}
@@ -157,7 +159,9 @@ export function BookOnline({
       ref={sec}
     >
       <div className="mt-frame">
-        {titled ? null : (
+        {titled ? (
+          open && <h2 className="sr-only">Sessions</h2>
+        ) : (
           <h2 className="mt-bq-h">
             Sessions <span className="lbl mute">Book online</span>
           </h2>
@@ -171,7 +175,7 @@ export function BookOnline({
                 </button>
                 {titled ? (
                   <Link className="mt-link" href={`/contact?from=${encodeURIComponent(r.name)}`}>
-                    {call ? "Write to me instead" : "Plan the look first"}
+                    {planner && !call ? "Plan the look first" : "Write to me instead"}
                   </Link>
                 ) : (
                   <Link className="mt-link" href={aboutHref(r.slug)}>

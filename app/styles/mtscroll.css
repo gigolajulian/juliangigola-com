@@ -894,7 +894,6 @@ html:root:root .v3 .mt-hero .mt-name .mt-name-in .mt-cap.mt-cap{font-family:var(
   [data-mtscroll] .mt-book[data-titles] .mt-book-col{display:flex;flex-direction:column;width:calc(719 * var(--u));margin:0}
   [data-mtscroll] .mt .mt-book[data-titles] .mt-tl:first-child{margin-top:auto}
   [data-mtscroll] .mt-tf{margin-top:auto;padding-top:24px}
-  [data-mtscroll] .mt-ti a:not(.lit,:focus-visible) span{opacity:0}
   [data-mtscroll] .mt-book[data-titles] .mt-photo{top:60px;right:calc(-1 * var(--fx));width:calc(675 * var(--u) - 45px + var(--fx));height:calc(max(600px,900 * var(--u)) - 60px);aspect-ratio:auto}
 }
 @media not ((min-width:1024px) and (min-height:600px)){
@@ -908,8 +907,12 @@ html:root:root .v3 .mt-hero .mt-name .mt-name-in .mt-cap.mt-cap{font-family:var(
   [data-mtscroll] .mt-ti span{font-size:14px}
   [data-mtscroll] .mt-tf{margin-top:22px;min-height:44px}
 }
-/* an upright tablet: the titles beside the photo, so no face is cut */
-@media (min-width:701px) and (max-width:1023.98px) and (min-height:600px){
+/* with no pointer to light a title, every price shows */
+@media (min-width:1024px) and (min-height:600px) and (hover:hover){[data-mtscroll] .mt-ti a:not(.lit,:focus-visible) span{opacity:0}}
+/* while booking, the photo stays beside the times */
+@media (min-width:1024px) and (min-height:600px){[data-mtscroll] .mt-book[data-titles][data-open] .mt-photo{position:sticky;right:auto;flex:none;align-self:flex-start;margin:calc(-36 * var(--u)) calc(-1 * var(--fx)) 0 auto}}
+/* an upright tablet, or a phone on its side: the titles beside the photo, so no face is cut */
+@media (min-width:701px) and (max-width:1023.98px) and (min-height:600px),(min-width:600px) and (max-height:599.98px){
   [data-mtscroll] .mt-book[data-titles]:not([data-open])>.mt-frame{flex-direction:row;padding:0;min-height:min(100svh,900px)}
   [data-mtscroll] .mt-book[data-titles]:not([data-open]) .mt-photo{order:0;flex:0 0 42%;width:42%;height:auto}
   [data-mtscroll] .mt-book[data-titles]:not([data-open]) .mt-book-col{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -918,7 +921,8 @@ html:root:root .v3 .mt-hero .mt-name .mt-name-in .mt-cap.mt-cap{font-family:var(
   [data-mtscroll] .mt-ti a{min-height:44px}
 }
 @media (max-width:359.98px){[data-mtscroll] .mt-ti b{font-size:9vw}}
-@media (pointer:coarse){[data-mtscroll] .mt-tf a{display:inline-flex;align-items:center;min-height:44px}}
+@media (min-width:600px) and (max-height:599.98px){[data-mtscroll] .mt-book[data-titles] .mt-ti{margin-top:2px}[data-mtscroll] .mt .mt-ti+.mt-tl{margin-top:8px}[data-mtscroll] .mt-book[data-titles]:not([data-open])>.mt-frame{min-height:0}[data-mtscroll] .mt-ti b{font-size:min(5vw,40px)}}
+@media (pointer:coarse){[data-mtscroll] .mt-ti a{min-height:44px}[data-mtscroll] .mt-tf a{display:inline-flex;align-items:center;min-height:44px}}
 @media (prefers-reduced-motion:reduce){
   [data-mtscroll] .mt-faces>span{scale:1!important}
   [data-mtscroll] .mt-book[data-titles] .mt-bin>*{animation:none}
