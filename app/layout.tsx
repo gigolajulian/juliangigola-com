@@ -205,7 +205,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
         {/* `data-sky`: the time picker in the hour's light, on unless `?sky=0` (lib/flags/sky-flag.ts). */}
         <script dangerouslySetInnerHTML={{ __html: SKY_HEAD }} />
-        {/* `data-daypick`: the Month time picker, off unless `?daypick=1` (lib/flags/daypick.ts). */}
+        {/* `data-daypick`: the Month time picker, on unless `?daypick=0` (lib/flags/daypick.ts). */}
         <script dangerouslySetInnerHTML={{ __html: DAYPICK_HEAD }} />
         {/* `data-homefix`: the home scroll fixes, off unless `?homefix=1` (lib/flags/homefix.ts). */}
         <script dangerouslySetInnerHTML={{ __html: HOMEFIX_HEAD }} />

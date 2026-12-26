@@ -346,12 +346,12 @@ describe("daypick flag", () => {
     new Function(DAYPICK_HEAD)();
     return daypickOn();
   };
-  it("is off for visitors, and on for a tab that asks", () => {
+  it("is on for visitors, and off for a tab that asks", () => {
     sessionStorage.clear();
-    expect(visit("")).toBe(false);
-    expect(visit("?daypick=1")).toBe(true);
     expect(visit("")).toBe(true);
     expect(visit("?daypick=0")).toBe(false);
     expect(visit("")).toBe(false);
+    expect(visit("?daypick=1")).toBe(true);
+    expect(visit("")).toBe(true);
   });
 });
