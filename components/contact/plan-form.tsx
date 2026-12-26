@@ -6,24 +6,25 @@ import Link from "next/link";
 import { useDraft } from "@/components/enquiry/draft";
 import { Failed, Field, FoundMe, Hidden, NEED_MSG, SendButton, checkYou, emailBlur, first, useEnquiry } from "@/components/enquiry/flow";
 import { calm, flip, popAnswer, tap } from "@/components/contact/plan-feel";
-import { SAY, sentence, words } from "@/components/contact/plan-words";
+import { Opening } from "@/components/contact/plan-opening";
 import { useReferences, type Upload } from "@/components/reference-picks";
 import { Icon } from "@/components/site/icon";
-import { scrollTop } from "@/components/site/smooth-scroll";
+import { glideTo, scrollTop } from "@/components/site/smooth-scroll";
 import { track } from "@/lib/analytics/track";
 import { SESSION_TYPES, formatPrice } from "@/lib/booking/catalog";
 import { handYou } from "@/lib/booking/handoff";
 import { MAX_REFS } from "@/lib/leads/enquiry";
-import { FIRST_WALL, POOL, WALL, follow, lookOf, shotFor, wallFor } from "@/lib/leads/plan-frames";
-import { ASKS, asksFor, optionsFor, type Answers, type Ask } from "@/lib/leads/shoot-brief";
+import { FIRST_WALL, POOL, WALL, follow, lookOf, wallFor } from "@/lib/leads/plan-frames";
+import { ASKS, PRESSKIT, TALK, asksFor, optionsFor, type Answers, type Ask } from "@/lib/leads/shoot-brief";
 
-/* "Plan your shoot" (?planform=1, lib/flags/planform.ts): /contact's form as one sentence and a wall of photos. The shoot is
-   a sentence they fill in: tap an underlined word and the wall shows its answers (on a phone, a row under the sentence). The
-   wall follows the photos they pick. Name, email and message alone still send a note. One send, through the same enquiry
+/* "Plan your shoot" (?planform=1, lib/flags/planform.ts): the top of /contact is the
+   sessions as titles (plan-opening.tsx). A pick moves down to the form: a call sheet with one line a question, beside a wall
+   of photos that follows the ones they pick. Name, email and message alone still send a note. One send, through the same enquiry
    action: the answers go as `brief` (lib/leads/shoot-brief.ts), the photos as `picks` and `refs`. */
 
 const typeOf = (name = "") => SESSION_TYPES.find((s) => s.name === name);
 const price = (name = "") => {
+  if (name === TALK) return "Free, 15\u00a0min";
   const from = typeOf(name)?.from ?? null;
   return from === null ? "By quote" : formatPrice(from);
 };
@@ -87,7 +88,8 @@ export function PlanForm({ from }: { from: string }) {
   // a session named by the page they came from is not an answer of theirs: the message is still asked for
   const planned = Object.keys(s.a).length > 0;
   const started = planned || photos > 0;
-  const quoted = a.session === "Weddings" || overLooks(a);
+  const talk = a.session === TALK;
+  const quoted = a.session === "Weddings" || a.session === PRESSKIT || overLooks(a);
   const book = planned && !quoted && how === "book";
 
   React.useEffect(() => {
@@ -104,40 +106,71 @@ export function PlanForm({ from }: { from: string }) {
   }, [sent]);
 
   const form = React.useRef<HTMLFormElement>(null);
-  const line = React.useRef<HTMLParagraphElement>(null);
+  const [arrive, setArrive] = React.useState(false); // the call sheet comes in line by line, once, after a pick at the top
   const side = React.useRef<HTMLDivElement>(null);
-  const strip = React.useRef<HTMLDivElement>(null);
   const tray = React.useRef<HTMLDivElement>(null);
-  useLight(line, side);
 
-  /* A question opens or closes: the wall starts from its top, and what was changing on it is done. */
   const at = React.useRef<Ask | "">(""); // the open question now, for what lands later
   const open = (k: Ask | "") => {
     at.current = k;
     setCur(k);
-    setOut({});
-    side.current?.scrollTo(0, 0);
-    strip.current?.scrollTo(0, 0);
   };
-  // on a short phone the row of answers would open behind Send
-  React.useEffect(() => {
-    if (cur) strip.current?.scrollIntoView?.({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
-  }, [cur]);
-  /** Focus after a question changes: a keyboard goes on into the answers, a tap leaves it on the word. */
+  /** Focus after a question changes: a keyboard goes on into the answers, a tap leaves it on the line. */
   const land = (k: Ask, keys: boolean) =>
     requestAnimationFrame(() => {
-      const tile = keys ? form.current?.querySelector<HTMLElement>(":is(.pf-asks, .pf-strip) .ph") : null;
-      (tile ?? line.current?.querySelector<HTMLElement>(`[data-w="${k}"]`))?.focus({ preventScroll: !tile });
+      const tile = keys ? form.current?.querySelector<HTMLElement>(".pf-ops button") : null;
+      (tile ?? form.current?.querySelector<HTMLElement>(`[data-w="${k}"]`))?.focus({ preventScroll: !tile });
     });
+  const take = (k: Ask, o: string) => {
+    const n: Answers = { ...a, [k]: o };
+    // another session asks other questions: what no longer fits goes
+    if (k === "session")
+      for (const x of Object.keys(ASKS) as Ask[]) if (!asksFor(o).includes(x) || (n[x] && !optionsFor(x, o).includes(n[x]))) delete n[x];
+    setS((p) => ({ ...p, a: n }));
+    return n;
+  };
+  /** From the titles down to the form, in one even move, or as far as it takes to clear Send of the field it lands on. */
+  const down = (focus: string) => {
+    const el = form.current;
+    const to = el?.querySelector<HTMLElement>(focus);
+    if (!el || !to) return;
+    to.focus({ preventScroll: true });
+    const go = () => {
+      const seen = Math.min(
+        innerHeight - (el.querySelector<HTMLElement>(".pf-bar")?.offsetHeight ?? 0),
+        window.visualViewport?.height ?? innerHeight,
+      );
+      const box = to.getBoundingClientRect();
+      // a field taller than what the keyboard leaves shows its first lines
+      const clear = to.matches("textarea") ? Math.min(box.bottom + 24 - seen, box.top - 80) : 0;
+      glideTo(Math.max(el.getBoundingClientRect().top, clear) + scrollY, () => {}, 0.8);
+    };
+    if (!to.matches("textarea") || !window.visualViewport || !matchMedia("(pointer: coarse)").matches) return go();
+    // Safari keeps innerHeight as the keyboard comes up, and only visualViewport says how much is left, once it is there.
+    // With no on-screen keyboard nothing resizes: it goes anyway, and a keyboard that comes later still gets its move.
+    const cut = new AbortController();
+    const wait = setTimeout(go, 500);
+    const stop = () => {
+      clearTimeout(wait);
+      cut.abort();
+    };
+    const once = { once: true, signal: cut.signal };
+    window.visualViewport.addEventListener("resize", () => (stop(), go()), once);
+    for (const t of ["touchstart", "keydown"]) addEventListener(t, stop, { ...once, passive: true }); // the page is theirs again
+    to.addEventListener("blur", stop, once);
+  };
+  const start = (o: string) => {
+    const n = take("session", o);
+    const next = asksFor(o).find((x) => !n[x]) ?? "";
+    open(next);
+    setArrive(!calm());
+    requestAnimationFrame(() => down(`[data-w="${next || "session"}"]`));
+  };
   const [landing, setLanding] = React.useState(""); // the answer popping before the next question opens
   const answer = (k: Ask, o: string, el: HTMLElement, keys: boolean) => {
     if (landing) return;
     const settle = () => {
-      const n: Answers = { ...a, [k]: o };
-      // another session asks other questions: what no longer fits goes
-      if (k === "session")
-        for (const x of Object.keys(ASKS) as Ask[]) if (!asksFor(o).includes(x) || (n[x] && !optionsFor(x, o).includes(n[x]))) delete n[x];
-      setS((p) => ({ ...p, a: n }));
+      const n = take(k, o);
       setLanding("");
       // they went on by themselves while it landed: another question, or a field. That is left alone
       if (at.current !== k && (!at.current || asksFor(n.session).includes(at.current))) return;
@@ -207,9 +240,6 @@ export function PlanForm({ from }: { from: string }) {
     setS((p) => ({ ...p, v: { ...p.v, [k]: x } }));
     if (err[k] && !(k === "email" ? checkYou("x", x).email : !x.trim())) setErr((e) => ({ ...e, [k]: "" }));
   };
-  const said = sentence(a.session).map((p) => (typeof p === "string" ? p : words(p[0], a[p[0]], a.session)));
-  const long = said.join("").length > 74 ? " long" : "";
-  const answers = cur ? <Answers k={cur} a={a} landing={landing} wide={wide} onPick={(o, el, keys) => answer(cur, o, el, keys)} /> : null;
   const like = (
     <b role="status">
       {photos ? (
@@ -233,13 +263,15 @@ export function PlanForm({ from }: { from: string }) {
           ? "Only the starred fields are needed."
           : a.session === "Weddings"
             ? "Weddings are by quote."
-            : quoted
-              ? "Portraits includes two looks. For more, I’ll send a quote."
-              : a.session
-                ? `${a.session}, ${price(a.session).toLowerCase().replace(" $", "\u00a0$")}.`
-                : "I’ll reply with a quote."}
+            : a.session === PRESSKIT
+              ? "Artist presskits are by quote."
+              : quoted
+                ? "Portraits includes two looks. For more, I’ll send a quote."
+                : a.session
+                  ? `${a.session}, ${price(a.session).toLowerCase().replace(" $", "\u00a0$")}.`
+                  : "I’ll reply with a quote."}
       </p>
-      {planned && !quoted ? (
+      {planned && !quoted && !talk ? (
         // not a submit of its own: the send button beside it shows the progress and holds the check, whichever was pressed
         <button
           type="button"
@@ -254,16 +286,28 @@ export function PlanForm({ from }: { from: string }) {
         </button>
       ) : null}
       <SendButton st={st} pending={pending} ts={ts}>
-        {!planned ? "Send note" : quoted ? "Send inquiry" : "Send and pick a time"}
+        {!planned ? "Send note" : quoted ? "Send inquiry" : talk ? "Pick a time" : "Send and pick a time"}
       </SendButton>
     </div>
   );
 
   return (
     <>
+      {sent ? null : (
+        <Opening
+          session={a.session}
+          price={price}
+          onPick={start}
+          onWrite={() => {
+            open("");
+            down("#f-message");
+          }}
+        />
+      )}
       <form
         ref={form}
-        className="pf"
+        className={arrive ? "pf in" : "pf"}
+        onAnimationEnd={(e) => e.target === e.currentTarget.querySelector(".pf-own") && setArrive(false)}
         hidden={sent}
         noValidate
         onKeyDown={(e) => {
@@ -283,29 +327,30 @@ export function PlanForm({ from }: { from: string }) {
           void send(form);
         }}
       >
-        <Hidden type={a.session || from ? "session" : "other"} detail={a.session || from || undefined} />
+        <Hidden
+          type={a.session === PRESSKIT ? "presskit" : a.session || from ? "session" : "other"}
+          detail={a.session || from || undefined}
+        />
         {refs.inputs}
         {planned ? <input type="hidden" name="brief" value={JSON.stringify(a)} /> : null}
         <div className="pf-in">
-          <h1 className="pg-t">Get in touch</h1>
-          <div>
-            <p className={`pf-say${long}`} ref={line}>
-              <Sentence
+          <div className="pf-sheet">
+            <h2>Your shoot</h2>
+            {asksFor(a.session).map((k) => (
+              <Line
+                key={k}
+                k={k}
                 a={a}
-                cur={cur}
-                onOpen={(k, keys) => {
+                open={cur === k}
+                landing={landing}
+                onOpen={(keys) => {
                   open(k === cur ? "" : k);
                   if (keys && k !== cur) land(k, true);
                 }}
+                onPick={(o, el, keys) => answer(k, o, el, keys)}
               />
-            </p>
-            {planned ? null : <p className="pf-help">Tap an underlined word, or just write to me.</p>}
+            ))}
           </div>
-          {cur && !wide ? (
-            <div className="pf-strip" ref={strip} role="group" aria-label={SAY[cur].prompt}>
-              {answers}
-            </div>
-          ) : null}
           <div className="pf-two">
             <Field k="name" label="Name" ac="name" req ph="Your name" value={v.name} err={err.name} onChange={set("name")} />
             <Field
@@ -326,7 +371,7 @@ export function PlanForm({ from }: { from: string }) {
             label={planned ? "Anything else" : "Message"}
             area
             req={!planned}
-            ph={planned ? "Links, dates, or details" : "What are you planning, and when?"}
+            ph={talk ? "What should we talk about?" : planned ? "Links, dates, or details" : "What are you planning, and when?"}
             value={v.message}
             err={planned ? undefined : err.message}
             onChange={set("message")}
@@ -371,10 +416,6 @@ export function PlanForm({ from }: { from: string }) {
             {lost && !uploads.length ? <p role="status">Your uploads weren’t kept. Add them again.</p> : null}
           </div>
           <FoundMe />
-          <p className="pf-talk">
-            <span className="mute">Rather talk first?</span>
-            <Link href="/book/consultation">Free 15 min call</Link>
-          </p>
         </div>
 
         {/* drawn under the form there, so it comes before the wall for a keyboard too */}
@@ -382,53 +423,29 @@ export function PlanForm({ from }: { from: string }) {
 
         {/* its own scroll on a desktop, so the page's smooth scroll leaves it alone */}
         <div className="pf-side" ref={side} data-lenis-prevent={wide ? "" : undefined}>
-          <div className="pf-top">
-            {cur && wide ? (
-              <>
-                <b>{SAY[cur].prompt}</b>
-                <button
-                  type="button"
-                  className="pf-back"
-                  onClick={() => {
-                    open("");
-                    line.current?.querySelector<HTMLElement>(`[data-w="${cur}"]`)?.focus({ preventScroll: true });
-                  }}
-                >
-                  Back to the photos
-                </button>
-              </>
-            ) : (
-              like
-            )}
+          <div className="pf-top">{like}</div>
+          <div className={all ? "pf-wall all" : "pf-wall"} role="group" aria-label="Photos to pick from">
+            {columns(
+              wall.map((_, i) => i),
+              (i) => WALL[i].r,
+              3,
+            ).map((col, c) => (
+              <div key={c}>
+                {col.map((i) => (
+                  <Shot
+                    key={i}
+                    i={i}
+                    src={wall[i]}
+                    out={out[i]}
+                    no={picks.indexOf(wall[i]) + 1}
+                    full={room <= 0}
+                    onPick={pick}
+                    onGone={gone}
+                  />
+                ))}
+              </div>
+            ))}
           </div>
-          {cur && wide ? (
-            <div key={cur} className="pf-asks" role="group" aria-label={SAY[cur].prompt}>
-              {answers}
-            </div>
-          ) : (
-            <div className={all ? "pf-wall all" : "pf-wall"} role="group" aria-label="Photos to pick from">
-              {columns(
-                wall.map((_, i) => i),
-                (i) => WALL[i].r,
-                3,
-              ).map((col, c) => (
-                <div key={c}>
-                  {col.map((i) => (
-                    <Shot
-                      key={i}
-                      i={i}
-                      src={wall[i]}
-                      out={out[i]}
-                      no={picks.indexOf(wall[i]) + 1}
-                      full={room <= 0}
-                      onPick={pick}
-                      onGone={gone}
-                    />
-                  ))}
-                </div>
-              ))}
-            </div>
-          )}
           {all ? null : (
             <button
               type="button"
@@ -457,9 +474,16 @@ export function PlanForm({ from }: { from: string }) {
             Thanks, {first(v.name)}.
           </h1>
           {planned ? (
-            <p className={`pf-say${long}`}>
-              <Sentence a={a} />
-            </p>
+            <dl className="pf-sheet">
+              {asksFor(a.session)
+                .filter((k) => a[k])
+                .map((k) => (
+                  <div key={k}>
+                    <dt className="lbl mute">{ASKS[k].label}</dt>
+                    <dd>{whole(a[k]!)}</dd>
+                  </div>
+                ))}
+            </dl>
           ) : null}
           {photos ? (
             <span className="pf-kept">
@@ -483,7 +507,10 @@ export function PlanForm({ from }: { from: string }) {
                 : "I got your note."}
           </p>
           {book ? (
-            <Link className="btn fill" href={typeOf(a.session) ? `/book/${typeOf(a.session)!.slug}` : "/book"}>
+            <Link
+              className="btn fill"
+              href={talk ? "/book/consultation" : typeOf(a.session) ? `/book/${typeOf(a.session)!.slug}` : "/book"}
+            >
               Pick a time
             </Link>
           ) : (
@@ -509,90 +536,53 @@ function columns<T>(tiles: T[], tall: (t: T) => number, count: number): T[][] {
   return cols;
 }
 
-/** The sentence. With `onOpen` its questions are controls: real inline text, so a long answer wraps like the rest of the line. */
-function Sentence({ a, cur, onOpen }: { a: Answers; cur?: Ask | ""; onOpen?: (k: Ask, keys: boolean) => void }) {
-  const each = (t: string) =>
-    t.split(" ").map((x, i) => (
-      <React.Fragment key={i}>
-        {i ? " " : null}
-        <span className="x">{x}</span>
-      </React.Fragment>
-    ));
-  return sentence(a.session).map((p, i) => {
-    const sp = i ? " " : null;
-    if (typeof p === "string")
-      return (
-        <React.Fragment key={p}>
-          {sp}
-          {each(p)}
-        </React.Fragment>
-      );
-    const [k, mark] = p;
-    const t = words(k, a[k], a.session);
-    return (
-      <React.Fragment key={k}>
-        {sp}
-        {onOpen ? (
-          <span
-            // a filled blank is a new element, so it fades in
-            key={t}
-            role="button"
-            tabIndex={0}
-            data-w={k}
-            className={a[k] ? "w on" : "w"}
-            aria-expanded={cur === k}
-            aria-label={`${ASKS[k].label}: ${a[k] ? t : "not picked"}`}
-            onClick={() => onOpen(k, false)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" && e.key !== " ") return;
-              e.preventDefault();
-              onOpen(k, true);
-            }}
-          >
-            {each(t)}
-          </span>
-        ) : (
-          <span className={a[k] ? undefined : "mute"}>{t}</span>
-        )}
-        {mark ? <span className="x">{mark}</span> : null}
-      </React.Fragment>
-    );
-  });
-}
-
-/** The sentence lights as the page or the wall scrolls: its fixed words, and the lines under its blanks. With no script it is lit. */
-function useLight(line: React.RefObject<HTMLElement | null>, side: React.RefObject<HTMLElement | null>) {
-  const light = React.useCallback(() => {
-    const el = [...(line.current?.querySelectorAll<HTMLElement>(".x") ?? [])];
-    const wide = matchMedia(WIDE).matches;
-    // a finished sentence is lit whole
-    const open = line.current?.querySelector(".w:not(.on)");
-    const at = !open ? 1 : Math.min(1, Math.max(scrollY / (wide ? 200 : 170), wide ? (side.current?.scrollTop ?? 0) / 420 : 0));
-    // at rest the first two words are lit
-    const n = 2 + at * (el.length - 1);
-    el.forEach((e, i) => {
-      const k = String(+Math.max(0, Math.min(1, n - i)).toFixed(2));
-      e.style.setProperty("--k", k);
-      if (e === e.parentElement?.firstElementChild && e.parentElement.classList.contains("w")) e.parentElement.style.setProperty("--k", k);
-    });
-  }, [line, side]);
-  // every render can bring new words
-  React.useLayoutEffect(light);
-  React.useEffect(() => {
-    let raf = 0;
-    const on = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(light);
-    };
-    const wall = side.current;
-    addEventListener("scroll", on, { passive: true });
-    wall?.addEventListener("scroll", on, { passive: true });
-    return () => {
-      cancelAnimationFrame(raf);
-      removeEventListener("scroll", on);
-      wall?.removeEventListener("scroll", on);
-    };
-  }, [light, side]);
+/** One question on the call sheet: its answer, or its answers to pick from while it is open. */
+function Line({
+  k,
+  a,
+  open,
+  landing,
+  onOpen,
+  onPick,
+}: {
+  k: Ask;
+  a: Answers;
+  open: boolean;
+  landing: string;
+  onOpen: (keys: boolean) => void;
+  onPick: (o: string, el: HTMLElement, keys: boolean) => void;
+}) {
+  const v = a[k];
+  const { label } = ASKS[k];
+  return (
+    <div className="pf-ln">
+      {/* a click with no pointer behind it came from a keyboard */}
+      <button type="button" className="pf-lh" data-w={k} aria-expanded={open} onClick={(e) => onOpen(e.detail === 0)}>
+        <span className="lbl mute">{label}</span>
+        {v && !open ? <b key={v}>{whole(v)}</b> : <span />}
+        {open || !v ? (
+          <span className="lbl mute add">{!open ? "Add" : v ? "Close" : "Skip"}</span>
+        ) : k === "session" ? (
+          <small>{price(v)}</small>
+        ) : null}
+      </button>
+      {open ? (
+        <div className="pf-ops" role="group" aria-label={label}>
+          {optionsFor(k, a.session).map((o) => (
+            <button
+              key={o}
+              type="button"
+              className={landing && landing !== o ? "off" : undefined}
+              aria-pressed={v === o || landing === o}
+              onClick={(e) => onPick(o, e.currentTarget, e.detail === 0)}
+            >
+              {whole(o)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /** One place on the wall. A photo that is leaving stays on top of the one that replaces it, grey, until its turn. */
@@ -651,51 +641,6 @@ function Shot({
       {no ? <span className="num">{no}</span> : null}
     </button>
   );
-}
-
-/** One question's answers: my photos where there is one for the answer, large type where there is not. */
-function Answers({
-  k,
-  a,
-  landing,
-  wide,
-  onPick,
-}: {
-  k: Ask;
-  a: Answers;
-  landing: string;
-  wide: boolean;
-  onPick: (o: string, el: HTMLElement, keys: boolean) => void;
-}) {
-  const options = optionsFor(k, a.session);
-  const tall = (o: string) => (shotFor(k, o, a.session) ? 1.25 : 0.62);
-  const tile = (o: string) => {
-    const shot = shotFor(k, o, a.session);
-    return (
-      <button
-        key={o}
-        type="button"
-        className={`ph${shot ? "" : " no"}${landing && landing !== o ? " off" : ""}`}
-        aria-pressed={a[k] === o || landing === o}
-        // a click with no pointer behind it came from a keyboard
-        onClick={(e) => onPick(o, e.currentTarget, e.detail === 0)}
-        style={{ aspectRatio: wide ? `1 / ${tall(o)}` : undefined, animationDelay: `${options.indexOf(o) * 25}ms` }}
-      >
-        {shot ? (
-          <>
-            <Image src={shot} alt="" fill sizes="(max-width: 1023px) 168px, 25vw" />
-            <span className="cap">
-              {whole(o)}
-              {k === "session" ? <small>{price(o)}</small> : null}
-            </span>
-          </>
-        ) : (
-          whole(o)
-        )}
-      </button>
-    );
-  };
-  return wide ? columns([...options], tall, 2).map((c, i) => <div key={i}>{c.map(tile)}</div>) : options.map(tile);
 }
 
 /** An uploaded photo, or its name where the browser can't draw it (HEIC outside Safari). */

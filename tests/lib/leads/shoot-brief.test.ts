@@ -13,7 +13,7 @@ const { submitEnquiry } = await import("@/lib/leads/enquiry-action");
 
 const FULL = {
   session: "Portraits",
-  place: "My studio, San Jose",
+  place: "San Jose studio",
   wear: "Texture and fur",
   looks: "Two",
   when: "In the next month",
@@ -28,6 +28,7 @@ describe("takeBrief", () => {
   });
   it("drops what the session does not ask", () => {
     expect(asksFor("Weddings")).toEqual(["session", "place", "when"]);
+    expect(takeBrief(JSON.stringify({ ...FULL, session: "Consultation", link: "" }))).toEqual({ session: "Consultation" });
     expect(takeBrief(JSON.stringify({ ...FULL, session: "Weddings", link: "" }))).toEqual({ session: "Weddings", when: "In the next month" });
     expect(takeBrief(JSON.stringify({ session: "Weddings", place: "City hall" }))).toEqual({ session: "Weddings", place: "City hall" });
   });
