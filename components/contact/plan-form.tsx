@@ -470,9 +470,9 @@ export function PlanForm({ from }: { from: string }) {
             <Icon name="check" />
             Sent
           </span>
-          <h1 ref={done} tabIndex={-1}>
+          <h2 ref={done} tabIndex={-1}>
             Thanks, {first(v.name)}.
-          </h1>
+          </h2>
           {planned ? (
             <dl className="pf-sheet">
               {asksFor(a.session)
