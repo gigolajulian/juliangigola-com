@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.659
+
+On the Leads desk a status picked from the LEADS app's right-click menu, a key or a Back right after the page changes is no longer lost (#2504).
+
 ## v3.0.658
 
 On the portfolio page cover names sit under the photos with no shadow, name left and discipline right (#2499). The wide shadows that made the page freeze and leap on a Mac are gone (#2497).
