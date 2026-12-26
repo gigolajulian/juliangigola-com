@@ -98,7 +98,7 @@ export const wallFor = (picks: string[]): string[] => {
 /** The photo beside each session's title at the top of /contact, and where a phone's wide crop sits on it. */
 export const SESSION_SHOTS: Record<(typeof ASKS.session.options)[number], { src: string; at?: string }> = {
   Portraits: { src: w("gilt/03") },
-  Headshots: { src: w("headshots/06") },
+  Headshots: { src: w("fun-xyz/01") },
   Graduation: { src: w("graduation/01") },
   "Studio digitals": { src: w("sian/01") },
   "Artist presskit": { src: w("valgur/02") },
