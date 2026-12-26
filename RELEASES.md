@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.664
+
+The Month calendar is on for every visitor on every booking page; the old picker is at ?daypick=0 (#2517).
+
 ## v3.0.663
 
 The contact page opens on the sessions, then the form, off for visitors, preview at /contact?planform=1 (#2508).
