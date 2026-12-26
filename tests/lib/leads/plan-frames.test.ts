@@ -1,9 +1,8 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import LOOKS_BY_EYE from "@/lib/leads/looks.json";
-import { FIRST_WALL, POOL, follow, wallFor } from "@/lib/leads/plan-frames";
-import { SAY } from "@/components/contact/plan-words";
-import { ASKS, WEDDING_PLACES, type Ask } from "@/lib/leads/shoot-brief";
+import { FIRST_WALL, POOL, SESSION_SHOTS, follow, wallFor } from "@/lib/leads/plan-frames";
+import { ASKS } from "@/lib/leads/shoot-brief";
 
 const GILT = "/work/gilt/03.jpg"; // Daylight
 const VALGUR = "/work/valgur/02.jpg"; // Night
@@ -43,8 +42,7 @@ describe("the planner's wall", () => {
     expect(new Set(wall).size).toBe(FIRST_WALL.length);
   });
 
-  it("every answer has its words in the sentence", () => {
-    for (const k of Object.keys(ASKS) as Ask[]) for (const o of ASKS[k].options) expect(SAY[k].as[o], `${k}: ${o}`).toBeTruthy();
-    for (const o of WEDDING_PLACES) expect(SAY.place.as[o]).toBeTruthy();
+  it("every session has its photo", () => {
+    for (const s of ASKS.session.options) expect(existsSync(`public${SESSION_SHOTS[s].src}`), s).toBe(true);
   });
 });

@@ -20,6 +20,7 @@ import { EmptyLine } from "@/components/leads/states";
 
 const TABS: Partial<Record<View, string>> = {
   today: "oklch(.55 .09 195)",
+  todo: "oklch(.55 .09 195)",
   leads: "oklch(.55 .12 290)",
   mail: "oklch(.55 .11 250)",
   calendar: "oklch(.55 .1 52)",
@@ -314,7 +315,8 @@ ${D}{--a1:.37;--a2:.245;--gc:1;--s1:.36;--sc:.85;--ground:#0b0b0c;--face:#19191b
 isolation:isolate;transition:--c .6s ${EASE};background:var(--ground)}
 ${D}[data-color=light]{--a1:.87;--a2:.92;--gc:.55;--s1:.88;--sc:.6;--ground:#f3f3f1;--face:#fff;--soft:#54514b;--red:#93180f;--veil:rgb(0 0 0/.05);--glare:rgb(255 255 255/.7);--dot:.55;--nav:.88;
 --accent-c:oklch(from var(--c) .45 min(c,.11) h);--color-background-card:rgb(255 255 255/.8);--color-background-surface:rgb(255 255 255/.8);--color-background-muted:rgb(0 0 0/.05);--leads-bar:rgb(255 255 255/.94)}
-${D}::before{content:"";position:absolute;inset:0 0 auto;height:min(820px,100%);z-index:-1;pointer-events:none;background:linear-gradient(transparent 30%,var(--ground) 97%),${NOISE},linear-gradient(255deg,oklch(from var(--c) var(--a1) calc(c*var(--gc)) h),oklch(from var(--c) var(--a2) calc(c*.7*var(--gc)) calc(h + 18)) 42%,var(--ground) 88%)}
+${D} [data-layer]{isolation:isolate}
+${D}::before,${D} [data-layer]::before{content:"";position:absolute;inset:0 0 auto;height:min(820px,100%);z-index:-1;pointer-events:none;background:linear-gradient(transparent 30%,var(--ground) 97%),${NOISE},linear-gradient(255deg,oklch(from var(--c) var(--a1) calc(c*var(--gc)) h),oklch(from var(--c) var(--a2) calc(c*.7*var(--gc)) calc(h + 18)) 42%,var(--ground) 88%)}
 ${D} :is([data-plain],dialog,[role=dialog],[role=menu],[role=listbox],[popover]){${PLAIN}}
 ${D} [data-plain]{--color-accent:light-dark(oklch(.5 .09 195),oklch(.72 .095 195));--color-text-accent:light-dark(oklch(.5 .09 195),oklch(.72 .095 195));--color-text-secondary:light-dark(#54514b,#b9b6b0);height:100%;background:var(--color-background-body)}
 ${D} :is(.astryx-card,.astryx-clickable-card):not([data-plain] *){border-color:transparent;box-shadow:none;border-radius:18px}
@@ -389,7 +391,7 @@ ${D} .jgc-tabs{margin:0 12px calc(12px + env(safe-area-inset-bottom));padding:0 
 
 @media (max-width:1100px){.jgc-two{grid-template-columns:minmax(0,1fr)}.jgc-hi h1{font-size:34px}}
 @media (max-width:760px){
-${D}::before{height:520px}
+${D}::before,${D} [data-layer]::before{height:520px}
 .jgc-hi{flex-wrap:wrap;gap:4px;margin:2px 0 16px}.jgc-hi>div:first-child{order:2;flex-basis:100%}.jgc-hi>div:last-child{margin-left:auto}.jgc-hi h1{font-size:34px}
 .jgc-lists{margin-inline:-16px;padding-inline:16px;overflow-x:auto;scrollbar-width:none}
 .jgc-wall{grid-template-columns:repeat(2,minmax(0,1fr))}
