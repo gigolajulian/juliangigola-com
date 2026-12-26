@@ -7,6 +7,7 @@ import { FROM_KEY, type InvoiceFrom } from "@/lib/leads/invoice";
 import {
   cleanContractTemplates,
   cleanDraft,
+  allContracts,
   contractOf,
   contractUrl,
   copyName,
@@ -91,6 +92,7 @@ export async function GET(request: Request) {
   if (g.error) return g.error;
   const q = new URL(request.url).searchParams;
   if (q.has("templates")) return json({ templates: await templates(g.kv) });
+  if (q.has("all")) return json({ contracts: await allContracts(g.kv, g.s) });
   const copy = q.get("copy");
   if (copy) {
     const c = await openOr("contract copy", readContract(g.kv, g.s, copy));

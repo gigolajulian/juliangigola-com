@@ -20,6 +20,7 @@ import { EmptyLine } from "@/components/leads/states";
 
 const TABS: Partial<Record<View, string>> = {
   today: "oklch(.55 .09 195)",
+  todo: "oklch(.55 .09 195)",
   leads: "oklch(.55 .12 290)",
   mail: "oklch(.55 .11 250)",
   calendar: "oklch(.55 .1 52)",

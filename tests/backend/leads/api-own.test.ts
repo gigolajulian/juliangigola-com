@@ -1,0 +1,65 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DELETE, GET, POST } from "@/app/api/leads/own/route";
+import { sealer } from "@/lib/seal";
+import { FakeKV, LEADS_KEY, TEST_ACCESS } from "../fakes";
+
+/* His own lists (lib/leads/own.ts) through the route. */
+
+const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
+vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
+
+let kv: FakeKV;
+const call = (method: "GET" | "POST" | "DELETE", { q = "", body, key = TEST_ACCESS as string | null }: { q?: string; body?: unknown; key?: string | null } = {}) =>
+  ({ GET, POST, DELETE })[method](
+    new Request(`https://juliangigola.com/api/leads/own${q}`, { method, headers: key ? { "cf-access-jwt-assertion": key } : {}, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }),
+  );
+const add = (kind: string, item: object) => call("POST", { body: { kind, item } });
+const list = async (kinds: string) => ((await (await call("GET", { q: `?kinds=${kinds}` })).json()) as { items: Record<string, { id: string; text?: string }[]> }).items;
+
+beforeEach(() => {
+  kv = new FakeKV();
+  ctx.env = { INBOX: kv, TEST_ACCESS, LEADS_KEY };
+});
+
+describe("/api/leads/own", () => {
+  it("is shut without the /admin sign-in", async () => {
+    for (const m of ["GET", "POST", "DELETE"] as const) expect((await call(m, { key: null, q: "?kinds=todo", body: m === "GET" ? undefined : { kind: "todo" } })).status).toBeGreaterThanOrEqual(401);
+    expect(kv.puts).toEqual([]);
+  });
+
+  it("keeps each item under its own key, sealed, and lists them by kind", async () => {
+    await add("todo", { id: "a", text: "Send Noor the parking note" });
+    await add("todo", { id: "b", text: "Buy cards" });
+    await add("bag", { id: "a", text: "Strobe" });
+    expect(kv.puts).toEqual(["own:todo:a", "own:todo:b", "own:bag:a"]);
+    expect(JSON.stringify([...kv.data.values()])).not.toContain("parking");
+    const got = await list("todo,bag");
+    expect(got.todo.map((t) => t.text)).toEqual(["Send Noor the parking note", "Buy cards"]);
+    expect(got.bag).toHaveLength(1);
+  });
+
+  it("changes one item, and takes one off", async () => {
+    await add("todo", { id: "a", text: "One" });
+    await add("todo", { id: "b", text: "Two" });
+    await add("todo", { id: "a", text: "One, later" });
+    await call("DELETE", { body: { kind: "todo", id: "b" } });
+    expect((await list("todo")).todo.map((t) => t.text)).toEqual(["One, later"]);
+  });
+
+  it("holds an item too long for the metadata, and leaves out one that will not open", async () => {
+    await add("pitch", { id: "a", who: "界".repeat(100), what: "界".repeat(200) });
+    expect(kv.data.get("own:pitch:a")!.metadata).toBeUndefined();
+    const other = (await sealer(btoa("x".repeat(32))))!;
+    await kv.put("own:pitch:b", await other.seal({ id: "b", who: "Lost" }));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await list("pitch")).pitch.map((p) => p.id)).toEqual(["a"]);
+  });
+
+  it("refuses what it does not know", async () => {
+    expect((await call("GET", { q: "?kinds=todo,lead" })).status).toBe(400);
+    expect((await add("constructor", { id: "a" })).status).toBe(400);
+    expect((await add("todo", { id: "a:b", text: "x" })).status).toBe(400);
+    expect((await call("DELETE", { body: { kind: "todo", id: "../lead" } })).status).toBe(400);
+    expect(kv.puts).toEqual([]);
+  });
+});

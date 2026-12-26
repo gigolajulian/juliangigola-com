@@ -76,6 +76,19 @@ const signReq = (id: string, body: Record<string, unknown>) =>
   );
 
 describe("/api/contract", () => {
+  it("lists every contract for the desk, without the signature's IP or browser, and leaves out one that will not open", async () => {
+    const { contract } = await make();
+    await send(contract);
+    await signReq(contract.id, { name: "Sam Rivera", email: "sam@example.com", agree: true, hash: await sha256Hex(contract.text) });
+    await kv.put(`contract:${"Z".repeat(16)}`, "not a sealed box");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const r = await GET(admin("GET", undefined, "?all"));
+    const { contracts } = (await r.json()) as { contracts: Record<string, unknown>[] };
+    expect(contracts).toEqual([expect.objectContaining({ id: contract.id, lead: LEAD, name: "Sam Rivera", text: contract.text, sentAt: expect.any(String), signedAt: expect.any(String) })]);
+    expect(JSON.stringify(contracts)).not.toMatch(/203\.0\.113\.9|Test UA/);
+    expect((await GET(new Request("https://juliangigola.com/api/contract?all"))).status).toBeGreaterThanOrEqual(401);
+  });
+
   it("limits signing per target: many addresses aimed at one contract meet one limit", async () => {
     const { contract: c } = await make();
     await send(c);

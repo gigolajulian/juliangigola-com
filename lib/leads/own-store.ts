@@ -1,0 +1,28 @@
+/* His own lists (own.ts) in INBOX, sealed with LEADS_KEY: one key per item, `own:<kind>:<id>`, so two devices adding at once never
+ * overwrite each other's list. The sealed item is in the key's metadata too when it fits, and one list then reads them all. */
+import { everyKey, type InboxKV } from "@/lib/kv";
+import type { Sealer } from "@/lib/seal";
+import { logged } from "@/lib/utils";
+import type { OwnKind, OwnKinds } from "./own";
+
+const prefix = (kind: OwnKind) => `own:${kind}:`;
+/** KV metadata holds 1024 bytes as JSON. */
+const META_MAX = 1000;
+
+export async function listOwn<K extends OwnKind>(kv: InboxKV, s: Pick<Sealer, "open">, kind: K): Promise<OwnKinds[K][]> {
+  const out: OwnKinds[K][] = [];
+  for await (const k of everyKey<{ s?: string }>(kv, prefix(kind))) {
+    const sealed = k.metadata?.s ?? (await kv.get(k.name));
+    // One that will not open (a rotated LEADS_KEY) is logged and left out; the rest still show.
+    const item = sealed ? await s.open<OwnKinds[K]>(sealed).catch(logged("own item skipped", k.name)) : null;
+    if (item) out.push(item);
+  }
+  return out;
+}
+
+export async function putOwn<K extends OwnKind>(kv: InboxKV, s: Pick<Sealer, "seal">, kind: K, item: OwnKinds[K]) {
+  const sealed = await s.seal(item);
+  await kv.put(prefix(kind) + item.id, sealed, JSON.stringify({ s: sealed }).length <= META_MAX ? { metadata: { s: sealed } } : undefined);
+}
+
+export const dropOwn = (kv: InboxKV, kind: OwnKind, id: string) => kv.delete(prefix(kind) + id);
