@@ -64,7 +64,7 @@ afterEach(() => {
 describe("DayPicker", () => {
   it("opens on the whole month with the first open time picked", () => {
     start();
-    expect(head()).toBe("Thu 24, 10 AM");
+    expect(head()).toBe("Thu, Dec 24, 10 AM");
     expect(day("Thursday, December 24").getAttribute("aria-pressed")).toBe("true");
     expect(timesOpen()).toBe(false);
   });
@@ -120,7 +120,7 @@ describe("DayPicker", () => {
     fireEvent.click(button("December, show the whole month"));
     expect(live()).toHaveLength(35);
     expect(button("December").getAttribute("aria-disabled")).toBe("true");
-    expect(head()).toBe("Thu 24, 10 AM");
+    expect(head()).toBe("Thu, Dec 24, 10 AM");
   });
 
   it("carries the hour to another day, takes the nearest with a reason, then gives the hour back", () => {
@@ -130,24 +130,51 @@ describe("DayPicker", () => {
     fireEvent.click(button("12 PM"));
     fireEvent.click(day("Saturday, December 26"));
     // 10 AM and 2 PM are both two hours off: the earlier one
-    expect(head()).toBe("Sat 26, 10 AM");
+    expect(head()).toBe("Sat, Dec 26, 10 AM");
     expect(log).toHaveBeenLastCalledWith("12 PM is not open this day. Nearest is 10 AM.");
     fireEvent.click(button("December, show the whole month"));
     fireEvent.click(day("Saturday, January 2"));
-    expect(head()).toBe("Sat 2, 12 PM");
+    expect(head()).toBe("Sat, Jan 2, 12 PM");
     expect(log).toHaveBeenLastCalledWith("");
   });
 
-  it("names the picked day's month while its week is open, and pages from there", () => {
-    start();
-    fireEvent.click(day("Saturday, January 2"));
+  it("moves a run-on day into its own month: the week stays, the month opens whole, and paging goes on from it", () => {
+    start({ days: { ...DAYS, "2027-01-08": [at("2027-01-08", 10)], "2027-01-28": [at("2027-01-28", 10)] } });
+    const d = day("Friday, January 8");
+    d.focus();
+    fireEvent.click(d);
+    // the same button, in the same week, under January
+    expect(day("Friday, January 8")).toBe(d);
+    expect(document.activeElement).toBe(d);
+    expect(live()).toEqual(["3", "4", "5", "6", "7", "8", "9"]);
     fireEvent.click(button("January, show the whole month"));
-    expect(button("December")).toBeTruthy();
-    fireEvent.click(day("Saturday, January 2"));
-    fireEvent.click(day("Saturday, January 2"));
-    fireEvent.click(day("Saturday, January 2"));
+    expect(live()).toEqual(Array.from({ length: 31 }, (_, i) => String(i + 1)));
+    // the days past the first page's end are in reach
+    fireEvent.click(day("Thursday, January 28"));
+    expect(head()).toBe("Thu, Jan 28, 10 AM");
+    fireEvent.click(day("Thursday, January 28"));
+    expect(button("January")).toBeTruthy();
     fireEvent.click(button("Later month"));
     expect(button("February")).toBeTruthy();
+    fireEvent.click(button("Earlier month"));
+    fireEvent.click(button("Earlier month"));
+    expect(button("December")).toBeTruthy();
+  });
+
+  it("goes from a run-on day back to December in the week they share, and to its soonest day", () => {
+    start({ days: { ...DAYS, "2026-12-31": [at("2026-12-31", 10)] } });
+    fireEvent.click(day("Saturday, January 2"));
+    expect(live()).toEqual(["27", "28", "29", "30", "31", "Jan1", "2"]);
+    expect(button("January, show the whole month")).toBeTruthy();
+    fireEvent.click(day("Thursday, December 31"));
+    expect(head()).toBe("Thu, Dec 31, 10 AM");
+    fireEvent.click(button("December, show the whole month"));
+    expect(live()).toHaveLength(35);
+    fireEvent.click(day("Saturday, January 2"));
+    fireEvent.click(button("Earlier month"));
+    fireEvent.click(day("Thursday, December 24"));
+    expect(head()).toBe("Thu, Dec 24, 10 AM");
+    expect(live()[0]).toBe("20");
   });
 
   it("pages whole months, keeps the pick, folds the times shut and stops at both ends", () => {
@@ -158,7 +185,7 @@ describe("DayPicker", () => {
     expect(button("January")).toBeTruthy();
     expect(live()).toHaveLength(31);
     expect(timesOpen()).toBe(false);
-    expect(head()).toBe("Thu 24, 10 AM");
+    expect(head()).toBe("Thu, Dec 24, 10 AM");
     for (let i = 0; i < 9; i++) fireEvent.click(button("Later month"));
     expect(button("Later month").getAttribute("aria-disabled")).toBe("true");
     expect(button("April")).toBeTruthy();
@@ -171,7 +198,7 @@ describe("DayPicker", () => {
     expect(screen.getByText("No open times in February.")).toBeTruthy();
     expect(screen.getByText("Tell me when a date opens")).toBeTruthy();
     fireEvent.click(button("Next opening: Wed, Mar 3"));
-    expect(head()).toBe("Wed 3, 10 AM");
+    expect(head()).toBe("Wed, Mar 3, 10 AM");
     // the button is gone: the focus is on the day it opened, not on the page
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Wednesday, March 3, 1 open");
   });
@@ -246,7 +273,7 @@ describe("the flagged Time step", () => {
     vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ timeZone: zone } as never);
     document.documentElement.dataset.daypick = "";
     render(<Step />);
-    await waitFor(() => button("Continue Thu 24, 10 AM"));
+    await waitFor(() => button("Continue Thu, Dec 24, 10 AM"));
   };
   afterEach(() => {
     delete document.documentElement.dataset.daypick;
@@ -260,12 +287,12 @@ describe("the flagged Time step", () => {
     expect(screen.getByRole("status").className).toBe("sr-only");
     fireEvent.click(day("Saturday, December 26"));
     fireEvent.click(button("2 PM"));
-    fireEvent.click(button("Continue Sat 26, 2 PM"));
+    fireEvent.click(button("Continue Sat, Dec 26, 2 PM"));
     expect(head()).toBe("Your details");
     expect(screen.getByText(/2:00 PM PST/)).toBeTruthy();
     // Back finds the day as it was left
     fireEvent.click(button("Back"));
-    await waitFor(() => button("Continue Sat 26, 2 PM"));
+    await waitFor(() => button("Continue Sat, Dec 26, 2 PM"));
     expect(timesOpen()).toBe(true);
   });
 
@@ -309,7 +336,7 @@ describe("day-grid", () => {
   it("counts months over the year's end", () =>
     expect(monthsBetween("2026-11", "2027-02")).toEqual(["2026-11", "2026-12", "2027-01", "2027-02"]));
   it("keeps minutes in the pick only when there are some", () =>
-    expect(pickLabel({ date: "2026-12-24", min: 645, start: "" })).toBe("Thu 24, 10:45 AM"));
+    expect(pickLabel({ date: "2026-12-24", min: 645, start: "" })).toBe("Thu, Dec 24, 10:45 AM"));
 });
 
 describe("daypick flag", () => {

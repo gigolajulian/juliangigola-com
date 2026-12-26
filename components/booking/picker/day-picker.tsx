@@ -7,7 +7,7 @@ import { Waitlist, waitsFor } from "@/components/booking/waitlist";
 import { localDayKey } from "@/components/booking/picker/dates";
 import { AHEAD, clock, fromIso, minutesOf, type PickedTime, type StepsSkin } from "@/components/booking/picker/parts";
 import type { Full } from "@/components/booking/picker/use-picker";
-import { hourLabel, longDay, monthWeeks, monthsBetween, nearest, shortWeekday } from "@/components/booking/picker/day-grid";
+import { hourLabel, longDay, monthWeeks, monthsBetween, nearest, shortWeekday, sundayOf } from "@/components/booking/picker/day-grid";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
 import { duration } from "@/lib/booking/rules";
 import { skyColors } from "@/lib/booking/sky";
@@ -122,18 +122,18 @@ export function DayPicker({
     const last = localDayKey(new Date(+now + AHEAD * DAY_MS));
     return monthsBetween(today.slice(0, 7), (waits ? last : (open.at(-1) ?? last)).slice(0, 7));
   }, [now, today, open, waits]);
-  /** The page a day is found on: the first one, which runs on, before its own month's. */
-  const pageOf = (date: string) => (monthWeeks(months[0], today).flat().includes(date) ? months[0] : date.slice(0, 7));
-
-  const page = shown.month || pageOf(pick.date);
-  const weeks = monthWeeks(page, today);
+  const first = monthWeeks(months[0], today);
+  const onFirst = first.flat().includes(pick.date);
+  const page = shown.month || (onFirst ? months[0] : pick.date.slice(0, 7));
+  const own = monthWeeks(page, today);
+  const times = days[pick.date] ?? [];
+  const isOpen = shown.open && times.length > 0 && own.flat().includes(pick.date);
+  // a day the first page ran on to opens in its own month: that page's weeks stay under it, folded, so the week tapped
+  // is the same row and slides up like any other, and nothing shows the swap
+  const weeks = isOpen && onFirst ? [...first, ...own.filter((w) => !first.some((f) => sundayOf(f) === sundayOf(w)))] : own;
   const cells = weeks.flat().filter(Boolean);
   const empty = !cells.some((k) => days[k]?.length);
-  const times = days[pick.date] ?? [];
-  const isOpen = shown.open && times.length > 0 && cells.includes(pick.date);
-  // open on a day the first page ran on to, the name is that day's month
-  const month = isOpen ? pick.date.slice(0, 7) : page;
-  const at = months.indexOf(month);
+  const at = months.indexOf(page);
   /** The picked start, or "" when it is no longer open. */
   const on = times.find((x) => minutesOf(x) === pick.min) ?? "";
   const dayStop = times.length && cells.includes(pick.date) ? pick.date : cells.find((k) => days[k]?.length);
@@ -141,7 +141,7 @@ export function DayPicker({
   const toDay = (date: string) => {
     if (isOpen && date === pick.date) return setShown({ month: page, open: false });
     const min = minutesOf(nearest(days[date], want.current));
-    setShown({ month: cells.includes(date) ? page : pageOf(date), open: true });
+    setShown({ month: date.slice(0, 7), open: true });
     onPick(date, min, min === want.current ? "" : `${hourLabel(want.current)} is not open this day. Nearest is ${hourLabel(min)}.`);
   };
   const turn = (dir: number) => months[at + dir] && setShown({ month: months[at + dir], open: false });
@@ -151,7 +151,7 @@ export function DayPicker({
     <div ref={box} className="dp" data-away={away || undefined}>
       <div className="dp-top">
         <button type="button" className="dp-mo" aria-disabled={!isOpen} onClick={() => isOpen && setShown({ month: page, open: false })}>
-          <span aria-live="polite">{monthName(month, "long")}</span>
+          <span aria-live="polite">{monthName(page, "long")}</span>
           {isOpen ? <span className="sr-only">, show the whole month</span> : null}
         </button>
         <button type="button" className="dp-ar" aria-label="Earlier month" aria-disabled={!months[at - 1]} onClick={() => turn(-1)}>
@@ -189,18 +189,18 @@ export function DayPicker({
             className="dp-roll"
             data-open={isOpen || undefined}
             role="group"
-            aria-label={monthName(month, "long")}
+            aria-label={monthName(page, "long")}
             onKeyDown={(e) => roveNear(e, (e.target as HTMLElement).dataset.day ? ".dp-fold:not([inert]) [data-day]" : "[data-slot]")}
           >
-            {weeks.map((w, i) => (
-              <div key={`${page}/${i}`} className="dp-fold" inert={isOpen && !w.includes(pick.date)}>
+            {weeks.map((w) => (
+              <div key={sundayOf(w)} className="dp-fold" inert={isOpen && !w.includes(pick.date)}>
                 <div className="dp-seven">
                   {w.map((k, j) => {
                     if (!k) return <span key={j} />;
                     const n = fromIso(k).getDate();
                     const face = (
                       <i>
-                        {n === 1 && !k.startsWith(page) ? <u>{monthName(k.slice(0, 7), "short")}</u> : null}
+                        {n === 1 && k !== cells[0] ? <u>{monthName(k.slice(0, 7), "short")}</u> : null}
                         {n}
                       </i>
                     );

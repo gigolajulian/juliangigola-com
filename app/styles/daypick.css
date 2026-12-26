@@ -20,9 +20,9 @@
 :root[data-daypick] .v3 .flow:has(.dp-h) .sline-row{padding:0;border:0}
 :root[data-daypick] .v3 .flow:has(.dp-h) .sline-chg{margin-left:0}
 /* Continue follows the month, so the bar at the foot goes; the call keeps its Back there, in the flow of the page */
-:root[data-daypick] .v3 .flow:has(.f-wait) .f-bar{display:none}
-:root[data-daypick] .v3 .flow:has(.dp-go) .f-bar{position:static;margin:0;padding:12px 0 24px;border:0}
-:root[data-daypick] .v3 .flow:has(.dp-go) .f-bar>.cq-back{margin-left:0}
+:root[data-daypick] .v3 .flow:has(.f-wait,.dp-h) :is(.f-bar>button.fill:disabled,.f-bar:not(:has(>:not(button.fill:disabled)))){display:none}
+:root[data-daypick] .v3 .flow:has(.f-wait,.dp-h) .f-bar{position:static;margin:0;padding:12px 0 24px;border:0}
+:root[data-daypick] .v3 .flow:has(.f-wait,.dp-h) .f-bar>.cq-back{margin-left:0}
 :root[data-daypick] .v3 .f-wait{min-height:26rem}
 /* the home's flow has its own title over it: the head stays for the focus and a screen reader */
 :root[data-daypick] .v3 .mt-bin .f-head:has(.dp-h){position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
@@ -78,7 +78,9 @@
 
 /* why the hour changed, or whose clock it is; then Continue with the pick */
 .v3 .f-body .dp-sum{margin:0;font-size:14px;line-height:1.4;color:var(--mute)}
-.v3 .f-in .dp-go{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:58px;padding:0 24px;border-radius:99px;background:var(--ink);color:var(--bg);font:800 18px/1 var(--display);letter-spacing:-.025em;white-space:nowrap;transition:transform .12s}
+.v3 .f-in .dp-go{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:58px;padding:0 clamp(16px,6%,24px);container-type:inline-size;border-radius:99px;background:var(--ink);color:var(--bg);font:800 18px/1 var(--display);letter-spacing:-.025em;white-space:nowrap;transition:transform .12s}
+/* the longest pick, "Wed, Mar 24, 10:45 AM", on one line at 300 wide */
+.v3 .dp-go>span{font-size:min(18px,6.3cqi)}
 .v3 .dp-go:active{transform:scale(.985)}
 .v3 .dp-go:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .v3 .f-in .dp-go:disabled{opacity:.35;cursor:default;pointer-events:none}

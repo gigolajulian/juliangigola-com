@@ -13,8 +13,9 @@ export const hourLabel = (min: number) => clockLabel(min).replace(":00", "");
 /** "Thursday, December 24". */
 export const longDay = (date: string) => fromIso(date).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 export const shortWeekday = (date: string) => fromIso(date).toLocaleDateString("en-US", { weekday: "short" });
-/** "Thu 24, 10 AM", as Continue says it. */
-export const pickLabel = (p: PickedTime) => `${shortWeekday(p.date)} ${fromIso(p.date).getDate()}, ${hourLabel(p.min)}`;
+/** "Thu, Dec 24, 10 AM", as Continue says it. */
+export const pickLabel = (p: PickedTime) =>
+  `${fromIso(p.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}, ${hourLabel(p.min)}`;
 
 /** The months from `first` to `last` ("2026-12"), both in. */
 export function monthsBetween(first: string, last: string) {
@@ -24,6 +25,14 @@ export function monthsBetween(first: string, last: string) {
     if (k > last) return out;
     out.push(k);
   }
+}
+
+/** The Sunday a week of `monthWeeks` starts on, blanks or not. */
+export function sundayOf(week: string[]) {
+  const i = week.findIndex(Boolean);
+  const d = fromIso(week[i]);
+  d.setDate(d.getDate() - i);
+  return localDayKey(d);
 }
 
 /** A month as weeks of day keys, Sunday first as in the approved mock (the older calendars run Monday first), "" for a
