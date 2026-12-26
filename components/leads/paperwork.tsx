@@ -20,7 +20,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { monthDay, monthYear, plus } from "@/components/leads/desk-calendar/model";
 import { Page } from "@/components/leads/lists";
 import { StatTile } from "@/components/leads/numbers";
-import { Line, newId, Panel, Panels, SaidLine, useOwn, useRead } from "@/components/leads/own";
+import { FormEnd, Line, newId, Panel, Panels, useDraft, useOwn, useRead } from "@/components/leads/own";
 import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
 import { adminCall } from "@/lib/admin/admin-call";
 import type { ContractRow } from "@/lib/contracts/contract";
@@ -72,7 +72,7 @@ export function ContractsDesk({ leads, open, size }: { leads: LeadSummary[]; ope
               <Line
                 key={r.id}
                 name={r.name || "No name yet"}
-                sub={r.id === c?.id ? "Open beside this list" : `Changed ${dayLabel(r.updatedAt)}`}
+                sub={r.id === c?.id ? "Showing" : `Changed ${dayLabel(r.updatedAt)}`}
                 onOpen={() => {
                   setPick(r.id);
                   setNote("");
@@ -109,7 +109,7 @@ export function CostsDesk({ leads, size }: { leads: LeadSummary[]; size: Size })
   const own = useOwn("cost", "setting");
   const today = ymdPT(now());
   const [month, setMonth] = React.useState(today.slice(0, 7));
-  const [form, setForm] = React.useState<Cost | null>(null);
+  const { form, set: setForm, open: openForm, close, done } = useDraft<Cost>();
   const { data: ledger, failed, retry: load } = useRead(() => deskCall<{ ledger: Ledger }>({ path: "/stats" }).then((o) => o.ledger));
   const all = own.list("cost").sort((a, b) => b.on.localeCompare(a.on));
   const share = own.list("setting").find((s) => s.id === "tax-share");
@@ -135,15 +135,16 @@ export function CostsDesk({ leads, size }: { leads: LeadSummary[]; size: Size })
       set={setForm}
       size={size}
       leads={leads}
-      save={() => (void own.save("cost", form!, "Saved."), setMonth(form!.on.slice(0, 7)), setForm(null))}
-      drop={c && (() => (void own.drop("cost", c, `${c.what} removed.`), setForm(null)))}
+      close={close}
+      save={() => (setMonth(form!.on.slice(0, 7)), done(own.save("cost", form!, "Saved.")))}
+      drop={c && (() => (void own.drop("cost", c, `${c.what} removed.`), close()))}
     />
   );
   return (
-    <Page title="Money" meta="Costs">
+    <Page title="Money" meta={ledger && own.ready && income !== undefined ? `Costs. ${centsLabel(sum.left)} left after costs and tax` : "Costs"}>
       <HStack gap={2} vAlign="end" wrap="wrap">
         <Selector label="Month" size={f} value={month} options={months.map((m) => ({ value: m, label: monthYear(`${m}-01`) }))} onChange={(v) => setMonth(v)} />
-        <Button label="Add a cost" variant="primary" size={f} onClick={() => setForm({ id: newId(), at: new Date().toISOString(), what: "", amount: 0, on: today })} />
+        <Button label="Add a cost" variant="primary" size={f} onClick={() => openForm({ id: newId(), at: new Date().toISOString(), what: "", amount: 0, on: today })} />
         <Button label="Download all costs" variant="ghost" size={f} isDisabled={!all.length} onClick={download} />
       </HStack>
       {failed ? <FailedRetry what="what came in" onRetry={load} rows={1} /> : null}
@@ -153,7 +154,6 @@ export function CostsDesk({ leads, size }: { leads: LeadSummary[]; size: Size })
         <StatTile k="For tax" v={money(sum.aside)} hint={`${pct}% of what is left after costs`} />
         <StatTile k="Yours" v={money(sum.left)} hint="After costs and tax" />
       </Grid>
-      <SaidLine said={own.said} />
       {isNew ? <Panel title="New cost">{formFor()}</Panel> : null}
       {own.failed ? (
         <FailedRetry what="your costs" onRetry={own.retry} />
@@ -169,9 +169,9 @@ export function CostsDesk({ leads, size }: { leads: LeadSummary[]; size: Size })
                 ) : (
                   <Line
                     key={c.id}
-                    name={c.about ? `${c.what}, ${c.about}` : c.what}
-                    sub={[monthDay(c.on), nameOf(c.lead), c.miles && c.amount ? `${c.miles} miles` : ""].filter(Boolean).join(", ")}
-                    onOpen={() => setForm(c)}
+                    name={c.about ?? c.what}
+                    sub={[c.about && c.what, monthDay(c.on), nameOf(c.lead), c.miles && c.amount ? `${c.miles} miles` : ""].filter(Boolean).join(", ")}
+                    onOpen={() => openForm(c)}
                     end={
                       <>
                         {c.receipt || !c.amount ? null : <Badge label="No receipt" variant="warning" />}
@@ -215,7 +215,7 @@ export function CostsDesk({ leads, size }: { leads: LeadSummary[]; size: Size })
   );
 }
 
-function CostForm({ c, set, save, drop, leads, size }: { c: Cost; set: (c: Cost | null) => void; save: () => void; drop?: () => void; leads: LeadSummary[]; size: Size }) {
+function CostForm({ c, set, save, close, drop, leads, size }: { c: Cost; set: (c: Cost) => void; close: () => void; save: () => void; drop?: () => void; leads: LeadSummary[]; size: Size }) {
   const f = btn(size);
   const ok = !!c.what && !!c.on && (c.amount > 0 || !!c.miles);
   const jobs = leads.filter((l) => l.id && (l.quote || l.id === c.lead));
@@ -244,9 +244,7 @@ function CostForm({ c, set, save, drop, leads, size }: { c: Cost; set: (c: Cost 
           />
         ) : null}
         <CheckboxInput label="I have the receipt" value={!!c.receipt} onChange={(on) => set({ ...c, receipt: on || undefined })} />
-        <Button label="Save" variant="primary" size={f} type="submit" isDisabled={!ok} />
-        <Button label="Cancel" variant="ghost" size={f} onClick={() => set(null)} />
-        {drop ? <Button label="Remove" variant="ghost" size={f} onClick={drop} /> : null}
+        <FormEnd size={f} ok={ok} cancel={close} drop={drop} />
       </HStack>
     </form>
   );
@@ -255,12 +253,11 @@ function CostForm({ c, set, save, drop, leads, size }: { c: Cost; set: (c: Cost 
 /* ── Gear and renewals ── */
 
 const EVERY_WORD: Record<Every, string> = { once: "Once", month: "Every month", year: "Every year" };
-const SOON_DAYS = 30;
 
 export function GearDesk({ size }: { size: Size }) {
   const own = useOwn("gear", "renewal");
-  const [gear, setGear] = React.useState<Gear | null>(null);
-  const [ren, setRen] = React.useState<Renewal | null>(null);
+  const { form: gear, set: setGear, open: openGear, close: closeGear, done: doneGear } = useDraft<Gear>();
+  const { form: ren, set: setRen, open: openRen, close: closeRen, done: doneRen } = useDraft<Renewal>();
   const today = ymdPT(now());
   const f = btn(size);
   const items = own.list("gear");
@@ -275,8 +272,7 @@ export function GearDesk({ size }: { size: Size }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (!gear!.name.trim()) return;
-        void own.save("gear", gear!, "Saved.");
-        setGear(null);
+        doneGear(own.save("gear", gear!, "Saved."));
       }}
     >
       <HStack gap={2} vAlign="end" wrap="wrap">
@@ -287,9 +283,7 @@ export function GearDesk({ size }: { size: Size }) {
           <TextInput label="Note" size={f} value={gear!.note ?? ""} onChange={(v) => setGear({ ...gear!, note: v.slice(0, 200) || undefined })} placeholder="Serial number, warranty" autoComplete="off" />
         </StackItem>
         <TextInput label="Lent to" size={f} value={gear!.lent ?? ""} onChange={(v) => setGear({ ...gear!, lent: v.slice(0, 100) || undefined })} autoComplete="off" />
-        <Button label="Save" variant="primary" size={f} type="submit" isDisabled={!gear!.name.trim()} />
-        <Button label="Cancel" variant="ghost" size={f} onClick={() => setGear(null)} />
-        {was ? <Button label="Remove" variant="ghost" size={f} onClick={() => (void own.drop("gear", was, `${was.name} removed.`), setGear(null))} /> : null}
+        <FormEnd size={f} ok={!!gear!.name.trim()} cancel={closeGear} drop={was && (() => (void own.drop("gear", was, `${was.name} removed.`), closeGear()))} />
       </HStack>
     </form>
   );
@@ -299,8 +293,7 @@ export function GearDesk({ size }: { size: Size }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (!ren!.name.trim() || !ren!.on) return;
-        void own.save("renewal", ren!, "Saved.");
-        setRen(null);
+        doneRen(own.save("renewal", ren!, "Saved."));
       }}
     >
       <HStack gap={2} vAlign="end" wrap="wrap">
@@ -310,27 +303,24 @@ export function GearDesk({ size }: { size: Size }) {
         <DateInput label="Renews on" size={f} value={(ren!.on || undefined) as never} onChange={(v) => setRen({ ...ren!, on: v ?? "" })} />
         <Selector label="How often" size={f} value={ren!.every} options={EVERY.map((e) => ({ value: e, label: EVERY_WORD[e] }))} onChange={(v) => setRen({ ...ren!, every: v as Every })} />
         <NumberInput label="Price, $" size={f} width={120} min={0} step={0.01} value={ren!.amount ? ren!.amount / 100 : null} onChange={(v) => setRen({ ...ren!, amount: v ? Math.round(v * 100) : undefined })} />
-        <Button label="Save" variant="primary" size={f} type="submit" isDisabled={!ren!.name.trim() || !ren!.on} />
-        <Button label="Cancel" variant="ghost" size={f} onClick={() => setRen(null)} />
-        {was ? <Button label="Remove" variant="ghost" size={f} onClick={() => (void own.drop("renewal", was, `${was.name} removed.`), setRen(null))} /> : null}
+        <FormEnd size={f} ok={!!ren!.name.trim() && !!ren!.on} cancel={closeRen} drop={was && (() => (void own.drop("renewal", was, `${was.name} removed.`), closeRen()))} />
       </HStack>
     </form>
   );
   return (
     <Page title="Settings" meta="Gear and renewals">
-      <SaidLine said={own.said} />
       {own.failed ? (
         <FailedRetry what="your gear" onRetry={own.retry} rows={4} />
       ) : !own.ready ? (
         <LoadingRows rows={4} />
       ) : (
         <Panels>
-          <Panel title="Gear" end={<Button label="Add gear" variant="secondary" size={f} onClick={() => setGear(blank())} />}>
+          <Panel title="Gear" end={<Button label="Add gear" variant="secondary" size={f} onClick={() => openGear(blank())} />}>
             {gear && !items.some((g) => g.id === gear.id) ? gearForm() : null}
-            {items.map((g) => (gear?.id === g.id ? gearForm(g) : <Line key={g.id} name={g.name} sub={g.note} onOpen={() => setGear(g)} end={g.lent ? <Badge label={`With ${g.lent}`} variant="warning" /> : null} />))}
+            {items.map((g) => (gear?.id === g.id ? gearForm(g) : <Line key={g.id} name={g.name} sub={[g.lent && `With ${g.lent}`, g.note].filter(Boolean).join(", ") || undefined} onOpen={() => openGear(g)} end={g.lent ? <Badge label="Lent out" variant="neutral" /> : null} />))}
             {items.length || gear ? null : <Text color="secondary">List your cameras, lenses and lights, and who has one while it is lent.</Text>}
           </Panel>
-          <Panel title="Renewals" end={<Button label="Add a renewal" variant="secondary" size={f} onClick={() => setRen({ ...blank(), on: "", every: "year" })} />}>
+          <Panel title="Renewals" end={<Button label="Add a renewal" variant="secondary" size={f} onClick={() => openRen({ ...blank(), on: "", every: "year" })} />}>
             {ren && !renewals.some(({ r }) => r.id === ren.id) ? renForm() : null}
             {renewals.map(({ r, on }) =>
               ren?.id === r.id ? (
@@ -340,8 +330,8 @@ export function GearDesk({ size }: { size: Size }) {
                   key={r.id}
                   name={r.name}
                   sub={[EVERY_WORD[r.every], r.amount ? centsLabel(r.amount) : ""].filter(Boolean).join(", ")}
-                  onOpen={() => setRen(r)}
-                  end={<Badge label={on < today ? `Ended ${monthDay(on)}` : `${monthDay(on)}, ${on.slice(0, 4)}`} variant={on <= plus(today, SOON_DAYS) ? "warning" : "neutral"} />}
+                  onOpen={() => openRen(r)}
+                  end={<Badge label={on < today ? `Ended ${monthDay(on)}` : `${monthDay(on)}, ${on.slice(0, 4)}`} variant={on <= plus(today, r.every === "month" ? 7 : 30) ? "warning" : "neutral"} />}
                 />
               ),
             )}

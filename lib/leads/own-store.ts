@@ -20,6 +20,11 @@ export async function listOwn<K extends OwnKind>(kv: InboxKV, s: Pick<Sealer, "o
   return out;
 }
 
+export async function getOwn<K extends OwnKind>(kv: InboxKV, s: Pick<Sealer, "open">, kind: K, id: string): Promise<OwnKinds[K] | null> {
+  const sealed = await kv.get(prefix(kind) + id);
+  return sealed ? s.open<OwnKinds[K]>(sealed).catch(logged("own item replaced", id)).then((v) => v ?? null) : null;
+}
+
 export async function putOwn<K extends OwnKind>(kv: InboxKV, s: Pick<Sealer, "seal">, kind: K, item: OwnKinds[K]) {
   const sealed = await s.seal(item);
   await kv.put(prefix(kind) + item.id, sealed, JSON.stringify({ s: sealed }).length <= META_MAX ? { metadata: { s: sealed } } : undefined);

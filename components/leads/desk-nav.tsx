@@ -352,14 +352,14 @@ export function TabBar({ view, go, needs, mail }: { view: View; go: (v: View) =>
     ...(LEADS_IOS ? [["Money", MoneyGlyph, "money"] as [string, React.ComponentType<React.SVGProps<SVGSVGElement>>, View]] : []),
     ["More", MoreGlyph, "more"],
   ];
+  // The Leads tab stays on for its pages (Put aside, Mail, Contacts), Money for its own; More for all it opens.
+  const has = (to: View) => tabs.some(([, , t]) => t === to);
+  const section = sectionOf(view)?.[0];
+  const lit = has(view) ? view : section && has(section) ? section : "more";
   return (
     <nav aria-label="Desk" style={{ display: "flex", paddingInline: 8, paddingBlockStart: 4 }}>
       {tabs.map(([label, glyph, to]) => {
-        // The Leads tab stays on for its pages (Put aside, Mail, Contacts); More for what it opens.
-        const on =
-          to === view ||
-          (to === "leads" && (view === "aside" || (view === "mail" && !mail) || ["contacts", "touch", "pitches"].includes(view))) ||
-          (to === "money" && sectionOf(view)?.[0] === "money");
+        const on = to === lit;
         return (
           <button key={label} type="button" style={tabCell} aria-current={on ? "page" : undefined} onClick={() => go(to)}>
             <span style={tabPill(on)}>

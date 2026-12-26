@@ -15,7 +15,7 @@ export function touches(leads: LeadSummary[], off: ReadonlyMap<string, string>, 
   for (const l of leads) {
     if (!l.id || l.trashedAt || isTest(l) || (off.get(l.id) ?? "") > today) continue;
     const days = Math.floor((at - Date.parse(l.stageAt)) / DAY_MS);
-    if (renewDue(l, at)) out.push({ l, why: "Their licence is ending. Ask if they want to renew.", rank: 0, days });
+    if (renewDue(l, at)) out.push({ l, why: "Their license is ending. Ask if they want to renew.", rank: 0, days });
     else if (listStage(l) !== "Delivered") continue;
     else if (days >= REVIEW[0] && days <= REVIEW[1]) out.push({ l, why: `Got their photos ${days} days ago. Ask for a Google review.`, rank: 1, days });
     else if (days >= AGAIN) out.push({ l, why: `Last shoot was ${Math.round(days / 30)} months ago. Offer another one.`, rank: 2, days });

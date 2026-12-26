@@ -89,6 +89,16 @@ describe("/api/contract", () => {
     expect((await GET(new Request("https://juliangigola.com/api/contract?all"))).status).toBeGreaterThanOrEqual(401);
   });
 
+  it("leaves the contract of a lead in the trash, or erased, off the list", async () => {
+    await make();
+    const all = async () => ((await (await GET(admin("GET", undefined, "?all"))).json()) as { contracts: unknown[] }).contracts;
+    expect(await all()).toHaveLength(1);
+    await writeLead(kv as never, await seal(), LEAD, { ...lead, trashedAt: "2026-12-01T00:00:00Z" }, null);
+    expect(await all()).toEqual([]);
+    kv.data.delete(`lead:${LEAD}`);
+    expect(await all()).toEqual([]);
+  });
+
   it("limits signing per target: many addresses aimed at one contract meet one limit", async () => {
     const { contract: c } = await make();
     await send(c);

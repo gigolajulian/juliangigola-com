@@ -92,7 +92,12 @@ export async function GET(request: Request) {
   if (g.error) return g.error;
   const q = new URL(request.url).searchParams;
   if (q.has("templates")) return json({ templates: await templates(g.kv) });
-  if (q.has("all")) return json({ contracts: await allContracts(g.kv, g.s) });
+  if (q.has("all")) {
+    const all = await allContracts(g.kv, g.s);
+    // A lead he erased or put in the trash takes its contract off the list too.
+    const leads = await Promise.all(all.map((c) => readLead(g.kv, g.s, c.lead).catch(logged("contract's lead", c.id))));
+    return json({ contracts: all.filter((_, i) => leads[i] && !leads[i].trashedAt) });
+  }
   const copy = q.get("copy");
   if (copy) {
     const c = await openOr("contract copy", readContract(g.kv, g.s, copy));

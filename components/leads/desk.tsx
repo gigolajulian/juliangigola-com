@@ -72,7 +72,7 @@ import { LeadSheets, type SheetReq } from "@/components/leads/sheets";
 import { PeekCtx, type PeekAct } from "@/components/leads/peek";
 import { InvoicesDesk } from "@/components/leads/invoices";
 import { ContactsDesk } from "@/components/leads/contacts";
-import { LINE_CSS } from "@/components/leads/own";
+import { LINE_CSS, OwnToast } from "@/components/leads/own";
 import { TodoDesk } from "@/components/leads/todo";
 import { PitchesDesk, TouchDesk } from "@/components/leads/outreach";
 import { EditingDesk, ShootDesk } from "@/components/leads/shoot";
@@ -1326,6 +1326,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
               }}
             />
           ) : null}
+          <OwnToast bottom={size === "phone" ? "calc(80px + env(safe-area-inset-bottom))" : "24px"} />
           {/* What a key did, said in one place that is always there, so a screen reader hears it. */}
           {keyed || LEAD_LOOK || color ? (
             <div role="status">

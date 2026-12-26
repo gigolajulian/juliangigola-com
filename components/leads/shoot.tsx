@@ -18,7 +18,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { fullDay, monthDay } from "@/components/leads/desk-calendar/model";
 import { Page } from "@/components/leads/lists";
-import { Line, newId, Panel, Panels, SaidLine, Tick, useOwn, useRead } from "@/components/leads/own";
+import { Line, newId, Panel, Panels, Tick, useOwn, useRead } from "@/components/leads/own";
 import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
 import { DropGlyph } from "@/components/leads/todo";
 import { deskCall, now, sendLeadPatch, shootDay, ymdPT, type Size } from "@/lib/leads/lead-desk";
@@ -26,7 +26,6 @@ import { isClosed, listStage, type Lead, type LeadSummary } from "@/lib/leads/le
 import type { Edit } from "@/lib/leads/own";
 import { pastCloseDate, proofApi, type ProofRow } from "@/lib/proofs/proof-desk";
 import { DAY_MS } from "@/lib/time-zone";
-import { errorText } from "@/lib/utils";
 
 const dayOf = (l: LeadSummary) => {
   const d = shootDay(l);
@@ -65,16 +64,16 @@ export function ShootDesk({ leads, open, changed, size }: { leads: LeadSummary[]
         ) : null}
         <Button label={`Open ${l.name || l.email}`} variant="secondary" size={size === "phone" ? "lg" : "md"} onClick={() => open(l)} />
       </HStack>
-      <Shoot key={l.id} l={l} day={day} changed={changed} size={size} />
+      <Shoot key={l.id} l={l} day={day} open={open} changed={changed} size={size} />
     </Page>
   );
 }
 
-function Shoot({ l, day, changed, size }: { l: LeadSummary; day: string; changed: (l: Lead) => void; size: Size }) {
+function Shoot({ l, day, open, changed, size }: { l: LeadSummary; day: string; open: (l: LeadSummary) => void; changed: (l: Lead) => void; size: Size }) {
   const own = useOwn("bag", "edit");
   const { data: lead, setData: setLead, failed, retry: load } = useRead(() => deskCall<{ lead: Lead }>({ path: `?id=${encodeURIComponent(l.id!)}` }).then((o) => o.lead), l.id);
   const [text, setText] = React.useState("");
-  const busy = React.useRef(false);
+  const saving = React.useRef<Promise<unknown>>(Promise.resolve());
   const sheet = lead?.plan?.sheet ?? {};
   const shots = lead?.plan?.shots ?? [];
   const team = (lead?.people ?? []).filter((p) => sheet.team?.includes(p.email));
@@ -87,32 +86,33 @@ function Shoot({ l, day, changed, size }: { l: LeadSummary; day: string; changed
       ["They bring", sheet.bring],
     ] as [string, string | undefined][]
   ).filter(([, v]) => v);
-  const tickShot = async (i: number, done: boolean) => {
-    // One at a time: each save carries the version the last one answered with.
-    if (!lead || busy.current) return;
-    busy.current = true;
-    const was = lead;
-    const plan = { ...lead.plan, shots: shots.map((s, n) => (n === i ? { ...s, done } : s)) };
-    setLead({ ...lead, plan });
-    try {
-      const next = await sendLeadPatch(l.id!, { plan }, was.rev);
-      setLead(next);
-      changed(next);
-    } catch (e) {
-      setLead(was);
-      own.say({ text: `Not saved. ${errorText(e)}` });
-      load();
-    } finally {
-      busy.current = false;
-    }
+  // Shown at once; saved one after the other, each with the version the one before it left.
+  const held = React.useRef<Lead | null>(null);
+  const tickShot = (i: number, done: boolean) => {
+    if (!lead) return;
+    const tick = (l: Lead): Lead => ({ ...l, plan: { ...l.plan, shots: l.plan?.shots?.map((s, n) => (n === i ? { ...s, done } : s)) } });
+    held.current ??= lead;
+    setLead(tick(lead));
+    saving.current = saving.current.then(async () => {
+      try {
+        const from = held.current!;
+        const next = await sendLeadPatch(l.id!, { plan: tick(from).plan }, from.rev);
+        held.current = next;
+        changed(next);
+      } catch (e) {
+        held.current = null;
+        own.notSaved(e);
+        load();
+      }
+    });
   };
+  const left = (lead?.tasks ?? []).filter((t) => !t.doneAt).sort((a, b) => (a.due ?? "9").localeCompare(b.due ?? "9"));
   const bag = own.list("bag");
   const packed = bag.filter((b) => b.packed === day).length;
   const edit: Edit = own.list("edit").find((e) => e.id === l.id) ?? { id: l.id!, at: new Date().toISOString() };
   const field = size === "phone" ? "lg" : "sm";
   return (
     <>
-      <SaidLine said={own.said} />
       <Panels>
         <Panel title="The day">
           {failed ? (
@@ -129,7 +129,13 @@ function Shoot({ l, day, changed, size }: { l: LeadSummary; day: string; changed
           {!lead && !failed ? <LoadingRows rows={3} /> : null}
           {lead && !shots.length ? <Text color="secondary">No shot list yet. Add one to the plan on the lead&apos;s page.</Text> : null}
           {shots.map((s, i) => (
-            <Tick key={`${i}${s.text}`} text={s.text} on={!!s.done} set={(on) => void tickShot(i, on)} />
+            <Tick key={`${i}${s.text}`} text={s.text} on={!!s.done} set={(on) => tickShot(i, on)} />
+          ))}
+        </Panel>
+        <Panel title="Still to sort">
+          {lead && !left.length ? <Text color="secondary">No open tasks on this lead.</Text> : null}
+          {left.map((t) => (
+            <Line key={t.id} name={t.text} sub={t.due ? monthDay(t.due) : undefined} onOpen={() => open(l)} end={t.due && t.due < ymdPT(now()) ? <Badge label="Late" variant="warning" /> : null} />
           ))}
         </Panel>
         <Panel title="Bag" end={bag.length ? `${packed} of ${bag.length}` : undefined}>
@@ -148,7 +154,8 @@ function Shoot({ l, day, changed, size }: { l: LeadSummary; day: string; changed
             onSubmit={(e) => {
               e.preventDefault();
               if (!text.trim()) return;
-              void own.save("bag", { id: newId(), at: new Date().toISOString(), text: text.trim() });
+              const words = text.trim();
+              void own.save("bag", { id: newId(), at: new Date().toISOString(), text: words }).then((ok) => ok || setText((t) => t || words));
               setText("");
             }}
           >
@@ -161,7 +168,7 @@ function Shoot({ l, day, changed, size }: { l: LeadSummary; day: string; changed
           </form>
         </Panel>
         <Panel title="After">
-          <Tick text="Files copied twice" on={!!edit.backedUp} set={(on) => own.ready && void own.save("edit", { ...edit, backedUp: on || undefined })} />
+          {own.ready ? <Tick text="Files copied twice" on={!!edit.backedUp} set={(on) => void own.save("edit", { ...edit, backedUp: on || undefined })} /> : null}
           <Line name={l.deliver?.due ? `Photos promised for ${monthDay(l.deliver.due)}` : "No delivery day promised yet"} sub="Set on the lead's page, under deliverables" />
         </Panel>
       </Panels>
@@ -169,6 +176,12 @@ function Shoot({ l, day, changed, size }: { l: LeadSummary; day: string; changed
   );
 }
 
+/** "8 of 24 edited, about 4 a day": the pace only while there is a day ahead to spread it over. */
+const pace = (done: number, count: number, due: string | undefined, today: string) => {
+  const left = count - done;
+  const days = due ? Math.round((Date.parse(due) - Date.parse(today)) / DAY_MS) : 0;
+  return `${done} of ${count} edited${left > 0 && days > 1 ? `, about ${Math.ceil(left / days)} a day` : ""}`;
+};
 /** Past the shoot and not delivered. */
 const AFTER = ["Shot", "Invoiced", "Selecting"];
 const POST_DAYS = 60;
@@ -189,7 +202,6 @@ export function EditingDesk({ leads, open, gallery, size }: { leads: LeadSummary
   const field = size === "phone" ? "lg" : "sm";
   return (
     <Page title="Proofs" meta={mine.length ? `Editing. ${mine.length} not delivered yet` : "Editing"}>
-      <SaidLine said={own.said} />
       <Panels>
         <Panel title="Promised" end={String(mine.length || "")}>
           {own.failed ? (
@@ -205,7 +217,7 @@ export function EditingDesk({ leads, open, gallery, size }: { leads: LeadSummary
                 <div key={l.id}>
                   <Line
                     name={l.name || l.email}
-                    sub={count ? `${e.edited ?? 0} of ${count} edited` : "Number of photos not set"}
+                    sub={count ? pace(e.edited ?? 0, count, due, today) : "Number of photos not set"}
                     onOpen={() => open(l)}
                     end={
                       <>
@@ -233,8 +245,10 @@ export function EditingDesk({ leads, open, gallery, size }: { leads: LeadSummary
           {waiting.map((p) => row(p, `Waiting on their picks${p.closesAt ? `, closes ${monthDay(ymdPT(Date.parse(p.closesAt)))}` : ""}`))}
           {proofs && !picked.length && !waiting.length ? <Text color="secondary">No gallery is waiting on anyone.</Text> : null}
         </Panel>
-        <Panel title="To post" end={String(post.length || "")}>
-          {own.ready && post.length ? (
+        <Panel title="To post" end={own.ready ? String(post.length || "") : undefined}>
+          {own.failed ? (
+            <FailedRetry what="what you posted" onRetry={own.retry} rows={1} />
+          ) : own.ready && post.length ? (
             post.map((l) => (
               <Tick key={l.id} text={l.name || l.email} sub={`Delivered ${monthDay(ymdPT(Date.parse(l.stageAt)))}`} on={false} set={() => void own.save("edit", { ...editOf(l), posted: true }, `${l.name || l.email} marked as posted.`)} />
             ))

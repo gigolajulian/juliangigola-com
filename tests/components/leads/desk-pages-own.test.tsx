@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { forgetOwn } from "@/components/leads/own";
+import { forgetOwn, OwnToast } from "@/components/leads/own";
 import { PitchesDesk, TouchDesk } from "@/components/leads/outreach";
 import { ContractsDesk, CostsDesk, GearDesk } from "@/components/leads/paperwork";
 import { EditingDesk, ShootDesk } from "@/components/leads/shoot";
@@ -66,7 +66,7 @@ const maya = (o: Partial<LeadSummary> = {}) => lead("maya", { name: "Maya Vale",
 const panel = (name: string) => within(screen.getByRole("region", { name }));
 
 describe("To do", () => {
-  const show = (changed = vi.fn()) => render(<TodoDesk leads={[maya()]} size="wide" open={nothing} changed={changed} />);
+  const show = (changed = vi.fn()) => render(<><OwnToast bottom="0" /><TodoDesk leads={[maya()]} size="wide" open={nothing} changed={changed} /></>);
   it("puts each line in its panel by its day, with the tasks from the leads", async () => {
     own.todo = [item("a", { text: "Late one", area: "Photos", due: day(-2) }), item("b", { text: "No day", area: "Mine" })];
     show();
@@ -86,6 +86,8 @@ describe("To do", () => {
     expect(panel("Today").getByRole("checkbox", { name: "Buy cards" })).toBeTruthy();
     await screen.findByText("Not saved. Try again.");
     expect(screen.queryByRole("checkbox", { name: "Buy cards" })).toBeNull();
+    // The words are not lost with it.
+    expect((screen.getByLabelText("Add something") as HTMLInputElement).value).toBe("Buy cards");
   });
   it("ticks a lead's task on the lead, with the version just read", async () => {
     full = { id: "maya", rev: 7, tasks: [{ id: "t0", text: "Other" }, { id: "t1", text: "Send the parking note" }] };
@@ -115,7 +117,7 @@ it("sends only the newest of several quick changes to one number", async () => {
     fireEvent.change(box, { target: { value: v } });
     fireEvent.blur(box);
   }
-  await screen.findByText("25 of 40 edited");
+  await screen.findByText("25 of 40 edited, about 5 a day");
   await act(() => new Promise((r) => setTimeout(r, 1500)));
   expect(sent.length).toBeLessThanOrEqual(2);
   expect(sent.at(-1)!.body).toMatchObject({ kind: "edit", item: { id: "maya", edited: 25 } });

@@ -46,6 +46,15 @@ describe("/api/leads/own", () => {
     expect((await list("todo")).todo.map((t) => t.text)).toEqual(["One, later"]);
   });
 
+  it("puts only the fields that changed over what another device saved", async () => {
+    await add("edit", { id: "maya", edited: 3 });
+    await add("edit", { id: "maya", edited: 3, backedUp: true }); // the phone
+    await call("POST", { body: { kind: "edit", item: { id: "maya", edited: 9 }, fields: ["edited"] } }); // the PC, from its older copy
+    expect((await list("edit")).edit[0]).toMatchObject({ edited: 9, backedUp: true });
+    await call("POST", { body: { kind: "edit", item: { id: "maya", edited: 9 }, fields: ["backedUp"] } });
+    expect((await list("edit")).edit[0]).not.toHaveProperty("backedUp");
+  });
+
   it("holds an item too long for the metadata, and leaves out one that will not open", async () => {
     await add("pitch", { id: "a", who: "界".repeat(100), what: "界".repeat(200) });
     expect(kv.data.get("own:pitch:a")!.metadata).toBeUndefined();

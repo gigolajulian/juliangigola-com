@@ -15,7 +15,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { monthDay, plus } from "@/components/leads/desk-calendar/model";
 import { Page } from "@/components/leads/lists";
-import { Line, newId, Panel, Panels, SaidLine, useOwn } from "@/components/leads/own";
+import { FormEnd, Line, newId, Panel, Panels, useDraft, useOwn } from "@/components/leads/own";
 import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
 import { now, ymdPT, type Size } from "@/lib/leads/lead-desk";
 import type { LeadSummary } from "@/lib/leads/leads";
@@ -29,7 +29,6 @@ export function TouchDesk({ leads, open, top, size }: { leads: LeadSummary[]; op
   const btn = size === "phone" ? "lg" : "sm";
   return (
     <Page title="Leads" meta="People who already know my work, and why to write now" tabs={top}>
-      <SaidLine said={own.said} />
       {own.failed ? (
         <FailedRetry what="who you wrote to" onRetry={own.retry} />
       ) : !own.ready ? (
@@ -57,35 +56,36 @@ export function TouchDesk({ leads, open, top, size }: { leads: LeadSummary[]; op
           ))}
         </Panel>
       ) : (
-        <EmptyLine rows={3}>No one to write to right now. People show here a week after delivery, five months later, and before a licence ends.</EmptyLine>
+        <EmptyLine rows={3}>No one to write to right now. People show here a week after delivery, five months later, and before a license ends.</EmptyLine>
       )}
     </Page>
   );
 }
 
 const OPEN: PitchStep[] = ["To write", "Waiting", "Answered"];
+const EMPTY: Record<string, string> = { "To write": "Brands and magazines to write to first.", Waiting: "Pitches you sent, with the day to write again.", Answered: "Anyone who wrote back." };
 
 export function PitchesDesk({ top, size }: { top?: React.ReactNode; size: Size }) {
   const own = useOwn("pitch");
-  const [form, setForm] = React.useState<Pitch | null>(null);
+  const { form, set: setForm, open: openForm, close, done } = useDraft<Pitch>();
   const [closed, setClosed] = React.useState(false);
   const today = ymdPT(now());
   const all = own.list("pitch").sort((a, b) => (a.next ?? "9").localeCompare(b.next ?? "9"));
   const btn = size === "phone" ? "lg" : "sm";
   const draw = (p: Pitch) =>
     form?.id === p.id ? (
-      <PitchForm key={p.id} p={form} size={size} set={setForm} save={() => (void own.save("pitch", form, "Saved."), setForm(null))} drop={() => (void own.drop("pitch", p, `${p.who} removed.`), setForm(null))} />
+      <PitchForm key={p.id} p={form} size={size} set={setForm} close={close} save={() => done(own.save("pitch", form, "Saved."))} drop={() => (void own.drop("pitch", p, `${p.who} removed.`), close())} />
     ) : (
       <Line
         key={p.id}
         name={p.who}
         sub={p.what}
-        onOpen={() => setForm(p)}
+        onOpen={() => openForm(p)}
         end={
           <>
             {p.next && p.step !== "Closed" ? <Badge label={p.next <= today ? `Write now, ${monthDay(p.next)}` : `Write ${monthDay(p.next)}`} variant={p.next <= today ? "warning" : "neutral"} /> : null}
             {p.link ? <Button label="Link" variant="ghost" size={btn} href={p.link} target="_blank" rel="noopener noreferrer" /> : null}
-            {p.step === "To write" ? (
+            {p.step === "To write" || (p.step === "Waiting" && p.next && p.next <= today) ? (
               <Button label="I wrote" variant="secondary" size={btn} onClick={() => void own.save("pitch", { ...p, step: "Waiting", next: plus(today, 14) }, `Write to ${p.who} again on ${monthDay(plus(today, 14))}.`)} />
             ) : null}
           </>
@@ -97,14 +97,13 @@ export function PitchesDesk({ top, size }: { top?: React.ReactNode; size: Size }
     <Page title="Leads" meta="Brands, magazines and jobs I write to first" tabs={top}>
       {isNew ? (
         <Panel title="New pitch">
-          <PitchForm p={form} size={size} set={setForm} save={() => (void own.save("pitch", form, "Added."), setForm(null))} />
+          <PitchForm p={form} size={size} set={setForm} close={close} save={() => done(own.save("pitch", form, "Added."))} />
         </Panel>
       ) : (
         <HStack>
-          <Button label="Add a pitch" variant="primary" size={size === "phone" ? "lg" : "md"} onClick={() => setForm({ id: newId(), at: new Date().toISOString(), who: "", what: "", step: "To write" })} />
+          <Button label="Add a pitch" variant="primary" size={size === "phone" ? "lg" : "md"} onClick={() => openForm({ id: newId(), at: new Date().toISOString(), who: "", what: "", step: "To write" })} />
         </HStack>
       )}
-      <SaidLine said={own.said} />
       {own.failed ? (
         <FailedRetry what="your pitches" onRetry={own.retry} />
       ) : !own.ready ? (
@@ -115,7 +114,7 @@ export function PitchesDesk({ top, size }: { top?: React.ReactNode; size: Size }
             const rows = all.filter((p) => p.step === s);
             return (
               <Panel key={s} title={s} end={String(rows.length || "")}>
-                {rows.length ? rows.map(draw) : <Text color="secondary">Nobody here.</Text>}
+                {rows.length ? rows.map(draw) : <Text color="secondary">{EMPTY[s]}</Text>}
               </Panel>
             );
           })}
@@ -131,7 +130,7 @@ export function PitchesDesk({ top, size }: { top?: React.ReactNode; size: Size }
   );
 }
 
-function PitchForm({ p, set, save, drop, size }: { p: Pitch; set: (p: Pitch | null) => void; save: () => void; drop?: () => void; size: Size }) {
+function PitchForm({ p, set, save, close, drop, size }: { p: Pitch; set: (p: Pitch) => void; close: () => void; save: () => void; drop?: () => void; size: Size }) {
   const f = size === "phone" ? "lg" : "sm";
   const badLink = !!p.link && !/^https?:\/\/\S+$/i.test(p.link.trim());
   return (
@@ -161,9 +160,7 @@ function PitchForm({ p, set, save, drop, size }: { p: Pitch; set: (p: Pitch | nu
         </StackItem>
         <Selector label="Where it stands" size={f} value={p.step} options={PITCH_STEPS.map((s) => ({ value: s, label: s }))} onChange={(v) => set({ ...p, step: v as PitchStep })} />
         <DateInput label="Write on" size={f} value={(p.next || undefined) as never} onChange={(v) => set({ ...p, next: v ?? undefined })} />
-        <Button label="Save" variant="primary" size={f} type="submit" isDisabled={!p.who.trim() || badLink} />
-        <Button label="Cancel" variant="ghost" size={f} onClick={() => set(null)} />
-        {drop ? <Button label="Remove" variant="ghost" size={f} onClick={drop} /> : null}
+        <FormEnd size={f} ok={!!p.who.trim() && !badLink} cancel={close} drop={drop} />
       </HStack>
     </form>
   );
