@@ -409,12 +409,22 @@ export function WorkIndex({
         if (w) w.style.overflow = "";
       },
     });
+    /* The caption under a cover does not slide with it: it fades in as the covers land, not alone at the new place. */
+    const caps = travels || swap
+      ? seen().flatMap((e) => {
+          const c = e.parentElement?.querySelector(".wt-c");
+          return c
+            ? [c.animate({ opacity: [0, 1] }, { duration: 200, delay: swap ? 500 : 300, fill: "backwards", easing: "cubic-bezier(.23,1,.32,1)" })]
+            : [];
+        })
+      : [];
     /* Started two frames after the commit: the frame that builds the new grid is a long one, and a timeline started
        inside it had run a third of its way before anything was drawn. */
     let raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => tl.play())));
     return () => {
       cancelAnimationFrame(raf);
       tl.progress(1);
+      caps.forEach((c) => c.cancel());
       ghost?.remove();
     };
   }, [view, filter, lens]);
