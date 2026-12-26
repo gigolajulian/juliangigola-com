@@ -1,7 +1,7 @@
 "use client";
 
 /* ── The desk's Calendar, day, week and month ─────────────────────
- * Behind `?deskcal=1` (lib/flags/deskcal.ts), from the mock Julian approved on 2026-12-22 ("The desk calendar? Yes").
+ * On since 2026-12-26, `?deskcal=0` goes back (lib/flags/deskcal.ts), from the mock Julian approved on 2026-12-22 ("The desk calendar? Yes").
  * Bookings: his leads' calls and shoots, his blocked time and what else he reads, on one grid. Availability: the weekly hours.
  * A client's booking opens its lead and never moves from here. Blocks are saved as they are made, each with Undo.
  * ─────────────────────────────────────────────────────────────── */

@@ -157,7 +157,6 @@ describe("the page", () => {
 
   beforeEach(() => {
     vi.spyOn(Date, "now").mockReturnValue(NOW);
-    sessionStorage.setItem("jg-deskcal", "1");
     posts = [];
     puts = [];
     asked = [];
@@ -206,8 +205,9 @@ describe("the page", () => {
     for (const key of ["m", "ArrowDown", "Enter"]) fireEvent.keyDown(document.activeElement!, { key });
   };
 
-  it("stays off without the flag", () => {
-    sessionStorage.clear();
+  it("goes back to the old page on ?deskcal=0", () => {
+    expect(deskCalOn()).toBe(true);
+    sessionStorage.setItem("jg-deskcal", "0");
     expect(deskCalOn()).toBe(false);
     const { container } = render(<CalendarDesk leads={[]} size="wide" open={() => {}} tab="bookings" setTab={() => {}} />);
     expect(container.querySelector(".dkc")).toBeNull();

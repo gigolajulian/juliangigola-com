@@ -120,7 +120,7 @@ function useRange(from: string, to: string, tick: number) {
   return { data, error, byDay, retry: () => (setError(false), setAgain((n) => n + 1)) };
 }
 
-/** The Calendar page: the new one behind `?deskcal=1`, else the one below. */
+/** The Calendar page: the new one, or the one below on `?deskcal=0`. */
 export function CalendarDesk(props: React.ComponentProps<typeof ClassicCalendar>) {
   return deskCalOn() ? <DeskCalendar {...props} Reads={Calendars} /> : <ClassicCalendar {...props} />;
 }
