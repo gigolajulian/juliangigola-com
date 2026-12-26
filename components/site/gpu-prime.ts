@@ -11,7 +11,6 @@ let primed = false;
 export function primeGpu(height: number) {
   const ua = (navigator as Navigator & { userAgentData?: { platform: string } }).userAgentData; // Chromium only
   if (primed || ua?.platform !== "Windows") return () => {};
-  let t = 0;
   const draw = () => {
     if (document.documentElement.dataset.coverHold === undefined) return;
     primed = true;
@@ -30,11 +29,8 @@ export function primeGpu(height: number) {
     document.documentElement.append(box);
     setTimeout(() => box.remove(), 500);
   };
-  const soon = () => (t = window.setTimeout(draw, 300));
-  if (document.readyState === "complete") soon();
-  else addEventListener("load", soon, { once: true });
-  return () => {
-    removeEventListener("load", soon);
-    clearTimeout(t);
-  };
+  // The cover opens only after load, so this is always ahead of it.
+  if (document.readyState === "complete") draw();
+  else addEventListener("load", draw, { once: true });
+  return () => removeEventListener("load", draw);
 }

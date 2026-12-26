@@ -17,12 +17,10 @@ it("draws once under the cover on Windows Chrome, then cleans up", async () => {
   on("Windows");
   const prime = await load();
   prime(73);
-  vi.advanceTimersByTime(300);
   expect(boxes()).toBe(1);
   vi.advanceTimersByTime(500);
   expect(boxes()).toBe(0);
   prime(73);
-  vi.advanceTimersByTime(300);
   expect(boxes()).toBe(0);
 });
 
@@ -33,12 +31,13 @@ it("does nothing elsewhere, with no cover, or once cancelled", async () => {
     prime(73);
   }
   on("Windows");
+  const ready = vi.spyOn(document, "readyState", "get").mockReturnValue("loading");
   prime(73)();
-  vi.advanceTimersByTime(300);
+  dispatchEvent(new Event("load"));
+  ready.mockRestore();
   expect(boxes()).toBe(0);
   delete document.documentElement.dataset.coverHold;
   prime(73);
-  vi.advanceTimersByTime(300);
   expect(boxes()).toBe(0);
 });
 
