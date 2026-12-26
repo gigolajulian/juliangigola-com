@@ -304,8 +304,10 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
    stays one line on 360 phones (Julian, 2026-12-05, "12", and pick 4 after "add a spread more towards the
    bottom and left"; it replaced the 11-09 gradient). Titles hold 3:1 on every cover (lowest 3.9, ZOE); the small label
    dips under 4.5 on the white ones, accepted (DESIGN.md). */
-/* The title alone on the photo: an even pool pushed down-left, no tight core, so a white cover gets a soft spread and not a hard blob (Julian: "needs to spread more"). */
-.v3 .wt-n{padding:76px 14px 12px;background:none;text-shadow:0 0 5px rgb(var(--scrim) / .85),-2px 3px 10px rgb(var(--scrim) / .85),-4px 8px 20px rgb(var(--scrim) / .8),-10px 16px 40px rgb(var(--scrim) / .7),-18px 30px 70px rgb(var(--scrim) / .6),-30px 48px 110px rgb(var(--scrim) / .5)}
+/* The title alone on the photo: an even pool pushed down-left, no tight core, so a white cover gets a soft spread and not a hard blob (Julian: "needs to spread more").
+   Three blurs, none over 24px: it had three more, up to 110px, and drawing them for every cover made the graphics
+   chip wait 1.5s over 6 flicks on an M4 Mac, so the page froze, then leapt (2026-12-25). */
+.v3 .wt-n{padding:76px 14px 12px;background:none;text-shadow:0 0 5px rgb(var(--scrim) / .85),-2px 3px 10px rgb(var(--scrim) / .85),-6px 10px 24px rgb(var(--scrim) / .95)}
 /* The discipline, off the photo: under it, right aligned, in the page's muted ink. */
 .v3 .wt-l{display:block;margin-top:8px;font:500 11px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;text-align:right;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v3 .wt-n b{font-size:min(clamp(1.25rem,calc(1.6*var(--v3u)),1.75rem),calc((100cqi - 28px) * 2.6 / var(--n)),calc((100cqi - 28px) * 1.4 / var(--w)))}
