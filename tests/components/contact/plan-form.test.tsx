@@ -19,12 +19,12 @@ import { FIRST_WALL } from "@/lib/leads/plan-frames";
 
 const show = (from = "") => render(<PlanForm from={from} />);
 const field = (name: string) => document.querySelector<HTMLInputElement>(`.pf [name=${name}]`);
-const word = (k: string) => document.querySelector<HTMLElement>(`[data-w="${k}"]`)!;
+const line = (k: string) => document.querySelector<HTMLElement>(`[data-w="${k}"]`)!;
 const tap = (name: string | RegExp) =>
-  fireEvent.click(within(document.querySelector<HTMLElement>(".pf-strip, .pf-asks")!).getByRole("button", { name }));
+  fireEvent.click(within(document.querySelector<HTMLElement>(".pf-ops")!).getByRole("button", { name }));
 const send = () => document.querySelector<HTMLButtonElement>(".pf-bar [type=submit]")!;
 const brief = () => JSON.parse(field("brief")!.value);
-const said = () => document.querySelector(".pf .pf-say")!.textContent;
+const pick = (name: RegExp) => fireEvent.click(within(document.querySelector<HTMLElement>(".pf-ti")!).getByRole("button", { name }));
 const you = () => {
   fireEvent.change(field("name")!, { target: { value: "Noor Vale" } });
   fireEvent.change(field("email")!, { target: { value: "noor@example.com" } });
@@ -41,7 +41,6 @@ describe("PlanForm", () => {
     show();
     expect(field("brief")).toBeNull();
     expect(field("type")!.value).toBe("other");
-    expect(said()).toBe("I’d like a shoot somewhere, wearing something. A few looks, sometime.");
     fireEvent.click(send());
     expect(screen.getAllByRole("alert").map((x) => x.textContent)).toEqual([
       "Add your name",
@@ -50,50 +49,97 @@ describe("PlanForm", () => {
     ]);
   });
 
-  it("each answer fills its blank and opens the next, and the brief carries them all", async () => {
+  it("each answer fills its line and opens the next, and the brief carries them all", async () => {
     show();
-    fireEvent.click(word("session"));
+    fireEvent.click(line("session"));
     for (const o of [/^Portraits/, "In the city", "All black", "Two", "Flexible"]) tap(o);
-    expect(said()).toBe("I’d like portraits in the city, wearing all black. Two looks, whenever works for you.");
+    expect(line("place").textContent).toContain("In the city");
     expect(brief()).toEqual({ session: "Portraits", place: "In the city", wear: "All black", looks: "Two", when: "Flexible" });
     expect(field("type")!.value).toBe("session");
     expect(field("detail")!.value).toBe("Portraits");
     expect(send().textContent).toContain("Send and pick a time");
-    expect(document.querySelector(".pf-strip, .pf-asks")).toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(word("when")));
+    expect(document.querySelector(".pf-ops")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(line("when")));
   });
 
-  it("the words answer to the keyboard, and say what they are", () => {
+  it("a line opens and closes, and says what it is", () => {
     show();
-    expect(word("place").getAttribute("aria-label")).toBe("Place: not picked");
-    fireEvent.keyDown(word("place"), { key: "Enter" });
-    expect(word("place").getAttribute("aria-expanded")).toBe("true");
-    fireEvent.keyDown(word("place"), { key: " " });
-    expect(word("place").getAttribute("aria-expanded")).toBe("false");
+    expect(line("place").textContent).toBe("LocationAdd");
+    fireEvent.click(line("place"));
+    expect(line("place").getAttribute("aria-expanded")).toBe("true");
+    expect(line("place").textContent).toBe("LocationSkip");
+    fireEvent.click(line("place"));
+    expect(line("place").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("a session picked at the top fills the form and opens its next question", async () => {
+    show();
+    pick(/^Headshots/);
+    expect(brief()).toEqual({ session: "Headshots" });
+    expect(line("place").getAttribute("aria-expanded")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(line("place")));
+    pick(/^Studio digitals/);
+    expect(line("place")).toBeNull();
+    expect(line("when").getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("shows the photo of the title they are on, one at a time", () => {
+    show();
+    const lit = () => [...document.querySelectorAll(".pf-faces > span")].findIndex((x) => x.className === "lit");
+    expect(lit()).toBe(0);
+    fireEvent.focus(within(document.querySelector<HTMLElement>(".pf-ti")!).getByRole("button", { name: /^Weddings/ }));
+    expect(lit()).toBe(5);
+    expect(document.querySelectorAll(".pf-ti .lit")).toHaveLength(1);
+  });
+
+  it("an artist presskit is quoted, and lands in the inbox as one", () => {
+    show();
+    pick(/^Artist presskit/);
+    expect(field("type")!.value).toBe("presskit");
+    expect(screen.queryByRole("button", { name: "Just send" })).toBeNull();
+    expect(send().textContent).toContain("Send inquiry");
+    expect(screen.getByText("Artist presskits are by quote.")).toBeTruthy();
+  });
+
+  it("a consultation asks nothing more and leads to the call's calendar", async () => {
+    show();
+    pick(/^Consultation/);
+    expect(document.querySelectorAll("[data-w]")).toHaveLength(1);
+    expect(send().textContent).toContain("Pick a time");
+    you();
+    await act(async () => fireEvent.click(send()));
+    expect((await screen.findByRole("link", { name: "Pick a time" })).getAttribute("href")).toBe("/book/consultation");
+  });
+
+  it("Just write to me goes to the message", () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Just write to me" }));
+    expect(document.activeElement).toBe(field("message"));
+    expect(field("brief")).toBeNull();
   });
 
   it("a session asks only its own questions, and drops answers that no longer fit", () => {
     show();
-    fireEvent.click(word("session"));
+    fireEvent.click(line("session"));
     tap(/^Portraits/);
     tap("In the city");
-    fireEvent.click(word("session"));
+    fireEvent.click(line("session"));
     tap(/^Weddings/);
     expect(brief()).toEqual({ session: "Weddings" });
-    expect(word("place").getAttribute("aria-expanded")).toBe("true");
+    expect(line("place").getAttribute("aria-expanded")).toBe("true");
     tap("City hall");
     tap("Later on");
-    expect(said()).toBe("I’d like wedding photos at city hall, later on.");
+    expect(brief()).toEqual({ session: "Weddings", place: "City hall", when: "Later on" });
     expect(screen.queryByRole("button", { name: "Just send" })).toBeNull();
     expect(send().textContent).toContain("Send inquiry");
   });
 
-  it("three looks point to a quote, a blank left alone stays open", () => {
+  it("three looks point to a quote, a line left alone stays empty", () => {
     show("Portraits");
-    fireEvent.click(word("looks"));
+    fireEvent.click(line("looks"));
     tap("Three or more");
     expect(brief()).toEqual({ session: "Portraits", looks: "Three or more" });
-    expect(word("place").className).toBe("w");
+    expect(line("place").textContent).toBe("LocationSkip"); // next in line, still unanswered
     expect(send().textContent).toContain("Send inquiry");
     expect(screen.getByText(/Portraits includes two looks/)).toBeTruthy();
   });
@@ -102,7 +148,7 @@ describe("PlanForm", () => {
     show("Portraits");
     expect(field("brief")).toBeNull();
     expect(field("detail")!.value).toBe("Portraits");
-    expect(word("session").textContent).toBe("portraits");
+    expect(line("session").textContent).toContain("Portraits");
     expect(send().textContent).toContain("Send note");
     fireEvent.click(send());
     expect(screen.getByText("Tell me what you have in mind")).toBeTruthy();
@@ -121,7 +167,7 @@ describe("PlanForm", () => {
 
   it("leaving for another page and coming back keeps the draft, but not after Sent", async () => {
     const first = show();
-    fireEvent.click(word("session"));
+    fireEvent.click(line("session"));
     tap(/^Headshots/);
     you();
     first.unmount();
@@ -145,13 +191,13 @@ describe("PlanForm", () => {
     await waitFor(() => expect(document.querySelectorAll(".pf-tray button")).toHaveLength(8));
   });
 
-  it("a keyboard goes from a word into its answers, and Escape brings it back", async () => {
+  it("a keyboard goes from a line into its answers, and Escape brings it back", async () => {
     show();
-    fireEvent.keyDown(word("looks"), { key: "Enter" });
+    fireEvent.click(line("looks")); // no pointer behind it: detail is 0
     await waitFor(() => expect(document.activeElement?.textContent).toBe("One"));
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    await waitFor(() => expect(document.activeElement).toBe(word("looks")));
-    expect(document.querySelector(".pf-strip, .pf-asks")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(line("looks")));
+    expect(document.querySelector(".pf-ops")).toBeNull();
   });
 
   it("a tap on a photo that is leaving keeps that photo, not the one coming in", () => {
@@ -166,7 +212,7 @@ describe("PlanForm", () => {
 
   it("posts once, with the brief and no message", async () => {
     show();
-    fireEvent.click(word("session"));
+    fireEvent.click(line("session"));
     tap(/^Headshots/);
     you();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Just send" })));
@@ -179,7 +225,7 @@ describe("PlanForm", () => {
 
   it("Send and pick a time leads to that session's booking", async () => {
     show();
-    fireEvent.click(word("session"));
+    fireEvent.click(line("session"));
     tap(/^Headshots/);
     you();
     await act(async () => fireEvent.click(send()));
