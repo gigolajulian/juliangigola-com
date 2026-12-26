@@ -118,6 +118,28 @@ describe("PlanForm", () => {
     expect(field("brief")).toBeNull();
   });
 
+  it("on a phone, Just write to me waits for the keyboard, then lifts the message above it", () => {
+    const seen = Object.assign(new EventTarget(), { height: innerHeight });
+    const to = vi.fn();
+    vi.stubGlobal("visualViewport", seen);
+    vi.stubGlobal("scrollTo", to);
+    const media = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} })) as never;
+    try {
+      show();
+      field("message")!.getBoundingClientRect = () => ({ top: 500, bottom: 560 }) as DOMRect;
+      fireEvent.click(screen.getByRole("button", { name: "Just write to me" }));
+      expect(to).not.toHaveBeenCalled();
+      seen.height = 380;
+      seen.dispatchEvent(new Event("resize"));
+      expect(to).toHaveBeenCalledExactlyOnceWith({ top: 560 + 24 - 380, behavior: "instant" });
+    } finally {
+      window.matchMedia = media;
+      vi.stubGlobal("visualViewport", undefined);
+      vi.stubGlobal("scrollTo", () => {});
+    }
+  });
+
   it("a session asks only its own questions, and drops answers that no longer fit", () => {
     show();
     fireEvent.click(line("session"));

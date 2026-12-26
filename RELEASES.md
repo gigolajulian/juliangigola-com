@@ -6,6 +6,22 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.663
+
+The contact page opens on the sessions, then the form, off for visitors, preview at /contact?planform=1 (#2508).
+
+## v3.0.662
+
+Eight new Leads desk pages: To do, Keep in touch, Pitches, Shoot day, Editing, Contracts, Costs and Gear (#2510). The Month time picker, off for visitors, preview at /book?daypick=1 (#2515).
+
+## v3.0.661
+
+The homepage sessions as titles in two groups, off for visitors, preview at /?homesessions=1 (#2509).
+
+## v3.0.660
+
+The Leads desk opens in color on every device; Settings > This device turns it off (#2507).
+
 ## v3.0.659
 
 On the Leads desk a status picked from the LEADS app's right-click menu, a key or a Back right after the page changes is no longer lost (#2504).

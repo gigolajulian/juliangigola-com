@@ -31,6 +31,8 @@ export type StepsSkin = {
   name: string;
   from: number | null;
   includes?: string[];
+  /** How long the pictures take ("1 week"). */
+  turnaround?: string;
   /** What was answered before the calendar (`components/booking/call-questions.tsx`): sent with the call. */
   answers?: Answers;
 };

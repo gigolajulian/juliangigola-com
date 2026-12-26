@@ -135,10 +135,29 @@ export function PlanForm({ from }: { from: string }) {
     const to = el?.querySelector<HTMLElement>(focus);
     if (!el || !to) return;
     to.focus({ preventScroll: true });
-    const clear = to.matches("textarea")
-      ? to.getBoundingClientRect().bottom + (el.querySelector<HTMLElement>(".pf-bar")?.offsetHeight ?? 0) + 24 - innerHeight
-      : 0;
-    glideTo(Math.max(el.getBoundingClientRect().top, clear) + scrollY, () => {}, 0.8);
+    const go = () => {
+      const seen = Math.min(
+        innerHeight - (el.querySelector<HTMLElement>(".pf-bar")?.offsetHeight ?? 0),
+        window.visualViewport?.height ?? innerHeight,
+      );
+      const box = to.getBoundingClientRect();
+      // a field taller than what the keyboard leaves shows its first lines
+      const clear = to.matches("textarea") ? Math.min(box.bottom + 24 - seen, box.top - 80) : 0;
+      glideTo(Math.max(el.getBoundingClientRect().top, clear) + scrollY, () => {}, 0.8);
+    };
+    if (!to.matches("textarea") || !window.visualViewport || !matchMedia("(pointer: coarse)").matches) return go();
+    // Safari keeps innerHeight as the keyboard comes up, and only visualViewport says how much is left, once it is there.
+    // With no on-screen keyboard nothing resizes: it goes anyway, and a keyboard that comes later still gets its move.
+    const cut = new AbortController();
+    const wait = setTimeout(go, 500);
+    const stop = () => {
+      clearTimeout(wait);
+      cut.abort();
+    };
+    const once = { once: true, signal: cut.signal };
+    window.visualViewport.addEventListener("resize", () => (stop(), go()), once);
+    for (const t of ["touchstart", "keydown"]) addEventListener(t, stop, { ...once, passive: true }); // the page is theirs again
+    to.addEventListener("blur", stop, once);
   };
   const start = (o: string) => {
     const n = take("session", o);

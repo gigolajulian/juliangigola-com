@@ -4,52 +4,56 @@ import * as React from "react";
 import { Icon } from "@/components/site/icon";
 import { rove } from "@/components/booking/flow";
 import { Waitlist, waitsFor } from "@/components/booking/waitlist";
-import { WEEKDAYS, localDayKey, monthCells } from "@/components/booking/picker/dates";
-import { AHEAD, clock, fromIso, minutesOf, type PickedTime } from "@/components/booking/picker/parts";
-import { headParts, hourGrid, hourLabel, longDay, monthsBetween, nearest, shortWeekday } from "@/components/booking/picker/day-grid";
+import { localDayKey } from "@/components/booking/picker/dates";
+import { AHEAD, clock, fromIso, minutesOf, type PickedTime, type StepsSkin } from "@/components/booking/picker/parts";
+import type { Full } from "@/components/booking/picker/use-picker";
+import { hourLabel, longDay, monthWeeks, monthsBetween, nearest, shortWeekday, sundayOf } from "@/components/booking/picker/day-grid";
+import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
+import { duration } from "@/lib/booking/rules";
 import { skyColors } from "@/lib/booking/sky";
 import { DAY_MS } from "@/lib/time-zone";
-import { noSubscribe } from "@/lib/utils";
 
-/* ── the time picker, by day, week or month ───────────────────────
- * Julian, 2026-12-23: "Build all three". Day is the one it opens on: every open day on one strip, and that
- * day's open times as cards ("Cards", the same day). The other two sit behind one small button. The time picked carries through all of them, and another day keeps
- * the hour, or takes the nearest and says so. On with ?daypick=1 (lib/flags/daypick.ts).
+/* ── the time picker, one month ───────────────────────────────────
+ * Julian, 2026-12-26: "Month". A day tapped keeps its week, the other weeks fold away and its open times come under it;
+ * the day again, or the month's name, brings the month back. Another day keeps the hour, or takes the nearest and says
+ * so. On unless ?daypick=0 (lib/flags/daypick.ts).
  * It only shows and picks: the times, the pick and the booking stay `use-picker.tsx`'s.
  * ─────────────────────────────────────────────────────────────── */
 
-export type View = "day" | "week" | "month";
-const VIEWS: [View, string, string][] = [
-  ["day", "Day", "One day, every open time"],
-  ["week", "Week", "Compare days side by side"],
-  ["month", "Month", "Plan further ahead"],
-];
+/** The page on show ("2026-12"; "" is the pick's own), and whether the picked day's times are open. */
+export type Shown = { month: string; open: boolean };
 
-/** The first of the page of `cols` days that holds day `i`. */
-const pageOf = (i: number, cols: number) => Math.floor(Math.max(0, i) / cols) * cols;
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tone = (start: string) => {
   const { dark, light } = skyColors(Date.parse(start));
   return { "--tc": dark, "--tcl": light } as React.CSSProperties;
 };
 const monthName = (ym: string, month: "short" | "long") => fromIso(`${ym}-01`).toLocaleDateString("en-US", { month });
 
-/** The Time step's heading: the time picked, its changed half rising in. */
-export function PickHead({ pick }: { pick: PickedTime }) {
-  const [day, hour] = headParts(pick);
+/** The Time step's heading: the session and its price on one line. */
+export function SessionHead({ skin, slug, full }: { skin: StepsSkin; slug: string; full?: Full }) {
+  const price = full
+    ? `$${full.price}`
+    : !takesDeposit(slug)
+      ? "Free call"
+      : skin.from != null
+        ? `from $${skin.from}`
+        : `$${depositFor(slug)} deposit`;
   return (
-    <span className="dp-h">
-      <span className="dp-roll">
-        <span key={day}>
-          {day}
-          <i>,</i>
-        </span>
-      </span>{" "}
-      <span className="dp-roll">
-        <span key={hour}>{hour}</span>
-      </span>
+    <span className="dp-h" style={{ "--n": skin.name.length } as React.CSSProperties}>
+      <span>{skin.name}</span> <small>{price}</small>
     </span>
   );
+}
+
+/** "One hour, two looks, retouched selects. Ready in 1 week." */
+export function sessionLine(skin: StepsSkin, length: number, slug: string, full?: Full) {
+  const long = length === 60 ? "One hour" : duration(length);
+  if (full) return `${long}. ${full.place}`;
+  const gets = (skin.includes ?? [])
+    .filter((x) => !/^(one hour|\d+ minutes)\b/i.test(x) && !x.includes(","))
+    .slice(0, takesDeposit(slug) ? 2 : 1)
+    .map((x) => x[0].toLowerCase() + x.slice(1));
+  return `${[long, ...gets].join(", ")}.${skin.turnaround ? ` Ready in ${skin.turnaround}.` : ""}`;
 }
 
 /** Arrow keys by where the buttons sit on screen, for groups whose rows are not all as long; `rove` does the rest. */
@@ -69,31 +73,11 @@ function roveNear(e: React.KeyboardEvent<HTMLElement>, sel: string) {
   next?.focus();
 }
 
-/* The solid tile slides to a time in the same row; to another row it only appears there. */
-function useGlide(box: React.RefObject<HTMLElement | null>, view: View, start: string) {
-  const was = React.useRef<{ view: View; x: number; y: number } | null>(null);
-  React.useLayoutEffect(() => {
-    const el = box.current?.querySelector<HTMLElement>('[data-slot][aria-pressed="true"]');
-    if (!box.current || !el) return void (was.current = null);
-    const a = box.current.getBoundingClientRect(),
-      r = el.getBoundingClientRect();
-    const now = { view, x: r.left - a.left, y: r.top - a.top },
-      from = was.current;
-    was.current = now;
-    if (!from || from.view !== view || Math.abs(from.y - now.y) > 2 || from.x === now.x || !el.animate || calm()) return;
-    el.animate([{ transform: `translateX(${from.x - now.x}px)` }, { transform: "none" }], {
-      duration: 200,
-      easing: "cubic-bezier(0.23, 1, 0.32, 1)",
-      pseudoElement: "::after",
-    });
-  }, [box, view, start]);
-}
-
 export function DayPicker({
   days,
   pick,
-  view,
-  setView,
+  shown,
+  setShown,
   onPick,
   slug,
   full = false,
@@ -101,9 +85,9 @@ export function DayPicker({
 }: {
   days: Record<string, string[]>;
   pick: PickedTime;
-  /** Held by the step, so Back from the details finds the view it left. */
-  view: View;
-  setView: (v: View) => void;
+  /** Held by the step, so Back from the details finds the month as it was left. */
+  shown: Shown;
+  setShown: (s: Shown) => void;
   /** A time picked, and why it is not the hour asked for when the day does not have it. */
   onPick: (date: string, min: number, note: string) => void;
   slug: string;
@@ -119,498 +103,163 @@ export function DayPicker({
         .sort(),
     [days],
   );
-  /** The month on show with nothing open in it. */
-  const [gap, setGap] = React.useState("");
-  const [mon, setMon] = React.useState(pick.date.slice(0, 7));
-  /** The week's first day, as its place among the open days. */
-  const [at, setAt] = React.useState(() => pageOf(open.indexOf(pick.date), 5));
   /** The hour asked for, kept while days without it are looked at. */
   const want = React.useRef(pick.min);
   const box = React.useRef<HTMLDivElement>(null);
-  const strip = React.useRef<HTMLDivElement>(null);
-  const [cols, setCols] = React.useState(5);
-  // a week that gains or loses columns (a tablet turned) keeps the picked day on show if it was
-  const [was, setWas] = React.useState(cols);
-  if (was !== cols) {
-    setWas(cols);
-    const i = open.indexOf(pick.date);
-    setAt(pageOf(i >= at && i < at + was ? i : at, cols));
-  }
-  /** The button just used leaves the page: the focus goes to the picked day, or the week's times. */
+  /** The button just used leaves the page: the focus goes to the picked day. */
   const refocus = React.useRef(false);
   React.useEffect(() => {
     if (!refocus.current) return;
     refocus.current = false;
-    box.current?.querySelector<HTMLElement>('[data-day][aria-pressed="true"],[data-slot][tabindex="0"]')?.focus({ preventScroll: true });
+    box.current?.querySelector<HTMLElement>('[data-day][aria-pressed="true"]')?.focus({ preventScroll: true });
   });
-  React.useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setCols(e.contentRect.width >= 560 ? 7 : 5));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  useGlide(box, view, pick.start);
 
   const waits = !full && waitsFor(slug);
   const [now] = React.useState(() => new Date());
+  // a visitor ahead of San Jose may have a first open day that is their yesterday
+  const today = [localDayKey(now), ...open.slice(0, 1)].sort()[0];
   const months = React.useMemo(() => {
     const last = localDayKey(new Date(+now + AHEAD * DAY_MS));
-    return monthsBetween(localDayKey(now).slice(0, 7), (waits ? last : (open.at(-1) ?? last)).slice(0, 7));
-  }, [now, open, waits]);
+    return monthsBetween(today.slice(0, 7), (waits ? last : (open.at(-1) ?? last)).slice(0, 7));
+  }, [now, today, open, waits]);
+  const first = monthWeeks(months[0], today);
+  const onFirst = first.flat().includes(pick.date);
+  const page = shown.month || (onFirst ? months[0] : pick.date.slice(0, 7));
+  const own = monthWeeks(page, today);
+  const times = days[pick.date] ?? [];
+  const isOpen = shown.open && times.length > 0 && own.flat().includes(pick.date);
+  // a day the first page ran on to opens in its own month: that page's weeks stay under it, folded, so the week tapped
+  // is the same row and slides up like any other, and nothing shows the swap
+  const weeks = isOpen && onFirst ? [...first, ...own.filter((w) => !first.some((f) => sundayOf(f) === sundayOf(w)))] : own;
+  const cells = weeks.flat().filter(Boolean);
+  const empty = !cells.some((k) => days[k]?.length);
+  const at = months.indexOf(page);
   /** The picked start, or "" when it is no longer open. */
-  const on = days[pick.date]?.some((x) => minutesOf(x) === pick.min) ? pick.start : "";
-  const page = open.slice(at, at + cols);
-  const month = gap || (view === "month" ? mon : view === "week" ? page[0]?.slice(0, 7) : pick.date.slice(0, 7));
+  const on = times.find((x) => minutesOf(x) === pick.min) ?? "";
+  const dayStop = times.length && cells.includes(pick.date) ? pick.date : cells.find((k) => days[k]?.length);
 
-  const time = (date: string, min: number) => {
-    want.current = min;
-    onPick(date, min, "");
-  };
   const toDay = (date: string) => {
+    if (isOpen && date === pick.date) return setShown({ month: page, open: false });
     const min = minutesOf(nearest(days[date], want.current));
+    setShown({ month: date.slice(0, 7), open: true });
     onPick(date, min, min === want.current ? "" : `${hourLabel(want.current)} is not open this day. Nearest is ${hourLabel(min)}.`);
   };
-  const scrollTo = (date: string, behavior: ScrollBehavior = "auto") => {
-    const st = strip.current,
-      b = st?.querySelector<HTMLElement>(`[data-day="${date}"]`);
-    if (st && b) st.scrollTo?.({ left: b.offsetLeft, behavior });
-  };
-  const jump = (ym: string) => {
-    const i = open.findIndex((k) => k.startsWith(ym));
-    setGap(i < 0 ? ym : "");
-    setMon(ym);
-    if (i < 0) return;
-    if (view === "week") return setAt(i);
-    toDay(open[i]);
-    scrollTo(open[i]);
-  };
-  const turn = (dir: number) => {
-    if (!canTurn(dir)) return;
-    const st = strip.current;
-    if (view === "day" && st) return st.scrollBy({ left: dir * st.clientWidth * 0.84 });
-    if (view === "week" && !gap) return setAt(Math.max(0, at + dir * cols));
-    jump(months[months.indexOf(month) + dir]);
-  };
-  const [ends, setEnds] = React.useState([true, false]);
-  const canTurn = (dir: number) => {
-    if (gap || view === "month") return !!months[months.indexOf(month) + dir];
-    if (view === "week") return dir < 0 ? at > 0 : at + cols < open.length;
-    return !ends[dir < 0 ? 0 : 1];
-  };
-  const swap = (v: View) => {
-    setView(v);
-    setGap("");
-    setMon(pick.date.slice(0, 7));
-    setAt(pageOf(open.indexOf(pick.date), cols));
-  };
-
-  /* A sideways swipe turns the week's page; the tap it ends in picks nothing. */
-  const swipe = React.useRef<{ x: number; y: number; done?: boolean } | null>(null);
-  const next = gap ? (open.find((k) => k > gap) ?? open[0]) : "";
+  const turn = (dir: number) => months[at + dir] && setShown({ month: months[at + dir], open: false });
+  const next = open.find((k) => k > cells.at(-1)!) ?? open[0];
 
   return (
-    <div ref={box} className="dp" data-view={view}>
+    <div ref={box} className="dp" data-away={away || undefined}>
       <div className="dp-top">
-        <div className="dp-mo" role="group" aria-label="Months">
-          {months.map((m) => (
-            <button key={m} type="button" aria-label={monthName(m, "long")} aria-pressed={m === month} onClick={() => jump(m)}>
-              {monthName(m, "short")}
-            </button>
-          ))}
-        </div>
-        <div className="dp-arr">
-          <button type="button" aria-label="Earlier" aria-disabled={!canTurn(-1)} onClick={() => turn(-1)}>
-            <Icon name="left" />
-          </button>
-          <button type="button" aria-label="Later" aria-disabled={!canTurn(1)} onClick={() => turn(1)}>
-            <Icon name="right" />
-          </button>
-        </div>
-        <ViewMenu view={view} pick={swap} />
+        <button type="button" className="dp-mo" aria-disabled={!isOpen} onClick={() => isOpen && setShown({ month: page, open: false })}>
+          <span aria-live="polite">{monthName(page, "long")}</span>
+          {isOpen ? <span className="sr-only">, show the whole month</span> : null}
+        </button>
+        <button type="button" className="dp-ar" aria-label="Earlier month" aria-disabled={!months[at - 1]} onClick={() => turn(-1)}>
+          <Icon name="left" />
+        </button>
+        <button type="button" className="dp-ar" aria-label="Later month" aria-disabled={!months[at + 1]} onClick={() => turn(1)}>
+          <Icon name="right" />
+        </button>
       </div>
-      {gap ? (
+      {empty ? (
         <div className="dp-gap">
-          <p className="wl-none">No open times in {monthName(gap, "long")}.</p>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              refocus.current = true;
-              jump(next.slice(0, 7));
-            }}
-          >
-            Next opening: {shortWeekday(next)}, {monthName(next.slice(0, 7), "short")} {fromIso(next).getDate()}
-          </button>
-          {waits ? <Waitlist key={gap} slug={slug} month={gap} call /> : null}
-        </div>
-      ) : view === "day" ? (
-        <>
-          <Strip ref={strip} open={open} picked={pick.date} toDay={toDay} setEnds={setEnds} find={() => scrollTo(pick.date)} />
-          <Hours days={days} date={pick.date} on={on} time={time} away={away} />
-        </>
-      ) : view === "week" ? (
-        <div
-          className="dp-wk"
-          role="group"
-          aria-label={page.length ? `Open times, ${longDay(page[0])} to ${longDay(page.at(-1)!)}` : "Open times"}
-          style={{ "--c": cols } as React.CSSProperties}
-          onKeyDown={(e) => roveNear(e, "[data-slot]")}
-          onPointerDown={(e) => (swipe.current = e.pointerType === "mouse" ? null : { x: e.clientX, y: e.clientY })}
-          onPointerUp={(e) => {
-            const s = swipe.current;
-            if (!s) return;
-            const dx = e.clientX - s.x;
-            if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(e.clientY - s.y) * 2) return;
-            s.done = true;
-            turn(dx < 0 ? 1 : -1);
-          }}
-          onClickCapture={(e) => {
-            if (swipe.current?.done) e.stopPropagation();
-            swipe.current = null;
-          }}
-        >
-          <WeekCells days={days} page={page} on={on} time={time} away={away} cols={cols} />
-        </div>
-      ) : (
-        <MonthGrid key={mon} days={days} month={mon} pick={pick} on={on} time={time} toDay={toDay} away={away} />
-      )}
-    </div>
-  );
-}
-
-/** The one view button and its menu: each view with its picture and what it is for. */
-function ViewMenu({ view, pick }: { view: View; pick: (v: View) => void }) {
-  const [open, setOpen] = React.useState(false);
-  const root = React.useRef<HTMLDivElement>(null);
-  const button = React.useRef<HTMLButtonElement>(null);
-  const id = React.useId();
-  React.useEffect(() => {
-    if (!open) return;
-    root.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
-    const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
-  }, [open]);
-  const close = () => {
-    setOpen(false);
-    button.current?.focus({ preventScroll: true });
-  };
-  const name = VIEWS.find(([v]) => v === view)![1];
-  return (
-    <div ref={root} className="dp-view">
-      <button
-        ref={button}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        aria-label={`View: ${name}`}
-        onClick={() => setOpen(!open)}
-      >
-        <Icon name={view} size={20} />
-        {name}
-        <Icon name="down" />
-      </button>
-      {open ? (
-        <div
-          id={id}
-          role="menu"
-          aria-label="View"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.preventDefault();
-              close();
-            } else if (e.key === "Tab") close();
-            else rove(e, "button", 1);
-          }}
-        >
-          {VIEWS.map(([v, n, what]) => (
+          <p className="wl-none">No open times in {monthName(page, "long")}.</p>
+          {next ? (
             <button
-              key={v}
               type="button"
-              role="menuitemradio"
-              aria-checked={v === view}
-              tabIndex={-1}
+              className="btn"
               onClick={() => {
-                pick(v);
-                close();
+                refocus.current = true;
+                toDay(next);
               }}
             >
-              <Icon name={v} size={24} />
-              <b>{n}</b>
-              <span>{what}</span>
+              Next opening: {shortWeekday(next)}, {monthName(next.slice(0, 7), "short")} {fromIso(next).getDate()}
             </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** Every open day in one row that scrolls. */
-function Strip({
-  ref,
-  open,
-  picked,
-  toDay,
-  setEnds,
-  find,
-}: {
-  ref: React.RefObject<HTMLDivElement | null>;
-  open: string[];
-  picked: string;
-  toDay: (date: string) => void;
-  setEnds: (v: [boolean, boolean]) => void;
-  find: () => void;
-}) {
-  /** The picked day is scrolled out of the row. */
-  const [lost, setLost] = React.useState(false);
-  const read = React.useCallback(() => {
-    const st = ref.current,
-      b = st?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!st) return;
-    const x = st.scrollLeft,
-      w = st.clientWidth;
-    setLost(!!b && (b.offsetLeft + b.offsetWidth <= x + 8 || b.offsetLeft >= x + w - 8));
-    setEnds([x < 4, x + w > st.scrollWidth - 4]);
-  }, [ref, setEnds]);
-  // opens on the picked day; later moves are the visitor's own
-  React.useLayoutEffect(() => {
-    const b = ref.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (b && b.offsetLeft + b.offsetWidth > ref.current!.clientWidth) ref.current!.scrollTo?.({ left: b.offsetLeft, behavior: "instant" });
-  }, [ref]);
-  React.useLayoutEffect(read, [read, picked, open]);
-  // the picked day leaves the strip when its last time is taken: the first one is the Tab stop then
-  const stop = open.includes(picked) ? picked : open[0];
-  return (
-    <div className="dp-days">
-      <div ref={ref} className="dp-strip" role="group" aria-label="Open days" onScroll={read} onKeyDown={(e) => rove(e, "[data-day]")}>
-        {open.map((k, i) => (
-          <React.Fragment key={k}>
-            {i && k.slice(0, 7) !== open[i - 1].slice(0, 7) ? (
-              <span className="dp-mn lbl" aria-hidden="true">
-                {monthName(k.slice(0, 7), "short")}
-              </span>
-            ) : null}
-            <button
-              type="button"
-              data-day={k}
-              aria-pressed={k === picked}
-              aria-label={longDay(k)}
-              tabIndex={k === stop ? 0 : -1}
-              onClick={() => toDay(k)}
-            >
-              <span className="lbl">{shortWeekday(k)}</span>
-              <b>{fromIso(k).getDate()}</b>
-            </button>
-          </React.Fragment>
-        ))}
-      </div>
-      {lost ? (
-        <button
-          type="button"
-          className="dp-find lbl"
-          onClick={() => {
-            find();
-            ref.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
-          }}
-        >
-          Back to {shortWeekday(picked)} {fromIso(picked).getDate()}
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-type Cells = { days: Record<string, string[]>; on: string; time: (date: string, min: number) => void; away: boolean };
-
-/** One open time. `stop`: the group's one Tab stop. */
-function Slot({
-  date,
-  x,
-  on,
-  stop,
-  time,
-  away,
-  label,
-  children,
-}: { date: string; x: string; stop: boolean; label: string; children: React.ReactNode } & Omit<Cells, "days">) {
-  return (
-    <button
-      type="button"
-      className="dp-t"
-      data-slot={minutesOf(x)}
-      aria-pressed={x === on}
-      aria-label={label}
-      tabIndex={stop ? 0 : -1}
-      style={away ? undefined : tone(x)}
-      onClick={() => time(date, minutesOf(x))}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** The hour as a card says it: "10", "10:45". */
-const hour = (min: number) => clock(min)[0].replace(":00", "");
-
-/** A day's open times, a card each. */
-function Cards({ days, date, on, time, away }: Cells & { date: string }) {
-  const list = days[date] ?? [];
-  const stop = on || list[0];
-  return (
-    <div className="dp-cards">
-      {list.map((x) => {
-        const m = minutesOf(x);
-        return (
-          <Slot key={x} date={date} x={x} on={on} stop={x === stop} time={time} away={away} label={hourLabel(m)}>
-            {hour(m)}
-            <small>{clock(m)[1]}</small>
-          </Slot>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Day: the cards under the strip. */
-function Hours({ on, time, ...rest }: Cells & { date: string }) {
-  /* Press and slide across the cards: the pick follows. A tap is the button's own. */
-  const slide = React.useRef<{ x: number; on: boolean } | null>(null);
-  const end = () => (slide.current = null);
-  return (
-    <div
-      className="dp-hours"
-      role="group"
-      aria-label={`Open times, ${longDay(rest.date)}`}
-      onKeyDown={(e) => roveNear(e, "[data-slot]")}
-      onPointerDown={(e) => (slide.current = { x: e.clientX, on: false })}
-      onPointerMove={(e) => {
-        const s = slide.current;
-        if (!s || !e.buttons) return;
-        if (!s.on && Math.abs(e.clientX - s.x) > 10) {
-          s.on = true;
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }
-        const min = s.on
-          ? document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(".dp-hours [data-slot]")?.dataset.slot
-          : undefined;
-        if (min && (!on || +min !== minutesOf(on))) time(rest.date, +min);
-      }}
-      onPointerUp={end}
-      onPointerCancel={end}
-    >
-      <Cards on={on} time={time} {...rest} />
-    </div>
-  );
-}
-
-/** The next open days side by side, the hours down the side. */
-function WeekCells({ days, page, on, time, away, cols }: Cells & { page: string[]; cols: number }) {
-  const grid = React.useMemo(() => hourGrid(days, page), [days, page]);
-  const flat = page.flatMap((k) => days[k]);
-  const stop = flat.includes(on) ? on : grid.map((m) => flat.find((x) => minutesOf(x) === m)).find(Boolean);
-  const half = grid.length > 12 && grid.every((m) => m % 30 === 0);
-  const blank = Array.from({ length: cols - page.length }, (_, i) => <span key={`b${i}`} />);
-  return (
-    <>
-      <div className="dp-row dp-heads" aria-hidden="true">
-        <span />
-        {page.map((k) => (
-          <span key={k} className={days[k].includes(on) ? "on" : undefined}>
-            <span className="lbl mute">{shortWeekday(k)}</span>
-            <b>{fromIso(k).getDate()}</b>
-          </span>
-        ))}
-        {blank}
-      </div>
-      {grid.map((m) => (
-        <div key={m} className={grid.length > 11 ? "dp-row low" : "dp-row"}>
-          <span className="dp-ax mute" aria-hidden="true">
-            {half && m % 60 ? "" : hourLabel(m)}
-          </span>
-          {page.map((k) => {
-            const x = days[k].find((s) => minutesOf(s) === m);
-            return x ? (
-              <Slot key={k} date={k} x={x} on={on} stop={x === stop} time={time} away={away} label={`${longDay(k)}, ${hourLabel(m)}`}>
-                {hour(m)}
-              </Slot>
-            ) : (
-              <span key={k} />
-            );
-          })}
-          {blank}
-        </div>
-      ))}
-    </>
-  );
-}
-
-/** The month, the picked day's times opening under its own week. */
-function MonthGrid({
-  days,
-  month,
-  pick,
-  on,
-  time,
-  toDay,
-  away,
-}: Cells & { month: string; pick: PickedTime; toDay: (date: string) => void }) {
-  const today = React.useSyncExternalStore(
-    noSubscribe,
-    () => localDayKey(new Date()),
-    () => "",
-  );
-  const cells = monthCells(fromIso(`${month}-01`)).map((d) => (d ? localDayKey(d) : ""));
-  const weeks = Array.from({ length: Math.ceil(cells.length / 7) }, (_, i) => cells.slice(i * 7, i * 7 + 7))
-    // weeks already gone are left out
-    .filter((w) => w.at(-1)! >= today);
-  const stop = weeks.flat().includes(pick.date) ? pick.date : weeks.flat().find((k) => days[k]?.length);
-  return (
-    <div
-      className="dp-month"
-      role="group"
-      aria-label={monthName(month, "long")}
-      onKeyDown={(e) => roveNear(e, (e.target as HTMLElement).dataset.day ? "[data-day]" : "[data-slot]")}
-    >
-      <div className="dp-seven lbl mute" aria-hidden="true">
-        {WEEKDAYS.map((w) => (
-          <span key={w}>{w}</span>
-        ))}
-      </div>
-      {weeks.map((w, i) => (
-        <React.Fragment key={w.find(Boolean) ?? i}>
-          <div className="dp-seven dp-week">
-            {w.map((k, j) =>
-              !k ? (
-                <span key={j} />
-              ) : days[k]?.length ? (
-                <button
-                  key={k}
-                  type="button"
-                  data-day={k}
-                  aria-pressed={k === pick.date}
-                  aria-label={`${longDay(k)}, ${days[k].length} open`}
-                  tabIndex={k === stop ? 0 : -1}
-                  onClick={() => toDay(k)}
-                >
-                  <b>{fromIso(k).getDate()}</b>
-                </button>
-              ) : (
-                <span key={k} className="no" aria-hidden="true">
-                  <b>{fromIso(k).getDate()}</b>
-                </span>
-              ),
-            )}
-          </div>
-          {w.includes(pick.date) && days[pick.date]?.length ? (
-            <div className="dp-un" role="group" aria-label={`Open times, ${longDay(pick.date)}`}>
-              <Cards days={days} date={pick.date} on={on} time={time} away={away} />
-            </div>
           ) : null}
-        </React.Fragment>
-      ))}
+          {waits ? <Waitlist key={page} slug={slug} month={page} call /> : null}
+        </div>
+      ) : (
+        <>
+          <div className="dp-seven dp-wd" aria-hidden="true">
+            {[..."SMTWTFS"].map((w, i) => (
+              <span key={i}>{w}</span>
+            ))}
+          </div>
+          <div
+            className="dp-roll"
+            data-open={isOpen || undefined}
+            role="group"
+            aria-label={monthName(page, "long")}
+            onKeyDown={(e) => roveNear(e, (e.target as HTMLElement).dataset.day ? ".dp-fold:not([inert]) [data-day]" : "[data-slot]")}
+          >
+            {weeks.map((w) => (
+              <div key={sundayOf(w)} className="dp-fold" inert={isOpen && !w.includes(pick.date)}>
+                <div className="dp-seven">
+                  {w.map((k, j) => {
+                    if (!k) return <span key={j} />;
+                    const n = fromIso(k).getDate();
+                    const face = (
+                      <i>
+                        {n === 1 && k !== cells[0] ? <u>{monthName(k.slice(0, 7), "short")}</u> : null}
+                        {n}
+                      </i>
+                    );
+                    return days[k]?.length ? (
+                      <button
+                        key={k}
+                        type="button"
+                        className="dp-d"
+                        data-day={k}
+                        aria-pressed={k === pick.date}
+                        aria-expanded={isOpen && k === pick.date}
+                        aria-label={`${longDay(k)}, ${days[k].length} open`}
+                        tabIndex={k === dayStop ? 0 : -1}
+                        onClick={() => toDay(k)}
+                      >
+                        {face}
+                      </button>
+                    ) : (
+                      <span key={k} className="dp-d" aria-hidden="true">
+                        {face}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            {/* kept while shut, so it closes with its times in it */}
+            <div className="dp-fold" inert={!isOpen}>
+              <div>
+                <div className="dp-times" role="group" aria-label={`Open times, ${longDay(pick.date)}`}>
+                  {times.map((x) => {
+                    const m = minutesOf(x);
+                    const [h, a] = clock(m);
+                    return (
+                      <button
+                        key={x}
+                        type="button"
+                        className="dp-t"
+                        data-slot={m}
+                        aria-pressed={x === on}
+                        aria-label={hourLabel(m)}
+                        tabIndex={x === (on || times[0]) ? 0 : -1}
+                        style={away ? undefined : tone(x)}
+                        onClick={() => {
+                          want.current = m;
+                          onPick(pick.date, m, "");
+                        }}
+                      >
+                        {h.replace(":00", "")}
+                        <small>{a}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
