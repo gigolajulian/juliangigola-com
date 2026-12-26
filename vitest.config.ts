@@ -48,6 +48,8 @@ export default defineConfig({
           name: "components",
           include: ["tests/components/**/*.test.{ts,tsx}"],
           environment: "jsdom",
+          // The plain desk is still one switch away (lib/flags/deskcolor.ts), and most desk tests are about it. desk-color.test.tsx turns color on.
+          env: { NEXT_PUBLIC_DESKCOLOR: "0" },
           setupFiles: ["tests/components/setup.ts"],
         },
       },
