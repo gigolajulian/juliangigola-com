@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { COLOR_CSS } from "@/components/leads/color";
 import { LeadsDesk } from "@/components/leads/desk";
 import type { LeadSummary } from "@/lib/leads/leads";
 import { json, lead } from "./leads-fixtures";
@@ -182,5 +183,11 @@ describe("the desk in color", () => {
     expect(localStorage.getItem("jg-leads-mail")).toBe("1");
     await go("More");
     expect(screen.getByText("Calendar")).toBeTruthy();
+  });
+
+  it("fades the color to clear, so the LEADS app's Glass shows no hard edge under it", () => {
+    const rule = COLOR_CSS.split("\n").find((l) => l.includes("::before,"))!;
+    expect(rule).toContain("mask-image:linear-gradient(");
+    expect(rule).not.toContain("var(--ground)");
   });
 });
