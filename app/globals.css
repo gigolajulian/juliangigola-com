@@ -53,7 +53,7 @@
 @import "./styles/editorial.css";
 @import "./styles/devices.css";
 @import "./styles/v3.css";
-@import "./styles/daypick.css"; /* the Day, Week, Month time picker (lib/flags/daypick.ts) */
+@import "./styles/daypick.css"; /* the Month time picker (lib/flags/daypick.ts) */
 @import "./styles/motion-plan.css"; /* Motion plan items (docs/decisions.md) */
 @import "./styles/mtscroll.css"; /* v4 homepage (html[data-mtscroll], static in app/layout.tsx) */
 @import "./styles/v4pages.css"; /* inner pages plan (lib/flags/v4pages.ts) */

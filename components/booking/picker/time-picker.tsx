@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { clock, DAYS, fromIso, MONTHS } from "@/components/booking/picker/parts";
 import { usePicker, type CardCtx, type Props } from "@/components/booking/picker/use-picker";
 import { BookSteps, stepsCopy, useStepsLayout } from "@/components/booking/picker/steps";
+import { SessionHead } from "@/components/booking/picker/day-picker";
+import { daypickOn } from "@/lib/flags/daypick";
 import { EditorialCard } from "@/components/booking/picker/editorial";
 import { JgLoad } from "@/components/splash/jg-load";
 import { Waitlist, waitsFor } from "@/components/booking/waitlist";
@@ -14,6 +16,7 @@ export function TimePicker(props: Props) {
   const c = usePicker(props);
   const steps = useStepsLayout(c);
   const { fallback } = props;
+  const [mounted, setMounted] = React.useState(false);
   const { title, className, skin, length, days, state, held, unhold, pick } = c;
   const { v3paid, v3steps, v3sub } = stepsCopy(c.paid, c.slug, c.full);
   /* J and G fill while the times load (jg-load.tsx) and let go of the picker themselves. */
@@ -32,7 +35,14 @@ export function TimePicker(props: Props) {
       {skin!.shell({
         steps: v3steps,
         at: 1,
-        head: v3paid || skin!.name === "Consultation" ? "Pick a time" : "Book a call",
+        head:
+          mounted && daypickOn() ? (
+            <SessionHead skin={skin!} slug={c.slug} full={c.full} />
+          ) : v3paid || skin!.name === "Consultation" ? (
+            "Pick a time"
+          ) : (
+            "Book a call"
+          ),
         sub: v3sub,
         body,
         sum: [],
@@ -43,7 +53,6 @@ export function TimePicker(props: Props) {
   /* It reads the visitor's zone and clock: until it has mounted, the empty box
      under a held Continue (from the first paint), drawn here and not by
      `BookTimes`, so the shell is never swapped for another and remounted. */
-  const [mounted, setMounted] = React.useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   React.useEffect(() => setMounted(true), []);
   // the same shell the held picker draws (steps, sub, J and G), so nothing moves when it mounts (CLS 0.107 at 1440, audit)

@@ -261,7 +261,7 @@ export function BookFlow({
       key={slug}
       path={cal}
       title={`Pick a time for ${S.name}`}
-      skin={{ shell, name: S.name, from: S.from, includes: S.includes, answers }}
+      skin={{ shell, name: S.name, from: S.from, includes: S.includes, turnaround: S.turnaround, answers }}
       startView={startView ?? callView}
     />
   );
