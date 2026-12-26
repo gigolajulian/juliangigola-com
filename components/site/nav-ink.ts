@@ -5,6 +5,7 @@ import { homefix } from "@/lib/flags/homefix";
 import * as React from "react";
 import { plainSrc } from "@/image-loader";
 import { qflag } from "@/lib/flags/query";
+import { primeGpu } from "./gpu-prime";
 
 /* Fewer looks for the same ink. On since Julian saw the recording (2026-12-15, "Take it live. It's good."). Off switch:
    NEXT_PUBLIC_NAV_INK_LITE=0 at build; `?ink=0` shows the old behavior for the tab.
@@ -992,7 +993,9 @@ export function useNavInk(hdr: React.RefObject<HTMLElement | null>, path: string
       b.raf ||= requestAnimationFrame(look);
     };
     const again = window.setInterval(() => document.hidden || (once(), masks.scan(), masks.peek(), copyAhead()), 500);
+    const unprime = primeGpu(bar.offsetHeight);
     return () => {
+      unprime();
       removeEventListener("scroll", ask);
       removeEventListener("scroll", masks.kick);
       removeEventListener("resize", ask);
