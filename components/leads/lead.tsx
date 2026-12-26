@@ -38,7 +38,7 @@ import { References } from "@/components/desk/references";
 import { proofApi, type ProofRow } from "@/lib/proofs/proof-desk";
 import { CHIP, InvoiceRow, InvoiceSheetB } from "@/components/leads/invoice";
 import { ContractBlock } from "@/components/leads/contract";
-import { balance, isQuote, isSettled, stateChip, type Invoice, type Quote } from "@/lib/leads/invoice";
+import { balance, isQuote, isSettled, overdue, stateChip, type Invoice, type Quote } from "@/lib/leads/invoice";
 import { endDay, type Size } from "@/lib/leads/lead-desk";
 import { abandonNote } from "@/lib/booking/abandon";
 import { errorText } from "@/lib/utils";
@@ -98,6 +98,8 @@ import { StageBox } from "@/components/leads/stage-box";
 import { LEADS_IOS } from "@/lib/flags/leadsios";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { LEAD_LOOK } from "@/lib/flags/leadlook";
+import { CardFace } from "@/components/leads/color";
+import { leadColor } from "@/lib/leads/stage-color";
 import { yesAsked } from "@/lib/leads/deal-rules";
 import { useHeld, useHeldText, useUnsaved } from "@/components/leads/unsaved";
 import { ChevronGlyph, Fold as LookFold, Initial, Pill, SectionTitle, StageMark } from "@/components/leads/look";
@@ -805,6 +807,8 @@ type LeadDeskProps = {
   beside?: { picked: boolean; openPage: () => void };
   /** The page Back goes to. */
   backTo?: string;
+  /** The desk in color (lib/flags/deskcolor.ts): the lead's card tops the page. */
+  color?: boolean;
   draft?: DeskMail | null;
   openDraft?: (id: string) => void;
   ask?: LeadAsk | null;
@@ -836,6 +840,7 @@ export function LeadDesk({
   quick,
   beside,
   backTo = "Leads",
+  color = false,
 }: LeadDeskProps) {
   const { any: typed, leave } = useHeldText();
   const [asked, setAsked] = React.useState(false);
@@ -962,6 +967,8 @@ export function LeadDesk({
         phone={phoneSize && !LEAD_LOOK ? { do: doStep, label: primary?.label ?? "Write reply", snoozeItems } : undefined}
       />
     ) : null;
+  // Red on its card in the list, so red on its card here.
+  const billLate = !!lead?.invoices?.some((i) => overdue(i, ymdPT()));
   // The page's parts, laid out twice below: as it was, and as the new look (lib/flags/leadlook.ts).
   const notices = (
     <>
@@ -1696,7 +1703,7 @@ export function LeadDesk({
     <>
       <Layout
         height="fill"
-        defaultHasDividers
+        defaultHasDividers={!color}
         header={
           <LayoutHeader>
             <VStack gap={3}>
@@ -1720,6 +1727,7 @@ export function LeadDesk({
                 )}
                 {more}
               </HStack>
+              {color ? null : (
               <HStack gap={4} vAlign="end" wrap="wrap">
                 <StackItem size="fill">
                   <VStack gap={1}>
@@ -1742,6 +1750,7 @@ export function LeadDesk({
                 </StackItem>
                 {nextCard || phoneSize ? null : reply}
               </HStack>
+              )}
             </VStack>
           </LayoutHeader>
         }
@@ -1749,7 +1758,26 @@ export function LeadDesk({
           <LayoutContent role="main" label="Lead" padding={4}>
             <VStack gap={4}>
               {LEAD_LOOK && lead ? <Standing text={standingOf(lead, now(), log)} /> : null}
-              {nextCard}
+              {color ? (
+                <div className="jgc-top">
+                  <div className="jgc" style={{ "--s": leadColor(l, now(), billLate) } as React.CSSProperties}>
+                    <div className="jgc-face" data-tilt="" data-lead-card-top="">
+                      <CardFace l={l} level={1} late={billLate} />
+                    </div>
+                  </div>
+                  <div>
+                    <VStack gap={1}>
+                      <Text type="body" color="secondary">
+                        {[mailOk ? l.email : null, ig, phone].filter(Boolean).join(" · ")}
+                      </Text>
+                      <LeadStrip l={lead ?? l} events={lead?.events} />
+                    </VStack>
+                    {nextCard ?? (phoneSize ? null : reply)}
+                  </div>
+                </div>
+              ) : (
+                nextCard
+              )}
               {/* Conversation first: both sides of the mail, the words where the reply desk holds them. */}
               {lead ? (
                 <Section>

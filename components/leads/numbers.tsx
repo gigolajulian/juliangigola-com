@@ -151,7 +151,7 @@ export function StatsDesk() {
               ))}
             </div>
             <Text type="code" size="sm" color="secondary">
-              Grey: inquiries. Teal: booked.
+              Grey: inquiries. In color: booked.
             </Text>
           </VStack>
           <VStack gap={2}>

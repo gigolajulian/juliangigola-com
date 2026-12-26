@@ -351,7 +351,8 @@ function HapticTest() {
   );
 }
 
-export function DeviceDesk({ reload, signOut }: { reload: () => void; signOut: () => void }) {
+/** `color`: the desk in color on this device (lib/flags/deskcolor.ts), and its switch. */
+export function DeviceDesk({ reload, signOut, color, setColor }: { reload: () => void; signOut: () => void; color?: boolean; setColor?: (on: boolean) => void }) {
   // The desk renders only in the browser, so these read the page directly.
   const able = typeof navigator !== "undefined" && "serviceWorker" in navigator && "PushManager" in window;
   const [on, setOn] = React.useState<boolean | null>(null);
@@ -503,6 +504,15 @@ export function DeviceDesk({ reload, signOut }: { reload: () => void; signOut: (
         ) : null}
       </VStack>
       <Divider />
+      {setColor ? (
+        <>
+          <VStack gap={2}>
+            <Heading level={2}>Look</Heading>
+            <Switch label="Color on this device" value={!!color} onChange={setColor} />
+          </VStack>
+          <Divider />
+        </>
+      ) : null}
       <VStack gap={2}>
         <Heading level={2}>Import from the Inbox</Heading>
         {count ? (
