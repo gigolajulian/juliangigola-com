@@ -423,7 +423,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   }, [load, openAsked]);
   // The LEADS desktop app's right-click Status menu (row.tsx LeadMark) asks with `leads:stage`:
   // the same PATCH as dragging a board card, and the same alert and reload when it fails.
-  React.useEffect(() => {
+  // Layout, not passive: one asked for the moment the list is in would meet the listener from before it, and be dropped.
+  React.useLayoutEffect(() => {
     const on = (e: Event) => {
       const { id, stage } = (e as CustomEvent<{ id?: unknown; stage?: unknown }>).detail ?? {};
       const l = leads?.find((r) => r.id === id);

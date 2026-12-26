@@ -79,7 +79,7 @@ export function AdminEditor({
   const [fullRaw, setFull] = useFullView();
   /** Below `xl` the site map and the preview are sheets over the form: which one is up. */
   const [sheet, setSheet] = React.useState<"map" | "preview" | null>(null);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!sheet) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSheet(null);

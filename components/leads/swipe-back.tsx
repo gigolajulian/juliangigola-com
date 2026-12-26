@@ -34,7 +34,8 @@ export function useLeadHistory(on: boolean, open: string | null, close: () => vo
   const pushed = React.useRef(false);
   // our own history.back() after a close in the page: its popstate is not a second back
   const skip = React.useRef(false);
-  React.useEffect(() => {
+  // Layout, both: a Back right after the page changes finds the entry there and closes what is up now.
+  React.useLayoutEffect(() => {
     if (!on) return;
     if (open && !pushed.current) {
       history.pushState(null, "", location.href);
@@ -45,7 +46,7 @@ export function useLeadHistory(on: boolean, open: string | null, close: () => vo
       history.back();
     }
   }, [on, open]);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!on) return;
     const pop = () => {
       if (skip.current) skip.current = false;
@@ -178,7 +179,7 @@ export function EdgeBack({
       pop();
     }, fade);
   }, [go, pop]);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!popRef) return;
     popRef.current = back;
     return () => {
@@ -187,7 +188,7 @@ export function EdgeBack({
   }, [popRef, back]);
 
   // The edge drag, in the installed app only (Safari draws its own).
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const el = over.current;
     if (!live || !shown || !el) return;
     let mode: "" | "maybe" | "pan" = "";
