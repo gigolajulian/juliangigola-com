@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.661
+
+The homepage sessions as titles in two groups, off for visitors, preview at /?homesessions=1 (#2509).
+
 ## v3.0.660
 
 The Leads desk opens in color on every device; Settings > This device turns it off (#2507).
