@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.663
+
+The contact page opens on the sessions, then the form, off for visitors, preview at /contact?planform=1 (#2508).
+
 ## v3.0.662
 
 Eight new Leads desk pages: To do, Keep in touch, Pitches, Shoot day, Editing, Contracts, Costs and Gear (#2510). The Month time picker, off for visitors, preview at /book?daypick=1 (#2515).
