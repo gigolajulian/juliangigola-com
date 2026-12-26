@@ -213,6 +213,50 @@ export const BOOK_ROWS: BookRow[] = [
   },
 ];
 
+/* The Sessions as titles (lib/flags/homesessions.ts): what I want more of. Graduation and weddings are off the home on purpose
+   (Julian 2026-12-26) and keep their pages, /book and the footer. A press kit's call is the music one, so I know what it is for.
+   The photos are the ones /contact opens on (SESSION_SHOTS, lib/leads/plan-frames.ts), by path: that file is too heavy for this page. */
+export type TitleRow = {
+  slug: BookRow["slug"] | "music-photography" | "consultation";
+  name: string;
+  len: string;
+  price: string;
+  dep?: string;
+  /** Booked as a free call. */
+  call?: true;
+  /** Its own page. */
+  href: string;
+  src: string;
+  at?: string;
+};
+const online = (slug: BookRow["slug"], href: string, src: string): TitleRow => {
+  const { name, len, price, dep } = BOOK_ROWS.find((r) => r.slug === slug)!;
+  return { slug, name, len, price, dep, href, src };
+};
+export const TITLE_ROWS: TitleRow[] = [
+  online("portraits", "/portraits", "/work/gilt/03.jpg"),
+  online("headshots", "/headshots", "/work/fun-xyz/01.jpg"),
+  online("studio-digitals", "/model-digitals", "/work/sian/01.jpg"),
+  {
+    slug: "music-photography",
+    name: "Artist presskit",
+    len: mins("music-photography"),
+    price: "Free call",
+    call: true,
+    href: "/book/music-photography",
+    src: "/work/valgur/02.jpg",
+  },
+  {
+    slug: "consultation",
+    name: "Consultation",
+    len: mins("consultation"),
+    price: "Free call",
+    call: true,
+    href: "/book/consultation",
+    src: "/work/channel-orange/01.jpg",
+  },
+];
+
 /* ── By quote (spec 3.5, SZQ) ── */
 export type QuoteOpt = {
   key: "music" | "fashion" | "commercial" | "weddings";

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import type { HomeData, BookRow, QuoteOpt } from "@/lib/home/data";
+import type { HomeData, BookRow, TitleRow, QuoteOpt } from "@/lib/home/data";
 import { CardsCtx, type Cards, type InquiryMode } from "./ctx";
 import { HomeHero } from "./hero";
 import { HomeCommissions } from "./commissions";
@@ -36,7 +36,7 @@ const warmInq = () =>
 
 export function Home({ data }: { data: HomeData }) {
   useBackHome();
-  const [book, setBook] = React.useState<BookRow["slug"] | null>(null);
+  const [book, setBook] = React.useState<BookRow["slug"] | TitleRow["slug"] | null>(null);
   const [inq, setInq] = React.useState<{ from: InquiryMode; opt?: QuoteOpt["key"] } | null>(null);
   // The control that opened a card gets focus back when it closes (spec 3.6, 3.11).
   const opener = React.useRef<HTMLElement | null>(null);
