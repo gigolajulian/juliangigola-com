@@ -6,10 +6,12 @@ import Link from "next/link";
 import { Duo } from "@/components/site/duo";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { matches } from "@/lib/device";
-import { BOOK_ROWS, type BookRow } from "@/lib/home/data";
+import { useHomeSessions } from "@/lib/flags/homesessions";
+import { BOOK_ROWS, TITLE_ROWS, type BookRow, type TitleRow } from "@/lib/home/data";
 import { warmGsap } from "@/lib/motion/gsap-lazy";
 import { useNextOpen } from "./next-open";
 import { CardsCtx } from "./ctx";
+import { SessionFaces, SessionTitles } from "./session-titles";
 
 /* Book online: four sessions, one line each. A row is picked by hover (fine
    pointers), focus or tap, and the photo follows it. Booking finishes here:
@@ -61,7 +63,7 @@ export function BookOnline({
   onClose,
   samples,
 }: {
-  open: BookRow["slug"] | null;
+  open: BookRow["slug"] | TitleRow["slug"] | null;
   opener?: React.RefObject<HTMLElement | null>;
   onClose: () => void;
   /** More frames per session, after its main photo (lib/home/server.ts). */
@@ -69,16 +71,16 @@ export function BookOnline({
 }) {
   const cards = React.useContext(CardsCtx);
   const [sel, setSel] = React.useState(0);
-  const shownIdx = open
-    ? Math.max(
-        0,
-        BOOK_ROWS.findIndex((x) => x.slug === open),
-      )
-    : sel;
-  const r = BOOK_ROWS[shownIdx];
+  const titled = useHomeSessions();
+  const list: (BookRow | TitleRow)[] = titled ? TITLE_ROWS : BOOK_ROWS;
+  const at = list.findIndex((x) => x.slug === open);
+  const shownIdx = open ? Math.max(0, at) : sel;
+  // the footer still books graduation, which the titles leave out
+  const r = (open && at < 0 && BOOK_ROWS.find((x) => x.slug === open)) || list[shownIdx];
+  const call = "call" in r;
   // One frame, the picked session's photos through it: the main one, then its samples, as the photo crosses the screen.
   // Not during a booking, and not for visitors who asked for less motion: then it stays on the main photo.
-  const more = samples[r.slug] ?? [];
+  const more = titled ? [] : (samples[r.slug] ?? []);
   const fig = React.useRef<HTMLElement>(null);
   const [step, setStep] = React.useState(0);
   React.useEffect(() => {
@@ -99,7 +101,7 @@ export function BookOnline({
   const shot = open ? 0 : Math.min(step, more.length);
   const sec = React.useRef<HTMLElement>(null);
   const head = React.useRef<HTMLHeadingElement>(null);
-  const rows = React.useRef<(HTMLButtonElement | null)[]>([]);
+  const rows = React.useRef<(HTMLElement | null)[]>([]);
   const isOpen = React.useRef(false);
   // the booking flow's gsap, fetched on idle so its first step slides on the tap's frame
   React.useEffect(warmGsap, []);
@@ -141,7 +143,7 @@ export function BookOnline({
   const next = useNextOpen(r.slug);
   const pick = (i: number) => {
     setSel(i);
-    cards.book(BOOK_ROWS[i].slug);
+    cards.book(list[i].slug);
   };
   return (
     <section
@@ -151,12 +153,15 @@ export function BookOnline({
       data-mt="book"
       data-on={r.slug}
       data-open={open ? "" : undefined}
+      data-titles={titled ? "" : undefined}
       ref={sec}
     >
       <div className="mt-frame">
-        <h2 className="mt-bq-h">
-          Sessions <span className="lbl mute">Book online</span>
-        </h2>
+        {titled ? null : (
+          <h2 className="mt-bq-h">
+            Sessions <span className="lbl mute">Book online</span>
+          </h2>
+        )}
         <div className="mt-book-col">
           {open ? (
             <div className="mt-bin" onKeyDown={(e) => e.key === "Escape" && onClose()}>
@@ -164,21 +169,36 @@ export function BookOnline({
                 <button type="button" className="mt-link" onClick={onClose}>
                   Back
                 </button>
-                <Link className="mt-link" href={aboutHref(r.slug)}>
-                  More about this session
-                </Link>
+                {titled ? (
+                  <Link className="mt-link" href={`/contact?from=${encodeURIComponent(r.name)}`}>
+                    {call ? "Write to me instead" : "Plan the look first"}
+                  </Link>
+                ) : (
+                  <Link className="mt-link" href={aboutHref(r.slug)}>
+                    More about this session
+                  </Link>
+                )}
               </div>
               <h3 className="mt-bin-t" tabIndex={-1} ref={head}>
                 {r.name}
               </h3>
               <p className="lbl mt-bin-m">
                 {r.len} <i aria-hidden>|</i> {r.price}
+                {titled && r.dep ? (
+                  <>
+                    {" "}
+                    <i aria-hidden>|</i> {r.dep} deposit
+                  </>
+                ) : null}
               </p>
+              {r.slug === "music-photography" ? (
+                <p className="mt-tn">Artist presskits are by quote. We talk first, then I send a price.</p>
+              ) : null}
               <div className="mt-bin-flow">
                 {/* the live picker opens on Month; here it opens on the week */}
                 {/* on a slow line the slot keeps the flow's first height until it lands, so By quote below never jumps */}
                 {Flow ? (
-                  <Flow key={r.slug} slug={r.slug} tabs={false} startView="week" call />
+                  <Flow key={r.slug} slug={r.slug} tabs={false} startView="week" call={!call} />
                 ) : (
                   <div className="mt-bin-wait" aria-busy="true">
                     <p className="lbl mute" role="status">
@@ -188,6 +208,8 @@ export function BookOnline({
                 )}
               </div>
             </div>
+          ) : titled ? (
+            <SessionTitles sel={sel} setSel={setSel} pick={pick} warm={warmFlow} rows={rows} next={next} />
           ) : (
             <>
               <div className="mt-brs">
@@ -213,7 +235,7 @@ export function BookOnline({
               </div>
               <div className="mt-act">
                 <button type="button" className="btn fill mt-big" onClick={() => pick(sel)}>
-                  {r.btn}
+                  {"btn" in r ? r.btn : null}
                 </button>
                 {next ? (
                   <p className="lbl mt-next">
@@ -236,46 +258,52 @@ export function BookOnline({
             </>
           )}
         </div>
-        <figure className="mt-photo" ref={fig}>
-          {BOOK_ROWS.map((x, i) => (
-            <RowPhoto key={x.slug} r={x} on={i === shownIdx && shot === 0} sizes="(max-width: 1023px) 100vw, 42vw" />
-          ))}
-          {/* every session's frames are mounted, so picking another row never shows an empty frame while its photo loads */}
-          {BOOK_ROWS.flatMap((x, i) =>
-            (samples[x.slug] ?? []).map((src, k) => (
-              <Image
-                key={src}
-                src={src}
-                alt={i === shownIdx && shot === k + 1 ? `${x.name} sample ${k + 2}` : ""}
-                aria-hidden={i === shownIdx && shot === k + 1 ? undefined : true}
-                fill
-                sizes="(max-width: 1023px) 100vw, 42vw"
-                className={i === shownIdx && shot === k + 1 ? "qp on" : "qp"}
-              />
-            )),
-          )}
-          {more.length && !open ? (
-            <figcaption className="lbl mt-photo-n" aria-hidden>
-              {shot + 1} / {more.length + 1}
-            </figcaption>
-          ) : null}
-        </figure>
+        {titled ? (
+          <SessionFaces slug={r.slug} extra={open && at < 0 ? { slug: r.slug, src: SESSIONS[r.slug].photo.d } : undefined} />
+        ) : (
+          <figure className="mt-photo" ref={fig}>
+            {BOOK_ROWS.map((x, i) => (
+              <RowPhoto key={x.slug} r={x} on={i === shownIdx && shot === 0} sizes="(max-width: 1023px) 100vw, 42vw" />
+            ))}
+            {/* every session's frames are mounted, so picking another row never shows an empty frame while its photo loads */}
+            {BOOK_ROWS.flatMap((x, i) =>
+              (samples[x.slug] ?? []).map((src, k) => (
+                <Image
+                  key={src}
+                  src={src}
+                  alt={i === shownIdx && shot === k + 1 ? `${x.name} sample ${k + 2}` : ""}
+                  aria-hidden={i === shownIdx && shot === k + 1 ? undefined : true}
+                  fill
+                  sizes="(max-width: 1023px) 100vw, 42vw"
+                  className={i === shownIdx && shot === k + 1 ? "qp on" : "qp"}
+                />
+              )),
+            )}
+            {more.length && !open ? (
+              <figcaption className="lbl mt-photo-n" aria-hidden>
+                {shot + 1} / {more.length + 1}
+              </figcaption>
+            ) : null}
+          </figure>
+        )}
       </div>
       {/* Phone, tablet and on its side: the held bar while the screen is up. */}
-      <div className="mt-bar">
-        <p className="lbl mute">
-          {next ? (
-            <>
-              Next open
-              <br />
-              {next}
-            </>
-          ) : null}
-        </p>
-        <button type="button" className="btn fill" onClick={() => pick(sel)}>
-          {r.btn}
-        </button>
-      </div>
+      {titled ? null : (
+        <div className="mt-bar">
+          <p className="lbl mute">
+            {next ? (
+              <>
+                Next open
+                <br />
+                {next}
+              </>
+            ) : null}
+          </p>
+          <button type="button" className="btn fill" onClick={() => pick(sel)}>
+            {"btn" in r ? r.btn : null}
+          </button>
+        </div>
+      )}
     </section>
   );
 }
