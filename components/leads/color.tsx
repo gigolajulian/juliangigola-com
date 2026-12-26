@@ -307,6 +307,8 @@ const PLAIN =
   "--color-background-body:light-dark(oklch(.945 .003 250),oklch(.145 .003 70));--color-background-card:light-dark(#fff,oklch(.185 .003 70));--color-background-surface:light-dark(#fff,oklch(.185 .003 70));--color-background-muted:light-dark(oklch(.92 .003 250),oklch(.21 .003 70));";
 const NOISE =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' stitchTiles='stitch' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23n)'/%3E%3C/svg%3E\")";
+// The color fades to clear, never to the ground: the LEADS app's Glass takes the ground away, and a fade to it ended in a hard edge.
+// 30px is the app's title strip above the desk; in a browser it is off the screen.
 export const COLOR_CSS = `
 @property --c{syntax:"<color>";inherits:true;initial-value:oklch(.55 .09 195)}
 ${D}{--a1:.37;--a2:.245;--gc:1;--s1:.36;--sc:.85;--ground:#0b0b0c;--face:#19191b;--soft:#b9b6b0;--red:#ff8b7c;--veil:rgb(255 255 255/.07);--glare:rgb(255 255 255/.13);--dot:.76;--nav:.38;
@@ -316,7 +318,8 @@ isolation:isolate;transition:--c .6s ${EASE};background:var(--ground)}
 ${D}[data-color=light]{--a1:.87;--a2:.92;--gc:.55;--s1:.88;--sc:.6;--ground:#f3f3f1;--face:#fff;--soft:#54514b;--red:#93180f;--veil:rgb(0 0 0/.05);--glare:rgb(255 255 255/.7);--dot:.55;--nav:.88;
 --accent-c:oklch(from var(--c) .45 min(c,.11) h);--color-background-card:rgb(255 255 255/.8);--color-background-surface:rgb(255 255 255/.8);--color-background-muted:rgb(0 0 0/.05);--leads-bar:rgb(255 255 255/.94)}
 ${D} [data-layer]{isolation:isolate}
-${D}::before,${D} [data-layer]::before{content:"";position:absolute;inset:0 0 auto;height:min(820px,100%);z-index:-1;pointer-events:none;background:linear-gradient(transparent 30%,var(--ground) 97%),${NOISE},linear-gradient(255deg,oklch(from var(--c) var(--a1) calc(c*var(--gc)) h),oklch(from var(--c) var(--a2) calc(c*.7*var(--gc)) calc(h + 18)) 42%,var(--ground) 88%)}
+${D}::before,${D} [data-layer]::before{content:"";position:absolute;inset:0 0 auto;height:min(820px,100%);z-index:-1;pointer-events:none;mask-image:linear-gradient(#000 30%,transparent 97%);background:${NOISE},linear-gradient(255deg,oklch(from var(--c) var(--a1) calc(c*var(--gc)) h),oklch(from var(--c) var(--a2) calc(c*.7*var(--gc)) calc(h + 18)) 42%,transparent 88%)}
+@media (hover:hover) and (pointer:fine){${D}::before{top:-30px}}
 ${D} :is([data-plain],dialog,[role=dialog],[role=menu],[role=listbox],[popover]){${PLAIN}}
 ${D} [data-plain]{--color-accent:light-dark(oklch(.5 .09 195),oklch(.72 .095 195));--color-text-accent:light-dark(oklch(.5 .09 195),oklch(.72 .095 195));--color-text-secondary:light-dark(#54514b,#b9b6b0);height:100%;background:var(--color-background-body)}
 ${D} :is(.astryx-card,.astryx-clickable-card):not([data-plain] *){border-color:transparent;box-shadow:none;border-radius:18px}
