@@ -1,7 +1,7 @@
 "use client";
 
 /* ── The desk's Calendar, day, week and month ─────────────────────
- * Behind `?deskcal=1` (lib/flags/deskcal.ts), from the mock Julian approved on 2026-12-22 ("The desk calendar? Yes").
+ * On since 2026-12-26, `?deskcal=0` goes back (lib/flags/deskcal.ts), from the mock Julian approved on 2026-12-22 ("The desk calendar? Yes").
  * Bookings: his leads' calls and shoots, his blocked time and what else he reads, on one grid. Availability: the weekly hours.
  * A client's booking opens its lead and never moves from here. Blocks are saved as they are made, each with Undo.
  * ─────────────────────────────────────────────────────────────── */
@@ -66,6 +66,7 @@ export function DeskCalendar({
   open,
   tab,
   setTab,
+  toShoot,
   failed,
   Reads,
 }: {
@@ -74,6 +75,8 @@ export function DeskCalendar({
   open: (l: LeadSummary) => void;
   tab: "bookings" | "availability";
   setTab: (t: "bookings" | "availability") => void;
+  /** Opens the Shoot day page, the third tab of the row. */
+  toShoot?: () => void;
   /** Said over the grid when the leads did not load. */
   failed?: React.ReactNode;
   /** The calendars it reads, as the page before this one lists them. */
@@ -503,9 +506,10 @@ export function DeskCalendar({
               meta="Pacific time"
               actions={tab === "bookings" ? <Button label="Block time" icon={<Plus />} variant="primary" isDisabled={!month} onClick={blockTime} /> : undefined}
               tabs={
-                <TabList value={tab} onChange={(v) => (close(), setTab(v as typeof tab))} hasDivider layout="hug">
+                <TabList value={tab} onChange={(v) => (close(), v === "shoot" ? toShoot?.() : setTab(v as typeof tab))} hasDivider layout="hug">
                   <Tab value="bookings" label="Bookings" />
                   <Tab value="availability" label="Availability" />
+                  {toShoot ? <Tab value="shoot" label="Shoot day" /> : null}
                 </TabList>
               }
             />

@@ -110,7 +110,7 @@ export function HoursBoard({
   return (
     <div className="dkc-cw dkc-av">
       <div ref={grid} className="dkc-gridw">
-        <div className="dkc-gh" style={{ "--c": 7 } as React.CSSProperties}>
+        <div className="dkc-gh" style={{ "--cols": 7 } as React.CSSProperties}>
           <div />
           {WEEK.map((i) => (
             <div key={i}>
@@ -118,7 +118,7 @@ export function HoursBoard({
             </div>
           ))}
         </div>
-        <div className="dkc-gb" style={{ "--c": 7, "--n": (Z - A) / 60 } as React.CSSProperties}>
+        <div className="dkc-gb" style={{ "--cols": 7, "--n": (Z - A) / 60 } as React.CSSProperties}>
           <HourNames range={[A, Z]} />
           {WEEK.map((i) => {
             const saved = hours.week[i];

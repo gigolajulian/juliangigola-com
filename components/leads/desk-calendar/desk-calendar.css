@@ -196,8 +196,8 @@
 .dkc-gh,
 .dkc-gb {
   display: grid;
-  grid-template-columns: var(--g) repeat(var(--c), minmax(var(--min), 1fr));
-  width: max(100%, calc(var(--g) + var(--min) * var(--c)));
+  grid-template-columns: var(--g) repeat(var(--cols), minmax(var(--min), 1fr));
+  width: max(100%, calc(var(--g) + var(--min) * var(--cols)));
 }
 .dkc-gh {
   position: sticky;
