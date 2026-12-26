@@ -98,8 +98,8 @@ afterEach(() => {
 });
 
 describe("the desk in color", () => {
-  it("is off until this device turns it on", async () => {
-    localStorage.clear();
+  it("leaves the plain desk on a device that turned it off", async () => {
+    localStorage.setItem("jg-deskcolor", "0");
     desk([wrote("ana", 1)]);
     const root = await find("[data-astryx-desk]");
     await wait();
