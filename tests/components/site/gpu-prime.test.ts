@@ -24,7 +24,7 @@ it("draws once under the cover on Windows Chrome, then cleans up", async () => {
   expect(boxes()).toBe(0);
 });
 
-it("does nothing elsewhere, with no cover, or once cancelled", async () => {
+it("does nothing elsewhere, or once cancelled", async () => {
   const prime = await load();
   for (const p of ["macOS", undefined]) {
     on(p);
@@ -36,9 +36,29 @@ it("does nothing elsewhere, with no cover, or once cancelled", async () => {
   dispatchEvent(new Event("load"));
   ready.mockRestore();
   expect(boxes()).toBe(0);
+});
+
+it("with no cover, waits until nothing moves and nobody touches the page", async () => {
+  on("Windows");
   delete document.documentElement.dataset.coverHold;
-  prime(73);
+  const running = [{ playState: "running" }] as Animation[];
+  let anims = running;
+  Object.defineProperty(document, "getAnimations", { value: () => anims, configurable: true });
+  const prime = await load();
+  prime(73)(); // cancelled: a page left before it went still
+  const cancel = prime(73);
+  vi.advanceTimersByTime(3000);
   expect(boxes()).toBe(0);
+  anims = [];
+  vi.advanceTimersByTime(500);
+  dispatchEvent(new Event("pointermove"));
+  vi.advanceTimersByTime(500);
+  expect(boxes()).toBe(0);
+  vi.advanceTimersByTime(250);
+  expect(boxes()).toBe(1);
+  vi.advanceTimersByTime(3000);
+  expect(boxes()).toBe(0); // once
+  cancel();
 });
 
 it("uses the bar's own frost, and the bar's fade never changes the blur size", () => {
