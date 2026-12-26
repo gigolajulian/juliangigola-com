@@ -426,7 +426,8 @@ function useLeadActions({
   };
 
   const replyLink = React.useRef<HTMLAnchorElement>(null);
-  React.useEffect(() => {
+  // Layout: a key pressed right after the page changes acts on what the page shows, not on what it showed.
+  React.useLayoutEffect(() => {
     if (beside) return;
     const on = (e: KeyboardEvent) => {
       if (e.defaultPrevented || (putOff && (e.repeat || keyTaken(e)))) return;
