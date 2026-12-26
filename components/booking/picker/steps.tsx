@@ -31,8 +31,8 @@ import { forgetTimes } from "@/components/booking/picker/use-slots";
 import { SkyTimes, SkyWeather } from "@/components/booking/picker/sky-times";
 import { skyOn } from "@/lib/flags/sky-flag";
 import { daypickOn } from "@/lib/flags/daypick";
-import { DayPicker, PickHead, type View } from "@/components/booking/picker/day-picker";
-import { hourLabel, longDay } from "@/components/booking/picker/day-grid";
+import { DayPicker, SessionHead, sessionLine, type Shown } from "@/components/booking/picker/day-picker";
+import { hourLabel, longDay, pickLabel } from "@/components/booking/picker/day-grid";
 import { partOf, pacific, sunsetLabel, skyColors } from "@/lib/booking/sky";
 import { DAY_MS } from "@/lib/time-zone";
 import { TurnstilePanel } from "@/components/turnstile";
@@ -106,10 +106,10 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
   const [what, setWhat] = React.useState<string | null>(null);
   // The deposit was a gift code's: the booked screen says so.
   const [gift, setGift] = React.useState<"deposit" | "full" | null>(null);
-  /* `day-picker.tsx`: why the time on show is not the hour asked for, said in the bar. */
+  /* `day-picker.tsx`: why the time on show is not the hour asked for, said over Continue. */
   const [note, setNote] = React.useState("");
-  const [dayView, setDayView] = React.useState<View>("day");
-  return { dayView, setDayView, note, setNote, swipeX, wheelGate, bad, setBad, stripRef, more, setMore, v3root, what, setWhat, gift, setGift };
+  const [dayPage, setDayPage] = React.useState<Shown>({ month: "", open: false });
+  return { dayPage, setDayPage, note, setNote, swipeX, wheelGate, bad, setBad, stripRef, more, setMore, v3root, what, setWhat, gift, setGift };
 }
 
 /* The V3 stepper: Time, You, (Deposit), Booked. The same
@@ -149,7 +149,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     date,
     full,
   } = c;
-  const { dayView, setDayView, note, setNote, swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, what, setWhat, gift, setGift } = l;
+  const { dayPage, setDayPage, note, setNote, swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, what, setWhat, gift, setGift } = l;
   const { v3steps, v3sub } = stepsCopy(paid, slug, full);
   const end = pick.min + length;
   const usd = full?.price ?? depositFor(slug);
@@ -474,54 +474,52 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       </form>
     );
   }
-  /* ?daypick (lib/flags/daypick.ts): the day, the week or the month in one picker. The first open time counts as picked
-     (Julian: "Keep it"), so Continue is ready at once; a time taken meanwhile holds it until another is picked. */
+  /* ?daypick (lib/flags/daypick.ts): one month, a day's times under its week. The first open time counts as picked
+     (Julian: "Keep it"), so Continue is ready at once; a time taken meanwhile holds it until another is picked. Continue
+     follows the month in the body, not the bar, so what the session gets comes after it. */
   if (daypickOn()) {
-    const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const mine = clockIn(pick.start, here);
+    const mine = clockIn(pick.start, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const away = Math.round(pacific(Date.parse(pick.start)).hour * 60) !== pick.min;
     const taken = !days[pick.date]?.some((x) => minutesOf(x) === pick.min);
+    const span = `${hourLabel(pick.min)} to ${hourLabel(end)} ${abbr}`;
+    // on screen only when the pill does not say it all: the hour changed, went, or is read on another clock
+    const say = taken
+      ? `${hourLabel(pick.min)} was just taken. Pick another.`
+      : [note, mine ? `${span}, ${mine.replace(":00", "")} your time.` : away ? `${span}.` : ""].filter(Boolean).join(" ");
     return shell({
-      head: taken ? "Pick a time" : <PickHead pick={pick} />,
+      head: <SessionHead skin={skin} slug={slug} full={full} />,
       sub: v3sub,
       body: (
         <div className="f-in">
+          <p className="dp-inc">{sessionLine(skin, length, slug, full)}</p>
           <DayPicker
             days={days}
             pick={pick}
-            view={dayView}
-            setView={setDayView}
+            shown={dayPage}
+            setShown={setDayPage}
             slug={slug}
             full={!!full}
-            away={Math.round(pacific(Date.parse(pick.start)).hour * 60) !== pick.min}
+            away={away}
             onPick={(d, m, why) => {
               choose(d, m, true);
               setNote(why);
             }}
           />
-        </div>
-      ),
-      bar: (
-        <>
-          <p className="dp-sum">
-            <b>{longDay(pick.date)}</b>
-            <span role="status">
-              {taken
-                ? `${hourLabel(pick.min)} was just taken. Pick another.`
-                : `${note ? `${note} ` : ""}${hourLabel(pick.min)} to ${hourLabel(end)} ${abbr}${mine ? `, ${mine.replace(":00", "")} your time` : ""}`}
-            </span>
+          <p role="status" className={say ? "dp-sum" : "sr-only"}>
+            {say || `${longDay(pick.date)}, ${span}`}
           </p>
           <button
             type="button"
-            className="btn fill"
+            className="dp-go"
             disabled={taken}
             onClick={() => {
               choose(pick.date, pick.min, true);
               setStep("form");
             }}
           >
-            Continue
+            <span>Continue</span> <span>{taken ? "Pick a time" : pickLabel(pick)}</span>
           </button>
-        </>
+        </div>
       ),
     });
   }
