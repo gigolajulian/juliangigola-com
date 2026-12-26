@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.657
+
+The Leads desk has a new color look, off until a device turns it on in Settings > This device (#2498).
+
 ## v3.0.656
 
 On a Mac the portfolio pages scroll with the fingers instead of gliding behind them (#2494). The budget dial draws no focus outline on a mouse or touch press (#2490). On the Leads desk a notification always asks before leaving an open lead (#2493).
