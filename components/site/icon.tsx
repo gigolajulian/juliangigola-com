@@ -11,11 +11,6 @@ const PATHS = {
   search: ["M11.25 7a4.25 4.25 0 1 1-8.5 0 4.25 4.25 0 0 1 8.5 0ZM10.1 10.1l3.65 3.65"],
   lock: ["M3 7.25h10V14H3Z", "M5.25 7.25V5a2.75 2.75 0 0 1 5.5 0v2.25"],
   download: ["M2.5 10.5v3h11v-3", "M8 2v8M4.5 6.5 8 10l3.5-3.5"],
-  down: ["M3.5 6 8 10.5 12.5 6"],
-  // the booking's views: one calendar page holding one day, a row of days, a grid of days
-  day: ["M2 3.5h12V14H2ZM2 6.25h12M5 1.5v2M11 1.5v2", "M5 9.4h6M5 10.9h6"],
-  week: ["M2 3.5h12V14H2ZM2 6.25h12M5 1.5v2M11 1.5v2", "M5 8.4v3.5M8 8.4v3.5M11 8.4v3.5"],
-  month: ["M2 3.5h12V14H2ZM2 6.25h12M5 1.5v2M11 1.5v2", "M4.25 8.75h1.5M7.25 8.75h1.5M10.25 8.75h1.5M4.25 11.5h1.5M7.25 11.5h1.5M10.25 11.5h1.5"],
   heart: ["M8 13.25 2.75 8A3.2 3.2 0 0 1 8 4.4a3.2 3.2 0 0 1 5.25 3.6Z"],
 } as const;
 
