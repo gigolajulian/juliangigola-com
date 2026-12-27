@@ -35,6 +35,10 @@ export type Brand = {
   spec?: boolean;
   /** What I did on it, where it is not the usual photography and direction. */
   role?: string;
+  /** The year of the shoot, only where the project data or Julian says it. Unset stays off the page: never a guess. */
+  year?: number;
+  /** What the client used the photos for, on the same terms. Spec work has none. */
+  use?: string;
   /** Null: no mark, the name is set as one. */
   mark: MarkPart[] | null;
 };
@@ -48,12 +52,13 @@ const f = (slug: string, ...n: string[]) => n.map((x) => `/work/${slug}/${x}.jpg
    frame is the ukiyosunknown block's third, and its project page and its place in the index stay. */
 export const BRANDS: Brand[] = [
   { slug: "paradox", frames: f("paradox", "01", "03", "11"), mark: [{ client: "paradox" }] },
-  { slug: "wired-magazine", frames: f("wired-magazine", "05", "03", "15"), mark: [{ client: "wired-magazine" }] },
-  { slug: "sago", frames: f("sago", "01", "03", "12"), mark: [{ client: "sago" }] },
+  { slug: "wired-magazine", frames: f("wired-magazine", "05", "03", "15"), year: 2024, use: "Merch release", mark: [{ client: "wired-magazine" }] },
+  { slug: "sago", frames: f("sago", "01", "03", "12"), use: "Social media and online store", mark: [{ client: "sago" }] },
   {
     slug: "oakley-x-nike",
     frames: f("oakley-x-nike", "01", "02", "06"),
     spec: true,
+    year: 2026,
     mark: [
       { src: "/brands/oakley.svg", w: 641, h: 240, height: 26 },
       "rule",
@@ -70,6 +75,7 @@ export const BRANDS: Brand[] = [
   {
     slug: "kala-x-sharks",
     frames: f("kala-x-sharks", "09", "01", "05"),
+    year: 2025,
     mark: [KALA_MARK, "x", { src: "/brands/sharks-icon.png", w: 500, h: 500, colour: true }],
   },
   { slug: "goodcult", frames: f("goodcult", "01", "04", "14"), mark: [{ client: "goodcult", cap: { h: 20, w: 110 } }] },
@@ -96,8 +102,8 @@ export const brandCounts = (brands: Pick<Brand, "spec">[]) => {
 
 export type BrandBlock = Brand & { project: Project; label: string; shots: Frame[]; line: string };
 
-/** A block's role and result, one line: "Photography and direction · 17 frames". Diesel's direction was Lynette's. */
-export const brandLine = (b: Brand, project: Project) => `${b.role ?? ROLE} · ${project.images.length} frames`;
+/** A block's role, year and use, one line: "Photography and direction · 2024 · Merch release". Diesel's direction was Lynette's. */
+export const brandLine = (b: Pick<Brand, "role" | "year" | "use">) => [b.role ?? ROLE, b.year, b.use].filter(Boolean).join(" · ");
 
 /** A frame by its path, from the project folder it names. */
 export const frameAt = (src: string): Frame | undefined => getProject(src.split("/")[2])?.images.find((x) => x.src === src);
@@ -108,7 +114,7 @@ export const brandBlocks = (): BrandBlock[] =>
     const project = getProject(b.slug);
     const shots = b.frames.map(frameAt);
     if (!project || shots.some((s) => !s)) return [];
-    return [{ ...b, project, label: b.name ?? project.name, shots: shots as Frame[], line: brandLine(b, project) }];
+    return [{ ...b, project, label: b.name ?? project.name, shots: shots as Frame[], line: brandLine(b) }];
   });
 
 /** Which of a block's frames (0 is the lead) come left to right: the lead at the left, right, then middle, block by block. */
