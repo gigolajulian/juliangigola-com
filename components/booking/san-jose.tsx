@@ -35,7 +35,7 @@ const SHOOT = [
 
 /* The four sessions that take a deposit and a date online; price and deposit from the catalog. */
 const BOOK: { slug: SessionSlug; title: string; line: string; photo: string; pos: string; cta: string }[] = [
-  { slug: "portraits", title: "Portraits", line: "One hour in the studio or on location, two looks, retouched selects, and crops for web and print.", photo: "/work/sonder/01.jpg", pos: "50% 30%", cta: "Book portraits" },
+  { slug: "portraits", title: "Portraits", line: "One hour in the studio or on location, two looks, 20 retouched photos, and crops for web and print.", photo: "/work/sonder/01.jpg", pos: "50% 30%", cta: "Book portraits" },
   { slug: "headshots", title: "Headshots", line: `Every select cropped for web and print, ready in ${SESSIONS.headshots.turnaround}.`, photo: "/work/headshots/05.jpg", pos: "50% 20%", cta: "Book headshots" },
   { slug: "graduation", title: "Graduation", line: "90 minutes on campus at SJSU or Santa Clara, two outfit changes, no travel fee.", photo: "/work/graduation/04.jpg", pos: "50% 30%", cta: "Book graduation" },
   { slug: "studio-digitals", title: "Model digitals", line: `Clean studio frames in fitted basics, ready in ${SESSIONS["studio-digitals"].turnaround}.`, photo: "/work/taneka/09.jpg", pos: "40% 50%", cta: "Book digitals" },

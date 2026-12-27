@@ -45,7 +45,7 @@ export function SessionHead({ skin, slug, full }: { skin: StepsSkin; slug: strin
   );
 }
 
-/** "One hour, two looks, retouched selects. Ready in 1 week." */
+/** "One hour, two looks, 20 retouched photos. Ready in 1 week." */
 export function sessionLine(skin: StepsSkin, length: number, slug: string, full?: Full) {
   const long = length === 60 ? "One hour" : duration(length);
   if (full) return `${long}. ${full.place}`;

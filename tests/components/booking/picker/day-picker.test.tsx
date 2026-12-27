@@ -244,7 +244,7 @@ describe("the flagged Time step", () => {
   const shellSkin: StepsSkin = {
     name: "Portraits",
     from: 650,
-    includes: ["One hour, studio or location", "Two looks", "Retouched selects", "Crops for web and print"],
+    includes: ["One hour, studio or location", "Two looks", "20 retouched photos", "Crops for web and print"],
     turnaround: "1 week",
     shell: ({ head, body, bar }) => (
       <section>
@@ -283,7 +283,7 @@ describe("the flagged Time step", () => {
   it("heads the step with the session, and Continue says the pick and goes on with it", async () => {
     await step("America/Los_Angeles");
     expect(head()).toBe("Portraits from $650");
-    expect(screen.getByText("One hour, two looks, retouched selects. Ready in 1 week.")).toBeTruthy();
+    expect(screen.getByText("One hour, two looks, 20 retouched photos. Ready in 1 week.")).toBeTruthy();
     expect(screen.getByRole("status").className).toBe("sr-only");
     fireEvent.click(day("Saturday, December 26"));
     fireEvent.click(button("2 PM"));
