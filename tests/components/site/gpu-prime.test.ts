@@ -18,6 +18,8 @@ it("draws once under the cover on Windows Chrome, then cleans up", async () => {
   const prime = await load();
   prime(73);
   expect(boxes()).toBe(1);
+  // unscaled, its edges sit on whole pixels, which is a different program
+  expect(document.querySelector<HTMLImageElement>("html > div img")!.style.transform).toBe("scale(0.9)");
   vi.advanceTimersByTime(500);
   expect(boxes()).toBe(0);
   prime(73);
