@@ -169,9 +169,9 @@ function ThemeButton() {
       onPointerLeave={() => setSpun(false)}
       aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
     >
-      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
-        <circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M10 1.75a8.25 8.25 0 0 1 0 16.5z" fill="currentColor" />
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <circle cx="8" cy="8" r="5.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M8 2.25a5.75 5.75 0 0 1 0 11.5z" fill="currentColor" />
       </svg>
     </button>
   );

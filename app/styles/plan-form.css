@@ -8,7 +8,7 @@
 .v3 .pf-ti { display: grid; margin-top: 24px; }
 .v3 .pf-op button { padding: 0; border: 0; background: none; color: var(--ink); font-family: inherit; text-align: left; cursor: pointer; }
 .v3 .pf-op button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.v3 .pf-ti button { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; min-height: 44px; color: var(--mute); transition: color var(--ds-small) var(--ds-out), opacity var(--ds-small) var(--ds-out); }
+.v3 .pf-ti button { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; min-height: 44px; color: var(--mute); transition: color var(--ds-hover) var(--ds-out), opacity var(--ds-small) var(--ds-out); }
 .v3 .pf-ti b { font: 800 clamp(2.25rem, min(6vw, 9.4vh), 7.5rem) / 1 var(--display); letter-spacing: -0.04em; word-spacing: 0.02em; white-space: nowrap; }
 .v3 .pf-ti small { font: 400 16px/1 var(--mono); white-space: nowrap; opacity: 0; transition: opacity var(--ds-small) var(--ds-out); }
 .v3 .pf-ti .lit { color: var(--ink); }

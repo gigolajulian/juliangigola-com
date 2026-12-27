@@ -49,7 +49,7 @@ export default function NotFound() {
             dusting of grain over that. Julian: the 404 gets the drift wall,
             and no grid. */}
         <div aria-hidden className="absolute inset-0">
-          <DriftWall items={WALL.map(wallItem)} speed={24} dim={0.4} build overlayColor="var(--bg)" />
+          <DriftWall items={WALL.map(wallItem)} speed={24} dim={0.4} radius={0} build overlayColor="var(--bg)" />
         </div>
         <div
           aria-hidden

@@ -30,13 +30,12 @@
    Only the big home button scales its size. */
 [data-mtscroll] .mt button.btn{font-weight:500}
 [data-mtscroll] .mt button.btn:not(.mt-big){font-size:11px}
-[data-mtscroll] .mt .mt-sm{height:auto;min-height:32px;padding:calc(9 * var(--u)) calc(14 * var(--u));font-size:11px}
 [data-mtscroll] .mt .mt-link{font:500 max(11px,calc(11 * var(--u)))/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,var(--ink) 40%,transparent)}
 [data-mtscroll] .mt .ln{display:inline-block;overflow:clip;vertical-align:top}
 [data-mtscroll] .mt .ln>span{display:inline-block}
 [data-mtscroll] .mt .po{display:none}
 [data-mtscroll] .mt-card .mt-link{font:500 max(11px,calc(11 * var(--u)))/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,var(--ink) 40%,transparent)}
-@media (pointer:coarse){[data-mtscroll] .mt :is(.btn,.mt-sm){min-height:44px}
+@media (pointer:coarse){[data-mtscroll] .mt .btn{min-height:44px}
   [data-mtscroll] :is(.mt,.mt-card) :is(.mt-link,.mt-bar-call,.mt-fline a,.mt-fline button){display:inline-flex;align-items:center;min-height:44px}}
 
 /* ── Hero wall (3.2) ── */
@@ -172,7 +171,7 @@
 /* ── Commissions (3.3): four frames in a row, the client's mark on each, the type of work under it ── */
 /* Cover art, the crate (rows.tsx): the square left, the heading, the eight picks and the buttons right. The new cover fades in over the old one (#1969). */
 [data-mtscroll] .mt-crate{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:calc(48 * var(--u));padding:calc(120 * var(--u)) calc(36 * var(--u))}
-[data-mtscroll] .mt-cr-stage{position:relative;display:block;aspect-ratio:1;overflow:hidden;border-radius:4px;background:var(--card)}
+[data-mtscroll] .mt-cr-stage{position:relative;display:block;aspect-ratio:1;overflow:hidden;background:var(--card)}
 [data-mtscroll] .mt-cr-stage img{object-fit:cover;opacity:0;z-index:0}
 [data-mtscroll] .mt-cr-stage img.was{opacity:1;z-index:1}
 [data-mtscroll] .mt-cr-stage img.on{opacity:1;z-index:2;transition:opacity 1.2s var(--oc-ease,ease)}
@@ -871,12 +870,10 @@ html:root:root .v3 .mt-hero .mt-name .mt-name-in .mt-cap.mt-cap{font-family:var(
 [data-mtscroll] .mt .mt-tl{margin:0;font:400 12px/1.3 var(--mono);letter-spacing:.02em;text-transform:uppercase;color:var(--mute)}
 [data-mtscroll] .mt-ti{list-style:none;margin:calc(14 * var(--u)) 0 0;padding:0}
 [data-mtscroll] .mt .mt-ti+.mt-tl{margin-top:calc(34 * var(--u))}
-[data-mtscroll] .mt .mt-ti a{display:flex;justify-content:space-between;align-items:baseline;gap:16px;color:var(--grey);text-decoration:none;-webkit-tap-highlight-color:transparent;transition:color .2s ease-out,opacity .12s ease-out}
+[data-mtscroll] .mt .mt-ti a{display:flex;justify-content:space-between;align-items:baseline;gap:16px;color:var(--mute);text-decoration:none;-webkit-tap-highlight-color:transparent;transition:color .2s ease-out,opacity .12s ease-out}
 [data-mtscroll] .mt .mt-ti a:is(.lit,:focus-visible){color:var(--ink)}
 [data-mtscroll] .mt .mt-ti a:active{opacity:.6}
-:root[data-mtscroll][data-theme="light"] .mt .mt-ti a:not(.lit,:focus-visible) b{color:var(--row)}
-[data-mtscroll] .mt .mt-ti a:not(.lit,:focus-visible) span{color:var(--mute)}
-[data-mtscroll] .mt-ti b{font:800 calc(85 * var(--u))/1.02 var(--display);letter-spacing:-.04em;word-spacing:.03em;white-space:nowrap}
+[data-mtscroll] .mt-ti b{font:800 calc(85 * var(--u))/1 var(--display);letter-spacing:-.04em;word-spacing:.03em;white-space:nowrap}
 [data-mtscroll] .mt-ti span{font:400 max(14px,calc(16 * var(--u)))/1.3 var(--mono);white-space:nowrap}
 [data-mtscroll] .mt-tf{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0;font:400 14px/1.4 var(--mono);color:var(--mute)}
 [data-mtscroll] .mt .mt-tf a{color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,var(--ink) 40%,transparent)}

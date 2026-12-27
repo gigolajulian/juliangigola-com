@@ -36,7 +36,7 @@ export function SessionHead({ skin, slug, full }: { skin: StepsSkin; slug: strin
     : !takesDeposit(slug)
       ? "Free call"
       : skin.from != null
-        ? `from $${skin.from}`
+        ? `From $${skin.from}`
         : `$${depositFor(slug)} deposit`;
   return (
     <span className="dp-h" style={{ "--n": skin.name.length } as React.CSSProperties}>

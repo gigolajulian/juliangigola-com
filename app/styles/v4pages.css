@@ -18,10 +18,10 @@
 html:root #p-service{--sv-dim:color-mix(in srgb,var(--ink) 54%,var(--bg))}
 html[data-theme="light"]:root:root #p-service{--sv-dim:color-mix(in srgb,var(--ink) 64%,var(--bg))}
 :root #p-service .sv-v4 ul{counter-reset:row}
-:root #p-service .sv-v4 li{counter-increment:row;justify-content:flex-start;align-items:baseline;gap:14px;padding:14px 0;font:900 clamp(1.125rem,calc(1.6*var(--v3u)),1.5rem)/1.15 var(--display);letter-spacing:-.04em;text-wrap:balance;color:var(--sv-dim);transition:color .25s}
+:root #p-service .sv-v4 li{counter-increment:row;justify-content:flex-start;align-items:baseline;gap:14px;padding:14px 0;font:900 clamp(1.125rem,calc(1.6*var(--v3u)),1.5rem)/1.15 var(--display);letter-spacing:-.04em;text-wrap:balance;color:var(--sv-dim);transition:color var(--ds-hover) var(--ds-out)}
 :root #p-service .sv-v4 li::before{content:counter(row,decimal-leading-zero);flex:none;font:500 11px/1 var(--mono);letter-spacing:.14em;color:var(--mute)}
 :root #p-service .sv-row :is(summary,li b){font-weight:900;letter-spacing:-.04em}
-:root #p-service .sv-row summary{color:var(--sv-dim);transition:color .25s}
+:root #p-service .sv-row summary{color:var(--sv-dim);transition:color var(--ds-hover) var(--ds-out)}
 :root #p-service .sv-row :is(details[open] summary,summary:focus-visible){color:var(--ink)}
 @media (hover:hover){:root #p-service .sv-v4 li:hover{color:var(--ink)}}
 /* no pointer to light a row: each one lights as it crosses the middle of the screen, or stays lit where that is not supported */

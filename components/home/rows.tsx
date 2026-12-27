@@ -194,7 +194,7 @@ export function HomeFilms({ films }: { films: HomeFilm[] }) {
           <button type="button" className="lbl mt-mopause" onClick={() => setPaused((p) => !p)}>
             <span>{paused ? "Play" : "Pause"}</span>
           </button>
-          <Link className="btn mt-sm mt-momore" href="/portfolio/video">
+          <Link className="btn mt-momore" href="/portfolio/video">
             View more
           </Link>
         </div>
