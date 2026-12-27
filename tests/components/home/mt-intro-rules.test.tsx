@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { returning, shouldPlay } from "@/components/home/intro";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { returning, shouldPlay, timing } from "@/components/home/intro";
 import { DAY_MS } from "@/lib/time-zone";
 
 /* The v4 home intro's play rules, as they stand: which timing a visitor gets (returning)
@@ -39,6 +39,29 @@ describe("returning: the short intro for a browser that saw it in the last 30 da
     localStorage.setItem("jg-intro-at", String(Date.now()));
     at("?intro=1");
     expect(returning()).toBe(false);
+  });
+});
+
+describe("timing: how long the intro runs", () => {
+  const width = (px: number) =>
+    vi.spyOn(window, "matchMedia").mockImplementation((q) => ({ matches: q === "(max-width:599px)" && px < 600 }) as MediaQueryList);
+  afterEach(() => vi.restoreAllMocks());
+
+  it("a first visit is 4.3s on a phone and 5.3s wider, with the same 1500ms push", () => {
+    width(390);
+    const phone = timing();
+    width(600);
+    const wide = timing();
+    expect([phone.end, wide.end]).toEqual([4300, 5300]);
+    expect([phone.land - phone.push, wide.land - wide.push]).toEqual([1500, 1500]);
+  });
+
+  it("a return visit is 3.2s on both", () => {
+    at("?intro=2");
+    for (const px of [390, 1440]) {
+      width(px);
+      expect(timing().end).toBe(3200);
+    }
   });
 });
 

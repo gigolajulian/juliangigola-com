@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.669
+
+On phones, a first visit to the home is fully open in about 5 seconds, down from about 6.
+
 ## v3.0.668
 
 Chrome on Windows no longer freezes on a visitor's first scroll in most visits, and the Leads desk color fades out with no hard edge in the LEADS app's Glass.
