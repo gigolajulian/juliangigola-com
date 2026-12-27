@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.671
+
+Spec work is labeled as spec, a Portraits session says 20 retouched photos and new Portraits galleries include 20, and the contact page's first screen links to a commission.
+
 ## v3.0.670
 
 The contact page's first scroll no longer hitches in Chrome on Windows, and buttons, picked options, photo corners, arrows and fades now match across the site.
