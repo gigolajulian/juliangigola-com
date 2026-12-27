@@ -118,6 +118,11 @@ describe("PlanForm", () => {
     expect(field("brief")).toBeNull();
   });
 
+  it("the opening links art directors to the commission inquiry", () => {
+    show();
+    expect(screen.getByRole("link", { name: "Start a commission" }).getAttribute("href")).toBe("/contact/form");
+  });
+
   it("on a phone, Just write to me waits for the keyboard, then lifts the message above it", () => {
     const seen = Object.assign(new EventTarget(), { height: innerHeight });
     const to = vi.fn();

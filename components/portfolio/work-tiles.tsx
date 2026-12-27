@@ -12,6 +12,8 @@ export type WorkPayload = {
   n: string;
   /** Its disciplines, as their chip labels. */
   d: string[];
+  /** Its label where that is more than its disciplines: spec work says so (withSpec, lib/work/brand-blocks.ts). */
+  l?: string;
   /** Its credits as one line of @handles and names, for the search. */
   c: string;
   /** How many frames it has, for the index (lib/flags/pfindex.ts). */
@@ -25,6 +27,8 @@ export type WorkItem = {
   name: string;
   /** Its disciplines, as their chip labels. */
   disciplines: string[];
+  /** Its label where that is more than its disciplines; read it through `labelOf`. */
+  label?: string;
   /** Its credits as one line of @handles and names, for the search. */
   credits: string;
   frames: number;
@@ -32,7 +36,10 @@ export type WorkItem = {
 };
 
 /** The payload's keys as names, once, at the WorkIndex boundary. */
-export const workItem = (p: WorkPayload): WorkItem => ({ slug: p.s, name: p.n, disciplines: p.d, credits: p.c, frames: p.f, cover: p.cover });
+export const workItem = (p: WorkPayload): WorkItem => ({ slug: p.s, name: p.n, disciplines: p.d, label: p.l, credits: p.c, frames: p.f, cover: p.cover });
+
+/** The discipline label as printed; `disciplines` alone is for filters and counts. */
+export const labelOf = (p: WorkItem) => p.label ?? p.disciplines.join(", ");
 
 export const STRIP_SIZES = "(max-width: 767px) 82vw, 50vh";
 /* Phone: two columns less the page gutters, (100vw - 42px) / 2, measured at 320 to 700. 50vw sent a 2x phone the 640 rung for a 348px tile. */
@@ -43,14 +50,14 @@ export const altOf = (p: WorkItem) => (p.disciplines.join(", ").toLowerCase() ==
 
 /** A cover link's name: the words its caption shows, so voice control and axe label-in-name match. */
 export const named = (p: WorkItem) => {
-  const d = p.disciplines.join(", ");
+  const d = labelOf(p);
   return d.toLowerCase() !== p.name.toLowerCase() ? `${p.name} ${d}` : p.name;
 };
 
 /** A cover's caption, on the photo: the name, then its discipline. A gallery is named for its discipline, so the label would say it twice. */
 /** The discipline label, or null for a gallery named for its discipline (it would say it twice). */
 const discOf = (p: WorkItem) => {
-  const d = p.disciplines.join(", ");
+  const d = labelOf(p);
   return d.toLowerCase() !== p.name.toLowerCase() ? d : null;
 };
 

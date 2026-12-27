@@ -46,10 +46,10 @@ export const GET = gated(async (g, request) => {
 
 export const POST = gated(async (g, request) => {
   const b = await bodyIn(request);
-  return b.action === "create" ? createGallery(g, b) : galleryAction(g, b, request);
+  return b.action === "create" ? createGallery(g, b, true) : galleryAction(g, b, request);
 });
 
-export const PATCH = gated(async (g, request) => saveSettings(g, await bodyIn(request)));
+export const PATCH = gated(async (g, request) => saveSettings(g, await bodyIn(request), true));
 
 export const PUT = gated(putFrame);
 

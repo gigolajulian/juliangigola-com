@@ -7,7 +7,7 @@ import { getImageProps } from "next/image";
 import { DECEL } from "@/lib/motion/throw";
 import { isTrackpad } from "@/lib/motion/wheel";
 import { projectHref } from "@/lib/work/project-href";
-import type { WorkItem } from "@/components/portfolio/work-tiles";
+import { labelOf, type WorkItem } from "@/components/portfolio/work-tiles";
 import { dsOn } from "@/lib/flags/ds";
 import { qflag } from "@/lib/flags/query";
 
@@ -329,7 +329,7 @@ export function WorkCanvas({
           p.f.style.backgroundColor = ds ? "" : (fr.color ?? "");
           /* The caption's one text node is edited in place: a new node is a change to the tree, and every `html:has()`
              rule in the site's CSS then restyled the whole page under the canvas, each frame of a pan. */
-          (p.cap.firstChild as Text).nodeValue = `${w.name} · ${w.disciplines.join(", ")}`;
+          (p.cap.firstChild as Text).nodeValue = `${w.name} · ${labelOf(w)}`;
           p.f.dataset.i = String(it.i);
         }
         if (p.w !== W) p.f.style.width = `${(p.w = W)}px`;
@@ -654,7 +654,7 @@ export function WorkCanvas({
             <img {...getImageProps({ src: fr.src, alt: fr.alt, fill: true, sizes: "80vh" }).props} />
           </figure>
           <div className="cv-meta">
-            <div className="lbl mute">{p.disciplines.join(", ")}</div>
+            <div className="lbl mute">{labelOf(p)}</div>
             <h2>{p.name}</h2>
             {/* The canvas comes down before the page crossing: WebKit crashed snapshotting the
                 live field into the view transition (4 of 4, iPhone, iPad and desktop). */}
@@ -827,7 +827,7 @@ function CvProject({
       >
         <div ref={head} className="cv-proj-head">
           <div>
-            <div className="lbl mute">{w.disciplines.join(", ")}</div>
+            <div className="lbl mute">{labelOf(w)}</div>
             <h2>{w.name}</h2>
           </div>
           <div className="cv-proj-acts lbl">

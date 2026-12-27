@@ -7,6 +7,7 @@ import { projectFacts, shareMeta } from "@/lib/og/share";
 import { LdJson } from "@/components/site/ld-json";
 import { ProjectView } from "@/components/portfolio/project";
 import { ProductStills } from "@/components/portfolio/product-stills";
+import { withSpec } from "@/lib/work/brand-blocks";
 import { SPREADS } from "@/lib/work/added";
 import {
   LINKABLE,
@@ -101,7 +102,7 @@ export default async function ProjectPage(props: PageProps<"/portfolio/[slug]">)
               name: `Next: ${next.name}`,
               cover: next.images.find((f) => f.width <= f.height) ?? next.images[0],
               /* ds: the Next band's top line. */
-              meta: [next.categories[0] && titleCase(next.categories[0].name), `${String(next.images.length).padStart(2, "0")} frames`]
+              meta: [next.categories[0] && withSpec(next.slug, titleCase(next.categories[0].name)), `${String(next.images.length).padStart(2, "0")} frames`]
                 .filter(Boolean)
                 .join(" · "),
             }

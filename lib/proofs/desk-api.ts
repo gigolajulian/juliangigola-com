@@ -17,7 +17,7 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import { sealedGate } from "@/lib/admin/gate";
-import { copiesFor, dropProofOpens, recordLead } from "@/lib/leads/lead-store";
+import { copiesFor, dropProofOpens, findLead, recordLead } from "@/lib/leads/lead-store";
 import { HAND_PAY, PAY_METHODS } from "@/lib/leads/leads";
 import {
   cardKey,
@@ -37,6 +37,7 @@ import {
   isToken,
   orderLock,
   placeFrames,
+  PORTRAITS_INCLUDED,
   proofKey,
   publicId,
   remindState,
@@ -177,15 +178,27 @@ export async function remindPreview(g: Gated, token: unknown) {
 /** A typed email that fails isEmail is refused, so a save never clears the stored one; a blank one still clears it. */
 const badEmail = (v: unknown) => typeof v === "string" && v.trim() !== "" && !isEmail(v);
 
-/** A new gallery. The shoot day from Lightroom (earliest capture date) names it; a plugin that sends none gets today. */
-export async function createGallery(g: Gated, b: Record<string, unknown>) {
+/** Frames a gallery includes when Julian typed no number: 20 for a Portraits client, by the shoot on their lead. */
+async function includedFor(g: Gated, email?: string): Promise<number> {
+  if (!email) return DEFAULTS.included;
+  const found = await findLead(g.kv, g.s, email).catch(logged("proof desk: shoot type"));
+  // The session itself (its slug or name), not `shootTag`: that also reads "graduation portraits" as Portraits.
+  return /^portraits?( (session|shoot))?$/i.test(found?.lead?.kind?.trim() ?? "") ? PORTRAITS_INCLUDED : DEFAULTS.included;
+}
+
+/** A new gallery. The shoot day from Lightroom (earliest capture date) names it; a plugin that sends none gets today.
+    `lightroom`: its form sends 10 on every gallery, so a 10 from there is the untouched default, not a number Julian typed. */
+export async function createGallery(g: Gated, b: Record<string, unknown>, lightroom = false) {
   if (badEmail(b.email)) return json({ error: "That email does not look right." }, 400);
   const set = cleanSettings(b);
+  const typed = set.included !== undefined && !(lightroom && set.included === DEFAULTS.included);
+  const included = typed ? set.included! : await includedFor(g, set.email);
   const p: Proof = {
     token: await nextProofId(g.kv, shootDay(b.day) ?? undefined),
     name: set.name ?? "Proofs",
     ...DEFAULTS,
     ...set,
+    included,
     createdAt: new Date().toISOString(),
     frames: [],
     selects: [],
@@ -365,8 +378,8 @@ export async function galleryAction(g: Gated, b: Record<string, unknown>, reques
   return act ? act(g, p, b, request) : json({ error: "Unknown action." }, 400);
 }
 
-/** `{token, ...settings}`: name, email, note, included, price, days, watermark, password. */
-export async function saveSettings(g: Gated, b: Record<string, unknown>) {
+/** `{token, ...settings}`: name, email, note, included, price, days, watermark, password. `lightroom`: as on `createGallery`. */
+export async function saveSettings(g: Gated, b: Record<string, unknown>, lightroom = false) {
   if (!isToken(b.token)) return json({ error: "Which gallery?" }, 400);
   const token = b.token;
   const p = await openProof(g, token);
@@ -375,6 +388,11 @@ export async function saveSettings(g: Gated, b: Record<string, unknown>) {
   if (p.archivedAt) return archivedRefusal();
   if (badEmail(b.email)) return json({ error: "That email does not look right." }, 400);
   const set = cleanSettings(b);
+  // Lightroom sends its untouched 10 again on every publish: it never takes a Portraits gallery's 20 (or more) back down (the desk can).
+  if (lightroom && set.included === DEFAULTS.included && p.included >= PORTRAITS_INCLUDED) delete set.included;
+  // The client's address came after the gallery was made: the default follows their shoot, until the proofs go out.
+  const stillDefault = p.included === DEFAULTS.included && (set.included ?? DEFAULTS.included) === DEFAULTS.included;
+  if (stillDefault && !p.sentAt && set.email && set.email !== p.email) set.included = await includedFor(g, set.email);
   // The client's order: the desk sends every frame id, or null for shot order.
   const order = "order" in b ? cleanOrder(b.order, p.frames) : undefined;
   // Lightroom's Custom Order after each publish: published photo ids in order, kept as each frame's place.

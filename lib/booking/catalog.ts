@@ -55,9 +55,9 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
   portraits: {
     slug: "portraits",
     name: "Portraits",
-    blurb: "One hour with direction, lighting, and retouched selects. My studio is in San Jose, and I travel across the Bay Area.",
+    blurb: "One hour with direction, lighting, and 20 retouched photos. My studio is in San Jose, and I travel across the Bay Area.",
     from: null,
-    includes: ["One hour, studio or location", "Two looks", "Retouched selects", "Crops for web and print"],
+    includes: ["One hour, studio or location", "Two looks", "20 retouched photos", "Crops for web and print"],
     turnaround: "1 week",
     cal: "juliangigola/portraits",
     // FLEECE 05, Julian's pick for the Portraits booking photo (2026-12-14): it holds a face in the wide phone and tablet crop. Was SIAN 01.
