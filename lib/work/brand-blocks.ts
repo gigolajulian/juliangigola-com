@@ -70,10 +70,10 @@ export const BRANDS: Brand[] = [
   {
     slug: "ukiyosunknown",
     frames: ["/work/ukiyosunknown/01.jpg", "/work/ukiyosunknown/02.jpg", "/work/sector-07/02.jpg"],
-    year: "2025",
+    year: "2025", use: "Clothing drop",
     mark: [{ client: "ukiyosunknown" }],
   },
-  { slug: "jubo", frames: f("jubo", "03", "01", "04"), year: "2023", mark: [{ client: "jubo" }] },
+  { slug: "jubo", frames: f("jubo", "03", "01", "04"), year: "2023", use: "Clothing drop", mark: [{ client: "jubo" }] },
   {
     slug: "kala-x-sharks",
     frames: f("kala-x-sharks", "09", "01", "05"),
@@ -81,14 +81,14 @@ export const BRANDS: Brand[] = [
     use: "Merch release",
     mark: [KALA_MARK, "x", { src: "/brands/sharks-icon.png", w: 500, h: 500, colour: true }],
   },
-  { slug: "goodcult", frames: f("goodcult", "01", "04", "14"), year: "2025", mark: [{ client: "goodcult", cap: { h: 20, w: 110 } }] },
+  { slug: "goodcult", frames: f("goodcult", "01", "04", "14"), year: "2025", use: "Clothing drop", mark: [{ client: "goodcult", cap: { h: 20, w: 110 } }] },
   /* nabu's 79 is a file on disk but not a frame in the project data, so the third pick (32) stands in. */
-  { slug: "nabu", frames: f("nabu", "57", "02", "32"), year: "2025", mark: null },
+  { slug: "nabu", frames: f("nabu", "57", "02", "32"), year: "2025", use: "Clothing drop", mark: null },
   { slug: "the-den-talkshow", frames: f("the-den-talkshow", "01", "02", "07"), year: "2024", mark: [{ src: "/brands/den.png", w: 400, h: 400 }] },
   { slug: "glare", frames: f("glare", "01", "02", "04"), year: "2026", use: "Clothing drop", name: "ANGELIQUE BOUTIQUE", mark: null },
   { slug: "sols", frames: f("sols", "01", "02", "07"), year: "2017", use: "Clothing drop", mark: [{ client: "sols" }] },
   { slug: "hua", frames: f("hua", "16", "04", "15"), year: "2026", use: "Clothing drop", mark: [{ client: "hua" }] },
-  { slug: "hellamack", frames: f("hellamack", "01", "02", "05"), year: "2023", mark: null },
+  { slug: "hellamack", frames: f("hellamack", "01", "02", "05"), year: "2023", use: "Clothing drop", mark: null },
 ];
 
 const SPEC = new Set(BRANDS.filter((b) => b.spec).map((b) => b.slug));
