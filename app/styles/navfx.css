@@ -22,8 +22,10 @@
 :root[data-navfx][data-navtop] .v3 .site-hdr.site-hdr.site-hdr[data-navfrost="off"]:not(.menu-on){animation:navfx-out .3s ease both}
 /* Over a section that is dark in both themes, on a light page (`data-navdark`, nav-ink.ts): the bar's own tokens go dark. */
 :root[data-navfx][data-navdark] .v3 .site-hdr{--bg:var(--dark-bg);--ink:var(--dark-ink);--line:oklch(1 0 0 / 13%);--nav-line:var(--line)}
-@keyframes navfx-in{from{background-color:transparent;-webkit-backdrop-filter:blur(0) saturate(1);backdrop-filter:blur(0) saturate(1);border-bottom-color:transparent}}
-@keyframes navfx-out{to{background-color:transparent;-webkit-backdrop-filter:blur(0) saturate(1);backdrop-filter:blur(0) saturate(1);border-bottom-color:transparent}}
+/* The blur keeps its size and fades in: growing it from 0 made Chrome on Windows compile a new GPU program per size,
+   a freeze of about 400ms on the first scroll. components/site/gpu-prime.ts draws the rest ahead of time. */
+@keyframes navfx-in{from{background-color:transparent;-webkit-backdrop-filter:blur(24px) saturate(1.8) opacity(0);backdrop-filter:blur(24px) saturate(1.8) opacity(0);border-bottom-color:transparent}}
+@keyframes navfx-out{to{background-color:transparent;-webkit-backdrop-filter:blur(24px) saturate(1.8) opacity(0);backdrop-filter:blur(24px) saturate(1.8) opacity(0);border-bottom-color:transparent}}
 
 /* Words: white or black from what is under them (--nav-ink is set per word by nav-ink.ts). The current page is the
    same ink at full, the others dimmed (below). Hover is 2 shades (10%) toward the other ink. */
