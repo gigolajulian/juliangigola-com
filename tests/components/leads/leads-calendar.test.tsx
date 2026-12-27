@@ -1,10 +1,12 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CalendarDesk, openSpans } from "@/components/leads/calendar";
 import type { Hours } from "@/lib/booking/rules";
 import type { LeadSummary } from "@/lib/leads/leads";
 
-afterEach(() => vi.unstubAllGlobals());
+// The old page, kept as the way back on `?deskcal=0`. The new one is in desk-calendar.test.tsx.
+beforeEach(() => sessionStorage.setItem("jg-deskcal", "0"));
+afterEach(() => (vi.unstubAllGlobals(), sessionStorage.clear()));
 
 const soon = new Date(Date.now() + 3600e3).toISOString();
 const later = new Date(Date.now() + 2 * 3600e3).toISOString();
