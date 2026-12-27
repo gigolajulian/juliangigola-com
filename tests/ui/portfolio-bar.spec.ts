@@ -17,6 +17,16 @@ for (const width of [1440, 900, 390])
     const at = async (y: number) => {
       await page.evaluate((to) => scrollTo({ top: to, behavior: "instant" }), y);
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
+      // measured at rest: the header's glass fades in over up to .4s (navfx-in), longer than three frames on a fast machine
+      await page.evaluate(() =>
+        Promise.allSettled(
+          document
+            .querySelector(".site-hdr")!
+            .getAnimations()
+            .filter((a) => a.timeline === document.timeline)
+            .map((a) => a.finished),
+        ),
+      );
       return page.evaluate(() => {
         const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
         const tools = document.querySelector("#p-work .wlens .htools");
