@@ -6,6 +6,7 @@ import { CLIENT_MARKS } from "@/lib/work/clients-data";
 import { BRAND_INQUIRY_HREF, BRAND_INTRO, brandBlocks, brandCounts, frameOrder, type MarkPart } from "@/lib/work/brand-blocks";
 import { projectHref } from "@/lib/work/project-href";
 import { titleCase } from "@/lib/work/work";
+import { Icon } from "@/components/site/icon";
 
 /* /brand-campaigns: one block per brand, its mark and name over three frames at their own proportions
    (mock: "Brand Campaigns", variant C). Styles: app/styles/brand-blocks.css. */
@@ -72,7 +73,9 @@ export function BrandBlocks({ next }: { next?: { href: string; name: string } })
                 {b.spec ? <em className="bb-hs">spec</em> : null}
                 <span className="bb-role">{b.line}</span>
                 <Link className="bb-bv" href={projectHref(b.slug)} aria-label={`View project: ${b.label}`}>
-                  View project <i aria-hidden>→</i>
+                  View project <i aria-hidden>
+                    <Icon name="right" />
+                  </i>
                 </Link>
               </div>
               <div className="bb-bg">
@@ -103,7 +106,7 @@ export function BrandBlocks({ next }: { next?: { href: string; name: string } })
               <strong>{nextName}</strong>
             </span>
             <span className="bb-nbtn" aria-hidden>
-              Next →
+              Next <Icon name="right" />
             </span>
           </Link>
         ) : null}

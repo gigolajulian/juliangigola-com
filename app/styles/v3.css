@@ -41,9 +41,8 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 a{color:inherit;text-decoration:none}
 .v3 .lbl{font:400 11px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase}
 .v3 .mute{color:var(--mute)}
-.v3 .btn{display:inline-flex;align-items:center;height:44px;padding:0 20px;border:1px solid var(--ink);font:500 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;cursor:pointer;transition:background var(--oc-150,.15s),color var(--oc-150,.15s)}
+.v3 .btn{display:inline-flex;align-items:center;height:44px;padding:0 20px;border:1px solid var(--ink);font:500 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;cursor:pointer;transition:background var(--ds-hover) var(--ds-out),color var(--ds-hover) var(--ds-out)}
 .v3 .btn.fill{background:var(--ink);color:var(--bg)}
-.v3 .b-head>.btn{height:32px;padding:0 14px;font-size:11px}
 @media (hover:hover){.v3 .btn:hover{background:var(--ink);color:var(--bg)}}
 @media (hover:hover){.v3 .btn.fill:hover{background:transparent;color:var(--ink)}}
 .v3 .btn:focus-visible,.v3 .row:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
@@ -397,7 +396,7 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .days{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .v3 .days button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 0 12px;background:none;border:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer}
 .v3 .days b{font:900 2.25rem/.85 var(--display);letter-spacing:-.04em}
-.v3 .days button[aria-pressed="true"],.v3 .opt[aria-pressed="true"],.v3 .kind[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.v3 .days button[aria-pressed="true"],.v3 .opt[aria-pressed="true"],.v3 .kind[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 .v3 .times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .v3 .opt{height:48px;padding:0 16px;background:none;border:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer}
 .v3 .opt:disabled{color:var(--mute);text-decoration:line-through;cursor:default}
@@ -549,7 +548,7 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .cal button .dots.few i{background:var(--mute)}
 .v3 .cal button:disabled{border-color:transparent;color:var(--mute);opacity:.45;cursor:default}
 .v3 .cal button.full b{text-decoration:line-through}
-.v3 .cal button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.v3 .cal button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 .v3 .cal button[aria-pressed="true"] span{color:var(--accent)}
 @media (max-width:800px){.v3 .cal button{min-height:52px;padding:7px}
 .v3 .cal b{font-size:1.125rem}
@@ -575,7 +574,7 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .refs .swap .drag{opacity:0;font-size:12px;letter-spacing:0;text-transform:none}
 @media (hover:hover){.v3 .refs .up:hover .swap>span:first-child{opacity:0}
 .v3 .refs .up:hover .swap .drag{opacity:1}}
-.v3 .refs .up.over{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.v3 .refs .up.over{border-color:var(--accent);color:var(--accent)}
 .v3 .refs .up.full{opacity:.4;pointer-events:none}
 .v3 .refs .up:focus-within{outline:2px solid var(--accent);outline-offset:3px}
 /* Phone: the two side by side, equal halves (Julian, 2026-12-04: "Shouldn't these be side by side? on the phone").
@@ -671,7 +670,7 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .a-index .row{padding-block:clamp(14px,1.1vw,26px)}
 .v3 .a-index .row .t{font-size:clamp(2.75rem,calc(3.3*var(--v3u)),5.25rem)}
 .v3 .a-index .row .lbl{font-size:clamp(11px,calc(.6*var(--v3u)),14px)}}
-.v3 .tbtn svg{width:14px;height:14px;transition:transform .6s cubic-bezier(.65,0,.35,1);transform:rotate(calc(var(--tb-r,0deg) + var(--tb-h,0deg)))}
+.v3 .tbtn svg{width:16px;height:16px;transition:transform .6s cubic-bezier(.65,0,.35,1);transform:rotate(calc(var(--tb-r,0deg) + var(--tb-h,0deg)))}
 :root[data-theme="light"] .v3 .tbtn svg{transform:rotate(calc(var(--tb-r,0deg) + var(--tb-h,0deg)))}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .v3 .tbtn svg{transform:rotate(calc(var(--tb-r,0deg) + var(--tb-h,0deg)))}}
 @media (hover:hover){.v3 .tbtn:hover svg{--tb-h:90deg;opacity:1}
@@ -1574,8 +1573,7 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .fv-ph>img{object-fit:contain;padding:64px var(--gr) 32px var(--g);pointer-events:none}
 .fv-bar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:20px var(--gr) 0 var(--g)}
 /* Beside the counter (project pages): the ask, so the visitor need not close the viewer to act. */
-.fv .fv-ask{height:36px;min-height:36px;margin:0 auto 0 16px;padding:0 14px;position:relative}
-.fv .fv-ask::after{content:"";position:absolute;inset:-4px 0}
+.fv .fv-ask{margin:0 auto 0 16px;padding:0 14px}
 .fv button{min-height:44px;min-width:44px;padding:0 4px;background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
 /* Julian: the arrows were too small. */
 .fv-step{position:absolute;top:50%;translate:0 -50%}
@@ -1615,7 +1613,7 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .tabs a[href]::after{left:max(-14px,min(0px,calc(50% - 22px)));right:max(-14px,min(0px,calc(50% - 22px)))}
 /* Project page: the closing ask, after the credits (critique). */
 .v3 .pj-ask{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px 40px;padding:40px 0;border-bottom:1px solid var(--line)}
-.v3 .pj-ask h2{margin:0;font:900 clamp(2rem,calc(4*var(--v3u)),3.75rem)/.95 var(--display);letter-spacing:-.045em}
+.v3 .pj-ask h2{margin:0;font:900 clamp(2.25rem,calc(4.5*var(--v3u)),4rem)/.92 var(--display);letter-spacing:-.045em}
 .v3 .pj-ask p{margin:12px 0 0;max-width:44ch}
 .v3 .pj-ask-b{display:flex;flex-wrap:wrap;gap:10px}
 /* /portfolio/video: the same closing ask under the films. */
@@ -1801,7 +1799,7 @@ dialog.v3.mo-player,.mo-player>iframe{background:#000}
 .v3 .cal b{font-size:min(1.125rem,5.625vw)}
 .v3 .facts dd{font-size:min(1.25rem,6.25vw)}
 .v3 .row .t{font-size:clamp(min(1.5rem,7.5vw),calc(3.2*var(--v3u)),2.75rem)}
-.v3 .pj-ask h2{font-size:clamp(min(2rem,10vw),calc(4*var(--v3u)),3.75rem)}
+.v3 .pj-ask h2{font-size:clamp(min(2.25rem,11.25vw),calc(4.5*var(--v3u)),4rem)}
 .v3 .ab-bio{overflow-wrap:break-word}
 }
 
