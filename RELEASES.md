@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.672
+
+Brand Campaigns shows the year and use of each campaign in place of the frame count.
+
 ## v3.0.671
 
 Spec work is labeled as spec, a Portraits session says 20 retouched photos and new Portraits galleries include 20, and the contact page's first screen links to a commission.
