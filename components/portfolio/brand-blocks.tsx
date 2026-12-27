@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { BackLink } from "@/components/site/back-link";
 import { CLIENT_MARKS } from "@/lib/work/clients-data";
-import { BRAND_INQUIRY_HREF, BRAND_INTRO, brandBlocks, frameOrder, type MarkPart } from "@/lib/work/brand-blocks";
+import { BRAND_INQUIRY_HREF, BRAND_INTRO, brandBlocks, brandCounts, frameOrder, type MarkPart } from "@/lib/work/brand-blocks";
 import { projectHref } from "@/lib/work/project-href";
 import { titleCase } from "@/lib/work/work";
 
@@ -37,6 +37,7 @@ function Part({ p, name }: { p: MarkPart; name: string }) {
 
 export function BrandBlocks({ next }: { next?: { href: string; name: string } }) {
   const blocks = brandBlocks();
+  const { campaigns, spec } = brandCounts(blocks);
   const nextName = next ? titleCase(next.name.replace(/^Next: /, "")) : null;
 
   return (
@@ -50,7 +51,7 @@ export function BrandBlocks({ next }: { next?: { href: string; name: string } })
               <span className="lbl mute">Brand campaign photographer and director</span>
               <span className="pg-t">Brand Campaigns</span>
             </h1>
-            <p className="lbl mute">{blocks.length} campaigns · California based, travel worldwide</p>
+            <p className="lbl mute">{campaigns} campaigns{spec ? `, ${spec} spec` : null} · California based, travel worldwide</p>
           </div>
           <Link className="btn fill" href={BRAND_INQUIRY_HREF}>
             Inquire about a campaign
