@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { calm } from "@/components/contact/plan-feel";
 import { SESSION_SHOTS } from "@/lib/leads/plan-frames";
 import { ASKS } from "@/lib/leads/shoot-brief";
@@ -118,6 +119,9 @@ export function Opening({
           <button type="button" className="pf-write" onClick={onWrite}>
             Just write to me
           </button>
+          <Link className="pf-write" href="/contact/form">
+            Start a commission
+          </Link>
         </p>
       </div>
       <div className="pf-faces" ref={faces}>
