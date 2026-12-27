@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.668
+
+Chrome on Windows no longer freezes on a visitor's first scroll in most visits, and the Leads desk color fades out with no hard edge in the LEADS app's Glass.
+
 ## v3.0.667
 
 The Leads desk opens on the new Calendar, with day, week and month views, blocking time by drag, and weekly hours; Week, Day and Availability show their days side by side.
