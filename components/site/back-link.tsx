@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { cameFromSite, notePath } from "@/lib/nav-memo";
+import { Icon } from "@/components/site/icon";
 
 /* Back where they came from: a step back in history when the last page was
    on this site, the portfolio when the page was opened directly (a new tab,
@@ -28,7 +29,7 @@ export function BackLink({ className }: { className?: string }) {
         router.back();
       }}
     >
-      &larr; Back
+      <Icon name="left" /> Back
     </Link>
   );
 }

@@ -24,6 +24,7 @@ import { keepNames } from "@/lib/keep-names";
 import { rack } from "@/lib/motion/rack";
 import { Rack } from "@/components/portfolio/rack";
 import type { Frame, Project } from "@/lib/work/work-types";
+import { Icon } from "@/components/site/icon";
 
 /* JG V3 project page (leftovers sheet, card B; Julian: vertical, with the
    client's logo where there is one). The head: back link, the set's name in
@@ -282,7 +283,7 @@ export function ProjectView({
             </div>
             {BRANDS.some((b) => b.slug === project.slug) ? (
               <Link className="lbl mute pj-part" href="/brand-campaigns">
-                Part of Brand Campaigns →
+                Part of Brand Campaigns <Icon name="right" />
               </Link>
             ) : null}
             {project.intent ? <p className="sv-lead">{project.intent}</p> : null}

@@ -7,6 +7,7 @@ import type { Frame } from "@/lib/work/work-types";
 import { zoomOpen, zoomClose, lockScroll, pushHistory, DECODE_CAP_MS, type ZoomTrip } from "@/components/cover/zoom";
 import { pictureFor, Stage } from "./stage";
 import { useSwipe } from "./use-swipe";
+import { Icon } from "@/components/site/icon";
 
 /* ── the lightbox ─────────────────────────────────────────────────
  * A frame at the size of the screen, paged with the arrow keys.
@@ -358,10 +359,10 @@ export function Lightbox({
             <div data-zoom-chrome className="flex items-center gap-2" style={{ opacity: 0 }}>
               {action}
               <LightboxButton onClick={() => step(-1)} label="Previous frame">
-                &larr;
+                <Icon name="left" />
               </LightboxButton>
               <LightboxButton onClick={() => step(1)} label="Next frame">
-                &rarr;
+                <Icon name="right" />
               </LightboxButton>
               <Dialog.Close asChild>
                 <button
