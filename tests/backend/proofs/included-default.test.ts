@@ -50,8 +50,15 @@ describe("frames a new gallery includes", () => {
     expect(await included((await send(deskPost, { name: "Shoot", email: "maya@x.com" })).token)).toBe(20);
   });
 
+  it("reads the session however a lead spells it", async () => {
+    for (const kind of ["Portraits", "portrait", "portrait session", "Portrait shoot"]) {
+      await lead("other@x.com", kind);
+      expect(await included(await fromLightroom("other@x.com")), kind).toBe(20);
+    }
+  });
+
   it("stays 10 for any other session, an address with no lead, and no address", async () => {
-    for (const kind of ["headshots", "graduation", "graduation portraits", "weddings", undefined]) {
+    for (const kind of ["headshots", "graduation", "graduation portraits", "wedding portraits", "weddings", undefined]) {
       await lead("other@x.com", kind);
       expect(await included(await fromLightroom("other@x.com")), String(kind)).toBe(10);
     }
@@ -68,6 +75,9 @@ describe("frames a new gallery includes", () => {
     const token = await fromLightroom("maya@x.com");
     await send(lrPatch, { token, email: "maya@x.com", included: 10, price: 15, days: 14 });
     expect(await included(token)).toBe(20);
+    await send(deskPatch, { token, included: 25 });
+    await send(lrPatch, { token, email: "maya@x.com", included: 10 });
+    expect(await included(token)).toBe(25);
     await send(lrPatch, { token, included: 12 });
     expect(await included(token)).toBe(12);
     await send(deskPatch, { token, included: 10 });

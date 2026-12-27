@@ -183,7 +183,7 @@ async function includedFor(g: Gated, email?: string): Promise<number> {
   if (!email) return DEFAULTS.included;
   const found = await findLead(g.kv, g.s, email).catch(logged("proof desk: shoot type"));
   // The session itself (its slug or name), not `shootTag`: that also reads "graduation portraits" as Portraits.
-  return /^portraits?$/i.test(found?.lead?.kind?.trim() ?? "") ? PORTRAITS_INCLUDED : DEFAULTS.included;
+  return /^portraits?( (session|shoot))?$/i.test(found?.lead?.kind?.trim() ?? "") ? PORTRAITS_INCLUDED : DEFAULTS.included;
 }
 
 /** A new gallery. The shoot day from Lightroom (earliest capture date) names it; a plugin that sends none gets today.
@@ -388,8 +388,8 @@ export async function saveSettings(g: Gated, b: Record<string, unknown>, lightro
   if (p.archivedAt) return archivedRefusal();
   if (badEmail(b.email)) return json({ error: "That email does not look right." }, 400);
   const set = cleanSettings(b);
-  // Lightroom sends its untouched 10 again on every publish: it never takes a Portraits gallery's 20 back down (the desk can).
-  if (lightroom && set.included === DEFAULTS.included && p.included === PORTRAITS_INCLUDED) delete set.included;
+  // Lightroom sends its untouched 10 again on every publish: it never takes a Portraits gallery's 20 (or more) back down (the desk can).
+  if (lightroom && set.included === DEFAULTS.included && p.included >= PORTRAITS_INCLUDED) delete set.included;
   // The client's address came after the gallery was made: the default follows their shoot, until the proofs go out.
   const stillDefault = p.included === DEFAULTS.included && (set.included ?? DEFAULTS.included) === DEFAULTS.included;
   if (stillDefault && !p.sentAt && set.email && set.email !== p.email) set.included = await includedFor(g, set.email);
