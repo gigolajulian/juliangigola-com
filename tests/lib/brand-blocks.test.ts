@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BRANDS, brandBlocks, brandCounts, frameAt, frameOrder, withSpec } from "@/lib/work/brand-blocks";
+import { BRANDS, brandBlocks, brandCounts, brandLine, frameAt, frameOrder, withSpec } from "@/lib/work/brand-blocks";
 import { projectsIn } from "@/lib/work/work";
 import ORDER from "@/lib/work/portfolio-order.json";
 
@@ -21,6 +21,14 @@ describe("brand blocks (/brand-campaigns)", () => {
 
   it("puts the lead frame left, right, then middle", () => {
     expect([0, 1, 2, 3].map((i) => frameOrder(i).indexOf(0))).toEqual([0, 2, 1, 0]);
+  });
+
+  it("a block's line gives the year and use it has, and leaves out what is not known", () => {
+    expect(brandLine({ year: "2024", use: "Merch release" })).toBe("Photography and direction · 2024 · Merch release");
+    expect(brandLine({ year: "2025" })).toBe("Photography and direction · 2025");
+    expect(brandLine({ role: "Photography" })).toBe("Photography");
+    expect(BRANDS.filter((b) => b.spec && b.use)).toEqual([]);
+    for (const b of BRANDS) expect(b.year, b.slug).toMatch(/^20\d\d(–20\d\d)?$/);
   });
 
   it("spec work is counted apart from campaigns, and says so in its label", () => {
