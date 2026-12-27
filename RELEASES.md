@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.670
+
+The contact page's first scroll no longer hitches in Chrome on Windows, and buttons, picked options, photo corners, arrows and fades now match across the site.
+
 ## v3.0.669
 
 On phones, a first visit to the home is fully open in about 5 seconds, down from about 6.
