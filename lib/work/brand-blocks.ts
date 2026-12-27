@@ -38,7 +38,7 @@ export type Brand = {
   /** The year the photos were taken (2026-12-27, from the originals' capture dates); a span where the page holds more
       than one shoot. Unset stays off the page: never a guess. */
   year?: string;
-  /** What the client used the photos for, in Julian's words. Spec work has none. */
+  /** What the client used the photos for, from Julian or the project's case study. Spec work has none. */
   use?: string;
   /** Null: no mark, the name is set as one. */
   mark: MarkPart[] | null;

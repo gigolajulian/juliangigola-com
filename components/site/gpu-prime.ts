@@ -1,11 +1,13 @@
 /* Chrome on Windows compiles a GPU program the first time a kind of drawing shows, and the page stands still while it
-   does (100 to 300ms each; the Mac does not). The bar's frost and the first gradients down the page are three such kinds, so a
-   visitor's first scroll froze. They are drawn once here, at 1% and for half a second, while the opening
-   cover is up on a first arrival. No cover (the home page, or the page opened from it): the first time nothing moves,
-   so there is nothing to see stall. At load it stalled the hero's opening.
+   does (60 to 300ms each; the Mac does not). The bar's frost, the first gradients down the page and the first photo whose
+   edges fall between pixels are such kinds, so a visitor's first scroll froze. They are drawn once here, at 1% and for half
+   a second, while the opening cover is up on a first arrival. No cover (the home page, or the page opened from it): the
+   first time nothing moves, so there is nothing to see stall. At load it stalled the hero's opening.
    The frost must match app/styles/navfx.css: another blur size is another program. */
 const FROST = "blur(24px) saturate(1.8)";
 const GRADIENT = "position:absolute;top:0;width:8px;height:8px;background:linear-gradient(rgb(0 0 0/.2),rgb(0 0 0/.1))";
+/* A 16px grey photo. The scale is the point: it puts the edges between pixels, as the contact wall's photos have them. */
+const PHOTO = `<img alt="" src="data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoQABAAD8D+JaQAA3AAAAAA" style="position:absolute;left:24px;top:0;width:8px;height:8px;max-width:none;transform:scale(0.9)">`;
 let primed = false;
 
 /** Runs `go` once half a second passes with nothing moving and no input. Returns the cancel. */
@@ -43,7 +45,7 @@ export function primeGpu(height: number) {
     box.innerHTML = [FROST, `${FROST} opacity(.5)`]
       .map(
         (f) =>
-          `<div style="position:relative;height:${height}px;opacity:.01;backdrop-filter:${f}"><i style="${GRADIENT}"></i><i style="${GRADIENT};left:12px;border-radius:2px"></i></div>`,
+          `<div style="position:relative;height:${height}px;opacity:.01;backdrop-filter:${f}"><i style="${GRADIENT}"></i><i style="${GRADIENT};left:12px;border-radius:2px"></i>${PHOTO}</div>`,
       )
       .join("");
     // Outside <body>, over the opening cover: that hides everything in <body> (splash.css), and hidden things are not drawn.
