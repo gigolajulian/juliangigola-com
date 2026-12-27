@@ -159,6 +159,9 @@ html:has(.v3 .pf-bar) { scroll-padding-block: 80px 112px; }
   .v3 .pf-ti b { font-size: 5vw; }
 }
 @media (max-width: 700px) {
+  /* on the heading's line: with Safari's bars showing, the foot of the list is under the screen */
+  .v3 .pf-list { position: relative; }
+  .v3 .pf-op a.pf-write { position: absolute; top: 0; right: var(--gr); }
   .v3 .pf-two { grid-template-columns: minmax(0, 1fr); }
   .v3 .pf-tray { flex-direction: column; align-items: stretch; }
   .v3 .pf-up { justify-content: center; }

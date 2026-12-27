@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.673
+
+On phones, the contact page's commission link sits beside Book a session, on the first screen.
+
 ## v3.0.672
 
 Brand Campaigns shows the year and use of each campaign in place of the frame count.
