@@ -1,6 +1,6 @@
 /* ── client proofs ────────────────────────────────────────────────
  * A Lightroom collection becomes a private gallery at
- * /proof/<token>. The client selects frames, ten are included, each extra is
+ * /proof/<token>. The client selects frames, ten are included (20 for Portraits), each extra is
  * $15 and paid through Stripe Checkout, and the selects go back to Lightroom
  * as a color label and Comments on the next Publish.
  *
@@ -270,6 +270,8 @@ export function stage(p: Pick<Proof, "sentAt" | "firstViewAt" | "firstSelectAt" 
 }
 
 export const DEFAULTS = { included: 10, price: 15, days: 14, watermark: true } as const;
+/** What a new gallery includes for a Portraits client: the 20 retouched photos the session promises (Julian, 2026-12-27). */
+export const PORTRAITS_INCLUDED = 20;
 
 export const proofKey = (token: string) => `proof:${token}`;
 export const aliasKey = (id: string) => `proofalias:${id}`;
