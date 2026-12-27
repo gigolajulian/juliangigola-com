@@ -25,8 +25,7 @@ import { ASKS, PRESSKIT, TALK, asksFor, optionsFor, type Answers, type Ask } fro
 const typeOf = (name = "") => SESSION_TYPES.find((s) => s.name === name);
 const price = (name = "") => {
   if (name === TALK) return "Free, 15\u00a0min";
-  const from = typeOf(name)?.from ?? null;
-  return from === null ? "By quote" : formatPrice(from);
+  return formatPrice(typeOf(name)?.from ?? null);
 };
 /** Why a session is quoted, not booked: Portraits is two looks, and there is no price for more. */
 const overLooks = (a: Answers) => a.looks === "Three or more" && (!a.session || a.session === "Portraits");

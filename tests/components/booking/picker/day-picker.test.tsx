@@ -282,7 +282,7 @@ describe("the flagged Time step", () => {
 
   it("heads the step with the session, and Continue says the pick and goes on with it", async () => {
     await step("America/Los_Angeles");
-    expect(head()).toBe("Portraits from $650");
+    expect(head()).toBe("Portraits From $650");
     expect(screen.getByText("One hour, two looks, retouched selects. Ready in 1 week.")).toBeTruthy();
     expect(screen.getByRole("status").className).toBe("sr-only");
     fireEvent.click(day("Saturday, December 26"));
@@ -308,7 +308,7 @@ describe("the heading's words", () => {
   const price = (slug: string, p: Partial<StepsSkin> = {}, full?: { price: number; place: string }) =>
     render(<SessionHead skin={skin(p)} slug={slug} full={full} />).container.querySelector("small")?.textContent;
   it("gives a price, a deposit where the price is quoted, a mini's full price, or a free call", () => {
-    expect(price("portraits", { from: 650 })).toBe("from $650");
+    expect(price("portraits", { from: 650 })).toBe("From $650");
     expect(price("model-test")).toBe("$100 deposit");
     expect(price("some-mini", { from: 150 }, { price: 150, place: "Studio in San Jose." })).toBe("$150");
     expect(price("consultation")).toBe("Free call");
