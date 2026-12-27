@@ -11,7 +11,7 @@ import { DAY_MS } from "@/lib/time-zone";
 
 /* v4 home intro, "The canvas" (spec 3.1): JG inks in alone, the whole wall and
    a field of extra frames glide up at S0 scale and cover it, then the view
-   pushes in until the top of the wall is the hero. 5300ms, once per visit
+   pushes in until the top of the wall is the hero. 5300ms (4300ms on phones), once per visit
    (3200ms when this browser has seen it in the last 30 days).
    Every position is measured from the laid-out wall, so it holds at any
    screen ratio. Extras are intro-only nodes, removed when it ends. */
@@ -42,10 +42,13 @@ const PUSH_Y = 1150; // design px below the wall's top: the point of the wall th
 const WIDE = 3300; // px: from this window width the wall's six rows draw 80 extras, not 60
 
 /* Return visits: a browser that has seen the intro in the last 30 days gets it in 3.2s. The same
-   moves with less waiting: JG, the canvas comes up fast, then nearly the same push. First visits keep 5.3s.
+   moves with less waiting: JG, the canvas comes up fast, then nearly the same push. First visits keep 5.3s (4.3s on phones).
    ?intro=1 plays the full one, ?intro=2 the short one. The stamp is local storage "jg-intro-at": a time, nothing else. */
 const FULL = { end: FULL_END, push: DEEP_PUSH, land: DEEP_LAND, rise: RISE, light: LIGHT, at: 800, gap: 110, xgap: 55, lead: 450, jg: 750 };
 const SHORT = { end: 3200, push: 1500, land: 2850, rise: 900, light: 500, at: 350, gap: 40, xgap: 22, lead: 150, jg: 450 }; // JG gets 350ms alone, the last column is up by 1490
+/* Phones, first visit: 4.3s, so the home is fully open about 5s after the page starts loading (Julian, 2026-12-26). Only the waits
+   are cut, JG alone and the canvas standing still before the push; the rise, the 1500ms push and the landing are FULL's. */
+const PHONE = { ...FULL, end: 4300, push: 2350, land: 3850, at: 600 };
 const AGAIN = 30 * DAY_MS;
 
 export function returning() {
@@ -58,6 +61,11 @@ export function returning() {
     return false;
   }
 }
+
+const isPhone = () => window.matchMedia("(max-width:599px)").matches;
+
+/** This run's timing: the short one on a return visit, else the phone's or the full one. */
+export const timing = () => (returning() ? SHORT : isPhone() ? PHONE : FULL);
 
 export function shouldPlay() {
   const root = document.documentElement;
@@ -455,8 +463,7 @@ export function HomeIntro({ extras = [] }: { extras?: HomeFrame[] }) {
     };
 
     const build = () => {
-      const short = returning();
-      pace = short ? SHORT : FULL;
+      pace = timing();
       const END = pace.end; // every time below is this run's
       const pushAt = pace.push;
       const land = pace.land;
@@ -487,7 +494,7 @@ export function HomeIntro({ extras = [] }: { extras?: HomeFrame[] }) {
       /* phones (the masthead, mtscroll.css): the splash hands the screen to the page in one upward move. The frames lift
          away while the masthead comes up as one block on the spring and reads in order, name, what I do, the buttons,
          the header last (Julian picked 3 of three, 2026-12-08). Wider screens keep their own arrival. */
-      const phone = window.matchMedia("(max-width:599px)").matches;
+      const phone = isPhone();
       fadeIn(".mt-hero .mt-scrim", land - 250, 700);
       if (phone) {
         const spring = getComputedStyle(root).getPropertyValue("--ease-spring").trim() || OUT;
