@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.667
+
+The Leads desk opens on the new Calendar, with day, week and month views, blocking time by drag, and weekly hours; Week, Day and Availability show their days side by side.
+
 ## v3.0.666
 
 The homepage sessions show as titles in two groups for every visitor; NEXT_PUBLIC_HOMESESSIONS=0 brings the old list back (#2513).
