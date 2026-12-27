@@ -174,6 +174,7 @@ describe("desk states", () => {
   });
 
   it("Calendar: skeleton, the empty blocked line, and Couldn't load the calendar with Retry", async () => {
+    sessionStorage.setItem("jg-deskcal", "0"); // the old page; the new one's states are in desk-calendar.test.tsx
     const props = { leads: [], size: "mid" as const, open: () => {}, setTab: () => {} };
     stub([["/api/calendar", wait]]);
     const a = render(<CalendarDesk {...props} tab="bookings" />);

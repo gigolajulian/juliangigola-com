@@ -1078,6 +1078,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         open={openLead}
         tab="availability"
         setTab={(t) => (setCalTab(t), show("calendar"))}
+        toShoot={() => show("shoot")}
       />
     ) : (
       <HoursDesk />
@@ -1107,7 +1108,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       <PagesDesk data={pagesWork} size={size} editing={pagesEditing} setEditing={setPagesEditing} animated={swipe} live={isStandalone()} onDirty={(d) => (pagesDirty.current = d)} />
     ) : undefined,
     money: <MoneyDesk size={size} />,
-    calendar: <CalendarDesk failed={!leads && error ? loadFailed : null} leads={allLive.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} />,
+    calendar: <CalendarDesk failed={!leads && error ? loadFailed : null} leads={allLive.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} toShoot={() => show("shoot")} />,
     new: <NewLeadDesk leads={allLive} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
     today:
       LEAD_LOOK && (leads || wait) ? (
@@ -1154,9 +1155,10 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       <SectionTabs.Provider
         value={
           <div key={v} className="jg-tabscroll" ref={onTab}>
-          <TabList value={v} onChange={(to) => isView(to) && show(to)} hasDivider layout="hug">
+          <TabList value={v} onChange={(to) => isView(to) && (to === "calendar" && setCalTab("bookings"), show(to))} hasDivider layout="hug">
             {section[2].map(([label, to]) => (
-              <Tab key={to} value={to} label={label} />
+              // The new Calendar's own names, so the row reads the same on Shoot day.
+              <Tab key={to} value={to} label={deskCalOn() ? ({ calendar: "Bookings", hours: "Availability" } as Partial<Record<View, string>>)[to] ?? label : label} />
             ))}
           </TabList>
           </div>
