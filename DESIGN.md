@@ -96,7 +96,7 @@ typography:
     letterSpacing: "-0.05em"
   wordmark:
     fontFamily: "Inter Tight, Helvetica Neue, Arial, sans-serif"
-    fontSize: "1rem"
+    fontSize: "1.25rem"
     fontWeight: 900
     lineHeight: 1
     letterSpacing: "-0.045em"
@@ -122,7 +122,7 @@ typography:
   hero-tagline:
     fontFamily: "Geist Mono, IBM Plex Mono, ui-monospace, monospace"
     fontSize: "max(15px, calc(17.5 * clamp(0.7px, min(100vw / 1440, 100svh / 900), 1.6px)))"
-    fontWeight: 600
+    fontWeight: 400
     letterSpacing: "0.08em"
   body:
     fontFamily: "IBM Plex Mono, ui-monospace, monospace"
@@ -224,7 +224,7 @@ rounded:
   none: "0"
   hair: "0.125rem"
   scroll-thumb: "3px"
-  photo: "4px"
+  photo: "0"
   thumb: "6px"
   portrait: "8px"
   card: "12px"
@@ -258,8 +258,8 @@ components:
     padding: "0 20px"
     height: "44px"
   button-fill-hover:
-    backgroundColor: "transparent"
-    textColor: "{colors.ink-dark}"
+    backgroundColor: "color-mix(in srgb, {colors.ink-dark} 80%, {colors.ground-dark})"
+    textColor: "{colors.ground-dark}"
   chip:
     backgroundColor: "transparent"
     textColor: "{colors.muted-ink-dark}"
@@ -273,7 +273,7 @@ components:
   view-toggle-selected:
     backgroundColor: "{colors.card-dark}"
     textColor: "{colors.ink-dark}"
-    rounded: "{rounded.photo}"
+    rounded: "4px"
   input:
     backgroundColor: "transparent"
     textColor: "{colors.ink-dark}"
@@ -294,16 +294,16 @@ components:
 <!-- impeccable:design-map -->
 Name: Julian Gigola
 Colors: primary: ink-dark oklch(0.955 0.004 80); secondary: accent-dark oklch(0.72 0.095 195); tertiary: live-dark oklch(0.74 0.115 152); neutral: ground-dark oklch(0.145 0.003 70) (+33 more in the sidecar)
-Fonts: Inter Tight 900 (the name, every title, the wordmark, film numbers, service rows, fitted names); IBM Plex Mono (body, labels, buttons, time slots); Geist Mono 500 (the V4 hero tagline only)
+Fonts: Inter Tight 900 (the name, every title, the wordmark, film numbers, service rows, fitted names); IBM Plex Mono (body, labels, buttons, time slots); Geist Mono 400 (the V4 hero tagline only)
 Spacing: gutter-v3 max(16px, env(safe-area-inset-left)), gutter 1.5rem, gutter-wide 2.5rem, rhythm-phone 48px, head-desktop 96px, grid-gap-desktop 72px, page-max 100rem
-Radius: none 0, hair 0.125rem, scroll-thumb 3px, photo 4px, thumb 6px, portrait 8px, card 12px, plate-inner 15px, plate 16px, pill 9999px
+Radius: none 0, hair 0.125rem, scroll-thumb 3px, photo 0, thumb 6px, portrait 8px, card 12px, plate-inner 15px, plate 16px, pill 9999px
 North Star: "The Darkroom Wall"
 Direction: 60/40, averaged per page (not a floor per screen; the current layouts already meet it, so this guides new work and does not ask for redesigns). Photographs take 60% of a work page (home, /portfolio, projects); text on the near-black ground takes 40%. Booking, contact and legal pages may flip. All color comes from the photos; the one accent (teal, under 1%) marks state only and never fills an area. Check: hide the photos, and the page should read as near-black with type. References still to pick. Detail and the dated decided list in Full.
 Mark: the JG monogram (logo/kit/icon.svg, icon-512.png; app/icon.svg) for the tab, the share image and anything that needs a mark. The eye is retired. Share cards (lib/og/card.tsx, Julian 2026-12-01): "three frames", the cover in the middle third with a portrait either side (a landscape cover alone), the monogram, one title line and one mono line centred on a scrim at the foot; no kicker, no price. Check: every public page has its own card, and the centre square of each keeps the cover, the mark and the title.
 Motion: three curves (out, move, drawer), six durations (press 120ms, hover 200ms, small 300ms, page 500ms, photo 700ms, show 1200ms; the One Clock Rule below) in app/styles/tokens.css and app/styles/ds.css. Allowed one-offs: the scroll reveal (0.7s fade, 0.9s rise on cubic-bezier(.16,1,.3,1)) and the header frost (0.4s in, 0.3s out). The frost fades in at its full blur size, never growing from 0: each blur size is a new GPU program that freezes Chrome on Windows. Values in the sidecar.
 V4: the home (components/home), inner pages (lib/flags/v4pages.ts), booking wait cover (components/splash/jg-cover.ts), header frost on every page with a photo under the bar (app/styles/navfx.css, components/site/nav-ink.ts); detail in Full under Components.
 Rules:
-- The One Accent Rule. Teal marks focus, the current step and the picked option, never a fill, a status or decoration.
+- The One Accent Rule. Teal marks focus, the current step and the picked option, never a fill, a status or decoration. A picked box or tile takes a teal line and a teal word on the plain ground, with no wash. Pills and the portfolio tabs mark the pick in ink.
   - One scoped exception (time picker, the sky picker, on for everyone since 2026-11-24): each start time takes the color of the sky at that hour in San Jose (gold, coral, cobalt, sampled from Julian's own skies, `lib/booking/sky.ts`), and a day's three dots are morning, afternoon, evening in those colors. Only the times, their dots and the picked time's AM/PM; never purple; teal still marks the picked day and the step. The picked time row takes its hour's color, not teal (Julian, 2026-12-13: "keep amber"). Check: hour colors appear nowhere outside the time picker.
   - The day picker (on for visitors; `?daypick=0` is the way back; `components/booking/picker/day-picker.tsx`, Julian 2026-12-26, "Month"): one month and no other view, Sunday first. Over it, the session's name, its price on the same line and one mono line with what it gets. This month starts at this week and runs on into the next to five weeks, a tiny month label over the 1. Open days are bold ink, closed days faint and not buttons, the picked day a solid ink disk. A day tapped keeps its week, the other weeks fold away and its times open under it (380ms); the day again, or the month's name, brings the month back. A day it ran on to opens in its own month. Times are pills, the hour without ":00", AM or PM small on it, 4 a row on phones and 5 from a 520px column; a closed time is left out. The hour's sky color is the line around an open time and the fill of the picked one, white text on it, and nowhere else. Teal is the focus ring only. No boxes, gradients or notes about the light. Continue is one full-width ink pill after the month, the pick on its right with its month ("Thu, Jan 14, 1 PM"). While both pickers exist, the two lines around this one describe the old one.
   - The desk calendar (`/admin/leads`, Calendar; on since 2026-12-26, `?deskcal=0` goes back; `components/leads/desk-calendar`, from the mock he approved 2026-12-22, "The desk calendar? Yes"): the desk's own tokens, not the site's. Four kinds, four shapes, each with its icon and its word: a shoot is solid ink, a call is a ring, his blocked time is a grey plate, anything only read is a line and type. No kind has a color; teal marks today, the time now, what is picked and what is being dragged. Clients' bookings open their lead and never move by drag. A shoot date set by hand is a shoot too, but without travel hours, and its day still reads open: the site does not hold it. Every drag has a way without one (a tap, fields, keys), and every change says what it did with Undo. Check: in grey the kinds still read apart.
@@ -314,7 +314,7 @@ Rules:
   - Questions before the free call (on since 2026-12-23, NEXT_PUBLIC_CALL_QUESTIONS): kinds are photo tiles in one row that swipes (3:4 everywhere, never wide: Julian, 2026-12-24; the next one cut at the edge) with a 3px teal outline on the pick, budget is a dial under a fixed teal mark with the amount large above it (changed digits roll up for more, down for less, and the old ones blur out; the ticks fade and go out of focus from a third of the way in, and the dial squeezes towards its mark as they travel and springs back), when is four of the week strip's cells. Nothing is set until the visitor moves it.
 - The Tuned Twins Rule. A color added to one theme is added to the other, re-set for that ground's contrast, not mirrored.
 - The Photo Is Always Night Rule. Anything laid on a photograph uses the on-photo set and the scrim, whatever the theme. Exceptions: the V4 hero name and tagline take the theme's ink on a page-color band (.mt-name), and the header under its frost takes the theme's ink.
-- The Two Registers Rule. Type either shouts (Inter Tight 900, tight, large) or whispers (small mono). Exceptions: the V4 hero tagline in Geist Mono 500 (.mt-cap), and the price under a package card's name on /book in Inter Tight 800 at half the name's size (.pk-c h2 span, Julian 2026-11-25), and the day picker's dates and times in Inter Tight 800 (.dp, Julian 2026-12-23).
+- The Two Registers Rule. Type either shouts (Inter Tight 900, tight, large) or whispers (small mono). Exceptions: the V4 hero tagline in Geist Mono 400 (.mt-cap), and the price under a package card's name on /book in Inter Tight 800 at half the name's size (.pk-c h2 span, Julian 2026-11-25), and the day picker's dates and times in Inter Tight 800 (.dp, Julian 2026-12-23).
 - The One Line Name Rule. "Julian Gigola" sits on one line wherever it appears.
 - The Fit the Line Rule. A name that must hold one line is fitted between a documented floor and ceiling, never wrapped or truncated.
 - The Flat Plate Rule. No drop shadows under content, no inner shine, no glow. Exception: the home film numbers carry a tight dark halo, with no plate behind them.
@@ -344,7 +344,7 @@ Checks:
 - Both themes and reduced motion pass before a surface is done.
 - Every component that appears has a defined enter from the motion tokens; no pop-in, no flash, no layout jump, on cold load too.
 Design system (approved by Julian 2026-11-28; live as the default for everyone, lib/flags/ds.ts and app/styles/ds.css). Rollback: `?ds=0` puts one tab back on the old look; `NEXT_PUBLIC_DS=0` in `.env.production` plus a deploy puts everyone back. Standing rules:
-- The One Clock Rule. Six durations, each with one job: press 120ms, hover 200ms, small 300ms, page 500ms, photo 700ms, show 1200ms (`--ds-press` to `--ds-show`), on the three curves (out, move, drawer). No other duration in new work. The splash, the booking Confirm (450/600ms), the project open, the page changes and the home scroll keep their own timings.
+- The One Clock Rule. Six durations, each with one job: press 120ms, hover 200ms, small 300ms, page 500ms, photo 700ms, show 1200ms (`--ds-press` to `--ds-show`), on the three curves (out, move, drawer). No other duration in new work. The splash, the booking Confirm (450/600ms), the project open, the page changes and the home scroll keep their own timings. So do the header and the booking flow's own moves; buttons inside the flow take the 200ms hover like every other button.
 - The No Singles Rule. A project page is built from four blocks: hero, pair, row (three), full. No photo sits small and off to one side. A lone portrait is centered and large; a landscape runs full width.
 - The Nothing Cropped Rule. In a pair or a row the frames share one height and each keeps its own ratio. Frames keep the site's order and none is dropped.
 - The Face Is Never Cut Rule. No crop cuts a face. Where a crop is needed (the home gallery), only frames that keep the whole face on phone and desktop qualify.
@@ -359,10 +359,10 @@ Design system (approved by Julian 2026-11-28; live as the default for everyone, 
 Design system, second pass (approved by Julian 2026-12-03, his picks A1 B1 C1 D1 E1 F1 G1 H2 I3; pictures in the design system artifact). New work follows these; the site moves to them one PR at a time. Measured on the live site at 390, 820, 1180, 1440 and 1920, Chromium. Standing rules:
 - The 16px Field Rule. Every `input`, `textarea` and `select` computes to 16px or more on touch screens (`pointer:coarse`). Check: computed `font-size` on each field at 390 and 820.
 - The 44 Tap Rule. Every tap area is 44 tall and 24 wide or more on touch screens, measured as the hit area (`elementFromPoint`), not the box. A larger hit area never takes a neighbour's centre. Exempt: links inside a sentence. Named exception: credit links on project pages own their 24px row, because larger targets took the next row's taps.
-- The Button Sizes Rule (pick A1). A filled or outline button is 44 tall, or 48 as the main action of a step or bar. A third size, "big", lives on the home page only and scales with the screen. Type is Plex Mono 500, 11px, caps, .14em.
+- The Button Sizes Rule (pick A1). A filled or outline button is 44 tall, or 48 as the main action of a step or bar. A third size, "big", lives on the home page only and scales with the screen. No 32px button: "See the gallery", "View more" and the viewer's Inquire are 44 too. Type is Plex Mono 500, 11px, caps, .14em.
 - The Button Look Rule (pick G1). Buttons keep the site's own look, with a visible state for rest, hover, press, focus and disabled. No rounded, filled-grey or glowing buttons.
 - The Reading Size Rule (pick B1). Reading text is 14px, 15px on long reads. No 13px reading text.
-- The Title Weight Rule (pick C1). Titles, tiles and sub-titles are Inter Tight 900. Kept exception: the package price at 800.
+- The Title Weight Rule (pick C1). Titles, tiles and sub-titles are Inter Tight 900. Kept exception: the package price at 800. The ask that closes a page ("Have something in mind?", "Want something like this?") is one size, 36px on a phone to 64px, line height .92. On the home it is a section title, and on /contact/form the page title, so there it takes that size.
 - The One Icon Set Rule (pick D1). Every UI icon is drawn on a 16 grid with a 1.5 stroke and square ends, shown at 16, 20 or 24. Arrows, close and check are drawn icons, not typed characters. Check: no UI icon `viewBox` other than `0 0 16 16` and no `stroke-width` other than 1.5.
 - The Field States Rule (pick E1). Inputs are underlined, long text is boxed. Each field shows four states: rest, focus (teal rule), filled, error (error rule plus a text line). One field for /contact and the booking steps.
 - The Form Groups Rule (pick F1). A form is two labelled groups, and yes / no choices are switches. A form is one column under 1024px.

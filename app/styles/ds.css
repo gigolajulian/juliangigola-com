@@ -603,7 +603,7 @@ html[data-ds] .v3 .cv-cell {
   html[data-ds] .v3 .wt img {
     transition:
       transform var(--ds-small) var(--ds-out),
-      opacity 0.4s;
+      opacity var(--ds-page) var(--ds-out);
   }
   html[data-ds] .v3 .wt a:active img {
     transform: scale(0.975);
@@ -635,8 +635,8 @@ html[data-ds] .v3 .cv-cell {
   }
   html[data-ds] .v3 .btn {
     transition:
-      background 0.15s,
-      color 0.15s,
+      background var(--ds-hover) var(--ds-out),
+      color var(--ds-hover) var(--ds-out),
       transform var(--ds-small) var(--ds-out);
   }
   html[data-ds] .v3 .btn:active:not([disabled]) {

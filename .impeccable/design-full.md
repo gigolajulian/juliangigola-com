@@ -96,7 +96,7 @@ typography:
     letterSpacing: "-0.05em"
   wordmark:
     fontFamily: "Inter Tight, Helvetica Neue, Arial, sans-serif"
-    fontSize: "1rem"
+    fontSize: "1.25rem"
     fontWeight: 900
     lineHeight: 1
     letterSpacing: "-0.045em"
@@ -122,7 +122,7 @@ typography:
   hero-tagline:
     fontFamily: "Geist Mono, IBM Plex Mono, ui-monospace, monospace"
     fontSize: "max(15px, calc(17.5 * clamp(0.7px, min(100vw / 1440, 100svh / 900), 1.6px)))"
-    fontWeight: 600
+    fontWeight: 400
     letterSpacing: "0.08em"
   body:
     fontFamily: "IBM Plex Mono, ui-monospace, monospace"
@@ -224,7 +224,7 @@ rounded:
   none: "0"
   hair: "0.125rem"
   scroll-thumb: "3px"
-  photo: "4px"
+  photo: "0"
   thumb: "6px"
   portrait: "8px"
   card: "12px"
@@ -258,8 +258,8 @@ components:
     padding: "0 20px"
     height: "44px"
   button-fill-hover:
-    backgroundColor: "transparent"
-    textColor: "{colors.ink-dark}"
+    backgroundColor: "color-mix(in srgb, {colors.ink-dark} 80%, {colors.ground-dark})"
+    textColor: "{colors.ground-dark}"
   chip:
     backgroundColor: "transparent"
     textColor: "{colors.muted-ink-dark}"
@@ -273,7 +273,7 @@ components:
   view-toggle-selected:
     backgroundColor: "{colors.card-dark}"
     textColor: "{colors.ink-dark}"
-    rounded: "{rounded.photo}"
+    rounded: "4px"
   input:
     backgroundColor: "transparent"
     textColor: "{colors.ink-dark}"
@@ -311,7 +311,7 @@ The photographs are the room's only color and its only spectacle. Everything els
 
 Dark is the default and light is a second world, each tuned on its own terms and never inverted. The theme follows the visitor's system, and the half-disc toggle overrides it for the session. Type and scrims laid over a photograph stay light in both themes.
 
-V3 is square. UI corners are 0, photographs take 4px, the About portrait 8px, and the only pill is the filter chip. Motion is a few authored moments (the hero crossfade, the logo strip drift, the glass header arriving), all off under reduced motion. Several pre-V3 surfaces still ship (the discipline strips with their rail, the commission booking card at /book/<commission>, the contact plate); they keep their own corners and are described under Components so they are not mistaken for drift.
+V3 is square. UI corners and photographs are 0, and the only pill is the filter chip. Motion is a few authored moments (the hero crossfade, the logo strip drift, the glass header arriving), all off under reduced motion. Several pre-V3 surfaces still ship (the discipline strips with their rail, the commission booking card at /book/<commission>, the contact plate); they keep their own corners and are described under Components so they are not mistaken for drift.
 
 **Motion tokens** (app/styles/tokens.css on origin/next): three curves only. `out` is `--ease-out-strong` (enter, leave, answer a click), `move` is `--ease-in-out-strong` (something travelling), `drawer` is `--ease-drawer` (page and sheet slides, line 84). No ease-in. Six durations, each with one job (lines 236 to 241): press 100ms, hover 150ms, small 250ms (menus, notices, chips, every exit), page 400ms, photo 600ms (a photo travelling), show 1000ms (splash and hero crossfade only). An exit takes about two thirds of its entrance. `--ease-rubber` (line 115) is only for a strip's release past an end. Two one-offs are allowed outside the tokens: the scroll reveal on phone and tablet (0.7s fade, 0.9s rise on cubic-bezier(.16,1,.3,1), components/home/motion/reveal.css) and the header frost (0.4s in, 0.3s out, app/styles/navfx.css). Values are in the sidecar's `extensions.motion`.
 
@@ -387,13 +387,13 @@ A near-achromatic ground (chroma 0.003 to 0.005) in two tuned themes, with a sin
 - **Caption** (10px) and **Micro** (9px, the floor): the hero frame label on a phone, legacy rail names.
 - **Booking calendar** (`time-picker`): the month heading drops to 2.125rem in a phone-width card; time boxes are Plex Mono 500 at 1.0625rem, 1.125rem when they swipe in one row on a phone; the booked confirmation note is 1.0625rem sentence case.
 - **Fitted** (900, sized from the name's own length between a floor and a ceiling): legacy discipline strip names (1rem to 5rem; grid 0.875rem to 2.5rem), covers (1.25rem to 3rem), chapters (1rem to 3rem; grid 0.75rem to 1.5rem) and titles (2.25rem to 6rem; 2.7rem on a phone). The frontmatter carries face and weight only; the floor and ceiling live here.
-- **Hero tagline** (Geist Mono 500, `max(15px, 17.5u)`, 0.08em; 15.5px on a phone; desktop sizes set per screen-shape band, up to 17/10, 17/10 to 2/1, 2/1 and wider, #1430): the line under the V4 hero name only (`.mt-cap` in app/styles/mtscroll.css, face loaded in app/layout.tsx, cut to letters, space and "|").
+- **Hero tagline** (Geist Mono 400, `max(15px, 17.5u)`, 0.08em; 15.5px on a phone; desktop sizes set per screen-shape band, up to 17/10, 17/10 to 2/1, 2/1 and wider, #1430): the line under the V4 hero name only (`.mt-cap` in app/styles/mtscroll.css, face loaded in app/layout.tsx, cut to letters, space and "|").
 - **Service rows** (V4 inner pages, 900, `clamp(1.125rem, 1.6u, 1.5rem)`, 1.15, -0.04em): a service page's list rows, numbered in 11px mono, dim until pointed at (`.sv-v4` in app/styles/v4pages.css).
 - **Film numbers** (900, `max(19px, 24u)`, 1, -0.03em, tabular figures): the 01 to 03 pager on the home film. All at full ink with a tight dark halo, so they pass as large text (3:1) on the palest frame. The current one leads by its rule, not by weight.
 - **Legacy steps** (`display`, `title`, `card-name`, `stamp`, `stamp-short`, `nav`, `splash`): still declared in tokens.css for pre-V3 surfaces, now in Inter Tight. Their values moved to the sidecar's `typographyMeta`; don't use them on new work. `not-found` stays in the frontmatter for the 404.
 
 ### Named Rules
-**The Two Registers Rule.** Type either shouts (Inter Tight 900, tight, large) or whispers (small mono). No third family, no weight in between. One exception ships: the V4 hero tagline in Geist Mono 500. It is a mono, so it stays in the whisper register.
+**The Two Registers Rule.** Type either shouts (Inter Tight 900, tight, large) or whispers (small mono). No third family, no weight in between. One exception ships: the V4 hero tagline in Geist Mono 400. It is a mono, so it stays in the whisper register.
 
 **The One Line Name Rule.** "Julian Gigola" sits on one line wherever it appears. Size it down before letting it wrap.
 
@@ -418,7 +418,7 @@ Flat. Surfaces lift by a few points of lightness, not by shadows. The one floati
 
 ## Shapes
 
-Square is the default for UI: buttons, fields, the error box, tabs, the call dialog (4px), hairline grids. Photographs, photo tiles, the reference panel and the selected view toggle take 4px; the About portrait and the legacy covers (`--radius-photo`) take 8px. The filter chip is the only V3 pill (999px). A scrollbar thumb is 4px on the page and 3px in the notes field. Legacy surfaces keep their corners: the booking card 12px with a 0.5px hairline, the contact form's glass plate 16px with 15px for what sits inside its 1px border, small thumbnails 6px, the picker's boxes 2px. A pad behind a photo keeps its corner concentric: the photo's radius plus the pad's outset (0.75rem, the card step).
+Square is the default for UI: buttons, fields, the error box, tabs, the call dialog (4px), hairline grids. Photographs are 0 too; the reference panel and the selected view toggle take 4px. The filter chip is the only V3 pill (999px). A scrollbar thumb is 4px on the page and 3px in the notes field. Legacy surfaces keep their corners: the booking card 12px with a 0.5px hairline, the contact form's glass plate 16px with 15px for what sits inside its 1px border, small thumbnails 6px, the picker's boxes 2px. A pad behind a photo keeps its corner concentric: the photo's radius plus the pad's outset (0.75rem, the card step).
 
 **The Pill Means Filter Rule.** In V3 a pill is a filter chip and nothing else. Buttons are square.
 
@@ -491,7 +491,7 @@ Off by default (`lib/flags/clock.ts`, `html[data-clock]`). `app/styles/v3.css` r
 
 ### Buttons
 Quiet frames, mono labels.
-- **Shape:** square (0), 1px ink border, 44px tall (48px in flows, 32px in a booking head).
+- **Shape:** square (0), 1px ink border, 44px tall (48px in flows).
 - **Outline:** transparent, ink label. Hover fills with ink and the label turns to the ground.
 - **Filled:** ink fill, ground label; the primary. One per view. Hover empties it.
 - **Focus:** a 1px accent outline at 3px offset.
@@ -562,7 +562,7 @@ Dev and admin surfaces are not part of the visual system and their values are no
 - **Don't** use a pill for anything but a filter chip in V3.
 - **Don't** use glow, neon, gradients as decoration, or shadows under cards.
 - **Don't** put a decorative eyebrow or kicker above a title; only the audience lines over the doors and the service-page keyword line stay. They are not decoration (Julian, 2026-11-11): the audience line over each door ("For art directors and artists", "For private clients", "Published and commissioned by" over the client strip), and the keyword line over a service page's h1 (`kicker` in `lib/booking/booking.ts`, it carries search terms).
-- **Don't** add a third type family or a weight between the 900 titles and the mono. The V4 hero tagline's Geist Mono 500 is the one exception.
+- **Don't** add a third type family or a weight between the 900 titles and the mono. The V4 hero tagline's Geist Mono 400 is the one exception.
 - **Don't** set type below 9px.
 - **Don't** use the teal accent as a fill or for status.
 - **Don't** make logos react to hover.
