@@ -6,6 +6,7 @@ import { WorkIndex } from "@/components/portfolio/work";
 import type { WorkPayload } from "@/components/portfolio/work-tiles";
 import type { FrameItem } from "@/components/portfolio/frame-view";
 import { CATEGORIES, PROJECTS, categoryLabel } from "@/lib/work/work";
+import { withSpec } from "@/lib/work/brand-blocks";
 import ORDER from "@/lib/work/portfolio-order.json";
 
 export const metadata: Metadata = {
@@ -22,12 +23,18 @@ const rank = (slug: string) => {
   const i = ORDER.indexOf(slug);
   return i < 0 ? ORDER.length : i;
 };
+/* Only a spec project carries a label of its own; the rest read their disciplines. */
+const said = (slug: string, label: string) => {
+  const l = withSpec(slug, label);
+  return l === label ? {} : { l };
+};
 const WORK: WorkPayload[] = PROJECTS.map((p, i) => [p, i] as const)
   .sort((a, b) => rank(a[0].slug) - rank(b[0].slug) || a[1] - b[1])
   .map(([p]) => ({
     s: p.slug,
     n: p.name,
     d: p.categories.map(categoryLabel),
+    ...said(p.slug, p.categories.map(categoryLabel).join(", ")),
     c: p.credits.map((c) => (c.handle ? `@${c.handle}` : c.name)).join(" "),
     f: p.images.length,
     cover: p.cover.src,

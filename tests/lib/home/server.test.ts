@@ -32,4 +32,9 @@ describe("v4 home picks", () => {
     expect(Object.entries(HOME_DATA.samples).filter(([, v]) => v.length !== 2).map(([k]) => k)).toEqual([]);
     expect(Object.values(HOME_DATA.samples).flat().filter((src) => !existsSync(`public${src}`))).toEqual([]);
   });
+
+  it("spec work is labeled on the wall and in the gallery", () => {
+    for (const wall of [HOME_DATA.hero, HOME_DATA.heroDark]) expect(wall.filter((f) => f.meta.includes("spec")).map((f) => f.slug)).toEqual(["oakley-x-nike"]);
+    expect(HOME_DATA.gallery.filter((f) => f.title.includes("spec")).map((f) => f.slug)).toEqual(["diesel"]);
+  });
 });

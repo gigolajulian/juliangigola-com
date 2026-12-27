@@ -15,7 +15,7 @@ import { SESSIONS } from "@/lib/booking/catalog";
 import { CASE_NOTES } from "@/lib/work/case-notes";
 import { CASE_STUDIES, nextCase } from "@/lib/work/case-studies";
 import { LightPlan } from "@/components/portfolio/light-plan";
-import { BRANDS } from "@/lib/work/brand-blocks";
+import { BRANDS, withSpec } from "@/lib/work/brand-blocks";
 import { creditsFold } from "@/lib/work/credits-fold";
 import { spreadFor } from "@/lib/work/spreads";
 import { openOn, titleEm } from "@/lib/work/openers";
@@ -100,7 +100,7 @@ export function ProjectView({
 }) {
   const mark = markFor(project.slug);
   const client = billing(project);
-  const sub = [client, project.categories[0] && titleCase(project.categories[0].name)].filter(Boolean).join("\u00a0· ");
+  const sub = [client, project.categories[0] && withSpec(project.slug, titleCase(project.categories[0].name))].filter(Boolean).join("\u00a0· ");
   const name = titleCase(project.headline ?? project.name);
   const alt = (a: string) => a || `${name} by Julian Gigola`;
   /* The hero (Julian): a vertical full bleed on the right, two verticals under

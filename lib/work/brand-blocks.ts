@@ -82,6 +82,18 @@ export const BRANDS: Brand[] = [
   { slug: "hellamack", frames: f("hellamack", "01", "02", "05"), mark: null },
 ];
 
+const SPEC = new Set(BRANDS.filter((b) => b.spec).map((b) => b.slug));
+
+/** A project's label, saying so when the project is spec work: "Campaign · spec", as long as "Brand Campaigns", so it
+    fits the one-line captions on a phone (the longer label lost the word "spec" to the ellipsis at 390). */
+export const withSpec = (slug: string, label: string) => (SPEC.has(slug) ? `${label.replace("Brand Campaigns", "Campaign")} · spec` : label);
+
+/** How many brands hired me, and how many are spec. */
+export const brandCounts = (brands: Pick<Brand, "spec">[]) => {
+  const spec = brands.filter((b) => b.spec).length;
+  return { campaigns: brands.length - spec, spec };
+};
+
 export type BrandBlock = Brand & { project: Project; label: string; shots: Frame[]; line: string };
 
 /** A block's role and result, one line: "Photography and direction · 17 frames". Diesel's direction was Lynette's. */
