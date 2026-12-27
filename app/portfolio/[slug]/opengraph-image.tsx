@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { CARD_SIZE, CARD_TYPE, clientMark, renderCard } from "@/lib/og/card";
+import { withSpec } from "@/lib/work/brand-blocks";
 import { projectFacts } from "@/lib/og/share";
 import { LINKABLE, getProject } from "@/lib/work/work";
 import { markFor } from "@/lib/work/press";
@@ -20,11 +21,11 @@ export function generateStaticParams() {
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const p = getProject((await params).slug);
   if (!p) notFound();
-  const { discipline } = projectFacts(p);
+  const label = withSpec(p.slug, projectFacts(p).discipline);
   const key = markFor(p.slug)?.slug;
   const file = key && (await readdir(join(process.cwd(), "assets/clients"))).find((f) => f.replace(/\.\w+$/, "") === key);
   const mark = file ? await clientMark(file) : null;
   const second = SECOND[p.slug] && p.images.find((f) => f.src === SECOND[p.slug]);
   const frames = second ? [p.images[0], second, ...p.images.filter((f) => f !== p.images[0] && f !== second)] : p.images;
-  return renderCard({ kicker: discipline, title: p.name, byline: `${discipline} · Julian Gigola`, frames, mark });
+  return renderCard({ kicker: label, title: p.name, byline: `${label} · Julian Gigola`, frames, mark });
 }

@@ -450,7 +450,7 @@ export const BOOKING_PAGES: BookingPage[] = [
     description: `Portrait sessions in San Francisco and San Jose: one person and an hour, in the studio or somewhere that says something about you. Ready in ${portraits.turnaround}.`,
     h1: "Portraits in San Jose & San Francisco",
     kicker: "Studio · Location · Editorial",
-    lead: "One hour in the studio or on location, with direction, lighting, and retouched selects.",
+    lead: "One hour in the studio or on location, with direction, lighting, and 20 retouched photos.",
     ...sessionFacts(portraits),
     service: "Portrait photography",
     back: SESSIONS_LINK,
@@ -467,7 +467,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "How much is a portrait session?",
         a: costAnswer(
           portraits,
-          `A portrait session with me starts at {usd}. It includes one hour in my San Jose studio or on location, two looks, retouched selects, and crops for web and print, ready in ${portraits.turnaround}. Outside San Jose, a travel fee applies.`,
+          `A portrait session with me starts at {usd}. It includes one hour in my San Jose studio or on location, two looks, 20 retouched photos, and crops for web and print, ready in ${portraits.turnaround}. Outside San Jose, a travel fee applies.`,
         ),
       },
       {
@@ -480,7 +480,7 @@ export const BOOKING_PAGES: BookingPage[] = [
       },
       {
         q: "What do I get, and when?",
-        a: `Retouched selects, cropped for web and print, ready in ${portraits.turnaround}.`,
+        a: `20 retouched photos, cropped for web and print, ready in ${portraits.turnaround}.`,
       },
       {
         q: "What do your portraits look like?",

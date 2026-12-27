@@ -4,7 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { projectHref } from "@/lib/work/project-href";
-import type { WorkItem } from "@/components/portfolio/work-tiles";
+import { labelOf, type WorkItem } from "@/components/portfolio/work-tiles";
 
 /* The portfolio index (lib/flags/pfindex.ts, work-list.css): the projects as a table of contents on one 24 / 12 / 6
    column grid, No. 1-7, Project 8-16, Type 17-22, Frames 23-24 on a desktop. A pointer shows one cover at a time on
@@ -49,7 +49,7 @@ export function WorkList({ list }: { list: WorkItem[] }) {
                 {String(i + 1).padStart(2, "0")}
               </span>
               <span className="wix-n">{title(w.name)}</span>
-              <span className="lbl wix-t">{w.disciplines.join(", ")}</span>
+              <span className="lbl wix-t">{labelOf(w)}</span>
               <span className="lbl wix-f">
                 {w.frames}
                 {/* The word only where the column has room for it (work-list.css); a reader always hears it. */}
