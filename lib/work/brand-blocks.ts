@@ -35,9 +35,10 @@ export type Brand = {
   spec?: boolean;
   /** What I did on it, where it is not the usual photography and direction. */
   role?: string;
-  /** The year of the shoot, only where the project data or Julian says it. Unset stays off the page: never a guess. */
-  year?: number;
-  /** What the client used the photos for, on the same terms. Spec work has none. */
+  /** The year the photos were taken (2026-12-27, from the originals' capture dates); a span where the page holds more
+      than one shoot. Unset stays off the page: never a guess. */
+  year?: string;
+  /** What the client used the photos for, in Julian's words. Spec work has none. */
   use?: string;
   /** Null: no mark, the name is set as one. */
   mark: MarkPart[] | null;
@@ -51,41 +52,43 @@ const f = (slug: string, ...n: string[]) => n.map((x) => `/work/${slug}/${x}.jpg
 /* The order of /portfolio?d=campaigns (lib/work/portfolio-order.json). sector-07 has no block of its own: its
    frame is the ukiyosunknown block's third, and its project page and its place in the index stay. */
 export const BRANDS: Brand[] = [
-  { slug: "paradox", frames: f("paradox", "01", "03", "11"), mark: [{ client: "paradox" }] },
-  { slug: "wired-magazine", frames: f("wired-magazine", "05", "03", "15"), year: 2024, use: "Merch release", mark: [{ client: "wired-magazine" }] },
-  { slug: "sago", frames: f("sago", "01", "03", "12"), use: "Social media and online store", mark: [{ client: "sago" }] },
+  { slug: "paradox", frames: f("paradox", "01", "03", "11"), year: "2026", mark: [{ client: "paradox" }] },
+  { slug: "wired-magazine", frames: f("wired-magazine", "05", "03", "15"), year: "2024", use: "Merch release", mark: [{ client: "wired-magazine" }] },
+  { slug: "sago", frames: f("sago", "01", "03", "12"), year: "2022–2024", use: "Social media and online store", mark: [{ client: "sago" }] },
   {
     slug: "oakley-x-nike",
     frames: f("oakley-x-nike", "01", "02", "06"),
     spec: true,
-    year: 2026,
+    year: "2024–2025",
     mark: [
       { src: "/brands/oakley.svg", w: 641, h: 240, height: 26 },
       "rule",
       { src: "/brands/nike.svg", w: 1000, h: 356, height: 22 },
     ],
   },
-  { slug: "diesel", frames: f("diesel", "03", "01", "07"), spec: true, role: "Photography", mark: [{ src: "/brands/diesel.png", w: 600, h: 334, colour: true }] },
+  { slug: "diesel", frames: f("diesel", "03", "01", "07"), year: "2026", spec: true, role: "Photography", mark: [{ src: "/brands/diesel.png", w: 600, h: 334, colour: true }] },
   {
     slug: "ukiyosunknown",
     frames: ["/work/ukiyosunknown/01.jpg", "/work/ukiyosunknown/02.jpg", "/work/sector-07/02.jpg"],
+    year: "2025",
     mark: [{ client: "ukiyosunknown" }],
   },
-  { slug: "jubo", frames: f("jubo", "03", "01", "04"), mark: [{ client: "jubo" }] },
+  { slug: "jubo", frames: f("jubo", "03", "01", "04"), year: "2023", mark: [{ client: "jubo" }] },
   {
     slug: "kala-x-sharks",
     frames: f("kala-x-sharks", "09", "01", "05"),
-    year: 2025,
+    year: "2025",
+    use: "Merch release",
     mark: [KALA_MARK, "x", { src: "/brands/sharks-icon.png", w: 500, h: 500, colour: true }],
   },
-  { slug: "goodcult", frames: f("goodcult", "01", "04", "14"), mark: [{ client: "goodcult", cap: { h: 20, w: 110 } }] },
+  { slug: "goodcult", frames: f("goodcult", "01", "04", "14"), year: "2025", mark: [{ client: "goodcult", cap: { h: 20, w: 110 } }] },
   /* nabu's 79 is a file on disk but not a frame in the project data, so the third pick (32) stands in. */
-  { slug: "nabu", frames: f("nabu", "57", "02", "32"), mark: null },
-  { slug: "the-den-talkshow", frames: f("the-den-talkshow", "01", "02", "07"), mark: [{ src: "/brands/den.png", w: 400, h: 400 }] },
-  { slug: "glare", frames: f("glare", "01", "02", "04"), name: "ANGELIQUE BOUTIQUE", mark: null },
-  { slug: "sols", frames: f("sols", "01", "02", "07"), mark: [{ client: "sols" }] },
-  { slug: "hua", frames: f("hua", "16", "04", "15"), mark: [{ client: "hua" }] },
-  { slug: "hellamack", frames: f("hellamack", "01", "02", "05"), mark: null },
+  { slug: "nabu", frames: f("nabu", "57", "02", "32"), year: "2025", mark: null },
+  { slug: "the-den-talkshow", frames: f("the-den-talkshow", "01", "02", "07"), year: "2024", mark: [{ src: "/brands/den.png", w: 400, h: 400 }] },
+  { slug: "glare", frames: f("glare", "01", "02", "04"), year: "2026", use: "Clothing drop", name: "ANGELIQUE BOUTIQUE", mark: null },
+  { slug: "sols", frames: f("sols", "01", "02", "07"), year: "2017", use: "Clothing drop", mark: [{ client: "sols" }] },
+  { slug: "hua", frames: f("hua", "16", "04", "15"), year: "2026", use: "Clothing drop", mark: [{ client: "hua" }] },
+  { slug: "hellamack", frames: f("hellamack", "01", "02", "05"), year: "2023", mark: null },
 ];
 
 const SPEC = new Set(BRANDS.filter((b) => b.spec).map((b) => b.slug));

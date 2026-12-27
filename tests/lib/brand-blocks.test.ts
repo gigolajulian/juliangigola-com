@@ -24,10 +24,11 @@ describe("brand blocks (/brand-campaigns)", () => {
   });
 
   it("a block's line gives the year and use it has, and leaves out what is not known", () => {
-    expect(brandLine({ year: 2024, use: "Merch release" })).toBe("Photography and direction · 2024 · Merch release");
-    expect(brandLine({ year: 2025 })).toBe("Photography and direction · 2025");
+    expect(brandLine({ year: "2024", use: "Merch release" })).toBe("Photography and direction · 2024 · Merch release");
+    expect(brandLine({ year: "2025" })).toBe("Photography and direction · 2025");
     expect(brandLine({ role: "Photography" })).toBe("Photography");
     expect(BRANDS.filter((b) => b.spec && b.use)).toEqual([]);
+    for (const b of BRANDS) expect(b.year, b.slug).toMatch(/^20\d\d(–20\d\d)?$/);
   });
 
   it("spec work is counted apart from campaigns, and says so in its label", () => {
