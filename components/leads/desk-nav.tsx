@@ -25,6 +25,7 @@ const VIEWS = [
   "shoot",
   "money",
   "costs",
+  "rates",
   "contracts",
   "invoices",
   "licences",
@@ -76,9 +77,16 @@ export const SECTIONS: [View, string, [string, View][]][] = [
     [
       ["Stripe", "money"],
       ["Invoices", "invoices"],
-      ["Contracts", "contracts"],
       ["Costs", "costs"],
       ["Licences", "licences"],
+    ],
+  ],
+  [
+    "rates",
+    "Rates and contracts",
+    [
+      ["Rates", "rates"],
+      ["Contracts", "contracts"],
     ],
   ],
   [
@@ -136,6 +144,12 @@ const MoneyGlyph = glyph(
     <circle cx="12" cy="12" r="2.5" />
   </>,
 );
+const TagGlyph = glyph(
+  <>
+    <path d="M4 4h8l8 8-8 8-8-8z" />
+    <circle cx="8.5" cy="8.5" r="1.2" />
+  </>,
+);
 export const PlusGlyph = glyph(<path d="M12 5v14M5 12h14" />);
 const ChartGlyph = glyph(<path d="M4 20h16M7 16v-5M12 16V7M17 16v-8" />);
 const DownloadGlyph = glyph(<path d="M12 4v11M7 10l5 5 5-5M5 20h14" />);
@@ -182,6 +196,7 @@ const GLYPH: Partial<Record<View, React.ComponentType<React.SVGProps<SVGSVGEleme
   leads: InboxGlyph,
   calendar: CalendarGlyph,
   money: MoneyGlyph,
+  rates: TagGlyph,
   stats: ChartGlyph,
   templates: GearGlyph,
   pages: SiteGlyph,
@@ -214,7 +229,7 @@ export function Eyebrow({ children }: { children: React.ReactNode }) {
 /* The side nav in the order of the work: what to do, what it earns, how it is set up. */
 const NAV: [string, View[]][] = [
   ["Work", ["todo", "leads", "calendar", "proofs"]],
-  ["Business", ["money", "stats"]],
+  ["Business", ["money", "rates", "stats"]],
   ["Setup", ["templates"]],
 ];
 export const FIND_KEY = () => (/Mac|iPhone|iPad/.test(navigator.userAgent) ? "\u2318K" : "Ctrl K");

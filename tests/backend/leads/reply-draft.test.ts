@@ -102,6 +102,18 @@ describe("the reply desk's drafts", () => {
     expect(user.content).not.toContain("1,234");
   });
 
+  it("takes a price out of his past mail unless this draft may quote it", async () => {
+    const seal = await s();
+    const from = CONTENT.sessions.find((x) => x.from)!.from;
+    await addExample(db, seal, { id: "ex", person: null, source: "hello", category: "brand", at: NOW }, { incoming: "We have 3,300 dollars.", reply: `A session is $${from}. A half day is $1,111, a full day $2.2k, usage $4,400.` }, [1, 0]);
+    const ai = fakeAi("Hi.");
+    await draftReply(desk(ai), seal, mail, "brand", NOW, "Usage: $4,400.");
+    const all = ai.calls[1].input.messages!.map((m) => m.content).join("\n");
+    expect(all).toContain(`A session is $${from}. A half day is a quoted price, a full day a quoted price, usage $4,400.`);
+    expect(all).toContain("We have a quoted price.");
+    expect(all).not.toMatch(/1,111|2\.2k|3,300/);
+  });
+
   it("shows the model his records of the sender as data, and does not mark the dates and amounts in them", async () => {
     const history = "Stage: Delivered.\nSession: Dec 3, 2026.\nInvoiced $875, still owed $875.";
     const ai = fakeAi("Hi Rowan,\n\nYour session on Dec 3, 2026 has a $875 balance.\n\nBest,");

@@ -9,6 +9,7 @@ import { type Change } from "../leads";
 import { canonLeads, findLead, isGone, recordLead, type LeadStore } from "../lead-store";
 import { BODY_FIELDS, ingestMail, replyDesk, type Desk, type FullMsg, type ReplyEnv } from "../reply/ingest";
 import { sweep } from "../reply/store";
+import { ratesForDrafts } from "../own-store";
 import { CATEGORY_LABEL, skipMail } from "../reply/sort";
 import { openMail, type HeldDraft } from "../reply/desk";
 import { draftReply, saveDraft as keepDraft } from "../reply/draft";
@@ -149,7 +150,7 @@ async function draftFirst(env: SyncEnv, kv: KV, d: Desk | null, s: Sealer, m: Ms
     const row = d && (await openMail(d.db, s, m.id));
     if (d && row) {
       what = CATEGORY_LABEL[row.category];
-      const draft = row.state === "new" && !row.draft ? await draftReply(d, s, row.body, row.category) : null;
+      const draft = row.state === "new" && !row.draft ? await draftReply(d, s, row.body, row.category, undefined, await ratesForDrafts(kv, s)) : null;
       if (draft) {
         const mail = { to: row.body.from, subject: row.body.subject || "Your note", text: unmark(draft.text), replyTo: m.id };
         const g = await saveGmailDraft(env.GCAL_OAUTH, mail);
