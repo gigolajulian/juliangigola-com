@@ -1,4 +1,5 @@
 import { DsFaq } from "@/components/booking/ds-faq";
+import { ClientBar } from "@/components/about/client-marks";
 import { DsNextOpen } from "@/components/booking/ds-next-open";
 import Image from "next/image";
 import Link from "next/link";
@@ -108,6 +109,7 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
             ))}
           </div>
         </div>
+        {page.slug === "san-francisco-photographer" ? <ClientBar /> : null}
         <div className="b-head seq-head" id="work">
           <h2>{page.gallery.label}</h2>
           {/* Headshots and Graduation show their whole gallery right here: the old address redirects back to this screen (next.config.ts), so a button would loop. */}

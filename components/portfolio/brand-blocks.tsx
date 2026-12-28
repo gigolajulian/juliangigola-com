@@ -1,6 +1,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { ClientGrid } from "@/components/about/client-marks";
 import { BackLink } from "@/components/site/back-link";
 import { CLIENT_MARKS } from "@/lib/work/clients-data";
 import { BRAND_INQUIRY_HREF, BRAND_INTRO, brandBlocks, brandCounts, frameOrder, type MarkPart } from "@/lib/work/brand-blocks";
@@ -111,6 +112,8 @@ export function BrandBlocks({ next }: { next?: { href: string; name: string } })
             </section>
           ))}
         </div>
+
+        <ClientGrid />
 
         {next ? (
           <Link className="bb-next" href={next.href}>

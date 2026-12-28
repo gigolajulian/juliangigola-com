@@ -40,7 +40,8 @@
   .v3 .bb-bg figure:hover img{transform:none}
 }
 
-/* Next discipline. */
+/* Next discipline. Its line closes the client marks over it. */
+.v3 .bb .cg .lg{border-bottom:0}
 .v3 .bb-next{display:flex;justify-content:space-between;align-items:center;gap:24px;margin:40px var(--gr) 96px var(--g);padding:34px 0;border-top:1px solid var(--line)}
 .v3 .bb-next>span:first-child{display:grid;gap:8px}
 .v3 .bb-next strong{font:900 clamp(32px,5vw,72px)/1 var(--display);letter-spacing:-.04em}

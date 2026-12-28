@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.678
+
+Set travel fees, clearer booking wording, Yves on Model Digitals, a new homepage client bar, and spec work labeled in search.
+
 ## v3.0.677
 
 The deposit and what happens after paying are said early, and Apple Pay and Google Pay sit above the card.
