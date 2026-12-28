@@ -6,7 +6,17 @@ import type { DepositBody } from "@/components/booking/deposit-step";
 import { ORB_ROUND } from "@/components/effects/orb";
 import { TZ } from "@/lib/time-zone";
 import { track } from "@/lib/analytics/track";
-import { e164, fromIso, minutesOf, STEP_AT, WHERE, type PickedTime, type Step, type StepsSkin } from "@/components/booking/picker/parts";
+import {
+  e164,
+  fromIso,
+  minutesOf,
+  PHONE_BAD,
+  STEP_AT,
+  WHERE,
+  type PickedTime,
+  type Step,
+  type StepsSkin,
+} from "@/components/booking/picker/parts";
 import { takesDeposit } from "@/lib/leads/deposit-terms";
 import { byCodeUnit } from "@/lib/utils";
 import { clockHere } from "@/components/booking/picker/dates";
@@ -176,7 +186,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     const began = Date.now();
     // JG V3: the phone is optional; one typed has to be a number.
     if (!f.phone && (!phoneOptional || f.phoneRaw)) {
-      setError("Check your phone number. Add the country code if it is not a US number.");
+      setError(PHONE_BAD);
       setStep("form");
       return;
     }
@@ -253,7 +263,8 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     typed.current = { ...takeYou(), ...typed.current };
     for (const [k, v] of Object.entries(typed.current)) {
       const el = f.elements.namedItem(k);
-      if ((el instanceof HTMLInputElement && !["radio", "file", "hidden"].includes(el.type)) || el instanceof HTMLTextAreaElement) el.value = v;
+      if ((el instanceof HTMLInputElement && !["radio", "file", "hidden"].includes(el.type)) || el instanceof HTMLTextAreaElement)
+        el.value = v;
     }
   }, []);
   /* Kept as it is typed, so either Back (the step's own or the browser's) finds it again (review F2). */
@@ -314,8 +325,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
 }
 
 /** A form's typed text, its files left out. */
-const typedOf = (form: FormData) =>
-  Object.fromEntries([...form].filter((e): e is [string, string] => typeof e[1] === "string"));
+const typedOf = (form: FormData) => Object.fromEntries([...form].filter((e): e is [string, string] => typeof e[1] === "string"));
 
 /** The history entry a booking step adds: `bk` names the step, `bf` the picker that added it (state only, no URL, so a
     reload starts on the times). An entry left by an earlier picker (before a reload, or a visit back) counts as none. */

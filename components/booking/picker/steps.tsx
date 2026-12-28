@@ -15,9 +15,12 @@ import { emailBlur, type Shell } from "@/components/enquiry/flow";
 import { Icon } from "@/components/site/icon";
 import {
   AHEAD,
+  e164,
   fromIso,
   minutesOf,
+  PHONE_BAD,
   STEP_AT,
+  TRAVEL_NOTE,
   WHERE,
   clock,
   clockIn,
@@ -257,6 +260,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 [`${skin.name}, ${duration(length)}`, price],
                 ["Deposit today", `$${usd}`],
                 ["Balance after the shoot", skin.from != null ? `$${skin.from - usd}` : "Rest of the quote"],
+                ...(!booked.where || /studio/i.test(booked.where)
+                  ? []
+                  : ([["Travel past 10 miles", "Confirmed before the shoot"]] as [string, string][])),
               ]
         }
         onBooked={(o) => {
@@ -341,7 +347,8 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
         area = false,
         req = false,
         ph,
-      }: { type?: string; ac?: string; area?: boolean; req?: boolean; ph?: string } = {},
+        hint,
+      }: { type?: string; ac?: string; area?: boolean; req?: boolean; ph?: string; hint?: string } = {},
     ) => {
       const id = `f-${k}`;
       return (
@@ -374,14 +381,28 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               type={type}
               autoComplete={ac}
               onBlur={type === "email" ? (e) => emailBlur(e.currentTarget.value, setBad)() : undefined}
+              onChange={
+                // said at Continue, never on blur: its two lines would move the next button from under the tap that left the field
+                type === "tel" && bad.phone
+                  ? (e) => {
+                      const raw = e.currentTarget.value.trim();
+                      if (!raw || e164(raw)) setBad((now) => ({ ...now, phone: "" }));
+                    }
+                  : undefined
+              }
               aria-invalid={!!bad[k] || undefined}
-              aria-describedby={bad[k] ? `${id}-err` : undefined}
+              aria-describedby={bad[k] ? `${id}-err` : hint ? `${id}-hint` : undefined}
               aria-required={req || undefined}
             />
           )}
           {bad[k] ? (
             <p className="fe" id={`${id}-err`} role="alert">
               {bad[k]}
+            </p>
+          ) : null}
+          {hint ? (
+            <p className="lbl mute" id={`${id}-hint`}>
+              {hint}
             </p>
           ) : null}
         </div>
@@ -399,6 +420,8 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           const no: Record<string, string> = {};
           if (!String(data.get("name") || "").trim()) no.name = "Add your name";
           if (!looksLikeEmail(String(data.get("email") || "").trim())) no.email = "That email does not look right";
+          const tel = String(data.get("phone") || "").trim();
+          if (tel && !e164(tel)) no.phone = PHONE_BAD;
           setBad(no);
           if (Object.keys(no).length) return form.querySelector<HTMLElement>(`#f-${Object.keys(no)[0]}`)?.focus();
           // the call's pick heads the note it sends
@@ -446,7 +469,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                     </div>
                   </div>
                 ) : null}
-                {asking ? f("detail", asking) : null}
+                {asking ? f("detail", asking, { hint: TRAVEL_NOTE }) : null}
                 {needsWhere && !WHERE[slug] ? f("where", "Where") : null}
                 {/* answered before the calendar (call-questions.tsx): not asked twice */}
                 {paid || skin.answers ? null : (
