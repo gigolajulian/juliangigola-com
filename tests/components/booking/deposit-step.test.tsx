@@ -64,7 +64,7 @@ describe("DepositStep", () => {
       <DepositStep shell={shell} body={body} rows={rows} onBooked={() => {}} onTaken={() => {}} onBack={() => {}} />,
     );
     expect(container.textContent).toContain(
-      "90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before. Card payment through Stripe.",
+      "90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to two times, until 24 hours before. Card payment through Stripe.",
     );
     unmount();
     const mini = render(
@@ -74,6 +74,60 @@ describe("DepositStep", () => {
       "Refundable up to 7 days before. After that, move your time once or send someone in your place. Card payment through Stripe.",
     );
     expect(mini.container.textContent).not.toMatch(/90%|48 hours/);
+  });
+
+  it("gives each wallet the browser has its own outlined place over the card, and none to one it lacks", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      fillRect() {},
+      getImageData: () => ({ data: [0, 0, 0, 255] }),
+    } as never);
+    const walls: { paymentMethods: Record<string, string>; buttonTheme: Record<string, string> }[] = [];
+    const themed: object[] = [];
+    const create = (type: string, o: (typeof walls)[number]) => {
+      if (type === "expressCheckout") walls.push(o);
+      const has = type === "expressCheckout" && o.paymentMethods.googlePay === "always";
+      const gone = type === "expressCheckout" && !has;
+      return {
+        mount() {},
+        on: (e: string, f: (ev: object) => void) =>
+          e === "ready" && setTimeout(() => f({ availablePaymentMethods: has ? { googlePay: true } : undefined })),
+        update(u: object) {
+          if (gone) throw new Error("destroyed");
+          if (has) themed.push(u);
+        },
+        destroy() {},
+      };
+    };
+    window.Stripe = (() => ({ elements: () => ({ create }) })) as never;
+    vi.resetModules();
+    const { DepositStep: Fresh } = await import("@/components/booking/deposit-step");
+    const { container } = render(
+      <Fresh
+        shell={shell}
+        body={body}
+        rows={rows}
+        after="After you pay, I email you."
+        onBooked={() => {}}
+        onTaken={() => {}}
+        onBack={() => {}}
+      />,
+    );
+    await vi.waitFor(() => expect(container.querySelectorAll(".f-wal > [data-on]")).toHaveLength(1));
+    const [apple, google] = container.querySelectorAll(".f-wal > div");
+    await vi.waitFor(() => expect(apple.className).toBe("hidden"));
+    expect(google.className).toBe("");
+    expect(walls.map((w) => Object.keys(w.paymentMethods).filter((k) => w.paymentMethods[k] === "always"))).toEqual([
+      ["applePay"],
+      ["googlePay"],
+    ]);
+    // Stripe has destroyed the missing one: its throw does not keep the other in the old theme
+    document.documentElement.setAttribute("data-theme", "light");
+    await vi.waitFor(() => expect(themed).toHaveLength(1));
+    document.documentElement.removeAttribute("data-theme");
+    // read in this order: what follows, the wallets, the card
+    const after = screen.getByText("After you pay, I email you.");
+    expect(after.compareDocumentPosition(apple) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(apple.compareDocumentPosition(screen.getByText("Card")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("confirms the same intent again on Try again, never a second one", async () => {
@@ -129,7 +183,11 @@ describe("DepositStep", () => {
       update() {},
       destroy() {},
     });
-    window.Stripe = (() => ({ elements: () => ({ create: field }), confirmCardPayment: async () => ({}), confirmPayment: async () => ({}) })) as never;
+    window.Stripe = (() => ({
+      elements: () => ({ create: field }),
+      confirmCardPayment: async () => ({}),
+      confirmPayment: async () => ({}),
+    })) as never;
     const made = vi.fn<(url: string) => Promise<Response>>(async () => Response.json({}));
     vi.stubGlobal("fetch", made);
     vi.resetModules();
