@@ -78,10 +78,6 @@
 .v3 .bx button{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:99px;background:none;color:inherit;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px var(--line);cursor:pointer;transition:background .15s,color .15s,scale .12s}
 .v3 .bx button:active{scale:.92}
 .v3 .bx button[aria-pressed="true"]{background:var(--ink);color:var(--bg);box-shadow:none}
-.v3 .bx button[aria-disabled="true"]{opacity:.4;cursor:default}
-.v3 .bx-n{display:flex;align-items:center;gap:4px}
-.v3 .bx-n output{width:26px;text-align:center;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
-.v3 .bx-n:has([data-off]) :is([data-off],output){visibility:hidden}
 .v3 .bx-total{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:0;font-size:20px;font-weight:800;letter-spacing:-.03em}
 .v3 .bx-total small{font-size:14px;font-weight:500;color:var(--mute)}
 .v3 .bx-total output{font-variant-numeric:tabular-nums}

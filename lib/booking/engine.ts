@@ -429,6 +429,7 @@ export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?:
       at: r.at,
       kind: r.call ? "call" : "booking",
       ref: r.id,
+      ...(!r.call && r.total != null ? { total: r.total } : {}),
       note: r.answers
         ? `${r.session}${ANSWERS_SEP}${answersLine(r.answers, Date.parse(r.at))}`
         : [r.session, [...(added ?? []), ...(r.paidInFull && due ? [`$${due} due for the extras`] : [])].join(", ")]

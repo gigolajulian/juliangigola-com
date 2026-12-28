@@ -220,23 +220,26 @@ describe.each([
 
 describe("extras", () => {
   it("go on the balance: the deposit stays, and the event, the mails and the lead's quote carry them", async () => {
-    await open("portraits", "photo:2,time,second");
+    await open("portraits", "rush,time,second");
     const form = stripeCalls.find((c) => c.url.endsWith("/payment_intents"))!.form;
     expect(form.get("amount")).toBe("25000");
     // a second graduate is not for portraits
-    expect(form.get("metadata[extras]")).toBe("photo:2,time");
+    expect(form.get("metadata[extras]")).toBe("time,rush");
     expect((await pay("portraits", 25000)).status).toBe(200);
     // 60 minutes and 30 more
     expect(Date.parse(busy[0].end) - Date.parse(busy[0].start)).toBe(90 * 6e4);
-    const words = "2 extra retouched photos, 30 more minutes for a third look";
+    const words = "30 more minutes for a third look, photos in 48 hours";
     expect(events[0].description).toContain(`Extras: ${words}`);
-    // 600 + 100 + 150, less 250
+    // 600 + 150 + 100, less 250
     expect(events[0].description).toContain("Due after the shoot: $600");
     const confirm = String(client.sent.at(-1)!.text);
     expect(confirm).toContain(`Extras: ${words}`);
     expect(confirm).toContain("The balance, $600, is due after the shoot.");
     expect(String(mail.sent.at(-1)!.text)).toContain("Due after the shoot: $600");
-    expect((await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!.quote).toBe(850);
+    const lead = (await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!;
+    expect(lead.quote).toBe(850);
+    // what a new gallery reads to tell this client from an earlier one (lib/proofs/terms.ts)
+    expect(lead.events.find((e) => e.kind === "booking")!.total).toBe(850);
   });
 
   it("a move keeps the extra half hour, and refuses a time without room for it", async () => {
