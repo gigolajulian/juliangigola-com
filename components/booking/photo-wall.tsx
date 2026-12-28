@@ -14,7 +14,8 @@ import type { ShellParts } from "@/components/enquiry/flow";
 
 /** A photo's `sizes`, also what /book warms for the other sessions (book.tsx). */
 export const WALL_SIZES = "(max-width: 800px) 50vw, (max-width: 1100px) and (orientation: portrait) 50vw, 23vw";
-const LAP_MS = 60_000;
+/** How long a photo takes to go by. A lap is a column of them, so a longer wall drifts no faster. */
+const PHOTO_MS = 15_000;
 
 /** Where the wall is: `off` holds the lap's time it was paused at. Kept by the page, as a step mounts the wall anew. */
 export type Drift = { from: number | null; off: number | null };
@@ -34,7 +35,7 @@ function PhotoWall({ photos, drift, name }: { photos: string[]; drift: React.Ref
     else if (d.off !== null) Object.assign(d, { from: now - d.off, off: null });
     const runs = [...box.current!.children].map((col, i) => {
       const a = col.firstElementChild!.animate([{ transform: "translateY(0)" }, { transform: "translateY(-50%)" }], {
-        duration: LAP_MS,
+        duration: (photos.length / 2) * PHOTO_MS,
         iterations: Infinity,
         direction: i ? "reverse" : "normal",
       });
