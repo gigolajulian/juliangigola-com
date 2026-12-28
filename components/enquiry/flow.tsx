@@ -7,7 +7,7 @@ import { TURNSTILE_FIELD } from "@/lib/turnstile";
 import { trailContext } from "@/components/analytics/visit-trail";
 import type { ContactState } from "@/lib/leads/enquiry";
 import type { Session } from "@/lib/booking/catalog";
-import { looksLikeEmail, pad } from "@/lib/utils";
+import { emailProblem, pad } from "@/lib/utils";
 import { useDs } from "@/lib/flags/ds";
 import { track } from "@/lib/analytics/track";
 
@@ -97,7 +97,11 @@ export function FlowShell({
                   {/* full prefetch: /book renders on request (it reads ?session=), so the default prefetch carries no page and the step back waited ~1.4s */}
                   <Link href={lead.href} prefetch data-back data-step aria-label={`Step 1, ${lead.name}`}>
                     {/* one space each side of the name: with the name hidden on phones the two collapse into one */}
-                    {pad(1)} <span className="nm" aria-hidden="true">{lead.name}</span> <span className="sr-only">{lead.name}</span> <Icon name="check" />
+                    {pad(1)}{" "}
+                    <span className="nm" aria-hidden="true">
+                      {lead.name}
+                    </span>{" "}
+                    <span className="sr-only">{lead.name}</span> <Icon name="check" />
                   </Link>
                 </li>
               ) : null}
@@ -106,9 +110,16 @@ export function FlowShell({
                 return (
                   <li key={n} className={i + 1 === at ? "cur" : done ? "done" : undefined} aria-current={i + 1 === at ? "step" : undefined}>
                     {pad(i + (lead ? 2 : 1))} {/* a phone hides the names off the current step: the reader keeps them */}
-                    <span className="nm" aria-hidden="true">{n}</span>
+                    <span className="nm" aria-hidden="true">
+                      {n}
+                    </span>
                     <span className="sr-only">{n}</span>
-                    {done ? <> <Icon name="check" /></> : null}
+                    {done ? (
+                      <>
+                        {" "}
+                        <Icon name="check" />
+                      </>
+                    ) : null}
                   </li>
                 );
               })}
@@ -291,7 +302,8 @@ export function Field({
 export const checkYou = (name: string, email: string) => {
   const err: Record<string, string> = {};
   if (!name.trim()) err.name = "Add your name";
-  if (!looksLikeEmail(email.trim())) err.email = "That email does not look right";
+  const bad = emailProblem(email);
+  if (bad) err.email = bad;
   return err;
 };
 
@@ -300,7 +312,8 @@ export const emailBlur = (email: string, setErr: React.Dispatch<React.SetStateAc
   setErr((e) => {
     const rest = { ...e };
     delete rest.email;
-    return email.trim() && !looksLikeEmail(email.trim()) ? { ...rest, email: "That email does not look right" } : rest;
+    const bad = email.trim() && emailProblem(email);
+    return bad ? { ...rest, email: bad } : rest;
   });
 
 /* ── the enquiry, shared by the note, the commission stepper and weddings ── */

@@ -44,7 +44,7 @@ describe("PlanForm", () => {
     fireEvent.click(send());
     expect(screen.getAllByRole("alert").map((x) => x.textContent)).toEqual([
       "Add your name",
-      "That email does not look right",
+      "Add your email",
       "Tell me what you have in mind",
     ]);
   });
@@ -94,11 +94,11 @@ describe("PlanForm", () => {
 
   it("an artist presskit is quoted, and lands in the inbox as one", () => {
     show();
-    pick(/^Artist presskit/);
+    pick(/^Artist press kit/);
     expect(field("type")!.value).toBe("presskit");
     expect(screen.queryByRole("button", { name: "Just send" })).toBeNull();
     expect(send().textContent).toContain("Send inquiry");
-    expect(screen.getByText("Artist presskits are by quote.")).toBeTruthy();
+    expect(screen.getByText("Artist press kits are by quote.")).toBeTruthy();
   });
 
   it("a consultation asks nothing more and leads to the call's calendar", async () => {

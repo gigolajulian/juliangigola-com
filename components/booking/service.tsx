@@ -54,7 +54,7 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
   const cut = page.h1One ? h1.indexOf(" in ") : -1;
   return (
     <div className="v3 contents">
-      <section className="v3page" id="p-service">
+      <section className="v3page" id="p-service" data-ask={page.slug === "brand-photography" ? "/contact/form?type=campaign" : undefined}>
         <div className="sv-hero">
           <header className="sv-top">
             {page.kicker ? <p className="lbl mute">{page.kicker}</p> : null}

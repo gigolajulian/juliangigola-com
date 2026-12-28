@@ -132,7 +132,7 @@ export function HomeFields(
           onChange={(next) => set("heroDisciplines", next)}
           addLabel="Add a discipline"
           searchLabel="Search disciplines"
-          emptyNote="Nothing picked, so the cover runs Editorial, Brand campaigns, Portraits, Mixed media, Artist presskit and Cover art, as it always has."
+          emptyNote="Nothing picked, so the cover runs Editorial, Brand campaigns, Portraits, Mixed media, Artist press kit and Cover art, as it always has."
           /* A warning, not a cap. A seventh row renders perfectly well and
              makes the cover taller than the screen — measured at 1280x700,
              six rows already put both buttons 198px under the fold — which

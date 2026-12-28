@@ -256,7 +256,7 @@ export const BOOKING_PAGES: BookingPage[] = [
       },
       {
         heading: "Models",
-        body: "Models have their own page, which covers what agencies and casting sites ask for. Model digitals are a separate session.",
+        body: "Models have their own page, which covers what agencies and casting sites ask for. Studio digitals are a separate session.",
         link: { href: "/headshots/models", label: "their own page" },
       },
       {
@@ -1101,7 +1101,7 @@ export const GUIDE_PAGES: GuidePage[] = [
       "Photographer in San Jose with a studio in the city: portraits, headshots, editorial and brand work, and travel to San Francisco, Oakland, and Santa Cruz.",
     h1: "San Jose Photographer",
     kicker: "",
-    lead: "I’m Julian Gigola. My studio is in San Jose, and most of my sessions happen there: portraits, headshots, graduation photos, and model digitals. I also shoot weddings, fashion editorials, brand campaigns, and music. I cover the South Bay, including SJSU and Santa Clara University, and travel to San Francisco, Oakland, and Santa Cruz for shoots farther out.",
+    lead: "I’m Julian Gigola. My studio is in San Jose, and most of my sessions happen there: portraits, headshots, graduation photos, and studio digitals. I also shoot weddings, fashion editorials, brand campaigns, and music. I cover the South Bay, including SJSU and Santa Clara University, and travel to San Francisco, Oakland, and Santa Cruz for shoots farther out.",
     rate: formatPrice(lowest),
     price: lowest,
     service: "Photography in San Jose",
@@ -1113,25 +1113,25 @@ export const GUIDE_PAGES: GuidePage[] = [
           `Portraits: ${formatPrice(portraits.from).toLowerCase()} for one hour and two looks`,
           `Headshots: ${formatPrice(heads.from).toLowerCase()}, ready in ${heads.turnaround}`,
           `Graduation: ${formatPrice(grad.from).toLowerCase()} for 90 minutes, SJSU and Santa Clara University included`,
-          `Model digitals: ${formatPrice(digitals.from).toLowerCase()}, ready in ${digitals.turnaround}`,
+          `Studio digitals: ${formatPrice(digitals.from).toLowerCase()}, ready in ${digitals.turnaround}`,
           "Weddings: quoted per wedding",
           "Editorial, brand, music, and event work: quoted per project",
         ],
       },
       {
         heading: "How to book",
-        body: "Pick a session and a time on my Book a session page, then pay the deposit by card to hold the date. The balance is due after the shoot. I send the studio address once you book. For weddings and commissions, book a 15-minute call or send the details through the Inquire form.",
+        body: "Pick a session and a time on my Book a session page, then pay the deposit by card to hold the date. The balance is due after the shoot. I send the studio address when I confirm with you after you book. For weddings and commissions, book a 15-minute call or send the details through the Inquire form.",
         link: { href: "/book", label: "Book a session" },
       },
     ],
     where: [
-      { name: "San Jose", note: "My studio. I send the exact address once you book." },
+      { name: "San Jose", note: "My studio. I send the address when I confirm with you after you book." },
       { name: "San Francisco", note: "I travel to San Francisco on request. Travel fees apply." },
       { name: "Oakland", note: "A travel fee applies." },
       { name: "Santa Cruz", note: "A travel fee applies." },
     ],
     faqs: [
-      { q: "Where is your studio?", a: "In San Jose. I send the exact address once you book." },
+      { q: "Where is your studio?", a: "In San Jose. I send the address when I confirm with you after you book." },
       {
         q: "Can we shoot somewhere other than the studio?",
         a: "Yes. Tell me the place in the form, or ask and I’ll suggest one that fits the look you want. More than 10 miles from downtown San Jose, a travel fee applies.",

@@ -483,8 +483,6 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .rail li.cur+li .nm{display:inline}
 .v3 .f-bar{position:sticky;bottom:0;margin:auto calc(-1 * var(--gr)) 0 calc(-1 * var(--g));padding:12px var(--gr) 16px var(--g);background:var(--bg);border-top:1px solid var(--line)}
 .v3 .f-bar .btn.fill{flex:1;justify-content:center}
-/* "Free 15 min call" (details step) takes its own row on a phone, under Back and the deposit button, which stays the loud one */
-.v3 .f-bar .f-call{flex:1 0 100%;justify-content:center;height:40px}
 /* the booked bar: a button too narrow for its label takes its own row, both full width, never a 3-line label (320, Mac walk 12-15) */
 .v3 .f-bar:has(a[download]) .btn{flex:1 0 auto;justify-content:center;white-space:nowrap}
 .v3 .days b{font-size:1.5rem}
@@ -2143,7 +2141,9 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .sj-h1{margin:0;font:900 clamp(3rem,6.6vw,7.6rem)/.88 var(--display);letter-spacing:-.05em}
 .v3 .sj-h1 span{display:block}
 /* the lead is set like About's bio (.ab-bio) */
-.v3 .sj-lead{margin:32px 0 0;max-width:52ch;font-size:clamp(1rem,calc(1.25*var(--v3u)),18px);line-height:1.55;color:color-mix(in srgb,var(--ink) 88%,transparent);text-align:justify;hyphens:auto;-webkit-hyphens:auto;text-wrap:pretty}
+.v3 .sj-lead{margin:32px 0 0;max-width:52ch;font-size:clamp(1rem,calc(1.25*var(--v3u)),18px);line-height:1.55;color:color-mix(in srgb,var(--ink) 88%,transparent);text-wrap:pretty}
+/* as .ab-bio: justified from 601px, left on a phone */
+@media (min-width:601px){.v3 .sj-lead{text-align:justify;hyphens:auto;-webkit-hyphens:auto}}
 .v3 .sj-copy .ctas{display:flex;gap:10px;margin-top:28px;flex-wrap:wrap}
 .v3 .sj-photo{margin:0}
 .v3 .sj-photo .frame{position:relative;aspect-ratio:3/4;border-radius:4px;overflow:hidden;background:var(--card)}

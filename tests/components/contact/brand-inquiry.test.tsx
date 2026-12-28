@@ -28,7 +28,8 @@ describe("BrandInquiry", () => {
   it("idle: the heading, the fields, the budget ranges and the honeypot", () => {
     render(<BrandInquiry />);
     expect(screen.getByRole("heading", { level: 1, name: "Brand campaign inquiry" })).toBeTruthy();
-    for (const l of ["Name", "Email", "Company", "Your role", "What the campaign is", "Timeline", "Anything else"]) expect(screen.getByLabelText(new RegExp(`^${l}`))).toBeTruthy();
+    for (const l of ["Name", "Email", "Company", "Your role", "What the campaign is", "Timeline", "Anything else"])
+      expect(screen.getByLabelText(new RegExp(`^${l}`))).toBeTruthy();
     expect(screen.getAllByRole("button", { pressed: false }).map((b) => b.textContent)).toEqual([
       "Under $5k",
       "$5k to $15k",
@@ -46,7 +47,7 @@ describe("BrandInquiry", () => {
     send();
     expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual([
       "Add your name",
-      "That email does not look right",
+      "Add your email",
       "Add your company",
       "Tell me what you have in mind",
       "Add a timeline",
@@ -69,7 +70,9 @@ describe("BrandInquiry", () => {
     send();
     await waitFor(() => expect(act.submitEnquiry).toHaveBeenCalled());
     const data = posted();
-    expect(Object.fromEntries(["form", "type", "name", "email", "org", "campaign", "timeline", "budget"].map((k) => [k, data.get(k)]))).toEqual({
+    expect(
+      Object.fromEntries(["form", "type", "name", "email", "org", "campaign", "timeline", "budget"].map((k) => [k, data.get(k)])),
+    ).toEqual({
       form: "brand",
       type: "campaign",
       name: "Ana Reyes",

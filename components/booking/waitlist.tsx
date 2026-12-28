@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { DEPOSIT_SESSIONS } from "@/lib/leads/deposit-terms";
 import { postJson } from "@/lib/http";
-import { looksLikeEmail } from "@/lib/utils";
+import { emailProblem } from "@/lib/utils";
 
 /* ── "Tell me when a date opens" (review A2) ─────────────────────────
  * An address left for one paid session, where the picker has no times to
@@ -39,7 +39,8 @@ export function Waitlist({ slug, month, call = false }: { slug: string; month?: 
         e.preventDefault();
         if (state === "busy") return;
         const email = String(new FormData(e.currentTarget).get("email") || "").trim();
-        if (!looksLikeEmail(email)) return setError("That email does not look right");
+        const bad = emailProblem(email);
+        if (bad) return setError(bad);
         setError("");
         setState("busy");
         const r = await postJson("/api/waitlist", { email, slug, ...(month ? { month } : {}) });

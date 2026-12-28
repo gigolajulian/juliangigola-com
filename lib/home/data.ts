@@ -239,7 +239,7 @@ export const TITLE_ROWS: TitleRow[] = [
   online("studio-digitals", "/model-digitals", "/work/sian/01.jpg"),
   {
     slug: "music-photography",
-    name: "Artist presskit",
+    name: "Artist press kit",
     len: mins("music-photography"),
     price: "Free call",
     call: true,

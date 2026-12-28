@@ -17,7 +17,7 @@ vi.mock("@/components/reference-picks", () => ({ ReferencePicks: () => null }));
 import { usePicker, type CardCtx, type Props } from "@/components/booking/picker/use-picker";
 import { BookSteps, useStepsLayout } from "@/components/booking/picker/steps";
 import { JgLoad } from "@/components/splash/jg-load";
-import { clock, fromIso, PHONE_BAD, TRAVEL_NOTE, type StepsSkin } from "@/components/booking/picker/parts";
+import { clock, fromIso, LIGHTS_NOTE, PHONE_BAD, STUDIO_NOTE, TRAVEL_NOTE, type StepsSkin } from "@/components/booking/picker/parts";
 import { forgetAllTimes } from "@/components/booking/picker/use-slots";
 
 /* The details step's two silent stops (site audit, 2026-12-27): a wrong phone says so at its own field, and a place outside
@@ -123,14 +123,16 @@ describe("the details step", () => {
     expect(screen.queryByText(TRAVEL_NOTE)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Your location" }));
     const place = screen.getByLabelText(/^Where\?/);
-    expect(document.getElementById(place.getAttribute("aria-describedby")!)!.textContent).toBe(TRAVEL_NOTE);
+    expect(document.getElementById(place.getAttribute("aria-describedby")!)!.textContent).toBe(`${LIGHTS_NOTE} ${TRAVEL_NOTE}`);
+    expect(screen.queryByText(STUDIO_NOTE)).toBeNull();
     type(/^Where\?/, "Palo Alto");
     go();
     expect((await screen.findByTestId("deposit")).textContent).toContain("Travel past 10 miles: Confirmed before the shoot");
   });
 
-  it("says nothing of travel for the studio", async () => {
+  it("says the studio is at my home before the deposit, and nothing of travel", async () => {
     await openDetails();
+    expect(screen.getByText(STUDIO_NOTE)).toBeTruthy();
     fill();
     go();
     expect((await screen.findByTestId("deposit")).textContent).not.toContain("Travel");

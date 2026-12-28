@@ -55,10 +55,16 @@ const ASK: Record<string, string> = { music: "coverart", fashion: "editorial", c
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 /** `bare`: no drifting phrase and no sink, the links and the last line only (the booking pages: Julian wanted a way around and the copyright, not the big text). */
+const still = () => () => {};
+/** Where the phrase goes: the page's own `data-ask` (a brand's page names its inquiry), else the sessions. */
+const askOf = () => document.querySelector("[data-ask]")?.getAttribute("data-ask") || "/book";
 export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
   const foot = React.useRef<HTMLElement>(null);
   const row = React.useRef<HTMLSpanElement>(null);
-  const phrase = phraseFor(usePathname());
+  const path = usePathname();
+  const ask = React.useSyncExternalStore(still, askOf, () => "/book");
+  // a brand is not sent to "Book a session with me"
+  const phrase = ask === "/book" ? phraseFor(path) : "Work with me";
   const gifts = useGifts();
 
   React.useEffect(() => {
@@ -256,7 +262,7 @@ export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
         </nav>
       ) : null}
       {bare ? null : (
-        <Link className="v4f-phrase" href="/book" aria-label={phrase}>
+        <Link className="v4f-phrase" href={ask} aria-label={phrase}>
           {/* shortcut: five copies cover a 3440px screen; add more if the phrase gets shorter or screens wider */}
           <span className="v4f-row" ref={row} aria-hidden>
             {[0, 1, 2, 3, 4].map((n) => (

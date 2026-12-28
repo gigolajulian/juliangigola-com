@@ -185,6 +185,16 @@ describe("PageFoot", () => {
     expect(document.body.textContent).toContain(`© ${new Date().getFullYear()} Julian Gigola`);
   });
 
+  it("sends a brand's page to its own inquiry, not the sessions", () => {
+    render(
+      <>
+        <section data-ask="/brand-inquiry" />
+        <PageFoot />
+      </>,
+    );
+    expect(screen.getByRole("link", { name: "Work with me" }).getAttribute("href")).toBe("/brand-inquiry");
+  });
+
   it("says Book me off a project page and the same line on every visit to one", () => {
     render(<PageFoot />);
     expect(screen.getByRole("link", { name: "Book me" }).getAttribute("href")).toBe("/book");

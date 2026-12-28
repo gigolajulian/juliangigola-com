@@ -71,12 +71,23 @@ describe("confirmMail", () => {
     const soon = confirmMail({ ...full, kind: "headsup" }).text;
     expect(soon).toContain("your mini session is on");
     expect(confirmMail({ ...full, firstStart: "2026-11-20T18:00:00Z", moves: 1 }).text).toContain("The payment moved with the new time.");
-    expect(confirmMail(full).text).toContain("Refundable up to 7 days before. After that, move your time once or send someone in your place.");
+    expect(confirmMail(full).text).toContain(
+      "Refundable up to 7 days before. After that, move your time once or send someone in your place.",
+    );
     for (const t of [soon, confirmMail(full).text, confirmMail({ ...full, kind: "reminder" }).text])
       expect(t).not.toMatch(/deposit|balance/i);
     // A normal session keeps its words.
     expect(confirmMail({ ...base, kind: "headsup", deposit }).text).toContain("your");
     expect(confirmMail({ ...base, deposit }).text).toContain("the deposit moves with it.");
+  });
+
+  it("says a video call's link follows when none was made, and that the studio address comes separately", () => {
+    const call = { ...base, call: true, where: undefined };
+    expect(confirmMail({ ...call, via: "Video" }).text).toContain("I’ll email you the video link before the call.");
+    expect(confirmMail({ ...call, via: "Phone" }).text).toContain("I’ll call you then.");
+    const address = "I send the studio address myself, separately from this email.";
+    expect(confirmMail({ ...base, where: "Studio" }).text).toContain(address);
+    expect(confirmMail({ ...base, where: "Palo Alto" }).text).not.toContain(address);
   });
 
   it("writes the reminder and the deposit receipt", () => {
@@ -110,7 +121,14 @@ describe("confirmMail", () => {
   });
 
   it("says a full gift paid the whole session: Paid in full, nothing due on the day", () => {
-    const deposit = { ref: "gift:JG-ABCD-EFGH:1", gift: "JG-ABCD-EFGH", at: "2026-11-01T18:00:00Z", amount: 650, fee: 10, paidInFull: true as const };
+    const deposit = {
+      ref: "gift:JG-ABCD-EFGH:1",
+      gift: "JG-ABCD-EFGH",
+      at: "2026-11-01T18:00:00Z",
+      amount: 650,
+      fee: 10,
+      paidInFull: true as const,
+    };
     const m = confirmMail({ ...base, deposit });
     expect(m.text).toContain("Paid in full: $650.00");
     expect(m.text).toContain("Gift code: JG-ABCD-EFGH");
@@ -200,11 +218,16 @@ describe("sendCancelled", () => {
     expect(restored).toContain(
       "Your gift code was restored, not refunded to a card. Code: JG-ABCD-EFGH, worth $250, good until November 11, 2027. It works for a portrait session at juliangigola.com/book.",
     );
-    expect(await say("restored", true)).toContain("I had to cancel this one, and I\u2019m sorry for the change. Your gift code was restored");
-    expect(await say("expired")).toContain("I restored your gift code JG-ABCD-EFGH, but it expired on November 11, 2027, so it can no longer be used.");
+    expect(await say("restored", true)).toContain(
+      "I had to cancel this one, and I\u2019m sorry for the change. Your gift code was restored",
+    );
+    expect(await say("expired")).toContain(
+      "I restored your gift code JG-ABCD-EFGH, but it expired on November 11, 2027, so it can no longer be used.",
+    );
     expect(await say("kept")).toContain("so your gift code JG-ABCD-EFGH was used and is not restored.");
     expect(await say("late")).toContain("I\u2019ll restore it by hand and email you.");
-    for (const state of ["restored", "expired", "kept", "late"] as const) expect(await say(state)).not.toMatch(/\u2014|!|deposit is refunded/);
+    for (const state of ["restored", "expired", "kept", "late"] as const)
+      expect(await say(state)).not.toMatch(/\u2014|!|deposit is refunded/);
   });
 
   it("leaves no empty line pairs when there is no deposit", async () => {

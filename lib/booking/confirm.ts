@@ -2,7 +2,7 @@ import { duration, EARLY_SHARE, MINI_MOVES, MINI_POLICY, PART_SHARE, REFUND_HOUR
 import { pacificFormat, whenPT } from "@/lib/time-zone";
 import { LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import { miniOf } from "@/lib/booking/minis";
-import { depositPaid, recordBooking, type BookingEnv, type BookingRecord } from "@/lib/booking/engine";
+import { depositPaid, recordBooking, type BookingEnv, type BookingRecord, type CallVia } from "@/lib/booking/engine";
 import { logMail, recordLead } from "@/lib/leads/lead-store";
 import { manageLinks } from "@/lib/booking/manage-link";
 import { alertAndLog } from "@/lib/leads/hello-log";
@@ -37,6 +37,8 @@ export type Confirm = {
   session: string;
   /** Free calls read differently from shoots. */
   call?: boolean;
+  /** How a free call is held. */
+  via?: CallVia;
   start: string;
   end?: string;
   where?: string;
@@ -72,6 +74,7 @@ export const confirmOf = (r: BookingRecord, manage: Awaited<ReturnType<typeof ma
   email: r.email,
   session: r.session,
   call: r.call,
+  via: r.via,
   start: r.start,
   end: r.end,
   where: r.where,
@@ -145,10 +148,10 @@ export function confirmMail(c: Confirm) {
         ? `${first(c.name)}, your ${c.session.toLowerCase()} is tomorrow at ${hour}.${c.where?.startsWith("http") ? " The Meet link is below." : ""}`
         : `${first(c.name)}, your ${kind} session is tomorrow at ${hour}. Give yourself time to get there.`
       : c.call
-        ? `Thanks, ${first(c.name)}. Your ${c.session.toLowerCase()} is booked. ${c.where?.startsWith("http") ? "Join with the Meet link below at that time." : "I’ll call you then."}`
+        ? `Thanks, ${first(c.name)}. Your ${c.session.toLowerCase()} is booked. ${c.where?.startsWith("http") ? "Join with the Meet link below at that time." : c.via === "Video" ? "I’ll email you the video link before the call." : "I’ll call you then."}`
         : c.full
           ? `Thanks, ${first(c.name)}. Your spot in ${c.session} is booked and paid. See you there.`
-          : `Thanks, ${first(c.name)}. Your ${sessionWord(c.session)} session is booked. I’ll call you before the day to go over the concept, rate, and schedule.`;
+          : `Thanks, ${first(c.name)}. Your ${sessionWord(c.session)} session is booked. I’ll call you before the day to go over the concept, rate, and schedule.${/studio/i.test(c.where ?? "") ? " I send the studio address myself, separately from this email." : ""}`;
   // The length as the booking card says it: "Sat, Nov 8, 10:00 to 11:00 AM PST, 60 minutes".
   const mins = c.end ? Math.round((+new Date(c.end) - +new Date(c.start)) / 60000) : 0;
   const rows: [string, string][] = [
