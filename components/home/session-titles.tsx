@@ -3,6 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { Icon } from "@/components/site/icon";
 import { matches } from "@/lib/device";
 import { TITLE_ROWS } from "@/lib/home/data";
 
@@ -50,6 +51,9 @@ export function SessionTitles({
           >
             <b>{r.name}</b>
             {r.call ? null : <span>{r.price}</span>}
+            <i className="mt-go" aria-hidden>
+              <Icon name="right" />
+            </i>
           </a>
         </li>
       ) : null,
@@ -62,7 +66,9 @@ export function SessionTitles({
       <ul className="mt-ti">{group(true)}</ul>
       <p className="mt-tf">
         <span>{next ? `Next open ${next}` : null}</span>
-        <Link href="/book">All sessions</Link>
+        <Link className="btn" href="/book">
+          All sessions <Icon name="right" />
+        </Link>
       </p>
     </>
   );
