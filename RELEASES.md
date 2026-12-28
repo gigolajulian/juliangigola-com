@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.674
+
+One budget slider, up to $50,000+, on the call page and both inquiry forms, and every session starts on the hour.
+
 ## v3.0.673
 
 On phones, the contact page's commission link sits beside Book a session, on the first screen.

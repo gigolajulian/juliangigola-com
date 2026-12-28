@@ -6,8 +6,9 @@ vi.stubGlobal(
   "fetch",
   vi.fn(() => Promise.reject(new Error("offline"))),
 );
-// ReferencePicks touches these on mount; jsdom has neither.
+// ReferencePicks and the steps rail touch these; jsdom has none of them.
 Element.prototype.scrollTo = () => {};
+Element.prototype.scrollIntoView ??= () => {};
 const emptyFiles = () => Object.assign(document.createElement("input"), { type: "file" }).files;
 vi.stubGlobal(
   "DataTransfer",
@@ -68,5 +69,44 @@ describe("CommissionForm", () => {
     render(<CommissionForm />);
     expect(screen.getByRole("list", { name: "Steps" }).querySelector('[aria-current="step"]')?.textContent).toContain("Project");
     expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
+  });
+
+  const dial = () => screen.getByRole("slider", { name: "Budget" });
+  const said = () => dial().getAttribute("aria-valuetext");
+  const next = () => fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  const detail = () => document.querySelector<HTMLInputElement>("input[name=detail]")?.value;
+
+  it("asks the budget on the dial, sends what it says, and nothing until it is set", () => {
+    render(<CommissionForm />);
+    fireEvent.click(screen.getByRole("button", { name: /^Editorial/ }));
+    next();
+    expect(said()).toBe("Not set");
+    expect(detail()).toBe("Editorial");
+    fireEvent.keyDown(dial(), { key: "End" });
+    fireEvent.click(screen.getByRole("button", { name: "Flexible" }));
+    expect(detail()).toBe("Editorial · Flexible · $50,000+");
+    // on to the next step and back: the dial still holds it
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(said()).toBe("$50,000+");
+    fireEvent.click(screen.getByRole("button", { name: "Not sure yet" }));
+    expect(detail()).toBe("Editorial · Flexible · Not sure yet");
+    fireEvent.click(screen.getByRole("button", { name: "Not sure yet" }));
+    expect(detail()).toBe("Editorial · Flexible");
+  });
+
+  it.each([
+    ["$7,500", "$7,500", "Editorial · Flexible · $7,500"],
+    ["Not sure yet", "Not sure yet", "Editorial · Flexible · Not sure yet"],
+    ["$2k to $5k", "Not set", "Editorial · Flexible"], // a range, from before the dial
+  ])("a draft with the budget %s comes back through a reload", (budget, shown, sent) => {
+    const nav = vi.spyOn(performance, "getEntriesByType").mockReturnValue([{ type: "reload" } as unknown as PerformanceEntry]);
+    const v = { place: "Oakland", name: "", email: "", org: "", msg: "" };
+    sessionStorage.setItem("jg-commission", JSON.stringify({ k: 2, kinds: ["Editorial"], pick: { when: "Flexible", budget }, v }));
+    render(<CommissionForm />);
+    expect(said()).toBe(shown);
+    expect(detail()).toBe(`${sent} · Oakland`);
+    nav.mockRestore();
+    sessionStorage.clear();
   });
 });
