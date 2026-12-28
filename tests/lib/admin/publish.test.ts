@@ -69,6 +69,32 @@ describe("loadRepo", () => {
   });
 });
 
+describe("publishDraft and a price that cannot go on the site", () => {
+  const publish = (from: number | null) =>
+    publishDraft({
+      token: "tok",
+      sha: "sha1",
+      draft: { ...site, sessions: [{ slug: "portraits", name: "Portraits", from }] } as never,
+      manifest: empty(),
+      manifestMoved: false,
+      baseline: empty(),
+      reframed: {},
+      bts: {},
+      uploads: {},
+      onStatus: vi.fn(),
+    });
+
+  it("refuses it before anything is read or written, and says which and why", async () => {
+    for (const bad of [0, -1, 450.5, 100]) expect(await publish(bad)).toEqual({ error: expect.stringMatching(/^Not published\. Portraits price: /) });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(gh.commitFiles).not.toHaveBeenCalled();
+  });
+  it("publishes a price above the deposit, and one left empty", async () => {
+    for (const ok of [600, null]) expect(await publish(ok)).not.toHaveProperty("error");
+    expect(gh.commitFiles).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("publishDraft", () => {
   const args = (over: Partial<Parameters<typeof publishDraft>[0]> = {}) => ({
     token: "tok",

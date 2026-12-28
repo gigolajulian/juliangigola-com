@@ -8,6 +8,7 @@ import * as React from "react";
 import { AdminPicker } from "@/components/admin/editor/admin-picker";
 import type { AdminProject, PickerItem } from "@/components/admin/editor/props";
 import type { SiteContent, Testimonial } from "@/lib/content";
+import { priceProblem } from "@/lib/rates";
 import { pad } from "@/lib/utils";
 
 export type FieldsProps = {
@@ -190,50 +191,65 @@ export function SessionFields(p: FieldsProps) {
         session client leaving without inquiring.
       </p>
 
-      {draft.sessions.map((session, i) => (
-        <div key={session.slug} className="flex flex-col gap-4 border-t border-border pt-6">
-          <h3 className="font-display text-xl uppercase tracking-[0]">{session.name}</h3>
+      {draft.sessions.map((session, i) => {
+        const why = priceProblem(session.slug, session.from);
+        return (
+          <div key={session.slug} className="flex flex-col gap-4 border-t border-border pt-6">
+            <h3 className="font-display text-xl uppercase tracking-[0]">{session.name}</h3>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Price (USD)" hint="Empty means “On request”.">
-              <input
-                type="number"
-                min={0}
-                step={50}
-                value={session.from ?? ""}
-                onChange={(e) =>
-                  updateSession(i, {
-                    from: e.target.value === "" ? null : Number(e.target.value),
-                  })
-                }
-                placeholder="On request"
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-2">
+                <Field label="Price (USD)" hint="Empty means “On request”.">
+                  <input
+                    type="number"
+                    aria-invalid={!!why}
+                    aria-describedby={why ? `price-${session.slug}` : undefined}
+                    min={0}
+                    step={50}
+                    value={session.from ?? ""}
+                    onChange={(e) =>
+                      updateSession(i, {
+                        from: e.target.value === "" ? null : Number(e.target.value),
+                      })
+                    }
+                    placeholder="On request"
+                    className={inputClass}
+                  />
+                </Field>
+                <p id={`price-${session.slug}`} role="status" className="text-sm text-destructive empty:hidden">
+                  {why}
+                </p>
+              </div>
+              <Field label="Turnaround">
+                <input
+                  type="text"
+                  value={session.turnaround}
+                  onChange={(e) => updateSession(i, { turnaround: e.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+
+            <Field label="Blurb">
+              <textarea
+                rows={2}
+                value={session.blurb}
+                onChange={(e) => updateSession(i, { blurb: e.target.value })}
                 className={inputClass}
               />
             </Field>
-            <Field label="Turnaround">
-              <input
-                type="text"
-                value={session.turnaround}
-                onChange={(e) => updateSession(i, { turnaround: e.target.value })}
+
+            <Field label="What’s included" hint="One per line.">
+              <textarea
+                rows={4}
+                value={session.includes.join("\n")}
+                onChange={(e) => updateSession(i, { includes: splitLines(e.target.value) })}
                 className={inputClass}
               />
             </Field>
           </div>
-
-          <Field label="Blurb">
-            <textarea rows={2} value={session.blurb} onChange={(e) => updateSession(i, { blurb: e.target.value })} className={inputClass} />
-          </Field>
-
-          <Field label="What’s included" hint="One per line.">
-            <textarea
-              rows={4}
-              value={session.includes.join("\n")}
-              onChange={(e) => updateSession(i, { includes: splitLines(e.target.value) })}
-              className={inputClass}
-            />
-          </Field>
-        </div>
-      ))}
+        );
+      })}
     </Area>
   );
 }
