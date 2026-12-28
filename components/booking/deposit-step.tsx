@@ -340,7 +340,8 @@ export function DepositStep({
             amount: usd * 100,
             currency: "usd",
             allowedPaymentMethodTypes: ["card"],
-            appearance: { variables: { borderRadius: "2px" } },
+            // the corners of the place it mounts in (`.f-wal>div`), so the button and its line agree
+            appearance: { variables: { borderRadius: getComputedStyle(apple.current!).borderTopLeftRadius } },
           });
           const wall = express.create("expressCheckout", {
             paymentMethods: {
