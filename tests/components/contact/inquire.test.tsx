@@ -71,6 +71,17 @@ describe("CommissionForm", () => {
     expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
   });
 
+  it("shows the picks on the button's right, and Back is there from the second step", () => {
+    render(<CommissionForm />);
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Editorial" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cover art" }));
+    expect(document.querySelector(".cw-pick")?.textContent).toBe("Editorial +1");
+    fireEvent.click(document.querySelector<HTMLElement>(".cw-go")!);
+    expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
+    expect(document.querySelector(".cw-pick")).toBeNull();
+  });
+
   const dial = () => screen.getByRole("slider", { name: "Budget" });
   const said = () => dial().getAttribute("aria-valuetext");
   const next = () => fireEvent.click(screen.getByRole("button", { name: "Continue" }));
