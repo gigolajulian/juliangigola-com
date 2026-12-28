@@ -25,7 +25,7 @@ export type Stripe = {
 };
 export type Element = {
   mount: (el: HTMLElement) => void;
-  on: (e: string, f: (ev: { availablePaymentMethods?: object; complete?: boolean }) => void) => void;
+  on: (e: string, f: (ev: { availablePaymentMethods?: object; complete?: boolean; resolve?: (o: object) => void }) => void) => void;
   update: (o: object) => void;
   destroy: () => void;
 };
@@ -305,10 +305,11 @@ export function DepositStep({
     let gaveUp = false;
     const made: Element[] = [];
     /* One per wallet. Stripe takes a button's color only when it is made (`update` ignores `buttonTheme`), so light and dark
-       build it again in its place: never one the browser lacks, nor while a payment is on its way. */
+       build it again in its place: never one the browser lacks, nor while its sheet is open or a payment is on its way. */
     type Wallet = "applePay" | "googlePay";
     const walls: { k: Wallet; el: Element; dark: boolean; lacks?: boolean }[] = [];
     let build: ((k: Wallet) => (typeof walls)[number]) | undefined;
+    let sheet = false;
     let confirming = false;
     loadStripe()
       .then((s) => {
@@ -373,6 +374,16 @@ export function DepositStep({
           };
           wall.on("ready", (e) => has(!!e.availablePaymentMethods));
           wall.on("loaderror", () => has(false));
+          // Stripe opens the sheet only once a click it told of is resolved, within a second
+          wall.on("click", (e) => {
+            e.resolve?.({});
+            sheet = true;
+          });
+          // it can also come after `confirm`, whose payment then still holds the button
+          wall.on("cancel", () => {
+            sheet = false;
+            retheme();
+          });
           wall.on("confirm", async () => {
             setError("");
             confirming = true;
@@ -393,7 +404,7 @@ export function DepositStep({
             } catch {
               now.current.back(PAY_FAILED);
             } finally {
-              confirming = false;
+              sheet = confirming = false;
               retheme();
             }
           });
@@ -419,10 +430,11 @@ export function DepositStep({
     };
     // Light and dark, as the rest of the card.
     const retheme = () => {
-      if (gone || !box.current) return;
+      // an end screen ("taken", "refunded") has no fields and no wallets
+      if (gone || !box.current || !apple.current || !google.current) return;
       made.forEach((f) => f.update({ style: fieldStyle(box.current!) }));
       const dark = walletTheme(box.current).applePay === "black";
-      if (confirming || !build) return;
+      if (sheet || confirming || !build) return;
       walls.forEach((w, i) => {
         if (w.lacks || w.dark === dark) return;
         drop(w.el);

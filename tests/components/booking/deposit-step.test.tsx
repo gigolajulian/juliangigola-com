@@ -80,6 +80,7 @@ describe("DepositStep", () => {
     let ink = 0;
     let pays: () => Promise<object> = async () => ({});
     const confirms: ((ev: object) => void)[] = [];
+    const wallet: Record<string, (ev: object) => void> = {};
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
       fillRect() {},
       getImageData: () => ({ data: [ink, ink, ink, 255] }),
@@ -94,6 +95,7 @@ describe("DepositStep", () => {
         mount() {},
         on: (e: string, f: (ev: object) => void) => {
           if (e === "confirm" && has) confirms.push(f);
+          if (has) wallet[e] = f;
           if (e === "ready") setTimeout(() => f({ availablePaymentMethods: has ? { googlePay: true } : undefined }));
         },
         update() {
@@ -139,25 +141,53 @@ describe("DepositStep", () => {
     document.documentElement.classList.add("x");
     await new Promise((go) => setTimeout(go, 60));
     expect(walls).toHaveLength(3);
+    const theme = async (to: "light" | "dark") => {
+      ink = to === "dark" ? 255 : 0;
+      document.documentElement.setAttribute("data-theme", to);
+      await new Promise((go) => setTimeout(go, 60));
+    };
+    // under an open sheet the button stays; the click is let through at once, and a cancel takes the new color
+    const resolve = vi.fn();
+    wallet.click({ resolve });
+    expect(resolve).toHaveBeenCalledTimes(1);
+    await theme("light");
+    expect(walls).toHaveLength(3);
+    wallet.cancel({});
+    expect(walls).toHaveLength(4);
+    expect(walls[3].buttonTheme.googlePay).toBe("white");
+    await theme("dark");
+    expect(walls).toHaveLength(5);
     // while a payment is on its way the button stays, and takes the new color once the payment is over
     let fail = (_: object) => {};
     vi.stubGlobal("fetch", async () => Response.json({ clientSecret: "pi_1_secret_x", intentId: "pi_1" }));
     pays = () => new Promise((go) => (fail = go));
+    wallet.click({ resolve });
     confirms.at(-1)!({});
-    ink = 0;
-    document.documentElement.setAttribute("data-theme", "light");
-    await new Promise((go) => setTimeout(go, 60));
-    expect(walls).toHaveLength(3);
+    await theme("light");
+    // some browsers say cancel after confirm: the payment still holds the button
+    wallet.cancel({});
+    expect(walls).toHaveLength(5);
     fail({ error: { type: "card_error", message: "Declined." } });
-    await vi.waitFor(() => expect(walls).toHaveLength(4));
-    expect(walls[3].buttonTheme.googlePay).toBe("white");
+    await vi.waitFor(() => expect(walls).toHaveLength(6));
+    expect(walls[5].buttonTheme.googlePay).toBe("white");
     expect(container.querySelectorAll(".f-wal > [data-on]")).toHaveLength(1);
-    document.documentElement.removeAttribute("data-theme");
-    document.documentElement.classList.remove("x");
     // read in this order: what follows, the wallets, the card
     const after = screen.getByText("After you pay, I email you.");
     expect(after.compareDocumentPosition(apple) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(apple.compareDocumentPosition(screen.getByText("Card")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // an end screen has no wallets: light and dark there builds nothing and throws nothing
+    const errors: unknown[] = [];
+    const caught = (e: ErrorEvent) => (e.preventDefault(), errors.push(e.error));
+    window.addEventListener("error", caught);
+    vi.stubGlobal("fetch", async () => Response.json({ error: "Taken.", code: "taken" }, { status: 409 }));
+    confirms.at(-1)!({});
+    await vi.waitFor(() => expect(container.querySelector(".f-wal")).toBeNull());
+    await theme("dark");
+    window.removeEventListener("error", caught);
+    expect(errors).toEqual([]);
+    expect(walls).toHaveLength(6);
+    document.documentElement.removeAttribute("data-theme");
+    document.documentElement.classList.remove("x");
   });
 
   it("confirms the same intent again on Try again, never a second one", async () => {
