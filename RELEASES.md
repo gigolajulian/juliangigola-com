@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.682
+
+Rounded the Apple Pay and Google Pay buttons on the deposit step to match the site.
+
 ## v3.0.681
 
 Put twelve photos on the Model test and Studio digitals booking walls, with Yves first on digitals, and slowed the homepage client bar.
