@@ -14,7 +14,6 @@ import { Icon } from "@/components/site/icon";
 import {
   Failed,
   Field,
-  FlowShell,
   FoundMe,
   Hidden,
   NEED_MSG,
@@ -28,7 +27,8 @@ import { Budget } from "@/components/enquiry/budget";
 import { useDraft } from "@/components/enquiry/draft";
 import { usePlanForm } from "@/lib/flags/planform";
 import { budgetOf, budgetSaid, takeAnswers, type Answers } from "@/lib/booking/call-questions";
-import { CALL_CARD, DOORS } from "@/lib/photos";
+import { STILL, WallShell, type Drift } from "@/components/booking/photo-wall";
+import { CALL_CARD, COMMISSION_WALL, DOORS } from "@/lib/photos";
 
 /* Its own chunk: nothing of the planner loads while its flag is off. */
 const PlanForm = dynamic(() => import("@/components/contact/plan-form").then((m) => m.PlanForm));
@@ -309,7 +309,21 @@ export function CommissionForm() {
   const [err, setErr] = React.useState<Record<string, string>>({});
   const f = (key: keyof typeof v) => ({ k: key, value: v[key], err: err[key], onChange: (x: string) => setV({ ...v, [key]: x }) });
   const at = sent ? 4 : k;
-  const top = () => scrollTo(0, 0);
+  const drift = React.useRef<Drift>({ ...STILL }); // the wall goes on from where it was, step to step
+  /** Set by Continue, Back, and a sent form, never by a draft coming back: then the new step's heading takes the focus, as on booking. */
+  const moved = React.useRef(false);
+  const page = React.useRef<HTMLDivElement>(null);
+  const top = () => {
+    moved.current = true;
+    scrollTo(0, 0);
+  };
+  React.useEffect(() => {
+    const h = moved.current || at === 4 ? page.current?.querySelector<HTMLElement>("h1") : null;
+    moved.current = false;
+    if (!h) return;
+    h.tabIndex = -1;
+    h.focus({ preventScroll: true });
+  }, [at]);
   // A project page's Inquire names the job (?type) and the set (?ref).
   const [seen, setSeen] = React.useState("");
   React.useEffect(() => {
@@ -346,10 +360,9 @@ export function CommissionForm() {
     sent,
   );
 
-  const sum: [string, React.ReactNode][] = [["Project", kinds.length ? kinds.join(", ") : "Not picked yet"]];
-  if (at >= 2 && pick.when) sum.push(["When", pick.when]);
-  if (at >= 2 && pick.budget) sum.push(["Budget", pick.budget]);
-  if (at >= 3 && v.org) sum.push(["From", v.org]);
+  /** What this step has so far, on the button's right. */
+  const picked =
+    at === 1 && kinds.length ? `${kinds[0]}${kinds.length > 1 ? ` +${kinds.length - 1}` : ""}` : at === 2 ? pick.budget || pick.when : "";
 
   let head: string,
     sub: string,
@@ -360,26 +373,24 @@ export function CommissionForm() {
     sub = "Campaigns, editorial, cover art, and press kits. I’ll reply with an approach and a quote.";
     body = (
       <>
-        <span className="lbl mute">Pick all that fit</span>
-        <div className="kinds">
-          {KINDS.map((x) => {
-            const on = kinds.includes(x);
-            return (
-              <button
-                key={x}
-                type="button"
-                className="kind"
-                aria-pressed={on}
-                onClick={() => setKinds(on ? kinds.filter((y) => y !== x) : [...kinds, x])}
-              >
-                <b>
+        <div className="fld" role="group" aria-label="Pick all that fit">
+          <span className="lbl mute">Pick all that fit</span>
+          <div className="wrapopts lbl">
+            {KINDS.map((x) => {
+              const on = kinds.includes(x);
+              return (
+                <button
+                  key={x}
+                  type="button"
+                  className="opt"
+                  aria-pressed={on}
+                  onClick={() => setKinds(on ? kinds.filter((y) => y !== x) : [...kinds, x])}
+                >
                   {x}
-                  {x === "Something else" ? <Icon name="right" /> : null}
-                </b>
-                <span className="lbl">{on ? "Picked" : ""}</span>
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
         </div>
         <p className="lbl mute in-alt">
           Portrait or headshot? <Link href="/book">Book a session</Link>
@@ -461,7 +472,7 @@ export function CommissionForm() {
   };
 
   return (
-    <div className="v3 contents">
+    <div className="v3 contents" ref={page}>
       <section className="v3page" id="p-flow">
         <form
           noValidate
@@ -472,7 +483,7 @@ export function CommissionForm() {
         >
           <Hidden type={TYPE[kinds[0]] ?? "other"} detail={detail} />
           <input type="hidden" name="message" value={message} />
-          <FlowShell
+          <WallShell
             h1
             steps={["Project", "Scope", "You", "Sent"]}
             at={at}
@@ -480,28 +491,32 @@ export function CommissionForm() {
             head={head}
             sub={sub}
             body={body}
-            bar={
-              <>
-                {at > 1 && at < 4 ? (
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => {
-                      setK(at - 1);
-                      top();
-                    }}
-                  >
-                    Back
-                  </button>
-                ) : null}
-                <SendButton st={st} pending={pending} ts={ts}>
-                  {cta}
-                </SendButton>
-              </>
+            back={
+              at > 1 && at < 4
+                ? () => {
+                    setK(at - 1);
+                    top();
+                  }
+                : undefined
             }
-            photo={{ d: DOORS.commissions.d, l: DOORS.commissions.d }}
+            bar={
+              <SendButton st={at === 4 ? 0 : st} pending={pending} ts={ts} className="btn fill cw-go">
+                {picked ? (
+                  <>
+                    <span>{cta}</span>{" "}
+                    <span className="cw-pick" aria-hidden="true">
+                      {picked}
+                    </span>
+                  </>
+                ) : (
+                  cta
+                )}
+              </SendButton>
+            }
+            sum={[]}
+            photos={COMMISSION_WALL}
+            drift={drift}
             name="Commissions"
-            sum={sum}
           />
         </form>
       </section>
