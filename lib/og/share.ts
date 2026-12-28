@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { isSpec } from "@/lib/work/brand-blocks";
+import { isSpec } from "@/lib/work/spec";
 
 /** The share text every page uses: "<Name> | Julian Gigola" and one line.
     `title` is the bare name; the root template adds the rest to <title>.

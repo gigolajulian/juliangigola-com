@@ -1,3 +1,4 @@
+import { isSpec } from "@/lib/work/spec";
 import { getProject } from "@/lib/work/work";
 import type { Frame, Project } from "@/lib/work/work-types";
 
@@ -90,11 +91,6 @@ export const BRANDS: Brand[] = [
   { slug: "hua", frames: f("hua", "16", "04", "15"), year: "2026", use: "Clothing drop", mark: [{ client: "hua" }] },
   { slug: "hellamack", frames: f("hellamack", "01", "02", "05"), year: "2023", use: "Clothing drop", mark: null },
 ];
-
-const SPEC = new Set(BRANDS.filter((b) => b.spec).map((b) => b.slug));
-
-/** Spec work: shot for the portfolio, not hired by the brand. */
-export const isSpec = (slug: string) => SPEC.has(slug);
 
 /** A project's label, saying so when the project is spec work: "Campaign · spec", as long as "Brand Campaigns", so it
     fits the one-line captions on a phone (the longer label lost the word "spec" to the ellipsis at 390). */
