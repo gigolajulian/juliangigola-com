@@ -276,8 +276,9 @@ export function stage(p: Pick<Proof, "sentAt" | "firstViewAt" | "firstSelectAt" 
 
 /** A new gallery's settings. Who gets another count or price: `lib/proofs/terms.ts`. */
 export const DEFAULTS = { included: 10, price: EXTRA_PHOTO, days: 14, watermark: true } as const;
-/** What Lightroom's form sends as the price on every gallery (`GallerySettings.lua`), touched or not: never read as typed. */
-export const LIGHTROOM_PRICE = 15;
+/** What Lightroom's form sends as the price on every gallery (`GallerySettings.lua`), touched or not: never read as typed.
+    25 since plugin 1.2.21; galleries saved in Lightroom before it keep sending 15. */
+export const LIGHTROOM_PRICES: readonly unknown[] = [15, 25];
 
 export const proofKey = (token: string) => `proof:${token}`;
 export const aliasKey = (id: string) => `proofalias:${id}`;

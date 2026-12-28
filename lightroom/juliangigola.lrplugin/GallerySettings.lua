@@ -9,7 +9,9 @@
 
 local M = {}
 
-M.DEFAULTS = { email = "", note = "", included = 10, price = 15, days = 14 }
+-- The site reads this price, and the 15 saved before 1.2.21, as untouched: the client's booking decides
+-- (LIGHTROOM_PRICES in lib/proofs/proof-model.ts, change it there first).
+M.DEFAULTS = { email = "", note = "", included = 10, price = 25, days = 14 }
 
 --- The fields to send. `isNew`: no remote gallery yet. A nil watermark is left out of the table, so it is not sent.
 function M.fields(cs, isNew)
