@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.683
+
+Said on the booking page and in the confirmation email that extra photos are 25 dollars each from the gallery.
+
 ## v3.0.682
 
 Rounded the Apple Pay and Google Pay buttons on the deposit step to match the site.
