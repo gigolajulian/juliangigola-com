@@ -98,7 +98,7 @@ export function WallShell({
   drift: React.RefObject<Drift>;
   name: string;
 }) {
-  // "Booked" is no step to take: it is every bar filled
+  // the last one ("Booked", "Sent") is no step to take: it is every bar filled
   const names = [...(lead ? [lead.name] : []), ...steps.slice(0, -1).map((n) => (n === "You" ? "Details" : n))];
   const cur = at === steps.length ? names.length : at - 1 + (lead ? 1 : 0);
   const top = React.useRef<HTMLDivElement>(null);
@@ -120,7 +120,7 @@ export function WallShell({
               <Icon name="left" />
             </Link>
           ) : null}
-          <b aria-hidden="true">{names[cur] ?? "Booked"}</b>
+          <b aria-hidden="true">{names[cur] ?? steps.at(-1)}</b>
           <ol aria-label="Steps">
             {names.map((n, i) => (
               <li key={n} data-at={i < cur ? "done" : i === cur ? "now" : undefined} aria-current={i === cur ? "step" : undefined}>
