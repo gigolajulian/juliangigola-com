@@ -1,8 +1,9 @@
-/* The three questions before the free call (components/booking/call-questions.tsx). */
+/* The three questions before the free call (components/booking/call-questions.tsx). The budget one (.cq-budget, components/enquiry/budget.tsx)
+   is also on /brand-inquiry and /contact/form, with no .cq around it. */
 .v3 .f-body:has(>.cq){max-width:none}
 .v3 .cq{display:flex;flex-direction:column;gap:26px}
-.v3 .cq>[role="group"]{display:flex;flex-direction:column;gap:12px;min-width:0}
-.v3 .cq button{padding:0;background:none;border:0;border-radius:0;color:var(--ink);text-align:left;cursor:pointer}
+.v3 :is(.cq>[role="group"],.cq-budget){display:flex;flex-direction:column;gap:12px;min-width:0}
+.v3 :is(.cq,.cq-budget) button{padding:0;background:none;border:0;border-radius:0;color:var(--ink);text-align:left;cursor:pointer}
 .v3 .cq-priced{margin:0;padding:12px 0;border-block:1px solid var(--line)}
 
 /* kinds: a row that swipes, tall like the photos (a cut tile shows there is more); the words are on the photo in both themes */
@@ -90,4 +91,4 @@
 }
 /* a phone at 200% zoom */
 @media (max-width:319.98px){.v3 .cq-when{grid-template-columns:1fr 1fr}.v3 .cq-amt{flex-wrap:wrap;gap:0 20px}}
-@media (prefers-reduced-motion:reduce){.v3 .cq-dial::before{content:none}.v3 .cq-place[data-roll]>span,.v3 .cq-place[data-was]::after{animation:none}.v3 .f-photo .cq-ph{scale:none;transition:none}.v3 .cq :is(img,button){transition:none}}
+@media (prefers-reduced-motion:reduce){.v3 .cq-dial::before{content:none}.v3 .cq-place[data-roll]>span,.v3 .cq-place[data-was]::after{animation:none}.v3 .f-photo .cq-ph{scale:none;transition:none}.v3 :is(.cq,.cq-budget) :is(img,button){transition:none}}

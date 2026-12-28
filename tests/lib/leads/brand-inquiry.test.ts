@@ -72,7 +72,12 @@ describe("brandEnquiry", () => {
     expect(values.message).not.toMatch(/Role:|Budget:|Message:/);
   });
 
-  it("drops a budget that is not one of the offered ranges, and a bad email is refused", () => {
+  it("takes every budget the dial offers, and the old ranges from a page opened before it", () => {
+    for (const budget of ["$500", "$20,000", "$50,000+", "Not sure yet", "Under $5k", "$5k to $15k", "$15k to $50k", "$50k and up"])
+      expect(brandEnquiry(read({ ...GOOD, budget })).values.detail.split(" · ").at(-1)).toBe(`Budget: ${budget}`);
+  });
+
+  it("drops a budget that is not one of those offered, and a bad email is refused", () => {
     expect(brandEnquiry(read({ ...GOOD, budget: "<script>" })).values.detail).not.toContain("Budget");
     expect(brandEnquiry(read({ ...GOOD, email: "nope" })).errors.email).toBeTruthy();
   });

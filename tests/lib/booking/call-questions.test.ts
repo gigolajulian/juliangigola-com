@@ -1,15 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { answersLine, answersNote, fits, KINDS, MINIMUM, money, monthPT, NOT_SURE, parseAnswers, STOPS, type Kind } from "@/lib/booking/call-questions";
+import { answersLine, answersNote, budgetOf, budgetSaid, fits, KINDS, MINIMUM, money, monthPT, NOT_SURE, parseAnswers, STOPS, type Kind } from "@/lib/booking/call-questions";
 
 const NOW = Date.parse("2026-12-22T20:00:00Z");
 
 describe("the budget dial's stops", () => {
-  it("goes by 100, 500 and 1,000, and lands on every minimum", () => {
-    expect(STOPS).toHaveLength(42);
+  it("goes by 100, 500, 1,000 and 2,500, and lands on every minimum", () => {
+    expect(STOPS).toHaveLength(54);
     expect(STOPS.slice(14, 18)).toEqual([1900, 2000, 2500, 3000]);
-    expect(STOPS.slice(-2)).toEqual([19000, 20000]);
+    expect(STOPS.slice(40, 44)).toEqual([19000, 20000, 22500, 25000]);
+    expect(STOPS.slice(-2)).toEqual([47500, 50000]);
     for (const min of Object.values(MINIMUM)) expect(STOPS).toContain(min);
-    expect([money(500), money(19000), money(20000)]).toEqual(["$500", "$19,000", "$20,000+"]);
+    expect([money(500), money(20000), money(47500), money(50000)]).toEqual(["$500", "$20,000", "$47,500", "$50,000+"]);
+  });
+  it("goes to words and back, and an old range or nothing is not set", () => {
+    for (const v of [...STOPS, NOT_SURE, null] as const) expect(budgetOf(budgetSaid(v))).toBe(v);
+    expect(budgetSaid(null)).toBe("");
+    for (const old of ["Under $2k", "$2k to $5k", "$10k and up", "$20,000+", undefined, 5000]) expect(budgetOf(old)).toBeNull();
   });
 });
 
@@ -31,6 +37,8 @@ describe("parseAnswers", () => {
     const a = { kind: "Wedding", budget: "$1,500", when: "Later" };
     expect(parseAnswers(a)).toEqual(a);
     expect(parseAnswers({ budget: NOT_SURE })).toEqual({ budget: NOT_SURE });
+    for (const budget of ["$20,000", "$47,500", "$50,000+"]) expect(parseAnswers({ budget })).toEqual({ budget });
+    // the last stop of a page opened before the dial went to $50,000
     expect(parseAnswers({ budget: "$20,000+" })).toEqual({ budget: "$20,000+" });
   });
   it("drops anything else, each answer on its own", () => {
