@@ -22,7 +22,6 @@ import {
   PHONE_BAD,
   STUDIO_NOTE,
   STEP_AT,
-  TRAVEL_NOTE,
   WHERE,
   clock,
   clockIn,
@@ -40,6 +39,7 @@ import { rollOn } from "@/components/booking/picker/roll-in";
 import { DayPicker, SessionHead, SessionLine, type Shown } from "@/components/booking/picker/day-picker";
 import { hourLabel, longDay, pickLabel } from "@/components/booking/picker/day-grid";
 import { partOf, pacific, sunsetLabel, skyColors } from "@/lib/booking/sky";
+import { TRAVEL_FAR, TRAVEL_MILES, TRAVEL_NEAR, TRAVEL_NOTE, TRAVEL_ROWS } from "@/lib/booking/travel";
 import { DAY_MS } from "@/lib/time-zone";
 import { TurnstilePanel } from "@/components/turnstile";
 
@@ -271,7 +271,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 ["Balance after the shoot", skin.from != null ? `$${skin.from - usd}` : "Rest of the quote"],
                 ...(!booked.where || /studio/i.test(booked.where)
                   ? []
-                  : ([["Travel past 10 miles", "Confirmed before the shoot"]] as [string, string][])),
+                  : ([[`Travel past ${TRAVEL_MILES} miles`, `Adds $${TRAVEL_NEAR} or $${TRAVEL_FAR}`]] as [string, string][])),
               ]
         }
         onBooked={(o) => {
@@ -363,7 +363,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
         req = false,
         ph,
         hint,
-      }: { type?: string; ac?: string; area?: boolean; req?: boolean; ph?: string; hint?: string } = {},
+      }: { type?: string; ac?: string; area?: boolean; req?: boolean; ph?: string; hint?: React.ReactNode } = {},
     ) => {
       const id = `f-${k}`;
       return (
@@ -416,9 +416,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
             </p>
           ) : null}
           {hint ? (
-            <p className="lbl mute" id={`${id}-hint`}>
+            <div className="lbl mute" id={`${id}-hint`}>
               {hint}
-            </p>
+            </div>
           ) : null}
         </div>
       );
@@ -510,7 +510,19 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 ) : null}
                 {asking
                   ? f("detail", asking, {
-                      hint: at === "Your location" || at === "On location" ? `${LIGHTS_NOTE} ${TRAVEL_NOTE}` : TRAVEL_NOTE,
+                      hint: (
+                        <>
+                          {at === "Your location" || at === "On location" ? `${LIGHTS_NOTE} ` : null}
+                          {TRAVEL_NOTE}
+                          <div className="bill mt-2">
+                            {TRAVEL_ROWS.map(([far, fee]) => (
+                              <div key={far}>
+                                <span>{far}</span> <span className="text-(--ink)">{fee}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      ),
                     })
                   : null}
                 {paid && !full && at && !asking ? <p className="lbl mute">{STUDIO_NOTE}</p> : null}

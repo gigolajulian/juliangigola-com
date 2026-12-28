@@ -25,6 +25,7 @@ import { COVER_RELEASES } from "../work/cover-art-data";
 import { PROJECTS as ARCHIVE } from "../work/work-data";
 import type { BookingSlug } from "./slugs";
 import { DEPOSIT } from "@/lib/leads/deposit-terms";
+import { TRAVEL_FAR, TRAVEL_MILES, TRAVEL_NEAR } from "./travel";
 import type { Frame } from "@/lib/work/work-types";
 
 /** `link`: words of the answer that are a link on the page (`label` is found in `a`); the answer itself stays plain text. */
@@ -130,15 +131,26 @@ const PROCESS: Block = {
 };
 
 /** Where a session is shot. The two cities he works from, the two he
-    drives to, and the two he flies to. */
-const SESSION_WHERE: Place[] = [
+    drives to, and the two he flies to. Weddings and teams, where travel is in the quote. */
+const QUOTED_WHERE: Place[] = [
   { name: "San Jose", note: "Studio or location, and across the South Bay and Silicon Valley." },
-  { name: "San Francisco", note: "I travel to San Francisco on request. Travel fees apply." },
+  { name: "San Francisco", note: "I travel to San Francisco on request. Travel is in the quote." },
   { name: "Oakland", note: "And the East Bay. Say where in the form." },
   { name: "Santa Cruz", note: "And the coast. Say where in the form." },
   { name: "Los Angeles", note: "On request; travel is quoted with the booking." },
   { name: "New York", note: "On request; travel is quoted with the booking." },
 ];
+
+/** The same places for a priced session, with what travel adds. */
+const SESSION_WHERE: Place[] = QUOTED_WHERE.map((p) => {
+  const note: Record<string, string> = {
+    "San Jose": `Studio or location. Travel is included up to ${TRAVEL_MILES} miles from downtown, and adds $${TRAVEL_NEAR} up to 30 miles.`,
+    "San Francisco": `On request. Travel adds $${TRAVEL_FAR}.`,
+    Oakland: `And the East Bay. Travel adds $${TRAVEL_FAR}.`,
+    "Santa Cruz": `And the coast. Travel adds $${TRAVEL_FAR}.`,
+  };
+  return note[p.name] ? { ...p, note: note[p.name] } : p;
+});
 
 /** Where a commission is shot: anywhere the work is. */
 const COMMISSION_WHERE: Place[] = [
@@ -276,7 +288,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "How much do headshots cost in San Francisco or San Jose?",
         a: costAnswer(
           heads,
-          `A headshot session with me starts at {usd}. It includes studio lighting, more than one background, retouched selects, and crops for web and print, ready in ${heads.turnaround}. I shoot headshots in my studio in San Jose. Shoots in San Francisco have a travel fee.`,
+          `A headshot session with me starts at {usd}. It includes studio lighting, more than one background, retouched selects, and crops for web and print, ready in ${heads.turnaround}. I shoot headshots in my studio in San Jose. Travel to San Francisco adds ${usd(TRAVEL_FAR)}.`,
         ),
       },
       {
@@ -334,17 +346,20 @@ export const BOOKING_PAGES: BookingPage[] = [
     where: [
       { name: "San Jose", note: "SJSU, included." },
       { name: "Santa Clara", note: "Santa Clara University, included." },
-      { name: "San Francisco", note: "SF State and USF. I travel to San Francisco on request. Travel fees apply." },
-      { name: "Berkeley", note: "UC Berkeley. Travel fees apply." },
-      { name: "Santa Cruz", note: "UC Santa Cruz. Travel fees apply." },
-      { name: "Anywhere else", note: "Any campus or place that means something to you; a travel fee applies." },
+      { name: "San Francisco", note: `SF State and USF. Travel adds ${usd(TRAVEL_FAR)}.` },
+      { name: "Berkeley", note: `UC Berkeley. Travel adds ${usd(TRAVEL_FAR)}.` },
+      { name: "Santa Cruz", note: `UC Santa Cruz. Travel adds ${usd(TRAVEL_FAR)}.` },
+      {
+        name: "Anywhere else",
+        note: `Any campus or place that means something to you. Travel is included up to ${TRAVEL_MILES} miles from downtown San Jose, and adds ${usd(TRAVEL_NEAR)} up to 30 miles, like Stanford.`,
+      },
     ],
     faqs: [
       {
         q: "How much are graduation photos?",
         a: costAnswer(
           grad,
-          `A graduation session with me starts at {usd}. It includes 90 minutes on campus at SJSU or Santa Clara University, two outfit changes, an edited gallery, and a print release, ready in ${grad.turnaround}. At SF State, USF, UC Berkeley, and campuses farther out, a travel fee applies.`,
+          `A graduation session with me starts at {usd}. It includes 90 minutes on campus at SJSU or Santa Clara University, two outfit changes, an edited gallery, and a print release, ready in ${grad.turnaround}. Travel adds ${usd(TRAVEL_NEAR)} at Stanford, and ${usd(TRAVEL_FAR)} at SF State, USF, UC Berkeley, and UC Santa Cruz.`,
         ),
       },
       {
@@ -361,7 +376,7 @@ export const BOOKING_PAGES: BookingPage[] = [
       },
       {
         q: "Do you photograph other campuses?",
-        a: "Yes, anywhere in the Bay Area: SF State, USF, UC Berkeley, Stanford, UC Santa Cruz. SJSU and Santa Clara University are included; a travel fee applies farther out.",
+        a: `Yes, anywhere in the Bay Area. SJSU and Santa Clara University are included. Travel adds ${usd(TRAVEL_NEAR)} at Stanford, and ${usd(TRAVEL_FAR)} at SF State, USF, UC Berkeley, and UC Santa Cruz.`,
       },
       {
         q: "Where do you take grad photos at Santa Clara University?",
@@ -467,7 +482,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "How much is a portrait session?",
         a: costAnswer(
           portraits,
-          `A portrait session with me starts at {usd}. It includes one hour in my San Jose studio or on location, two looks, 20 retouched photos, and crops for web and print, ready in ${portraits.turnaround}. More than 10 miles from downtown San Jose, a travel fee applies.`,
+          `A portrait session with me starts at {usd}. It includes one hour in my San Jose studio or on location, two looks, 20 retouched photos, and crops for web and print, ready in ${portraits.turnaround}. Travel is included up to ${TRAVEL_MILES} miles from downtown San Jose, then adds ${usd(TRAVEL_NEAR)} up to 30 miles and ${usd(TRAVEL_FAR)} up to 60.`,
         ),
       },
       {
@@ -526,7 +541,7 @@ export const BOOKING_PAGES: BookingPage[] = [
       },
     ],
     // Weddings are on location only, so no "studio" here.
-    where: SESSION_WHERE.map((p) =>
+    where: QUOTED_WHERE.map((p) =>
       p.name === "San Francisco"
         ? { ...p, note: "Ceremony and reception, on location anywhere in the Bay Area." }
         : p.name === "San Jose"
@@ -842,7 +857,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     service: "Team headshot photography",
     back: { href: "/headshots", label: "Headshots" },
     blocks: [],
-    where: SESSION_WHERE,
+    where: QUOTED_WHERE,
     faqs: [
       {
         q: "How much do team headshots cost?",
@@ -1076,7 +1091,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     faqs: [
       {
         q: "Do you charge extra to shoot in San Francisco?",
-        a: "Yes. My studio is in San Jose, so shoots in San Francisco and around the Bay Area have a travel fee. I add it to the quote.",
+        a: `Yes. My studio is in San Jose, so a session in San Francisco adds ${usd(TRAVEL_FAR)} for travel. For weddings and commissions, travel is in the quote.`,
       },
       BOOK_FAQ,
     ],
@@ -1126,15 +1141,15 @@ export const GUIDE_PAGES: GuidePage[] = [
     ],
     where: [
       { name: "San Jose", note: "My studio. I send the address when I confirm with you after you book." },
-      { name: "San Francisco", note: "I travel to San Francisco on request. Travel fees apply." },
-      { name: "Oakland", note: "A travel fee applies." },
-      { name: "Santa Cruz", note: "A travel fee applies." },
+      { name: "San Francisco", note: `On request. Travel adds ${usd(TRAVEL_FAR)}.` },
+      { name: "Oakland", note: `Travel adds ${usd(TRAVEL_FAR)}.` },
+      { name: "Santa Cruz", note: `Travel adds ${usd(TRAVEL_FAR)}.` },
     ],
     faqs: [
       { q: "Where is your studio?", a: "In San Jose. I send the address when I confirm with you after you book." },
       {
         q: "Can we shoot somewhere other than the studio?",
-        a: "Yes. Tell me the place in the form, or ask and I’ll suggest one that fits the look you want. More than 10 miles from downtown San Jose, a travel fee applies.",
+        a: `Yes. Tell me the place in the form, or ask and I’ll suggest one that fits the look you want. Travel is included up to ${TRAVEL_MILES} miles from downtown San Jose, then adds ${usd(TRAVEL_NEAR)} up to 30 miles and ${usd(TRAVEL_FAR)} up to 60.`,
       },
       BOOK_FAQ,
     ],

@@ -50,9 +50,6 @@ export const WHERE: Record<string, [label: string, ask?: string][]> = {
   digitals: [["Studio"]],
   "model-test": [["Studio"]],
 };
-/** Under the place asked for outside the studio, before the deposit (Julian, 2026-12-27). */
-export const TRAVEL_NOTE =
-  "The first 10 miles from downtown San Jose are included. Farther out, I confirm a travel fee with you before the shoot.";
 /** The studio is a room in my home: said before the deposit, and nowhere else (Julian, 2026-12-27). */
 export const STUDIO_NOTE = "The studio is at my home in San Jose. I send the address when I confirm with you after you book.";
 export const LIGHTS_NOTE = "I bring my lights to you.";
