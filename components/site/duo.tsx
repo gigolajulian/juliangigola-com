@@ -52,15 +52,15 @@ export function Duo({
 /* The client marks in `currentColor`, at the master's sizes, in the strip's
    order (DESIGN.md, Logo strip). The About grid reuses them. */
 const MARKS: [slug: string, name: string, w: number, h: number][] = [
+  ["wired-magazine", "WIRED", 90, 18],
+  ["goodcult", "Goodcult", 111, 18],
+  ["sago", "Sago", 70, 38],
   ["empire", "Empire", 35, 35],
+  ["paradox", "Paradox", 106, 23],
+  ["jubo", "Jubo", 50, 23],
   ["ladera-granola", "Ladera Granola", 107, 18],
   ["pear-vc", "Pear VC", 48, 38],
   ["sols", "Sols", 51, 38],
-  ["goodcult", "Goodcult", 111, 18],
-  ["sago", "Sago", 70, 38],
-  ["wired-magazine", "WIRED", 90, 18],
-  ["jubo", "Jubo", 50, 23],
-  ["paradox", "Paradox", 106, 23],
   ["ukiyosunknown", "Ukiyosunknown", 58, 30],
 ];
 
