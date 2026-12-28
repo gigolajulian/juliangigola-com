@@ -19,11 +19,17 @@ import { BookSteps, useStepsLayout } from "@/components/booking/picker/steps";
 import { JgLoad } from "@/components/splash/jg-load";
 import { clock, fromIso, type StepsSkin } from "@/components/booking/picker/parts";
 import { forgetAllTimes } from "@/components/booking/picker/use-slots";
+import { DEPOSITS } from "@/tests/prices";
 
 /* "If you leave before paying, I keep your email" (`use-abandon.ts`): one beacon, from the details step of a paid session
    with a valid email typed, and never from the deposit step. No request leaves the test: sendBeacon and fetch are stubs. */
 
-const answer = { title: "Session", length: 60, where: false, slots: { "2026-11-19": ["2026-11-19T11:00:00-08:00", "2026-11-19T12:00:00-08:00"] } };
+const answer = {
+  title: "Session",
+  length: 60,
+  where: false,
+  slots: { "2026-11-19": ["2026-11-19T11:00:00-08:00", "2026-11-19T12:00:00-08:00"] },
+};
 const LINE = "If you leave before paying, I keep your email to send you the link back.";
 
 function Card(props: Props) {
@@ -111,7 +117,12 @@ describe("leaving the details step", () => {
     leave();
     hide();
     leave();
-    expect(sent()).toEqual([["/api/book/abandon", { slug: "portraits", email: "ana@example.com", name: "Ana Lee", phone: "+14155550123", slot: "2026-11-19T19:00:00.000Z" }]]);
+    expect(sent()).toEqual([
+      [
+        "/api/book/abandon",
+        { slug: "portraits", email: "ana@example.com", name: "Ana Lee", phone: "+14155550123", slot: "2026-11-19T19:00:00.000Z" },
+      ],
+    ]);
     // a different address is a new person to keep
     type(/^Email/, "ana2@example.com");
     leave();
@@ -147,7 +158,7 @@ describe("leaving the details step", () => {
     await openDetails();
     type(/^Name/, "Ana Lee");
     type(/^Email/, "ana@example.com");
-    fireEvent.click(screen.getByRole("button", { name: "Continue to $250 deposit" }));
+    fireEvent.click(screen.getByRole("button", { name: `Continue to $${DEPOSITS.portraits} deposit` }));
     await screen.findByTestId("deposit");
     leave();
     hide();

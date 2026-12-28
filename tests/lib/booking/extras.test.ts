@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cleanExtras, extraWords, extrasTotal, lostExtras, offersOf, owedOn, ruleFor } from "@/lib/booking/extras";
 import { EVENTS } from "@/lib/booking/rules";
+import { DEPOSITS, EXTRAS, PRICES } from "@/tests/prices";
 
 describe("extras", () => {
   it("keeps what the session offers, in its own order, and drops the rest without an error", () => {
@@ -21,8 +22,8 @@ describe("extras", () => {
   });
 
   it("adds up at Julian's prices", () => {
-    expect(extrasTotal("portraits", "time,rush")).toBe(250);
-    expect(extrasTotal("graduation", "second,time,rush")).toBe(350);
+    expect(extrasTotal("portraits", "time,rush")).toBe(EXTRAS.time + EXTRAS.rush);
+    expect(extrasTotal("graduation", "second,time,rush")).toBe(EXTRAS.second + EXTRAS.time + EXTRAS.rush);
     expect(extraWords("graduation", "second,time")).toEqual(["second graduate", "30 more minutes for a third outfit"]);
     expect(extraWords("headshots", "time")).toEqual(["30 more minutes for one more look"]);
   });
@@ -37,18 +38,20 @@ describe("extras", () => {
   });
 
   it("says what is left: the total less the deposit, the extras alone on a full gift, nothing for an old booking", () => {
-    expect(owedOn({ slug: "portraits", extras: "rush", total: 700, deposit: 250 })).toEqual({
+    const [price, deposit] = [PRICES.portraits, DEPOSITS.portraits];
+    const total = price + EXTRAS.rush;
+    expect(owedOn({ slug: "portraits", extras: "rush", total, deposit })).toEqual({
       added: ["photos in 48 hours"],
-      due: 450,
+      due: total - deposit,
     });
-    expect(owedOn({ slug: "portraits", extras: "rush", total: 700, deposit: 600, paidInFull: "gift" })).toMatchObject({ due: 100 });
-    expect(owedOn({ slug: "portraits", total: 600, deposit: 600, paidInFull: "gift" })).toEqual({ due: 0 });
-    expect(owedOn({ slug: "portraits", deposit: 250 })).toEqual({});
+    expect(owedOn({ slug: "portraits", extras: "rush", total, deposit: price, paidInFull: "gift" })).toMatchObject({ due: EXTRAS.rush });
+    expect(owedOn({ slug: "portraits", total: price, deposit: price, paidInFull: "gift" })).toEqual({ due: 0 });
+    expect(owedOn({ slug: "portraits", deposit })).toEqual({});
   });
 
   it("tells me when a booking did not keep what was picked", () => {
     expect(lostExtras("portraits", "time,rush", undefined)).toEqual([
-      "NOT SAVED, add by hand: 30 more minutes for a third look, photos in 48 hours, $250.",
+      `NOT SAVED, add by hand: 30 more minutes for a third look, photos in 48 hours, $${EXTRAS.time + EXTRAS.rush}.`,
     ]);
     expect(lostExtras("portraits", "rush", "rush")).toEqual([]);
     expect(lostExtras("portraits", undefined, undefined)).toEqual([]);

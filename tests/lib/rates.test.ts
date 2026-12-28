@@ -20,7 +20,7 @@ describe("content/rates.json", () => {
   it("refuses travel steps out of order, an extra it does not know, and a deposit above the price", () => {
     expect(but((r) => (r.travel.nearMiles = 90))).toThrow("travel");
     expect(but((r) => r.offers.portraits.push("album"))).toThrow("offers.portraits");
-    expect(but((r) => (r.deposits["model-test"] = 500))).toThrow("deposits.model-test");
+    expect(but((r) => (r.deposits["model-test"] = r.modelTest.from + 1))).toThrow("deposits.model-test");
   });
 });
 

@@ -7,6 +7,7 @@ import { ManageBooking, type Managed } from "@/components/booking/manage-booking
 import { PageFoot } from "@/components/site/foot";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { giftsOn } from "@/lib/flags/gifts";
+import { DEPOSITS, PRICES } from "@/tests/prices";
 
 // The picker fetches times on its own; it is not what is under test here.
 vi.mock("@/components/booking/picker/time-picker", () => ({ TimePicker: () => <p>picker</p> }));
@@ -38,7 +39,7 @@ const body: DepositBody = {
   email: "ana@example.com",
   phone: "+14085550100",
 };
-const rows: [string, string][] = [["Deposit today", "$250"]];
+const rows: [string, string][] = [["Deposit today", `$${DEPOSITS.portraits}`]];
 const shell = (p: { head: string; sub?: string; body: React.ReactNode; bar: React.ReactNode }) => (
   <div>
     <h2>{p.head}</h2>
@@ -94,7 +95,7 @@ describe("Give a session card and footer link (on)", () => {
     expect(screen.getByRole("link", { name: "Give a session" }).getAttribute("href")).toBe("/book#gift");
   });
 
-  const buy = (amount = 25000) => {
+  const buy = (amount = DEPOSITS.portraits * 100) => {
     const sent = vi.fn<typeof fetch>(async () =>
       Response.json({
         clientSecret: "pi_1_secret_x",
@@ -120,7 +121,7 @@ describe("Give a session card and footer link (on)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Give a session" }));
     fill();
     fireEvent.change(screen.getByLabelText("A note (optional)"), { target: { value: "For you" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continue to pay $250" }));
+    fireEvent.click(screen.getByRole("button", { name: `Continue to pay $${DEPOSITS.portraits}` }));
     await waitFor(() => expect(sent).toHaveBeenCalled());
     const [url, init] = sent.mock.calls[0];
     expect(url).toBe("/api/gift");
@@ -131,12 +132,12 @@ describe("Give a session card and footer link (on)", () => {
       buyerEmail: "sam@example.com",
       note: "For you",
     });
-    expect(await screen.findByRole("button", { name: "Pay $250" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: `Pay $${DEPOSITS.portraits}` })).toBeTruthy();
   });
 
   it("lets the buyer pick the session and a full gift, with the price line read from the catalog", async () => {
     vi.stubEnv("NEXT_PUBLIC_GIFTS", "1");
-    const sent = buy(30000);
+    const sent = buy(PRICES.digitals * 100);
     render(<GiftCard />);
     fireEvent.click(screen.getByRole("button", { name: "Give a session" }));
     // no weddings, no calls
@@ -144,7 +145,7 @@ describe("Give a session card and footer link (on)", () => {
       ["Portraits", "Headshots", "Graduation", "Studio digitals", "Model test"].every((n) => screen.getByRole("button", { name: n })),
     ).toBe(true);
     expect(screen.queryByRole("button", { name: /wedding|consultation/i })).toBeNull();
-    expect(screen.getByText(`Portraits, deposit only: $250`)).toBeTruthy();
+    expect(screen.getByText(`Portraits, deposit only: $${DEPOSITS.portraits}`)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Full session" }));
     expect(screen.getByText(`Portraits, full session: $${SESSIONS.portraits.from}`)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Studio digitals" }));
@@ -154,7 +155,7 @@ describe("Give a session card and footer link (on)", () => {
     await waitFor(() => expect(sent).toHaveBeenCalled());
     expect(JSON.parse(String(sent.mock.calls[0][1]?.body))).toMatchObject({ sessionType: "digitals", kind: "full" });
     // the Pay button reads the amount the server priced
-    expect(await screen.findByRole("button", { name: "Pay $300" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: `Pay $${PRICES.digitals}` })).toBeTruthy();
   });
 
   it("offers a model test in full now that it has a price, or as its deposit", () => {
@@ -163,9 +164,9 @@ describe("Give a session card and footer link (on)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Give a session" }));
     fireEvent.click(screen.getByRole("button", { name: "Full session" }));
     fireEvent.click(screen.getByRole("button", { name: "Model test" }));
-    expect(screen.getByText("Model test, full session: $400")).toBeTruthy();
+    expect(screen.getByText(`Model test, full session: $${PRICES["model-test"]}`)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Deposit only" }));
-    expect(screen.getByText("Model test, deposit only: $100")).toBeTruthy();
+    expect(screen.getByText(`Model test, deposit only: $${DEPOSITS["model-test"]}`)).toBeTruthy();
   });
 
   it("shows the server's words when the gift cannot start", async () => {
@@ -178,7 +179,7 @@ describe("Give a session card and footer link (on)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Give a session" }));
     fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Sam" } });
     fireEvent.change(screen.getByLabelText("Your email"), { target: { value: "sam@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continue to pay $250" }));
+    fireEvent.click(screen.getByRole("button", { name: `Continue to pay $${DEPOSITS.portraits}` }));
     expect((await screen.findByRole("alert")).textContent).toBe("Gifts are off.");
   });
 });
@@ -191,7 +192,7 @@ describe("a gift code at the deposit step (on)", () => {
       String(u).startsWith("/api/gift/")
         ? Response.json({
             valid: true,
-            cents: 25000,
+            cents: DEPOSITS.portraits * 100,
             expires: "2027-12-01T00:00:00Z",
             sessionType: "portraits",
             kind: "deposit",
@@ -239,7 +240,7 @@ describe("a gift code at the deposit step (on)", () => {
       "fetch",
       vi.fn(async (u: string) =>
         String(u).startsWith("/api/gift/")
-          ? Response.json({ valid: true, cents: 25000, expires: "x" })
+          ? Response.json({ valid: true, cents: DEPOSITS.portraits * 100, expires: "x" })
           : Response.json({ error: "That gift has expired.", code: "gift" }, { status: 409 }),
       ),
     );
@@ -282,7 +283,7 @@ describe("a gift code at the deposit step (on)", () => {
       "fetch",
       vi.fn(async (u: string) =>
         String(u).startsWith("/api/gift/")
-          ? Response.json({ valid: true, cents: 25000, expires: "x", sessionType: "portraits", kind: "deposit", label: "Portraits" })
+          ? Response.json({ valid: true, cents: DEPOSITS.portraits * 100, expires: "x", sessionType: "portraits", kind: "deposit", label: "Portraits" })
           : Response.json({ error: says, code: "gift_session" }, { status: 409 }),
       ),
     );
