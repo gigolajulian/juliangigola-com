@@ -232,7 +232,10 @@ export function useDraft<T extends { id: string }>({ rows, key }: { rows?: T[]; 
     typed,
     /** Why its last save failed. */
     why: now?.why,
-    set: (form: T) => setNow((n) => ({ from: null, ...n, form })),
+    /** The stored line it started from. */
+    from: now?.from ?? null,
+    // One that was never opened starts from its stored line: without it a value he clears looks like one he never had.
+    set: (form: T) => setNow((n) => ({ from: rows?.find((r) => r.id === form.id) ?? null, ...n, form })),
     open: (item: T) => {
       if (typed) return say({ text: "Save or cancel the one that is open first." });
       setNow({ form: item, from: item });

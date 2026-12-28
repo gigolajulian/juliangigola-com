@@ -47,18 +47,18 @@ export function Face() {
   );
 }
 
-/** What a lead's card says. `level`: the name is the page's heading. */
-export function CardFace({ l, late, reason, level }: { l: LeadSummary; late?: boolean; reason?: string; level?: 1 }) {
+/** What a lead's card says. `level`: the name is the page's heading. `tag`: the card is about their paper, not their stage. */
+export function CardFace({ l, late, reason, level, tag }: { l: LeadSummary; late?: boolean; reason?: string; level?: 1; tag?: string }) {
   const day = shootDay(l) ?? (isCall(l) ? l.when : undefined);
   const [month, date] = day ? dayLabel(day).split(" ") : [];
   const Name = level ? "h1" : "b";
   const name = l.name || l.email;
-  const red = late || isLate(l, now());
+  const red = late || (!tag && isLate(l, now()));
   const next = reason ?? nextStep(l) ?? (l.quote ? dollarsLabel(l.quote) : null);
   return (
     <>
       <span className="jgc-tag">
-        {stageWord(l)}
+        {tag ?? stageWord(l)}
         {red ? ", late" : null}
       </span>
       {day ? (
