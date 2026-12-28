@@ -66,6 +66,8 @@ export type BookingPage = {
   /** The frames its work screen shows, where the gallery is too large
       to show whole: chosen, not sampled. */
   picks?: string[];
+  /** How many frames the work screen shows (six). */
+  n?: number;
   /** Presets for the form on the Book screen.
       `cal`: the event it books ("juliangigola/event-slug"; the slug keys
       `EVENTS` in `lib/booking/rules.ts`), picked on the Book screen in place of the form. */
@@ -85,8 +87,6 @@ export type GuidePage = Omit<BookingPage, "slug"> & {
   parent?: { href: string; name: string };
   /** The cities its structured data serves, where they are not its Where list. */
   area?: string[];
-  /** How many frames the work screen shows (six). */
-  n?: number;
 };
 
 /** Every city the pages name, for the structured data's service area. */
@@ -432,15 +432,20 @@ export const BOOKING_PAGES: BookingPage[] = [
     // close, no styling. Taneka's and Zoe's sets are posed floor work and
     // stay in the gallery.
     picks: [
-      "/work/giselle-studio-digitals/02.jpg",
-      "/work/giselle-studio-digitals/13.jpg",
-      "/work/abril/03.jpg",
+      "/work/yves/01.jpg",
+      "/work/yves/02.jpg",
+      "/work/yves/03.jpg",
+      "/work/yves/04.jpg",
+      "/work/yves/05.jpg",
+      "/work/yves/06.jpg",
+      "/work/yves/07.jpg",
+      "/work/yves/08.jpg",
       "/work/abril/02.jpg",
       "/work/mya/06.jpg",
-      "/work/mya/05.jpg",
       "/work/jenin/03.jpg",
       "/work/jenin/05.jpg",
     ],
+    n: 12,
     book: { type: "session", session: digitals.name, title: "Book digitals", cal: "juliangigola/digitals" },
   },
   {
