@@ -36,23 +36,26 @@ beforeEach(() => {
 });
 
 describe("startsFor", () => {
-  it("offers Wed to Sun, starts 10 AM to 7 PM Pacific, by the session's length", () => {
-    const day = startsFor(EVENTS.portraits, [], WED10 - 36e5 * 10, WED10 + 864e5 - 36e5 * 10, NOW);
-    expect(day.map((s) => localIso(s, "America/Los_Angeles").slice(11, 16))).toEqual([
-      "10:00",
-      "11:00",
-      "12:00",
-      "13:00",
-      "14:00",
-      "15:00",
-      "16:00",
-      "17:00",
-      "18:00",
-      "19:00",
-    ]);
-    // Monday and Tuesday are closed.
-    expect(startsFor(EVENTS.portraits, [], WED10 - 2 * 864e5 - 10 * 36e5, WED10 - 10 * 36e5, NOW - 7 * 864e5)).toEqual([]);
-  });
+  it.each(["portraits", "headshots", "graduation", "digitals", "model-test"])(
+    "offers %s Wed to Sun, every hour 10 AM to 7 PM Pacific",
+    (slug) => {
+      const day = startsFor(EVENTS[slug], [], WED10 - 36e5 * 10, WED10 + 864e5 - 36e5 * 10, NOW);
+      expect(day.map((s) => localIso(s, "America/Los_Angeles").slice(11, 16))).toEqual([
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00",
+        "14:00",
+        "15:00",
+        "16:00",
+        "17:00",
+        "18:00",
+        "19:00",
+      ]);
+      // Monday and Tuesday are closed.
+      expect(startsFor(EVENTS[slug], [], WED10 - 2 * 864e5 - 10 * 36e5, WED10 - 10 * 36e5, NOW - 7 * 864e5)).toEqual([]);
+    },
+  );
 
   it("keeps an hour before and after a shoot clear of anything busy, to travel", () => {
     const b = [{ start: WED10 + 3 * 36e5, end: WED10 + 4 * 36e5 }]; // 1 to 2 PM busy

@@ -24,9 +24,10 @@ import {
   SendButton,
   useEnquiry,
 } from "@/components/enquiry/flow";
+import { Budget } from "@/components/enquiry/budget";
 import { useDraft } from "@/components/enquiry/draft";
 import { usePlanForm } from "@/lib/flags/planform";
-import { takeAnswers, type Answers } from "@/lib/booking/call-questions";
+import { budgetOf, budgetSaid, takeAnswers, type Answers } from "@/lib/booking/call-questions";
 import { CALL_CARD, DOORS } from "@/lib/photos";
 
 /* Its own chunk: nothing of the planner loads while its flag is off. */
@@ -281,7 +282,6 @@ const STEPS = [
 /* ── /contact/form: the commission stepper (Project, Scope, You, Sent) ── */
 const KINDS = ["Brand campaign", "Editorial", "Cover art", "Artist press kit", "Music video", "Event coverage", "Something else"];
 const WHEN = ["This month", "Next month", "Later this year", "Flexible"];
-const BUDGET = ["Under $2k", "$2k to $5k", "$5k to $10k", "$10k and up", "Not sure yet"];
 /* The inbox's shoot types (lib/leads/enquiry.ts SHOOT_TYPES). */
 const TYPE: Record<string, string> = {
   "Brand campaign": "campaign",
@@ -293,17 +293,11 @@ const TYPE: Record<string, string> = {
 };
 
 /** The call's questions, answered with a budget under the minimum, as this form words them ("Write to me instead"). */
-const fromCall = ({ kind, budget, when }: Answers) => {
-  const usd = Number(budget.replace(/\D/g, ""));
-  return {
-    kinds: [kind === "Event" ? "Event coverage" : KINDS.includes(kind) ? kind : "Something else"],
-    pick: {
-      when: when === "No date yet" ? "Flexible" : when === "Later" ? "Later this year" : when,
-      budget: BUDGET[!usd ? 4 : usd < 2000 ? 0 : usd < 5000 ? 1 : usd < 10000 ? 2 : 3],
-    },
-    msg: kind === "Wedding" ? "A wedding." : "",
-  };
-};
+const fromCall = ({ kind, budget, when }: Answers) => ({
+  kinds: [kind === "Event" ? "Event coverage" : KINDS.includes(kind) ? kind : "Something else"],
+  pick: { when: when === "No date yet" ? "Flexible" : when === "Later" ? "Later this year" : when, budget },
+  msg: kind === "Wedding" ? "A wedding." : "",
+});
 
 export function CommissionForm() {
   const router = useRouter();
@@ -339,7 +333,18 @@ export function CommissionForm() {
     if (sent) scrollTo(0, 0);
   }, [sent]);
   // after the ?type read, so a reload keeps what was picked since
-  useDraft("jg-commission", { k, kinds, pick, v }, (d) => (setK(d.k), setKinds(d.kinds), setPick(d.pick), setV(d.v)), sent);
+  useDraft(
+    "jg-commission",
+    { k, kinds, pick, v },
+    (d) => {
+      setK(d.k);
+      setKinds(d.kinds);
+      // a draft from when the budget was a range comes back with none, as the dial shows it
+      setPick({ ...d.pick, budget: budgetSaid(budgetOf(d.pick.budget)) });
+      setV(d.v);
+    },
+    sent,
+  );
 
   const sum: [string, React.ReactNode][] = [["Project", kinds.length ? kinds.join(", ") : "Not picked yet"]];
   if (at >= 2 && pick.when) sum.push(["When", pick.when]);
@@ -391,23 +396,17 @@ export function CommissionForm() {
     sub = "A rough answer is enough.";
     body = (
       <>
-        {(
-          [
-            ["When", "when", WHEN],
-            ["Budget", "budget", BUDGET],
-          ] as const
-        ).map(([l, key, opts]) => (
-          <div key={key} className="fld" role="group" aria-label={l}>
-            <span className="lbl mute">{l}</span>
-            <div className="wrapopts lbl">
-              {opts.map((o) => (
-                <button key={o} type="button" className="opt" aria-pressed={pick[key] === o} onClick={() => setPick({ ...pick, [key]: o })}>
-                  {o}
-                </button>
-              ))}
-            </div>
+        <div className="fld" role="group" aria-label="When">
+          <span className="lbl mute">When</span>
+          <div className="wrapopts lbl">
+            {WHEN.map((o) => (
+              <button key={o} type="button" className="opt" aria-pressed={pick.when === o} onClick={() => setPick({ ...pick, when: o })}>
+                {o}
+              </button>
+            ))}
           </div>
-        ))}
+        </div>
+        <Budget value={budgetOf(pick.budget)} onSet={(b) => setPick((p) => ({ ...p, budget: budgetSaid(b) }))} />
         <Field label="Where" {...f("place")} />
       </>
     );
