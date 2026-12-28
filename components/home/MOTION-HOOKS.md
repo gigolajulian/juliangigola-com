@@ -52,7 +52,7 @@ Typed readers live in `motion/root-attrs.ts` (`flipMs`); everything else reads t
 - By quote (`by-quote.tsx`) has no hooks.
 
 ## About (`about.tsx`)
-- No hooks: the statement is static (`.mt-st`, sentence `.mt-st-t`, facts `.mt-st-facts`, portrait `.mt-st-ph`, marks `.mt-st-logos`).
+- No hooks: the statement is static (`.mt-st`, sentence `.mt-st-t`, facts `.mt-st-facts`, portrait `.mt-st-ph`, marks `.mt-lg`).
 
 ## Footer (`foot.tsx`)
 - Wall: one still, `.mt-fwall > img` (the next one sits under it unseen).

@@ -1,6 +1,6 @@
 /* Renders the Leads app's icons and startup screens from public/leads-app/icon-glass.svg
- * (the square web version of the desktop app's glass tile; the icon is paths only, no font).
- * Icons: 192, 512, the maskable 512 (the JG already sits inside the safe zone) and the
+ * (the desktop app's dark glass folder on near-black, edge to edge; paths only, no font).
+ * Icons: 192, 512, the maskable 512 (the folder drawn smaller, inside the safe zone) and the
  * 180 apple-touch. Startup screens (lib/leads/leads-startup.ts): black, the icon centered.
  * Run: node scripts/leads-startup.mjs */
 import { chromium } from "@playwright/test";
@@ -26,7 +26,7 @@ for (const [file, n] of [
   ["icon-maskable-512", 512],
   ["apple-touch-icon", 180],
 ])
-  await shot(n, n, 1, `<div style="width:100%;height:100%">${svg}</div>`, `public/leads-app/${file}.png`);
+  await shot(n, n, 1, `<div style="width:100%;height:100%">${file.includes("maskable") ? svg.replace("scale(.83)", "scale(.66)") : svg}</div>`, `public/leads-app/${file}.png`);
 for (const [w, h, r] of STARTUP_SCREENS) {
   const tile = Math.min(128, Math.round(Math.min(w, h) * 0.26));
   await shot(

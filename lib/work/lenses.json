@@ -135,5 +135,6 @@
  "no-vacancy": { "lens": "brands", "also": "editorial" },
  "sian": { "lens": "people" },
  "jenin": { "lens": "people" },
+ "yves": { "lens": "people" },
  "product-stills": { "lens": "brands" }
 }
