@@ -1,0 +1,31 @@
+{
+  "deposits": {
+    "portraits": 250,
+    "headshots": 200,
+    "graduation": 200,
+    "digitals": 150,
+    "model-test": 100
+  },
+  "modelTest": {
+    "from": 400,
+    "includes": ["One hour", "One styled look", "5 retouched photos"],
+    "turnaround": "1 week"
+  },
+  "extras": {
+    "time": 150,
+    "second": 100,
+    "rush": 100
+  },
+  "offers": {
+    "portraits": ["time", "rush"],
+    "headshots": ["time"],
+    "graduation": ["second", "time", "rush"]
+  },
+  "travel": {
+    "free": 12,
+    "nearMiles": 30,
+    "near": 75,
+    "farMiles": 60,
+    "far": 175
+  }
+}

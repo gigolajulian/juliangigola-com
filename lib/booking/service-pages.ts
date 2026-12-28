@@ -18,14 +18,14 @@
  */
 
 import { RESPONSE_TIME } from "../site";
-import { formatPrice, isSession, SESSION_TYPES, SESSIONS, type SessionType } from "@/lib/booking/catalog";
+import { formatPrice, isSession, photosOf, SESSION_TYPES, SESSIONS, type SessionType } from "@/lib/booking/catalog";
 import { CONTENT } from "../content";
 import { ALL_PROJECTS, LINKABLE, getProject, projectsIn } from "../work/work";
 import { COVER_RELEASES } from "../work/cover-art-data";
 import { PROJECTS as ARCHIVE } from "../work/work-data";
 import type { BookingSlug } from "./slugs";
 import { DEPOSIT } from "@/lib/leads/deposit-terms";
-import { TRAVEL_FAR, TRAVEL_MILES, TRAVEL_NEAR } from "./travel";
+import { TRAVEL_FAR, TRAVEL_FAR_MILES, TRAVEL_MILES, TRAVEL_NEAR, TRAVEL_NEAR_MILES } from "./travel";
 import type { Frame } from "@/lib/work/work-types";
 
 /** `link`: words of the answer that are a link on the page (`label` is found in `a`); the answer itself stays plain text. */
@@ -144,7 +144,7 @@ const QUOTED_WHERE: Place[] = [
 /** The same places for a priced session, with what travel adds. */
 const SESSION_WHERE: Place[] = QUOTED_WHERE.map((p) => {
   const note: Record<string, string> = {
-    "San Jose": `Studio or location. Travel is included up to ${TRAVEL_MILES} miles from downtown, and adds $${TRAVEL_NEAR} up to 30 miles.`,
+    "San Jose": `Studio or location. Travel is included up to ${TRAVEL_MILES} miles from downtown, and adds $${TRAVEL_NEAR} up to ${TRAVEL_NEAR_MILES} miles.`,
     "San Francisco": `On request. Travel adds $${TRAVEL_FAR}.`,
     Oakland: `And the East Bay. Travel adds $${TRAVEL_FAR}.`,
     "Santa Cruz": `And the coast. Travel adds $${TRAVEL_FAR}.`,
@@ -244,10 +244,10 @@ export const BOOKING_PAGES: BookingPage[] = [
     slug: "headshots",
     name: "Headshots",
     title: "Headshot Photographer, San Jose & Bay Area",
-    description: `Professional headshots in San Francisco and San Jose: LinkedIn, corporate, actor, and press. Studio lighting, 3 retouched photos, ready in ${heads.turnaround}.`,
+    description: `Professional headshots in San Francisco and San Jose: LinkedIn, corporate, actor, and press. Studio lighting, ${photosOf("headshots")}, ready in ${heads.turnaround}.`,
     h1: "Headshots in San Jose & San Francisco",
     kicker: "LinkedIn · Corporate · Actors · Press",
-    lead: `Clean, current, and usable everywhere: LinkedIn, press, casting, a company about page. Studio lighting, more than one background, and 3 retouched photos back in ${heads.turnaround}.`,
+    lead: `Clean, current, and usable everywhere: LinkedIn, press, casting, a company about page. Studio lighting, more than one background, and ${photosOf("headshots")} back in ${heads.turnaround}.`,
     ...sessionFacts(heads),
     service: "Headshot photography",
     back: SESSIONS_LINK,
@@ -288,7 +288,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "How much do headshots cost in San Francisco or San Jose?",
         a: costAnswer(
           heads,
-          `A headshot session with me is {usd}. It includes studio lighting, more than one background, 3 retouched photos, and crops for web and print, ready in ${heads.turnaround}. I shoot headshots in my studio in San Jose. Travel to San Francisco adds ${usd(TRAVEL_FAR)}.`,
+          `A headshot session with me is {usd}. It includes studio lighting, more than one background, ${photosOf("headshots")}, and crops for web and print, ready in ${heads.turnaround}. I shoot headshots in my studio in San Jose. Travel to San Francisco adds ${usd(TRAVEL_FAR)}.`,
         ),
       },
       {
@@ -297,7 +297,7 @@ export const BOOKING_PAGES: BookingPage[] = [
       },
       {
         q: "How fast will I get my headshots?",
-        a: `Your 3 retouched photos are ready in ${heads.turnaround}.`,
+        a: `Your ${photosOf("headshots")} are ready in ${heads.turnaround}.`,
       },
       {
         q: "Will the same photo work on LinkedIn and in print?",
@@ -319,7 +319,7 @@ export const BOOKING_PAGES: BookingPage[] = [
     slug: "graduation-photos",
     name: "Graduation",
     title: "Graduation Photos, San Jose & San Francisco",
-    description: `Graduation photos at SJSU, Santa Clara University, SF State, USF, and across the Bay Area. ${formatPrice(grad.from)} for 90 minutes and 25 or more edited photos.`,
+    description: `Graduation photos at SJSU, Santa Clara University, SF State, USF, and across the Bay Area. ${formatPrice(grad.from)} for 90 minutes and ${photosOf("graduation")}.`,
     h1: "Graduation photos in San Jose & San Francisco",
     kicker: "SJSU · Santa Clara · SF State · USF · Berkeley",
     lead: "Cap and gown on campus or in the studio, at SJSU and Santa Clara University or anywhere else in the Bay Area. 90 minutes, two outfit changes, and enough coverage for the family frame and the announcement.",
@@ -351,7 +351,7 @@ export const BOOKING_PAGES: BookingPage[] = [
       { name: "Santa Cruz", note: `UC Santa Cruz. Travel adds ${usd(TRAVEL_FAR)}.` },
       {
         name: "Anywhere else",
-        note: `Any campus or place that means something to you. Travel is included up to ${TRAVEL_MILES} miles from downtown San Jose, and adds ${usd(TRAVEL_NEAR)} up to 30 miles, like Stanford.`,
+        note: `Any campus or place that means something to you. Travel is included up to ${TRAVEL_MILES} miles from downtown San Jose, and adds ${usd(TRAVEL_NEAR)} up to ${TRAVEL_NEAR_MILES} miles, like Stanford.`,
       },
     ],
     faqs: [
@@ -359,7 +359,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "How much are graduation photos?",
         a: costAnswer(
           grad,
-          `A graduation session with me is {usd}. It includes 90 minutes on campus at SJSU or Santa Clara University, two outfit changes, 25 or more edited photos, and a print release, ready in ${grad.turnaround}. Travel adds ${usd(TRAVEL_NEAR)} at Stanford, and ${usd(TRAVEL_FAR)} at SF State, USF, UC Berkeley, and UC Santa Cruz.`,
+          `A graduation session with me is {usd}. It includes 90 minutes on campus at SJSU or Santa Clara University, two outfit changes, ${photosOf("graduation")}, and a print release, ready in ${grad.turnaround}. Travel adds ${usd(TRAVEL_NEAR)} at Stanford, and ${usd(TRAVEL_FAR)} at SF State, USF, UC Berkeley, and UC Santa Cruz.`,
         ),
       },
       {
@@ -437,7 +437,7 @@ export const BOOKING_PAGES: BookingPage[] = [
       },
       {
         q: "Do you shoot portfolio tests too?",
-        a: `Yes. A styled test is a different shoot from digitals. A model test is ${formatPrice(SESSIONS["model-test"].from)}: one hour, one styled look, and 5 retouched photos. The deposit is ${usd(DEPOSIT["model-test"])}.`,
+        a: `Yes. A styled test is a different shoot from digitals. A model test is ${formatPrice(SESSIONS["model-test"].from)}: one hour, one styled look, and ${photosOf("model-test")}. The deposit is ${usd(DEPOSIT["model-test"])}.`,
       },
       BOOK_FAQ,
     ],
@@ -474,7 +474,7 @@ export const BOOKING_PAGES: BookingPage[] = [
     description: `Portrait sessions in San Francisco and San Jose: one person and an hour, in the studio or somewhere that says something about you. Ready in ${portraits.turnaround}.`,
     h1: "Portraits in San Jose & San Francisco",
     kicker: "Studio · Location · Editorial",
-    lead: "One hour in the studio or on location, with direction, lighting, and 15 retouched photos.",
+    lead: `One hour in the studio or on location, with direction, lighting, and ${photosOf("portraits")}.`,
     ...sessionFacts(portraits),
     service: "Portrait photography",
     back: SESSIONS_LINK,
@@ -491,7 +491,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "How much is a portrait session?",
         a: costAnswer(
           portraits,
-          `A portrait session with me is {usd}. It includes one hour in my San Jose studio or on location, two looks, 15 retouched photos, and crops for web and print, ready in ${portraits.turnaround}. Travel is included up to ${TRAVEL_MILES} miles from downtown San Jose, then adds ${usd(TRAVEL_NEAR)} up to 30 miles and ${usd(TRAVEL_FAR)} up to 60.`,
+          `A portrait session with me is {usd}. It includes one hour in my San Jose studio or on location, two looks, ${photosOf("portraits")}, and crops for web and print, ready in ${portraits.turnaround}. Travel is included up to ${TRAVEL_MILES} miles from downtown San Jose, then adds ${usd(TRAVEL_NEAR)} up to ${TRAVEL_NEAR_MILES} miles and ${usd(TRAVEL_FAR)} up to ${TRAVEL_FAR_MILES}.`,
         ),
       },
       {
@@ -504,7 +504,7 @@ export const BOOKING_PAGES: BookingPage[] = [
       },
       {
         q: "What do I get, and when?",
-        a: `15 retouched photos, cropped for web and print, ready in ${portraits.turnaround}.`,
+        a: `${photosOf("portraits")}, cropped for web and print, ready in ${portraits.turnaround}.`,
       },
       {
         q: "What do your portraits look like?",
@@ -955,7 +955,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     name: "LinkedIn headshots",
     parent: HEADSHOTS,
     title: "LinkedIn Headshots, San Jose & San Francisco",
-    description: `LinkedIn headshots in San Jose and San Francisco: studio lighting and 3 retouched photos cropped for your profile, ready in ${heads.turnaround}.`,
+    description: `LinkedIn headshots in San Jose and San Francisco: studio lighting and ${photosOf("headshots")} cropped for your profile, ready in ${heads.turnaround}.`,
     h1: "LinkedIn headshots in San Jose & San Francisco",
     kicker: "",
     lead: "A LinkedIn photo is seen small, so it has to read at the size of a thumbnail. I light your face with a simple studio setup, shoot more than one background, and retouch the selects lightly so you still look like you. Every select comes cropped for your profile and for print.",
@@ -969,7 +969,7 @@ export const GUIDE_PAGES: GuidePage[] = [
         q: "How much does a LinkedIn headshot cost?",
         a: costAnswer(
           heads,
-          `A headshot session with me is {usd}. It includes studio lighting, more than one background, 3 retouched photos, and crops for web and print, ready in ${heads.turnaround}.`,
+          `A headshot session with me is {usd}. It includes studio lighting, more than one background, ${photosOf("headshots")}, and crops for web and print, ready in ${heads.turnaround}.`,
         ),
       },
       {
@@ -982,7 +982,7 @@ export const GUIDE_PAGES: GuidePage[] = [
       },
       {
         q: "How fast will I get my photos?",
-        a: `Your 3 retouched photos are ready in ${heads.turnaround}.`,
+        a: `Your ${photosOf("headshots")} are ready in ${heads.turnaround}.`,
       },
       BOOK_FAQ,
     ],
@@ -996,7 +996,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     name: "Actor headshots",
     parent: HEADSHOTS,
     title: "Actor Headshots, San Jose & San Francisco",
-    description: `Actor headshots in San Jose and San Francisco: casting shots in studio light, 3 retouched photos with an 8x10 crop, ready in ${heads.turnaround}.`,
+    description: `Actor headshots in San Jose and San Francisco: casting shots in studio light, ${photosOf("headshots")} with an 8x10 crop, ready in ${heads.turnaround}.`,
     h1: "Actor headshots in San Jose & San Francisco",
     kicker: "",
     lead: "A casting headshot has to look like you walking into the room today. I keep the light simple and the retouching light, and I shoot more than one background so you have a choice for each submission. Every select comes at full size and with an 8x10 crop for print.",
@@ -1010,7 +1010,7 @@ export const GUIDE_PAGES: GuidePage[] = [
         q: "How much do actor headshots cost?",
         a: costAnswer(
           heads,
-          `A headshot session with me is {usd}. It includes studio lighting, more than one background, 3 retouched photos, and crops for web and print, ready in ${heads.turnaround}.`,
+          `A headshot session with me is {usd}. It includes studio lighting, more than one background, ${photosOf("headshots")}, and crops for web and print, ready in ${heads.turnaround}.`,
         ),
       },
       {
@@ -1158,7 +1158,7 @@ export const GUIDE_PAGES: GuidePage[] = [
       { q: "Where is your studio?", a: "In San Jose. I send the address when I confirm with you after you book." },
       {
         q: "Can we shoot somewhere other than the studio?",
-        a: `Yes. Tell me the place in the form, or ask and I’ll suggest one that fits the look you want. Travel is included up to ${TRAVEL_MILES} miles from downtown San Jose, then adds ${usd(TRAVEL_NEAR)} up to 30 miles and ${usd(TRAVEL_FAR)} up to 60.`,
+        a: `Yes. Tell me the place in the form, or ask and I’ll suggest one that fits the look you want. Travel is included up to ${TRAVEL_MILES} miles from downtown San Jose, then adds ${usd(TRAVEL_NEAR)} up to ${TRAVEL_NEAR_MILES} miles and ${usd(TRAVEL_FAR)} up to ${TRAVEL_FAR_MILES}.`,
       },
       BOOK_FAQ,
     ],

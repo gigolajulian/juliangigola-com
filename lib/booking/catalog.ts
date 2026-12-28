@@ -2,6 +2,7 @@ import { EVENTS } from "@/lib/booking/rules";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
 import { ABOUT_PHOTO } from "@/lib/photos";
 import { CONTENT, type SessionType } from "@/lib/content";
+import { RATES } from "@/lib/rates";
 
 export type { SessionType };
 
@@ -53,14 +54,24 @@ export type Session = {
   type?: string;
 };
 
+/** A session's name, words, price and what it includes, as /admin sets them. */
+const told = (slug: SessionSlug) => {
+  const s = SESSION_TYPES.find((t) => t.slug === slug);
+  if (!s) throw new Error(`content/site.json lists no "${slug}" session.`);
+  return {
+    slug,
+    name: s.name,
+    blurb: s.blurb,
+    from: s.from,
+    // held together: "close-up" alone on a line at 390 (audit)
+    includes: s.includes.map((x) => x.replace("and close-up", "and\u00a0close-up")),
+    turnaround: s.turnaround,
+  };
+};
+
 const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
   portraits: {
-    slug: "portraits",
-    name: "Portraits",
-    blurb: "One hour with direction, lighting, and 15 retouched photos. My studio is in San Jose, and I travel across the Bay Area.",
-    from: null,
-    includes: ["One hour, studio or location", "Two looks", "15 retouched photos", "Crops for web and print"],
-    turnaround: "1 week",
+    ...told("portraits"),
     cal: "juliangigola/portraits",
     photos: [
       w("fleece", "05"),
@@ -81,13 +92,7 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
     },
   },
   graduation: {
-    slug: "graduation",
-    name: "Graduation",
-    blurb:
-      "Cap and gown, on campus or in studio. Enough coverage for the family frame and the announcement. My studio is in San Jose, and I travel across the Bay Area. SJSU and SCU are included. Farther out, travel adds $75 or $175.",
-    from: 400,
-    includes: ["90 minutes on location", "Two outfit changes", "25 or more edited photos", "Print release"],
-    turnaround: "1 week",
+    ...told("graduation"),
     cal: "juliangigola/graduation",
     photos: [
       w("graduation", "01"),
@@ -108,13 +113,7 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
     },
   },
   headshots: {
-    slug: "headshots",
-    name: "Headshots",
-    blurb:
-      "Clean, current, and usable everywhere: LinkedIn, press, casting, a company about page. My studio is in San Jose, and I travel across the Bay Area.",
-    from: 400,
-    includes: ["3 retouched photos", "Studio lighting", "Multiple backgrounds", "Crops for web and print"],
-    turnaround: "3 business days",
+    ...told("headshots"),
     cal: "juliangigola/headshots",
     photos: [
       w("headshots", "04"),
@@ -129,16 +128,7 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
     photo: { d: w("headshots", "04"), l: w("headshots", "04"), at: { d: "50% 30%", l: "50% 30%" } },
   },
   "studio-digitals": {
-    slug: "studio-digitals",
-    name: "Studio digitals",
-    blurb: "Agency-standard digitals: clean light, no retouching, true to how you look. My studio is in San Jose.",
-    from: 300,
-    includes: [
-      "Full-length, three-quarter, and\u00a0close-up" /* held together: "close-up" alone on a line at 390 (audit) */,
-      "Front and profile views",
-      "Unretouched, to agency standard",
-    ],
-    turnaround: "2 business days",
+    ...told("studio-digitals"),
     cal: "juliangigola/digitals",
     // close-ups and full lengths take turns down each column (Julian, 2026-12-27)
     photos: [
@@ -157,14 +147,12 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
     ],
     photo: { d: w("abril", "03"), l: w("abril", "03"), at: { d: "50% 10%", l: "50% 10%" } },
   },
-  /* Priced here and not in content/site.json: listed there it would join the forms, the menus and the search data. */
+  /* Priced in content/rates.json and not in content/site.json: listed there it would join the forms, the menus and the search data. */
   "model-test": {
     slug: "model-test",
     name: "Model test",
     blurb: "One look, built with you.",
-    from: 400,
-    includes: ["One hour", "One styled look", "5 retouched photos"],
-    turnaround: "1 week",
+    ...RATES.modelTest,
     cal: "juliangigola/model-test",
     // one styled look and simple light, from seven shoots; odd places are the left column (Julian, 2026-12-27)
     photos: [
@@ -184,12 +172,7 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
     photo: { d: w("sonder", "01"), l: w("sonder", "01") },
   },
   weddings: {
-    slug: "weddings",
-    name: "Weddings",
-    blurb: "Editorial coverage of the full day. Limited dates each year.",
-    from: null,
-    includes: ["Full-day coverage", "Second shooter available", "Edited gallery", "Print release"],
-    turnaround: "4 weeks",
+    ...told("weddings"),
     photo: { d: w("weddings", "02"), l: w("weddings", "02") },
   },
   consultation: {
@@ -252,14 +235,12 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
 };
 /** The event slug a session books ("digitals" for studio-digitals), or "". */
 const eventOf = (s: { cal?: string }) => s.cal?.split("/")[1] ?? "";
-// The price set in /admin (content/site.json) wins, so the home card and /book never disagree.
-const ADMIN_FROM = new Map(SESSION_TYPES.map((t) => [t.slug, t.from]));
-export const SESSIONS = Object.fromEntries(
-  Object.entries(LISTED).map(([k, s]) => [
-    k,
-    { ...s, from: ADMIN_FROM.has(k) ? ADMIN_FROM.get(k)! : s.from, paid: takesDeposit(eventOf(s)) },
-  ]),
-) as Record<SessionSlug, Session>;
+export const SESSIONS = Object.fromEntries(Object.entries(LISTED).map(([k, s]) => [k, { ...s, paid: takesDeposit(eventOf(s)) }])) as Record<
+  SessionSlug,
+  Session
+>;
+/** The photos a session comes with, as it lists them: "15 retouched photos", "25 or more edited photos". "" for none. */
+export const photosOf = (slug: SessionSlug) => SESSIONS[slug].includes.find((x) => /^\d+( or more)? \w+ photos$/.test(x)) ?? "";
 export const isSession = (s?: string): s is SessionSlug => !!s && Object.hasOwn(SESSIONS, s);
 /** The fixed price of the session a booking's event belongs to ("digitals" → studio digitals, $300), or null for one quoted
     by hand (weddings) or with no price set. The lead desk takes it as the quote (`recordBooking`). */
