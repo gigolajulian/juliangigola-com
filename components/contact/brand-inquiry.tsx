@@ -4,8 +4,9 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PageFoot } from "@/components/site/foot";
+import { Budget } from "@/components/enquiry/budget";
 import { Failed, Field, FlowShell, Hidden, NEED_MSG, SendButton, checkYou, emailBlur, first, useEnquiry } from "@/components/enquiry/flow";
-import { BRAND_BUDGETS } from "@/lib/leads/brand-inquiry";
+import { budgetOf, budgetSaid } from "@/lib/booking/call-questions";
 import { DOORS } from "@/lib/photos";
 import { RESPONSE_TIME } from "@/lib/site";
 
@@ -87,16 +88,7 @@ export function BrandInquiry() {
                   <Field label="Your role" ac="organization-title" {...f("role")} />
                   <Field label="What the campaign is" hint="Product, audience, where it runs" area req {...f("campaign")} />
                   <Field label="Timeline" hint="Shoot date or window" req {...f("timeline")} />
-                  <div className="fld" role="group" aria-label="Budget">
-                    <span className="lbl mute">Budget</span>
-                    <div className="wrapopts lbl">
-                      {BRAND_BUDGETS.map((o) => (
-                        <button key={o} type="button" className="opt" aria-pressed={budget === o} onClick={() => setBudget(budget === o ? "" : o)}>
-                          {o}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <Budget value={budgetOf(budget)} onSet={(b) => setBudget(budgetSaid(b))} />
                   <Field label="Anything else" area {...f("message")} />
                   <p className="lbl mute in-alt">
                     Rather talk first? <Link href="/book/consultation">Free 15 min call</Link> <span aria-hidden>·</span>{" "}

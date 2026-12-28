@@ -61,8 +61,9 @@ export type Rule = {
   only?: { day: string; window: Window };
 };
 
-/* An hour each side of a shoot, to travel between locations on the same day. */
-const SHOOT = { notice: 2880, before: 60, after: 60, ahead: 180 };
+/* An hour each side of a shoot, to travel between locations on the same day. A start every hour, whatever the length
+   (Julian, 2026-12-27). */
+const SHOOT = { notice: 2880, before: 60, after: 60, interval: 60, ahead: 180 };
 /** Minutes a call needs ahead: 6 hours, so a same-day call only with that much warning (Julian, 2026-12-24). */
 const CALL_NOTICE = 360;
 const CALL = { length: 15, after: 0, interval: 30, call: true };

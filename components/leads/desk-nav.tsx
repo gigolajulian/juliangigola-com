@@ -152,6 +152,12 @@ const PhotoGlyph = glyph(
     <path d="M20 16l-5-5-8 8" />
   </>,
 );
+const CameraGlyph = glyph(
+  <>
+    <path d="M4 8h3.5l1.5-2.5h6L16.5 8H20v11H4z" />
+    <circle cx="12" cy="13" r="3.2" />
+  </>,
+);
 export const FindGlyph = glyph(
   <>
     <circle cx="11" cy="11" r="6" />
@@ -184,6 +190,19 @@ const GLYPH: Partial<Record<View, React.ComponentType<React.SVGProps<SVGSVGEleme
 const LINKS: [string, string, React.ComponentType<React.SVGProps<SVGSVGElement>>][] = [["Pages and work", "/admin", SiteGlyph]];
 const links = () => (DESK_PAGES ? [] : LINKS);
 
+const shell = () => (window as { leadsShell?: { openDarkroom?: () => void } }).leadsShell;
+// The app's preload sets the bridge before any page script runs and never changes it: nothing to subscribe to.
+const noSubscribe = () => () => {};
+/** Whether Photos shows: only inside the LEADS desktop app. False on the server and in the hydrating render, so they match. */
+export const usePhotos = () =>
+  React.useSyncExternalStore(
+    noSubscribe,
+    () => typeof shell()?.openDarkroom === "function",
+    () => false,
+  );
+/** Photos is an action, not a page of the desk: it opens DARKROOM, and the page stays as it is. */
+export const openPhotos = () => shell()?.openDarkroom?.();
+
 export function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
     <Text type="code" size="xsm" color="secondary" weight="medium">
@@ -200,15 +219,15 @@ const NAV: [string, View[]][] = [
 ];
 export const FIND_KEY = () => (/Mac|iPhone|iPad/.test(navigator.userAgent) ? "\u2318K" : "Ctrl K");
 export type Found = SearchableItem<{ group: string; words?: string[]; note?: string }>;
-export const goItems = (): Found[] =>
-  [["today", "Today"], ...sections().map(([to, label]): [View, string] => [to, label])].map(([to, label]) => ({
-    id: `go:${to}`,
-    label,
-    auxiliaryData: { group: "Go to" },
-  }));
+export const PHOTOS_ID = "app:photos";
+export const goItems = (photos = false): Found[] =>
+  [["go:today", "Today"], ...sections().flatMap(([to, label]) => [[`go:${to}`, label], ...(photos && to === "proofs" ? [[PHOTOS_ID, "Photos"]] : [])])].map(
+    ([id, label]) => ({ id, label, auxiliaryData: { group: "Go to" } }),
+  );
 
 export function Nav({ needs, view, go, find }: { needs: number | null; view: View; go: (v: View) => void; find: () => void }) {
   const [exporting, setExporting] = React.useState(false);
+  const photos = usePhotos();
   return (
     <SideNav header={<SideNavHeading heading="Desk" subheading="juliangigola.com" />}>
       {exporting ? <ExportDialog isOpen onOpenChange={setExporting} /> : null}
@@ -246,6 +265,7 @@ export function Nav({ needs, view, go, find }: { needs: number | null; view: Vie
               }
             />
           ))}
+          {title === "Work" && photos ? <SideNavItem label="Photos" icon={CameraGlyph} onClick={() => openPhotos()} /> : null}
           {title === "Setup" ? <SideNavItem label="Export CSV" icon={DownloadGlyph} onClick={() => setExporting(true)} /> : null}
           {title === "Setup" && DESK_PAGES ? (
             <SideNavItem label="Pages and work" icon={SiteGlyph} isSelected={view === "pages"} onClick={() => go("pages")} />
@@ -262,6 +282,7 @@ export function Nav({ needs, view, go, find }: { needs: number | null; view: Vie
 /** The phone's More tab: everything the side nav holds below the four tabs. */
 export function More({ go, find, calendar }: { go: (v: View) => void; find: () => void; /** It has no tab of its own (the desk in color, with Mail on). */ calendar?: boolean }) {
   const [exporting, setExporting] = React.useState(false);
+  const photos = usePhotos();
   return (
     <>
       {exporting ? <ExportDialog isOpen onOpenChange={setExporting} /> : null}
@@ -288,6 +309,7 @@ export function More({ go, find, calendar }: { go: (v: View) => void; find: () =
                 {SECTIONS.filter(([to]) => to !== "leads" && (calendar || to !== "calendar") && to !== "pages" && !(LEADS_IOS && to === "money")).map(([to, label]) => (
                   <ListItem key={to} label={label} startContent={<Icon icon={GLYPH[to]!} color="secondary" />} onClick={() => go(to)} />
                 ))}
+                {photos ? <ListItem label="Photos" startContent={<Icon icon={CameraGlyph} color="secondary" />} onClick={() => openPhotos()} /> : null}
                 <ListItem label="Put aside" startContent={<Icon icon={InboxGlyph} color="secondary" />} onClick={() => go("aside")} />
                 <ListItem
                   label="Export CSV"
@@ -403,6 +425,7 @@ export function IconRail({
   mail: boolean;
 }) {
   const [exporting, setExporting] = React.useState(false);
+  const photos = usePhotos();
   const cell = (label: string, icon: React.ComponentType<React.SVGProps<SVGSVGElement>>, to: (() => void) | string, on = false, count?: number | null) => (
     <span key={label}>
       <IconButton
@@ -425,6 +448,7 @@ export function IconRail({
       {sections().map(([to, label]) => (
         <React.Fragment key={to}>
           {cell(label, GLYPH[to]!, () => go(to), sectionOf(view)?.[0] === to && view !== "mail", to === "leads" ? needs : undefined)}
+          {to === "proofs" && photos ? cell("Photos", CameraGlyph, () => openPhotos()) : null}
           {to === "leads" && mail ? cell("Mail", MailGlyph, () => go("mail"), view === "mail") : null}
         </React.Fragment>
       ))}
@@ -438,6 +462,7 @@ export function IconRail({
 const railCell: React.CSSProperties = { ...tabCell, flex: "none", width: 76, minHeight: 58, textDecoration: "none" };
 
 export function Rail({ needs, view, go }: { needs: number | null; view: View; go: (v: View) => void }) {
+  const photos = usePhotos();
   const face = (label: string, glyph: React.ComponentType<React.SVGProps<SVGSVGElement>>, on: boolean, count?: number) => (
     <>
       <span style={tabPill(on)}>
@@ -480,9 +505,16 @@ export function Rail({ needs, view, go }: { needs: number | null; view: View; go
       }}
     >
       {items.map(([label, glyph, to, on]) => (
-        <button key={to} type="button" style={railCell} aria-current={on ? "page" : undefined} onClick={() => go(to)}>
-          {face(label, glyph, on, to === "leads" ? (needs ?? undefined) : undefined)}
-        </button>
+        <React.Fragment key={to}>
+          <button type="button" style={railCell} aria-current={on ? "page" : undefined} onClick={() => go(to)}>
+            {face(label, glyph, on, to === "leads" ? (needs ?? undefined) : undefined)}
+          </button>
+          {to === "proofs" && photos ? (
+            <button type="button" style={railCell} onClick={() => openPhotos()}>
+              {face("Photos", CameraGlyph, false)}
+            </button>
+          ) : null}
+        </React.Fragment>
       ))}
       <span style={{ flex: 1 }} />
       {links().map(([label, href, glyph]) => (
