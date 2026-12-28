@@ -40,7 +40,16 @@ export function SessionHead({ skin, slug, full }: { skin: StepsSkin; slug: strin
         : `$${depositFor(slug)} deposit`;
   return (
     <span className="dp-h" style={{ "--n": skin.name.length } as React.CSSProperties}>
-      <span>{skin.name}</span> <small>{price}</small>
+      <span>{skin.name}</span>{" "}
+      <small>
+        {price}
+        {!full && takesDeposit(slug) && skin.from != null ? (
+          <>
+            {" "}
+            <span>${depositFor(slug)} deposit</span>
+          </>
+        ) : null}
+      </small>
     </span>
   );
 }
@@ -54,6 +63,15 @@ export function sessionLine(skin: StepsSkin, length: number, slug: string, full?
     .slice(0, takesDeposit(slug) ? 2 : 1)
     .map((x) => x[0].toLowerCase() + x.slice(1));
   return `${[long, ...gets].join(", ")}.${skin.turnaround ? ` Ready in ${skin.turnaround}.` : ""}`;
+}
+
+/** What the session gets and, under it, that a day opens its times: the first open one is already picked. */
+export function SessionLine({ skin, length, slug, full }: { skin: StepsSkin; length: number; slug: string; full?: Full }) {
+  return (
+    <p className="dp-inc">
+      {sessionLine(skin, length, slug, full)} <b>Pick a day to see its times.</b>
+    </p>
+  );
 }
 
 /** Arrow keys by where the buttons sit on screen, for groups whose rows are not all as long; `rove` does the rest. */

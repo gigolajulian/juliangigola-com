@@ -8,7 +8,7 @@ import { ReferencePicks } from "@/components/reference-picks";
 import { Calendar, rove } from "@/components/booking/flow";
 import { weekdayDateLabel, localDayKey, weekCells } from "@/components/booking/picker/dates";
 import { Waitlist, waitsFor } from "@/components/booking/waitlist";
-import { duration, MINI_POLICY } from "@/lib/booking/rules";
+import { DEPOSIT_POLICY, duration, MINI_POLICY } from "@/lib/booking/rules";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
 import { clockLabel } from "@/lib/booking/clock";
 import { emailBlur, type Shell } from "@/components/enquiry/flow";
@@ -35,7 +35,7 @@ import { SkyTimes, SkyWeather } from "@/components/booking/picker/sky-times";
 import { skyOn } from "@/lib/flags/sky-flag";
 import { daypickOn } from "@/lib/flags/daypick";
 import { rollOn } from "@/components/booking/picker/roll-in";
-import { DayPicker, SessionHead, sessionLine, type Shown } from "@/components/booking/picker/day-picker";
+import { DayPicker, SessionHead, SessionLine, type Shown } from "@/components/booking/picker/day-picker";
 import { hourLabel, longDay, pickLabel } from "@/components/booking/picker/day-grid";
 import { partOf, pacific, sunsetLabel, skyColors } from "@/lib/booking/sky";
 import { DAY_MS } from "@/lib/time-zone";
@@ -250,6 +250,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
         body={deposit}
         refs={refs}
         price={full?.price}
+        after="After you pay, I email your confirmation with a link to move or cancel."
         rows={
           full
             ? [
@@ -505,13 +506,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                   </p>
                 ) : null}
                 {/* The deposit terms before the commit, in deposit-step's wording. */}
-                {paid ? (
-                  <p className="lbl mute">
-                    {full
-                      ? MINI_POLICY
-                      : "90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before. The balance is due after the shoot."}
-                  </p>
-                ) : null}
+                {paid ? <p className="lbl mute">{full ? MINI_POLICY : `${DEPOSIT_POLICY} The balance is due after the shoot.`}</p> : null}
               </fieldset>
             </>
           ),
@@ -551,7 +546,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       sub: v3sub,
       body: (
         <div className={rollOn() ? "f-in f-set" : "f-in"}>
-          <p className="dp-inc">{sessionLine(skin, length, slug, full)}</p>
+          <SessionLine skin={skin} length={length} slug={slug} full={full} />
           <DayPicker
             days={days}
             pick={pick}
