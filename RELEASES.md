@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.675
+
+Inside the LEADS app, the Leads desk has a Photos tab that opens DARKROOM.
+
 ## v3.0.674
 
 One budget slider, up to $50,000+, on the call page and both inquiry forms, and every session starts on the hour.
