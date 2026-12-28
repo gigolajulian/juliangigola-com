@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.686
+
+Deposits, extras and travel fees now come from one file, with every price unchanged.
+
 ## v3.0.685
 
 Apple Pay and Google Pay buttons follow a switch between light and dark on the deposit step.

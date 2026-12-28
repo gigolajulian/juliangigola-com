@@ -20,7 +20,7 @@
  * price in /admin updates the description and the structured data with it.
  */
 
-import { SESSION_TYPES, formatPrice } from "@/lib/booking/catalog";
+import { SESSION_TYPES, formatPrice, photosOf } from "@/lib/booking/catalog";
 import { pageForSession } from "@/lib/booking/service-pages";
 
 export const SITE = "https://juliangigola.com";
@@ -203,7 +203,7 @@ export const SESSION_SEO: Record<string, { title: string; description: string }>
   headshots: {
     title: "Headshot Portfolio, San Francisco Bay Area",
     description: sentence(
-      "Professional headshots in San Francisco, Oakland, San Jose, and Santa Cruz: LinkedIn, corporate, actor, and press, with studio lighting and 3 retouched photos.",
+      `Professional headshots in San Francisco, Oakland, San Jose, and Santa Cruz: LinkedIn, corporate, actor, and press, with studio lighting and ${photosOf("headshots")}.`,
       from("headshots") ? `${from("headshots")}.` : null,
     ),
   },
