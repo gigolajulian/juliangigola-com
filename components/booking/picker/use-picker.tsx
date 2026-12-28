@@ -331,7 +331,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     setOpt,
     offers,
     extras,
-    setExtra: (k, n) => setAdded((x) => ({ ...x, [k]: n })),
+    setExtra: (k, on) => setAdded((x) => ({ ...x, [k]: on })),
     booked,
     step,
     setStep,
@@ -487,10 +487,10 @@ export type Picker = Pick<Props, "title" | "className" | "skin" | "full"> &
     /* the steps and the form */
     opt: string;
     setOpt: Setter<string>;
-    /** The extras open to the time picked, those picked as text (`lib/booking/extras.ts`), and how many of one. */
+    /** The extras open to the time picked, and those picked as text (`lib/booking/extras.ts`). */
     offers: ExtraKey[];
     extras: string;
-    setExtra: (k: ExtraKey, n: number) => void;
+    setExtra: (k: ExtraKey, on: boolean) => void;
     booked: { name: string; email: string; where: string; phone: string; via: string };
     step: Step;
     setStep: Setter<Step>;

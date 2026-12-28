@@ -16,7 +16,8 @@ import { RESPONSE_TIME } from "@/lib/site";
 
 const EMPTY = { name: "", email: "", org: "", role: "", campaign: "", timeline: "", message: "" };
 
-export function BrandInquiry() {
+/** `children`: under the form, over the footer (the client marks, drawn on the server). */
+export function BrandInquiry({ children }: { children?: React.ReactNode }) {
   const router = useRouter();
   const { state, pending, sent, st, send, ts } = useEnquiry();
   const [v, setV] = React.useState(EMPTY);
@@ -109,6 +110,7 @@ export function BrandInquiry() {
           />
         </form>
       </section>
+      {children}
       <PageFoot bare />
     </div>
   );

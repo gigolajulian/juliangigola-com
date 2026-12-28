@@ -76,6 +76,8 @@ export function PageFoot({ bare = false }: { bare?: boolean } = {}) {
     let sink = document.querySelector<HTMLElement>("[data-sink]") ?? (el.previousElementSibling as HTMLElement | null);
     // a block hidden at this size (the phone list on /portfolio/video) is skipped
     while (sink && !sink.offsetHeight && sink.previousElementSibling) sink = sink.previousElementSibling as HTMLElement;
+    // A last block to read or press stays put (About's services and buttons): the footer follows it instead of sliding over it.
+    if (sink?.hasAttribute("data-no-sink")) sink = null;
     let raf = 0,
       t0 = 0,
       y0 = scrollY,
