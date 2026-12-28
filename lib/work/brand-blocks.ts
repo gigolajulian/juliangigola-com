@@ -93,9 +93,12 @@ export const BRANDS: Brand[] = [
 
 const SPEC = new Set(BRANDS.filter((b) => b.spec).map((b) => b.slug));
 
+/** Spec work: shot for the portfolio, not hired by the brand. */
+export const isSpec = (slug: string) => SPEC.has(slug);
+
 /** A project's label, saying so when the project is spec work: "Campaign · spec", as long as "Brand Campaigns", so it
     fits the one-line captions on a phone (the longer label lost the word "spec" to the ellipsis at 390). */
-export const withSpec = (slug: string, label: string) => (SPEC.has(slug) ? `${label.replace("Brand Campaigns", "Campaign")} · spec` : label);
+export const withSpec = (slug: string, label: string) => (isSpec(slug) ? `${label.replace("Brand Campaigns", "Campaign")} · spec` : label);
 
 /** How many brands hired me, and how many are spec. */
 export const brandCounts = (brands: Pick<Brand, "spec">[]) => {
