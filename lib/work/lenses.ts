@@ -25,7 +25,7 @@ export const ROOMS: Record<Exclude<LensKey, "all">, Room[]> = {
     { k: "auto", name: "Automotive", cats: ["automotive"], gallery: true },
   ],
   artists: [
-    { k: "presskit", name: "Artist Presskit", cats: ["artist-presskit"] },
+    { k: "presskit", name: "Artist Press Kit", cats: ["artist-presskit"] },
     { k: "events", name: "Event Coverage", cats: ["events"], gallery: true },
   ],
   people: [

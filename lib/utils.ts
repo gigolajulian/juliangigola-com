@@ -15,6 +15,9 @@ export const pad = (n: number) => String(n).padStart(2, "0");
  * Nobody gets turned away, so a one-letter ending like a@b.c passes too.
  */
 export const looksLikeEmail = (value: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+/** What a form says about its email field: empty and mistyped are two different fixes. "" when it is fine. */
+export const emailProblem = (value: string): string =>
+  !value.trim() ? "Add your email" : looksLikeEmail(value.trim()) ? "" : "That email does not look right";
 
 /** An address a server keeps: at most 200 characters, and `looksLikeEmail` once trimmed. Check `typeof` first on unknown input. */
 export const isEmail = (v: string): boolean => v.length <= 200 && looksLikeEmail(v.trim());

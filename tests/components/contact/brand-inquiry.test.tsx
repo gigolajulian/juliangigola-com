@@ -42,7 +42,7 @@ describe("BrandInquiry", () => {
     send();
     expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual([
       "Add your name",
-      "That email does not look right",
+      "Add your email",
       "Add your company",
       "Tell me what you have in mind",
       "Add a timeline",
@@ -81,7 +81,9 @@ describe("BrandInquiry", () => {
     send();
     await waitFor(() => expect(act.submitEnquiry).toHaveBeenCalled());
     const data = posted();
-    expect(Object.fromEntries(["form", "type", "name", "email", "org", "campaign", "timeline", "budget"].map((k) => [k, data.get(k)]))).toEqual({
+    expect(
+      Object.fromEntries(["form", "type", "name", "email", "org", "campaign", "timeline", "budget"].map((k) => [k, data.get(k)])),
+    ).toEqual({
       form: "brand",
       type: "campaign",
       name: "Ana Reyes",

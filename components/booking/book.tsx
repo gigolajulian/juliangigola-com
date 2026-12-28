@@ -19,7 +19,7 @@ import { duration } from "@/lib/booking/rules";
 import { LENGTH, SESSIONS, TAB_ORDER, priceLabel, type SessionSlug } from "@/lib/booking/catalog";
 import type { Answers } from "@/lib/booking/call-questions";
 import { CALL_QUESTIONS } from "@/lib/flags/callquestions";
-import { looksLikeEmail, noSubscribe } from "@/lib/utils";
+import { emailProblem, noSubscribe } from "@/lib/utils";
 
 /* JG V3 booking (/book/<session>): one stepper. The sessions
    with a time book through the site's own engine and take the deposit
@@ -545,7 +545,8 @@ function OnRequestFlow({ slug, shell, stamp }: { slug: SessionSlug; shell: Shell
         e.preventDefault();
         const no: Record<string, string> = {};
         if (!v.name.trim()) no.name = "Add your name";
-        if (!looksLikeEmail(v.email.trim())) no.email = "That email does not look right";
+        const mail = emailProblem(v.email);
+        if (mail) no.email = mail;
         setErr(no);
         if (Object.keys(no).length) return e.currentTarget.querySelector<HTMLElement>(`#f-${Object.keys(no)[0]}`)?.focus();
         send(e.currentTarget);

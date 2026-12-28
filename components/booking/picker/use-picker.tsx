@@ -200,6 +200,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
       return;
     }
     /* Development only: `?sim=ok` books nothing, to see the page after. */
+    let link = "";
     const sim = process.env.NODE_ENV !== "production" && new URLSearchParams(location.search).get("sim") === "ok";
     /* Back to the form with a line on why: the route's refusal when there is one, else the general one. */
     const failed = (r?: { status: number; error?: string; code?: string }) => {
@@ -219,7 +220,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
         return;
       }
       if (!sim) {
-        const r = await postJson("/api/book", {
+        const r = await postJson<{ where?: string }>("/api/book", {
           ...(c.token ? { turnstile: c.token } : {}),
           slug,
           start,
@@ -237,8 +238,10 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
           failed(r);
           return;
         }
+        link = r.data?.where ?? "";
       }
-      setBooked({ name: f.firstName, email: f.email.trim(), where: f.where, phone: f.phone, via: f.via });
+      // a call has no place: `where` is its Meet link, or empty when Google made none
+      setBooked({ name: f.firstName, email: f.email.trim(), where: link, phone: f.phone, via: f.via });
       /* The orbs get their moment even when the server answers at once, then
          turn into the check, which is shown before the page that follows. */
       if (orbMoment) {

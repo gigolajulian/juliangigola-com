@@ -6,7 +6,7 @@
  * ─────────────────────────────────────────────────────────────── */
 export const UNSURE = "Not sure yet";
 export const STUDIO = "San Jose studio";
-export const PRESSKIT = "Artist presskit";
+export const PRESSKIT = "Artist press kit";
 /** A call, not a shoot: it asks nothing more, they pick a time. */
 export const TALK = "Consultation";
 export const ASKS = {
