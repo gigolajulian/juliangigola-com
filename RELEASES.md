@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.687
+
+The site editor and the build refuse a session price of 0 or below its deposit.
+
 ## v3.0.686
 
 Deposits, extras and travel fees now come from one file, with every price unchanged.
