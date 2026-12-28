@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.690
+
+The Lightroom gallery form shows 25 dollars per extra photo, and each client still pays what their booking says.
+
 ## v3.0.689
 
 Reply drafts catch a price written without a dollar sign, and highlight one Julian has not quoted.
