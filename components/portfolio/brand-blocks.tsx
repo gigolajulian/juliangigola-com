@@ -23,7 +23,13 @@ function Part({ p, name }: { p: MarkPart; name: string }) {
     if (!m) return <b className="bb-wm">{name}</b>;
     const cap = p.cap ? ({ "--h": `${p.cap.h}px`, maxWidth: p.cap.w } as React.CSSProperties) : undefined;
     return m.kind === "svg" ? (
-      <svg className="bb-mk" viewBox={m.viewBox} style={{ ...cap, aspectRatio: m.viewBox.split(" ").slice(2).join("/") }} fill="currentColor" dangerouslySetInnerHTML={{ __html: m.body }} />
+      <svg
+        className="bb-mk"
+        viewBox={m.viewBox}
+        style={{ ...cap, aspectRatio: m.viewBox.split(" ").slice(2).join("/") }}
+        fill="currentColor"
+        dangerouslySetInnerHTML={{ __html: m.body }}
+      />
     ) : (
       <span className="bb-mk" style={{ ...cap, aspectRatio: `${m.width}/${m.height}`, WebkitMask: mask(m.src), mask: mask(m.src) }} />
     );
@@ -43,7 +49,7 @@ export function BrandBlocks({ next }: { next?: { href: string; name: string } })
 
   return (
     <div className="v3 contents">
-      <section className="v3page bb">
+      <section className="v3page bb" data-ask={BRAND_INQUIRY_HREF}>
         <header className="bb-top">
           <div>
             <BackLink className="lbl mute pj-back" />
@@ -52,7 +58,9 @@ export function BrandBlocks({ next }: { next?: { href: string; name: string } })
               <span className="lbl mute">Brand campaign photographer and director</span>
               <span className="pg-t">Brand Campaigns</span>
             </h1>
-            <p className="lbl mute">{campaigns} campaigns{spec ? `, ${spec} spec` : null} · California based, travel worldwide</p>
+            <p className="lbl mute">
+              {campaigns} campaigns{spec ? `, ${spec} spec` : null} · California based, travel worldwide
+            </p>
           </div>
           <Link className="btn fill" href={BRAND_INQUIRY_HREF}>
             Inquire about a campaign
@@ -73,7 +81,8 @@ export function BrandBlocks({ next }: { next?: { href: string; name: string } })
                 {b.spec ? <em className="bb-hs">spec</em> : null}
                 <span className="bb-role">{b.line}</span>
                 <Link className="bb-bv" href={projectHref(b.slug)} aria-label={`View project: ${b.label}`}>
-                  View project <i aria-hidden>
+                  View project{" "}
+                  <i aria-hidden>
                     <Icon name="right" />
                   </i>
                 </Link>
@@ -82,7 +91,11 @@ export function BrandBlocks({ next }: { next?: { href: string; name: string } })
                 {frameOrder(i).map((n) => {
                   const fr = b.shots[n];
                   return (
-                    <figure key={fr.src} className={n === 0 ? "bb-lead" : undefined} style={{ "--ar": (fr.width / fr.height).toFixed(4) } as React.CSSProperties}>
+                    <figure
+                      key={fr.src}
+                      className={n === 0 ? "bb-lead" : undefined}
+                      style={{ "--ar": (fr.width / fr.height).toFixed(4) } as React.CSSProperties}
+                    >
                       <Image
                         src={fr.src}
                         alt={fr.alt || b.project.name}

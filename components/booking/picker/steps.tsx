@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { cn, looksLikeEmail } from "@/lib/utils";
+import { cn, emailProblem } from "@/lib/utils";
 import { DepositStep } from "@/components/booking/deposit-step";
 import { ReferencePicks } from "@/components/reference-picks";
 import { Calendar, rove } from "@/components/booking/flow";
@@ -18,9 +18,10 @@ import {
   e164,
   fromIso,
   minutesOf,
+  LIGHTS_NOTE,
   PHONE_BAD,
+  STUDIO_NOTE,
   STEP_AT,
-  TRAVEL_NOTE,
   WHERE,
   clock,
   clockIn,
@@ -38,6 +39,7 @@ import { rollOn } from "@/components/booking/picker/roll-in";
 import { DayPicker, SessionHead, SessionLine, type Shown } from "@/components/booking/picker/day-picker";
 import { hourLabel, longDay, pickLabel } from "@/components/booking/picker/day-grid";
 import { partOf, pacific, sunsetLabel, skyColors } from "@/lib/booking/sky";
+import { TRAVEL_FAR, TRAVEL_MILES, TRAVEL_NEAR, TRAVEL_NOTE, TRAVEL_ROWS } from "@/lib/booking/travel";
 import { DAY_MS } from "@/lib/time-zone";
 import { TurnstilePanel } from "@/components/turnstile";
 
@@ -108,6 +110,8 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
   }, [stripEl, pick?.date, pick?.min, days, step]);
   /* The call's "What's it for?" pick (booking mock, Your details B): none until one is tapped. */
   const [what, setWhat] = React.useState<string | null>(null);
+  /* How a free call is held. Video needs no number, so it is the one picked. */
+  const [via, setVia] = React.useState<"Video" | "Phone">("Video");
   // The deposit was a gift code's: the booked screen says so.
   const [gift, setGift] = React.useState<"deposit" | "full" | null>(null);
   /* `day-picker.tsx`: why the time on show is not the hour asked for, said over Continue. */
@@ -128,6 +132,8 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
     v3root,
     what,
     setWhat,
+    via,
+    setVia,
     gift,
     setGift,
   };
@@ -185,6 +191,8 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     setBad,
     what,
     setWhat,
+    via,
+    setVia,
     gift,
     setGift,
   } = l;
@@ -263,7 +271,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 ["Balance after the shoot", skin.from != null ? `$${skin.from - usd}` : "Rest of the quote"],
                 ...(!booked.where || /studio/i.test(booked.where)
                   ? []
-                  : ([["Travel past 10 miles", "Confirmed before the shoot"]] as [string, string][])),
+                  : ([[`Travel past ${TRAVEL_MILES} miles`, `Adds $${TRAVEL_NEAR} or $${TRAVEL_FAR}`]] as [string, string][])),
               ]
         }
         onBooked={(o) => {
@@ -284,7 +292,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     const lines = paid
       ? [
           `${weekdayDateLabel(date)}, ${range}, ${duration(length)}.`,
-          studio ? "San Jose studio. I send the address the day before." : `${booked.where}.`,
+          studio ? "San Jose studio. I send the address myself, after this confirmation." : `${booked.where}.`,
           full
             ? "Need to move it? Use the link in the confirmation, once, up to 24 hours before."
             : "Need to move it? Use the link in the confirmation, up to 24 hours before.",
@@ -296,7 +304,11 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
         ]
       : [
           `${weekdayDateLabel(date)}, ${range}, ${duration(length)}.`,
-          "I call the number you gave, or send a video link the day before.",
+          booked.via === "Phone"
+            ? `I call ${booked.phone}.`
+            : booked.where.startsWith("http")
+              ? "Video call. The link is in your confirmation."
+              : "Video call. I email you the link before the call.",
           "Need to move it? Reply to the confirmation.",
         ];
     const stamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, "");
@@ -338,7 +350,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
   }
   if (step !== "pick") {
     const opts = needsWhere ? WHERE[slug] : undefined;
-    const asking = opts?.find(([label]) => label === (opt || opts[0][0]))?.[1];
+    const at = opts && (opt || opts[0][0]);
+    const asking = opts?.find(([label]) => label === at)?.[1];
+    const ring = !paid && via === "Phone";
     const f = (
       k: string,
       label: string,
@@ -349,7 +363,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
         req = false,
         ph,
         hint,
-      }: { type?: string; ac?: string; area?: boolean; req?: boolean; ph?: string; hint?: string } = {},
+      }: { type?: string; ac?: string; area?: boolean; req?: boolean; ph?: string; hint?: React.ReactNode } = {},
     ) => {
       const id = `f-${k}`;
       return (
@@ -402,9 +416,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
             </p>
           ) : null}
           {hint ? (
-            <p className="lbl mute" id={`${id}-hint`}>
+            <div className="lbl mute" id={`${id}-hint`}>
               {hint}
-            </p>
+            </div>
           ) : null}
         </div>
       );
@@ -420,9 +434,11 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           const data = new FormData(form);
           const no: Record<string, string> = {};
           if (!String(data.get("name") || "").trim()) no.name = "Add your name";
-          if (!looksLikeEmail(String(data.get("email") || "").trim())) no.email = "That email does not look right";
+          const mail = emailProblem(String(data.get("email") || ""));
+          if (mail) no.email = mail;
           const tel = String(data.get("phone") || "").trim();
           if (tel && !e164(tel)) no.phone = PHONE_BAD;
+          else if (!tel && ring) no.phone = "Add the number to call";
           setBad(no);
           if (Object.keys(no).length) return form.querySelector<HTMLElement>(`#f-${Object.keys(no)[0]}`)?.focus();
           // the call's pick heads the note it sends
@@ -447,7 +463,29 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 {paid && !full ? (
                   <p className="lbl mute">If you leave before paying, I keep your email to send you the link back.</p>
                 ) : null}
-                {f("phone", "Phone", { type: "tel", ac: "tel" })}
+                {paid ? null : (
+                  <div className="fld" role="group" aria-label="How should I call?">
+                    <span className="lbl mute">How should I call?</span>
+                    <input type="hidden" name="via" value={via} />
+                    <div className="wrapopts lbl">
+                      {(["Video", "Phone"] as const).map((x) => (
+                        <button
+                          key={x}
+                          type="button"
+                          className="opt"
+                          aria-pressed={via === x}
+                          onClick={() => {
+                            setVia(x);
+                            setBad((now) => ({ ...now, phone: "" }));
+                          }}
+                        >
+                          {x}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {f("phone", "Phone", { type: "tel", ac: "tel", req: ring })}
               </fieldset>
               <fieldset className="grp">
                 <legend className="lbl">{paid ? "The shoot" : "The call"}</legend>
@@ -470,7 +508,24 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                     </div>
                   </div>
                 ) : null}
-                {asking ? f("detail", asking, { hint: TRAVEL_NOTE }) : null}
+                {asking
+                  ? f("detail", asking, {
+                      hint: (
+                        <>
+                          {at === "Your location" || at === "On location" ? `${LIGHTS_NOTE} ` : null}
+                          {TRAVEL_NOTE}
+                          <div className="bill mt-2">
+                            {TRAVEL_ROWS.map(([far, fee]) => (
+                              <div key={far}>
+                                <span>{far}</span> <span className="text-(--ink)">{fee}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      ),
+                    })
+                  : null}
+                {paid && !full && at && !asking ? <p className="lbl mute">{STUDIO_NOTE}</p> : null}
                 {needsWhere && !WHERE[slug] ? f("where", "Where") : null}
                 {/* answered before the calendar (call-questions.tsx): not asked twice */}
                 {paid || skin.answers ? null : (
@@ -507,6 +562,15 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 ) : null}
                 {/* The deposit terms before the commit, in deposit-step's wording. */}
                 {paid ? <p className="lbl mute">{full ? MINI_POLICY : `${DEPOSIT_POLICY} The balance is due after the shoot.`}</p> : null}
+                {/* the doubt a deposit raises, answered where it comes up; a mini is a fixed set, so no call there */}
+                {paid && !full ? (
+                  <p className="lbl mute in-alt">
+                    Rather talk first?{" "}
+                    <Link href="/book/consultation" prefetch={false}>
+                      Free 15 min call
+                    </Link>
+                  </p>
+                ) : null}
               </fieldset>
             </>
           ),
@@ -516,12 +580,6 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               <button type="submit" className="btn fill" disabled={step === "sending" || step === "check"}>
                 {paid ? `Continue to $${usd} ${full ? "payment" : "deposit"}` : "Book the call"}
               </button>
-              {/* the doubt a deposit raises, answered where it comes up; a mini is a fixed set, so no call there */}
-              {paid && !full ? (
-                <Link className="btn f-call" href="/book/consultation" prefetch={false}>
-                  <span className="sr-only">Rather talk first? </span>Free 15 min call
-                </Link>
-              ) : null}
               <TurnstilePanel ts={ts} />
             </>
           ),

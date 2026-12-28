@@ -263,7 +263,7 @@ export function PlanForm({ from }: { from: string }) {
           : a.session === "Weddings"
             ? "Weddings are by quote."
             : a.session === PRESSKIT
-              ? "Artist presskits are by quote."
+              ? "Artist press kits are by quote."
               : quoted
                 ? "Portraits includes two looks. For more, I’ll send a quote."
                 : a.session

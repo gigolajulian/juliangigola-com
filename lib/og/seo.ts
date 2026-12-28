@@ -176,7 +176,7 @@ const PROJECT_KIND: Record<string, string> = {
   Portraits: "Portrait Series",
   Chroma: "Color Portrait Series",
   "Studio Digitals": "Model Digitals",
-  "Artist Presskit": "Artist Press Photos",
+  "Artist Press Kit": "Artist Press Photos",
 };
 
 export const projectTitle = (name: string, discipline: string) => {
@@ -416,7 +416,13 @@ export function brandCampaignsGraph(items: { slug: string; name: string; image: 
     "@id": `${url}#campaigns`,
     name: "Brand campaigns by Julian Gigola",
     numberOfItems: items.length,
-    itemListElement: items.map((p, i) => ({ "@type": "ListItem", position: i + 1, name: p.name, url: `${SITE}/portfolio/${p.slug}`, image: `${SITE}${p.image}` })),
+    itemListElement: items.map((p, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: p.name,
+      url: `${SITE}/portfolio/${p.slug}`,
+      image: `${SITE}${p.image}`,
+    })),
   } as never);
   return g;
 }

@@ -373,7 +373,7 @@ const mediumOf = (disciplineSlug: string): string => MEDIUM[disciplineSlug] ?? "
 const TILE_SLUGS = ["campaigns", "artist-presskit", "editorial", "portraits", "mixed-media", "events", "coverart", "video"];
 /* Julian's picks: Cover Art keeps its photograph of the covers laid out
    and shows The River on hover; Mixed media shows Wrapped Up and
-   Metamorphosis on hover; Artist presskit is Valgur; Chroma is Liminal,
+   Metamorphosis on hover; Artist press kit is Valgur; Chroma is Liminal,
    with a good blue one on hover (Julian: maybe Analogue Dreams): its
    frame 06, the bluest of the set with a subject in it. */
 const TILE_PICKS: Record<string, { frame?: Frame; project?: string; hover?: string; hoverFrame?: Frame }> = {

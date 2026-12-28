@@ -31,7 +31,7 @@ describe("Sessions as titles (?homesessions=1)", () => {
       .getAllByRole("list")
       .map((l) => within(l).getAllByRole("link"));
     expect(paid.map((a) => a.textContent)).toEqual(["PortraitsFrom $650", "HeadshotsFrom $400", "Studio digitalsFrom $300"]);
-    expect(calls.map((a) => a.textContent)).toEqual(["Artist presskit", "Consultation"]);
+    expect(calls.map((a) => a.textContent)).toEqual(["Artist press kit", "Consultation"]);
     for (const r of TITLE_ROWS) {
       expect(title(r.name).getAttribute("href")).toBe(ABOUT[r.slug] ?? `/book/${r.slug}`);
       expect(existsSync(`public${r.src}`), r.src).toBe(true);
