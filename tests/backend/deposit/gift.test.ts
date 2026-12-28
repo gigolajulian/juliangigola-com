@@ -429,13 +429,13 @@ describe("POST /api/deposit with a gift code", () => {
 
   it("a full gift pays the session and not its extras: every mail names what is left", async () => {
     const code = await mint("pi_FULLX12345678", { sessionType: "headshots", giftKind: "full", cents: 40000 });
-    await redeem(code, { ...BODY, slug: "headshots", extras: "photo:2" });
+    await redeem(code, { ...BODY, slug: "headshots", extras: "time" });
     const note = mails.find((m) => m.subject.startsWith("Booked with a gift"))!;
-    expect(note.text).toContain("The gift paid the session. The extras are due after the shoot: $100.");
+    expect(note.text).toContain("The gift paid the session. The extras are due after the shoot: $150.");
     expect(note.text).not.toContain("nothing is due");
     const mail = sentTo(BODY.email)[0].text;
     expect(mail).toContain("Session paid: $400.00");
-    expect(mail).toContain("which covers the session. Your extras, $100, are due after the shoot.");
+    expect(mail).toContain("which covers the session. Your extras, $150, are due after the shoot.");
     expect(mail).not.toMatch(/Nothing is due|Paid in full/);
   });
 
