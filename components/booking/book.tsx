@@ -9,6 +9,7 @@ import { ROLL_IF, ROLL_IN, rollOn } from "@/components/booking/picker/roll-in";
 import { earlySlotsScript } from "@/components/booking/picker/early-slots";
 import { useRouter } from "next/navigation";
 import { BookTimes } from "@/components/booking/book-times";
+import { STILL, WALL_SIZES, WallShell } from "@/components/booking/photo-wall";
 import { PageFoot } from "@/components/site/foot";
 import { CallQuestions } from "@/components/booking/call-questions";
 import { Calendar } from "@/components/booking/flow";
@@ -172,6 +173,10 @@ export function BookFlow({
   const S = SESSIONS[slug];
   const router = useRouter();
   const more = tabs && TAB_ORDER.includes(slug);
+  /* The photos first, its place kept here so every step goes on from it. Not in the home's own flow (`call`): its title
+     and photo are already over it. */
+  const photos = call ? undefined : S.photos;
+  const drift = React.useRef({ ...STILL });
   // the call is not a session: it keeps its own subtitle and no Change
   const line = more && slug !== "consultation";
   // phones open the call on a day strip and its times as rows (booking mock, call phone A); the server and hydration read month
@@ -195,66 +200,88 @@ export function BookFlow({
       for (const x of TAB_ORDER) {
         if (x === slug) continue;
         const ph = SESSIONS[x].photo;
-        const src = phone && ph.m ? ph.m : light ? ph.l : ph.d;
-        const { props } = getImageProps({ src, alt: "", fill: true, sizes: phone && ph.m ? "100vw" : "(max-width: 800px) 100vw, 44vw" });
+        const first = SESSIONS[x].photos?.[0];
+        const src = first ? first : phone && ph.m ? ph.m : light ? ph.l : ph.d;
+        const { props } = getImageProps({
+          src,
+          alt: "",
+          fill: true,
+          sizes: first ? WALL_SIZES : phone && ph.m ? "100vw" : "(max-width: 800px) 100vw, 44vw",
+        });
         preload(props.src, { as: "image", imageSrcSet: props.srcSet, imageSizes: props.sizes, fetchPriority: "low" });
       }
     };
     const idle = "requestIdleCallback" in window ? requestIdleCallback(warm, { timeout: 2000 }) : setTimeout(warm, 1200);
     return () => ("cancelIdleCallback" in window ? cancelIdleCallback(idle as number) : clearTimeout(idle));
   }, [more, slug]);
-  const shell = (p: Parameters<Shell>[0], instead?: Partial<React.ComponentProps<typeof FlowShell>>) => (
-    <FlowShell
-      {...p}
-      // the session line takes the subtitle's place; the studio line moves under the times
-      sub={line && p.at === 1 ? undefined : p.sub}
-      tag={slug === "consultation" && p.at === 1 ? "Consultation · 15 min" : undefined}
-      h1={h1}
-      lead={lead ? LEAD : undefined}
-      body={
-        p.at === 1 ? (
-          <>
-            {line ? <SessionLine at={slug} /> : null}
-            {p.body}
-            {/* Phones and upright tablets: what the session gets, the studio, the ways out, under the times (desktop has them on the photo). */}
-            <ul className="inc">
-              {[...S.includes, ...(S.turnaround ? [`Ready in ${S.turnaround}`] : [])].map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-            </ul>
-            {line && p.sub ? <p className="f-studio">{p.sub}</p> : null}
-            {more ? <More on={slug === "consultation"} go={(x) => (markTab(x), router.replace(`/book/${x}`, { scroll: false }))} /> : null}
-            {call && slug !== "consultation" ? (
-              <div className="f-talk">
-                <Link href="/book/consultation" prefetch={false} className="stabs-call lbl">
-                  <span className="q">Rather talk first?</span>{" "}
-                  <span className="a">
-                    Free 15 min call <Icon name="right" />
-                  </span>
-                </Link>
-              </div>
-            ) : null}
-          </>
-        ) : (
-          p.body
-        )
-      }
-      sum={[["Session", priceLabel(S)], ...p.sum]}
-      photo={S.photo}
-      name={S.name}
-      over
-      includes={p.at === 1 ? includesList(S) : undefined}
-      foot={
-        p.at === 1 ? (
-          <>
-            {p.sub ? <p className="f-where">{p.sub}</p> : null}
-            {more ? <More on={slug === "consultation"} go={(x) => (markTab(x), router.replace(`/book/${x}`, { scroll: false }))} /> : null}
-          </>
-        ) : undefined
-      }
-      {...instead}
-    />
-  );
+  const shell = (p: Parameters<Shell>[0], instead?: Partial<React.ComponentProps<typeof FlowShell>>) => {
+    const body =
+      p.at === 1 ? (
+        <>
+          {line ? <SessionLine at={slug} /> : null}
+          {p.body}
+          {/* Phones and upright tablets: what the session gets, the studio, the ways out, under the times (desktop has them on the photo). */}
+          <ul className="inc">
+            {[...S.includes, ...(S.turnaround ? [`Ready in ${S.turnaround}`] : [])].map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+          {(line || photos) && p.sub ? <p className="f-studio">{p.sub}</p> : null}
+          {more ? <More on={slug === "consultation"} go={(x) => (markTab(x), router.replace(`/book/${x}`, { scroll: false }))} /> : null}
+          {call && slug !== "consultation" ? (
+            <div className="f-talk">
+              <Link href="/book/consultation" prefetch={false} className="stabs-call lbl">
+                <span className="q">Rather talk first?</span>{" "}
+                <span className="a">
+                  Free 15 min call <Icon name="right" />
+                </span>
+              </Link>
+            </div>
+          ) : null}
+        </>
+      ) : (
+        p.body
+      );
+    const foot =
+      p.at === 1 ? (
+        <>
+          {p.sub ? <p className="f-where">{p.sub}</p> : null}
+          {more ? <More on={slug === "consultation"} go={(x) => (markTab(x), router.replace(`/book/${x}`, { scroll: false }))} /> : null}
+        </>
+      ) : undefined;
+    if (photos)
+      return (
+        <WallShell
+          {...p}
+          sub={p.at === 1 ? undefined : p.sub}
+          h1={h1}
+          lead={lead ? LEAD : undefined}
+          body={body}
+          foot={foot}
+          photos={photos}
+          drift={drift}
+          name={S.name}
+        />
+      );
+    return (
+      <FlowShell
+        {...p}
+        // the session line takes the subtitle's place; the studio line moves under the times
+        sub={line && p.at === 1 ? undefined : p.sub}
+        tag={slug === "consultation" && p.at === 1 ? "Consultation · 15 min" : undefined}
+        h1={h1}
+        lead={lead ? LEAD : undefined}
+        body={body}
+        sum={[["Session", priceLabel(S)], ...p.sum]}
+        photo={S.photo}
+        name={S.name}
+        over
+        includes={p.at === 1 ? includesList(S) : undefined}
+        foot={foot}
+        {...instead}
+      />
+    );
+  };
   if (!S.cal) return <OnRequest key={slug} slug={slug} shell={shell} />;
   const cal = S.cal;
   const times = (shell: Shell, answers?: Answers) => (
@@ -262,7 +289,7 @@ export function BookFlow({
       key={slug}
       path={cal}
       title={`Pick a time for ${S.name}`}
-      skin={{ shell, name: S.name, from: S.from, includes: S.includes, turnaround: S.turnaround, answers }}
+      skin={{ shell, name: S.name, from: S.from, includes: S.includes, turnaround: S.turnaround, answers, wall: !!photos }}
       startView={startView ?? callView}
     />
   );

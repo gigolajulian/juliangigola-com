@@ -127,6 +127,9 @@ function holdId() {
   }
 }
 
+/** The bill's last row beside the photos: what the deposit leaves. */
+export const LEFT_ROW = "Left to pay after the shoot";
+
 /** The booking the card posts, with the phone it always asks for. */
 export type DepositBody = Booking & {
   /** E.164; the server adds it to the notes itself. */
@@ -147,6 +150,7 @@ export function DepositStep({
   refs,
   price,
   after,
+  wall,
 }: {
   /** JG V3's stepper's shell: `head` is the deposit figure, `rows` the bill, the "Deposit today" row the live one. */
   shell: (p: { head: string; sub?: string; body: React.ReactNode; bar: React.ReactNode }) => React.ReactNode;
@@ -165,6 +169,8 @@ export function DepositStep({
   price?: number;
   /** What follows the payment, said over it. */
   after?: string;
+  /** Beside the photos (`WallShell`): the heading, the session under it, and what the extras add, which a full gift does not pay. */
+  wall?: { head: string; sub: string; extras: number };
 }) {
   const box = React.useRef<HTMLDivElement>(null);
   const number = React.useRef<HTMLDivElement>(null);
@@ -505,9 +511,9 @@ export function DepositStep({
   const bill = (
     <div className="bill lbl">
       {rows.map(([k, v]) => (
-        <div key={k} className={k === "Deposit today" || k === "Paid in full" ? "now" : undefined}>
+        <div key={k} className={k === "Deposit today" || k === "Paid in full" || k === "Total" ? "now" : undefined}>
           <span>{k}</span>
-          <span>{v}</span>
+          <span>{k === LEFT_ROW && gift?.kind === "full" ? `$${wall?.extras ?? 0}` : v}</span>
         </div>
       ))}
     </div>
@@ -538,8 +544,8 @@ export function DepositStep({
     });
   }
   return shell({
-    head: "Hold the date",
-    sub: price ? `$${usd}, paid in full.` : `$${usd} holds your date. The balance is due after the shoot.`,
+    head: wall?.head ?? "Hold the date",
+    sub: wall ? wall.sub : price ? `$${usd}, paid in full.` : `$${usd} holds your date. The balance is due after the shoot.`,
     body: (
       <div ref={box} className="f-stack" role="region" aria-label="Deposit" aria-busy={stage === "loading"}>
         {head}
@@ -549,7 +555,13 @@ export function DepositStep({
             {gift ? (
               <>
                 <p role="status" aria-live="polite">
-                  Gift code {gift.code}: {gift.label}, {gift.kind === "full" ? "full session, nothing to pay" : "deposit covered"}.
+                  Gift code {gift.code}: {gift.label},{" "}
+                  {gift.kind === "full"
+                    ? wall?.extras
+                      ? `full session, your extras are $${wall.extras} after the shoot`
+                      : "full session, nothing to pay"
+                    : "deposit covered"}
+                  .
                 </p>
                 <button type="button" className="gift-ask lbl" onClick={() => setGift(null)}>
                   Pay with a card instead
@@ -641,16 +653,24 @@ export function DepositStep({
     ),
     bar: (
       <>
-        <button type="button" className="btn" onClick={onBack}>
-          Back
-        </button>
+        {wall ? null : (
+          <button type="button" className="btn" onClick={onBack}>
+            Back
+          </button>
+        )}
         {gift ? (
-          <button type="button" className="btn fill" onClick={() => void bookWithGift()} disabled={stage === "paying"}>
-            {stage === "paying" ? "Booking" : "Book with gift code"}
+          <button type="button" className={wall ? "dp-go" : "btn fill"} onClick={() => void bookWithGift()} disabled={stage === "paying"}>
+            <span>{stage === "paying" ? "Booking" : "Book with gift code"}</span>
           </button>
         ) : (
-          <button type="button" className="btn fill" onClick={pay} disabled={!canPay}>
-            {payLabel ?? (price ? `Pay $${usd}` : `Pay $${usd} deposit`)}
+          <button type="button" className={wall ? "dp-go" : "btn fill"} onClick={pay} disabled={!canPay}>
+            {wall ? (
+              <>
+                <span>{payLabel?.replace(` · $${usd}`, "") ?? "Pay deposit"}</span> <span>${usd}</span>
+              </>
+            ) : (
+              (payLabel ?? (price ? `Pay $${usd}` : `Pay $${usd} deposit`))
+            )}
           </button>
         )}
       </>

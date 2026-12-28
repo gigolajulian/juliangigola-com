@@ -27,6 +27,8 @@ export type ShellParts = {
   body: React.ReactNode;
   bar?: React.ReactNode;
   sum: [string, React.ReactNode][];
+  /** The step's Back, where the shell draws it itself (`WallShell`, components/booking/photo-wall.tsx). */
+  back?: () => void;
 };
 export type Shell = (p: ShellParts) => React.ReactNode;
 

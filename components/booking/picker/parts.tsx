@@ -35,6 +35,8 @@ export type StepsSkin = {
   turnaround?: string;
   /** What was answered before the calendar (`components/booking/call-questions.tsx`): sent with the call. */
   answers?: Answers;
+  /** The photos are first (`WallShell`): it draws Back, and Continue is one pill at the end of the step. */
+  wall?: boolean;
 };
 /** The time picked: its day, minutes after midnight, and the start as sent. */
 export type PickedTime = { date: string; min: number; start: string };

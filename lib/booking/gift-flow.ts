@@ -10,6 +10,7 @@ import { recordLead } from "@/lib/leads/lead-store";
 import type { PaymentIntent } from "@/lib/leads/sync/stripe-payment";
 import { CLIENT_FROM, clientReplyTo } from "@/lib/email/client-mail";
 import { depositPaid, type BookingRecord } from "@/lib/booking/engine";
+import { lostExtras, owedOn } from "@/lib/booking/extras";
 import { whenPT } from "@/lib/time-zone";
 import type { Booking } from "@/lib/booking/rules";
 import { logged } from "@/lib/utils";
@@ -172,6 +173,7 @@ export async function redeemGift(
   // The same request again: its booking was made, mailed and filed the first time.
   if ("repeat" in r) return r;
   const record = r.record;
+  const { added, due } = owedOn(record);
   const after = (async () => {
     await alertAndLog(
       env,
@@ -179,7 +181,11 @@ export async function redeemGift(
       [
         `${b.name} <${b.email}>`,
         `Paid with gift code ${g.code} ($${usd} of the $${g.cents / 100}). No card was charged.`,
-        g.kind === "full" ? "Paid in full by gift: nothing is due on the day." : "The balance is due after the shoot.",
+        ...(added ? [`Extras: ${added.join(", ")}`] : []),
+        ...lostExtras(b.slug, b.extras, record.extras),
+        g.kind === "full" && !due
+          ? "Paid in full by gift: nothing is due on the day."
+          : `${g.kind === "full" ? "The gift paid the session. The extras are" : "The balance is"} due after the shoot${due ? `: $${due}` : ""}.`,
         "Booked.",
       ],
       { who: b, log: { kind: "gift-booked", booking: record.id } },
@@ -189,6 +195,7 @@ export async function redeemGift(
       record,
       async () => ({
         ...b,
+        ...owedOn(record),
         session: SESSION[b.slug] ?? b.slug,
         start: record.start,
         end: record.end,

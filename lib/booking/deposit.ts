@@ -49,6 +49,7 @@ import { stripe } from "@/lib/stripe";
 import { CURRENCY, DEPOSIT_KIND, DEPOSIT_SESSIONS, depositFor, LEGACY_DEPOSIT, takesDeposit } from "@/lib/leads/deposit-terms";
 import { logged } from "@/lib/utils";
 import { miniOf } from "@/lib/booking/minis";
+import { lostExtras, owedOn, plusTravel } from "@/lib/booking/extras";
 /** The charge in cents for a session. Throws on a slug that takes no deposit: `parseBooking` lets none through. */
 export function amountOf(slug: string): number {
   if (!takesDeposit(slug)) throw new Error("Not a paid session.");
@@ -183,7 +184,7 @@ const flagStuck = async (env: Env, who: Booking | undefined, intent: string, not
 };
 
 /** A plain mail to hello@ saying how a deposit ended. A failed send is logged, never a failed webhook. */
-async function tell(env: Env, status: keyof typeof SAID, b: Booking | string, link: string, intent: string, usd: number, broke = "") {
+async function tell(env: Env, status: keyof typeof SAID, b: Booking | string, link: string, intent: string, usd: number, broke = "", made?: BookingRecord) {
   const who = typeof b === "string" ? undefined : b;
   const what = whatOf(who, usd);
   const refs = await refsOf(env.INBOX, intent);
@@ -194,7 +195,15 @@ async function tell(env: Env, status: keyof typeof SAID, b: Booking | string, li
       : broke && status === "failed"
         ? `${NEXT.failed} The error: ${broke}`
         : NEXT[status];
-  const lines = [who ? `${who.name} <${who.email}>` : "Unknown client", next, `Stripe: ${link}`];
+  const { added, due } = made ? owedOn(made) : {};
+  const lines = [
+    who ? `${who.name} <${who.email}>` : "Unknown client",
+    next,
+    ...(added ? [`Extras: ${added.join(", ")}`] : []),
+    ...(made ? lostExtras(made.slug, who?.extras, made.extras) : []),
+    ...(due ? [`Due after the shoot: $${due}${plusTravel(made?.where)}.`] : []),
+    `Stripe: ${link}`,
+  ];
   if (refs.files.length) lines.push("", `References attached: ${refs.files.length}`);
   if (refs.picks.length) lines.push("", "Picked from my work:", ...refs.picks.map((src) => `https://juliangigola.com${src}`));
   const subject = `${SAID[status]}: ${what}`;
@@ -256,13 +265,14 @@ export async function bookDeposit(
     await put({ status: "booked", booking: { uid: booking.id, start: booking.start } });
     await after(
       (async () => {
-        await tell(env, "booked", want, link, intent, usd);
+        await tell(env, "booked", want, link, intent, usd, "", booking);
         // Not `confirmOf`: this mail maps the paid Booking and adds the card Stripe charged. The fee comes from the record, so it says 90% back.
         await afterBooked(
           env,
           booking,
           async () => ({
             ...want,
+            ...owedOn(booking),
             session: SESSION[want.slug] ?? EVENTS[want.slug]?.title ?? want.slug,
             ...(miniOf(want.slug) ? { full: true } : {}),
             start: booking.start,
