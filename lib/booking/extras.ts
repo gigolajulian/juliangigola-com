@@ -1,25 +1,22 @@
 import { EVENTS, type Rule } from "@/lib/booking/rules";
+import { RATES, type ExtraKey } from "@/lib/rates";
 
 /* ── extras on a paid session ─────────────────────────────────────
  * Picked on the details step (Julian, 2026-12-27). They go on the balance: the deposit never changes.
  * Extra photos are not among them: they are sold in the gallery, once the client has seen the frames (`lib/proofs`).
  * They travel as one string ("time,rush"), which a PaymentIntent's metadata can hold, and are read again by
- * `cleanExtras` at every step. The prices are here and never taken from a request.
+ * `cleanExtras` at every step. The prices are in content/rates.json and never taken from a request.
  * Client-safe: no server imports.
  * ─────────────────────────────────────────────────────────────── */
 
-export type ExtraKey = "time" | "second" | "rush";
+export type { ExtraKey };
 export type Extras = Partial<Record<ExtraKey, boolean>>;
 
 export const EXTRA_MINUTES = 30;
-export const EXTRA_PRICE: Record<ExtraKey, number> = { time: 150, second: 100, rush: 100 };
+export const EXTRA_PRICE: Record<ExtraKey, number> = RATES.extras;
 
 /** What each session offers, in the order it is listed, by event slug. None for a session not here. */
-const OFFERS: Record<string, ExtraKey[]> = {
-  portraits: ["time", "rush"],
-  headshots: ["time"],
-  graduation: ["second", "time", "rush"],
-};
+const OFFERS = RATES.offers;
 export const offersOf = (slug: string): ExtraKey[] => (Object.hasOwn(OFFERS, slug) ? OFFERS[slug] : []);
 
 /** What the extra half hour is for. */
