@@ -3,7 +3,7 @@
 import { everyKey, type InboxKV } from "@/lib/kv";
 import type { Sealer } from "@/lib/seal";
 import { logged } from "@/lib/utils";
-import type { OwnKind, OwnKinds } from "./own";
+import { forDrafts, type OwnKind, type OwnKinds } from "./own";
 
 const prefix = (kind: OwnKind) => `own:${kind}:`;
 /** KV metadata holds 1024 bytes as JSON. */
@@ -19,6 +19,17 @@ export async function listOwn<K extends OwnKind>(kv: InboxKV, s: Pick<Sealer, "o
   }
   return out;
 }
+
+/** The private rates a reply draft may quote, one a line; undefined for none. The rest are left out here, so the model never
+    reads them. A list that cannot be read drafts without any. */
+export const ratesForDrafts = (kv: InboxKV, s: Pick<Sealer, "open">) =>
+  listOwn(kv, s, "rate").then(
+    (all) =>
+      forDrafts(all)
+        .map((r) => r.line)
+        .join("\n") || undefined,
+    logged("rates for drafts"),
+  );
 
 export async function getOwn<K extends OwnKind>(kv: InboxKV, s: Pick<Sealer, "open">, kind: K, id: string): Promise<OwnKinds[K] | null> {
   const sealed = await kv.get(prefix(kind) + id);

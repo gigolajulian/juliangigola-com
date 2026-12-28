@@ -17,6 +17,7 @@
 import raw from "../content/site.json";
 import { isValidId, type Provider, type Video, type VideoSection } from "./work/videos";
 import { contentChecks, isRecord } from "./json";
+import { priceProblem } from "./rates";
 
 export type Testimonial = {
   quote: string;
@@ -120,11 +121,10 @@ const strOrNull = (v: unknown, path: string): string | null => (v === null ? nul
 const strList = (v: unknown, path: string): string[] =>
   Array.isArray(v) ? v.map((x, i) => str(x, `${path}[${i}]`)) : fail(path, "an array", v);
 
-const money = (v: unknown, path: string): number | null => {
-  if (v === null) return null;
-  // Finite and non-negative: `Infinity` and `-1` both parse as numbers and
-  // both would render as a price.
-  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : fail(path, "a price in dollars or null", v);
+/** A session's price: whole dollars, no less than its deposit, or null for by quote. */
+const money = (v: unknown, slug: string, path: string): number | null => {
+  const why = priceProblem(slug, v);
+  return why ? fail(path, `a price that can go on the site (${why})`, v) : (v as number | null);
 };
 
 /** Absent, null or "": an optional field left out. */
@@ -148,11 +148,12 @@ const testimonial = (v: unknown, path: string): Testimonial => {
 
 const session = (v: unknown, path: string): SessionType => {
   if (!isRecord(v)) return fail(path, "an object", v);
+  const slug = str(v.slug, `${path}.slug`);
   return {
-    slug: str(v.slug, `${path}.slug`),
+    slug,
     name: str(v.name, `${path}.name`),
     blurb: str(v.blurb, `${path}.blurb`),
-    from: money(v.from, `${path}.from`),
+    from: money(v.from, slug, `${path}.from`),
     includes: strList(v.includes, `${path}.includes`),
     turnaround: str(v.turnaround, `${path}.turnaround`),
     sample: optional(v.sample, `${path}.sample`),
@@ -272,7 +273,7 @@ function video(v: unknown, path: string): Video {
   };
 }
 
-function parse(v: unknown): SiteContent {
+export function parse(v: unknown): SiteContent {
   if (!isRecord(v)) return fail("the file", "an object", v);
 
   return {

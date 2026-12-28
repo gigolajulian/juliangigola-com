@@ -77,6 +77,7 @@ import { TodoDesk } from "@/components/leads/todo";
 import { PitchesDesk, TouchDesk } from "@/components/leads/outreach";
 import { EditingDesk, ShootDesk } from "@/components/leads/shoot";
 import { ContractsDesk, CostsDesk, GearDesk } from "@/components/leads/paperwork";
+import { RatesDesk } from "@/components/leads/rates";
 import type { Contact } from "@/lib/leads/reply/contacts";
 import { draftFor, MailDesk, waiting, type DeskMail } from "@/components/leads/reply";
 import { PanelDesk, StatsDesk } from "@/components/leads/numbers";
@@ -224,7 +225,7 @@ function finderItems(leads: LeadSummary[] | null, openName: string | undefined, 
 /** A phone's tab roots, and the pages beside them; anything else on a phone is opened from More and pushes over it. */
 const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "mail", "contacts", "touch", "pitches", "new"];
 /** With lib/flags/leadsios.ts on, Money is a tab of its own, and its Invoices and Licences are its tab row: not pushed over More. */
-const roots = () => (LEADS_IOS ? [...ROOTS, "money", "invoices", "contracts", "costs", "licences"] : ROOTS);
+const roots = () => (LEADS_IOS ? [...ROOTS, "money", "invoices", "costs", "licences"] : ROOTS);
 
 /** A row of tabs wider than the screen opens with the one that is on in view. */
 const onTab = (row: HTMLElement | null) => {
@@ -1068,7 +1069,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         }}
       />
     ),
-    contracts: noList("Money") ?? <ContractsDesk leads={leads ?? []} size={size} open={openLead} />,
+    rates: <RatesDesk size={size} toTemplates={() => show("templates")} />,
+    contracts: noList("Rates and contracts") ?? <ContractsDesk leads={leads ?? []} size={size} open={openLead} />,
     costs: noList("Money") ?? <CostsDesk leads={allLive} size={size} />,
     gear: <GearDesk size={size} />,
     stats: <StatsDesk />,

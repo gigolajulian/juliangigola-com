@@ -6,6 +6,34 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.687
+
+The site editor and the build refuse a session price of 0 or below its deposit.
+
+## v3.0.686
+
+Deposits, extras and travel fees now come from one file, with every price unchanged.
+
+## v3.0.685
+
+Apple Pay and Google Pay buttons follow a switch between light and dark on the deposit step.
+
+## v3.0.684
+
+New galleries include the photos each booking promised: Graduation 25, Portraits 15, Model test 5, Headshots 3.
+
+## v3.0.683
+
+Said on the booking page and in the confirmation email that extra photos are 25 dollars each from the gallery.
+
+## v3.0.682
+
+Rounded the Apple Pay and Google Pay buttons on the deposit step to match the site.
+
+## v3.0.681
+
+Put twelve photos on the Model test and Studio digitals booking walls, with Yves first on digitals, and slowed the homepage client bar.
+
 ## v3.0.680
 
 Set new session prices and paid extras, moved extra photos to the gallery at 25 dollars each, and put drifting photos beside booking.

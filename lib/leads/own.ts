@@ -1,5 +1,5 @@
 /* ── his own lists: what is on him and has no lead or gallery to live on ──
- * To do, pitches, costs, gear, renewals, what goes in the bag, and small settings. Pure model and checks, shared by the desk
+ * To do, pitches, costs, gear, renewals, what goes in the bag, the rates only he sees, and small settings. Pure model and checks, shared by the desk
  * and the route; storage is own-store.ts. A lead's own tasks stay on the lead (`Task` in leads.ts) and only show beside these.
  * ─────────────────────────────────────────────────────────────── */
 import { isRecord } from "@/lib/json";
@@ -25,9 +25,21 @@ export type Touch = Base & { until: string };
 /** The work after a shoot, by lead id: frames edited so far, files copied twice, shown on his own pages. */
 export type Edit = Base & { edited?: number; backedUp?: true; posted?: true };
 export type Setting = Base & { value: number };
+/** A rate only he sees: here, sealed, and never in a file of the public repo. `price` and `deposit` in whole dollars.
+    `reply`: a reply draft may quote it. Off until he turns it on. */
+export type Rate = Base & { name: string; price: number; deposit?: number; photos?: string; length?: string; back?: string; reply?: true };
 
-export type OwnKinds = { todo: Todo; pitch: Pitch; cost: Cost; gear: Gear; renewal: Renewal; bag: Bag; touch: Touch; edit: Edit; setting: Setting };
+export type OwnKinds = { todo: Todo; pitch: Pitch; cost: Cost; gear: Gear; renewal: Renewal; bag: Bag; touch: Touch; edit: Edit; setting: Setting; rate: Rate };
 export type OwnKind = keyof OwnKinds;
+
+/** The most a reply draft is given of his rates, in characters. */
+export const RATES_CHARS = 1500;
+const rateLine = (r: Rate) => `${r.name}: $${r.price.toLocaleString("en-US")}${[r.length, r.photos].filter(Boolean).map((x) => `, ${x}`).join("")}.`;
+/** The rates a reply draft is given: those with their switch on, whole lines only, until there is no room. */
+export function forDrafts(rates: Rate[]) {
+  let room = RATES_CHARS;
+  return rates.filter((r) => r.reply && (room -= rateLine(r).length + 1) >= 0).map((r) => ({ id: r.id, line: rateLine(r) }));
+}
 
 /** YYYY-MM-DD, and a day that exists. */
 export const isDay = (v: unknown): v is string => {
@@ -46,6 +58,7 @@ const link = (v: unknown) => {
   return /^https?:\/\/\S+$/i.test(s) ? s : undefined;
 };
 const MAX_CENTS = 100_000_000;
+const MAX_DOLLARS = 1_000_000;
 
 /** Each kind from what was sent: only known fields, inside their limits. A string is why it was refused. */
 const CLEAN: { [K in OwnKind]: (x: Record<string, unknown>) => Omit<OwnKinds[K], keyof Base> | string } = {
@@ -85,6 +98,15 @@ const CLEAN: { [K in OwnKind]: (x: Record<string, unknown>) => Omit<OwnKinds[K],
   setting: (x) => {
     const value = whole(x.value, MAX_CENTS);
     return value === undefined ? "Not a number." : { value };
+  },
+  rate: (x) => {
+    const name = clip(x.name, 60);
+    const price = whole(x.price, MAX_DOLLARS);
+    const deposit = whole(x.deposit, MAX_DOLLARS) || undefined;
+    if (!name) return "Name it first.";
+    if (!price) return "Type a price above zero.";
+    if (deposit && deposit > price) return "The deposit is more than the price.";
+    return { name, price, deposit, photos: clip(x.photos, 60) || undefined, length: clip(x.length, 60) || undefined, back: clip(x.back, 60) || undefined, reply: x.reply === true || undefined };
   },
 };
 export const isOwnKind = (v: unknown): v is OwnKind => typeof v === "string" && Object.hasOwn(CLEAN, v);

@@ -5,6 +5,7 @@ import { sealer } from "@/lib/seal";
 import { forgetSignature } from "@/lib/leads/mail/build";
 import { DRAFT_MODEL } from "@/lib/leads/reply/draft";
 import { addMail } from "@/lib/leads/reply/store";
+import { putOwn } from "@/lib/leads/own-store";
 import { BookingLock } from "@/worker/booking-lock";
 import { d1 } from "./mail-d1";
 
@@ -27,6 +28,7 @@ let raws: string[];
 let sends: number;
 let gmailCalls: number;
 let aiCalls: string[];
+let told: string;
 
 const decode = (raw: string) => {
   const b = atob(raw.replace(/-/g, "+").replace(/_/g, "/"));
@@ -44,6 +46,7 @@ beforeEach(async () => {
   sends = 0;
   gmailCalls = 0;
   aiCalls = [];
+  told = "";
   const drafts = new Map<string, { id: string; threadId: string; raw: string }>();
   let n = 0;
   ctx.env = {
@@ -55,8 +58,9 @@ beforeEach(async () => {
     REPLY_DESK: "1",
     MAIL_DB: db,
     AI: {
-      run: async (model: string) => {
+      run: async (model: string, input: unknown) => {
         aiCalls.push(model);
+        told += JSON.stringify(input);
         return model === DRAFT_MODEL ? { response: "Hi Sam,\n\nThanks for reaching out. The session is $900.\n\nBest," } : { data: [[1, 0]] };
       },
     },
@@ -136,6 +140,15 @@ describe("/api/leads/desk", () => {
     const used = aiCalls.length;
     await POST(req("POST", { id: "g1", do: "open" }));
     expect(aiCalls.length).toBe(used);
+  });
+
+  it("tells the model a private rate with its switch on, and never one without", async () => {
+    const s = (await sealer(LEADS_KEY))!;
+    await putOwn(ctx.env.INBOX as never, s, "rate", { id: "on", at: "2026-12-28T10:00:00Z", name: "Half day", price: 1111, reply: true });
+    await putOwn(ctx.env.INBOX as never, s, "rate", { id: "off", at: "2026-12-28T10:00:00Z", name: "Full day", price: 2222 });
+    await POST(req("POST", { id: "g1", do: "open" }));
+    expect(told).toContain("Half day: $1,111");
+    expect(told).not.toContain("2,222");
   });
 
   it("writes no draft for vendor mail, and files it as not a lead", async () => {

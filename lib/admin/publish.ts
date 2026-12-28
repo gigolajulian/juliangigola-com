@@ -5,6 +5,7 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import { CONTENT_PATH, type SiteContent } from "@/lib/content";
+import { priceProblem } from "@/lib/rates";
 import { ADDED_PATH, isTextRef, type FrameRef } from "@/lib/work/added";
 import { adoptable, projectsFile, sameJson, type Manifest, type ProjectsFile } from "@/lib/admin/admin-payload";
 import { commitFiles, failureMessage, readFile, type CommitFile } from "@/lib/admin/admin-github";
@@ -156,6 +157,11 @@ export async function publishDraft({
   uploads: Record<string, { base64: string }>;
   onStatus: (s: Status) => void;
 }): Promise<{ error: string } | { sha: string | null; written: Draft }> {
+  // The build refuses these too: caught here, he hears why now and not from a failed deploy.
+  for (const s of draft.sessions ?? []) {
+    const why = priceProblem(s.slug, s.from);
+    if (why) return { error: `Not published. ${s.name} price: ${why}` };
+  }
   onStatus({ kind: "working", message: "Checking for newer content…" });
   try {
     const check = await outbound(contentUrl(), { headers: headers(), cache: "no-store" });
