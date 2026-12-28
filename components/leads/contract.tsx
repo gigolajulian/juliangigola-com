@@ -311,7 +311,7 @@ export function ContractTemplatesDesk() {
   return (
     <VStack gap={4}>
       <Heading level={2}>Contracts</Heading>
-      <Text color="secondary">{"{client}, {date}, {fee}, {deposit}, {usage} and {today} fill in from the lead."}</Text>
+      <Text color="secondary">{"{client}, {today}, {date}, {location}, {due} and {usage} fill in from the lead. {rate}, {fee}, {deposit}, {photos}, {length} and {delivery} come from Rates."}</Text>
       {(list ?? []).map((t, i) => (
         <Card key={t.id + i} padding={4}>
           <VStack gap={3}>
