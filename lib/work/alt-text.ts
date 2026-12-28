@@ -104,6 +104,16 @@ export const ALT: Record<string, string> = {
   "/work/sian/06.jpg": "Person in a black dress and heeled boots seated on the floor, small in a wide white frame",
   "/work/sian/07.jpg": "Person in a black dress and thigh-high stockings kneeling, one hand on the opposite shoulder, on white",
 
+  // YVES, Studio digitals
+  "/work/yves/01.jpg": "Full-length front view of a person in a fitted black t-shirt, light jeans and black loafers on white",
+  "/work/yves/02.jpg": "Close front view of a person with short dark hair and a beard in a black t-shirt on white",
+  "/work/yves/03.jpg": "Person in a black t-shirt and light jeans smiling, head tilted to one side, on white",
+  "/work/yves/04.jpg": "Full-length view of a person in a black t-shirt, light jeans and black loafers, one leg crossed in front, on white",
+  "/work/yves/05.jpg": "Full-length side view of a person in a black t-shirt, light jeans and black loafers, face turned to camera, on white",
+  "/work/yves/06.jpg": "Person in a black t-shirt and light jeans leaning slightly, hands behind the back, on white",
+  "/work/yves/07.jpg": "Three-quarter-length front view of a person in a black t-shirt and light jeans on white",
+  "/work/yves/08.jpg": "Profile of a person with short dark hair and a beard in a black t-shirt and light jeans on white",
+
   // JENIN, Studio digitals
   "/work/jenin/01.jpg": "Person with a dark ponytail in a black tank top and jeans, turned three-quarters to camera on white",
   "/work/jenin/02.jpg": "Person with long dark hair down in a black tank top, close front view on white seamless",

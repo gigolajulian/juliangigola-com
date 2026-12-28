@@ -100,7 +100,7 @@ describe("WorkIndex, the Wall on (the default)", () => {
     for (const w of WORK.slice(0, 5)) expect(container.querySelector(`a[href="/portfolio/${w.s}"]`)).toBeTruthy();
     expect(within(container.querySelector<HTMLElement>(".wtools")!).getByRole("group", { name: "View" })).toBeTruthy();
     const tabs = screen.getByRole("group", { name: "Portfolio lens" });
-    expect([...tabs.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["All137", "Editorial66", "Brands17", "Artists9", "People17", "Art28"]);
+    expect([...tabs.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["All138", "Editorial66", "Brands17", "Artists9", "People18", "Art28"]);
   });
 
   it("a lens tab narrows the grid to that lens", async () => {

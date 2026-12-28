@@ -210,7 +210,7 @@ describe("BookSteps", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your details");
 
     fireEvent.click(day("Book the call"));
-    expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual(["Add your name", "That email does not look right"]);
+    expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual(["Add your name", "Add your email"]);
     expect(calls().some(([u]) => u === "/api/book")).toBe(false);
 
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Ana Lee" } });
@@ -220,10 +220,31 @@ describe("BookSteps", () => {
     await screen.findByRole("heading", { name: "Ana, you’re in." });
     await screen.findByText("Booked");
     const [, init] = calls().find(([u]) => u === "/api/book")!;
+    // no link came back: the page does not promise one in the mail
+    expect(screen.getByText("Video call. I email you the link before the call.")).toBeTruthy();
     // The phone is optional on V3.
     expect(JSON.parse(String(init?.body))).toMatchObject({ slug: "call", name: "Ana Lee", phone: "", start: "2026-11-19T19:00:00.000Z" });
     // The visit's first touch goes with the booking (`lib/analytics/source.ts`): no utm, no referrer here, so direct.
     expect(JSON.parse(String(init?.body)).source).toBe("direct");
+  });
+
+  it("asks for the number only when I am the one to ring, and says how the call goes", async () => {
+    stubFetch();
+    render(<Card path="julian/call" title="Pick a time" fallback={null} skin={skin} />);
+    fireEvent.click(await screen.findByRole("button", { name: "11:00 AM" }));
+    fireEvent.click(day("Continue"));
+    expect(day("Video").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.input(screen.getByLabelText(/^Name/), { target: { value: "Ana Lee" } });
+    fireEvent.input(screen.getByLabelText(/^Email/), { target: { value: "ana@example.com" } });
+    fireEvent.click(day("Phone"));
+    fireEvent.click(day("Book the call"));
+    expect(screen.getByRole("alert").textContent).toBe("Add the number to call");
+    expect(document.activeElement).toBe(screen.getByLabelText(/^Phone/));
+    expect(calls().some(([u]) => u === "/api/book")).toBe(false);
+    fireEvent.input(screen.getByLabelText(/^Phone/), { target: { value: "408 555 0123" } });
+    fireEvent.click(day("Book the call"));
+    await screen.findByText(/^I call \+?1?.*408/);
+    expect(JSON.parse(String(calls().find(([u]) => u === "/api/book")![1]?.body))).toMatchObject({ via: "Phone" });
   });
 
   it("adds one history entry per step: the browser's Back steps back inside the flow and keeps what was typed", async () => {
@@ -310,7 +331,11 @@ describe("BookSteps", () => {
     fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: "ana@example.com" } });
     fireEvent.click(day("Continue to $150 payment"));
     const pay = await screen.findByTestId("deposit");
-    expect(JSON.parse(pay.dataset.body!)).toMatchObject({ slug: "valentines-minis-2027", start: "2026-11-19T19:00:00.000Z", source: "direct" });
+    expect(JSON.parse(pay.dataset.body!)).toMatchObject({
+      slug: "valentines-minis-2027",
+      start: "2026-11-19T19:00:00.000Z",
+      source: "direct",
+    });
     expect(screen.getByText("Paid in full: $150")).toBeTruthy();
     expect(screen.getByText("Valentine's minis · 60 minutes · Studio in San Jose")).toBeTruthy();
     expect(screen.queryByText(/Deposit today|Balance/)).toBeNull();
@@ -320,7 +345,15 @@ describe("BookSteps", () => {
   it("offers the waitlist for a month on show with no open day, with that month (review A2)", async () => {
     vi.stubEnv("NEXT_PUBLIC_STRIPE_PK", "pk_test_x");
     stubFetch();
-    render(<Card path="julian/portraits" title="Pick a time" fallback={null} skin={{ ...skin, name: "Portraits", from: 650 }} startView="month" />);
+    render(
+      <Card
+        path="julian/portraits"
+        title="Pick a time"
+        fallback={null}
+        skin={{ ...skin, name: "Portraits", from: 650 }}
+        startView="month"
+      />,
+    );
     await screen.findByRole("spinbutton", { name: "Time" });
     expect(screen.queryByText("Tell me when a date opens")).toBeNull();
     fireEvent.click(day("Later"));
@@ -353,4 +386,3 @@ describe("BookSteps", () => {
     expect(screen.getByRole("link", { name: "Inquire" })).toBeTruthy();
   });
 });
-

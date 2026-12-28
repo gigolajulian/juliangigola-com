@@ -15,7 +15,8 @@ configure({ asyncUtilTimeout: 5000 });
 vi.setConfig({ testTimeout: 20_000 });
 const DAY = 864e5;
 const at = (days: number) => new Date(Date.now() + days * DAY).toISOString();
-const day = (days: number) => ymdPT(Date.now() + days * DAY);
+// calendar days from today in California: adding hours instead is a day off near midnight across a clock change
+const day = (days: number) => new Date(Date.parse(`${ymdPT()}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 type Item = { id: string } & Record<string, unknown>;
 let own: Record<string, Item[]>;
 let sent: { url: string; method: string; body: Record<string, unknown> }[];

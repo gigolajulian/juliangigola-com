@@ -20,10 +20,20 @@ const whole = (t: string) => t.replace(/San (Francisco|Jose)|Santa (Clara|Cruz)/
 const at = (dir: string, ...ns: string[]) => framesAt(ns.map((n) => `/work/${dir}/${n}.jpg`)).map((t) => t.frame);
 
 const SHOOT = [
-  { name: "Portraits", note: "Studio portraits", href: "/portraits", frames: [...at("opal", "01"), ...at("serif", "01"), ...at("aether", "11"), ...at("solitude", "01")] },
+  {
+    name: "Portraits",
+    note: "Studio portraits",
+    href: "/portraits",
+    frames: [...at("opal", "01"), ...at("serif", "01"), ...at("aether", "11"), ...at("solitude", "01")],
+  },
   { name: "Headshots", note: "For work and casting", href: "/headshots", frames: at("headshots", "01", "02", "03", "04") },
   { name: "Graduation", note: "On campus or in the studio", href: "/graduation-photos", frames: at("graduation", "01", "03", "02", "06") },
-  { name: "Model digitals", note: "Polaroids for agencies", href: "/model-digitals", frames: [...at("abril", "03"), ...at("giselle-studio-digitals", "12"), ...at("mya", "01"), ...at("zoe", "05")] },
+  {
+    name: "Studio digitals",
+    note: "Polaroids for agencies",
+    href: "/model-digitals",
+    frames: [...at("abril", "03"), ...at("giselle-studio-digitals", "12"), ...at("mya", "01"), ...at("zoe", "05")],
+  },
   { name: "Weddings", note: "Editorial, full day", href: "/weddings", frames: at("weddings", "01", "02", "07", "25") },
   {
     name: "Editorial, brand & music",
@@ -35,14 +45,44 @@ const SHOOT = [
 
 /* The four sessions that take a deposit and a date online; price and deposit from the catalog. */
 const BOOK: { slug: SessionSlug; title: string; line: string; photo: string; pos: string; cta: string }[] = [
-  { slug: "portraits", title: "Portraits", line: "One hour in the studio or on location, two looks, 20 retouched photos, and crops for web and print.", photo: "/work/sonder/01.jpg", pos: "50% 30%", cta: "Book portraits" },
-  { slug: "headshots", title: "Headshots", line: `Every select cropped for web and print, ready in ${SESSIONS.headshots.turnaround}.`, photo: "/work/headshots/05.jpg", pos: "50% 20%", cta: "Book headshots" },
-  { slug: "graduation", title: "Graduation", line: "90 minutes on campus at SJSU or Santa Clara, two outfit changes, no travel fee.", photo: "/work/graduation/04.jpg", pos: "50% 30%", cta: "Book graduation" },
-  { slug: "studio-digitals", title: "Model digitals", line: `Clean studio frames in fitted basics, ready in ${SESSIONS["studio-digitals"].turnaround}.`, photo: "/work/taneka/09.jpg", pos: "40% 50%", cta: "Book digitals" },
+  {
+    slug: "portraits",
+    title: "Portraits",
+    line: "One hour in the studio or on location, two looks, 20 retouched photos, and crops for web and print.",
+    photo: "/work/sonder/01.jpg",
+    pos: "50% 30%",
+    cta: "Book portraits",
+  },
+  {
+    slug: "headshots",
+    title: "Headshots",
+    line: `Every select cropped for web and print, ready in ${SESSIONS.headshots.turnaround}.`,
+    photo: "/work/headshots/05.jpg",
+    pos: "50% 20%",
+    cta: "Book headshots",
+  },
+  {
+    slug: "graduation",
+    title: "Graduation",
+    line: "90 minutes on campus at SJSU or Santa Clara, two outfit changes, no travel fee.",
+    photo: "/work/graduation/04.jpg",
+    pos: "50% 30%",
+    cta: "Book graduation",
+  },
+  {
+    slug: "studio-digitals",
+    title: "Studio digitals",
+    line: `Clean studio frames in fitted basics, ready in ${SESSIONS["studio-digitals"].turnaround}.`,
+    photo: "/work/taneka/09.jpg",
+    pos: "40% 50%",
+    cta: "Book digitals",
+  },
 ];
 
 const RANGE = framesAt(
-  ["wired-magazine", "luna", "metamorphosis", "entangled", "lightbeam", "valgur", "mirage", "redtide", "true-grit", "cyber1a"].map((p) => `/work/${p}/01.jpg`),
+  ["wired-magazine", "luna", "metamorphosis", "entangled", "lightbeam", "valgur", "mirage", "redtide", "true-grit", "cyber1a"].map(
+    (p) => `/work/${p}/01.jpg`,
+  ),
 );
 const [HERO] = at("aegis", "03");
 const [AERIAL] = at("places", "08");
@@ -98,7 +138,13 @@ export function SanJose({ page }: { page: GuidePage }) {
         </section>
 
         <section className="sj-band" aria-labelledby="sj-here">
-          <Image src={AERIAL.src} alt={AERIAL.alt || "San Jose from above"} fill sizes="100vw" style={{ objectFit: "cover", background: AERIAL.color }} />
+          <Image
+            src={AERIAL.src}
+            alt={AERIAL.alt || "San Jose from above"}
+            fill
+            sizes="100vw"
+            style={{ objectFit: "cover", background: AERIAL.color }}
+          />
           <div className="sj-band-copy">
             <h2 id="sj-here">Based in San&nbsp;Jose</h2>
             <p>The studio is here. I also cover Santa&nbsp;Clara, Sunnyvale, Campbell, Los&nbsp;Gatos, and Palo&nbsp;Alto.</p>
@@ -116,7 +162,13 @@ export function SanJose({ page }: { page: GuidePage }) {
               return (
                 <article key={b.slug}>
                   <div className="ph">
-                    <Image src={b.photo} alt="" fill sizes="(max-width: 860px) 50vw, 25vw" style={{ objectFit: "cover", objectPosition: b.pos }} />
+                    <Image
+                      src={b.photo}
+                      alt=""
+                      fill
+                      sizes="(max-width: 860px) 50vw, 25vw"
+                      style={{ objectFit: "cover", objectPosition: b.pos }}
+                    />
                   </div>
                   <div className="body">
                     <div className="top">
@@ -151,7 +203,13 @@ export function SanJose({ page }: { page: GuidePage }) {
             {RANGE.map((t) => (
               <Link key={t.frame.src} href={t.href}>
                 <div className="ph">
-                  <Image src={t.frame.src} alt={t.frame.alt || t.caption} fill sizes="(max-width: 860px) 72vw, 30vw" style={{ objectFit: "cover", background: t.frame.color }} />
+                  <Image
+                    src={t.frame.src}
+                    alt={t.frame.alt || t.caption}
+                    fill
+                    sizes="(max-width: 860px) 72vw, 30vw"
+                    style={{ objectFit: "cover", background: t.frame.color }}
+                  />
                 </div>
                 <span className="lbl mute">{t.caption}</span>
               </Link>
@@ -183,7 +241,7 @@ export function SanJose({ page }: { page: GuidePage }) {
               <span className="n">2</span>
               <div>
                 <h3>Hold the date</h3>
-                <p>Pay the deposit by card to hold the date. I send the studio address once you book.</p>
+                <p>Pay the deposit by card to hold the date. I send the studio address when I confirm with you after you book.</p>
               </div>
             </li>
             <li>
@@ -195,7 +253,8 @@ export function SanJose({ page }: { page: GuidePage }) {
             </li>
           </ol>
           <p className="sj-aside">
-            For weddings and commissions, book a 15-minute call or send the details through the <Link href="/contact/form">Inquire</Link> form.
+            For weddings and commissions, book a 15-minute call or send the details through the <Link href="/contact/form">Inquire</Link>{" "}
+            form.
           </p>
           <div className="sj-wq">
             <div>

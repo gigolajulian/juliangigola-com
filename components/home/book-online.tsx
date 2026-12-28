@@ -196,7 +196,7 @@ export function BookOnline({
                 ) : null}
               </p>
               {r.slug === "music-photography" ? (
-                <p className="mt-tn">Artist presskits are by quote. We talk first, then I send a price.</p>
+                <p className="mt-tn">Artist press kits are by quote. We talk first, then I send a price.</p>
               ) : null}
               <div className="mt-bin-flow">
                 {/* the live picker opens on Month; here it opens on the week */}

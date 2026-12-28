@@ -53,6 +53,9 @@ export function About() {
               <Link className="btn fill" href="/contact/form">
                 Inquire
               </Link>
+              <Link className="btn" href="/book">
+                Book a session
+              </Link>
               <Link className="btn" href="/portfolio">
                 See the work
               </Link>

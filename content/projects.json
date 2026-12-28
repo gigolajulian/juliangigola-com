@@ -1,6 +1,87 @@
 {
   "projects": [
     {
+      "slug": "yves",
+      "name": "YVES",
+      "categorySlug": "studio-digitals",
+      "credits": [
+        {
+          "role": "Model",
+          "name": "Yves"
+        },
+        {
+          "role": "Photographer",
+          "name": "Julian Gigola",
+          "instagram": "juliangigola"
+        }
+      ],
+      "cover": {
+        "src": "/work/yves/cover.jpg",
+        "width": 600,
+        "height": 800,
+        "color": "#CDCAC9",
+        "alt": ""
+      },
+      "images": [
+        {
+          "src": "/work/yves/01.jpg",
+          "width": 1500,
+          "height": 2000,
+          "color": "#CDCAC9",
+          "alt": ""
+        },
+        {
+          "src": "/work/yves/02.jpg",
+          "width": 1500,
+          "height": 2000,
+          "color": "#86817F",
+          "alt": ""
+        },
+        {
+          "src": "/work/yves/03.jpg",
+          "width": 1500,
+          "height": 2000,
+          "color": "#A19F9D",
+          "alt": ""
+        },
+        {
+          "src": "/work/yves/04.jpg",
+          "width": 1500,
+          "height": 2000,
+          "color": "#CDCCCD",
+          "alt": ""
+        },
+        {
+          "src": "/work/yves/05.jpg",
+          "width": 1500,
+          "height": 2000,
+          "color": "#D7D6D6",
+          "alt": ""
+        },
+        {
+          "src": "/work/yves/06.jpg",
+          "width": 1500,
+          "height": 2000,
+          "color": "#B1B0B1",
+          "alt": ""
+        },
+        {
+          "src": "/work/yves/07.jpg",
+          "width": 1500,
+          "height": 2000,
+          "color": "#9D9998",
+          "alt": ""
+        },
+        {
+          "src": "/work/yves/08.jpg",
+          "width": 1500,
+          "height": 2000,
+          "color": "#AAA6A4",
+          "alt": ""
+        }
+      ]
+    },
+    {
       "slug": "ghostlight",
       "name": "GHOSTLIGHT",
       "categorySlug": "editorial",

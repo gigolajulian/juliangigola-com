@@ -72,7 +72,7 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
     slug: "graduation",
     name: "Graduation",
     blurb:
-      "Cap and gown, on campus or in studio. Enough coverage for the family frame and the announcement. My studio is in San Jose, and I travel across the Bay Area. SJSU and SCU are included. A travel fee applies farther out.",
+      "Cap and gown, on campus or in studio. Enough coverage for the family frame and the announcement. My studio is in San Jose, and I travel across the Bay Area. SJSU and SCU are included. Farther out, travel adds $75 or $175.",
     from: 400,
     includes: ["90 minutes on location", "Two outfit changes", "Edited gallery", "Print release"],
     turnaround: "1 week",
