@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.694
+
+Reply drafts on the Leads desk know the extras, travel, and deposit terms.
+
 ## v3.0.693
 
 The Leads desk has a Contracts tab, filled from the rates, and a gallery never gives fewer photos than its contract.
