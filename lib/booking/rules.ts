@@ -113,6 +113,9 @@ export const refundShare = (r: { start: string; firstStart?: string; fee?: numbe
 };
 /** A client may move a booking this many times; after that it stays or is cancelled. */
 export const MAX_MOVES = 2;
+/** The deposit's terms in one line, for the details and the deposit steps. */
+export const DEPOSIT_POLICY =
+  "90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to two times, until 24 hours before.";
 /** A mini (`full`, paid in full): the whole payment back 7 days or more before it, no booking fee, nothing after.
     It moves once at most, still not inside the last 24 hours (`MOVE_HOURS`). Julian, 2026-12-14. */
 export const MINI_REFUND_HOURS = 168;
