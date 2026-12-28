@@ -18,6 +18,7 @@ import { Home } from "@/components/home/home";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { TITLE_ROWS } from "@/lib/home/data";
 import { HOME_DATA } from "@/lib/home/server";
+import { PRICES } from "@/tests/prices";
 
 const sec = () => document.querySelector<HTMLElement>("#sessions")!;
 const title = (name: string) => within(sec()).getByRole("link", { name: new RegExp(`^${name}`) });
@@ -30,7 +31,11 @@ describe("Sessions as titles (?homesessions=1)", () => {
     const [paid, calls] = within(sec())
       .getAllByRole("list")
       .map((l) => within(l).getAllByRole("link"));
-    expect(paid.map((a) => a.textContent)).toEqual(["Portraits$600", "Headshots$400", "Studio digitals$300"]);
+    expect(paid.map((a) => a.textContent)).toEqual([
+      `Portraits$${PRICES.portraits}`,
+      `Headshots$${PRICES.headshots}`,
+      `Studio digitals$${PRICES.digitals}`,
+    ]);
     expect(calls.map((a) => a.textContent)).toEqual(["Artist press kit", "Consultation"]);
     for (const r of TITLE_ROWS) {
       expect(title(r.name).getAttribute("href")).toBe(ABOUT[r.slug] ?? `/book/${r.slug}`);

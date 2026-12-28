@@ -4,6 +4,7 @@ import { SESSION_EVENTS } from "@/lib/booking/service-pages";
 import { SESSION } from "@/lib/booking/deposit";
 import { DEPOSIT, DEPOSIT_SESSIONS, takesDeposit } from "@/lib/leads/deposit-terms";
 import { LENGTH, SESSIONS } from "@/lib/booking/catalog";
+import { DEPOSITS } from "@/tests/prices";
 
 /* The session tables derived from `EVENTS` and `DEPOSIT_SESSIONS` give the values they
    held when each was written by hand (2026-11-16), with Headshots and Studio
@@ -50,7 +51,7 @@ describe("session tables", () => {
         .map((s) => s.slug),
     ).toEqual(["portraits", "graduation", "headshots", "studio-digitals", "model-test"]);
     expect(DEPOSIT_SESSIONS).toEqual(["portraits", "headshots", "graduation", "digitals", "model-test"]);
-    expect(DEPOSIT).toEqual({ portraits: 250, headshots: 200, graduation: 200, digitals: 150, "model-test": 100 });
+    expect(DEPOSIT).toEqual(DEPOSITS);
   });
   it("books only events that exist, a deposit exactly where DEPOSIT_SESSIONS says", () => {
     for (const s of Object.values(SESSIONS)) {

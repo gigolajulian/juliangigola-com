@@ -20,6 +20,7 @@ import { JgLoad } from "@/components/splash/jg-load";
 import { clock, fromIso, LIGHTS_NOTE, PHONE_BAD, STUDIO_NOTE, type StepsSkin } from "@/components/booking/picker/parts";
 import { TRAVEL_NOTE } from "@/lib/booking/travel";
 import { forgetAllTimes } from "@/components/booking/picker/use-slots";
+import { EXTRAS, TRAVEL } from "@/tests/prices";
 
 /* The details step's two silent stops (site audit, 2026-12-27): a wrong phone says so at its own field, and a place outside
    the studio says what travel costs before the deposit. */
@@ -113,7 +114,7 @@ describe("the extras", () => {
     const time = screen.getByRole("button", { name: "30 more minutes, a third look" });
     fireEvent.click(time);
     expect(time.getAttribute("aria-pressed")).toBe("true");
-    expect(total()).toBe("$800");
+    expect(total()).toBe(`$${650 + EXTRAS.time}`);
     fireEvent.click(time);
     expect(total()).toBe("$650");
   });
@@ -156,12 +157,14 @@ describe("the details step", () => {
     fireEvent.click(screen.getByRole("button", { name: "Your location" }));
     const place = screen.getByLabelText(/^Where\?/);
     expect(document.getElementById(place.getAttribute("aria-describedby")!)!.textContent).toBe(
-      `${LIGHTS_NOTE} ${TRAVEL_NOTE}Up to 12 miles IncludedUp to 30 miles, like Palo Alto or Fremont $75Up to 60 miles, like San Francisco or Oakland $175`,
+      `${LIGHTS_NOTE} ${TRAVEL_NOTE}Up to ${TRAVEL.free} miles IncludedUp to ${TRAVEL.nearMiles} miles, like Palo Alto or Fremont $${TRAVEL.near}Up to ${TRAVEL.farMiles} miles, like San Francisco or Oakland $${TRAVEL.far}`,
     );
     expect(screen.queryByText(STUDIO_NOTE)).toBeNull();
     type(/^Where\?/, "Palo Alto");
     go();
-    expect((await screen.findByTestId("deposit")).textContent).toContain("Travel past 12 miles: Adds $75 or $175");
+    expect((await screen.findByTestId("deposit")).textContent).toContain(
+      `Travel past ${TRAVEL.free} miles: Adds $${TRAVEL.near} or $${TRAVEL.far}`,
+    );
   });
 
   it("says the studio is at my home before the deposit, and nothing of travel", async () => {
