@@ -1,0 +1,138 @@
+import * as React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+
+vi.mock("@/components/splash/jg-load", () => ({
+  JgLoad: ({ done, onDone }: { done: boolean; onDone: () => void }) => {
+    React.useEffect(() => void (done && onDone()), [done, onDone]);
+    return null;
+  },
+}));
+vi.mock("@/components/booking/deposit-step", async (orig) => ({
+  ...(await orig<typeof import("@/components/booking/deposit-step")>()),
+  DepositStep: ({ rows }: { rows: [string, string][] }) => <div data-testid="deposit">{rows.map((r) => r.join(": ")).join(" | ")}</div>,
+}));
+vi.mock("@/components/reference-picks", () => ({ ReferencePicks: () => null }));
+
+import { usePicker, type CardCtx, type Props } from "@/components/booking/picker/use-picker";
+import { BookSteps, useStepsLayout } from "@/components/booking/picker/steps";
+import { JgLoad } from "@/components/splash/jg-load";
+import { clock, fromIso, PHONE_BAD, TRAVEL_NOTE, type StepsSkin } from "@/components/booking/picker/parts";
+import { forgetAllTimes } from "@/components/booking/picker/use-slots";
+
+/* The details step's two silent stops (site audit, 2026-12-27): a wrong phone says so at its own field, and a place outside
+   the studio says what travel costs before the deposit. */
+
+const answer = {
+  title: "Session",
+  length: 60,
+  where: true,
+  slots: { "2026-11-19": ["2026-11-19T11:00:00-08:00", "2026-11-19T12:00:00-08:00"] },
+};
+
+function Card(props: Props) {
+  const c = usePicker(props);
+  const steps = useStepsLayout(c);
+  if (c.state === "fallback") return <>{props.fallback}</>;
+  if (!c.days || !c.pick || c.held)
+    return (
+      <p role="status">
+        Loading
+        <JgLoad done={c.state === "ready" && !!c.days} onDone={c.unhold} />
+      </p>
+    );
+  const [t, ap] = clock(c.pick.min);
+  const [until] = clock(c.pick.min + c.length);
+  const ctx: CardCtx = { ...c, pick: c.pick, days: c.days, t, ap, until, date: fromIso(c.pick.date), sum: "" };
+  return <BookSteps c={{ ...ctx, skin: props.skin! }} l={steps} />;
+}
+const skin: StepsSkin = {
+  name: "Portraits",
+  from: 650,
+  shell: ({ head, body, bar }) => (
+    <section>
+      <h1>{head}</h1>
+      {body}
+      <footer>{bar}</footer>
+    </section>
+  ),
+};
+
+async function openDetails(path = "julian/portraits") {
+  const ui = render(<Card path={path} title="Pick a time" fallback={null} skin={skin} />);
+  fireEvent.click(await screen.findByRole("button", { name: "11:00 AM" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your details");
+  return ui;
+}
+const type = (label: RegExp, value: string) => fireEvent.input(screen.getByLabelText(label), { target: { value } });
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 10, 18, 12));
+  vi.stubEnv("NEXT_PUBLIC_STRIPE_PK", "pk_test_x");
+  forgetAllTimes();
+  history.replaceState(null, "");
+  const mm = window.matchMedia;
+  vi.spyOn(window, "matchMedia").mockImplementation((q) => ({ ...mm(q), matches: q.includes("prefers-reduced-motion") }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => (url.startsWith("/api/slots") ? Response.json(answer) : Response.json({ ok: true }))),
+  );
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+const go = () => fireEvent.click(screen.getByRole("button", { name: /^Continue to/ }));
+const fill = () => {
+  type(/^Name/, "Ana Lee");
+  type(/^Email/, "ana@example.com");
+};
+
+describe("the details step", () => {
+  it("puts a wrong phone's error on the phone, with the focus, and goes on once it is fixed or empty", async () => {
+    await openDetails();
+    fill();
+    type(/^Phone/, "555-01");
+    go();
+    const phone = screen.getByLabelText(/^Phone/);
+    expect(document.activeElement).toBe(phone);
+    expect(phone.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(phone.getAttribute("aria-describedby")!)!.textContent).toBe(PHONE_BAD);
+    expect(screen.queryByTestId("deposit")).toBeNull();
+    type(/^Phone/, "");
+    expect(screen.queryByText(PHONE_BAD)).toBeNull();
+    go();
+    expect(await screen.findByTestId("deposit")).toBeTruthy();
+  });
+
+  it("says nothing on leaving the field: the page would move under the next tap", async () => {
+    await openDetails();
+    type(/^Phone/, "555-01");
+    fireEvent.blur(screen.getByLabelText(/^Phone/));
+    expect(screen.queryByText(PHONE_BAD)).toBeNull();
+  });
+
+  it("says what travel costs for a place outside the studio, and on its bill", async () => {
+    await openDetails();
+    fill();
+    expect(screen.queryByText(TRAVEL_NOTE)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Your location" }));
+    const place = screen.getByLabelText(/^Where\?/);
+    expect(document.getElementById(place.getAttribute("aria-describedby")!)!.textContent).toBe(TRAVEL_NOTE);
+    type(/^Where\?/, "Palo Alto");
+    go();
+    expect((await screen.findByTestId("deposit")).textContent).toContain("Travel past 10 miles: Confirmed before the shoot");
+  });
+
+  it("says nothing of travel for the studio", async () => {
+    await openDetails();
+    fill();
+    go();
+    expect((await screen.findByTestId("deposit")).textContent).not.toContain("Travel");
+  });
+});

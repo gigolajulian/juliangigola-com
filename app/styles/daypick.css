@@ -58,6 +58,30 @@
 .v3 .dp-fold>*{min-height:0;overflow:hidden}
 .v3 .dp-fold[inert]{grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .38s var(--ease-out-strong),opacity .18s,visibility 0s .38s}
 
+/* the wait (roll-in.tsx): the same rows, each date a reel that rolls up onto its own number, then a slow dim across
+   them until the times land. At rest a reel shows its last line, so without motion the dates just stand. */
+.v3 .f-set>*{animation:none}
+.v3 .dp-wait .dp-mo{position:relative;flex:1;height:44px;overflow:hidden}
+.v3 .dp-wait .dp-c{position:absolute;inset:0;overflow:hidden}
+.v3 .dp-wait .dp-r{position:absolute;inset:auto 0 0;display:grid;grid-auto-rows:minmax(0,1fr)}
+.v3 .dp-wait .dp-r b{display:grid;align-items:center;font:inherit}
+.v3 .dp-wait .dp-d .dp-r b{justify-items:center}
+@media (prefers-reduced-motion:no-preference){
+.v3 .dp-wait .dp-r{animation:dp-in .7s var(--ease-out-strong) calc(var(--c,0)*45ms) backwards}
+.v3 .dp-wait .dp-mo .dp-r{--by:66.667%}
+.v3 .dp-wait .dp-r:not(:has(b+b)){animation:none}
+.v3 .dp-wait .dp-d{animation:dp-dim 1.5s ease-in-out calc(1.05s + var(--w)*70ms) infinite}
+/* the picker takes over on the same spots: the open days light up, the disk last to its size */
+.v3 .dp[data-lit] button.dp-d i{animation:dp-lit .3s var(--ease-out-strong) calc(var(--w)*32ms) backwards}
+.v3 .dp[data-lit] .dp-d[aria-pressed="true"] i{isolation:isolate;animation-name:dp-lit,dp-own;animation-timing-function:var(--ease-out-strong),step-end}
+.v3 .dp[data-lit] .dp-d[aria-pressed="true"] i::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--ink);animation:dp-disk .3s var(--ease-out-strong) calc(var(--w)*32ms) backwards}}
+@keyframes dp-in{from{transform:translateY(var(--by,75%))}}
+@keyframes dp-dim{50%{opacity:.45}}
+@keyframes dp-lit{from{color:var(--off);font-weight:500}}
+/* its own fill comes under the disk once that is full, so nothing blinks when `data-lit` goes */
+@keyframes dp-own{from{background:none}}
+@keyframes dp-disk{from{transform:scale(.5);opacity:0}}
+
 /* the times */
 .v3 .dp-times{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:16px 4px 6px}
 .v3 .dp-fold>:has(>.dp-times){margin-inline:-4px}
@@ -78,7 +102,7 @@
 
 /* why the hour changed, or whose clock it is; then Continue with the pick */
 .v3 .f-body .dp-sum{margin:0;font-size:14px;line-height:1.4;color:var(--mute)}
-.v3 .f-in .dp-go{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:58px;padding:0 clamp(16px,6%,24px);container-type:inline-size;border-radius:99px;background:var(--ink);color:var(--bg);font:800 18px/1 var(--display);letter-spacing:-.025em;white-space:nowrap;transition:transform .12s}
+.v3 .f-in .dp-go{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:58px;padding:0 clamp(16px,6%,24px);container-type:inline-size;border-radius:99px;background:var(--ink);color:var(--bg);font:800 18px/1 var(--display);letter-spacing:-.025em;white-space:nowrap;transition:transform .12s,opacity .3s}
 /* the longest pick, "Wed, Mar 24, 10:45 AM", on one line at 300 wide */
 .v3 .dp-go>span{font-size:min(18px,6.3cqi)}
 .v3 .dp-go:active{transform:scale(.985)}

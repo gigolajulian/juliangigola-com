@@ -15,9 +15,12 @@ import { emailBlur, type Shell } from "@/components/enquiry/flow";
 import { Icon } from "@/components/site/icon";
 import {
   AHEAD,
+  e164,
   fromIso,
   minutesOf,
+  PHONE_BAD,
   STEP_AT,
+  TRAVEL_NOTE,
   WHERE,
   clock,
   clockIn,
@@ -31,6 +34,7 @@ import { forgetTimes } from "@/components/booking/picker/use-slots";
 import { SkyTimes, SkyWeather } from "@/components/booking/picker/sky-times";
 import { skyOn } from "@/lib/flags/sky-flag";
 import { daypickOn } from "@/lib/flags/daypick";
+import { rollOn } from "@/components/booking/picker/roll-in";
 import { DayPicker, SessionHead, sessionLine, type Shown } from "@/components/booking/picker/day-picker";
 import { hourLabel, longDay, pickLabel } from "@/components/booking/picker/day-grid";
 import { partOf, pacific, sunsetLabel, skyColors } from "@/lib/booking/sky";
@@ -109,7 +113,24 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
   /* `day-picker.tsx`: why the time on show is not the hour asked for, said over Continue. */
   const [note, setNote] = React.useState("");
   const [dayPage, setDayPage] = React.useState<Shown>({ month: "", open: false });
-  return { dayPage, setDayPage, note, setNote, swipeX, wheelGate, bad, setBad, stripRef, more, setMore, v3root, what, setWhat, gift, setGift };
+  return {
+    dayPage,
+    setDayPage,
+    note,
+    setNote,
+    swipeX,
+    wheelGate,
+    bad,
+    setBad,
+    stripRef,
+    more,
+    setMore,
+    v3root,
+    what,
+    setWhat,
+    gift,
+    setGift,
+  };
 }
 
 /* The V3 stepper: Time, You, (Deposit), Booked. The same
@@ -149,7 +170,24 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     date,
     full,
   } = c;
-  const { dayPage, setDayPage, note, setNote, swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, what, setWhat, gift, setGift } = l;
+  const {
+    dayPage,
+    setDayPage,
+    note,
+    setNote,
+    swipeX: swipeXRef,
+    wheelGate,
+    stripRef,
+    more,
+    setMore,
+    v3root,
+    bad,
+    setBad,
+    what,
+    setWhat,
+    gift,
+    setGift,
+  } = l;
   const { v3steps, v3sub } = stepsCopy(paid, slug, full);
   const end = pick.min + length;
   const usd = full?.price ?? depositFor(slug);
@@ -222,6 +260,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 [`${skin.name}, ${duration(length)}`, price],
                 ["Deposit today", `$${usd}`],
                 ["Balance after the shoot", skin.from != null ? `$${skin.from - usd}` : "Rest of the quote"],
+                ...(!booked.where || /studio/i.test(booked.where)
+                  ? []
+                  : ([["Travel past 10 miles", "Confirmed before the shoot"]] as [string, string][])),
               ]
         }
         onBooked={(o) => {
@@ -306,7 +347,8 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
         area = false,
         req = false,
         ph,
-      }: { type?: string; ac?: string; area?: boolean; req?: boolean; ph?: string } = {},
+        hint,
+      }: { type?: string; ac?: string; area?: boolean; req?: boolean; ph?: string; hint?: string } = {},
     ) => {
       const id = `f-${k}`;
       return (
@@ -339,14 +381,28 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               type={type}
               autoComplete={ac}
               onBlur={type === "email" ? (e) => emailBlur(e.currentTarget.value, setBad)() : undefined}
+              onChange={
+                // said at Continue, never on blur: its two lines would move the next button from under the tap that left the field
+                type === "tel" && bad.phone
+                  ? (e) => {
+                      const raw = e.currentTarget.value.trim();
+                      if (!raw || e164(raw)) setBad((now) => ({ ...now, phone: "" }));
+                    }
+                  : undefined
+              }
               aria-invalid={!!bad[k] || undefined}
-              aria-describedby={bad[k] ? `${id}-err` : undefined}
+              aria-describedby={bad[k] ? `${id}-err` : hint ? `${id}-hint` : undefined}
               aria-required={req || undefined}
             />
           )}
           {bad[k] ? (
             <p className="fe" id={`${id}-err`} role="alert">
               {bad[k]}
+            </p>
+          ) : null}
+          {hint ? (
+            <p className="lbl mute" id={`${id}-hint`}>
+              {hint}
             </p>
           ) : null}
         </div>
@@ -364,6 +420,8 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           const no: Record<string, string> = {};
           if (!String(data.get("name") || "").trim()) no.name = "Add your name";
           if (!looksLikeEmail(String(data.get("email") || "").trim())) no.email = "That email does not look right";
+          const tel = String(data.get("phone") || "").trim();
+          if (tel && !e164(tel)) no.phone = PHONE_BAD;
           setBad(no);
           if (Object.keys(no).length) return form.querySelector<HTMLElement>(`#f-${Object.keys(no)[0]}`)?.focus();
           // the call's pick heads the note it sends
@@ -385,7 +443,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 {f("name", "Name", { ac: "name", req: true })}
                 {f("email", "Email", { type: "email", ac: "email", req: true })}
                 {/* What the site does with it: the beacon of `use-abandon.ts`, a paid session's details step only. */}
-                {paid && !full ? <p className="lbl mute">If you leave before paying, I keep your email to send you the link back.</p> : null}
+                {paid && !full ? (
+                  <p className="lbl mute">If you leave before paying, I keep your email to send you the link back.</p>
+                ) : null}
                 {f("phone", "Phone", { type: "tel", ac: "tel" })}
               </fieldset>
               <fieldset className="grp">
@@ -409,7 +469,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                     </div>
                   </div>
                 ) : null}
-                {asking ? f("detail", asking) : null}
+                {asking ? f("detail", asking, { hint: TRAVEL_NOTE }) : null}
                 {needsWhere && !WHERE[slug] ? f("where", "Where") : null}
                 {/* answered before the calendar (call-questions.tsx): not asked twice */}
                 {paid || skin.answers ? null : (
@@ -490,7 +550,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       head: <SessionHead skin={skin} slug={slug} full={full} />,
       sub: v3sub,
       body: (
-        <div className="f-in">
+        <div className={rollOn() ? "f-in f-set" : "f-in"}>
           <p className="dp-inc">{sessionLine(skin, length, slug, full)}</p>
           <DayPicker
             days={days}
@@ -500,6 +560,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
             slug={slug}
             full={!!full}
             away={away}
+            lit={!chosen && rollOn()}
             onPick={(d, m, why) => {
               choose(d, m, true);
               setNote(why);

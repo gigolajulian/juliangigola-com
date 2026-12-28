@@ -50,6 +50,10 @@ export const WHERE: Record<string, [label: string, ask?: string][]> = {
   digitals: [["Studio"]],
   "model-test": [["Studio"]],
 };
+/** Under the place asked for outside the studio, before the deposit (Julian, 2026-12-27). */
+export const TRAVEL_NOTE =
+  "The first 10 miles from downtown San Jose are included. Farther out, I confirm a travel fee with you before the shoot.";
+export const PHONE_BAD = "Check your phone number. Add the country code if it is not a US number.";
 
 /** The zone's short name ("PDT", or PST by the date); no city (Julian,
     2026-10-16). */
