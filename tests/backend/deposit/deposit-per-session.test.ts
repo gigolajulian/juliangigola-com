@@ -235,13 +235,18 @@ describe("the photos line in the confirmation", () => {
     expect(await book(slug, cents)).toContain(
       `Photos: ${n} retouched photos included. You can add more from your gallery for $${DEFAULTS.price} each.`,
     );
+    // the gallery reads the same count off the lead
+    const { events } = (await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!;
+    expect(events.find((e) => e.kind === "booking")!.photos).toBe(n);
   });
 
   it.each([
-    ["graduation", 20000],
-    ["digitals", 15000],
-  ])("%s has none: no count of retouched photos", async (slug, cents) => {
+    ["graduation", 20000, 25],
+    ["digitals", 15000, undefined],
+  ])("%s has none: no count of retouched photos", async (slug, cents, n) => {
     expect(await book(slug, cents)).not.toContain("Photos:");
+    const { events } = (await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!;
+    expect(events.find((e) => e.kind === "booking")!.photos).toBe(n);
   });
 
   it("an earlier client has none: their gallery is $15", async () => {
