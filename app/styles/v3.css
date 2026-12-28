@@ -318,16 +318,17 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .wframes.square .ph{height:var(--cw)}
 @media (max-width:1000px){.v3 .wframes>.wt{--cw:calc((100cqw - 24px)/3)}}
 @media (max-width:700px){.v3 .wframes>.wt{--cw:calc((100cqw - 10px)/2)}}
-.v3 .about{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(40px,5vw,96px) clamp(24px,4vw,72px);padding:96px var(--gr) 72px var(--g);align-items:start}
+.v3 .about{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(40px,5vw,96px) clamp(24px,4vw,72px);padding:96px var(--gr) 88px var(--g)}
 .v3 .ab-top{grid-column:1/-1;display:flex;flex-direction:column;gap:20px}
 .v3 .ab-say{white-space:nowrap}
-.v3 .ab-photo{margin:0;position:sticky;top:88px}
+.v3 .ab-photo{margin:0}
 .v3 .ab-photo img{width:100%;aspect-ratio:4/5;object-fit:cover;object-position:58% 50%;border-radius:8px;display:block;background:var(--card)}
 .v3 .ab-photo figcaption{padding-top:10px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .v3 .ab-frame{position:relative;aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:var(--card);cursor:pointer;touch-action:pan-y}
 .v3 .ab-frame img{position:absolute;inset:0;height:100%;aspect-ratio:auto;border-radius:0;opacity:0;transition:opacity 1.2s var(--oc-ease,ease)}
 .v3 .ab-frame img.on{opacity:1}
-.v3 .ab-text{display:flex;flex-direction:column;gap:56px;max-width:720px}
+/* the facts end level with the photo: 31px is its caption */
+.v3 .ab-text{display:flex;flex-direction:column;justify-content:space-between;gap:56px;padding-bottom:31px}
 /* 48ch: the mono lines end near even. */
 /* Julian picked A (2026-12-06): justified, hyphenated */
 .v3 .ab-bio{margin:0;max-width:52ch;font-size:clamp(1rem,calc(1.25*var(--v3u)),18px);line-height:1.55;color:color-mix(in srgb,var(--ink) 88%,transparent);text-align:left;hyphens:manual;-webkit-hyphens:manual;text-wrap:pretty}
@@ -335,18 +336,20 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .facts dd{margin:12px 0 0;font:900 clamp(1.5rem,calc(2.4*var(--v3u)),2.25rem)/.95 var(--display);letter-spacing:-.04em}
 .v3 .ab-block{display:flex;flex-direction:column;gap:14px}
 .v3 .ab-block h2{margin:0}
-.v3 .svc{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;border-top:1px solid var(--line)}
-@media (min-width:801px){.v3 .svc{grid-template-rows:repeat(3,auto);grid-auto-flow:column}}
+.v3 .svc{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:24px;border-top:1px solid var(--line)}
+@media (min-width:801px){.v3 .svc{grid-template-rows:repeat(2,auto);grid-auto-flow:column}}
 .v3 .svc li{display:flex;align-items:baseline;gap:14px;padding:14px 0;border-bottom:1px solid var(--line);font:800 clamp(1.125rem,calc(1.6*var(--v3u)),1.5rem)/1 var(--display);letter-spacing:-.03em}
-.v3 .about .ctas{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+/* after the client marks: what I do, then the buttons */
+.v3 .ab-svc{display:flex;flex-direction:column;gap:48px;padding:88px var(--gr) 120px var(--g)}
+.v3 .ab-svc .ctas{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .v3 .ab-steps h2{margin:0 0 16px}
 .v3 .ab-steps ol{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
 .v3 .ab-steps li{display:grid;grid-template-columns:3ch 1fr;gap:4px 16px;padding:18px 0;border-bottom:1px solid var(--line)}
 .v3 .ab-steps b{font:800 1.5rem/1 var(--display);letter-spacing:-.035em}
 .v3 .ab-steps p{grid-column:2;margin:6px 0 0;font-size:13px;color:var(--mute);text-wrap:pretty}
-@media (max-width:800px){.v3 .about{grid-template-columns:minmax(0,1fr);gap:32px;padding-top:64px}
-.v3 .ab-photo{position:static}
-.v3 .ab-text{gap:40px}
+@media (max-width:800px){.v3 .about{grid-template-columns:minmax(0,1fr);gap:32px;padding-block:64px 56px}
+.v3 .ab-text{gap:40px;padding-bottom:0}
+.v3 .ab-svc{gap:36px;padding-block:56px 72px}
 .v3 .facts{gap:12px}
 .v3 .facts dd{font-size:1.25rem}
 .v3 .svc{grid-template-columns:1fr}}
@@ -592,6 +595,15 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .f-head{gap:8px}.v3 .f-head :is(h1,h2){font-size:1.9rem}.v3 .f-head p{line-height:1.4}
 /* The inquiry flow (no `over` photo: /contact/form) has a longer head. */
 .v3 .f-photo:not(.over){height:110px}}
+/* /contact/form on a phone, Scope and You: the photo sits beside the heading, so it takes no height and the budget dial opens above the Continue bar.
+   The 254px is the longest subtitle and its gutter. */
+@media (max-width:700px){.v3 .flow:has(.rail li.cur:not(:first-child,:last-child)){position:relative}
+.v3 .flow:has(.rail li.cur:not(:first-child,:last-child)) .f-photo:not(.over){position:absolute;top:66px;right:var(--gr);width:min(calc(100% - 254px - var(--gr)),160px);height:86px;aspect-ratio:auto}
+.v3 .flow:has(.rail li.cur:not(:first-child,:last-child)) .f-photo:not(.over) .ph{border-radius:4px}
+.v3 .flow:has(.rail li.cur:not(:first-child,:last-child)) .f-photo:not(.over) img{scale:1.9;transform-origin:56% 8%}
+.v3 .flow:has(.rail li.cur:not(:first-child,:last-child)) .f-photo:not(.over) .cap{display:none}}
+@media (max-width:700px) and (max-height:600px){.v3 .flow:has(.rail li.cur:not(:first-child,:last-child)) .f-photo:not(.over){top:49px;height:78px}}
+@media (max-width:359.98px){.v3 .flow:has(.rail li.cur:not(:first-child,:last-child)) .f-photo:not(.over){display:none}}
 /* A phone on its side in the stacked layout (Duo unfolded, about 630x400 of Safari): the photo pushed "Book a session" under Continue, so it goes. */
 @media (max-width:800px) and (orientation:landscape) and (max-height:500px){.v3 .f-photo{display:none}}
 .v3 .in-steps{padding:32px var(--gr) 32px var(--g)}
@@ -692,6 +704,21 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .lg>div{height:96px}
 .v3 .lg .mk{transform:scale(1.2)}
 .v3 .ab-logos{padding-bottom:48px}}
+/* the marks standing still (components/about/client-marks.tsx): .lg's grid, its cells and scale, between two hairlines */
+.v3 .cg{padding:0 var(--gr) 0 var(--g)}
+.v3 .cg h2{margin:0;font-size:13px}
+.v3 .cg .lg{margin-top:24px;padding-block:28px;border-block:1px solid var(--line)}
+.v3 .cg .lg>div{height:clamp(104px,9.4vw,150px)}
+@media (max-width:1023.98px){.v3 .cg .lg .mk{transform:scale(1.2)}}
+@media (max-width:700px){.v3 .cg .lg{margin-top:18px;padding-block:14px}
+.v3 .cg .lg>div{height:92px}}
+/* one row of them, under the /brand-inquiry form; where ten do not fit it is 5 and 5, and 4, 3, 3 on a phone from 360px. The footer's own line closes it. */
+.v3 .cg-row{margin-top:72px}
+.v3 .cg-row .lg{display:flex;flex-wrap:wrap;justify-content:space-between;gap:28px 24px;margin-top:20px;padding-block:32px;border-bottom:0}
+.v3 .cg-row .lg>div{height:auto}
+.v3 .cg-row .lg .mk{transform:none}
+@media (max-width:1023.98px){.v3 .cg-row .lg{display:grid}}
+@media (max-width:700px){.v3 .cg-row{margin-top:48px}.v3 .cg-row .lg{display:flex;justify-content:center;gap:24px clamp(12px,calc((100vw - 320px) / 3),22px);padding:28px max(0px,calc((100vw - 390px) / 2))}}
 .v3 .wtools{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:32px var(--gr) 0 var(--g);padding:8px 0;border-block:1px solid var(--line)}
 .v3 .wsearch{flex:1;width:auto;max-width:460px;border-bottom:0}
 .v3 .wviews{border:0;gap:4px}
@@ -876,12 +903,11 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 @media (min-width:701px) and (max-width:1100px){.v3 .a-cover .foot{grid-template-columns:1fr;gap:0}
 .v3 .a-cover .right{flex-direction:row-reverse;justify-content:space-between;align-items:center;margin-top:14px}
 .v3 .a-cover .right>.lbl,.v3 .a-cover .ctas .btn{white-space:nowrap}}
-/* Tablets: About in one column, the portrait under What I do (Julian). */
+/* Tablets: About in one column, the portrait after the facts (Julian). */
 @media (min-width:801px) and (max-width:1100px){.v3 .about{grid-template-columns:minmax(0,1fr);gap:40px}
 .v3 .ab-text{display:contents}
-.v3 .ab-bio{order:1}.v3 .about .facts{order:2}.v3 .ab-block{order:3}
-.v3 .ab-photo{order:4;position:static;max-width:560px}
-.v3 .about .ctas{order:5}}
+.v3 .ab-bio{order:1}.v3 .about .facts{order:2}
+.v3 .ab-photo{order:3;max-width:560px}}
 /* Strip and Color are one screen each: the title and the count step aside,
    so strip photos run almost the full height. */
 .v3 #p-work:is(.strip-on,.color-on) .pg-head{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -2140,7 +2166,6 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .sj-photo{margin:0}
 .v3 .sj-photo .frame{position:relative;aspect-ratio:3/4;border-radius:4px;overflow:hidden;background:var(--card)}
 .v3 .sj-photo figcaption{margin-top:10px}
-.v3 #p-sj .sj-logos{margin-bottom:0}
 .v3 .sj-sec{padding:120px var(--gr) 0 var(--g)}
 .v3 .sj-head{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:40px}
 .v3 .sj-head h2,.v3 .sj-band h2{font:900 clamp(2.5rem,5.4vw,5.5rem)/.9 var(--display);letter-spacing:-.05em}
