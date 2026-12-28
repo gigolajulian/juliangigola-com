@@ -77,28 +77,35 @@ describe("DepositStep", () => {
   });
 
   it("gives each wallet the browser has its own outlined place over the card, and none to one it lacks", async () => {
+    let ink = 0;
+    let pays: () => Promise<object> = async () => ({});
+    const confirms: ((ev: object) => void)[] = [];
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
       fillRect() {},
-      getImageData: () => ({ data: [0, 0, 0, 255] }),
+      getImageData: () => ({ data: [ink, ink, ink, 255] }),
     } as never);
     const walls: { paymentMethods: Record<string, string>; buttonTheme: Record<string, string> }[] = [];
-    const themed: object[] = [];
+    let destroyed = 0;
     const create = (type: string, o: (typeof walls)[number]) => {
       if (type === "expressCheckout") walls.push(o);
       const has = type === "expressCheckout" && o.paymentMethods.googlePay === "always";
       const gone = type === "expressCheckout" && !has;
       return {
         mount() {},
-        on: (e: string, f: (ev: object) => void) =>
-          e === "ready" && setTimeout(() => f({ availablePaymentMethods: has ? { googlePay: true } : undefined })),
-        update(u: object) {
-          if (gone) throw new Error("destroyed");
-          if (has) themed.push(u);
+        on: (e: string, f: (ev: object) => void) => {
+          if (e === "confirm" && has) confirms.push(f);
+          if (e === "ready") setTimeout(() => f({ availablePaymentMethods: has ? { googlePay: true } : undefined }));
         },
-        destroy() {},
+        update() {
+          if (type === "expressCheckout") throw new Error("Stripe takes no new color here");
+        },
+        destroy() {
+          if (gone) throw new Error("destroyed");
+          if (has) destroyed++;
+        },
       };
     };
-    window.Stripe = (() => ({ elements: () => ({ create }) })) as never;
+    window.Stripe = (() => ({ elements: () => ({ create }), confirmPayment: () => pays() })) as never;
     vi.resetModules();
     const { DepositStep: Fresh } = await import("@/components/booking/deposit-step");
     const { container } = render(
@@ -120,10 +127,33 @@ describe("DepositStep", () => {
       ["applePay"],
       ["googlePay"],
     ]);
-    // Stripe has destroyed the missing one: its throw does not keep the other in the old theme
+    // Light and dark: the button is made again in the other color, once, and the missing one is left alone
+    expect(walls[1].buttonTheme.googlePay).toBe("white");
+    ink = 255;
+    document.documentElement.setAttribute("data-theme", "dark");
+    await vi.waitFor(() => expect(walls).toHaveLength(3));
+    expect(walls[2].paymentMethods.googlePay).toBe("always");
+    expect(walls[2].buttonTheme.googlePay).toBe("black");
+    expect(destroyed).toBe(1);
+    // a change that keeps the color builds nothing
+    document.documentElement.classList.add("x");
+    await new Promise((go) => setTimeout(go, 60));
+    expect(walls).toHaveLength(3);
+    // while a payment is on its way the button stays, and takes the new color once the payment is over
+    let fail = (_: object) => {};
+    vi.stubGlobal("fetch", async () => Response.json({ clientSecret: "pi_1_secret_x", intentId: "pi_1" }));
+    pays = () => new Promise((go) => (fail = go));
+    confirms.at(-1)!({});
+    ink = 0;
     document.documentElement.setAttribute("data-theme", "light");
-    await vi.waitFor(() => expect(themed).toHaveLength(1));
+    await new Promise((go) => setTimeout(go, 60));
+    expect(walls).toHaveLength(3);
+    fail({ error: { type: "card_error", message: "Declined." } });
+    await vi.waitFor(() => expect(walls).toHaveLength(4));
+    expect(walls[3].buttonTheme.googlePay).toBe("white");
+    expect(container.querySelectorAll(".f-wal > [data-on]")).toHaveLength(1);
     document.documentElement.removeAttribute("data-theme");
+    document.documentElement.classList.remove("x");
     // read in this order: what follows, the wallets, the card
     const after = screen.getByText("After you pay, I email you.");
     expect(after.compareDocumentPosition(apple) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
