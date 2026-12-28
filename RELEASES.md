@@ -6,6 +6,22 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.692
+
+Buttons on the homepage are round, and its rows have plain arrows.
+
+## v3.0.691
+
+The commission form has the booking's look, beside a wall of Julian's best photos.
+
+## v3.0.690
+
+The Lightroom gallery form shows 25 dollars per extra photo, and each client still pays what their booking says.
+
+## v3.0.689
+
+Reply drafts catch a price written without a dollar sign, and highlight one Julian has not quoted.
+
 ## v3.0.688
 
 The Leads desk has a Rates page: every public price in one place, and private rates only Julian sees.

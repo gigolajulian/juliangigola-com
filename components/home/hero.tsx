@@ -3,6 +3,7 @@
 import * as React from "react";
 import Image, { getImageProps } from "next/image";
 import Link from "next/link";
+import { Icon } from "@/components/site/icon";
 import { matches } from "@/lib/device";
 import { projectHref } from "@/lib/work/project-href";
 import { EXTRAS, type HomeFrame } from "@/lib/home/data";
@@ -386,7 +387,7 @@ export function HomeHero({ frames: first, extras, dark }: { frames: HomeFrame[];
       </div>
       <div className="mt-more">
         <Link className="btn" href="/portfolio">
-          See the work
+          See the work <Icon name="right" />
         </Link>
       </div>
     </section>

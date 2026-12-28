@@ -35,7 +35,7 @@ import {
   isFrameId,
   isModel,
   isToken,
-  LIGHTROOM_PRICE,
+  LIGHTROOM_PRICES,
   orderLock,
   placeFrames,
   proofKey,
@@ -180,13 +180,13 @@ export async function remindPreview(g: Gated, token: unknown) {
 const badEmail = (v: unknown) => typeof v === "string" && v.trim() !== "" && !isEmail(v);
 
 /** A new gallery. The shoot day from Lightroom (earliest capture date) names it; a plugin that sends none gets today.
-    What he typed no number for follows the client (`termsFor`). `lightroom`: its form sends 10 photos at $15 on every gallery,
+    What he typed no number for follows the client (`termsFor`). `lightroom`: its form sends 10 photos at $25 on every gallery ($15 before),
     so those two from there are its untouched defaults, not numbers Julian typed. */
 export async function createGallery(g: Gated, b: Record<string, unknown>, lightroom = false) {
   if (badEmail(b.email)) return json({ error: "That email does not look right." }, 400);
   const set = cleanSettings(b);
   if (lightroom && set.included === DEFAULTS.included) delete set.included;
-  if (lightroom && set.price === LIGHTROOM_PRICE) delete set.price;
+  if (lightroom && LIGHTROOM_PRICES.includes(set.price)) delete set.price;
   const terms = await termsFor(g.kv, g.s, set.email);
   const p: Proof = {
     token: await nextProofId(g.kv, shootDay(b.day) ?? undefined),
@@ -385,8 +385,8 @@ export async function saveSettings(g: Gated, b: Record<string, unknown>, lightro
   if (p.archivedAt) return archivedRefusal();
   if (badEmail(b.email)) return json({ error: "That email does not look right." }, 400);
   const set = cleanSettings(b);
-  // Lightroom sends its untouched $15 and 10 again on every publish: neither changes a gallery (the desk can set both).
-  if (lightroom && set.price === LIGHTROOM_PRICE) delete set.price;
+  // Lightroom sends its untouched price ($25, or an older $15) and 10 again on every publish: neither changes a gallery (the desk can set both).
+  if (lightroom && LIGHTROOM_PRICES.includes(set.price)) delete set.price;
   if (lightroom && set.included === DEFAULTS.included) delete set.included;
   // The client's address came after the gallery was made: the defaults follow their shoot, until the proofs go out.
   // The desk sends both numbers with every save: only one that moved is typed.

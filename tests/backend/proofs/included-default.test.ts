@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PATCH as lrPatch, POST as lrPost } from "@/app/api/proof/route";
 import { PATCH as deskPatch, POST as deskPost } from "@/app/api/proof/gallery/route";
 import { readLead, writeLead } from "@/lib/leads/lead-store";
+import { LIGHTROOM_PRICES } from "@/lib/proofs/proof-model";
 import { readProof, writeProof } from "@/lib/proofs/proof-store";
 import { sealer } from "@/lib/seal";
 import { FakeKV, LEADS_KEY, TEST_ACCESS } from "../fakes";
@@ -294,6 +296,40 @@ describe("the price of an extra photo", () => {
     expect(await price(token)).toBe(40);
     await send(lrPatch, { token, price: 30 });
     expect(await price(token)).toBe(30);
+  });
+
+  it("follows the client whichever untouched price Lightroom sends: $25 now, $15 from galleries saved before", async () => {
+    await lead("old@x.com", "headshots", [booking()]);
+    for (const sent of [25, 15]) {
+      const publish = (token: string, email: string) => send(lrPatch, { token, email, included: 10, price: sent, days: 14 });
+      const create = async (email: string): Promise<string> =>
+        (await send(lrPost, { action: "create", name: "Shoot", email, included: 10, price: sent, days: 14 })).token;
+      for (const [email, theirs] of [
+        ["old@x.com", 15],
+        ["maya@x.com", 25],
+      ] as const) {
+        const token = await create(email);
+        expect(await price(token), `${email} created at ${sent}`).toBe(theirs);
+        await publish(token, email);
+        expect(await price(token), `${email} published again at ${sent}`).toBe(theirs);
+        const late = await create("");
+        await publish(late, email);
+        expect(await price(late), `${email} added later at ${sent}`).toBe(theirs);
+        // set on the desk, either way round: no publish moves it
+        for (const typed of [15, 25, 40]) {
+          await send(deskPatch, { token, price: typed });
+          await publish(token, email);
+          expect(await price(token), `${typed} from the desk, published at ${sent}`).toBe(typed);
+        }
+        await send(lrPatch, { token, email, included: 10, price: 30, days: 14 });
+        expect(await price(token)).toBe(30);
+      }
+    }
+  });
+
+  it("knows the price the plugin's form starts at", () => {
+    const lua = readFileSync("lightroom/juliangigola.lrplugin/GallerySettings.lua", "utf8");
+    expect(LIGHTROOM_PRICES).toContain(Number(lua.match(/^M\.DEFAULTS = .*\bprice = (\d+)/m)?.[1]));
   });
 
   it("follows an address added later, unless he typed it or the proofs are out", async () => {

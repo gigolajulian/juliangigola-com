@@ -60,6 +60,7 @@
 .v3 .bwx .fld input:focus{border-bottom-color:var(--accent)}
 .v3 .bwx .fld.bad input{border-bottom-color:var(--err)}
 .v3 .bwx .fld textarea{margin-top:6px;font-size:17px;border:1.5px solid var(--bw-off)}
+.v3 .bwx .fld.bad textarea{border-color:var(--err)}
 .v3 .bwx :is(.fld:has(>.wrapopts),.fld.refs,.refs){gap:12px}
 .v3 .bwx .fld>input~*{margin-top:8px}
 .v3 .bwx .gift-code .fld{gap:10px}
@@ -98,6 +99,20 @@
 .v3 .bwx .f-bar .dp-go:active{transform:scale(.985)}
 .v3 .bwx .f-bar .dp-go:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .v3 .bwx .f-bar .dp-go:disabled{opacity:.35;cursor:default;pointer-events:none}
+
+/* the commission form's button (components/contact/inquire.tsx): the same pill, with SendButton's Sending and Sent rolling inside it (as in the home's inquiry card) */
+.v3 .flow.bwx .f-bar .cw-go{width:100%;min-height:58px;margin:0;padding:0 clamp(16px,6%,24px);border:0;font:800 18px/1 var(--display);letter-spacing:-.025em}
+html[data-ds] .v3 :is(.cw-go,.mt-send) .ds-sb-lb{flex:1;height:24px;min-width:0}
+html[data-ds] .v3 :is(.cw-go,.mt-send) .ds-sb-ll>span{height:24px;line-height:24px}
+html[data-ds] .v3 .cw-go .ds-sb-ll>span:has(.cw-pick){justify-content:space-between;gap:12px}
+html[data-ds] .v3 :is(.cw-go,.mt-send).ds-sb[data-st="1"] .ds-sb-ll{transform:translateY(-24px)}
+html[data-ds] .v3 :is(.cw-go,.mt-send).ds-sb[data-st="2"] .ds-sb-ll{transform:translateY(-48px)}
+.v3 .bwx .in-alt{margin:0}
+.v3 .bwx .in-alt+.in-alt{margin-top:-4px}
+/* the two lines are 44px apart, so each link takes half of the gap */
+.v3 .bwx .in-alt a:is(a,:first-of-type,:last-of-type){padding:12px 0;margin:-12px 0}
+.v3 .bwx .done-lines p{font-size:14px}
+.v3 .cw-pick{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 @media (min-width:801px) and (orientation:landscape),(min-width:1101px){
 .v3 .flow.bwx .f-head :is(h1,h2){font-size:clamp(2.75rem,4.4vw,3.5rem)}
