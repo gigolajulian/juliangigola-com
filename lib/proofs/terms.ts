@@ -55,25 +55,6 @@ export function termsOf(lead: Lead, log: LeadEvent[]): Terms {
   return { price: earlier ? EARLIER_PRICE : DEFAULTS.price, included: Math.max(floor, ...said) };
 }
 
-/** What an extra photo costs someone. `theirs`: they are a client already, so it is their gallery's price. */
-export type PhotoPrice = { price: number; theirs: boolean };
-/** What a reply draft may tell `email` an extra photo costs, or undefined when the records do not say who they are: he checks.
-    `client`: their mail reads as a client's, so a lead that shows no session is not proof of a new one. */
-export async function photoPriceFor(kv: Parameters<typeof findLead>[0], s: Sealer, email: string, client: boolean): Promise<PhotoPrice | undefined> {
-  try {
-    const [{ id, lead }, own] = await Promise.all([findLead(kv, s, email), s.id(email)]);
-    // Someone listed on another person's lead: that gallery is not theirs.
-    if (lead && id !== own) return undefined;
-    const log = lead ? await readLog(kv, s, id) : [];
-    const theirs = !!lead && (WON.includes(lead.stage) || [...log, ...lead.events].some((e) => e.kind === "booking" || e.kind === "payment"));
-    if (client && !theirs) return undefined;
-    return { price: lead ? termsOf(lead, log).price : DEFAULTS.price, theirs };
-  } catch (e) {
-    logged("draft photo price")(e);
-    return undefined;
-  }
-}
-
 /** The terms of a new gallery for `email`. Leads that cannot be read price it as an earlier client's. */
 export async function termsFor(kv: Parameters<typeof findLead>[0], s: Sealer, email?: string): Promise<Terms> {
   if (!email) return { included: DEFAULTS.included, price: DEFAULTS.price };

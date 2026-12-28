@@ -16,10 +16,10 @@ import { EXTRA_PRICE, extraName, offersOf } from "@/lib/booking/extras";
 import { DEPOSIT_POLICY } from "@/lib/booking/rules";
 import { TRAVEL_NOTE, TRAVEL_ROWS } from "@/lib/booking/travel";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
-import type { PhotoPrice } from "@/lib/proofs/terms";
 import { RATES } from "@/lib/rates";
 import type { Seal } from "@/lib/seal";
 import { RATES_CHARS } from "../own";
+import type { PhotoPrice } from "./photo-price";
 import { enforceRules, hidePrices } from "./rules";
 import type { Category } from "./sort";
 import { canSpend, nearest, spend, type MailBody, type MailDb } from "./store";
@@ -56,7 +56,7 @@ const offer = ({ name, slug, from, includes, turnaround }: Offer) => {
   const has = offersOf(slug);
   const extras = has.map((k) => `${extraName(slug, k)}, $${EXTRA_PRICE[k]}`);
   // Said outright: asked for a rush headshot, the model offered another session's rush.
-  const rush = has.includes("rush") ? "" : ` Photos in 48 hours: not available for ${name}, ${turnaround} is the fastest.`;
+  const rush = has.includes("rush") ? "" : ` Photos in 48 hours: not available for ${name}, the turnaround stays ${turnaround}.`;
   return `${name}: ${from ? `$${from}` : "priced by quote, no set price"}.${deposit} Includes ${includes.join(", ")}. Turnaround ${turnaround}.${extras.length ? ` Can add: ${extras.join("; ")}.` : ""}${rush}`;
 };
 
@@ -65,22 +65,32 @@ export const FACTS = [
   "Based in San Jose. I travel across the Bay Area.",
   "Book a session at juliangigola.com/book. The work is at juliangigola.com/portfolio.",
   ...OFFERS.map(offer),
-  `${TRAVEL_NOTE} ${TRAVEL_ROWS.map(([far, cost]) => `${far}, ${cost.toLowerCase()}`).join("; ")}; farther by quote. A flat fee for the whole trip, there and back. Weddings and commissions have travel in their quote.`,
+  `${TRAVEL_NOTE} ${TRAVEL_ROWS.map(([far, cost]) => `${far}, ${cost.toLowerCase()}`).join("; ")}; farther by quote. The miles are one way, and the fee is added once to the session. Weddings, teams and commissions have travel in their quote.`,
   `Deposit terms for a new booking: ${DEPOSIT_POLICY} The balance is due after the shoot.`,
   "Someone who already booked can move or cancel with the link in their confirmation email, which shows what they get back.",
   "A musician or band's shoot (cover art, EP or single artwork, press photos) is a Portraits session.",
 ].join("\n");
 
-const NO_RUSH = OFFERS.filter((o) => !offersOf(o.slug).includes("rush")).map((o) => o.name);
-const RUSH = OFFERS.filter((o) => offersOf(o.slug).includes("rush")).map((o) => o.name);
-const names = (text: string, list: string[]) => list.some((n) => new RegExp(`\\b${n.replace(/s$/, "")}`, "i").test(text));
-/** Marks a 48-hour promise in a draft about a session that has none, for him to check: the figure itself is a real one, another
-    session's, so the price check lets it through. "48 hours before the shoot" is the deposit terms. */
-export const markRush = (text: string) =>
-  names(text, NO_RUSH) && !names(text, RUSH)
-    ? // A sentence that says no is the right answer.
-      text.replace(/[^.?!\n]+/g, (s) => (/\b(?:no|not|cannot)\b|n't\b/i.test(s) ? s : s.replace(/\b(?:(?:with)?in )?48[- ]hours?\b(?! before)/gi, (m) => `[[${m}]]`)))
-    : text;
+/** Each session by a word that finds it in a mail: "headshot", "digital". */
+const finds = (rush: boolean) =>
+  new RegExp(`\\b(?:${OFFERS.filter((o) => offersOf(o.slug).includes("rush") === rush).map((o) => (o.slug === "digitals" ? "digital" : o.name.replace(/s$/, ""))).join("|")})`, "i");
+const [RUSH, NO_RUSH] = [finds(true), finds(false)];
+const REFUSED =
+  /\bnot (?:available|offered|possible|an option|something)\b|\bno (?:rush|faster|48)|\b(?:is|are)(?:n['\u2019]t| not)\b|\b(?:can(?:['\u2019]t|not)|(?:do|does)(?:n['\u2019]t| not)) (?:offer|do|have|promise|deliver|get|include|send|turn)\b/i;
+/** Marks a 48-hour promise unless this is clearly about a session that sells one: the figure itself is a real one, another
+    session's, so the price check lets it through. `mail`: what they wrote, since the reply may not name the session.
+    A refusal and the deposit terms ("48 hours before the shoot") are left alone, and so is a mark that is there already. */
+export const markRush = (text: string, mail: string) => {
+  const about = `${mail}\n${text}`;
+  if (RUSH.test(about) && !NO_RUSH.test(about)) return text;
+  return text.replace(/[^.?!\n]+/g, (s) =>
+    REFUSED.test(s)
+      ? s
+      : s.replace(/\[\[.*?\]\]|\b(?:(?:with)?in )?(?:48|forty[- ]eight)[- ]?(?:hours?|hrs?)\b(?! (?:before|prior|ahead|in advance))|\b(?:with)?in (?:two|2) days\b/gi, (m) => (m.startsWith("[[") ? m : `[[${m}]]`)),
+  );
+};
+/** The rush in the words a reply uses for it, for the check on promises of when. Whether it is sold here is `markRush`'s. */
+const RUSH_WORDS = "within 48 hours";
 
 /** What an extra gallery photo costs the person writing (`photoPriceFor`). Not known: the draft gives no figure. */
 const photoFact = (p?: PhotoPrice) =>
@@ -216,7 +226,7 @@ export async function draftReply(desk: Desk, seal: Seal, mail: MailBody, categor
       choices?: { message?: { content?: unknown } }[];
     };
     const out = r?.response ?? r?.choices?.[0]?.message?.content;
-    const text = typeof out === "string" ? markRush(enforceRules(out, known)) : "";
+    const text = typeof out === "string" ? markRush(enforceRules(out, `${known}\n${RUSH_WORDS}`), `${mail.subject}\n${mail.text}`) : "";
     if (!text) return template(mail, category, known);
     return { text, learned: examples.map((e) => e.id), template: false };
   } catch {

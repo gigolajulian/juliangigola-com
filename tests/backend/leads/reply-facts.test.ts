@@ -3,10 +3,13 @@ import { DEPOSIT_POLICY } from "@/lib/booking/rules";
 import { RATES } from "@/lib/rates";
 import { RATES_CHARS } from "@/lib/leads/own";
 import { DRAFT_COST, DRAFT_TOKENS, draftPrompt, FACTS, markRush } from "@/lib/leads/reply/draft";
-import { enforceRules } from "@/lib/leads/reply/rules";
+import { enforceRules, unmark } from "@/lib/leads/reply/rules";
 import { personKey, writeLead } from "@/lib/leads/lead-store";
 import type { Lead } from "@/lib/leads/leads";
-import { photoPriceFor } from "@/lib/proofs/terms";
+import { photoPriceFor } from "@/lib/leads/reply/photo-price";
+import type { Category } from "@/lib/leads/reply/sort";
+import { writeProof } from "@/lib/proofs/proof-store";
+import type { Proof } from "@/lib/proofs/proof-model";
 import { sealer } from "@/lib/seal";
 import { FakeKV, LEADS_KEY } from "../fakes";
 
@@ -21,10 +24,10 @@ describe("the facts", () => {
     const { extras: x, travel: t, modelTest: m, deposits: d } = RATES;
     expect(line("Portraits")).toContain(`30 more minutes, a third look, $${x.time}; Photos in 48 hours, $${x.rush}.`);
     expect(line("Graduation")).toContain(`Second graduate, $${x.second}`);
-    expect(line("Headshots")).toContain("Photos in 48 hours: not available for Headshots, 3 business days is the fastest.");
+    expect(line("Headshots")).toContain("Photos in 48 hours: not available for Headshots, the turnaround stays 3 business days.");
     expect(line("Headshots")).not.toContain(`$${x.rush}`);
     for (const m of m2()) expect(line("Model test")).toContain(m);
-    expect(FACTS).toContain(`Up to ${t.nearMiles} miles, like Palo Alto or Fremont, $${t.near}; Up to ${t.farMiles} miles, like San Francisco or Oakland, $${t.far}; farther by quote. A flat fee`);
+    expect(FACTS).toContain(`Up to ${t.nearMiles} miles, like Palo Alto or Fremont, $${t.near}; Up to ${t.farMiles} miles, like San Francisco or Oakland, $${t.far}; farther by quote. The miles are one way, and the fee is added once to the session. Weddings, teams and commissions`);
     expect(FACTS).toContain(DEPOSIT_POLICY);
     function m2() {
       return [`$${m.from}`, `$${d["model-test"]} deposit`, ...m.includes, m.turnaround];
@@ -62,45 +65,79 @@ describe("the facts", () => {
   });
 });
 
-it("marks a 48-hour promise for a session that has none, never a refusal or the deposit terms", () => {
-  expect(markRush("Headshots are $400. You can get the photos within 48 hours for $100.")).toBe("Headshots are $400. You can get the photos [[within 48 hours]] for $100.");
-  expect(markRush("Your headshot is ready in 48 hours.")).toBe("Your headshot is ready [[in 48 hours]].");
-  for (const s of [
-    "Photos in 48 hours are not available for Headshots.",
-    "I don't offer 48 hours for headshots.",
-    "Headshots: 90% back up to 48 hours before the shoot.",
-    "Portraits can be ready in 48 hours for $100.",
-  ])
-    expect(markRush(s)).toBe(s);
+describe("a 48-hour promise", () => {
+  const heads = "I need a headshot.";
+  it.each([
+    ["Headshots are $400. You can get the photos within 48 hours for $100.", heads],
+    ["Yes, I can have them ready in 48 hours.", heads],
+    ["Your digitals can be ready in 48 hours.", ""],
+    ["No problem, your headshots can be ready in 48 hrs.", ""],
+    ["If you can't wait, I can have them in two days.", heads],
+    ["A portrait headshot is ready in 48 hours.", ""],
+    ["It is ready in 48 hours.", "Hello"],
+  ])("is marked once where it is not sold: %s", (text, mail) => {
+    const out = markRush(enforceRules(text, `${FACTS}\nwithin 48 hours`), mail);
+    expect(out.match(/\[\[/g)).toHaveLength(1);
+    expect(unmark(out)).toBe(text);
+    // A mark that is there already is not marked again: `unmark` takes off one, and Gmail would show the rest.
+    expect(markRush(out, mail)).toBe(out);
+  });
+  it.each([
+    ["Photos in 48 hours are not available for Headshots.", heads],
+    ["I don't offer 48 hours for headshots.", heads],
+    ["I can\u2019t do 48 hours for headshots.", heads],
+    ["Headshots: 90% back up to 48 hours before the shoot.", heads],
+    ["Please cancel at least 48 hours in advance.", heads],
+    ["Portraits can be ready within 48 hours for $100.", "How fast are portraits?"],
+  ])("is left alone where it is sold, refused, or the deposit terms: %s", (text, mail) => {
+    expect(markRush(enforceRules(text, `${FACTS}\nwithin 48 hours`), mail)).toBe(text);
+  });
 });
 
 describe("the extra photo price of who wrote", () => {
   const T = "2026-12-31T20:00:00Z";
-  const setup = async (o?: Partial<Lead>) => {
+  const at = "2026-11-14T20:00:00Z";
+  const NEW = "How many photos come with a portrait session, and can I add to it?";
+  const setup = async (o?: Partial<Lead>, galleries: Partial<Proof>[] = []) => {
     const kv = new FakeKV();
     const s = (await sealer(LEADS_KEY))!;
     if (o) await writeLead(kv as never, s, await s.id(mail.from), { email: mail.from, name: "Ana Vale", stage: "Inquiry", stageAt: T, firstAt: T, lastAt: T, unread: false, events: [], ...o }, null);
-    return (email = mail.from, client = false) => photoPriceFor(kv as never, s, email, client);
+    for (const [i, g] of galleries.entries())
+      await writeProof(kv as never, s, { token: String(i).repeat(32), name: "Nov portraits", email: mail.from, included: 20, price: 15, days: 14, createdAt: T, frames: [], selects: [], notes: {}, ...g } as Proof);
+    return (text = NEW, category: Category = "portrait") => photoPriceFor(kv as never, s, { ...mail, text }, category);
   };
-  it("is the new one for a stranger, and for someone who only asked so far", async () => {
+  const before: Partial<Lead> = { stage: "Delivered", stageAt: at, events: [{ at, kind: "booking", ref: "b", note: "Portraits" }] };
+
+  it("is the new one for a stranger asking about a first session, and for someone who only asked so far", async () => {
     expect(await (await setup())()).toEqual({ price: 25, theirs: false });
     expect(await (await setup({}))()).toEqual({ price: 25, theirs: false });
   });
   it("is the old one for a client from before, and the new one for a client since", async () => {
-    const at = "2026-11-14T20:00:00Z";
-    expect(await (await setup({ stage: "Delivered", stageAt: at, events: [{ at, kind: "booking", ref: "b", note: "Portraits" }] }))()).toEqual({ price: 15, theirs: true });
+    expect(await (await setup(before))()).toEqual({ price: 15, theirs: true });
     expect(await (await setup({ stage: "Confirmed", events: [{ at: T, kind: "booking", ref: "b", note: "Portraits", total: 600, photos: 15 }] }))()).toEqual({ price: 25, theirs: true });
   });
-  it("is left out for a client the records do not show, for someone on another's lead, and when the records cannot be read", async () => {
-    expect(await (await setup())(mail.from, true)).toBeUndefined();
-    expect(await (await setup({}))(mail.from, true)).toBeUndefined();
+  it("is their own gallery's when he typed one, and none when two galleries differ", async () => {
+    expect(await (await setup(before, [{ price: 20 }, { price: 40, email: "other@example.com" }]))()).toEqual({ price: 20, theirs: true });
+    expect(await (await setup(before, [{ price: 15 }, { price: 25 }]))()).toBeUndefined();
+  });
+  it.each([
+    ["portrait", "It's Ana from my work address. I'd like six more photos from our shoot. How much each?"],
+    ["portrait", "I loved the gallery. What would a few extra edits cost?"],
+    ["portrait", "Could I get another picture from last month?"],
+    ["other", NEW],
+    ["client", NEW],
+  ] as const)("is left out for a sender the records do not know who may be a client: %s, %s", async (category, text) => {
+    expect(await (await setup())(text, category)).toBeUndefined();
+    expect(await (await setup({}))(text, category)).toBeUndefined();
+  });
+  it("is left out for someone on another's lead, and when a record cannot be read", async () => {
     const s = (await sealer(LEADS_KEY))!;
     const kv = new FakeKV();
     const id = await s.id("client@example.com");
     await writeLead(kv as never, s, id, { email: "client@example.com", name: "Cleo Hart", stage: "Delivered", stageAt: T, firstAt: T, lastAt: T, unread: false, events: [], people: [{ name: "Ana Vale", email: mail.from }] } as never, null);
     await kv.put(personKey(await s.id(mail.from)), id);
-    expect(await photoPriceFor(kv as never, s, mail.from, false)).toBeUndefined();
+    expect(await photoPriceFor(kv as never, s, { ...mail, text: NEW }, "portrait")).toBeUndefined();
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await photoPriceFor({ get: async () => { throw new Error("down"); } } as never, s, mail.from, false)).toBeUndefined();
+    expect(await photoPriceFor({ get: async () => { throw new Error("down"); } } as never, s, { ...mail, text: NEW }, "portrait")).toBeUndefined();
   });
 });

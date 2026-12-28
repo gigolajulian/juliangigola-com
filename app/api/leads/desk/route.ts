@@ -12,7 +12,7 @@ import { draftReply, saveDraft } from "@/lib/leads/reply/draft";
 import { embed, replyDesk } from "@/lib/leads/reply/ingest";
 import { unmark } from "@/lib/leads/reply/rules";
 import { addExample, listMail, setState } from "@/lib/leads/reply/store";
-import { photoPriceFor } from "@/lib/proofs/terms";
+import { photoPriceFor } from "@/lib/leads/reply/photo-price";
 import { errorText, logged } from "@/lib/utils";
 
 /* ── /api/leads/desk: the reply screen (reply desk step 4) ───────
@@ -62,7 +62,7 @@ async function redraft(g: Gate, m: OpenMail) {
   // What his records say about a returning client goes into the prompt; a failed lookup drafts without it.
   // The sender's own lead only: a stylist listed on a client's lead must not get that client's history or amounts.
   const history = await g.s.id(m.body.from).then((id) => readLead(g.kv, g.s, id)).then((lead) => (lead ? leadHistory(lead) : ""), logged("desk: history"));
-  const photo = await photoPriceFor(g.kv, g.s, m.body.from, m.category === "client");
+  const photo = await photoPriceFor(g.kv, g.s, m.body, m.category);
   const d = await draftReply(g.desk, g.s, m.body, m.category, undefined, await ratesForDrafts(g.kv, g.s), history || undefined, photo);
   if (!d) return null;
   // A Gmail draft already made for this email is kept, so a send after the redraft still reuses it.
