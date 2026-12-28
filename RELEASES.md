@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.679
+
+Made client logos larger on five pages, kept the budget slider clear of the Continue bar on phones, and labeled spec work in photo descriptions.
+
 ## v3.0.678
 
 Set travel fees, clearer booking wording, Yves on Model Digitals, a new homepage client bar, and spec work labeled in search.

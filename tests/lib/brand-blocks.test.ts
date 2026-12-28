@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BRANDS, brandBlocks, brandCounts, brandLine, frameAt, frameOrder, withSpec } from "@/lib/work/brand-blocks";
-import { projectsIn } from "@/lib/work/work";
+import { getProject, projectsIn } from "@/lib/work/work";
 import ORDER from "@/lib/work/portfolio-order.json";
 
 describe("brand blocks (/brand-campaigns)", () => {
@@ -37,5 +37,10 @@ describe("brand blocks (/brand-campaigns)", () => {
     expect(BRANDS.filter((b) => b.spec).map((b) => b.slug)).toEqual(["oakley-x-nike", "diesel"]);
     expect(spec).toBe(2);
     for (const b of BRANDS) expect(withSpec(b.slug, "Brand Campaigns").includes("spec"), b.slug).toBe(!!b.spec);
+  });
+
+  it("a photo's alt text calls spec work spec, never a brand campaign", () => {
+    for (const b of BRANDS)
+      for (const { alt } of getProject(b.slug)!.images) expect([alt.includes("(Spec Campaign)"), alt.includes("(Brand Campaigns)")], alt).toEqual([!!b.spec, !b.spec]);
   });
 });
