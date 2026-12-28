@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.691
+
+The commission form has the booking's look, beside a wall of Julian's best photos.
+
 ## v3.0.690
 
 The Lightroom gallery form shows 25 dollars per extra photo, and each client still pays what their booking says.
