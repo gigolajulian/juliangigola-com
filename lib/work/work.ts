@@ -17,6 +17,7 @@ import { CONTENT } from "../content";
 import { ALT } from "./alt-text";
 import type { WallTile } from "./wall-tile";
 import { MOVED } from "./project-href";
+import { isSpec } from "./spec";
 import {
   ADDED,
   HIDDEN,
@@ -385,7 +386,7 @@ export const titleCase = (s: string) =>
  */
 export const altContext = (project: Project): string => {
   const name = titleCase(project.name);
-  const discipline = project.categories[0]?.name;
+  const discipline = isSpec(project.slug) ? "Spec Campaign" : project.categories[0]?.name;
   const credit = (role: RegExp) => project.credits.find((c) => role.test(c.role))?.name.trim();
   const same = (a?: string) => !a || a.toLowerCase() === project.name.trim().toLowerCase();
   const model = credit(/^models?$/i);
