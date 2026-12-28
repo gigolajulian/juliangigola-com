@@ -54,7 +54,7 @@ export function ProductStills({ project, next }: { project: Project; next?: { hr
 
   return (
     <div className="v3 contents">
-      <section className="v3page ps" id="p-project">
+      <section className="v3page ps" id="p-project" data-ask={ask}>
         <div className="ps-hero">
           <header className="ps-top">
             <BackLink className="lbl mute pj-back" />
@@ -96,7 +96,9 @@ export function ProductStills({ project, next }: { project: Project; next?: { hr
                 </div>
                 <div className="ps-bento">
                   {g.frames.map((s, i) => {
-                    const cls = ["ps-t", i === 0 ? "b cv" : s.size, i > 0 && wide.has(i) ? "wd" : "", i > 0 && wideM.has(i) ? "wm" : ""].filter(Boolean).join(" ");
+                    const cls = ["ps-t", i === 0 ? "b cv" : s.size, i > 0 && wide.has(i) ? "wd" : "", i > 0 && wideM.has(i) ? "wm" : ""]
+                      .filter(Boolean)
+                      .join(" ");
                     return (
                       <figure key={s.src} className={cls}>
                         {pic(s.src, i === 0 ? "(max-width: 899px) 66vw, 30vw" : "(max-width: 899px) 33vw, 14vw")}

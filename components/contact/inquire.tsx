@@ -381,6 +381,9 @@ export function CommissionForm() {
             );
           })}
         </div>
+        <p className="lbl mute in-alt">
+          Portrait or headshot? <Link href="/book">Book a session</Link>
+        </p>
         {/* Every Inquire lands here now (critique); the call and the email stay one tap away. */}
         <p className="lbl mute in-alt">
           Rather talk first? <Link href="/book/consultation">Free 15 min call</Link> <span aria-hidden>·</span>{" "}

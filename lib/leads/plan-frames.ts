@@ -101,7 +101,7 @@ export const SESSION_SHOTS: Record<(typeof ASKS.session.options)[number], { src:
   Headshots: { src: w("fun-xyz/01") },
   Graduation: { src: w("graduation/01") },
   "Studio digitals": { src: w("sian/01") },
-  "Artist presskit": { src: w("valgur/02") },
+  "Artist press kit": { src: w("valgur/02") },
   Weddings: { src: w("weddings/02"), at: "50% 48%" },
   Consultation: { src: w("channel-orange/01") },
 };

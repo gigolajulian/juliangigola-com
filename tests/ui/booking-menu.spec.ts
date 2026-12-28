@@ -13,7 +13,7 @@ for (const r of RATIOS) {
     if (await upright(page, r, browserName)) return ctx.close();
     const sec = page.locator("#sessions");
     const rows = sec.locator(".mt-ti a");
-    // Portraits, Headshots, Studio digitals, then the calls: Artist presskit, Consultation.
+    // Portraits, Headshots, Studio digitals, then the calls: Artist press kit, Consultation.
     await expect(rows).toHaveCount(5);
     // the anchor lands on the block: its top is on screen, under the header at most.
     // Both bounds in one poll: the browser's own jump can land far past the block (top -1239 at wide)

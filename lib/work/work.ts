@@ -308,6 +308,7 @@ const reframe = (project: Project): Project => {
 const CATEGORY_LABELS: Record<string, string> = {
   // One word on the old site, and it looks like a typo set large.
   coverart: "Cover Art",
+  "artist-presskit": "Artist Press Kit",
   // "Campaigns" alone is ambiguous next to EDITORIAL — it could as easily mean
   // a political or fundraising one. The client is a brand, and saying so is
   // what an art director is scanning the index for.

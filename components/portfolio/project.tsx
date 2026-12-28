@@ -100,7 +100,9 @@ export function ProjectView({
 }) {
   const mark = markFor(project.slug);
   const client = billing(project);
-  const sub = [client, project.categories[0] && withSpec(project.slug, titleCase(project.categories[0].name))].filter(Boolean).join("\u00a0· ");
+  const sub = [client, project.categories[0] && withSpec(project.slug, titleCase(project.categories[0].name))]
+    .filter(Boolean)
+    .join("\u00a0· ");
   const name = titleCase(project.headline ?? project.name);
   const alt = (a: string) => a || `${name} by Julian Gigola`;
   /* The hero (Julian): a vertical full bleed on the right, two verticals under
@@ -256,7 +258,7 @@ export function ProjectView({
   );
   return (
     <div className="v3 contents">
-      <section className="v3page" id="p-project">
+      <section className="v3page" id="p-project" data-ask={kindOf(project) === "campaign" ? ask : undefined}>
         <div
           className={bleed ? "pj-hero bleed" : across ? "pj-hero two" : "pj-hero"}
           data-ds-sp={blocks ? "" : undefined}
@@ -468,7 +470,13 @@ export function ProjectView({
               {/* next: the same cover as a full stage (v4pages.css), lazy. On a desktop ds.css caps it at 52vw. */}
               {next.cover ? (
                 <span className="pj-stage">
-                  <Image src={next.cover.src} alt="" fill sizes="(min-width: 1024px) and (min-height: 600px) 52vw, 100vw" style={{ objectFit: "cover", background: next.cover.color }} />
+                  <Image
+                    src={next.cover.src}
+                    alt=""
+                    fill
+                    sizes="(min-width: 1024px) and (min-height: 600px) 52vw, 100vw"
+                    style={{ objectFit: "cover", background: next.cover.color }}
+                  />
                 </span>
               ) : null}
               {/* --lw: its longest word, so a phone shrinks the name to keep each word whole (Julian). */}
