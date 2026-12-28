@@ -215,7 +215,8 @@ export const BOOK_ROWS: BookRow[] = [
 
 /* The Sessions as titles (lib/flags/homesessions.ts): what I want more of. Graduation and weddings are off the home on purpose
    (Julian 2026-12-26) and keep their pages, /book and the footer. A press kit's call is the music one, so I know what it is for.
-   The photos are the ones /contact opens on (SESSION_SHOTS, lib/leads/plan-frames.ts), by path: that file is too heavy for this page. */
+   The photos are the ones /contact opens on (SESSION_SHOTS, lib/leads/plan-frames.ts), by path: that file is too heavy for this page.
+   Digitals leads with Yves here (Julian 2026-12-27). */
 export type TitleRow = {
   slug: BookRow["slug"] | "music-photography" | "consultation";
   name: string;
@@ -236,7 +237,7 @@ const online = (slug: BookRow["slug"], href: string, src: string): TitleRow => {
 export const TITLE_ROWS: TitleRow[] = [
   online("portraits", "/portraits", "/work/gilt/03.jpg"),
   online("headshots", "/headshots", "/work/fun-xyz/01.jpg"),
-  online("studio-digitals", "/model-digitals", "/work/sian/01.jpg"),
+  online("studio-digitals", "/model-digitals", "/work/yves/02.jpg"),
   {
     slug: "music-photography",
     name: "Artist press kit",
