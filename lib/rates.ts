@@ -67,3 +67,13 @@ export function parseRates(v: unknown): Rates {
 }
 
 export const RATES: Rates = parseRates(raw);
+
+/** Why a session's price cannot go on the site, or null when it can. Null is by quote; a price equal to the deposit leaves
+    nothing due and is allowed. The site editor and the build (`lib/content.ts`) both ask this. */
+export function priceProblem(slug: string, price: unknown): string | null {
+  if (price === null) return null;
+  if (typeof price !== "number" || !Number.isInteger(price) || price <= 0) return "Use whole dollars above 0, or leave it empty.";
+  // The site's "studio-digitals" books as "digitals"; every other session keeps its slug.
+  const deposit = RATES.deposits[(slug === "studio-digitals" ? "digitals" : slug) as PaidSlug];
+  return deposit && price < deposit ? `Below its $${deposit} deposit. Use $${deposit} or more.` : null;
+}
