@@ -2,12 +2,12 @@
 
 import { useEffect, useRef } from "react";
 
-/* The homepage client bar: whole logos standing still, the row moving along by one every 2 seconds
+/* The homepage client bar: whole logos standing still, the row moving along by one every 2.4 seconds
    (Julian's mock, "Homepage logo bar", 2026-12-27). The lead logo fades out and goes to the end of the line. */
-const EVERY = 2000; // ms from one move to the next
-const TRAVEL = 1000; // ms each logo glides
-const LAG = 60; // ms each logo follows the one before it
-const GLIDE = "cubic-bezier(.45,.05,.15,1)";
+const EVERY = 2400; // ms from one move to the next
+const TRAVEL = 850; // ms each logo glides
+const LAG = 52; // ms each logo follows the one before it
+const GLIDE = "cubic-bezier(.61,.03,.16,1)";
 
 export function LogoSteps({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
