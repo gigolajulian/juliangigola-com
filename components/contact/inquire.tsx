@@ -310,7 +310,20 @@ export function CommissionForm() {
   const f = (key: keyof typeof v) => ({ k: key, value: v[key], err: err[key], onChange: (x: string) => setV({ ...v, [key]: x }) });
   const at = sent ? 4 : k;
   const drift = React.useRef<Drift>({ ...STILL }); // the wall goes on from where it was, step to step
-  const top = () => scrollTo(0, 0);
+  /** Set by Continue, Back, and a sent form, never by a draft coming back: then the new step's heading takes the focus, as on booking. */
+  const moved = React.useRef(false);
+  const page = React.useRef<HTMLDivElement>(null);
+  const top = () => {
+    moved.current = true;
+    scrollTo(0, 0);
+  };
+  React.useEffect(() => {
+    const h = moved.current || at === 4 ? page.current?.querySelector<HTMLElement>("h1") : null;
+    moved.current = false;
+    if (!h) return;
+    h.tabIndex = -1;
+    h.focus({ preventScroll: true });
+  }, [at]);
   // A project page's Inquire names the job (?type) and the set (?ref).
   const [seen, setSeen] = React.useState("");
   React.useEffect(() => {
@@ -459,7 +472,7 @@ export function CommissionForm() {
   };
 
   return (
-    <div className="v3 contents">
+    <div className="v3 contents" ref={page}>
       <section className="v3page" id="p-flow">
         <form
           noValidate
@@ -487,7 +500,7 @@ export function CommissionForm() {
                 : undefined
             }
             bar={
-              <SendButton st={st} pending={pending} ts={ts} className="btn fill cw-go">
+              <SendButton st={at === 4 ? 0 : st} pending={pending} ts={ts} className="btn fill cw-go">
                 {picked ? (
                   <>
                     <span>{cta}</span>{" "}

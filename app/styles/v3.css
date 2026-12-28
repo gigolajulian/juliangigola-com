@@ -396,7 +396,7 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .days{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .v3 .days button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 0 12px;background:none;border:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer}
 .v3 .days b{font:900 2.25rem/.85 var(--display);letter-spacing:-.04em}
-.v3 .days button[aria-pressed="true"],.v3 .opt[aria-pressed="true"],.v3 .kind[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.v3 .days button[aria-pressed="true"],.v3 .opt[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 .v3 .times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .v3 .opt{height:48px;padding:0 16px;background:none;border:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer}
 .v3 .opt:disabled{color:var(--mute);text-decoration:line-through;cursor:default}
@@ -450,13 +450,8 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .fld input:focus-visible,.v3 .fld textarea:focus-visible{box-shadow:0 1px 0 var(--accent)}
 .v3 .fld.bad input:focus-visible{box-shadow:0 1px 0 var(--err)}
 .v3 .err{margin:6px 0 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--err) 55%,transparent);font-size:13px}
-.v3 .kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 /* Seven tiles: Other takes the last row whole at three columns and at two. */
-.v3 .kinds .kind:last-child{grid-column:1/-1}
-.v3 .kind{position:relative;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;min-height:112px;padding:14px;background:none;border:1px solid var(--line);color:var(--ink);text-align:left;font:inherit;cursor:pointer}
-.v3 .kind b{font:800 1.75rem/.95 var(--display);letter-spacing:-.035em}
 /* PICKED in the top corner, so it never runs into the name (iPad). */
-.v3 .kind>.lbl{position:absolute;top:12px;right:12px}
 .v3 .wrapopts{display:flex;flex-wrap:wrap;gap:6px}
 .v3 .bill{border-top:1px solid var(--line)}
 .v3 .bill div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);color:var(--mute)}
@@ -487,9 +482,6 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .f-bar:has(a[download]) .btn{flex:1 0 auto;justify-content:center;white-space:nowrap}
 .v3 .days b{font-size:1.5rem}
 .v3 .days button{padding:12px 0 10px}
-.v3 .kinds{grid-template-columns:repeat(2,minmax(0,1fr))}
-.v3 .kind{min-height:84px}
-.v3 .kind b{font-size:1.25rem}
 /* Audit 2026-12-02: the tiles stopped 90px short of the full-width Continue bar at 768, and a tile tabbed to
    under that bar stayed hidden behind it. The column runs full, as on portrait tablets; focus scrolls clear of the bar. */
 .v3 .f-body{max-width:none}
@@ -859,7 +851,7 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 /* Tablet widths: the kind tiles and the photo's name scale with the column,
    so "Something" and "Commissions" stay inside their borders (the master
    overflows here). */
-@media (min-width:801px){.v3 .kind b{font-size:clamp(1.125rem,calc(2.4*var(--v3u)),1.75rem)}
+@media (min-width:801px){
 .v3 .f-photo .cap b{font-size:clamp(2.25rem,calc(3.4*var(--v3u)),3rem)}}
 /* Portrait tablets: the stepper stacks under a wide photo, as on a phone,
    so the steps get the full width and the photo is not a narrow sliver. */
@@ -870,7 +862,7 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 .v3 .f-when{display:block}
 .v3 .f-main{padding:28px var(--gr) 40px var(--g)}
 .v3 .f-body{max-width:none}
-.v3 .kind b{font-size:1.75rem}}
+}
 /* Tablets: the progress line under the chips, as on a phone. */
 @media (min-width:701px) and (max-width:1100px){.v3 .chips-bar{display:block;height:1px;margin:10px var(--gr) 0 var(--g);background:var(--line)}
 .v3 .chips-bar i{display:block;height:100%;width:30%;background:var(--ink)}}
@@ -2128,7 +2120,7 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .f-head .f-tag{color:var(--ink);font-size:11px;letter-spacing:.14em}
 /* the dialog has no photo foot to carry the sub line, so it stays under the head */
 .v3 .calldlg .flow:has(.f-foot) .f-head>p{display:block}
-.v3 :is(.opt,.kind) .ic{margin-left:8px;vertical-align:-3px}
+.v3 .opt .ic{margin-left:8px;vertical-align:-3px}
 /* phones lose the photo foot that carries the sub line, so the call's sub line stays under the head */
 @media (max-width:700px),(max-width:1023.98px) and (orientation:portrait){.v3 #p-flow.bk .flow:has(.f-foot) .f-head>p{display:block}}
 @media (max-width:700px){.v3 .f-in.call .fig{display:none}.v3 .f-in.call .sky-rows [data-slot]{min-height:44px}}

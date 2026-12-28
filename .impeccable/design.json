@@ -997,8 +997,8 @@
         "section": "elevation"
       },
       {
-        "name": "The Pill Means Filter Rule",
-        "body": "In V3 a pill is a filter chip and nothing else. Buttons are square.",
+        "name": "The Round To Tap Rule",
+        "body": "Replaced 2026-12-28 by The Round To Tap Rule (DESIGN.md): a pill is a filter chip, or something a client taps to book, pick, or send. Other buttons are square until their page is moved over.",
         "section": "shapes"
       },
       {
@@ -1024,7 +1024,7 @@
       "Do use the JG monogram from `logo/kit/` wherever a mark is needed."
     ],
     "donts": [
-      "Don't use a pill for anything but a filter chip in V3.",
+      "Don't use a pill for anything but a filter chip or a control under The Round To Tap Rule.",
       "Don't use glow, neon, gradients as decoration, or shadows under cards.",
       "Don't put a decorative eyebrow or kicker above a title; only the audience lines over the doors and the service-page keyword line stay. They are not decoration (Julian, 2026-11-11): the audience line over each door (\"For art directors and artists\", \"For private clients\", \"Published and commissioned by\" over the client strip), and the keyword line over a service page's h1 (`kicker` in `lib/booking/booking.ts`, it carries search terms).",
       "Don't add a third type family or a weight between the 900 titles and the mono. The V4 hero tagline's Geist Mono 600 is the one exception.",

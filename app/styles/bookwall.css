@@ -60,6 +60,7 @@
 .v3 .bwx .fld input:focus{border-bottom-color:var(--accent)}
 .v3 .bwx .fld.bad input{border-bottom-color:var(--err)}
 .v3 .bwx .fld textarea{margin-top:6px;font-size:17px;border:1.5px solid var(--bw-off)}
+.v3 .bwx .fld.bad textarea{border-color:var(--err)}
 .v3 .bwx :is(.fld:has(>.wrapopts),.fld.refs,.refs){gap:12px}
 .v3 .bwx .fld>input~*{margin-top:8px}
 .v3 .bwx .gift-code .fld{gap:10px}
@@ -106,10 +107,13 @@
 html[data-ds] .v3 .cw-go .ds-sb-lb{flex:1;height:24px;min-width:0}
 html[data-ds] .v3 .cw-go .ds-sb-ll>span{height:24px;line-height:24px}
 html[data-ds] .v3 .cw-go .ds-sb-ll>span:has(.cw-pick){justify-content:space-between;gap:12px}
-html[data-ds] .v3 .cw-go[data-st="1"] .ds-sb-ll{transform:translateY(-24px)}
-html[data-ds] .v3 .cw-go[data-st="2"] .ds-sb-ll{transform:translateY(-48px)}
+html[data-ds] .v3 .cw-go.ds-sb[data-st="1"] .ds-sb-ll{transform:translateY(-24px)}
+html[data-ds] .v3 .cw-go.ds-sb[data-st="2"] .ds-sb-ll{transform:translateY(-48px)}
 .v3 .bwx .in-alt{margin:0}
-.v3 .bwx .in-alt+.in-alt{margin-top:-16px}
+.v3 .bwx .in-alt+.in-alt{margin-top:-4px}
+/* the two lines are 44px apart, so each link takes half of the gap */
+.v3 .bwx .in-alt a:is(a,:first-of-type,:last-of-type){padding:12px 0;margin:-12px 0}
+.v3 .bwx .done-lines p{font-size:14px}
 .v3 .cw-pick{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 @media (min-width:801px) and (orientation:landscape),(min-width:1101px){
