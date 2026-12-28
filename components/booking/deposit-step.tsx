@@ -4,7 +4,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { depositFor } from "@/lib/leads/deposit-terms";
 import type { Status } from "@/lib/booking/deposit";
-import { MINI_POLICY, type Booking } from "@/lib/booking/rules";
+import { DEPOSIT_POLICY, MINI_POLICY, type Booking } from "@/lib/booking/rules";
 import { getJson, postJson } from "@/lib/http";
 import { useGifts } from "@/lib/flags/gifts";
 
@@ -97,11 +97,12 @@ function fieldStyle(el: HTMLElement) {
   };
 }
 
-/** The wallet button in the page's ink: black in dark, white in light.
+/** The wallet button in the page's own tone: black in dark, white in light. Stripe has no outline for a black one, so
+    `.f-wal` draws the same grey line round both (Julian, 2026-12-27).
     Light ink means a dark page. */
 function walletTheme(el: HTMLElement) {
   const dark = Number(/\d+/.exec(ink(el).fg)?.[0] ?? 0) > 128;
-  return dark ? { applePay: "black", googlePay: "black" } : { applePay: "white-outline", googlePay: "white" };
+  return dark ? { applePay: "black", googlePay: "black" } : { applePay: "white", googlePay: "white" };
 }
 
 const GIFT_REASON: Record<string, string> = {
@@ -145,6 +146,7 @@ export function DepositStep({
   head,
   refs,
   price,
+  after,
 }: {
   /** JG V3's stepper's shell: `head` is the deposit figure, `rows` the bill, the "Deposit today" row the live one. */
   shell: (p: { head: string; sub?: string; body: React.ReactNode; bar: React.ReactNode }) => React.ReactNode;
@@ -161,17 +163,24 @@ export function DepositStep({
   onBack: () => void;
   /** A mini session (`/api/minis`): paid in full, these dollars, not a deposit. */
   price?: number;
+  /** What follows the payment, said over it. */
+  after?: string;
 }) {
   const box = React.useRef<HTMLDivElement>(null);
   const number = React.useRef<HTMLDivElement>(null);
   const expiry = React.useRef<HTMLDivElement>(null);
   const cvc = React.useRef<HTMLDivElement>(null);
-  const wallet = React.useRef<HTMLDivElement>(null);
+  const apple = React.useRef<HTMLDivElement>(null);
+  const google = React.useRef<HTMLDivElement>(null);
   const els = React.useRef<{ stripe: Stripe; card: Element } | null>(null);
   const [stage, setStage] = React.useState<Stage>("loading");
   const [error, setError] = React.useState("");
   const [tries, setTries] = React.useState(0);
-  const [wallets, setWallets] = React.useState(false);
+  /* Which wallets the browser has. Until Stripe says (`undefined`) each keeps its place, so the card fields under them
+     do not move; `waited` gives the place up when it never does. */
+  const [wallets, setWallets] = React.useState<{ applePay?: boolean; googlePay?: boolean }>({});
+  const [waited, setWaited] = React.useState(false);
+  const noWallet = (k: "applePay" | "googlePay") => wallets[k] === false || (waited && !wallets[k]);
   /* A gift code (behind `?gifts`): `giftOpen` shows the field, `gift` is the code once it checked out and covers the deposit. */
   const giftsShown = useGifts();
   const [giftOpen, setGiftOpen] = React.useState(false);
@@ -285,10 +294,13 @@ export function DepositStep({
      over them where the browser has one (Express Checkout). */
   React.useEffect(() => {
     let gone = false;
+    let late: ReturnType<typeof setTimeout> | undefined;
+    // a wallet that answers after its place closed stays out: opening it again would push the card fields down mid-typing
+    let gaveUp = false;
     const made: Element[] = [];
     loadStripe()
       .then((s) => {
-        if (gone || !box.current || !number.current || !expiry.current || !cvc.current || !wallet.current) return;
+        if (gone || !box.current || !number.current || !expiry.current || !cvc.current || !apple.current || !google.current) return;
         const style = fieldStyle(box.current);
         // No web fonts: the card fields set Helvetica Neue (fieldStyle), the stand-in for the card's Neue Haas, which Adobe Fonts
         // will not serve into Stripe's frame. The old Plex Mono load was unused since 2026-10-20 and the CSP refused it.
@@ -305,6 +317,8 @@ export function DepositStep({
         card.on("ready", () => !gone && setStage("ready"));
         // fresh fields start empty, so Pay waits again after a Try again too
         setFilled({ number: false, expiry: false, cvc: false });
+        setWallets({});
+        setWaited(false);
         const fill = (k: keyof typeof filled) => (ev: { complete?: boolean }) =>
           !gone && setFilled((f) => (f[k] === !!ev.complete ? f : { ...f, [k]: !!ev.complete }));
         card.on("change", fill("number"));
@@ -313,42 +327,60 @@ export function DepositStep({
         card.mount(number.current);
         exp.mount(expiry.current);
         code.mount(cvc.current);
-        const express = s.elements({
-          mode: "payment",
-          amount: usd * 100,
-          currency: "usd",
-          allowedPaymentMethodTypes: ["card"],
-          appearance: { variables: { borderRadius: "2px" } },
+        // One element per wallet, each with its own outline: a browser can have both.
+        const walls = (["applePay", "googlePay"] as const).map((k) => {
+          const express = s.elements({
+            mode: "payment",
+            amount: usd * 100,
+            currency: "usd",
+            allowedPaymentMethodTypes: ["card"],
+            appearance: { variables: { borderRadius: "2px" } },
+          });
+          const wall = express.create("expressCheckout", {
+            paymentMethods: {
+              applePay: "never",
+              googlePay: "never",
+              link: "never",
+              paypal: "never",
+              amazonPay: "never",
+              klarna: "never",
+              [k]: "always",
+            },
+            buttonHeight: 48,
+            buttonType: { applePay: "plain", googlePay: "plain" },
+            buttonTheme: walletTheme(box.current!),
+          });
+          const has = (on: boolean) => !gone && !gaveUp && setWallets((w) => ({ ...w, [k]: on }));
+          wall.on("ready", (e) => has(!!e.availablePaymentMethods));
+          wall.on("loaderror", () => has(false));
+          wall.on("confirm", async () => {
+            setError("");
+            try {
+              const m = await now.current.make();
+              if (!m) return;
+              const { error: no } = await s.confirmPayment({
+                elements: express,
+                clientSecret: m.clientSecret,
+                redirect: "if_required",
+                confirmParams: {
+                  return_url: location.href,
+                  payment_method_data: { billing_details: { name: body.name, email: body.email } },
+                },
+              });
+              if (no) return now.current.no(no, m.intentId);
+              void now.current.paid(m.intentId);
+            } catch {
+              now.current.back(PAY_FAILED);
+            }
+          });
+          wall.mount((k === "applePay" ? apple : google).current!);
+          return wall;
         });
-        const wall = express.create("expressCheckout", {
-          paymentMethods: { applePay: "always", googlePay: "always", link: "never", paypal: "never", amazonPay: "never", klarna: "never" },
-          buttonHeight: 48,
-          buttonTheme: walletTheme(box.current),
-        });
-        wall.on("ready", (e) => !gone && setWallets(!!e.availablePaymentMethods));
-        wall.on("loaderror", () => !gone && setWallets(false));
-        wall.on("confirm", async () => {
-          setError("");
-          try {
-            const m = await now.current.make();
-            if (!m) return;
-            const { error: no } = await s.confirmPayment({
-              elements: express,
-              clientSecret: m.clientSecret,
-              redirect: "if_required",
-              confirmParams: {
-                return_url: location.href,
-                payment_method_data: { billing_details: { name: body.name, email: body.email } },
-              },
-            });
-            if (no) return now.current.no(no, m.intentId);
-            void now.current.paid(m.intentId);
-          } catch {
-            now.current.back(PAY_FAILED);
-          }
-        });
-        wall.mount(wallet.current);
-        made.push(card, exp, code, wall);
+        late = setTimeout(() => {
+          gaveUp = true;
+          if (!gone) setWaited(true);
+        }, 8000);
+        made.push(card, exp, code, ...walls);
         els.current = { stripe: s, card };
       })
       .catch(() => !gone && setStage("broken"));
@@ -356,7 +388,12 @@ export function DepositStep({
     const retheme = () => {
       if (!box.current) return;
       made.slice(0, 3).forEach((f) => f.update({ style: fieldStyle(box.current!) }));
-      made[3]?.update({ buttonTheme: walletTheme(box.current) });
+      made.slice(3).forEach((f) => {
+        // a wallet the browser lacks is already destroyed (below), and must not stop the next one
+        try {
+          f.update({ buttonTheme: walletTheme(box.current!) });
+        } catch {}
+      });
     };
     const mq = matchMedia("(prefers-color-scheme: dark)");
     mq.addEventListener("change", retheme);
@@ -364,6 +401,7 @@ export function DepositStep({
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
     return () => {
       gone = true;
+      clearTimeout(late);
       mq.removeEventListener("change", retheme);
       mo.disconnect();
       /* Stripe destroys an element itself when it fails to load (the
@@ -552,6 +590,17 @@ export function DepositStep({
         ) : null}
         {/* Kept mounted under a gift code (Stripe's fields are mounted once); hidden, since no card is used. */}
         <div className="f-stack" style={gift ? { display: "none" } : undefined}>
+          {after ? <p className="f-after">{after}</p> : null}
+          <div className="f-wal" style={noWallet("applePay") && noWallet("googlePay") ? { display: "none" } : undefined}>
+            {(["applePay", "googlePay"] as const).map((k) => (
+              <div
+                key={k}
+                ref={k === "applePay" ? apple : google}
+                data-on={wallets[k] || undefined}
+                className={cn(noWallet(k) && "hidden")}
+              />
+            ))}
+          </div>
           <label className="fld">
             <span className="lbl mute">Card</span>
             <div ref={number} className="f-card" />
@@ -566,11 +615,9 @@ export function DepositStep({
               <div ref={cvc} className="f-card" />
             </label>
           </div>
-          <div ref={wallet} className={cn(!wallets && "hidden")} />
         </div>
         <p className="lbl mute">
-          {price ? MINI_POLICY : "90% refund up to 48 hours before the shoot, 70% up to 24 hours. Reschedule up to 24 hours before."} Card
-          payment through Stripe. By paying you agree to the{" "}
+          {price ? MINI_POLICY : DEPOSIT_POLICY} Card payment through Stripe. By paying you agree to the{" "}
           <a
             href="/legal#terms"
             target="_blank"

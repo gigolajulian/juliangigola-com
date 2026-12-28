@@ -774,6 +774,11 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 .v3 .f-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .v3 .f-card{padding:12px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
 .v3 .f-card:focus-within{border-bottom-color:var(--accent)}
+/* Apple Pay and Google Pay over the card, each in the same grey line: black on black in dark, white on white in light */
+.v3 .f-wal{display:flex;gap:12px}
+.v3 .f-wal>div{flex:1;min-width:0;min-height:48px;border-radius:2px}
+.v3 .f-wal>[data-on]{box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 50%,var(--bg))}
+.v3 .f-after{margin:0;font-size:14px;line-height:1.45}
 .v3 .f-bar a.btn{display:inline-flex;align-items:center}
 /* The call dialog: the base reset zeroes a dialog's centering margin. */
 .v3 .calldlg{margin:auto}
