@@ -41,6 +41,12 @@ describe("/portfolio/[slug]", () => {
       title: "WIRED MAGAZINE, Brand Campaign",
       description: "WIRED MAGAZINE: Brand Campaigns by Julian Gigola, with client Wired. Photographer and creative director in the San Francisco Bay Area.",
     });
+    for (const [slug, title] of [["oakley-x-nike", "OAKLEY X NIKE, Spec Campaign"], ["diesel", "DIESEL: FOR SUCCESSFUL LIVING, Spec Campaign"]]) {
+      const m = await project.generateMetadata(params({ slug }));
+      expect(m.title).toBe(title);
+      expect(m.description, slug).toContain("Spec Campaign by Julian Gigola");
+      expect(JSON.stringify(m), slug).not.toMatch(/brand campaign/i);
+    }
     expect((await project.generateMetadata(params({ slug: "coverart" }))).title).toBe("Album & Single Cover Art, SF Bay Area");
     expect(await project.generateMetadata(params({ slug: "no-such-project" }))).toEqual({ title: "Frame not found", robots: { index: false, follow: true } });
   });

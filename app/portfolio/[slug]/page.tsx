@@ -51,7 +51,7 @@ export async function generateMetadata(props: PageProps<"/portfolio/[slug]">): P
   // A discipline that is one gallery (Cover Art, Events, Automotive) is titled as the discipline.
   const gallery = isDisciplineGallery(project) ? DISCIPLINE_SEO[project.slug] : undefined;
   const count = project === COVER_ART ? COVER_RELEASES.length : project.images.length;
-  const title = own?.title ?? session?.title ?? gallery?.title ?? projectTitle(project.name, facts.discipline);
+  const title = own?.title ?? session?.title ?? gallery?.title ?? projectTitle(project.name, facts.kind);
   const description = own?.description ?? session?.description ?? gallery?.description(count) ?? projectDescription(project.name, facts.description);
 
   return {
@@ -117,7 +117,7 @@ export default async function ProjectPage(props: PageProps<"/portfolio/[slug]">)
       data={projectGraph({
         slug: project.slug,
         name: project.name,
-        kind: projectFacts(project).discipline,
+        kind: projectFacts(project).kind,
         image: project.cover?.src ?? project.images[0].src,
         description: projectFacts(project).description,
       })}
