@@ -116,6 +116,8 @@
 .v3 .bwx :is(.f-body,.f-head),.v3 .flow.bwx .f-head,.v3 .flow.bwx .f-bar,.v3 .bw-top{max-width:none}
 .v3 #p-flow.bk .bwx .f-photo,.v3 .bwx .f-photo{display:block;position:static;order:-1;width:100%;max-width:none;height:83vw;max-height:52svh;aspect-ratio:auto;padding:0}
 .v3 .bw{height:100%}
+/* a step starts at its strip, under the header, not at the bar below it */
+.v3 .bw-top{scroll-margin-top:122px}
 .v3 #p-flow.bk .bwx:not([data-step="1"]) .f-photo,.v3 .bwx:not([data-step="1"]) .f-photo{height:112px}
 .v3 .bwx .f-photo .f-foot{display:none}}
 /* a phone on its side: the step alone */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanExtras, extraWords, extrasTotal, offersOf, owedOn, ruleFor } from "@/lib/booking/extras";
+import { cleanExtras, extraWords, extrasTotal, lostExtras, offersOf, owedOn, ruleFor } from "@/lib/booking/extras";
 import { EVENTS } from "@/lib/booking/rules";
 
 describe("extras", () => {
@@ -40,5 +40,13 @@ describe("extras", () => {
     expect(owedOn({ slug: "portraits", extras: "photo:2", total: 700, deposit: 600, paidInFull: "gift" })).toMatchObject({ due: 100 });
     expect(owedOn({ slug: "portraits", total: 600, deposit: 600, paidInFull: "gift" })).toEqual({ due: 0 });
     expect(owedOn({ slug: "portraits", deposit: 250 })).toEqual({});
+  });
+
+  it("tells me when a booking did not keep what was picked", () => {
+    expect(lostExtras("portraits", "photo:2,time", undefined)).toEqual([
+      "NOT SAVED, add by hand: 2 extra retouched photos, 30 more minutes for a third look, $250.",
+    ]);
+    expect(lostExtras("portraits", "photo:2", "photo:2")).toEqual([]);
+    expect(lostExtras("portraits", undefined, undefined)).toEqual([]);
   });
 });
