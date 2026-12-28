@@ -1,0 +1,42 @@
+/* ── the home's buttons, round (The Round To Tap Rule, DESIGN.md), Julian 2026-12-28, mock "Home page buttons", "Round, with arrows", then the arrows without their circle ──
+   After ds.css. The booking that opens in place (.mt-bin-flow) keeps its own. */
+html[data-mtscroll] :is(.v3.mt,.mt-card) .btn:not(.mt-bin-flow *){gap:10px;min-height:48px;padding:0 22px;border-radius:99px;font:700 15px/1 var(--display);letter-spacing:-.02em;text-transform:none;white-space:nowrap}
+html[data-mtscroll] .v3.mt .mt-big{min-height:58px;font-size:18px;font-weight:800}
+html:root:root .v3 .mt-hero .mt-name .mt-ctas .btn.btn{height:auto;min-height:48px;padding:0 22px;font-size:15px}
+
+/* the inquiry card's choices */
+html[data-mtscroll] .mt-card .mt-chips button{border-radius:99px;font:700 14px/1 var(--display);letter-spacing:-.02em;text-transform:none}
+
+/* the arrow at a row's end: the row is the link, this says so. No circle (Julian, 2026-12-28). It takes the row's own color. */
+.mt .mt-go{flex:none;display:grid}
+.mt .mt-go .ic{width:20px;height:20px}
+.mt .mt-ask-row .mt-go{color:var(--mute);transition:color var(--ds-hover) var(--ds-out)}
+.mt .mt-ask-row:focus-visible .mt-go{color:var(--ink)}
+@media (hover:hover){.mt .mt-ask-row:hover .mt-go{color:var(--ink)}}
+
+/* Sessions: the price, then the arrow */
+[data-mtscroll] .mt-ti b{margin-right:auto}
+[data-mtscroll] .mt-ti :is(span,.mt-go){align-self:center}
+[data-mtscroll] .mt-tf .btn{color:var(--ink)}
+
+/* Inquire: the kinds of work */
+html[data-mtscroll] .mt .mt-ask-row{grid-template-columns:1fr 1.3fr auto;align-items:center}
+[data-mtscroll] .mt-ask-cta{gap:10px}
+
+/* See the work: on the right, under the last column's edge. The numbers are the wall's own (.mt-col, mtscroll.css): three columns, five from 1920, seven from 3300 */
+[data-mtscroll] .mt-more{justify-content:flex-end;padding-right:calc(50% - 654 * var(--u))}
+@media (min-width:1920px) and (min-height:600px){[data-mtscroll] .mt-more{padding-right:calc(50% - 1107 * min(100vw / 2346,100svh / 900))}}
+@media (min-width:3300px) and (min-height:600px){[data-mtscroll] .mt-more{padding-right:calc(50% - 1560 * min(100vw / 3252,100svh / 900))}}
+@media (min-width:600px) and (max-height:599px){[data-mtscroll] .mt-more{padding-right:calc(50 * var(--u))}}
+@media (max-width:599px){[data-mtscroll] .mt-more{padding-right:16px}}
+
+/* the gallery's link sits on the photo, so it is always the light one */
+html[data-ds] .mt .ds-gal-cap{align-items:center}
+html[data-ds] .mt .ds-gal-cap .btn{--btn-ink:rgb(var(--on-photo));--btn-on:rgb(var(--scrim));border-color:transparent;color:var(--btn-on)}
+
+@media not ((min-width:1024px) and (min-height:600px)){
+  [data-mtscroll] .mt .mt-ti a{gap:10px}
+  html[data-mtscroll] .mt .mt-ask-row{display:grid;grid-template-columns:1fr auto;gap:8px 16px}
+  [data-mtscroll] .mt-ask-row .lbl{margin:0;grid-column:1}
+  .mt .mt-ask-row .mt-go{grid-area:1/2/3/3}
+}

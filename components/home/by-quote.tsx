@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { QUOTE_OPTS } from "@/lib/home/data";
+import { Icon } from "@/components/site/icon";
 import { CardsCtx } from "./ctx";
 import { useDs } from "@/lib/flags/ds";
 
@@ -26,7 +27,7 @@ export function ByQuote() {
             <button type="button" className="btn fill" onClick={(e) => cards.inquire("quote", QUOTE_OPTS[0].key, e.currentTarget)}>
               Inquire
             </button>
-            <Link className="mt-link" href={QUOTE_OPTS[0].call}>
+            <Link className="btn" href={QUOTE_OPTS[0].call}>
               Book a free 15-minute call
             </Link>
           </div>
@@ -42,6 +43,9 @@ export function ByQuote() {
             >
               <b>{o.name}</b>
               <span className="lbl">{o.holds.join(" | ")}</span>
+              <i className="mt-go" aria-hidden>
+                <Icon name="right" />
+              </i>
             </button>
           ))}
         </div>
