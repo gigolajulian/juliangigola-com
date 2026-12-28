@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isSpec } from "@/lib/work/brand-blocks";
 
 /** The share text every page uses: "<Name> | Julian Gigola" and one line.
     `title` is the bare name; the root template adds the rest to <title>.
@@ -26,8 +27,10 @@ const SKIP = /photo|bts|assist|archive|grip|video|3d|in frame|tech/i;
 
 /** Discipline and the main credits of a project, for the card and its text:
     "Model Kai Lin, styling Mia R" in the manifest's own order. */
-export const projectFacts = (p: { categories: { name: string }[]; credits: { role: string; name: string }[] }) => {
+export const projectFacts = (p: { slug?: string; categories: { name: string }[]; credits: { role: string; name: string }[] }) => {
   const discipline = p.categories[0]?.name ?? "Photography";
+  // What search is told it is: spec work never reads as a brand's campaign.
+  const kind = p.slug && isSpec(p.slug) ? "Spec Campaign" : discipline;
   const credits = p.credits
     .filter((c) => c.name && !SKIP.test(c.role))
     .slice(0, 3)
@@ -35,7 +38,8 @@ export const projectFacts = (p: { categories: { name: string }[]; credits: { rol
   const list = credits.length > 1 ? `${credits.slice(0, -1).join(", ")} and ${credits.at(-1)}` : credits[0];
   return {
     discipline,
+    kind,
     credits,
-    description: `${discipline} by Julian Gigola${list ? `, with ${list}` : ""}.`,
+    description: `${kind} by Julian Gigola${list ? `, with ${list}` : ""}.`,
   };
 };
