@@ -1,5 +1,6 @@
 import { readLog } from "@/lib/leads/activity-log";
 import { findLead } from "@/lib/leads/lead-store";
+import { ANSWERS_SEP } from "@/lib/booking/call-questions";
 import { WON, type Lead, type LeadEvent } from "@/lib/leads/leads";
 import type { Sealer } from "@/lib/seal";
 import { SESSIONS } from "@/lib/booking/catalog";
@@ -26,7 +27,7 @@ const word = (kind = "") =>
     .trim()
     .toLowerCase()
     .replace(/[\s-]+/g, " ")
-    .replace(/ (session|shoot)$/, "")
+    .replace(/ (session|shoot|photos)$/, "")
     .replace(/s$/, "");
 const promised = (kind?: string) =>
   photoCount(Object.values(SESSIONS).find((s) => word(s.slug) === word(kind))?.includes) ?? DEFAULTS.included;
@@ -44,17 +45,14 @@ export function termsOf(lead: Lead, log: LeadEvent[]): Terms {
     (!!lead.deposit && early(lead.firstAt)) ||
     all.some((e) => early(e.at) && (e.kind === "payment" || (e.kind === "stage" && (WON as readonly unknown[]).includes(e.note))));
   const earlier = booked.length ? booked.some((e) => e.total == null) : byHand;
-  return {
-    price: earlier ? EARLIER_PRICE : DEFAULTS.price,
-    included:
-      booked.length && !earlier
-        ? // the most any of it promised: nothing here says which shoot the gallery is of
-          Math.max(promised(lead.kind), ...booked.map((e) => e.photos ?? DEFAULTS.included))
-        : // no booking to read at all: 20, never a charge for a photo they were promised
-          word(lead.kind) === "portrait"
-          ? EARLIER_PORTRAITS
-          : DEFAULTS.included,
-  };
+  // What each new booking promised. One from before `photos` was stored names its session first in its note, and never counts under 10.
+  const said = booked.flatMap(
+    (e) => e.photos ?? (e.total == null ? [] : Math.max(DEFAULTS.included, promised(e.note?.split(ANSWERS_SEP)[0]))),
+  );
+  // An earlier client, or no booking to read at all: 20 for Portraits, never a charge for a photo they were promised.
+  const floor = booked.length && !earlier ? promised(lead.kind) : word(lead.kind) === "portrait" ? EARLIER_PORTRAITS : DEFAULTS.included;
+  // The most of it all: nothing here says which shoot the gallery is of.
+  return { price: earlier ? EARLIER_PRICE : DEFAULTS.price, included: Math.max(floor, ...said) };
 }
 
 /** The terms of a new gallery for `email`. Leads that cannot be read price it as an earlier client's. */

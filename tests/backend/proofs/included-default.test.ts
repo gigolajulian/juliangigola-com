@@ -142,6 +142,33 @@ describe("a gallery includes what its booking promised", () => {
     expect(await both("graduation", said(undefined))).toBe(25);
   });
 
+  it("an earlier client who books again gets the higher of the two, still at $15", async () => {
+    const again = async (kind: string, ...events: object[]) => {
+      const n = await both(kind, booking(), ...events);
+      expect(await price(await fromLightroom("c@x.com"))).toBe(15);
+      return n;
+    };
+    // earlier Headshots, or an old mini, then Graduation
+    expect(await again("graduation", said(25, "b2"))).toBe(25);
+    // the lead's kind was set back by hand: the new booking still counts
+    expect(await again("headshots", said(25, "b2"))).toBe(25);
+    expect(await again("campaign", said(15, "b2"))).toBe(15);
+    // earlier Portraits, then Headshots, with the lead still on Portraits
+    expect(await again("portraits", said(3, "b2"))).toBe(20);
+    // cancelled again: back to the earlier 10
+    expect(await again("graduation", said(25, "b2"), { at: NOW, kind: "cancel", ref: "cancel:b2" })).toBe(10);
+  });
+
+  it("without the promise stored, reads the session the booking names, whatever the lead's kind", async () => {
+    const named = (note: string, ref = "b1") => ({ ...booking(400, ref), note });
+    expect(await both("campaign", named("Graduation | second graduate, $100"))).toBe(25);
+    expect(await both("campaign", named("Graduation photos"))).toBe(25);
+    expect(await both("campaign", named("Portraits"))).toBe(15);
+    expect(await both("campaign", named("Headshots"))).toBe(10);
+    // an earlier booking's name promises nothing
+    expect(await both("campaign", { ...booking(), note: "Graduation" })).toBe(10);
+  });
+
   it("leaves an earlier client, and one with no booking, at 10", async () => {
     expect(await both("headshots", booking())).toBe(10);
     expect(await both("headshots", booking(), said(3, "b2"))).toBe(10);
