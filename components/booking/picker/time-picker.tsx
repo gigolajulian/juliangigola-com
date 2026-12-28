@@ -6,7 +6,7 @@ import { cn, noSubscribe } from "@/lib/utils";
 import { clock, DAYS, fromIso, MONTHS } from "@/components/booking/picker/parts";
 import { usePicker, type CardCtx, type Props } from "@/components/booking/picker/use-picker";
 import { BookSteps, stepsCopy, useStepsLayout } from "@/components/booking/picker/steps";
-import { SessionHead, sessionLine } from "@/components/booking/picker/day-picker";
+import { SessionHead, SessionLine } from "@/components/booking/picker/day-picker";
 import { farOn, RollIn, rollOn } from "@/components/booking/picker/roll-in";
 import { daypickOn } from "@/lib/flags/daypick";
 import { EditorialCard } from "@/components/booking/picker/editorial";
@@ -31,7 +31,7 @@ export function TimePicker(props: Props) {
     skin && rolls ? (
       // the picker's own rows, at their own heights (steps.tsx)
       <div className="f-in f-set">
-        <p className="dp-inc">{sessionLine(skin, EVENTS[c.slug]?.length ?? length, c.slug, c.full)}</p>
+        <SessionLine skin={skin} length={EVENTS[c.slug]?.length ?? length} slug={c.slug} full={c.full} />
         <RollIn done={loaded} onDone={unhold} />
         <p role="status" className="sr-only">
           Loading availability
