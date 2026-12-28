@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.676
+
+The booking calendar's dates roll in while the times load, and travel past 10 miles is said before the deposit.
+
 ## v3.0.675
 
 Inside the LEADS app, the Leads desk has a Photos tab that opens DARKROOM.
