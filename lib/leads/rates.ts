@@ -123,6 +123,21 @@ export const SITE_RATES: DeskRate[] = [
   travel("far", TRAVEL_FAR_MILES, TRAVEL_FAR),
 ];
 
+/** A session however it is written: "Portraits", "portrait session" and "model-test" by one word each. Not `shootTag`: that also
+    reads "graduation portraits" as Portraits. */
+export const sessionWord = (kind = "") =>
+  kind
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, " ")
+    .replace(/ (session|shoot|photos)$/, "")
+    .replace(/s$/, "");
+/** The public rate of a lead's kind: a slug, an event slug ("digitals") or a service page's name ("Portraits"). */
+export const siteRateOf = (kind = ""): DeskRate | undefined => {
+  const k = sessionWord(kind);
+  return k ? SITE_RATES.find((r) => r.group === "Sessions" && [r.id, r.name, r.id === DIGITALS ? "digitals" : ""].some((x) => sessionWord(x) === k)) : undefined;
+};
+
 /** A private rate as the list shows it. `room`: a reply draft has room for it. */
 export const ownRate = (r: Rate, room = true): DeskRate => ({
   id: r.id,
