@@ -5,6 +5,7 @@ import { sealer } from "@/lib/seal";
 import { forgetSignature } from "@/lib/leads/mail/build";
 import { DRAFT_MODEL } from "@/lib/leads/reply/draft";
 import { addMail } from "@/lib/leads/reply/store";
+import { writeLead } from "@/lib/leads/lead-store";
 import { putOwn } from "@/lib/leads/own-store";
 import { BookingLock } from "@/worker/booking-lock";
 import { d1 } from "./mail-d1";
@@ -117,6 +118,20 @@ const req = (method: string, body?: unknown, token = "human") =>
 const state = (id: string) => (db.raw.prepare("SELECT state FROM mail WHERE id = ?").get(id) as { state: string }).state;
 
 describe("/api/leads/desk", () => {
+  it("tells a draft the extra photo price of the client who wrote, and a stranger the new one", async () => {
+    const s = await sealer(LEADS_KEY)!;
+    const from = "maya@example.com";
+    const kv = ctx.env.INBOX as FakeKV;
+    const at = "2026-11-14T20:00:00Z";
+    await writeLead(kv as never, s, await s.id(from), { email: from, name: "Maya Vale", kind: "portraits", stage: "Delivered", stageAt: at, firstAt: at, lastAt: at, unread: false, events: [{ at, kind: "booking", ref: "b1", note: "Portraits" }] }, null);
+    await addMail(db, s, { id: "g9", thread: "t9", person: "p9", category: "client", state: "new", received: Date.now() }, { from, name: "Maya Vale", subject: "More photos", text: "Could I get six more?" });
+    await POST(req("POST", { id: "g9", do: "open" }));
+    expect(told).toContain("Extra gallery photos for this person: $15 each");
+    told = "";
+    await POST(req("POST", { id: "g2", do: "open" }));
+    expect(told).toContain("Extra gallery photos on a new booking: $25 each");
+  });
+
   it("refuses without a sign-in", async () => {
     expect((await GET(new Request("https://juliangigola.com/api/leads/desk"))).status).toBe(401);
   });
