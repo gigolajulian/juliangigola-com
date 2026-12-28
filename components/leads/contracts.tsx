@@ -221,6 +221,7 @@ function Lines({
           <b>{f.name ?? "None"}</b>
         )}
       </Kv>
+      {set && rate?.group === "Only you" ? <p className="jgk-soft">The client reads this rate&apos;s name in the contract.</p> : null}
       {amount("fee", "Price")}
       {amount("deposit", "Deposit")}
       {RATE_LINES.map(([k, label, field, hint]) => (has(body, field) ? text(k, label, hint, !!given?.[k] && !!f[k]) : null))}

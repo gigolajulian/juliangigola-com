@@ -4,7 +4,9 @@ import type { ContractRow } from "@/lib/contracts/contract";
 import { sameWords } from "@/lib/contracts/fields";
 import { putOwn } from "@/lib/leads/own-store";
 import { SITE_RATES, usd } from "@/lib/leads/rates";
-import { writeLead } from "@/lib/leads/lead-store";
+import { readLog } from "@/lib/leads/activity-log";
+import { readLead, writeLead } from "@/lib/leads/lead-store";
+import { termsOf } from "@/lib/proofs/terms";
 import type { Lead } from "@/lib/leads/leads";
 import { sealer } from "@/lib/seal";
 import { FakeEmail, FakeKV, LEADS_KEY, TEST_ACCESS as KEY } from "../fakes";
@@ -17,7 +19,8 @@ vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudfl
 const LEAD = "b".repeat(32);
 let kv: FakeKV;
 const seal = async () => (await sealer(LEADS_KEY))!;
-const T = "2026-12-28T12:00:00.000Z";
+/** After the terms changed (`BY_HAND_BEFORE`): a client from before gets the old ones. */
+const T = "2026-12-31T20:00:00.000Z";
 const rate = (id: string) => SITE_RATES.find((r) => r.id === id)!;
 const put = async (o: Partial<Lead>) =>
   writeLead(kv as never, await seal(), LEAD, { email: "ana@example.com", name: "Ana Vale", stage: "Confirmed", stageAt: T, firstAt: T, lastAt: T, unread: false, events: [], ...o }, null);
@@ -55,6 +58,56 @@ describe("a new contract", () => {
     expect((await make()).row.filled!.photos).toMatch(/^20 /);
     await put({ kind: "portraits", quote: 500, events: [booking, { at: T, kind: "cancel", ref: "cancel:b1" }] });
     expect((await make()).row.filled).toMatchObject({ terms: "quoted", photos: rate("portraits").photos });
+  });
+
+  describe("states the photos their gallery includes", () => {
+    const EARLY = "2026-11-20T20:00:00.000Z";
+    const NAME: Record<string, string> = { headshots: "Headshots", "model-test": "Model test", graduation: "Graduation photos", portraits: "Portraits" };
+    const count = (row: ContractRow) => Number(row.filled!.photos!.match(/^\d+/)![0]);
+    /** Alone in the store: the log keeps every event an earlier case wrote. */
+    const fresh = (o: Partial<Lead>) => (kv.data.clear(), put(o));
+    const gallery = async () => {
+      const s = await seal();
+      return termsOf((await readLead(kv as never, s, LEAD))!, await readLog(kv as never, s, LEAD)).included;
+    };
+    it.each(Object.keys(NAME))("%s: booked on the site before, by hand before, and booked since", async (kind) => {
+      const booking = { at: EARLY, kind: "booking" as const, ref: "b1", note: NAME[kind] };
+      const old = kind === "portraits" ? 20 : 10;
+      await fresh({ kind, quote: 350, stageAt: EARLY, firstAt: EARLY, events: [booking] });
+      const site = (await make()).row;
+      expect([count(site), await gallery(), site.filled!.terms]).toEqual([old, old, "booked"]);
+      expect(site.filled!.photos).not.toMatch(/or more/);
+
+      await fresh({ kind, quote: 350, stageAt: EARLY, firstAt: EARLY });
+      const hand = (await make()).row;
+      expect([count(hand), await gallery(), hand.filled!.fee, hand.filled!.terms]).toEqual([old, old, 350, "booked"]);
+
+      const now = count({ filled: { photos: rate(kind).photos } } as ContractRow);
+      await fresh({ kind, events: [{ ...booking, at: T, total: rate(kind).price!, photos: now }] });
+      const since = (await make()).row;
+      expect([count(since), await gallery(), since.filled!.photos]).toEqual([now, now, rate(kind).photos]);
+    });
+
+    it("reads a kind he typed by hand, and leaves an earlier client's price to him when none was quoted", async () => {
+      await fresh({ kind: "Portrait session", stageAt: EARLY, firstAt: EARLY });
+      const { row } = await make();
+      expect([row.filled!.rate, count(row), row.filled!.fee]).toEqual(["portraits", 20, undefined]);
+    });
+
+    it("finds a booking only the whole log still has", async () => {
+      await fresh({ kind: "headshots", quote: 350 });
+      const s = await seal();
+      await kv.put(`log:${LEAD}`, await s.seal([{ at: EARLY, kind: "booking", ref: "b1", note: "Headshots" }]));
+      expect([count((await make()).row), await gallery()]).toEqual([10, 10]);
+    });
+
+    it("gives a later job its own count", async () => {
+      const first = [{ at: EARLY, kind: "booking" as const, ref: "b1", note: "Portraits" }, { at: "2026-12-05T20:00:00.000Z", kind: "stage" as const, note: "Delivered" }];
+      await fresh({ kind: "portraits", firstAt: EARLY, deposit: "https://dashboard.stripe.com/payments/pi_OLD", events: [...first, { at: T, kind: "inquiry" }, { at: T, kind: "booking", ref: "b2", note: "Portraits", total: 600, photos: 15 }] });
+      expect(count((await make()).row)).toBe(15);
+      await fresh({ kind: "portraits", quote: 900, firstAt: EARLY, deposit: "https://dashboard.stripe.com/payments/pi_OLD", events: [...first, { at: T, kind: "inquiry" }] });
+      expect((await make()).row.filled).toMatchObject({ photos: rate("portraits").photos, terms: "quoted" });
+    });
   });
 
   it("puts the price he quoted before the rate's, and takes a private rate by its id", async () => {

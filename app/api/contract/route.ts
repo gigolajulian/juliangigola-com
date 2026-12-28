@@ -29,12 +29,13 @@ import { EXTRA_MINUTES } from "@/lib/booking/extras";
 import { duration } from "@/lib/booking/rules";
 import { isOwnId } from "@/lib/leads/own";
 import { getOwn } from "@/lib/leads/own-store";
-import { ownRate, SITE_RATES, siteRateOf, type DeskRate } from "@/lib/leads/rates";
-import { EARLIER_PORTRAITS } from "@/lib/proofs/terms";
+import { ownRate, SITE_RATES, sessionWord, siteRateOf, type DeskRate } from "@/lib/leads/rates";
+import { isEarlier, termsOf } from "@/lib/proofs/terms";
+import { readLog } from "@/lib/leads/activity-log";
 import { contractMail, sendClient } from "@/lib/proofs/proof-mail";
 import { confirmNeeds, jobOf } from "@/lib/leads/job";
 import { yesAsked } from "@/lib/leads/deal-rules";
-import { quoteOk, WON, type Lead } from "@/lib/leads/leads";
+import { quoteOk, WON, type Lead, type LeadEvent } from "@/lib/leads/leads";
 import { attachment } from "@/lib/proofs/delivery-serve";
 import { bodyOf, json, NO_STORE } from "@/lib/http";
 import { isRecord, parseOr } from "@/lib/json";
@@ -150,22 +151,29 @@ export async function PUT(request: Request) {
   return json({ templates: t });
 }
 
-/** "Graduation photos", "Portrait session" and "Portraits" as one word each. */
-const sessionWord = (s = "") => s.trim().toLowerCase().replace(/ (session|shoot|photos)$/, "").replace(/s$/, "");
-/** What their site booking promised, over what the rate says today. Undefined when they did not book this session, for this job, on the site. */
-function bookedTerms(lead: Lead, rate: DeskRate): Partial<Filled> | undefined {
-  const off = new Set(lead.events.filter((e) => e.kind === "cancel").map((e) => e.ref));
-  const { ours } = jobOf(lead);
-  const e = lead.events.findLast((x) => x.kind === "booking" && !off.has(`cancel:${x.ref}`) && ours(x.at));
-  if (!e || sessionWord(e.note?.split(ANSWERS_SEP)[0]) !== sessionWord(rate.name)) return undefined;
-  const extras = e.note?.split(ANSWERS_SEP).slice(1).join(" ") ?? "";
-  // One with no `total` is from before 2026-12-28 (lib/proofs/terms.ts): Portraits came with 20.
-  const count = e.photos ?? (e.total == null && rate.id === "portraits" ? EARLIER_PORTRAITS : undefined);
+/**
+ * What this client was promised for this job, over what the rate says today: their site booking's terms, and for a client from
+ * before the terms changed the photo count their gallery gives them (`lib/proofs/terms.ts`). Undefined for anyone else.
+ */
+function bookedTerms(lead: Lead, log: LeadEvent[], rate: DeskRate): Partial<Filled> | undefined {
+  const { all, from, ours } = jobOf(lead, log);
+  // Only this job: an earlier one's bookings and money say nothing of its terms.
+  const job = { ...lead, events: all.filter((e) => ours(e.at)), ...(from ? { firstAt: from } : {}) };
+  const off = new Set(all.filter((e) => e.kind === "cancel").map((e) => e.ref));
+  const last = job.events.findLast((x) => x.kind === "booking" && !off.has(`cancel:${x.ref}`));
+  const e = last && sessionWord(last.note?.split(ANSWERS_SEP)[0]) === sessionWord(rate.name) ? last : undefined;
+  const earlier = isEarlier(job, []);
+  if (!e && !earlier) return undefined;
+  const count = e?.photos ?? (earlier && e?.total == null ? termsOf(job, []).included : undefined);
+  const said = Number(rate.photos?.match(/^\d+/)?.[0]);
+  // "25 or more" is what the rate promises today, not what another count was sold as.
+  const photos = rate.photos && count && said && count !== said ? rate.photos.replace(/^\d+( or more)?/, String(count)) : undefined;
+  const extras = e?.note?.split(ANSWERS_SEP).slice(1).join(" ") ?? "";
   return {
-    // Two prices on the lead, and nothing says which stands: he picks.
-    fee: e.total === undefined || lead.quote === undefined || e.total === lead.quote ? (lead.quote ?? e.total) : undefined,
-    due: "After the shoot",
-    ...(count && rate.photos ? { photos: rate.photos.replace(/^\d+/, String(count)) } : {}),
+    // Two prices on the lead, and nothing says which stands: he picks. None: today's is not what an earlier client agreed to.
+    fee: e?.total === undefined || lead.quote === undefined || e.total === lead.quote ? (lead.quote ?? e?.total) : undefined,
+    ...(e ? { due: "After the shoot" } : {}),
+    ...(photos ? { photos } : {}),
     ...(/more minutes/i.test(extras) && isSession(rate.id) ? { length: duration(LENGTH[rate.id] + EXTRA_MINUTES) } : {}),
     ...(/48 hours/i.test(extras) ? { back: "48 hours" } : {}),
   };
@@ -192,10 +200,13 @@ export async function POST(request: Request) {
     if (!rate) return json({ error: "That rate is gone. Pick another." }, 404);
   }
   const theirs = !!rate && rate.id === own?.id;
+  // The whole log: a lead keeps only its last 50 events. One that will not open stops here, so no contract gets the wrong terms.
+  const log = await openOr("contract log", readLog(g.kv, g.s, b.lead));
+  if (log instanceof Response) return log;
   const email = mailable(lead.email) ? lead.email : "";
   // A call's time, or the last job's day, is not this shoot's: {date} stays to be set.
   const l = yesAsked() && !WON.includes(lead.stage) && confirmNeeds(lead).date ? { ...lead, when: undefined } : lead;
-  const filled = contractFill(t.body, l, { rate, own: theirs, booked: rate && theirs ? bookedTerms(lead, rate) : undefined });
+  const filled = contractFill(t.body, l, { rate, own: theirs, booked: rate && theirs ? bookedTerms(lead, log, rate) : undefined });
   const c = draft(
     before?.signed ? null : before,
     b.lead,
