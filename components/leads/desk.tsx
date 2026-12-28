@@ -76,7 +76,8 @@ import { LINE_CSS, OwnToast } from "@/components/leads/own";
 import { TodoDesk } from "@/components/leads/todo";
 import { PitchesDesk, TouchDesk } from "@/components/leads/outreach";
 import { EditingDesk, ShootDesk } from "@/components/leads/shoot";
-import { ContractsDesk, CostsDesk, GearDesk } from "@/components/leads/paperwork";
+import { ContractsDesk } from "@/components/leads/contracts";
+import { CostsDesk, GearDesk } from "@/components/leads/paperwork";
 import { RatesDesk } from "@/components/leads/rates";
 import type { Contact } from "@/lib/leads/reply/contacts";
 import { draftFor, MailDesk, waiting, type DeskMail } from "@/components/leads/reply";
@@ -1070,7 +1071,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       />
     ),
     rates: <RatesDesk size={size} toTemplates={() => show("templates")} />,
-    contracts: noList("Rates and contracts") ?? <ContractsDesk leads={leads ?? []} size={size} open={openLead} />,
+    contracts: noList("Rates and contracts") ?? <ContractsDesk leads={leads ?? []} size={size} open={openLead} toRates={() => show("rates")} />,
     costs: noList("Money") ?? <CostsDesk leads={allLive} size={size} />,
     gear: <GearDesk size={size} />,
     stats: <StatsDesk />,

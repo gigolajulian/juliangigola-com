@@ -1,7 +1,6 @@
 "use client";
 
-/* ── Contracts, Costs, Gear ───────────────────────────────────────
- * Contracts: every one in a list with its text beside it; writing and sending stay on the lead's page.
+/* ── Costs, Gear ──────────────────────────────────────────────────
  * Costs: his own (kind `cost`) against what the ledger says came in, with the share he puts aside for tax.
  * Gear: what he owns, who has it, and what renews (kinds `gear`, `renewal`).
  * ─────────────────────────────────────────────────────────────── */
@@ -21,85 +20,13 @@ import { monthDay, monthYear, plus } from "@/components/leads/desk-calendar/mode
 import { Page } from "@/components/leads/lists";
 import { StatTile } from "@/components/leads/numbers";
 import { FormEnd, Line, newId, Panel, Panels, useDraft, useOwn, useRead } from "@/components/leads/own";
-import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
-import { adminCall } from "@/lib/admin/admin-call";
-import type { ContractRow } from "@/lib/contracts/contract";
-import { centsLabel, dayLabel, deskCall, now, ymdPT, type Size } from "@/lib/leads/lead-desk";
+import { FailedRetry, LoadingRows } from "@/components/leads/states";
+import { centsLabel, deskCall, now, ymdPT, type Size } from "@/lib/leads/lead-desk";
 import type { Ledger } from "@/lib/leads/lead-crm";
 import type { LeadSummary } from "@/lib/leads/leads";
 import { costsCsv, EVERY, kept, nextRenewal, TAX_SHARE, type Cost, type Every, type Gear, type Renewal } from "@/lib/leads/own";
-import { errorText } from "@/lib/utils";
 
 const btn = (size: Size) => (size === "phone" ? "lg" : "sm");
-
-/* ── Contracts ── */
-
-const stateOf = (c: ContractRow): { label: string; variant: "success" | "blue" | "neutral" } =>
-  c.signedAt
-    ? { label: `Signed ${dayLabel(c.signedAt)}`, variant: "success" }
-    : c.sentAt
-      ? { label: `Sent ${dayLabel(c.sentAt)}`, variant: "blue" }
-      : { label: "Draft", variant: "neutral" };
-
-export function ContractsDesk({ leads, open, size }: { leads: LeadSummary[]; open: (l: LeadSummary) => void; size: Size }) {
-  const { data: rows, failed, retry: load } = useRead(() => adminCall<{ contracts: ContractRow[] }>("/api/contract?all").then((o) => o.contracts));
-  const [pick, setPick] = React.useState<string | null>(null);
-  const [note, setNote] = React.useState("");
-  // A phone shows the list first; a wider screen opens the newest beside it.
-  const c = rows?.find((r) => r.id === pick) ?? (size === "phone" ? undefined : rows?.[0]);
-  const lead = c && leads.find((l) => l.id === c.lead);
-  const text = React.useRef<HTMLDivElement>(null);
-  const copy = () =>
-    adminCall<{ url: string }>(`/api/contract?link=${c!.id}`)
-      .then((o) => navigator.clipboard.writeText(o.url))
-      .then(
-        () => setNote("Link copied."),
-        (e: unknown) => setNote(errorText(e)),
-      );
-  const waiting = rows?.filter((r) => r.sentAt && !r.signedAt).length ?? 0;
-  return (
-    <Page title="Rates and contracts" meta={rows ? (waiting ? `${waiting} waiting for a signature` : "None waiting for a signature") : "Contracts"}>
-      {failed ? (
-        <FailedRetry what="your contracts" onRetry={load} rows={4} />
-      ) : !rows ? (
-        <LoadingRows rows={4} />
-      ) : !rows.length ? (
-        <EmptyLine rows={3}>No contracts yet. Write one on a lead&apos;s page.</EmptyLine>
-      ) : (
-        <Panels min={340}>
-          <Panel title="Contracts" end={String(rows.length)}>
-            {rows.map((r) => (
-              <Line
-                key={r.id}
-                name={r.name || "No name yet"}
-                sub={r.id === c?.id ? "Showing" : `Changed ${dayLabel(r.updatedAt)}`}
-                onOpen={() => {
-                  setPick(r.id);
-                  setNote("");
-                  if (size === "phone") requestAnimationFrame(() => text.current?.scrollIntoView({ block: "start" }));
-                }}
-                end={<Badge {...stateOf(r)} />}
-              />
-            ))}
-          </Panel>
-          {c ? (
-            <div ref={text}>
-              <Panel title={c.name || "No name yet"} end={<Badge {...stateOf(c)} />}>
-                <HStack gap={2} wrap="wrap">
-                  {lead ? <Button label="Open lead" variant="secondary" size={btn(size)} onClick={() => open(lead)} /> : null}
-                  {c.sentAt && !c.signedAt ? <Button label="Copy link" variant="ghost" size={btn(size)} onClick={() => void copy()} /> : null}
-                  {c.signedAt ? <Button label="Signed copy" variant="ghost" size={btn(size)} href={`/api/contract?copy=${c.id}`} /> : null}
-                </HStack>
-                <div role="status">{note ? <Text color="secondary">{note}</Text> : null}</div>
-                <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxWidth: "68ch", lineHeight: 1.55 }}>{c.text}</div>
-              </Panel>
-            </div>
-          ) : null}
-        </Panels>
-      )}
-    </Page>
-  );
-}
 
 /* ── Costs ── */
 

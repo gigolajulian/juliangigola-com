@@ -123,6 +123,12 @@ export const SITE_RATES: DeskRate[] = [
   travel("far", TRAVEL_FAR_MILES, TRAVEL_FAR),
 ];
 
+/** The public rate of a lead's kind: a slug, an event slug ("digitals") or a service page's name ("Portraits"). */
+export const siteRateOf = (kind = ""): DeskRate | undefined => {
+  const k = kind.trim().toLowerCase();
+  return SITE_RATES.find((r) => r.group === "Sessions" && [r.id, r.name.toLowerCase(), r.id === DIGITALS ? "digitals" : ""].includes(k || "-"));
+};
+
 /** A private rate as the list shows it. `room`: a reply draft has room for it. */
 export const ownRate = (r: Rate, room = true): DeskRate => ({
   id: r.id,
