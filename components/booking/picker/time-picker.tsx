@@ -2,13 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
+import { cn, noSubscribe } from "@/lib/utils";
 import { clock, DAYS, fromIso, MONTHS } from "@/components/booking/picker/parts";
 import { usePicker, type CardCtx, type Props } from "@/components/booking/picker/use-picker";
 import { BookSteps, stepsCopy, useStepsLayout } from "@/components/booking/picker/steps";
-import { SessionHead } from "@/components/booking/picker/day-picker";
+import { SessionHead, sessionLine } from "@/components/booking/picker/day-picker";
+import { farOn, RollIn, rollOn } from "@/components/booking/picker/roll-in";
 import { daypickOn } from "@/lib/flags/daypick";
 import { EditorialCard } from "@/components/booking/picker/editorial";
+import { EVENTS } from "@/lib/booking/rules";
 import { JgLoad } from "@/components/splash/jg-load";
 import { Waitlist, waitsFor } from "@/components/booking/waitlist";
 
@@ -19,8 +21,33 @@ export function TimePicker(props: Props) {
   const [mounted, setMounted] = React.useState(false);
   const { title, className, skin, length, days, state, held, unhold, pick } = c;
   const { v3paid, v3steps, v3sub } = stepsCopy(c.paid, c.slug, c.full);
-  /* J and G fill while the times load (jg-load.tsx) and let go of the picker themselves. */
-  const jg = <JgLoad done={state === "ready" && !!days} onDone={unhold} className="f-wait min-h-[16rem] w-full" />;
+  // the server draws the Month picker's heading and wait, on for everyone: nothing is swapped at hydration (CLS 0.342 at 390x664, audit)
+  const month = React.useSyncExternalStore(noSubscribe, daypickOn, () => true);
+  const rolls = React.useSyncExternalStore(noSubscribe, rollOn, () => true);
+  const far = React.useSyncExternalStore(noSubscribe, farOn, () => false);
+  const loaded = state === "ready" && !!days;
+  /* The dates roll in while the times load (roll-in.tsx), else J and G fill (jg-load.tsx); each lets go of the picker itself. */
+  const wait =
+    skin && rolls ? (
+      // the picker's own rows, at their own heights (steps.tsx)
+      <div className="f-in f-set">
+        <p className="dp-inc">{sessionLine(skin, EVENTS[c.slug]?.length ?? length, c.slug, c.full)}</p>
+        <RollIn done={loaded} onDone={unhold} />
+        <p role="status" className="sr-only">
+          Loading availability
+        </p>
+        {far ? (
+          <p className="dp-sum invisible" aria-hidden="true">
+            10 AM to 10:45 AM PST, 10 AM your time.
+          </p>
+        ) : null}
+        <button type="button" className="dp-go" disabled>
+          <span>Continue</span>
+        </button>
+      </div>
+    ) : (
+      <JgLoad done={loaded} onDone={unhold} className="f-wait min-h-[16rem] w-full" />
+    );
   /* While the times load the bar is already there, held off, so it does not
      pop in late on a short screen, where it is the thing at the foot of
      the view (iPhone Duo folded). */
@@ -35,14 +62,13 @@ export function TimePicker(props: Props) {
       {skin!.shell({
         steps: v3steps,
         at: 1,
-        head:
-          mounted && daypickOn() ? (
-            <SessionHead skin={skin!} slug={c.slug} full={c.full} />
-          ) : v3paid || skin!.name === "Consultation" ? (
-            "Pick a time"
-          ) : (
-            "Book a call"
-          ),
+        head: month ? (
+          <SessionHead skin={skin!} slug={c.slug} full={c.full} />
+        ) : v3paid || skin!.name === "Consultation" ? (
+          "Pick a time"
+        ) : (
+          "Book a call"
+        ),
         sub: v3sub,
         body,
         sum: [],
@@ -55,15 +81,15 @@ export function TimePicker(props: Props) {
      `BookTimes`, so the shell is never swapped for another and remounted. */
   // eslint-disable-next-line react-hooks/set-state-in-effect
   React.useEffect(() => setMounted(true), []);
-  // the same shell the held picker draws (steps, sub, J and G), so nothing moves when it mounts (CLS 0.107 at 1440, audit)
-  if (!mounted) return skin ? v3plain(jg, heldBar) : <div aria-label={title} className={className} />;
+  // the same shell the held picker draws (steps, sub, the wait), so nothing moves when it mounts (CLS 0.107 at 1440, audit)
+  if (!mounted) return skin ? v3plain(wait, heldBar) : <div aria-label={title} className={className} />;
   if (state === "fallback") return skin ? v3plain(fallback) : <>{fallback}</>;
   const waiting = (
     <p role="status" className="lbl mute">
       Loading availability
     </p>
   );
-  if (skin && (state === "loading" || !days || held)) return v3plain(jg, heldBar);
+  if (skin && (state === "loading" || !days || held)) return v3plain(wait, heldBar);
   if (skin && !pick)
     return Object.values(days ?? {}).some((l) => l.length)
       ? v3plain(waiting, heldBar)
@@ -96,7 +122,7 @@ export function TimePicker(props: Props) {
         className={cn(className, "!flex items-center justify-center px-[var(--card-x,1.25rem)] max-sm:min-h-[24rem]")}
       >
         <div className="pointer-events-none absolute inset-0 flex -translate-y-[var(--card-lift,0px)] items-center justify-center">
-          {jg}
+          {wait}
         </div>
       </div>
     );

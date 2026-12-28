@@ -31,6 +31,7 @@ import { forgetTimes } from "@/components/booking/picker/use-slots";
 import { SkyTimes, SkyWeather } from "@/components/booking/picker/sky-times";
 import { skyOn } from "@/lib/flags/sky-flag";
 import { daypickOn } from "@/lib/flags/daypick";
+import { rollOn } from "@/components/booking/picker/roll-in";
 import { DayPicker, SessionHead, sessionLine, type Shown } from "@/components/booking/picker/day-picker";
 import { hourLabel, longDay, pickLabel } from "@/components/booking/picker/day-grid";
 import { partOf, pacific, sunsetLabel, skyColors } from "@/lib/booking/sky";
@@ -109,7 +110,24 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
   /* `day-picker.tsx`: why the time on show is not the hour asked for, said over Continue. */
   const [note, setNote] = React.useState("");
   const [dayPage, setDayPage] = React.useState<Shown>({ month: "", open: false });
-  return { dayPage, setDayPage, note, setNote, swipeX, wheelGate, bad, setBad, stripRef, more, setMore, v3root, what, setWhat, gift, setGift };
+  return {
+    dayPage,
+    setDayPage,
+    note,
+    setNote,
+    swipeX,
+    wheelGate,
+    bad,
+    setBad,
+    stripRef,
+    more,
+    setMore,
+    v3root,
+    what,
+    setWhat,
+    gift,
+    setGift,
+  };
 }
 
 /* The V3 stepper: Time, You, (Deposit), Booked. The same
@@ -149,7 +167,24 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     date,
     full,
   } = c;
-  const { dayPage, setDayPage, note, setNote, swipeX: swipeXRef, wheelGate, stripRef, more, setMore, v3root, bad, setBad, what, setWhat, gift, setGift } = l;
+  const {
+    dayPage,
+    setDayPage,
+    note,
+    setNote,
+    swipeX: swipeXRef,
+    wheelGate,
+    stripRef,
+    more,
+    setMore,
+    v3root,
+    bad,
+    setBad,
+    what,
+    setWhat,
+    gift,
+    setGift,
+  } = l;
   const { v3steps, v3sub } = stepsCopy(paid, slug, full);
   const end = pick.min + length;
   const usd = full?.price ?? depositFor(slug);
@@ -385,7 +420,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 {f("name", "Name", { ac: "name", req: true })}
                 {f("email", "Email", { type: "email", ac: "email", req: true })}
                 {/* What the site does with it: the beacon of `use-abandon.ts`, a paid session's details step only. */}
-                {paid && !full ? <p className="lbl mute">If you leave before paying, I keep your email to send you the link back.</p> : null}
+                {paid && !full ? (
+                  <p className="lbl mute">If you leave before paying, I keep your email to send you the link back.</p>
+                ) : null}
                 {f("phone", "Phone", { type: "tel", ac: "tel" })}
               </fieldset>
               <fieldset className="grp">
@@ -490,7 +527,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       head: <SessionHead skin={skin} slug={slug} full={full} />,
       sub: v3sub,
       body: (
-        <div className="f-in">
+        <div className={rollOn() ? "f-in f-set" : "f-in"}>
           <p className="dp-inc">{sessionLine(skin, length, slug, full)}</p>
           <DayPicker
             days={days}
@@ -500,6 +537,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
             slug={slug}
             full={!!full}
             away={away}
+            lit={!chosen && rollOn()}
             onPick={(d, m, why) => {
               choose(d, m, true);
               setNote(why);

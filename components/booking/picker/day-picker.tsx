@@ -82,6 +82,7 @@ export function DayPicker({
   slug,
   full = false,
   away = false,
+  lit: fresh = false,
 }: {
   days: Record<string, string[]>;
   pick: PickedTime;
@@ -95,7 +96,14 @@ export function DayPicker({
   full?: boolean;
   /** The times list on another clock than San Jose's, where the light is: no sky colors. */
   away?: boolean;
+  /** First drawn, the dates already standing (`roll-in.tsx`): the open days light up. Off at the first tap. */
+  lit?: boolean;
 }) {
+  const [lit, setLit] = React.useState(fresh);
+  React.useEffect(() => {
+    const t = setTimeout(() => setLit(false), 800);
+    return () => clearTimeout(t);
+  }, []);
   const open = React.useMemo(
     () =>
       Object.keys(days)
@@ -148,7 +156,7 @@ export function DayPicker({
   const next = open.find((k) => k > cells.at(-1)!) ?? open[0];
 
   return (
-    <div ref={box} className="dp" data-away={away || undefined}>
+    <div ref={box} className="dp" data-away={away || undefined} data-lit={(lit && fresh) || undefined}>
       <div className="dp-top">
         <button type="button" className="dp-mo" aria-disabled={!isOpen} onClick={() => isOpen && setShown({ month: page, open: false })}>
           <span aria-live="polite">{monthName(page, "long")}</span>
@@ -192,7 +200,7 @@ export function DayPicker({
             aria-label={monthName(page, "long")}
             onKeyDown={(e) => roveNear(e, (e.target as HTMLElement).dataset.day ? ".dp-fold:not([inert]) [data-day]" : "[data-slot]")}
           >
-            {weeks.map((w) => (
+            {weeks.map((w, r) => (
               <div key={sundayOf(w)} className="dp-fold" inert={isOpen && !w.includes(pick.date)}>
                 <div className="dp-seven">
                   {w.map((k, j) => {
@@ -214,6 +222,7 @@ export function DayPicker({
                         aria-expanded={isOpen && k === pick.date}
                         aria-label={`${longDay(k)}, ${days[k].length} open`}
                         tabIndex={k === dayStop ? 0 : -1}
+                        style={lit ? ({ "--w": r + j } as React.CSSProperties) : undefined}
                         onClick={() => toDay(k)}
                       >
                         {face}
