@@ -134,7 +134,9 @@ export function HomeGallery({ frames }: { frames: HomeGalFrame[] }) {
         <span>
           {pad(at + 1)} / {pad(n)} · {f.title}
         </span>
-        <Link href={projectHref(f.slug)}>See the project <Icon name="right" /></Link>
+        <Link className="btn fill" href={projectHref(f.slug)}>
+          See the project <Icon name="right" />
+        </Link>
       </p>
     </section>
   );
