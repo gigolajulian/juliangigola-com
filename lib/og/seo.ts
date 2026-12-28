@@ -60,7 +60,7 @@ export const AREA = [
 /** Further than a drive: commissions, and sessions on request. */
 export const TRAVEL = ["Los Angeles", "New York"];
 
-/** A starting price as a phrase, or nothing while it is "On request". */
+/** A price as a phrase, or nothing while it is "On request". */
 const from = (slug: string): string | null => {
   const s = SESSION_TYPES.find((t) => t.slug === slug);
   return s && s.from !== null ? formatPrice(s.from) : null;
@@ -95,7 +95,7 @@ export const DISCIPLINE_SEO: Record<string, PageSeo> = {
     description: (n) =>
       sentence(
         `Editorial portraits in the studio or on location in San Francisco, Oakland, San Jose, and Santa Cruz. ${n} portrait series by Julian Gigola.`,
-        from("portraits") ? `Sessions ${from("portraits")!.toLowerCase()}.` : null,
+        from("portraits") ? `Sessions are ${from("portraits")}.` : null,
       ),
   },
   "artist-presskit": {
@@ -203,7 +203,7 @@ export const SESSION_SEO: Record<string, { title: string; description: string }>
   headshots: {
     title: "Headshot Portfolio, San Francisco Bay Area",
     description: sentence(
-      "Professional headshots in San Francisco, Oakland, San Jose, and Santa Cruz: LinkedIn, corporate, actor, and press, with studio lighting and retouched selects.",
+      "Professional headshots in San Francisco, Oakland, San Jose, and Santa Cruz: LinkedIn, corporate, actor, and press, with studio lighting and 3 retouched photos.",
       from("headshots") ? `${from("headshots")}.` : null,
     ),
   },

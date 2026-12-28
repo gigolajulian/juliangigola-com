@@ -157,15 +157,14 @@ describe("Give a session card and footer link (on)", () => {
     expect(await screen.findByRole("button", { name: "Pay $300" })).toBeTruthy();
   });
 
-  it("offers a model test as a deposit only", () => {
+  it("offers a model test in full now that it has a price, or as its deposit", () => {
     vi.stubEnv("NEXT_PUBLIC_GIFTS", "1");
     render(<GiftCard />);
     fireEvent.click(screen.getByRole("button", { name: "Give a session" }));
     fireEvent.click(screen.getByRole("button", { name: "Full session" }));
     fireEvent.click(screen.getByRole("button", { name: "Model test" }));
-    const full = screen.getByRole("button", { name: "Full session" }) as HTMLButtonElement;
-    expect(full.disabled).toBe(true);
-    expect(screen.getByRole("button", { name: "Deposit only" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("Model test, full session: $400")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Deposit only" }));
     expect(screen.getByText("Model test, deposit only: $100")).toBeTruthy();
   });
 

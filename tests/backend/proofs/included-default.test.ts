@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PATCH as lrPatch, POST as lrPost } from "@/app/api/proof/route";
 import { PATCH as deskPatch, POST as deskPost } from "@/app/api/proof/gallery/route";
-import { writeLead } from "@/lib/leads/lead-store";
+import { readLead, writeLead } from "@/lib/leads/lead-store";
 import { readProof, writeProof } from "@/lib/proofs/proof-store";
 import { sealer } from "@/lib/seal";
 import { FakeKV, LEADS_KEY, TEST_ACCESS } from "../fakes";
 
-/* What a new gallery includes: 20 for a Portraits client, as the session promises, 10 for everyone else (Julian, 2026-12-27).
-   Every frame past it is charged, so the number has to match what the client was told. */
+/* What a new gallery includes and charges: 15 for a Portraits client, 10 for everyone else, $25 a photo past it. A client who
+   booked before 2026-12-28 keeps 20 and $15 (Julian, 2026-12-28). Both are money, so they have to match what they were told. */
 
 const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
@@ -28,10 +28,16 @@ const send = async (h: Handler, body: Record<string, unknown>) => {
 };
 const stored = async (token: string) => (await readProof(kv as never, await seal(), token))!;
 const included = async (token: string) => (await stored(token)).included;
-const lead = async (email: string, kind?: string) => {
+const price = async (token: string) => (await stored(token)).price;
+const NOW = "2027-01-10T00:00:00Z";
+const BEFORE = "2026-12-01T00:00:00Z";
+/** A booking on the site: with a total since 2026-12-28, without one before. */
+const booking = (total?: number, ref = "b1") => ({ at: total ? NOW : BEFORE, kind: "booking", ref, ...(total ? { total } : {}) });
+/** A client who booked on the site under the new terms, unless `events` says otherwise. */
+const lead = async (email: string, kind?: string, events: object[] = [booking(600)], more: object = {}) => {
   const s = await seal();
-  const at = "2026-12-01T00:00:00Z";
-  const l = { email, name: "Maya", kind, stage: "Confirmed", stageAt: at, firstAt: at, lastAt: at, events: [] };
+  const at = NOW;
+  const l = { email, name: "Maya", kind, stage: "Confirmed", stageAt: at, firstAt: at, lastAt: at, events, ...more };
   await writeLead(kv as never, s, await s.id(email), l as never);
 };
 /** Lightroom's create: its form sends 10 whether or not Julian touched it. */
@@ -45,15 +51,15 @@ beforeEach(async () => {
 });
 
 describe("frames a new gallery includes", () => {
-  it("is 20 for a Portraits client, from Lightroom and from the desk", async () => {
-    expect(await included(await fromLightroom("maya@x.com"))).toBe(20);
-    expect(await included((await send(deskPost, { name: "Shoot", email: "maya@x.com" })).token)).toBe(20);
+  it("is 15 for a Portraits client, from Lightroom and from the desk", async () => {
+    expect(await included(await fromLightroom("maya@x.com"))).toBe(15);
+    expect(await included((await send(deskPost, { name: "Shoot", email: "maya@x.com" })).token)).toBe(15);
   });
 
   it("reads the session however a lead spells it", async () => {
     for (const kind of ["Portraits", "portrait", "portrait session", "Portrait shoot"]) {
       await lead("other@x.com", kind);
-      expect(await included(await fromLightroom("other@x.com")), kind).toBe(20);
+      expect(await included(await fromLightroom("other@x.com")), kind).toBe(15);
     }
   });
 
@@ -74,7 +80,7 @@ describe("frames a new gallery includes", () => {
   it("survives the next publish from Lightroom, and the desk can still lower it", async () => {
     const token = await fromLightroom("maya@x.com");
     await send(lrPatch, { token, email: "maya@x.com", included: 10, price: 15, days: 14 });
-    expect(await included(token)).toBe(20);
+    expect(await included(token)).toBe(15);
     await send(deskPatch, { token, included: 25 });
     await send(lrPatch, { token, email: "maya@x.com", included: 10 });
     expect(await included(token)).toBe(25);
@@ -87,7 +93,7 @@ describe("frames a new gallery includes", () => {
   it("follows the client's address when it is added after the gallery is made", async () => {
     const token = await fromLightroom("");
     await send(lrPatch, { token, email: "maya@x.com", included: 10 });
-    expect(await included(token)).toBe(20);
+    expect(await included(token)).toBe(15);
   });
 
   it("never changes a gallery that is already with its client", async () => {
@@ -101,5 +107,115 @@ describe("frames a new gallery includes", () => {
     await send(deskPatch, { token: old, included: 10 });
     await send(lrPatch, { token: old, email: "maya@x.com", included: 10 });
     expect(await included(old)).toBe(10);
+  });
+});
+
+describe("a client who booked before the new terms", () => {
+  const both = async (email: string) => {
+    const lr = await fromLightroom(email);
+    const desk = (await send(deskPost, { name: "Shoot", email })).token;
+    expect([await included(lr), await price(lr)]).toEqual([await included(desk), await price(desk)]);
+    return [await included(desk), await price(desk)];
+  };
+
+  it("keeps 20 photos and $15, and a new one gets 15 and $25", async () => {
+    await lead("old@x.com", "portraits", [booking()]);
+    expect(await both("old@x.com")).toEqual([20, 15]);
+    expect(await both("maya@x.com")).toEqual([15, 25]);
+    await lead("extras@x.com", "portraits", [booking(850)]);
+    expect(await both("extras@x.com")).toEqual([15, 25]);
+  });
+
+  it("keeps $15 for any session, and $25 is for everyone else", async () => {
+    await lead("old@x.com", "headshots", [booking()]);
+    expect(await both("old@x.com")).toEqual([10, 15]);
+    await lead("brand@x.com", "campaign", []);
+    expect(await both("brand@x.com")).toEqual([10, 25]);
+    expect(await both("nobody@x.com")).toEqual([10, 25]);
+    expect(await both("")).toEqual([10, 25]);
+  });
+
+  it("with both kinds of booking keeps the kinder terms, and a cancelled one does not count", async () => {
+    await lead("two@x.com", "portraits", [booking(), booking(600, "b2")]);
+    expect(await both("two@x.com")).toEqual([20, 15]);
+    await lead("off@x.com", "portraits", [booking(), { at: BEFORE, kind: "cancel", ref: "cancel:b1" }, booking(600, "b2")]);
+    expect(await both("off@x.com")).toEqual([15, 25]);
+  });
+
+  it("booked by hand goes by the date of the first payment or yes, and Portraits then has 20 either way", async () => {
+    const pay = (at: string) => ({ at, kind: "payment", ref: "p1", amount: 250 });
+    await lead("hand@x.com", "portraits", [pay(BEFORE)]);
+    expect(await both("hand@x.com")).toEqual([20, 15]);
+    await lead("yes@x.com", "headshots", [], { stageAt: BEFORE });
+    expect(await both("yes@x.com")).toEqual([10, 15]);
+    await lead("later@x.com", "portraits", [pay(NOW)]);
+    expect(await both("later@x.com")).toEqual([20, 25]);
+  });
+
+  it("is still known once the booking has left the lead's last 50 events", async () => {
+    await lead("busy@x.com", "portraits", [booking()]);
+    const s = await seal();
+    const id = await s.id("busy@x.com");
+    const was = (await readLead(kv as never, s, id))!;
+    const mails = Array.from({ length: 50 }, (_, i) => ({ at: NOW, kind: "wrote", ref: `m${i}` }));
+    // as `recordLead` writes: the lead before each write, so its new events reach the full log
+    await writeLead(kv as never, s, id, was, null);
+    await writeLead(kv as never, s, id, { ...was, events: mails } as never, was);
+    expect((await readLead(kv as never, s, id))!.events.some((e) => e.kind === "booking")).toBe(false);
+    expect(await both("busy@x.com")).toEqual([20, 15]);
+  });
+
+  it("is what a lead that cannot be opened is taken for: $15, never more", async () => {
+    await kv.put(`lead:${await (await seal()).id("broken@x.com")}`, "not sealed");
+    expect(await both("broken@x.com")).toEqual([10, 15]);
+  });
+});
+
+describe("the price of an extra photo", () => {
+  it("typed by Julian always wins, on the desk and in Lightroom", async () => {
+    await lead("old@x.com", "portraits", [booking()]);
+    for (const email of ["maya@x.com", "old@x.com"]) {
+      expect(await price((await send(deskPost, { name: "Shoot", email, price: 15 })).token)).toBe(15);
+      expect(await price((await send(deskPost, { name: "Shoot", email, price: 40 })).token)).toBe(40);
+      expect(await price((await send(lrPost, { action: "create", name: "Shoot", email, included: 10, price: 30 })).token)).toBe(30);
+    }
+  });
+
+  it("is not moved by the $15 Lightroom sends again on every publish", async () => {
+    const token = await fromLightroom("maya@x.com");
+    await send(lrPatch, { token, email: "maya@x.com", included: 10, price: 15, days: 14 });
+    expect(await price(token)).toBe(25);
+    await send(deskPatch, { token, price: 40 });
+    await send(lrPatch, { token, email: "maya@x.com", included: 10, price: 15, days: 14 });
+    expect(await price(token)).toBe(40);
+    await send(lrPatch, { token, price: 30 });
+    expect(await price(token)).toBe(30);
+  });
+
+  it("follows an address added later, unless he typed it or the proofs are out", async () => {
+    await lead("old@x.com", "headshots", [booking()]);
+    const late = async (then: (token: string) => Promise<unknown>) => {
+      const token = await fromLightroom("");
+      await then(token);
+      await send(lrPatch, { token, email: "old@x.com", included: 10, price: 15, days: 14 });
+      return price(token);
+    };
+    expect(await late(async () => {})).toBe(15);
+    // the desk's settings box sends every number, moved or not
+    expect(await late((token) => send(deskPatch, { token, included: 10, price: 25, days: 14 }))).toBe(15);
+    expect(await late((token) => send(deskPatch, { token, price: 40 }))).toBe(40);
+    const sent = async (token: string) => writeProof(kv as never, await seal(), { ...(await stored(token)), sentAt: NOW });
+    expect(await late(sent)).toBe(25);
+  });
+
+  it("never changes on a gallery from before", async () => {
+    await lead("old@x.com", "headshots", [booking()]);
+    for (const was of [15, 25]) {
+      const token = await fromLightroom("");
+      const before = { ...(await stored(token)), stockPrice: undefined };
+      await writeProof(kv as never, await seal(), { ...before, price: was });
+      await send(lrPatch, { token, email: was === 15 ? "maya@x.com" : "old@x.com", included: 10, price: 15, days: 14 });
+      expect(await price(token)).toBe(was);
+    }
   });
 });

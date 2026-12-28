@@ -55,7 +55,7 @@ describe("v3", () => {
     const s = (o: Partial<Session>) =>
       ({ slug: "portraits", name: "", includes: [], photo: { d: "", l: "" }, from: null, paid: false, ...o }) as Session;
     expect(priceLabel(s({ cal: "x/y" }))).toBe("15 min");
-    expect(priceLabel(s({ paid: true, from: 400 }))).toBe("From $400");
+    expect(priceLabel(s({ paid: true, from: 400 }))).toBe("$400");
     expect(priceLabel(s({ paid: true }))).toBe("$100 deposit");
     expect(priceLabel(s({}))).toBe("On request");
   });

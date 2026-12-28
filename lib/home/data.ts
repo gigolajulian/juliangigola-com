@@ -164,7 +164,7 @@ export type BookRow = {
   slug: Extract<SessionSlug, "portraits" | "headshots" | "graduation" | "studio-digitals">;
   name: string;
   len: string;
-  /** What /book shows for it: "From $400", or "$250 deposit" where the price is quoted after (`priceLabel`, lib/booking/catalog). */
+  /** What /book shows for it: "$400", or "$250 deposit" where the price is quoted after (`priceLabel`, lib/booking/catalog). */
   price: string;
   /** The deposit that books it. */
   dep: string;

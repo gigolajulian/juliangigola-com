@@ -71,9 +71,14 @@ export class BookingLock {
       take: ({ key, day, cap }) => this.serial(() => takeQuota(store, String(key), String(day), Number(cap))),
       get: async (id) => ({ record: (await findBooking(store, String(id))) ?? null }),
       byIntent: async (intent) => ({ record: await bookingByIntent(store, String(intent)) }),
-      hold: ({ id, slug, start, take }) =>
+      hold: ({ id, slug, start, take, extras }) =>
         this.serial(() =>
-          holdOwn(store, env.GCAL_OAUTH, { id: String(id), slug: String(slug), start: String(start), take: take && String(take) }, env.INBOX),
+          holdOwn(
+            store,
+            env.GCAL_OAUTH,
+            { id: String(id), slug: String(slug), start: String(start), take: take && String(take), extras: extras && String(extras) },
+            env.INBOX,
+          ),
         ),
       holds: async () => ({ held: Object.values(await liveHolds(store)) }),
       release: (a) =>

@@ -107,6 +107,9 @@ export type LeadEvent = {
   note?: string;
   /** Kinds "payment", "refund", "selects", "invoice-paid" (negative when unmarked): dollars. */
   amount?: number;
+  /** Kind "booking": the session's price and its extras when it was booked, in dollars. Unset for one from before
+      2026-12-28, which is how a new gallery tells an earlier client (`lib/proofs/terms.ts`). */
+  total?: number;
   /** Kind "mail": who it went to, which mail, and the booking it was about. */
   mail?: Sent;
 };

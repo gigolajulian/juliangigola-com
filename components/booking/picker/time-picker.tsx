@@ -51,7 +51,7 @@ export function TimePicker(props: Props) {
   /* While the times load the bar is already there, held off, so it does not
      pop in late on a short screen, where it is the thing at the foot of
      the view (iPhone Duo folded). */
-  const heldBar = (
+  const heldBar = skin?.wall ? undefined : (
     <button type="button" className="btn fill" disabled>
       Continue
     </button>

@@ -2,8 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { extraLines, extraMinutes, extrasTotal, extraWords, parseExtras } from "@/lib/booking/extras";
+import { ExtrasPicker } from "@/components/booking/picker/extras-picker";
 import { cn, emailProblem } from "@/lib/utils";
-import { DepositStep } from "@/components/booking/deposit-step";
+import { DepositStep, LEFT_ROW } from "@/components/booking/deposit-step";
 import { ReferencePicks } from "@/components/reference-picks";
 import { Calendar, rove } from "@/components/booking/flow";
 import { weekdayDateLabel, localDayKey, weekCells } from "@/components/booking/picker/dates";
@@ -81,7 +83,7 @@ export function useStepsLayout({ step, pick, days }: { step: Step; pick: PickedT
     const dir = Math.sign(STEP_AT[step] - STEP_AT[was.current]);
     was.current = step;
     // Back to the taller Time step keeps You’s scroll too; FlowShell only sees forward steps.
-    const rail = v3root.current?.querySelector<HTMLElement>(".rail");
+    const rail = v3root.current?.querySelector<HTMLElement>(".rail,.bw-top");
     if (dir < 0 && rail && rail.getBoundingClientRect().top < 64) rail.scrollIntoView({ block: "start" });
     // The new step's heading takes the focus, so a keyboard or a screen reader starts there, not on <body> (review F15).
     const h = dir ? v3root.current?.querySelector<HTMLElement>(":is(h1,h2)") : null;
@@ -151,6 +153,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     needsWhere,
     opt,
     setOpt,
+    offers,
+    extras,
+    setExtra,
     booked,
     days,
     view,
@@ -197,7 +202,10 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     setGift,
   } = l;
   const { v3steps, v3sub } = stepsCopy(paid, slug, full);
-  const end = pick.min + length;
+  const wall = !!skin.wall;
+  // the extra half hour counts once it is picked, from the details on
+  const long = length + (step === "pick" ? 0 : extraMinutes(slug, extras));
+  const end = pick.min + long;
   const usd = full?.price ?? depositFor(slug);
   const range = `${clockLabel(pick.min)} to ${clockLabel(end)}`;
   // the zone the times are in (Pacific for a shoot in person), on every line that states one (review F1)
@@ -206,7 +214,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
   const rows: [string, React.ReactNode][] = [
     ["Day", weekdayDateLabel(date)],
     ["Time", `${range} ${abbr}`],
-    ["Length", duration(length)],
+    ["Length", duration(long)],
   ];
   const shell = (p: Omit<Parameters<Shell>[0], "steps" | "at" | "sum">) => (
     <div ref={v3root} className="contents">
@@ -227,33 +235,47 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
   );
   if (step === "pay" && deposit) {
     const price = skin.from != null ? `$${skin.from}` : "Quoted";
+    const more = extraLines(slug, extras);
+    const total = skin.from != null ? skin.from + extrasTotal(slug, extras) : null;
+    const away = !!booked.where && !/studio/i.test(booked.where);
     // where the shoot is and what it gets, above the bill (review I3); the place as the done step words it
     const place = full ? full.place.replace(/\.$/, "") : !booked.where || /studio/i.test(booked.where) ? "San Jose studio" : booked.where;
     return (
       <DepositStep
-        shell={(p) => shell(p)}
+        shell={(p) => shell({ ...p, back: wall ? () => backTo("form") : undefined })}
+        wall={
+          wall
+            ? {
+                head: `Hold ${date.toLocaleDateString("en-US", { weekday: "long" })}, ${hourLabel(pick.min)}`,
+                sub: `${weekdayDateLabel(date)}, ${range} ${abbr}. ${place}.`,
+                extras: extrasTotal(slug, extras),
+              }
+            : undefined
+        }
         head={
-          <>
-            <div className="fig">
-              <b>${usd}</b>
-              <span className="lbl mute">
-                Holds {weekdayDateLabel(date)}, {clockLabel(pick.min)} {abbr}
-              </span>
-            </div>
-            <div className="paysum lbl">
-              <p>
-                {skin.name} · {duration(length)} · {place}
-              </p>
-              {skin.includes?.length ? (
-                <p className="mute">
-                  {skin.includes
-                    .filter((x) => !/^(one hour|\d+ minutes)\b/i.test(x))
-                    .slice(0, 2)
-                    .join(" · ")}
+          wall ? null : (
+            <>
+              <div className="fig">
+                <b>${usd}</b>
+                <span className="lbl mute">
+                  Holds {weekdayDateLabel(date)}, {clockLabel(pick.min)} {abbr}
+                </span>
+              </div>
+              <div className="paysum lbl">
+                <p>
+                  {skin.name} · {duration(length)} · {place}
                 </p>
-              ) : null}
-            </div>
-          </>
+                {skin.includes?.length ? (
+                  <p className="mute">
+                    {skin.includes
+                      .filter((x) => !/^(one hour|\d+ minutes)\b/i.test(x))
+                      .slice(0, 2)
+                      .join(" · ")}
+                  </p>
+                ) : null}
+              </div>
+            </>
+          )
         }
         body={deposit}
         refs={refs}
@@ -267,11 +289,11 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
               ]
             : [
                 [`${skin.name}, ${duration(length)}`, price],
-                ["Deposit today", `$${usd}`],
-                ["Balance after the shoot", skin.from != null ? `$${skin.from - usd}` : "Rest of the quote"],
-                ...(!booked.where || /studio/i.test(booked.where)
-                  ? []
-                  : ([[`Travel past ${TRAVEL_MILES} miles`, `Adds $${TRAVEL_NEAR} or $${TRAVEL_FAR}`]] as [string, string][])),
+                ...more.map(([what, cost]): [string, string] => [what, `$${cost}`]),
+                ...(wall && total != null ? ([["Total", `$${total}`]] as [string, string][]) : []),
+                ...(wall ? [] : ([["Deposit today", `$${usd}`]] as [string, string][])),
+                [wall ? LEFT_ROW : "Balance after the shoot", total != null ? `$${total - usd}` : "Rest of the quote"],
+                ...(!away ? [] : ([[`Travel past ${TRAVEL_MILES} miles`, `Adds $${TRAVEL_NEAR} or $${TRAVEL_FAR}`]] as [string, string][])),
               ]
         }
         onBooked={(o) => {
@@ -291,13 +313,16 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     const studio = !booked.where || /studio/i.test(booked.where);
     const lines = paid
       ? [
-          `${weekdayDateLabel(date)}, ${range}, ${duration(length)}.`,
+          `${weekdayDateLabel(date)}, ${range}, ${duration(long)}.`,
+          ...(extras ? [`Extras: ${extraWords(slug, extras).join(", ")}.`] : []),
           studio ? "San Jose studio. I send the address myself, after this confirmation." : `${booked.where}.`,
           full
             ? "Need to move it? Use the link in the confirmation, once, up to 24 hours before."
             : "Need to move it? Use the link in the confirmation, up to 24 hours before.",
           ...(gift === "full"
-            ? ["Paid with a gift code. Nothing to pay on the day."]
+            ? [
+                `Paid with a gift code. ${extras ? `Your extras, $${extrasTotal(slug, extras)}, are due after the shoot.` : "Nothing to pay on the day."}`,
+              ]
             : gift
               ? ["Paid with a gift code. No deposit was charged."]
               : []),
@@ -320,7 +345,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       `UID:${s0}@juliangigola.com`,
       `DTSTAMP:${stamp(s0)}`,
       `DTSTART:${stamp(s0)}`,
-      `DTEND:${stamp(s0 + length * 6e4)}`,
+      `DTEND:${stamp(s0 + long * 6e4)}`,
       `SUMMARY:${skin.name} with Julian Gigola`,
       "END:VEVENT",
       "END:VCALENDAR",
@@ -371,7 +396,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           <label className="lbl mute" htmlFor={id}>
             <span>
               {label}
-              {req ? (
+              {req && !wall ? (
                 <span className="req" aria-hidden="true">
                   {" "}
                   *
@@ -423,6 +448,10 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
         </div>
       );
     };
+    const keepLine =
+      paid && !full ? <p className="lbl mute">If you leave before paying, I keep your email to send you the link back.</p> : null;
+    const where = at && !/studio/i.test(at);
+    const total = skin.from != null ? skin.from + extrasTotal(slug, extras) : null;
     return (
       <form
         ref={refill}
@@ -448,21 +477,23 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       >
         {shell({
           head: "Your details",
+          sub: wall ? `${skin.name}, ${pickLabel(pick)} ${abbr}` : undefined,
+          back: wall ? () => (setBad({}), backTo("pick")) : undefined,
           body: (
             <>
               {/* The photo's summary hides on phones: the day and time stay in view here (booking critique). */}
-              <p className="f-when">
-                {weekdayDateLabel(date)} · {clockLabel(pick.min)} {abbr} · {skin.name}
-              </p>
+              {wall ? null : (
+                <p className="f-when">
+                  {weekdayDateLabel(date)} · {clockLabel(pick.min)} {abbr} · {skin.name}
+                </p>
+              )}
               {/* Two labelled groups (DESIGN.additions F1). */}
               <fieldset className="grp">
                 <legend className="lbl">You</legend>
                 {f("name", "Name", { ac: "name", req: true })}
                 {f("email", "Email", { type: "email", ac: "email", req: true })}
                 {/* What the site does with it: the beacon of `use-abandon.ts`, a paid session's details step only. */}
-                {paid && !full ? (
-                  <p className="lbl mute">If you leave before paying, I keep your email to send you the link back.</p>
-                ) : null}
+                {wall ? null : keepLine}
                 {paid ? null : (
                   <div className="fld" role="group" aria-label="How should I call?">
                     <span className="lbl mute">How should I call?</span>
@@ -485,7 +516,8 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                     </div>
                   </div>
                 )}
-                {f("phone", "Phone", { type: "tel", ac: "tel", req: ring })}
+                {f("phone", wall ? "Phone, optional" : "Phone", { type: "tel", ac: "tel", req: ring })}
+                {wall ? keepLine : null}
               </fieldset>
               <fieldset className="grp">
                 <legend className="lbl">{paid ? "The shoot" : "The call"}</legend>
@@ -551,6 +583,15 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                     </div>
                   </div>
                 )}
+                {wall && offers.length ? (
+                  <ExtrasPicker
+                    slug={slug}
+                    offers={offers}
+                    picked={parseExtras(slug, extras)}
+                    set={setExtra}
+                    turnaround={skin.turnaround}
+                  />
+                ) : null}
                 {paid
                   ? f("notes", "Anything I should know", { area: true })
                   : f("notes", "Anything else", { area: true, ph: "e.g. a cover for my single, two looks" })}
@@ -571,14 +612,27 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                     </Link>
                   </p>
                 ) : null}
+                {wall && total != null ? (
+                  <p className="bx-total">
+                    <span>Total{where ? <small> before travel</small> : null}</span> <output>${total}</output>
+                  </p>
+                ) : null}
               </fieldset>
             </>
           ),
           bar: (
             <>
-              {back("pick")}
-              <button type="submit" className="btn fill" disabled={step === "sending" || step === "check"}>
-                {paid ? `Continue to $${usd} ${full ? "payment" : "deposit"}` : "Book the call"}
+              {wall ? null : back("pick")}
+              <button type="submit" className={wall ? "dp-go" : "btn fill"} disabled={step === "sending" || step === "check"}>
+                {wall ? (
+                  <>
+                    <span>Continue</span> <span>${usd} deposit</span>
+                  </>
+                ) : paid ? (
+                  `Continue to $${usd} ${full ? "payment" : "deposit"}`
+                ) : (
+                  "Book the call"
+                )}
               </button>
               <TurnstilePanel ts={ts} />
             </>

@@ -195,7 +195,7 @@ export function SessionFields(p: FieldsProps) {
           <h3 className="font-display text-xl uppercase tracking-[0]">{session.name}</h3>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Starting price (USD)" hint="Empty means “On request”.">
+            <Field label="Price (USD)" hint="Empty means “On request”.">
               <input
                 type="number"
                 min={0}

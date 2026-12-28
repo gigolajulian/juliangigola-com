@@ -212,6 +212,8 @@ export function standingOf(l: Lead, now: number, log: LeadEvent[] | null = []): 
   const paid = owed > 0 ? `, ${usdTrim(owed)} still owed` : refunded ? "" : ", paid in full";
   const sent = l.quotes?.findLast((q) => q.sentAt && ours(q.sentAt));
   const gift = l.paidInFull && set((e) => e.kind === "booking");
+  // Its extras are not in the gift: the booking's own line says what they come to (`recordBooking`).
+  const extrasDue = /\$\d+ due for the extras/.exec(all.findLast((e) => e.kind === "booking")?.note ?? "")?.[0];
   const shootOn = l.shootOn && ours(shootIso(l.shootOn)) ? shootIso(l.shootOn) : undefined;
   const said = lastMail(l.events);
   return [
@@ -225,7 +227,7 @@ export function standingOf(l: Lead, now: number, log: LeadEvent[] | null = []): 
           sent && `Quote ${sent.no} went out ${day(sent.sentAt!)}.`,
           l.quoteYes && ours(l.quoteYes) && `They said yes on ${day(l.quoteYes)}.`,
           gift
-            ? "A gift paid for the session in full."
+            ? `A gift paid for the session in full.${extrasDue ? ` ${extrasDue}.` : ""}`
             : // A gift no booking on the log places is not this job's deposit either.
               !(l.paidInFull && !all.some((e) => e.kind === "booking")) && !confirmNeeds(l, log ?? []).paid && dealOf(l) !== "collab" && "The deposit is paid.",
         ]),

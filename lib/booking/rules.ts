@@ -139,6 +139,8 @@ export type Booking = {
   phone?: string;
   where?: string;
   notes?: string;
+  /** The extras picked, as `cleanExtras` writes them (`lib/booking/extras.ts`); unset for none. */
+  extras?: string;
   /** The visit's first-touch bucket (`lib/analytics/source.ts`), for the lead's "where they came from". */
   source?: Source;
 };

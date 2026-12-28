@@ -47,7 +47,7 @@ const BOOK: { slug: SessionSlug; title: string; line: string; photo: string; pos
   {
     slug: "portraits",
     title: "Portraits",
-    line: "One hour in the studio or on location, two looks, 20 retouched photos, and crops for web and print.",
+    line: "One hour in the studio or on location, two looks, 15 retouched photos, and crops for web and print.",
     photo: "/work/sonder/01.jpg",
     pos: "50% 30%",
     cta: "Book portraits",
