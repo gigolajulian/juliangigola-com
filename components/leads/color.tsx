@@ -26,6 +26,7 @@ const TABS: Partial<Record<View, string>> = {
   calendar: "oklch(.55 .1 52)",
   proofs: "oklch(.55 .12 2)",
   money: "oklch(.55 .09 160)",
+  rates: "oklch(.55 .09 160)",
   stats: "oklch(.55 .09 122)",
   pages: "oklch(.55 .12 325)",
 };
