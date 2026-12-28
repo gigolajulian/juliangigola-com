@@ -8,14 +8,16 @@
  * Pure, so the form's checks can be tested without Cloudflare.
  * ─────────────────────────────────────────────────────────────── */
 
+import { BUDGETS } from "@/lib/booking/call-questions";
 import { looksLikeEmail } from "@/lib/utils";
 import { MAX } from "@/lib/leads/enquiry";
 
 /** How the lead reads on the desk ("from brand campaign") and in Numbers. */
 export const BRAND_SOURCE = "brand campaign";
 
-/** What the budget picker offers; anything else is dropped. */
-export const BRAND_BUDGETS = ["Under $5k", "$5k to $15k", "$15k to $50k", "$50k and up", "Not sure yet"] as const;
+/** The budgets taken; anything else is dropped. The ranges were this form's buttons until 2026-12-28, still sent by a page
+    opened before then. */
+const BRAND_BUDGETS = [...BUDGETS, "Under $5k", "$5k to $15k", "$15k to $50k", "$50k and up"];
 
 /** Longest answer kept, per field. `campaign` and `message` share the enquiry's own 5000. */
 export const BRAND_MAX = { org: 100, role: 100, timeline: 100, campaign: 3000 } as const;
@@ -27,7 +29,7 @@ export function brandEnquiry(read: (key: string) => string) {
   const org = oneLine(read("org")).slice(0, BRAND_MAX.org);
   const role = oneLine(read("role")).slice(0, BRAND_MAX.role);
   const timeline = oneLine(read("timeline")).slice(0, BRAND_MAX.timeline);
-  const budget = (BRAND_BUDGETS as readonly string[]).includes(read("budget")) ? read("budget") : "";
+  const budget = BRAND_BUDGETS.includes(read("budget")) ? read("budget") : "";
   const campaign = read("campaign");
   const note = read("message");
   const name = read("name");
