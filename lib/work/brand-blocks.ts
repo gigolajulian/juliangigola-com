@@ -52,7 +52,7 @@ const f = (slug: string, ...n: string[]) => n.map((x) => `/work/${slug}/${x}.jpg
 /* The order of /portfolio?d=campaigns (lib/work/portfolio-order.json). sector-07 has no block of its own: its
    frame is the ukiyosunknown block's third, and its project page and its place in the index stay. */
 export const BRANDS: Brand[] = [
-  { slug: "paradox", frames: f("paradox", "01", "03", "11"), year: "2026", mark: [{ client: "paradox" }] },
+  { slug: "paradox", frames: f("paradox", "01", "03", "11"), year: "2026", use: "Social media and web", mark: [{ client: "paradox" }] },
   { slug: "wired-magazine", frames: f("wired-magazine", "05", "03", "15"), year: "2024", use: "Merch release", mark: [{ client: "wired-magazine" }] },
   { slug: "sago", frames: f("sago", "01", "03", "12"), year: "2022–2024", use: "Social media and online store", mark: [{ client: "sago" }] },
   {
@@ -84,7 +84,7 @@ export const BRANDS: Brand[] = [
   { slug: "goodcult", frames: f("goodcult", "01", "04", "14"), year: "2025", use: "Clothing drop", mark: [{ client: "goodcult", cap: { h: 20, w: 110 } }] },
   /* nabu's 79 is a file on disk but not a frame in the project data, so the third pick (32) stands in. */
   { slug: "nabu", frames: f("nabu", "57", "02", "32"), year: "2025", use: "Clothing drop", mark: null },
-  { slug: "the-den-talkshow", frames: f("the-den-talkshow", "01", "02", "07"), year: "2024", mark: [{ src: "/brands/den.png", w: 400, h: 400 }] },
+  { slug: "the-den-talkshow", frames: f("the-den-talkshow", "01", "02", "07"), year: "2024", use: "Social media and YouTube", mark: [{ src: "/brands/den.png", w: 400, h: 400 }] },
   { slug: "glare", frames: f("glare", "01", "02", "04"), year: "2026", use: "Clothing drop", name: "ANGELIQUE BOUTIQUE", mark: null },
   { slug: "sols", frames: f("sols", "01", "02", "07"), year: "2017", use: "Clothing drop", mark: [{ client: "sols" }] },
   { slug: "hua", frames: f("hua", "16", "04", "15"), year: "2026", use: "Clothing drop", mark: [{ client: "hua" }] },
