@@ -20,11 +20,20 @@ export const PRICED: Partial<Record<Kind, "portraits" | "headshots" | "graduatio
 export const MINIMUM: Partial<Record<Kind, number>> = { "Brand campaign": 1200, Wedding: 1500, Event: 600 };
 
 const run = (from: number, to: number, by: number) => Array.from({ length: (to - from) / by + 1 }, (_, i) => from + i * by);
-/** The dial's stops: by $100 to $2,000, by $500 to $10,000, by $1,000 to $20,000 and up. */
-export const STOPS = [...run(500, 2000, 100), ...run(2500, 10000, 500), ...run(11000, 20000, 1000)];
+/** The budget dial's stops, on every form that asks: by $100 to $2,000, by $500 to $10,000, by $1,000 to $20,000, by
+    $2,500 to $50,000 and up. */
+export const STOPS = [...run(500, 2000, 100), ...run(2500, 10000, 500), ...run(11000, 20000, 1000), ...run(22500, 50000, 2500)];
 export const money = (n: number) => `$${n.toLocaleString("en-US")}${n === STOPS[STOPS.length - 1] ? "+" : ""}`;
 export const NOT_SURE = "Not sure yet";
-const BUDGETS = [...STOPS.map(money), NOT_SURE];
+/** What the dial holds: dollars, "Not sure yet", or null until it is set. */
+export type BudgetValue = number | typeof NOT_SURE | null;
+/** The budget in words, as it is sent; "" until it is set. */
+export const budgetSaid = (v: BudgetValue) => (typeof v === "number" ? money(v) : (v ?? ""));
+/** The other way round. Anything the dial does not offer (an old range in a saved draft) is null. */
+export const budgetOf = (said: unknown): BudgetValue => (said === NOT_SURE ? NOT_SURE : (STOPS.find((n) => money(n) === said) ?? null));
+export const BUDGETS = [...STOPS.map(money), NOT_SURE];
+/** The last stop until 2026-12-28, still sent by a page opened before then. */
+const OLD_TOP = "$20,000+";
 
 export const WHENS = ["This month", "Next month", "Later", "No date yet"] as const;
 export type When = (typeof WHENS)[number];
@@ -41,7 +50,7 @@ export function parseAnswers(raw: unknown, now = Date.now()): Partial<Answers> |
   const a = asRecord(raw);
   const one = <T extends string>(v: unknown, list: readonly T[]) => list.find((x) => x === v);
   const kind = one(a.kind, KINDS);
-  const budget = one(a.budget, BUDGETS);
+  const budget = one(a.budget, [...BUDGETS, OLD_TOP]);
   const when = one(a.when, WHENS);
   const month =
     when &&

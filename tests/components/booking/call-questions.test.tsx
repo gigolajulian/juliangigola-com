@@ -75,7 +75,11 @@ describe("the questions before the free call", () => {
     keys("PageDown");
     expect(at()).toBe("$1,400");
     keys("End", "ArrowRight");
-    expect(at()).toBe("$20,000+");
+    expect(at()).toBe("$50,000+");
+    keys("ArrowLeft", "PageDown", "PageDown");
+    expect(at()).toBe("$22,500");
+    keys("ArrowLeft");
+    expect(at()).toBe("$20,000");
     keys("Home", "PageUp");
     expect(at()).toBe("$1,000");
     press("Not sure yet");
@@ -101,7 +105,7 @@ describe("the questions before the free call", () => {
     expect(amount()).toBe("$1,000");
     expect(document.querySelectorAll(".cq-place")[5]).toBe(zero);
     keys("End");
-    expect(amount()).toBe("$20,000+");
+    expect(amount()).toBe("$50,000+");
     press("Not sure yet");
     expect(rolled()).toEqual(["=Open"]);
     // read out whole, once
@@ -233,7 +237,9 @@ describe("the questions before the free call", () => {
     const b = render(<CommissionForm />);
     expect(screen.getByRole("button", { name: /Brand campaign/ }).getAttribute("aria-pressed")).toBe("true");
     press("Continue");
-    for (const name of ["Under $2k", "Later this year"]) expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Later this year" }).getAttribute("aria-pressed")).toBe("true");
+    // the amount itself, on the same dial
+    expect(dial().getAttribute("aria-valuetext")).toBe("$500");
     b.unmount();
     render(<CommissionForm />);
     expect(screen.getByRole("button", { name: /Brand campaign/ }).getAttribute("aria-pressed")).toBe("false");
