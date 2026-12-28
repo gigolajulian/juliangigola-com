@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cssDrift, driftLoop } from "@/lib/motion/drift";
 
 /* The client marks on the homepage and the city pages (a2): one line that drifts
@@ -13,13 +13,19 @@ const MAX_PHONE = 0.35;
 
 export function LogoBand({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [phone, setPhone] = useState<boolean>();
   useEffect(() => {
     const row = ref.current;
     const track = row?.firstElementChild as HTMLElement | null;
     if (!row || !track || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // the marks and their spacing change size at the phone width, so the loop is measured again there
+    const mq = matchMedia("(max-width: 700px)");
+    const again = () => setPhone(mq.matches);
+    mq.addEventListener("change", again);
+    const off = () => mq.removeEventListener("change", again);
     const set = [...track.children];
     const w = track.scrollWidth; // one set, before any copy
-    if (!w) return;
+    if (!w) return off;
     const copies: Element[] = [];
     const fill = () => {
       // enough copies that the line never runs out
@@ -108,6 +114,7 @@ export function LogoBand({ children }: { children: React.ReactNode }) {
     row.addEventListener("focus", enter);
     row.addEventListener("blur", leave);
     return () => {
+      off();
       cancelAnimationFrame(raf);
       drift?.cancel();
       removeEventListener("scroll", wake);
@@ -120,7 +127,7 @@ export function LogoBand({ children }: { children: React.ReactNode }) {
       copies.forEach((n) => n.remove());
       track.style.transform = "";
     };
-  }, []);
+  }, [phone]);
   return (
     // It scrolls sideways, so it takes focus for keyboard scrolling (axe scrollable-region-focusable).
     <div className="lg-row" ref={ref} tabIndex={0} role="region" aria-label="Client marks">

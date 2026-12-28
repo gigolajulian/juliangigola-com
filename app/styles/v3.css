@@ -708,16 +708,16 @@ html:has(.v3 .f-bar){scroll-padding-bottom:96px}}
 .v3 .cg h2{margin:0;font-size:13px}
 .v3 .cg .lg{margin-top:24px;padding-block:28px;border-block:1px solid var(--line)}
 .v3 .cg .lg>div{height:clamp(104px,9.4vw,150px)}
-@media (max-width:1100px){.v3 .cg .lg .mk{transform:scale(1.2)}}
-@media (max-width:800px){.v3 .cg .lg{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:18px;padding-block:14px}
+@media (max-width:1023.98px){.v3 .cg .lg .mk{transform:scale(1.2)}}
+@media (max-width:700px){.v3 .cg .lg{margin-top:18px;padding-block:14px}
 .v3 .cg .lg>div{height:92px}}
-/* one row of them, under the /brand-inquiry form; where ten do not fit it is 5 and 5, and 4, 3, 3 on a phone. The footer's own line closes it. */
+/* one row of them, under the /brand-inquiry form; where ten do not fit it is 5 and 5, and 4, 3, 3 on a phone from 360px. The footer's own line closes it. */
 .v3 .cg-row{margin-top:72px}
 .v3 .cg-row .lg{display:flex;flex-wrap:wrap;justify-content:space-between;gap:28px 24px;margin-top:20px;padding-block:32px;border-bottom:0}
 .v3 .cg-row .lg>div{height:auto}
 .v3 .cg-row .lg .mk{transform:none}
-@media (min-width:641px) and (max-width:1023.98px){.v3 .cg-row .lg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}}
-@media (max-width:640px){.v3 .cg-row{margin-top:48px}.v3 .cg-row .lg{justify-content:center;gap:24px clamp(12px,calc((100vw - 320px) / 3),22px);padding-block:28px}}
+@media (max-width:1023.98px){.v3 .cg-row .lg{display:grid}}
+@media (max-width:700px){.v3 .cg-row{margin-top:48px}.v3 .cg-row .lg{display:flex;justify-content:center;gap:24px clamp(12px,calc((100vw - 320px) / 3),22px);padding:28px max(0px,calc((100vw - 390px) / 2))}}
 .v3 .wtools{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:32px var(--gr) 0 var(--g);padding:8px 0;border-block:1px solid var(--line)}
 .v3 .wsearch{flex:1;width:auto;max-width:460px;border-bottom:0}
 .v3 .wviews{border:0;gap:4px}
@@ -902,7 +902,7 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 @media (min-width:701px) and (max-width:1100px){.v3 .a-cover .foot{grid-template-columns:1fr;gap:0}
 .v3 .a-cover .right{flex-direction:row-reverse;justify-content:space-between;align-items:center;margin-top:14px}
 .v3 .a-cover .right>.lbl,.v3 .a-cover .ctas .btn{white-space:nowrap}}
-/* Tablets: About in one column, the portrait under What I do (Julian). */
+/* Tablets: About in one column, the portrait after the facts (Julian). */
 @media (min-width:801px) and (max-width:1100px){.v3 .about{grid-template-columns:minmax(0,1fr);gap:40px}
 .v3 .ab-text{display:contents}
 .v3 .ab-bio{order:1}.v3 .about .facts{order:2}
