@@ -17,7 +17,7 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import { sealedGate } from "@/lib/admin/gate";
-import { copiesFor, dropProofOpens, findLead, recordLead } from "@/lib/leads/lead-store";
+import { copiesFor, dropProofOpens, recordLead } from "@/lib/leads/lead-store";
 import { HAND_PAY, PAY_METHODS } from "@/lib/leads/leads";
 import {
   cardKey,
@@ -35,9 +35,9 @@ import {
   isFrameId,
   isModel,
   isToken,
+  LIGHTROOM_PRICE,
   orderLock,
   placeFrames,
-  PORTRAITS_INCLUDED,
   proofKey,
   publicId,
   remindState,
@@ -46,6 +46,7 @@ import {
   viewsKey,
   type Proof,
 } from "@/lib/proofs/proof-model";
+import { PORTRAITS_INCLUDED, termsFor } from "@/lib/proofs/terms";
 import { isEmail, logged } from "@/lib/utils";
 import { forDesk, hashPass, listProofs, nextProofId, readProof, writeProof, writeViews } from "@/lib/proofs/proof-store";
 import { deliveryMail, deliveryUrl, proofMail, proofUrl, reminderMail, webImages } from "@/lib/proofs/proof-mail";
@@ -178,27 +179,22 @@ export async function remindPreview(g: Gated, token: unknown) {
 /** A typed email that fails isEmail is refused, so a save never clears the stored one; a blank one still clears it. */
 const badEmail = (v: unknown) => typeof v === "string" && v.trim() !== "" && !isEmail(v);
 
-/** Frames a gallery includes when Julian typed no number: 15 for a Portraits client, by the shoot on their lead. */
-async function includedFor(g: Gated, email?: string): Promise<number> {
-  if (!email) return DEFAULTS.included;
-  const found = await findLead(g.kv, g.s, email).catch(logged("proof desk: shoot type"));
-  // The session itself (its slug or name), not `shootTag`: that also reads "graduation portraits" as Portraits.
-  return /^portraits?( (session|shoot))?$/i.test(found?.lead?.kind?.trim() ?? "") ? PORTRAITS_INCLUDED : DEFAULTS.included;
-}
-
 /** A new gallery. The shoot day from Lightroom (earliest capture date) names it; a plugin that sends none gets today.
-    `lightroom`: its form sends 10 on every gallery, so a 10 from there is the untouched default, not a number Julian typed. */
+    What he typed no number for follows the client (`termsFor`). `lightroom`: its form sends 10 photos at $15 on every gallery,
+    so those two from there are its untouched defaults, not numbers Julian typed. */
 export async function createGallery(g: Gated, b: Record<string, unknown>, lightroom = false) {
   if (badEmail(b.email)) return json({ error: "That email does not look right." }, 400);
   const set = cleanSettings(b);
-  const typed = set.included !== undefined && !(lightroom && set.included === DEFAULTS.included);
-  const included = typed ? set.included! : await includedFor(g, set.email);
+  if (lightroom && set.included === DEFAULTS.included) delete set.included;
+  if (lightroom && set.price === LIGHTROOM_PRICE) delete set.price;
+  const terms = await termsFor(g.kv, g.s, set.email);
   const p: Proof = {
     token: await nextProofId(g.kv, shootDay(b.day) ?? undefined),
     name: set.name ?? "Proofs",
     ...DEFAULTS,
+    ...terms,
     ...set,
-    included,
+    ...(set.price === undefined ? { stockPrice: true } : {}),
     createdAt: new Date().toISOString(),
     frames: [],
     selects: [],
@@ -388,11 +384,19 @@ export async function saveSettings(g: Gated, b: Record<string, unknown>, lightro
   if (p.archivedAt) return archivedRefusal();
   if (badEmail(b.email)) return json({ error: "That email does not look right." }, 400);
   const set = cleanSettings(b);
-  // Lightroom sends its untouched 10 again on every publish: it never takes a Portraits gallery's 20 (or more) back down (the desk can).
+  // Lightroom sends its untouched $15 and 10 again on every publish: the $15 never changes a price, and the 10 never takes a
+  // Portraits gallery's 15 (or more) back down (the desk can do both).
+  if (lightroom && set.price === LIGHTROOM_PRICE) delete set.price;
   if (lightroom && set.included === DEFAULTS.included && p.included >= PORTRAITS_INCLUDED) delete set.included;
   // The client's address came after the gallery was made: the default follows their shoot, until the proofs go out.
   const stillDefault = p.included === DEFAULTS.included && (set.included ?? DEFAULTS.included) === DEFAULTS.included;
-  if (stillDefault && !p.sentAt && set.email && set.email !== p.email) set.included = await includedFor(g, set.email);
+  // The desk sends the price with every save: only one that moved is typed.
+  const stockPrice = p.stockPrice && (set.price ?? p.price) === p.price ? p.stockPrice : undefined;
+  if (!p.sentAt && set.email && set.email !== p.email && (stillDefault || stockPrice)) {
+    const terms = await termsFor(g.kv, g.s, set.email);
+    if (stillDefault) set.included = terms.included;
+    if (stockPrice) set.price = terms.price;
+  }
   // The client's order: the desk sends every frame id, or null for shot order.
   const order = "order" in b ? cleanOrder(b.order, p.frames) : undefined;
   // Lightroom's Custom Order after each publish: published photo ids in order, kept as each frame's place.
@@ -409,6 +413,7 @@ export async function saveSettings(g: Gated, b: Record<string, unknown>, lightro
   const next: Proof = {
     ...p,
     ...set,
+    stockPrice,
     ...pass,
     ...("order" in b ? { order: order ?? undefined } : {}),
     ...(placed ? { frames: placed } : {}),

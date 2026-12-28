@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { PageFoot } from "@/components/site/foot";
 import { DISCIPLINES } from "@/lib/home/data";
-import { Marks } from "@/components/site/duo";
 import { AboutGallery } from "@/components/about/about-gallery";
-import { LogoBand } from "@/components/about/logo-band";
+import { ClientGrid } from "@/components/about/client-marks";
 
-/* JG V3 About (/about): portrait gallery, the justified bio, facts,
-   What I do, the two CTAs, and the client marks as a grid. */
+/* JG V3 About (/about): portrait gallery, the justified bio and facts,
+   the client marks as a still grid, then What I do and the CTAs. */
 
 /* Locked copy (DESIGN.md, Bio). No soft hyphens: words stay whole, and the place names carry
    no-break spaces so they never split. */
@@ -38,38 +37,35 @@ export function About() {
                 <dd>Worldwide</dd>
               </div>
             </dl>
-            <div className="ab-block">
-              <h2 className="lbl mute">What I do</h2>
-              <ol className="svc">
-                {DISCIPLINES.map((d, i) => (
-                  <li key={d}>
-                    <span className="lbl mute">{String(i + 1).padStart(2, "0")}</span>
-                    {d}
-                  </li>
-                ))}
-              </ol>
-            </div>
-            <div className="ctas">
-              <Link className="btn fill" href="/contact/form">
-                Inquire
-              </Link>
-              <Link className="btn" href="/book">
-                Book a session
-              </Link>
-              <Link className="btn" href="/portfolio">
-                See the work
-              </Link>
-              <Link className="btn v4-m2p" href="/bts">
-                Behind the scenes
-              </Link>
-            </div>
           </div>
         </div>
-        <section className="ab-logos">
-          <h2 className="lbl mute">Commissioned and published by</h2>
-          <LogoBand>
-            <Marks cell />
-          </LogoBand>
+        <ClientGrid />
+        <section className="ab-svc" data-no-sink>
+          <div className="ab-block">
+            <h2 className="lbl mute">What I do</h2>
+            <ol className="svc">
+              {DISCIPLINES.map((d, i) => (
+                <li key={d}>
+                  <span className="lbl mute">{String(i + 1).padStart(2, "0")}</span>
+                  {d}
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="ctas">
+            <Link className="btn fill" href="/contact/form">
+              Inquire
+            </Link>
+            <Link className="btn" href="/book">
+              Book a session
+            </Link>
+            <Link className="btn" href="/portfolio">
+              See the work
+            </Link>
+            <Link className="btn v4-m2p" href="/bts">
+              Behind the scenes
+            </Link>
+          </div>
         </section>
         <PageFoot />
       </section>

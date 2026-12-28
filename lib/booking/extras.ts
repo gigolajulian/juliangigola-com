@@ -2,56 +2,48 @@ import { EVENTS, type Rule } from "@/lib/booking/rules";
 
 /* ── extras on a paid session ─────────────────────────────────────
  * Picked on the details step (Julian, 2026-12-27). They go on the balance: the deposit never changes.
- * They travel as one string ("photo:2,time"), which a PaymentIntent's metadata can hold, and are read again by
+ * Extra photos are not among them: they are sold in the gallery, once the client has seen the frames (`lib/proofs`).
+ * They travel as one string ("time,rush"), which a PaymentIntent's metadata can hold, and are read again by
  * `cleanExtras` at every step. The prices are here and never taken from a request.
  * Client-safe: no server imports.
  * ─────────────────────────────────────────────────────────────── */
 
-export type ExtraKey = "photo" | "time" | "second" | "rush";
-/** How many of each; a key left out is none. */
-export type Extras = Partial<Record<ExtraKey, number>>;
+export type ExtraKey = "time" | "second" | "rush";
+export type Extras = Partial<Record<ExtraKey, boolean>>;
 
-export const MAX_PHOTOS = 10;
 export const EXTRA_MINUTES = 30;
-export const EXTRA_PRICE: Record<ExtraKey, number> = { photo: 50, time: 150, second: 100, rush: 100 };
+export const EXTRA_PRICE: Record<ExtraKey, number> = { time: 150, second: 100, rush: 100 };
 
 /** What each session offers, in the order it is listed, by event slug. None for a session not here. */
 const OFFERS: Record<string, ExtraKey[]> = {
-  portraits: ["photo", "time", "rush"],
-  headshots: ["photo", "time"],
-  graduation: ["second", "photo", "time", "rush"],
-  "model-test": ["photo"],
+  portraits: ["time", "rush"],
+  headshots: ["time"],
+  graduation: ["second", "time", "rush"],
 };
 export const offersOf = (slug: string): ExtraKey[] => (Object.hasOwn(OFFERS, slug) ? OFFERS[slug] : []);
 
 /** What the extra half hour is for. */
 const LOOK: Record<string, string> = { headshots: "one more look", graduation: "a third outfit" };
 export const extraName = (slug: string, k: ExtraKey) =>
-  k === "photo"
-    ? "Extra retouched photo"
-    : k === "time"
-      ? `${EXTRA_MINUTES} more minutes, ${LOOK[slug] ?? "a third look"}`
-      : k === "second"
-        ? "Second graduate"
-        : "Photos in 48 hours";
+  k === "time"
+    ? `${EXTRA_MINUTES} more minutes, ${LOOK[slug] ?? "a third look"}`
+    : k === "second"
+      ? "Second graduate"
+      : "Photos in 48 hours";
 
-/** Any extras text as counts this session offers. What it does not offer, or cannot read, is dropped and never an error:
+/** Any extras text as the ones this session offers. What it does not offer, or cannot read, is dropped and never an error:
     the webhook reads this too, and a refusal there would refund a paid booking. */
 export function parseExtras(slug: string, raw: unknown): Extras {
-  const out: Extras = {};
-  if (typeof raw !== "string") return out;
-  const asked = new Map(raw.split(",").map((x): [string, string | undefined] => [x.split(":")[0], x.split(":")[1]]));
-  for (const k of offersOf(slug)) {
-    if (!asked.has(k)) continue;
-    const n = k === "photo" ? Math.min(MAX_PHOTOS, Math.floor(Number(asked.get(k) ?? 1))) : 1;
-    if (n > 0) out[k] = n;
-  }
-  return out;
+  const asked: string[] = typeof raw === "string" ? raw.split(",") : [];
+  return Object.fromEntries(
+    offersOf(slug)
+      .filter((k) => asked.includes(k))
+      .map((k) => [k, true]),
+  );
 }
 export const writeExtras = (slug: string, x: Extras) =>
   offersOf(slug)
     .filter((k) => x[k])
-    .map((k) => (k === "photo" ? `photo:${x[k]}` : k))
     .join(",");
 /** The same text, made safe; "" for none. */
 export const cleanExtras = (slug: string, raw: unknown) => writeExtras(slug, parseExtras(slug, raw));
@@ -61,12 +53,9 @@ export function extraLines(slug: string, raw: unknown): [string, number][] {
   const x = parseExtras(slug, raw);
   return offersOf(slug)
     .filter((k) => x[k])
-    .map((k) => {
-      const n = x[k]!;
-      return [k === "photo" ? `${n} extra retouched photo${n > 1 ? "s" : ""}` : extraName(slug, k), n * EXTRA_PRICE[k]];
-    });
+    .map((k) => [extraName(slug, k), EXTRA_PRICE[k]]);
 }
-/** The extras picked, to sit in one sentence: "2 extra retouched photos, 30 more minutes for a third look". */
+/** The extras picked, to sit in one sentence: "30 more minutes for a third look, photos in 48 hours". */
 export const extraWords = (slug: string, raw: unknown) =>
   extraLines(slug, raw).map(([what]) => (what[0].toLowerCase() + what.slice(1)).replace(", ", " for "));
 export const extrasTotal = (slug: string, raw: unknown) => extraLines(slug, raw).reduce((t, [, usd]) => t + usd, 0);
