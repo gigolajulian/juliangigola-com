@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import raw from "../../content/rates.json";
-import { photosOf } from "@/lib/booking/catalog";
+import { photosOf, SESSIONS } from "@/lib/booking/catalog";
 import { CONTENT } from "@/lib/content";
+import { depositFor } from "@/lib/leads/deposit-terms";
 import { parseRates, RATES } from "@/lib/rates";
 
 const but = (change: (r: typeof raw) => void) => {
@@ -20,6 +21,17 @@ describe("content/rates.json", () => {
     expect(but((r) => (r.travel.nearMiles = 90))).toThrow("travel");
     expect(but((r) => r.offers.portraits.push("album"))).toThrow("offers.portraits");
     expect(but((r) => (r.deposits["model-test"] = 500))).toThrow("deposits.model-test");
+  });
+});
+
+describe("deposits", () => {
+  it("are never more than the session costs", () => {
+    const paid = Object.values(SESSIONS).filter((s) => s.paid);
+    expect(paid).toHaveLength(5);
+    for (const s of paid) expect(depositFor(s.cal!.split("/")[1]), s.slug).toBeLessThanOrEqual(s.from!);
+  });
+  it("a session with no photo count is an error, not a gap in a sentence", () => {
+    expect(() => photosOf("studio-digitals")).toThrow("studio-digitals");
   });
 });
 

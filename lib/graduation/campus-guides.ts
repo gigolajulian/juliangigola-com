@@ -8,7 +8,7 @@
  * photograph of mine is text only.
  */
 
-import { SESSION_TYPES } from "@/lib/booking/catalog";
+import { photosOf, SESSION_TYPES } from "@/lib/booking/catalog";
 
 export type Spot = { name: string; note: string; frames: string[] };
 
@@ -88,7 +88,7 @@ export const CAMPUS_GUIDES: CampusGuide[] = [
         a:
           grad.from === null
             ? "I quote it when you get in touch, and there’s no travel fee for SJSU."
-            : `Graduation photos at SJSU with me are $${grad.from.toLocaleString("en-US")} for 90 minutes on campus. That covers two outfit changes, 25 or more edited photos, and a print release. There’s no travel fee for SJSU.`,
+            : `Graduation photos at SJSU with me are $${grad.from.toLocaleString("en-US")} for 90 minutes on campus. That covers two outfit changes, ${photosOf("graduation")}, and a print release. There’s no travel fee for SJSU.`,
       },
       {
         q: "When should I book my SJSU grad photos?",

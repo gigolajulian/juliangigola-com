@@ -1,7 +1,7 @@
 /* ── my public prices, other than the sessions' own ───────────────
  * `content/rates.json`, checked at build: deposits, the model test, extras and travel. A session's price, photos and
- * words are in `content/site.json`, which Pages and work edits too. Every price on the site, in the mails and on the desk
- * reads one of the two; nothing types a figure again. The repo is public: a private rate never goes in either file.
+ * words are in `content/site.json`, which Pages and work edits too. Still typed elsewhere: an extra gallery photo
+ * (`lib/proofs/`) and cover design (`lib/booking/service-pages.ts`). The repo is public: a private rate never goes in either file.
  * A bad field throws, so the deploy fails and the site keeps its last good prices.
  * Client-safe. Relative imports, as in `lib/content.ts`.
  * ─────────────────────────────────────────────────────────────── */

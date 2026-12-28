@@ -239,8 +239,13 @@ export const SESSIONS = Object.fromEntries(Object.entries(LISTED).map(([k, s]) =
   SessionSlug,
   Session
 >;
-/** The photos a session comes with, as it lists them: "15 retouched photos", "25 or more edited photos". "" for none. */
-export const photosOf = (slug: SessionSlug) => SESSIONS[slug].includes.find((x) => /^\d+( or more)? \w+ photos$/.test(x)) ?? "";
+/** The photos a session comes with, as it lists them: "15 retouched photos", "25 or more edited photos".
+    Throws for a session with no count, so a page that prints it fails the build instead of saying "Your  are ready". */
+export const photosOf = (slug: SessionSlug) => {
+  const said = SESSIONS[slug].includes.find((x) => /^\d+( or more)? (retouched|edited) photos$/.test(x));
+  if (!said) throw new Error(`${slug}: "includes" should say its photos, like "15 retouched photos".`);
+  return said;
+};
 export const isSession = (s?: string): s is SessionSlug => !!s && Object.hasOwn(SESSIONS, s);
 /** The fixed price of the session a booking's event belongs to ("digitals" → studio digitals, $300), or null for one quoted
     by hand (weddings) or with no price set. The lead desk takes it as the quote (`recordBooking`). */
