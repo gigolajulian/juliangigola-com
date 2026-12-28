@@ -3,7 +3,7 @@
 import { everyKey, type InboxKV } from "@/lib/kv";
 import type { Sealer } from "@/lib/seal";
 import { logged } from "@/lib/utils";
-import type { OwnKind, OwnKinds } from "./own";
+import { forDrafts, type OwnKind, type OwnKinds } from "./own";
 
 const prefix = (kind: OwnKind) => `own:${kind}:`;
 /** KV metadata holds 1024 bytes as JSON. */
@@ -25,9 +25,8 @@ export async function listOwn<K extends OwnKind>(kv: InboxKV, s: Pick<Sealer, "o
 export const ratesForDrafts = (kv: InboxKV, s: Pick<Sealer, "open">) =>
   listOwn(kv, s, "rate").then(
     (all) =>
-      all
-        .filter((r) => r.reply)
-        .map((r) => `${r.name}: $${r.price.toLocaleString("en-US")}${[r.length, r.photos].filter(Boolean).map((x) => `, ${x}`).join("")}.`)
+      forDrafts(all)
+        .map((r) => r.line)
         .join("\n") || undefined,
     logged("rates for drafts"),
   );

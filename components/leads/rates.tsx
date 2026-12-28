@@ -18,13 +18,12 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Page } from "@/components/leads/lists";
 import { FormEnd, newId, Panel, useDraft, useOwn, useRead } from "@/components/leads/own";
 import { FailedRetry, LoadingRows } from "@/components/leads/states";
-import { useUnsaved } from "@/components/leads/unsaved";
 import { adminCall } from "@/lib/admin/admin-call";
 import type { ContractTemplate } from "@/lib/contracts/contract";
 import { deskCall, type Size } from "@/lib/leads/lead-desk";
 import type { Template } from "@/lib/leads/lead-crm";
-import type { Rate } from "@/lib/leads/own";
-import { FAR_MILES, FREE_MILES, ownRate, PLACES, SITE_RATES, strays, usd, type DeskRate, type Words } from "@/lib/leads/rates";
+import { forDrafts, type Rate } from "@/lib/leads/own";
+import { FAR_MILES, fineId, FREE_MILES, ownRate, PLACES, SITE_RATES, strays, usd, type DeskRate, type Words } from "@/lib/leads/rates";
 
 const GROUPS: [DeskRate["group"], string][] = [
   ["Sessions", "Sessions"],
@@ -35,7 +34,7 @@ const cost = (r: DeskRate) => (r.price === null ? "By quote" : usd(r.price));
 
 function Row({ r, on, pick }: { r: DeskRate; on: boolean; pick: () => void }) {
   return (
-    <button type="button" className="jgr-row" aria-pressed={on} onClick={pick}>
+    <button type="button" id={`rate-${r.id}`} className="jgr-row" aria-pressed={on} onClick={pick}>
       <span>
         <b>{r.name}</b>
         {r.sub ? <small>{r.sub}</small> : null}
@@ -90,17 +89,29 @@ function SiteRate({ r }: { r: DeskRate }) {
   );
 }
 
-function OwnForm({ rate, set, size, end }: { rate: Rate; set: (r: Rate) => void; size: "sm" | "lg"; end: React.ReactNode }) {
+function OwnForm({
+  rate,
+  set,
+  size,
+  focus,
+  end,
+}: {
+  rate: Rate;
+  set: (r: Rate) => void;
+  size: "sm" | "lg";
+  focus: boolean;
+  end: React.ReactNode;
+}) {
   const over = !!rate.deposit && !!rate.price && rate.deposit > rate.price;
-  const text = (k: "photos" | "length" | "back") => (v: string) => set({ ...rate, [k]: v || undefined });
+  const text = (k: "photos" | "length" | "back") => (v: string) => set({ ...rate, [k]: v.slice(0, 60) || undefined });
   return (
     <div className="jgr-form">
-      <TextInput label="Name" size={size} value={rate.name} onChange={(v) => set({ ...rate, name: v })} />
+      <TextInput label="Name" size={size} hasAutoFocus={focus} value={rate.name} onChange={(v) => set({ ...rate, name: v.slice(0, 60) })} />
       <div className="jgr-two">
         <NumberInput
           label="Price, $"
           size={size}
-          min={1}
+          min={0}
           step={1}
           value={rate.price || null}
           onChange={(v) => set({ ...rate, price: Math.round(v ?? 0) })}
@@ -120,7 +131,7 @@ function OwnForm({ rate, set, size, end }: { rate: Rate; set: (r: Rate) => void;
       <TextInput label="Delivered in" size={size} placeholder="2 weeks" value={rate.back ?? ""} onChange={text("back")} />
       <Switch
         label="Reply drafts may mention it"
-        description="Off, no draft ever sees it."
+        description="Off, no draft is given it."
         value={!!rate.reply}
         onChange={(on) => set({ ...rate, reply: on || undefined })}
       />
@@ -133,7 +144,7 @@ const blank = (): Rate => ({ id: newId(), at: new Date().toISOString(), name: ""
 
 export function RatesDesk({ size, toTemplates }: { size: Size; toTemplates: () => void }) {
   const phone = size === "phone";
-  const own = useOwn("rate");
+  const own = useOwn("rate", "setting");
   const words = useRead<Words[]>(async () => {
     const [mail, papers] = await Promise.all([
       deskCall<{ templates: Template[] }>({ path: "/templates" }),
@@ -145,69 +156,97 @@ export function RatesDesk({ size, toTemplates }: { size: Size; toTemplates: () =
     ];
   });
   const [pick, setPick] = React.useState<string | null>(null);
-  // Kept while the sheet slides away, so it does not empty on the way down.
   const [up, setUp] = React.useState(false);
-  const draft = useDraft<Rate>();
+  /** The private rate the sheet still shows while it slides away. */
+  const [last, setLast] = React.useState<Rate | null>(null);
+  /** Save was pressed on a form that cannot be saved: say why. */
+  const [tried, setTried] = React.useState(false);
   const mine = own.list("rate");
-  const saved = mine.find((r) => r.id === draft.form?.id);
-  useUnsaved(draft.form, saved ?? (draft.form ? { ...draft.form, name: "", price: 0 } : draft.form));
+  const draft = useDraft<Rate>({ rows: mine, key: "rate" });
+  const { form: f, typed } = draft;
+  const open = !!f || up;
+  const shown = f ?? (phone && !open ? last : null);
+  const saved = mine.find((r) => r.id === shown?.id);
 
-  const all = [...SITE_RATES, ...mine.map(ownRate)];
-  const odd = words.data && own.ready ? strays(words.data, all) : [];
+  const given = new Set(forDrafts(mine).map((r) => r.id));
+  const all = [...SITE_RATES, ...mine.map((r) => ownRate(r))];
+  const fine = new Set(own.list("setting").map((s) => s.id));
+  const odd = words.data && own.ready ? strays(words.data, all).filter((o) => !fine.has(fineId(o))) : [];
   const site = SITE_RATES.find((r) => r.id === pick) ?? (phone ? undefined : SITE_RATES[0]);
-  const typed = !!draft.form && JSON.stringify(draft.form) !== JSON.stringify(saved ?? { ...draft.form, name: "", price: 0 });
 
-  const choose = (id: string) => {
-    if (typed && draft.form!.id !== id) return own.say({ text: "Save or cancel the one that is open first." });
-    const r = mine.find((x) => x.id === id);
+  const show = (id: string, r?: Rate) => {
+    setLast(null);
+    setTried(false);
     if (r) draft.open(r);
     else draft.close();
     setPick(id);
-    setUp(true);
+    setUp(!r);
+  };
+  const choose = (id: string) => {
+    if (f?.id === id) return;
+    if (typed) return own.say({ text: "Save or cancel the one that is open first." });
+    show(
+      id,
+      mine.find((x) => x.id === id),
+    );
   };
   const add = () => {
     if (typed) return own.say({ text: "Save or cancel the one that is open first." });
     const r = blank();
-    draft.open(r);
-    setPick(r.id);
-    setUp(true);
+    show(r.id, r);
   };
   const close = () => {
+    // The panel beside the list goes with its form, so what he pressed in it hands the focus back. A sheet does that itself.
+    if (!phone) document.getElementById(saved ? `rate-${saved.id}` : "rate-add")?.focus();
+    setLast(f);
     draft.close();
     setUp(false);
-    setPick(null);
+    if (!phone) setPick(null);
   };
-  const f = draft.form;
-  const ok = !!f && !!f.name.trim() && f.price > 0 && (f.deposit ?? 0) <= f.price;
+  const remove = (r: Rate) => {
+    void own.drop("rate", r, `${r.name} removed.`);
+    close();
+    if (!phone) document.getElementById("rate-add")?.focus();
+  };
+  const wrong = !f?.name.trim()
+    ? "The rate needs a name."
+    : f.price <= 0
+      ? "Type a price above zero."
+      : (f.deposit ?? 0) > f.price
+        ? "The deposit is more than the price."
+        : "";
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!f || !ok) return;
+    if (!f) return;
+    if (!typed && saved) return phone ? close() : undefined;
+    if (wrong) return setTried(true);
     const r = { ...f, name: f.name.trim() };
-    const sent = own.save("rate", r, `${r.name} saved.`);
-    draft.done(sent);
-    // A save that fails brings the words back, and the place to see them in.
-    void sent.then((went) => went || (setPick(r.id), setUp(true)));
-    setUp(false);
-    setPick(null);
+    setLast(r);
+    setTried(false);
+    draft.done(own.save("rate", r, `${r.name} saved.`), phone ? undefined : r);
   };
 
-  const title = f ? saved?.name || "New private rate" : (site?.name ?? "");
-  const body = f ? (
-    <form onSubmit={save}>
+  const title = shown ? saved?.name || (f ? "New private rate" : shown.name) : (site?.name ?? "");
+  const why = tried && wrong ? wrong : draft.why;
+  const body = shown ? (
+    <form onSubmit={save} noValidate>
       <OwnForm
-        rate={f}
+        rate={shown}
         set={draft.set}
         size={phone ? "lg" : "sm"}
+        focus={!saved && !phone}
         end={
-          <FormEnd
-            size={phone ? "lg" : "sm"}
-            ok={ok && typed}
-            cancel={close}
-            drop={saved && (() => (void own.drop("rate", saved, `${saved.name} removed.`), close()))}
-          />
+          <>
+            {why ? (
+              <p className="jgr-why" role="alert">
+                {why}
+              </p>
+            ) : null}
+            <FormEnd size={phone ? "lg" : "sm"} ok cancel={close} drop={saved && (() => remove(saved))} />
+          </>
         }
       />
-      <Where r={ownRate(f)} />
+      <Where r={ownRate(shown, !saved?.reply || given.has(saved.id))} />
     </form>
   ) : site ? (
     <SiteRate r={site} />
@@ -226,7 +265,21 @@ export function RatesDesk({ size, toTemplates }: { size: Size; toTemplates: () =
           <ul className="jgr-odd">
             {odd.map((o) => (
               <li key={o.from + o.said}>
-                {o.from} says {o.said}.
+                <span>
+                  {o.from} says {o.said}.
+                </span>
+                <Button
+                  label="Fine as is"
+                  variant="ghost"
+                  size={phone ? "lg" : "sm"}
+                  onClick={() =>
+                    void own.save(
+                      "setting",
+                      { id: fineId(o), at: new Date().toISOString(), value: 1 },
+                      `${o.said} is not named again there.`,
+                    )
+                  }
+                />
               </li>
             ))}
           </ul>
@@ -246,7 +299,16 @@ export function RatesDesk({ size, toTemplates }: { size: Size; toTemplates: () =
           </Panel>
           <Panel
             title="Only you"
-            end={<Button label="Add a rate" variant="secondary" size={phone ? "lg" : "sm"} isDisabled={!own.ready} onClick={add} />}
+            end={
+              <Button
+                id="rate-add"
+                label="Add a rate"
+                variant="secondary"
+                size={phone ? "lg" : "sm"}
+                isDisabled={!own.ready}
+                onClick={add}
+              />
+            }
           >
             <Text color="secondary">Kept locked on the desk. Never in the site&apos;s files, which are public.</Text>
             {own.failed ? (
@@ -254,21 +316,26 @@ export function RatesDesk({ size, toTemplates }: { size: Size; toTemplates: () =
             ) : !own.ready ? (
               <LoadingRows rows={2} />
             ) : mine.length ? (
-              mine.map((r) => <Row key={r.id} r={ownRate(r)} on={!phone && f?.id === r.id} pick={() => choose(r.id)} />)
+              mine.map((r) => <Row key={r.id} r={ownRate(r, given.has(r.id))} on={!phone && f?.id === r.id} pick={() => choose(r.id)} />)
             ) : (
               <Text color="secondary">None yet. A half day, a full day or a year of usage would go here.</Text>
             )}
           </Panel>
         </div>
         {phone ? (
-          <BottomSheet isOpen={up && !!body} onOpenChange={(o) => !o && close()} label={title} height="capped">
+          <BottomSheet
+            isOpen={open && !!body}
+            onOpenChange={(o) => !o && (!typed || window.confirm("Close it? What you typed is not saved and will be lost.")) && close()}
+            label={title}
+            height="capped"
+          >
             <HStack gap={2} vAlign="center">
               <Heading level={2}>{title}</Heading>
             </HStack>
             {body}
           </BottomSheet>
         ) : (
-          <div className="jgr-side">
+          <div className="jgr-side" key={f?.id ?? site?.id}>
             <Panel title={title}>{body}</Panel>
           </div>
         )}
@@ -282,7 +349,7 @@ const RATES_CSS = `
 .jgr[data-size=mid]{grid-template-columns:minmax(0,1fr) 340px}
 .jgr[data-size=phone]{grid-template-columns:minmax(0,1fr)}
 .jgr-lists{display:grid;gap:14px;min-width:0}
-.jgr-side{position:sticky;top:0;min-width:0}
+.jgr-side{position:sticky;top:0;min-width:0;max-height:calc(100dvh - 157px);overflow-y:auto;scrollbar-width:thin;border-radius:20px}
 .jgr-g{margin:0;padding:12px 8px 4px;font-size:13px;color:var(--color-text-secondary)}
 .jgr-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;width:100%;min-height:56px;padding:8px;border:0;border-radius:12px;background:none;color:var(--color-text-primary);font:400 14px/1.4 var(--font-family-body);letter-spacing:0;text-align:start;cursor:pointer}
 .jgr-row b{display:block;font-size:16px;font-weight:500;overflow-wrap:anywhere}.jgr-row small{display:block;font-size:13px;color:var(--color-text-secondary)}
@@ -296,5 +363,6 @@ const RATES_CSS = `
 .jgr-where>div{display:grid;grid-template-columns:126px minmax(0,1fr);gap:12px;padding:8px 0}
 .jgr-where dt{color:var(--color-text-secondary)}.jgr-where dd{margin:0;color:var(--color-text-primary);overflow-wrap:anywhere}.jgr-where dd[data-no]{color:var(--color-text-secondary)}
 .jgr-gets,.jgr-odd{margin:0;padding:0;list-style:none;display:grid;gap:4px;font:400 14px/1.45 var(--font-family-body);color:var(--color-text-primary)}
+.jgr-odd li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between}.jgr-why{margin:0;font:500 14px/1.45 var(--font-family-body);color:var(--color-text-primary)}
 .jgr-form{display:grid;gap:12px}.jgr-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
 @media (prefers-reduced-motion:no-preference){.jgr-row{transition:background-color .16s}}`;

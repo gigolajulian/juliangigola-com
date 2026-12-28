@@ -64,7 +64,7 @@ function session(slug: SessionSlug): DeskRate {
     says: {
       "Booking page": `${join(price, photos)}. ${usd(dep)} deposit`,
       "Confirmation email": `${usd(dep)} paid, ${usd(s.from - dep)} due after the shoot`,
-      "Client gallery": `Includes ${/^\d+/.exec(photos ?? "")?.[0] ?? DEFAULTS.included} photos`,
+      "Client gallery": `Includes ${/^\d+/.exec(photos ?? "")?.[0] ?? DEFAULTS.included} photos, on new bookings`,
       // The drafts read the sessions in site.json, and the model test is not one of them.
       ...(CONTENT.sessions.some((x) => x.slug === slug) ? { "Reply drafts": `${price}, ${usd(dep)} deposit` } : {}),
       Invoices: `${price}, less the ${usd(dep)} deposit`,
@@ -82,7 +82,12 @@ const extra = (id: keyof typeof EXTRA_PRICE, name: string): DeskRate => {
     name,
     sub: `With ${on.map((s) => s.name).join(", ")}`,
     price: EXTRA_PRICE[id],
-    says: { "Booking page": `Adds ${price}`, "Confirmation email": "On the balance", Invoices: `${price} in the total` },
+    says: {
+      "Booking page": `Adds ${price}`,
+      "Confirmation email": "On the balance",
+      Invoices: `${price} in the total`,
+      Contracts: "In the total",
+    },
   };
 };
 const travel = (id: string, far: number, fee: number): DeskRate => ({
@@ -106,9 +111,9 @@ export const SITE_RATES: DeskRate[] = [
     sub: "Each, sold in the gallery only",
     price: DEFAULTS.price,
     says: {
-      "Booking page": `More from your gallery for ${usd(DEFAULTS.price)} each`,
-      "Confirmation email": `More for ${usd(DEFAULTS.price)} each`,
-      "Client gallery": `${usd(DEFAULTS.price)} each`,
+      "Booking page": `More for ${usd(DEFAULTS.price)} each, where a count is promised`,
+      "Confirmation email": `More for ${usd(DEFAULTS.price)} each, where a count is promised`,
+      "Client gallery": `${usd(DEFAULTS.price)} each, on new bookings`,
     },
   },
   extra("time", `${EXTRA_MINUTES} more minutes`),
@@ -118,8 +123,8 @@ export const SITE_RATES: DeskRate[] = [
   travel("far", TRAVEL_FAR_MILES, TRAVEL_FAR),
 ];
 
-/** A private rate as the list shows it. */
-export const ownRate = (r: Rate): DeskRate => ({
+/** A private rate as the list shows it. `room`: a reply draft has room for it. */
+export const ownRate = (r: Rate, room = true): DeskRate => ({
   id: r.id,
   group: "Only you",
   name: r.name,
@@ -130,22 +135,54 @@ export const ownRate = (r: Rate): DeskRate => ({
   length: r.length,
   back: r.back,
   says: {
-    "Reply drafts": r.reply ? `${r.name}, ${usd(r.price)}` : "Off. Drafts never mention it",
+    "Reply drafts": !r.reply
+      ? "Off. Drafts are not given it"
+      : !r.name.trim() || !r.price
+        ? "Name and price it first"
+        : room
+          ? `${r.name}, ${usd(r.price)}`
+          : "On, but a draft has no room for it. Turn another off",
     Invoices: "You type it on the lead",
     Contracts: "You type it on the lead",
   },
 });
 
 export type Words = { from: string; text: string };
-/** Dollar figures and retouched-photo counts typed by hand in his saved words that match no rate: the old price a template still says. */
+const NAMES: Partial<Record<string, RegExp>> = {
+  portraits: /\bportraits?\b/i,
+  headshots: /\bheadshots?\b/i,
+  graduation: /\bgrad(?:uation|uates?|s)?\b/i,
+  "model-test": /\bmodel tests?\b/i,
+  [DIGITALS]: /\bdigitals\b/i,
+  weddings: /\bweddings?\b/i,
+};
+const FIGURE =
+  /\$\s?(\d+(?:,\d{3})*(?:\.\d+)?)(k\b)?(?:(?:\s?[-\u2013]\s?\$?|\s?to\s?\$)(\d+(?:,\d{3})*(?:\.\d+)?)(k\b)?)?|\b(\d+(?:,\d{3})*(?:\.\d+)?)\s?(?:dollars|usd)\b/gi;
+const COUNT = /\b(\d+)(?: or more)?((?: (?:retouched|edited|final))*) (?:photos|images|pictures)\b/gi;
+const dollars = (n?: string, k?: string) => (n ? [Number(n.replaceAll(",", "")) * (k ? 1000 : 1)] : []);
+/** Prices and photo counts typed by hand in his saved words that match no rate: the old price a template still says. A sentence that
+    names a rate is held to that rate, the extras and travel; one that names none, to every rate. */
 export function strays(words: Words[], rates: DeskRate[]): { from: string; said: string }[] {
-  const money = new Set(rates.flatMap((r) => [r.price, r.deposit, r.price && r.deposit ? r.price - r.deposit : null]));
-  const photos = new Set(rates.map((r) => r.photos));
   return words.flatMap(({ from, text }) => {
-    const usds = [...text.matchAll(/\$(\d{1,3}(?:,\d{3})+|\d+)(?!\d)/g)]
-      .filter((m) => !money.has(Number(m[1].replaceAll(",", ""))))
-      .map((m) => `$${m[1]}`);
-    const counts = [...text.matchAll(/\b\d+(?: or more)? (?:retouched|edited) photos\b/g)].map((m) => m[0]).filter((x) => !photos.has(x));
-    return [...new Set([...usds, ...counts])].map((said) => ({ from, said }));
+    const odd = text.split(/\n|(?<=[.?!])\s+/).flatMap((line) => {
+      const named = rates.filter(
+        (r) => NAMES[r.id]?.test(line) || (r.group === "Only you" && line.toLowerCase().includes(r.name.toLowerCase())),
+      );
+      const held = named.length ? [...named, ...rates.filter((r) => r.group === "Extras" || r.group === "Travel")] : rates;
+      const money = new Set(held.flatMap((r) => [r.price, r.deposit, r.price && r.deposit ? r.price - r.deposit : null]));
+      const counts = new Set(held.flatMap((r) => (r.photos && /\d/.test(r.photos) ? [parseInt(r.photos, 10)] : [])));
+      return [
+        ...[...line.matchAll(FIGURE)]
+          .flatMap((m) => [...dollars(m[1], m[2]), ...dollars(m[3], m[4]), ...dollars(m[5])])
+          .filter((n) => !money.has(n))
+          .map(usd),
+        // "3 photos you like" is no promise: without a rate's name or "retouched" beside it, a count is left alone.
+        ...[...line.matchAll(COUNT)].filter((m) => counts.size && (named.length || m[2]) && !counts.has(Number(m[1]))).map((m) => m[0]),
+      ];
+    });
+    return [...new Set(odd)].map((said) => ({ from, said }));
   });
 }
+/** The setting that says one of these is fine as it is. */
+export const fineId = (o: { from: string; said: string }) =>
+  `fine-${[...`${o.from}|${o.said}`].reduce((h, c) => (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0, 5381).toString(36)}`;

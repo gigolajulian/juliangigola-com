@@ -32,6 +32,15 @@ export type Rate = Base & { name: string; price: number; deposit?: number; photo
 export type OwnKinds = { todo: Todo; pitch: Pitch; cost: Cost; gear: Gear; renewal: Renewal; bag: Bag; touch: Touch; edit: Edit; setting: Setting; rate: Rate };
 export type OwnKind = keyof OwnKinds;
 
+/** The most a reply draft is given of his rates, in characters. */
+export const RATES_CHARS = 1500;
+const rateLine = (r: Rate) => `${r.name}: $${r.price.toLocaleString("en-US")}${[r.length, r.photos].filter(Boolean).map((x) => `, ${x}`).join("")}.`;
+/** The rates a reply draft is given: those with their switch on, whole lines only, until there is no room. */
+export function forDrafts(rates: Rate[]) {
+  let room = RATES_CHARS;
+  return rates.filter((r) => r.reply && (room -= rateLine(r).length + 1) >= 0).map((r) => ({ id: r.id, line: rateLine(r) }));
+}
+
 /** YYYY-MM-DD, and a day that exists. */
 export const isDay = (v: unknown): v is string => {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
