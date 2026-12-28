@@ -106,20 +106,16 @@ const fill = () => {
 
 describe("the extras", () => {
   const total = () => document.querySelector(".bx-total output")!.textContent;
-  it("add to the total as they are picked, up to ten photos", async () => {
+  it("add to the total as they are picked, with no photos among them", async () => {
     await openWall("11:00 AM");
     expect(total()).toBe("$650");
-    const more = screen.getByRole("button", { name: "One more photo" });
-    fireEvent.click(more);
-    expect(total()).toBe("$700");
-    for (let i = 0; i < 12; i++) fireEvent.click(more);
-    expect(total()).toBe("$1150");
+    expect(screen.queryByText(/extra retouched photo/i)).toBeNull();
     const time = screen.getByRole("button", { name: "30 more minutes, a third look" });
     fireEvent.click(time);
     expect(time.getAttribute("aria-pressed")).toBe("true");
-    expect(total()).toBe("$1300");
+    expect(total()).toBe("$800");
     fireEvent.click(time);
-    expect(total()).toBe("$1150");
+    expect(total()).toBe("$650");
   });
 
   it("leave the half hour out where the next one is taken", async () => {
