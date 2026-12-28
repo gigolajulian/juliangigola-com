@@ -92,11 +92,14 @@ import {
   IconRail,
   isView,
   Nav,
+  openPhotos,
+  PHOTOS_ID,
   More,
   PlusGlyph,
   Rail,
   sectionOf,
   TabBar,
+  usePhotos,
   type Found,
   type View,
 } from "@/components/leads/desk-nav";
@@ -189,7 +192,7 @@ function useStoredFlag(key: string): [boolean, (on: boolean) => void] {
 export type SiteLink = { href: string; label: string; group: "Projects" | "Pages" };
 
 /** What the Ctrl or Cmd K palette offers: every lead by name, email, shoot or stage, actions on the open lead, then every page. */
-function finderItems(leads: LeadSummary[] | null, openName: string | undefined, site: SiteLink[] = []): Found[] {
+function finderItems(leads: LeadSummary[] | null, openName: string | undefined, site: SiteLink[] = [], photos = false): Found[] {
   return [
     ...(leads ?? [])
       .filter((l) => !l.trashedAt && l.id)
@@ -212,7 +215,7 @@ function finderItems(leads: LeadSummary[] | null, openName: string | undefined, 
         ]
       : []),
     { id: "go:new", label: "New lead", auxiliaryData: { group: "Do", words: ["add", "lead"] } },
-    ...goItems(),
+    ...goItems(photos),
     // Public projects and pages: picking one opens it in a new tab.
     ...site.map((l) => ({ id: `site:${l.href}`, label: l.label, auxiliaryData: { group: l.group, words: [l.href] } })),
   ];
@@ -496,7 +499,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
     return () => removeEventListener("keydown", on);
   }, []);
   const openName = leads?.find((l) => l.id === open)?.name;
-  const items = React.useMemo(() => finderItems(leads, openName, site), [leads, openName, site]);
+  const photos = usePhotos();
+  const items = React.useMemo(() => finderItems(leads, openName, site, photos), [leads, openName, site, photos]);
   const plainFinder = React.useMemo(() => createStaticSource<Found>(items, { keywords: (i) => i.auxiliaryData?.words ?? [] }), [items]);
   const wide = useFinder({ on: LEAD_KEYS, isOpen: finding, items, leads, mail });
   // Astryx follows the site's own light/dark (html[data-theme], dark when unset), so the ink matches the page behind it.
@@ -1291,7 +1295,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                 }
                 return;
               }
-              if (id.startsWith("site:")) window.open(id.slice(5), "_blank", "noopener");
+              if (id === PHOTOS_ID) openPhotos();
+              else if (id.startsWith("site:")) window.open(id.slice(5), "_blank", "noopener");
               else if (id.startsWith("go:")) {
                 if (isView(page)) show(page);
               } else if (id.startsWith("do:")) setAsk({ do: id.slice(3) as LeadAsk["do"], n: Date.now() });
