@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DELETE, GET, POST } from "@/app/api/leads/own/route";
+import { ratesForDrafts } from "@/lib/leads/own-store";
 import { sealer } from "@/lib/seal";
 import { FakeKV, LEADS_KEY, TEST_ACCESS } from "../fakes";
 
@@ -70,5 +71,30 @@ describe("/api/leads/own", () => {
     expect((await add("todo", { id: "a:b", text: "x" })).status).toBe(400);
     expect((await call("DELETE", { body: { kind: "todo", id: "../lead" } })).status).toBe(400);
     expect(kv.puts).toEqual([]);
+  });
+
+  it("turns a rate's switch off, and clears its deposit, by naming only those fields", async () => {
+    await add("rate", { id: "a", name: "Half day", price: 1111, deposit: 200, reply: true });
+    await call("POST", { body: { kind: "rate", item: { id: "a" }, fields: ["reply", "deposit"] } });
+    const [got] = (await list("rate")).rate;
+    expect(got).toMatchObject({ name: "Half day", price: 1111 });
+    expect(got).not.toHaveProperty("reply");
+    expect(got).not.toHaveProperty("deposit");
+  });
+
+  it("drafts with no rates when the list cannot be read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = { ...kv, list: async () => Promise.reject(new Error("KV is down")) };
+    expect(await ratesForDrafts(broken as never, (await sealer(LEADS_KEY))!)).toBeUndefined();
+  });
+
+  it("gives a reply draft only the private rates he let it quote, and stores none in the clear", async () => {
+    await add("rate", { id: "a", name: "Half day", price: 1111, length: "4 hours", reply: true });
+    await add("rate", { id: "b", name: "Full day", price: 2222 });
+    expect(JSON.stringify([...kv.data.entries()])).not.toMatch(/1111|2222|Full day/);
+    const s = (await sealer(LEADS_KEY))!;
+    expect(await ratesForDrafts(kv as never, s)).toBe("Half day: $1,111, 4 hours.");
+    await call("DELETE", { body: { kind: "rate", id: "a" } });
+    expect(await ratesForDrafts(kv as never, s)).toBeUndefined();
   });
 });

@@ -34,6 +34,7 @@ export const forgetOwn = () => {
   wrote.clear();
   stored.clear();
   lines.clear();
+  left.clear();
   said = null;
 };
 
@@ -191,24 +192,62 @@ export function FormEnd({ size, ok, cancel, drop }: { size: "sm" | "md" | "lg"; 
   );
 }
 
-/** The line that is open for editing. Opening another one never throws away what was typed: it says so instead. A save that fails opens it again. */
-export function useDraft<T extends { id: string }>() {
-  const [form, setForm] = React.useState<T | null>(null);
-  const [from, setFrom] = React.useState<T | null>(null);
+type Open<T> = { form: T; from: T | null; why?: string };
+/** Words typed on a page he has left, by the page's `key`. */
+const left = new Map<string, unknown>();
+const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+/** What is stored now, with only what he changed laid over it. */
+const onto = <T extends object>(row: T, { form, from }: Open<T>): T => {
+  const out = { ...row };
+  for (const k of Object.keys({ ...from, ...form }) as (keyof T)[]) if (form[k] !== from?.[k]) out[k] = form[k];
+  return out;
+};
+
+/** The line that is open for editing. Opening another one never throws away what was typed: it says so instead. A save that fails
+    opens it again, after the one he is typing in by then. `rows`: a change from another device shows under his words, so an old
+    value left in the form is never saved back. `key`: what he typed is still there when he comes back to the page. */
+export function useDraft<T extends { id: string }>({ rows, key }: { rows?: T[]; key?: string } = {}) {
+  const [now, setNow] = React.useState<Open<T> | null>(() => (key && (left.get(key) as Open<T>)) || null);
+  const [failed, setFailed] = React.useState<Open<T>[]>([]);
+  const typed = !!now && differs(now.form, now.from);
+  const row = now && rows?.find((r) => r.id === now.form.id);
+  if (now && row && differs(row, now.from)) setNow({ ...now, form: onto(row, now), from: row });
+  else if (failed.length && !typed) {
+    setNow(failed[0]);
+    setFailed(failed.slice(1));
+  }
+  React.useLayoutEffect(() => {
+    if (!key) return;
+    if (typed) left.set(key, now);
+    else left.delete(key);
+  }, [key, typed, now]);
+  const gone = React.useRef(false);
+  React.useEffect(() => {
+    gone.current = false;
+    return () => void (gone.current = true);
+  }, []);
   return {
-    form,
-    set: setForm,
+    form: now?.form ?? null,
+    /** The form holds words that are not saved. */
+    typed,
+    /** Why its last save failed. */
+    why: now?.why,
+    set: (form: T) => setNow((n) => ({ from: null, ...n, form })),
     open: (item: T) => {
-      if (form && JSON.stringify(form) !== JSON.stringify(from)) return say({ text: "Save or cancel the one that is open first." });
-      setForm(item);
-      setFrom(item);
+      if (typed) return say({ text: "Save or cancel the one that is open first." });
+      setNow({ form: item, from: item });
     },
-    close: () => setForm(null),
-    /** Closes the form at once; `sent` false brings the words back. */
-    done: (sent: Promise<boolean>) => {
-      const typed = form;
-      setForm(null);
-      void sent.then((ok) => ok || setForm((f) => f ?? typed));
+    close: () => setNow(null),
+    /** Closes the form at once, or shows `next`; `sent` false brings the words back. */
+    done: (sent: Promise<boolean>, next?: T) => {
+      const was = now;
+      setNow(next ? { form: next, from: next } : null);
+      void sent.then((ok) => {
+        if (ok || !was) return;
+        const back = { ...was, why: said?.bad ? said.text : "Not saved." };
+        if (key && gone.current) left.set(key, back);
+        else setFailed((f) => [...f, back]);
+      });
     },
   };
 }

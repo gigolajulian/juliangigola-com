@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as gmail } from "@/app/api/leads/gmail/route";
 import { forgetToken } from "@/lib/google";
+import { putOwn } from "@/lib/leads/own-store";
+import { sealer } from "@/lib/seal";
 import { CURSOR } from "@/lib/leads/sync/gmail-sync";
 import { FakeKV, LEADS_KEY } from "../fakes";
 import { d1 } from "./mail-d1";
@@ -68,6 +70,19 @@ describe("a stranger's first email", () => {
     expect(JSON.parse(posts[0].body)).toMatchObject({ message: { threadId: "t1" } });
     expect(db.raw.prepare("SELECT state FROM mail WHERE id = 'm1'").get()).toEqual({ state: "drafted" });
     expect(pushes).toEqual([expect.objectContaining({ title: "Draft ready", body: "Kaelyn Abeyta, Brand or editorial" })]);
+  });
+
+  it("tells the model a private rate with its switch on, and never one without", async () => {
+    const s = (await sealer(LEADS_KEY))!;
+    await putOwn(kv as never, s, "rate", { id: "on", at: "2026-12-28T10:00:00Z", name: "Half day", price: 1111, reply: true });
+    await putOwn(kv as never, s, "rate", { id: "off", at: "2026-12-28T10:00:00Z", name: "Full day", price: 2222 });
+    const told: string[] = [];
+    const ai = { run: async (model: string, input: unknown) => (told.push(JSON.stringify(input)), model.includes("bge") ? { data: [[1, 0, 0]] } : { response: "brand" }) };
+    ctx.env = { INBOX: kv, LEADS_KEY, WORKER_KEY: SECRET, GCAL_OAUTH: OAUTH, MAIL_DB: d1(), AI: ai, REPLY_DESK: "1", VAPID_KEY: "v" };
+    expect((await run()).status).toBe(200);
+    expect(posts).toHaveLength(1);
+    expect(told.join()).toContain("Half day: $1,111");
+    expect(told.join()).not.toContain("2,222");
   });
 
   it("desk off: no draft, one New inquiry ping, never New reply", async () => {
