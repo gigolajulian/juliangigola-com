@@ -1,12 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Fragment } from "react";
-import { LogoBand } from "@/components/about/logo-band";
 import { Marks } from "@/components/site/duo";
 import { ABOUT_FACTS, ABOUT_SENTENCE } from "@/lib/home/data";
+import { LogoSteps } from "./logo-steps";
 
 /* The statement, straight after the hero: my studio photo edge to edge with the sentence, the facts and the button
-   over its dark left, then the clients as one drifting line of marks (About's band). Keeps the `#about` anchor the
+   over its dark left, then the clients in a row that moves along one at a time. Keeps the `#about` anchor the
    header and the /about redirect land on. */
 export function HomeAbout() {
   return (
@@ -47,15 +47,11 @@ export function HomeAbout() {
         </div>
       </div>
       <div className="mt-frame">
-        <div className="mt-st-logos lbl">
-          <span className="mute">
-            Commissioned and
-            <br />
-            published by
-          </span>
-          <LogoBand>
+        <div className="mt-lg">
+          <p className="mt-lg-l">Commissioned and published by</p>
+          <LogoSteps>
             <Marks />
-          </LogoBand>
+          </LogoSteps>
         </div>
       </div>
     </section>

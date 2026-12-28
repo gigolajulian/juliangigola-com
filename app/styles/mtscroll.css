@@ -231,19 +231,33 @@
 @keyframes mt-ln-lit{from{color:color-mix(in srgb,currentColor 8%,transparent)}to{color:currentColor}}
 [data-mtscroll] .mt-st-facts{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:18px 32px;margin:0;padding-top:18px;border-top:1px solid var(--hair)}
 [data-mtscroll] .mt-st-facts dd{margin:6px 0 0}
-[data-mtscroll] .mt-st-logos{display:flex;align-items:center;justify-content:space-between;gap:calc(40 * var(--u));padding:calc(44 * var(--u)) calc(36 * var(--u));flex-wrap:wrap;row-gap:calc(12 * var(--u))}
-[data-mtscroll] .mt-st-logos::-webkit-scrollbar{display:none}
-[data-mtscroll] .mt-st-logos>.mute{flex:none;white-space:nowrap}
-[data-mtscroll] .mt-st-logos a{display:flex;flex:none;padding-block:13px;-webkit-user-drag:none}
-[data-mtscroll] .mt-st-logos .mk{display:inline-block;flex:none;background:currentColor;color:var(--mute);transition:color .25s}
-[data-mtscroll] .mt-st-logos svg.mk{background:none}
-@media (hover:hover){[data-mtscroll] .mt-st-logos a:hover .mk{color:var(--ink)}}
-/* the marks drift as one line (LogoBand); padding, not gap, so the copies join with even spacing */
-[data-mtscroll] .mt-st-logos .lg-row{flex:1;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-mask:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
-[data-mtscroll] .mt-st-logos .lg-row::-webkit-scrollbar{display:none}
-[data-mtscroll] .mt-st-logos .lg-row:focus-visible{-webkit-mask:none;mask:none;outline-offset:-1px}
-[data-mtscroll] .mt-st-logos .lg{display:flex;align-items:center;width:max-content;will-change:transform;backface-visibility:hidden}
-[data-mtscroll] .mt-st-logos .lg>a{padding-inline:calc(44 * var(--u))}
+/* the client bar (components/home/logo-steps.tsx): five whole logos in ink between hairlines, three on a tablet, two on a phone; zoom, not
+   scale, so each keeps its real box. Under reduced motion all ten stand still. */
+[data-mtscroll] .mt-lg{padding:calc(56 * var(--u)) calc(36 * var(--u))}
+[data-mtscroll] .mt-lg-l{margin:0 0 24px;font:400 13px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink)}
+[data-mtscroll] .mt-lg-row{display:grid;grid-auto-flow:column;grid-auto-columns:20%;overflow:hidden;border-block:1px solid var(--line)}
+[data-mtscroll] .mt-lg-row a{display:grid;place-items:center;height:132px;color:var(--ink);-webkit-user-drag:none}
+[data-mtscroll] .mt-lg-row a:focus-visible{outline-offset:-2px}
+[data-mtscroll] .mt-lg-row .mk{display:block;background:currentColor;zoom:1.5}
+[data-mtscroll] .mt-lg-row svg.mk{background:none}
+@media (max-width:1023px){[data-mtscroll] .mt-lg-row{grid-auto-columns:calc(100% / 3)}}
+@media (max-width:700px){
+  [data-mtscroll] .mt-lg{padding:36px 16px}
+  [data-mtscroll] .mt-lg-l{margin-bottom:18px}
+  [data-mtscroll] .mt-lg-row{grid-auto-columns:50%}
+  [data-mtscroll] .mt-lg-row a{height:104px}
+  [data-mtscroll] .mt-lg-row .mk{zoom:1.2}
+}
+@media (prefers-reduced-motion:reduce){
+  [data-mtscroll] .mt-lg-row{grid-auto-flow:row;grid-template-columns:repeat(5,minmax(0,1fr));padding-block:24px}
+  [data-mtscroll] .mt-lg-row a{height:120px}
+  @media (max-width:1023px){[data-mtscroll] .mt-lg-row .mk{zoom:1}}
+  @media (max-width:700px){
+    [data-mtscroll] .mt-lg-row{grid-template-columns:repeat(2,minmax(0,1fr));padding-block:12px}
+    [data-mtscroll] .mt-lg-row a{height:84px}
+    [data-mtscroll] .mt-lg-row .mk{zoom:1.2}
+  }
+}
 
 /* ── Footer (3.10) ── */
 [data-mtscroll] .mt-foot{--phr:var(--phrase)}
@@ -397,7 +411,7 @@
   [data-mtscroll] .mt-cm-grid{grid-template-columns:1fr 1fr;gap:28px 10px}
   [data-mtscroll] .mt-cm-grid figcaption{margin-top:10px}
   /* Statement: a shorter frame (4:5 on a phone, full width always: a height, not an aspect ratio, so a tablet gets no band, QA #2013) on my head, shoulders and the laptop, me a little left; the sentence starts over
-     its faded foot and runs on down the dark block, clear of my face. The marks as a sideways row to the screen edge. */
+     its faded foot and runs on down the dark block, clear of my face. */
   [data-mtscroll] .mt-st{height:auto;overflow:visible;padding-bottom:40px}
   [data-mtscroll] .mt-st-ph{position:relative;inset:auto;width:100%;height:min(125vw,70svh)}
   [data-mtscroll] .mt-st-ph img{inset:0;left:0;width:100%;translate:none;object-fit:cover;object-position:38% 22%;-webkit-mask:none;mask:none}
@@ -405,9 +419,7 @@
   [data-mtscroll] .mt-st-l{position:relative;left:auto;bottom:auto;margin:-120px 16px 0}
   [data-mtscroll] .mt-st-t{font-size:clamp(26px,7.7vw,44px);line-height:1.1}
   [data-mtscroll] .mt-st-b{flex-direction:column;align-items:flex-start;gap:16px;margin-top:20px}
-  [data-mtscroll] .mt-st-logos{flex-wrap:nowrap;justify-content:flex-start;gap:28px;padding:28px 0 28px 16px}
-  [data-mtscroll] .mt-st-logos .lg-row{-webkit-mask:linear-gradient(90deg,transparent,#000 12%);mask:linear-gradient(90deg,transparent,#000 12%)}
-  [data-mtscroll] .mt-st-logos .lg>a{padding-inline:28px}
+  [data-mtscroll] .mt-lg{padding-inline:16px}
 
   /* Footer: link groups, the wall as one row under them, the phrase. */
   [data-mtscroll] .mt-foot .mt-stage{height:auto;overflow:visible;padding-top:40px;display:flex;flex-direction:column}
@@ -497,7 +509,7 @@
   [data-mtscroll] .mt-st-l{position:absolute;top:0;left:max(24px,env(safe-area-inset-left));height:max(100svh,320px);margin:0;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:24px;box-sizing:border-box}
   [data-mtscroll] .mt-st-t{font-size:clamp(20px,min(7svh,4vw),36px)}
   [data-mtscroll] .mt-st-b{flex-direction:row;align-items:center;gap:24px;margin-top:16px}
-  [data-mtscroll] .mt-st-logos{padding-left:max(16px,env(safe-area-inset-left));padding-right:env(safe-area-inset-right)}
+  [data-mtscroll] .mt-lg{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 }
 /* intro waiting state, set by the head script before first paint (the rest lives in components/home/intro/intro.css) */
 html[data-mt-intro="1"] .site-hdr{opacity:0!important}
