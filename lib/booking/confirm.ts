@@ -8,6 +8,10 @@ import { logMail, recordLead } from "@/lib/leads/lead-store";
 import { manageLinks } from "@/lib/booking/manage-link";
 import { alertAndLog } from "@/lib/leads/hello-log";
 import { giftCodeOf, giftDate, giftWhat } from "@/lib/booking/gift";
+import { isSession, SESSIONS } from "@/lib/booking/catalog";
+import { EXTRA_PHOTO, morePhotos } from "@/lib/proofs/extra-photo";
+import { termsFor } from "@/lib/proofs/terms";
+import { sealerFor } from "@/lib/seal";
 import { SIG_DARK, SIG_HTML, SIG_TEXT } from "@/lib/email/email-signature";
 /* ── the client's confirmation email ──────────────────────────────
  * Every booking gets a branded "You’re in." mail from
@@ -60,6 +64,8 @@ export type Confirm = {
   /** The extras picked, in words, and the dollars left after the deposit (`owedOn`). */
   added?: string[];
   due?: number;
+  /** What the session includes and what a photo more costs (`photosLine`). */
+  photos?: string;
   /** A mini (`lib/booking/minis.ts`): paid in full, so no balance is due after it. */
   full?: boolean;
   /** The site's own reschedule and cancel links; null: none (no BOOKING_SECRET). */
@@ -170,6 +176,7 @@ export function confirmMail(c: Confirm) {
     ["When", mins > 0 ? `${at}, ${duration(mins)}` : at],
     ...(c.where ? [["Where", c.where] as [string, string]] : []),
     ...(c.added ? [["Extras", c.added.join(", ")] as [string, string]] : []),
+    ...(c.photos ? [["Photos", c.photos] as [string, string]] : []),
     ["Booking", c.uid.slice(0, 8)],
   ];
   const usd = c.deposit?.amount ?? LEGACY_DEPOSIT;
@@ -368,6 +375,15 @@ export async function sendCancelled(
   }
 }
 
+/** The photos line for a new booking. None for an earlier client: their gallery has other terms (`lib/proofs/terms.ts`).
+    Read after the booking is filed, so its own event is on the lead. */
+async function photosLine(env: BookingEnv, r: BookingRecord) {
+  const line = r.call ? undefined : morePhotos(isSession(r.slug) ? SESSIONS[r.slug].includes : []);
+  const seal = line ? await sealerFor(env) : null;
+  if (!seal || !env.INBOX) return undefined;
+  return (await termsFor(env.INBOX, seal, r.email)).price === EXTRA_PHOTO ? line : undefined;
+}
+
 /** After a booking: file it on the lead desk, mail the client their "You’re in.", log that mail on the lead.
     Each step is awaited in turn, the log after the filing so the mail lands on its row. A caller that must not
     wait (the free call) hands the whole of it to `waitUntil`. `confirm` is built once the filing is done. */
@@ -378,7 +394,7 @@ export async function afterBooked(
   o: { deposit?: string; email?: string } = {},
 ) {
   await recordBooking(env, r, o.deposit);
-  const sent = await sendConfirm(env.CLIENT_EMAIL, await confirm());
+  const sent = await sendConfirm(env.CLIENT_EMAIL, { ...(await confirm()), photos: await photosLine(env, r) });
   if (sent) await logMail(env, o.email ?? r.email, sent, { to: "client", kind: "confirm", booking: r.id });
 }
 

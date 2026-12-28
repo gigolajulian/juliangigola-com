@@ -7,6 +7,8 @@ import { amountOf } from "@/lib/booking/deposit";
 import { BOOK_ROWS } from "@/lib/home/data";
 import { priceLabel, SESSIONS } from "@/lib/booking/catalog";
 import { BookingLock } from "@/worker/booking-lock";
+import { recordLead } from "@/lib/leads/lead-store";
+import { DEFAULTS } from "@/lib/proofs/proof-model";
 
 // Pinned clock, as in booking/manage-booking.test.ts: hours and the 48h window must not depend on the day.
 vi.useFakeTimers({ toFake: ["Date"] });
@@ -215,6 +217,41 @@ describe.each([
       ["payment", usd],
       ["refund", usd * 0.9],
     ]);
+  });
+});
+
+describe("the photos line in the confirmation", () => {
+  const book = async (slug: string, cents: number) => {
+    await open(slug);
+    expect((await pay(slug, cents)).status).toBe(200);
+    return String(client.sent.at(-1)!.text);
+  };
+
+  it.each([
+    ["portraits", 25000, 15],
+    ["headshots", 20000, 3],
+    ["model-test", 10000, 5],
+  ])("%s says its count and the gallery's own price", async (slug, cents, n) => {
+    expect(await book(slug, cents)).toContain(
+      `Photos: ${n} retouched photos included. You can add more from your gallery for $${DEFAULTS.price} each.`,
+    );
+  });
+
+  it.each([
+    ["graduation", 20000],
+    ["digitals", 15000],
+  ])("%s has none: no count of retouched photos", async (slug, cents) => {
+    expect(await book(slug, cents)).not.toContain("Photos:");
+  });
+
+  it("an earlier client has none: their gallery is $15", async () => {
+    await recordLead(ctx.env as never, "qa@example.com", {
+      event: { at: "2026-10-01T18:00:00Z", kind: "booking", ref: "earlier", note: "Headshots" },
+      name: "Q",
+    });
+    const text = await book("portraits", 25000);
+    expect(text).toContain("You’re in.");
+    expect(text).not.toContain("Photos:");
   });
 });
 
