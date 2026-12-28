@@ -11,6 +11,7 @@ import { hourLabel, longDay, monthWeeks, monthsBetween, nearest, shortWeekday, s
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
 import { duration } from "@/lib/booking/rules";
 import { skyColors } from "@/lib/booking/sky";
+import { morePhotos } from "@/lib/proofs/extra-photo";
 import { DAY_MS } from "@/lib/time-zone";
 
 /* ── the time picker, one month ───────────────────────────────────
@@ -60,26 +61,29 @@ export function SessionHead({ skin, slug, full }: { skin: StepsSkin; slug: strin
   );
 }
 
-/** "One hour, two looks, 15 retouched photos. Ready in 1 week." */
+/** "One hour, two looks. 15 retouched photos included. You can add more from your gallery for $25 each. Ready in 1 week." */
 export function sessionLine(skin: StepsSkin, length: number, slug: string, full?: Full) {
   const long = length === 60 ? "One hour" : duration(length);
   if (full) return `${long}. ${full.place}`;
+  const more = morePhotos(skin.includes);
   const gets = (skin.includes ?? [])
     .filter((x) => !/^(one hour|\d+ minutes)\b/i.test(x) && !x.includes(","))
     .slice(0, takesDeposit(slug) ? 2 : 1)
+    // the photos have a sentence of their own
+    .filter((x) => !more?.startsWith(x))
     .map((x) => x[0].toLowerCase() + x.slice(1));
-  return `${[long, ...gets].join(", ")}.${skin.turnaround ? ` Ready in ${skin.turnaround}.` : ""}`;
+  return `${[long, ...gets].join(", ")}.${more ? ` ${more}` : ""}${skin.turnaround ? ` Ready in ${skin.turnaround}.` : ""}`;
 }
 
 /** What the session gets and, under it, that a day opens its times: the first open one is already picked. */
 export function SessionLine({ skin, length, slug, full }: { skin: StepsSkin; length: number; slug: string; full?: Full }) {
   return (
     <p className="dp-inc">
-      {/* two sentences on two lines beside the photos, no number apart from its word */}
+      {/* each part on a line of its own beside the photos, no number apart from its word */}
       {skin.wall
         ? sessionLine(skin, length, slug, full)
             .replace(/(\d+) (?=\w)/g, "$1\u00a0")
-            .split(/(?=Ready in)/)
+            .split(/(?<=\.) (?=\d|Ready in)/)
             .map((x) => <span key={x}>{x}</span>)
         : sessionLine(skin, length, slug, full)}{" "}
       <b>Pick a day to see its times.</b>
