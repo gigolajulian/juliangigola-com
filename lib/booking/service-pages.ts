@@ -467,7 +467,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "How much is a portrait session?",
         a: costAnswer(
           portraits,
-          `A portrait session with me starts at {usd}. It includes one hour in my San Jose studio or on location, two looks, 20 retouched photos, and crops for web and print, ready in ${portraits.turnaround}. Outside San Jose, a travel fee applies.`,
+          `A portrait session with me starts at {usd}. It includes one hour in my San Jose studio or on location, two looks, 20 retouched photos, and crops for web and print, ready in ${portraits.turnaround}. More than 10 miles from downtown San Jose, a travel fee applies.`,
         ),
       },
       {
@@ -1134,7 +1134,7 @@ export const GUIDE_PAGES: GuidePage[] = [
       { q: "Where is your studio?", a: "In San Jose. I send the exact address once you book." },
       {
         q: "Can we shoot somewhere other than the studio?",
-        a: "Yes. Tell me the place in the form, or ask and I’ll suggest one that fits the look you want. Outside San Jose, a travel fee applies.",
+        a: "Yes. Tell me the place in the form, or ask and I’ll suggest one that fits the look you want. More than 10 miles from downtown San Jose, a travel fee applies.",
       },
       BOOK_FAQ,
     ],

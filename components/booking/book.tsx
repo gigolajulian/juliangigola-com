@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createPortal, preload } from "react-dom";
 import { getImageProps } from "next/image";
 import { JG_COVER, mountCover } from "@/components/splash/jg-cover";
+import { ROLL_IF, ROLL_IN, rollOn } from "@/components/booking/picker/roll-in";
 import { earlySlotsScript } from "@/components/booking/picker/early-slots";
 import { useRouter } from "next/navigation";
 import { BookTimes } from "@/components/booking/book-times";
@@ -345,7 +346,7 @@ export function SessionBook({ slug }: { slug: SessionSlug }) {
       tabbed = false;
       if (step && page.current && !matchMedia("(prefers-reduced-motion: reduce)").matches) stepIn(page.current);
     }
-    if (waits && !fromTab.current.tab) mountCover();
+    if (waits && !fromTab.current.tab && !rollOn()) mountCover();
   }, [slug, waits]);
   // the script only in the server's markup: rendered on a move inside the site it would never run, and React warns
   const fromServer = React.useSyncExternalStore(
@@ -359,9 +360,9 @@ export function SessionBook({ slug }: { slug: SessionSlug }) {
         <BookFlow slug={slug} h1 lead />
       </section>
       <PageFoot bare />
-      {/* the booking wait's cover, up before the page paints (jg-cover.ts); only where there is a calendar to wait for; after the page, so the calendar's box is there to cover. The times are asked for first, before the bundle (early-slots.ts) */}
+      {/* the booking wait, up before the page paints: the dates roll in (roll-in.tsx), or the cover (jg-cover.ts) without the Month picker or with `?loader`; only where there is a calendar to wait for; after the page, so the calendar's box is there to cover. The times are asked for first, before the bundle (early-slots.ts) */}
       {fromServer && cal ? <script dangerouslySetInnerHTML={{ __html: earlySlotsScript(cal) }} /> : null}
-      {fromServer && cal ? <script dangerouslySetInnerHTML={{ __html: JG_COVER }} /> : null}
+      {fromServer && cal ? <script dangerouslySetInnerHTML={{ __html: `if(${ROLL_IF}){${ROLL_IN}}else{${JG_COVER}}` }} /> : null}
     </div>
   );
 }
