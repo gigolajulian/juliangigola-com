@@ -83,8 +83,9 @@ beforeEach(() => {
   });
 });
 
-const body = (slug: string) => ({
+const body = (slug: string, extras?: string) => ({
   slug,
+  ...(extras ? { extras } : {}),
   start: WHEN,
   timeZone: "America/Los_Angeles",
   name: "QA Test",
@@ -93,13 +94,15 @@ const body = (slug: string) => ({
   where: "Studio",
   amount: 1,
 });
-const open = (slug: string) =>
-  start(new Request("https://juliangigola.com/api/deposit", { method: "POST", body: JSON.stringify(body(slug)) }));
+const open = (slug: string, extras?: string) =>
+  start(new Request("https://juliangigola.com/api/deposit", { method: "POST", body: JSON.stringify(body(slug, extras)) }));
 
 /** Stripe's signed `payment_intent.succeeded` for the intent the site just made, at `cents`. */
 async function pay(slug: string, cents: number) {
   // The slot hold rides on the intent as the site made it (`intentForm`), so the webhook may book the held time.
-  const hold = stripeCalls.find((c) => c.url.endsWith("/payment_intents"))?.form.get("metadata[hold]");
+  const made = stripeCalls.find((c) => c.url.endsWith("/payment_intents"))?.form;
+  const hold = made?.get("metadata[hold]");
+  const extras = made?.get("metadata[extras]");
   const metadata = {
     kind: "deposit",
     slug,
@@ -108,6 +111,7 @@ async function pay(slug: string, cents: number) {
     name: "QA Test",
     email: "qa@example.com",
     ...(hold && { hold }),
+    ...(extras && { extras }),
   };
   const raw = JSON.stringify({
     type: "payment_intent.succeeded",
@@ -214,6 +218,49 @@ describe.each([
   });
 });
 
+describe("extras", () => {
+  it("go on the balance: the deposit stays, and the event, the mails and the lead's quote carry them", async () => {
+    await open("portraits", "rush,time,second");
+    const form = stripeCalls.find((c) => c.url.endsWith("/payment_intents"))!.form;
+    expect(form.get("amount")).toBe("25000");
+    // a second graduate is not for portraits
+    expect(form.get("metadata[extras]")).toBe("time,rush");
+    expect((await pay("portraits", 25000)).status).toBe(200);
+    // 60 minutes and 30 more
+    expect(Date.parse(busy[0].end) - Date.parse(busy[0].start)).toBe(90 * 6e4);
+    const words = "30 more minutes for a third look, photos in 48 hours";
+    expect(events[0].description).toContain(`Extras: ${words}`);
+    // 600 + 150 + 100, less 250
+    expect(events[0].description).toContain("Due after the shoot: $600");
+    const confirm = String(client.sent.at(-1)!.text);
+    expect(confirm).toContain(`Extras: ${words}`);
+    expect(confirm).toContain("The balance, $600, is due after the shoot.");
+    expect(String(mail.sent.at(-1)!.text)).toContain("Due after the shoot: $600");
+    const lead = (await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!;
+    expect(lead.quote).toBe(850);
+    // what a new gallery reads to tell this client from an earlier one (lib/proofs/terms.ts)
+    expect(lead.events.find((e) => e.kind === "booking")!.total).toBe(850);
+  });
+
+  it("a move keeps the extra half hour, and refuses a time without room for it", async () => {
+    await open("portraits", "time");
+    await pay("portraits", 25000);
+    // 10 AM a week on, with something at noon: room for the session and the hour after it, not for 30 minutes more
+    busy = [{ start: "2026-11-25T20:00:00.000Z", end: "2026-11-25T21:00:00.000Z", id: "x" }];
+    expect((await act({ action: "reschedule", start: "2026-11-25T18:00:00.000Z" })).status).toBe(409);
+    busy = [];
+    const res = await act({ action: "reschedule", start: "2026-11-25T18:00:00.000Z" });
+    expect(await res.json()).toMatchObject({ record: { end: "2026-11-25T19:30:00.000Z", long: true } });
+  });
+
+  it("a session without the extra moves to that same time", async () => {
+    await open("portraits");
+    await pay("portraits", 25000);
+    busy = [{ start: "2026-11-25T20:00:00.000Z", end: "2026-11-25T21:00:00.000Z", id: "x" }];
+    expect((await act({ action: "reschedule", start: "2026-11-25T18:00:00.000Z" })).status).toBe(200);
+  });
+});
+
 describe("what was paid, not today's price", () => {
   it("books a Headshots intent made at the old $100, and returns 90% of $100", async () => {
     expect((await pay("headshots", 10000)).status).toBe(200);
@@ -241,10 +288,10 @@ describe("the screens read the same map", () => {
   it("prints each session's /book price on the home rows, and its deposit on the line under Book", () => {
     // the rows show what /book shows (priceLabel): "From" where there is a price, the deposit where the price is quoted after
     expect(Object.fromEntries(BOOK_ROWS.map((r) => [r.slug, r.price]))).toEqual({
-      portraits: "From $650",
-      headshots: "From $400",
-      graduation: "From $400",
-      "studio-digitals": "From $300",
+      portraits: "$600",
+      headshots: "$400",
+      graduation: "$400",
+      "studio-digitals": "$300",
     });
     expect(Object.fromEntries(BOOK_ROWS.map((r) => [r.slug, r.dep]))).toEqual({
       portraits: "$250",

@@ -13,7 +13,7 @@ describe("SessionFields", () => {
   it("an empty price reads as On request (null), a number stays a number", () => {
     const set = vi.fn();
     render(<SessionFields draft={draft({ sessions: [{ ...session, from: 400 }] })} set={set} />);
-    const price = screen.getByLabelText(/Starting price/);
+    const price = screen.getByLabelText(/^Price/);
     fireEvent.change(price, { target: { value: "" } });
     expect(set).toHaveBeenLastCalledWith("sessions", [{ ...session, from: null }]);
     fireEvent.change(price, { target: { value: "650" } });

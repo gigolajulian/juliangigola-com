@@ -70,6 +70,8 @@ export type Proof = {
   included: number;
   /** Dollars per frame past `included`. */
   price: number;
+  /** `price` is the default, not one Julian typed: it follows the client's address until the proofs go out. */
+  stockPrice?: true;
   /** Dollars left on the shoot, paid with the extras at Send: the balance is paid to send selects. */
   balance?: number;
   /** Days open, counted from when the email goes out (or the link is first copied). */
@@ -269,9 +271,10 @@ export function stage(p: Pick<Proof, "sentAt" | "firstViewAt" | "firstSelectAt" 
   return p.sentAt ? "Sent" : "Draft";
 }
 
-export const DEFAULTS = { included: 10, price: 15, days: 14, watermark: true } as const;
-/** What a new gallery includes for a Portraits client: the 20 retouched photos the session promises (Julian, 2026-12-27). */
-export const PORTRAITS_INCLUDED = 20;
+/** A new gallery's settings. Who gets another count or price: `lib/proofs/terms.ts`. */
+export const DEFAULTS = { included: 10, price: 25, days: 14, watermark: true } as const;
+/** What Lightroom's form sends as the price on every gallery (`GallerySettings.lua`), touched or not: never read as typed. */
+export const LIGHTROOM_PRICE = 15;
 
 export const proofKey = (token: string) => `proof:${token}`;
 export const aliasKey = (id: string) => `proofalias:${id}`;

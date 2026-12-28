@@ -16,6 +16,7 @@ import { GIFT_SAYS, giftSessionSays, redeemGift } from "@/lib/booking/gift-flow"
  * (`holdOwn`: still open in hello@'s calendar, no one else paying for it)
  * and creates the session's PaymentIntent for the Payment Element, the
  * hold's id on its metadata so the webhook's booking can use the time. The amount is set here from the session, never taken from the request.
+ * Extras (`lib/booking/extras.ts`) go on the balance, so they never change it; more time makes the hold longer.
  * Off (503) until STRIPE_SECRET_KEY is set. See `lib/booking/deposit.ts`.
  *
  * A `gift` code (`lib/booking/gift.ts`) pays the deposit with no card: the lock books the time and spends the code in
@@ -89,13 +90,13 @@ export async function POST(request: Request) {
   // This taking of the hold only, so a late failure for an earlier intent never frees the retry's time.
   const take = crypto.randomUUID();
   try {
-    const held = await lockOp(env, "hold", { id: hold, slug: b.slug, start: b.start, take }).catch((e: unknown) => {
+    const held = await lockOp(env, "hold", { id: hold, slug: b.slug, start: b.start, take, extras: b.extras }).catch((e: unknown) => {
       console.error("deposit hold", String(e));
       return null;
     });
     if (held && !held.ok) return held.reason === "held" ? json({ error: HELD, code: "held" }, 409) : taken();
     // No answer from the lock: the check it makes, without the hold. The webhook's refund still backs a clash.
-    if (!held && !(await openNow(env.GCAL_OAUTH, b.slug, b.start, { kv: env.INBOX, hours: await liveHours(env) }))) return taken();
+    if (!held && !(await openNow(env.GCAL_OAUTH, b.slug, b.start, { kv: env.INBOX, hours: await liveHours(env), extras: b.extras }))) return taken();
   } catch (e) {
     return upstreamError("deposit calendar", e, "Could not reach the calendar. Try again.");
   }

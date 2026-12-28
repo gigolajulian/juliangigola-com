@@ -70,7 +70,7 @@ export function AdminPreview({
           {draft.sessions.map((s) => (
             <li key={s.slug} className="flex items-baseline justify-between gap-4 border-b border-border py-2 last:border-0">
               <span className="font-display text-lg uppercase tracking-[0]">{s.name}</span>
-              <span className="label shrink-0 text-muted-foreground">{s.from === null ? "On request" : `From $${s.from}`}</span>
+              <span className="label shrink-0 text-muted-foreground">{s.from === null ? "On request" : `$${s.from}`}</span>
             </li>
           ))}
         </ul>

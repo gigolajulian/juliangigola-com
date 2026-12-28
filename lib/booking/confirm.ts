@@ -2,6 +2,7 @@ import { duration, EARLY_SHARE, MINI_MOVES, MINI_POLICY, PART_SHARE, REFUND_HOUR
 import { pacificFormat, whenPT } from "@/lib/time-zone";
 import { LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import { miniOf } from "@/lib/booking/minis";
+import { owedOn, plusTravel } from "@/lib/booking/extras";
 import { depositPaid, recordBooking, type BookingEnv, type BookingRecord, type CallVia } from "@/lib/booking/engine";
 import { logMail, recordLead } from "@/lib/leads/lead-store";
 import { manageLinks } from "@/lib/booking/manage-link";
@@ -56,6 +57,9 @@ export type Confirm = {
     paidInFull?: true;
     /** The booking fee percent on its record; unset: a full refund when early. */ fee?: number;
   };
+  /** The extras picked, in words, and the dollars left after the deposit (`owedOn`). */
+  added?: string[];
+  due?: number;
   /** A mini (`lib/booking/minis.ts`): paid in full, so no balance is due after it. */
   full?: boolean;
   /** The site's own reschedule and cancel links; null: none (no BOOKING_SECRET). */
@@ -79,6 +83,7 @@ export const confirmOf = (r: BookingRecord, manage: Awaited<ReturnType<typeof ma
   end: r.end,
   where: r.where,
   uid: r.id,
+  ...owedOn({ ...r, deposit: depositPaid(r) }),
   manage,
   firstStart: r.firstStart,
   moves: r.moves,
@@ -112,10 +117,16 @@ function sessionWord(name: string): string {
   return SINGULAR[s] ?? s;
 }
 
+/** "The balance, $350, is due after the shoot." Travel is worked out by hand, so away from the studio it says so. */
+const balanceLine = (c: Confirm) => `The balance${c.due ? `, $${c.due}${plusTravel(c.where)},` : ""} is due after the shoot`;
+/** Whether nothing is left to pay: a mini, or a full gift with no extras on top. */
+const settled = (c: Confirm) => !!c.full || (!!c.deposit?.paidInFull && !c.due);
+const paidHead = (c: Confirm) => (settled(c) ? "Paid in full" : c.deposit?.paidInFull ? "Session paid" : "Deposit paid");
+
 /** The receipt's note for a booking paid by a gift code: the code comes back instead of money (`restoredCents`). */
 function giftNote(c: Confirm, remind: boolean, soon: boolean) {
   // A deposit gift leaves the balance for the day; a full one leaves nothing.
-  const code = `${c.deposit?.gift}${c.deposit?.paidInFull ? ", in full. Nothing is due on the day" : ". The balance is due after the shoot"}`;
+  const code = `${c.deposit?.gift}${c.deposit?.paidInFull ? (c.due ? `, which covers the session. Your extras, $${c.due}, are due after the shoot` : ", in full. Nothing is due on the day") : `. ${balanceLine(c)}`}`;
   const first = c.firstStart && c.firstStart !== c.start ? c.firstStart : undefined;
   if (remind)
     return `Paid with gift code ${code}. It is under 24 hours now, so the session can no longer be moved and a cancellation does not restore the code.`;
@@ -151,18 +162,19 @@ export function confirmMail(c: Confirm) {
         ? `Thanks, ${first(c.name)}. Your ${c.session.toLowerCase()} is booked. ${c.where?.startsWith("http") ? "Join with the Meet link below at that time." : c.via === "Video" ? "I’ll email you the video link before the call." : "I’ll call you then."}`
         : c.full
           ? `Thanks, ${first(c.name)}. Your spot in ${c.session} is booked and paid. See you there.`
-          : `Thanks, ${first(c.name)}. Your ${sessionWord(c.session)} session is booked. I’ll call you before the day to go over the concept, rate, and schedule.${/studio/i.test(c.where ?? "") ? " I send the studio address myself, separately from this email." : ""}`;
+          : `Thanks, ${first(c.name)}. Your ${sessionWord(c.session)} session is booked. I’ll call you before the day to go over the concept${c.due == null ? ", rate," : ""} and schedule.${/studio/i.test(c.where ?? "") ? " I send the studio address myself, separately from this email." : ""}`;
   // The length as the booking card says it: "Sat, Nov 8, 10:00 to 11:00 AM PST, 60 minutes".
   const mins = c.end ? Math.round((+new Date(c.end) - +new Date(c.start)) / 60000) : 0;
   const rows: [string, string][] = [
     ["Session", c.session],
     ["When", mins > 0 ? `${at}, ${duration(mins)}` : at],
     ...(c.where ? [["Where", c.where] as [string, string]] : []),
+    ...(c.added ? [["Extras", c.added.join(", ")] as [string, string]] : []),
     ["Booking", c.uid.slice(0, 8)],
   ];
   const usd = c.deposit?.amount ?? LEGACY_DEPOSIT;
   // A mini has no balance after it.
-  const balance = c.full ? "" : "The balance is due after the shoot. ";
+  const balance = c.full ? "" : `${balanceLine(c)}. `;
   // A mini's own rule (`MINI_REFUND_HOURS`): the whole payment back 7 days or more before, then one move or someone in your place.
   const send = "To send someone in your place, reply to this email with their name.";
   const miniNote = () => {
@@ -207,7 +219,7 @@ export function confirmMail(c: Confirm) {
             : `${balance}Cancel 48 hours or more before for ${top}, or 24 hours or more before for 70% back. Under 24 hours it is not refunded. You can move it up to two times, until 24 hours before, and the ${pay} moves with it.`,
   };
   const links = c.manage;
-  const preheader = `${c.session}, ${pacificFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(c.start)).replace(/ /g, " ")}.${c.deposit ? (c.full || c.deposit.paidInFull ? ` Paid in full, $${usd}.` : ` Deposit of $${usd} ${c.deposit.gift ? "paid with a gift code" : "received"}.`) : ""}`;
+  const preheader = `${c.session}, ${pacificFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(c.start)).replace(/ /g, " ")}.${c.deposit ? (c.full || c.deposit.paidInFull ? ` ${paidHead(c)}, $${usd}.` : ` Deposit of $${usd} ${c.deposit.gift ? "paid with a gift code" : "received"}.`) : ""}`;
 
   const rule = "border-top:1px solid rgba(0,0,0,0.12)";
   const muted = "color:#515354";
@@ -222,7 +234,7 @@ export function confirmMail(c: Confirm) {
     .join("");
   const receipt = paid
     ? `<tr><td class="rule" style="${rule};padding-top:28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="mono" style="font-size:13px;line-height:1.5">
-<tr><td colspan="2" class="accent" style="${label};padding-bottom:6px">${c.full || c.deposit?.paidInFull ? "Paid in full" : "Deposit paid"}</td></tr>
+<tr><td colspan="2" class="accent" style="${label};padding-bottom:6px">${paidHead(c)}</td></tr>
 <tr><td class="fg" style="${fg};font-size:22px;padding-bottom:10px">$${usd}.00</td><td></td></tr>
 ${paid.rows.map(([k, v]) => `<tr><td class="muted" style="${muted};padding:3px 0;width:38%">${k}</td><td class="fg" style="${fg};padding:3px 0">${esc(v)}</td></tr>`).join("")}
 <tr><td colspan="2" class="muted" style="${muted};padding:14px 0 28px;line-height:1.65">${paid.note}</td></tr>
@@ -253,7 +265,7 @@ ${links ? `<tr><td class="rule" style="${rule};padding:22px 0 0"><a href="${link
     lead,
     "",
     ...rows.map(([k, v]) => `${k}: ${v}`),
-    ...(paid ? ["", `${c.full || c.deposit?.paidInFull ? "Paid in full" : "Deposit paid"}: $${usd}.00`, ...paid.rows.map(([k, v]) => `${k}: ${v}`), paid.note] : []),
+    ...(paid ? ["", `${paidHead(c)}: $${usd}.00`, ...paid.rows.map(([k, v]) => `${k}: ${v}`), paid.note] : []),
     ...(links ? ["", `Reschedule: ${links.reschedule}`, `Cancel: ${links.cancel}`] : []),
     "",
     "Questions? Reply to this email.",

@@ -159,6 +159,7 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
           <TimePicker
             path={`juliangigola/${b.slug}`}
             title={b.session}
+            long={!!b.long}
             onPicked={(start) => act({ action: "reschedule", start })}
             fallback={<p>Times did not load. Reply to your confirmation email and I’ll move it.</p>}
           />

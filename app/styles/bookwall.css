@@ -1,0 +1,123 @@
+/* ── booking with the photos first (components/booking/photo-wall.tsx), Julian 2026-12-27 ──
+   One family, Inter Tight, on every step, as the calendar's (daypick.css). The photos carry the color. */
+.v3 .flow.bwx{--bw-off:color-mix(in srgb,var(--ink) 45%,transparent);grid-template-columns:48% minmax(0,1fr);font-family:var(--display);min-height:calc(100svh - 64px)}
+.v3 .bwx .f-main{padding:12px var(--gr) 56px 56px;gap:26px}
+.v3 .bwx :is(.f-body,.f-head){max-width:560px}
+.v3 .bwx .f-body{gap:28px}
+.v3 .bwx .f-photo{order:-1;padding:12px 0 24px var(--g);display:flex;flex-direction:column;gap:16px}
+.v3 .bwx :is(p,label,legend,output,small){font-family:inherit;letter-spacing:normal;text-transform:none}
+.v3 .bwx :is(.lbl,.bill,.bill span,.btn,.btn span){font-family:var(--display)}
+.v3 .bwx .lbl{font-size:14px;line-height:1.45;letter-spacing:normal;text-transform:none}
+
+/* the photos: two columns, moved by photo-wall.tsx */
+.v3 .bw{position:relative;flex:1;min-height:0}
+.v3 .bw-in{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+.v3 .bw-c{position:relative;overflow:hidden;background:var(--card)}
+.v3 .bw-c>div{position:absolute;inset:0 0 auto;display:grid;will-change:transform}
+.v3 .bw-c span{position:relative;display:block;aspect-ratio:4/5;border-bottom:3px solid var(--bg)}
+.v3 .bwx .f-photo .bw img{object-fit:cover;object-position:50% 22%}
+.v3 .bwx .f-photo .bw>.bw-ps{position:absolute;right:8px;bottom:8px;width:44px;height:44px;padding:0;border:0;border-radius:99px;background:var(--bg);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+
+/* where you are */
+.v3 .bw-top{display:flex;align-items:center;gap:12px;min-height:44px;max-width:560px;font-size:14px;scroll-margin-top:72px}
+.v3 .bw-top b{font-weight:700}
+.v3 .bw-top ol{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;max-width:120px;margin:0 0 0 auto;padding:0;list-style:none}
+.v3 .bw-top li{height:3px;background:var(--line)}
+.v3 .bw-top li[data-at="done"]{background:var(--ink)}
+.v3 .bw-top li[data-at="now"]{background:var(--accent)}
+.v3 .bw-bk{width:44px;height:44px;margin-left:-14px;padding:0;border:0;background:none;color:inherit;display:grid;place-items:center;cursor:pointer}
+.v3 :is(.bw-bk,.bw-ps,.bx button):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.v3 .bw-bk .ic{width:18px;height:18px}
+
+/* the heading, the price under the name, what it gets */
+.v3 .flow.bwx .f-head{gap:14px;max-width:560px}
+.v3 .flow.bwx .f-head :is(h1,h2){font:800 clamp(2.25rem,10.2vw,2.5rem)/1.05 var(--display);letter-spacing:-.035em;text-wrap:balance}
+.v3 .bwx .f-head p,.v3 .bwx .f-body .dp-inc{margin:0;font-size:16px;line-height:1.5;color:var(--mute);text-wrap:pretty}
+.v3 .bw-h{display:grid;gap:6px}
+.v3 .bw-h small{font:600 1.375rem/1.2 var(--display);letter-spacing:-.015em;font-variant-numeric:tabular-nums}
+.v3 .bwx .f-main:has(.bw-h){gap:14px}
+.v3 .bwx .dp-inc span{display:block}
+.v3 .bwx .dp-inc b{margin-top:14px}
+/* "Pick a day" and Change share a line, whatever picker is on */
+.v3 .bwx .sline-row{padding:0;border:0}
+.v3 .bwx .sline-row>:not(button){display:none}
+.v3 .bwx .sline-chg{margin-left:auto;font-size:16px;font-weight:600}
+:root[data-daypick] .v3 .flow.bwx .dp-inc b{margin:14px 0 0;width:auto}
+:root[data-daypick] .v3 .flow.bwx:has(.sline-chg) .dp-inc b{width:fit-content;margin:14px 0 -52px}
+.v3 .bwx .dp p,.v3 .bwx .f-body .dp-sum{font-family:inherit}
+
+/* every other button, in the same hand as the pill */
+.v3 .bwx .btn{min-height:48px;padding:0 20px;border-radius:99px;font-size:15px;font-weight:700;letter-spacing:-.02em;text-transform:none}
+.v3 .bwx .refs{gap:12px}
+
+/* the details */
+.v3 .bwx .grp{gap:20px}
+.v3 .bwx .grp legend{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);border:0}
+.v3 .bwx .grp+.grp{margin-top:4px;gap:28px}
+.v3 .bwx .fld{gap:2px}
+.v3 .bwx .fld :is(input,textarea){font:600 20px/1.4 var(--display);letter-spacing:-.015em}
+.v3 .bwx .fld input{height:44px;padding:0;border-bottom:1.5px solid var(--bw-off)}
+.v3 .bwx .fld input:focus{border-bottom-color:var(--accent)}
+.v3 .bwx .fld.bad input{border-bottom-color:var(--err)}
+.v3 .bwx .fld textarea{margin-top:6px;font-size:17px;border:1.5px solid var(--bw-off)}
+.v3 .bwx :is(.fld:has(>.wrapopts),.fld.refs,.refs){gap:12px}
+.v3 .bwx .fld>input~*{margin-top:8px}
+.v3 .bwx .gift-code .fld{gap:10px}
+.v3 .bwx .fld:has(>.wrapopts)>.lbl:first-child,.v3 .bx h3{margin:0;font:800 20px/1.2 var(--display);letter-spacing:-.03em;color:var(--ink)}
+.v3 .bwx .wrapopts{gap:8px}
+.v3 .bwx .opt{height:48px;padding:0 18px;border:0;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--line);font:700 16px/1 var(--display);letter-spacing:-.02em;transition:background .15s,color .15s}
+.v3 .bwx .opt[aria-pressed="true"]{background:var(--ink);color:var(--bg);box-shadow:none}
+
+/* the extras, and what they come to */
+.v3 .bx h3{margin-bottom:14px}
+.v3 .bx-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.v3 .bx-row:last-child{border-bottom:1px solid var(--line)}
+.v3 .bx-row p{margin:0;font-size:14px;line-height:1.45;color:var(--mute)}
+.v3 .bx-row b{display:block;font-size:17px;font-weight:700;line-height:1.3;letter-spacing:-.02em;color:var(--ink)}
+.v3 .bx button{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:99px;background:none;color:inherit;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px var(--line);cursor:pointer;transition:background .15s,color .15s,scale .12s}
+.v3 .bx button:active{scale:.92}
+.v3 .bx button[aria-pressed="true"]{background:var(--ink);color:var(--bg);box-shadow:none}
+.v3 .bx-total{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:0;font-size:20px;font-weight:800;letter-spacing:-.03em}
+.v3 .bx-total small{font-size:14px;font-weight:500;color:var(--mute)}
+.v3 .bx-total output{font-variant-numeric:tabular-nums}
+
+/* the deposit */
+.v3 .bwx .bill{border-top:0;font-variant-numeric:tabular-nums}
+.v3 .bwx .f-stack>.bill{font-size:16px}
+.v3 .bwx .bill div{padding:11px 0}
+.v3 .bwx .f-stack>.bill div{border-bottom:0;border-top:1px solid var(--line)}
+.v3 .bwx .f-stack>.bill div.now{font-size:20px;font-weight:800;letter-spacing:-.03em}
+.v3 .bwx .bill span+span{flex:none}
+.v3 .bwx .gift-ask{font-size:14px}
+
+/* the way on: one pill at the end of the step, not pinned */
+.v3 .flow.bwx .f-bar{position:static;margin:4px 0 0;padding:0;border:0;max-width:560px}
+.v3 .bwx .f-bar .dp-go{appearance:none;display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:58px;margin:0;padding:0 clamp(16px,6%,24px);border:0;border-radius:99px;background:var(--ink);color:var(--bg);font:800 18px/1 var(--display);letter-spacing:-.025em;white-space:nowrap;cursor:pointer;transition:transform .12s,opacity .3s}
+.v3 .bwx .f-bar .dp-go:active{transform:scale(.985)}
+.v3 .bwx .f-bar .dp-go:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.v3 .bwx .f-bar .dp-go:disabled{opacity:.35;cursor:default;pointer-events:none}
+
+@media (min-width:801px) and (orientation:landscape),(min-width:1101px){
+.v3 .flow.bwx .f-head :is(h1,h2){font-size:clamp(2.75rem,4.4vw,3.5rem)}
+.v3 .bw-h{gap:8px}
+.v3 .bw-h small{font-size:1.75rem}
+.v3 .bwx .grp:first-of-type{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px}
+.v3 .bwx .grp:first-of-type>:is(legend+.fld,p){grid-column:1/-1}}
+
+/* phones and upright tablets: the photos over the step, lower after the first one */
+@media (max-width:800px),(max-width:1100px) and (orientation:portrait){
+.v3 .flow.bwx{display:flex;flex-direction:column}
+.v3 .bwx .f-main{padding:10px var(--gr) 32px var(--g);gap:20px}
+.v3 .bwx .f-main:has(.bw-h){gap:14px}
+.v3 .bwx :is(.f-body,.f-head),.v3 .flow.bwx .f-head,.v3 .flow.bwx .f-bar,.v3 .bw-top{max-width:none}
+.v3 #p-flow.bk .bwx .f-photo,.v3 .bwx .f-photo{display:block;position:static;order:-1;width:100%;max-width:none;height:83vw;max-height:52svh;aspect-ratio:auto;padding:0}
+.v3 .bw{height:100%}
+/* a step starts at its strip, under the header, not at the bar below it */
+.v3 .bw-top{scroll-margin-top:122px}
+.v3 #p-flow.bk .bwx:not([data-step="1"]) .f-photo,.v3 .bwx:not([data-step="1"]) .f-photo{height:112px}
+.v3 .bwx .f-photo .f-foot{display:none}}
+/* a phone on its side: the step alone */
+@media (max-width:1023px) and (orientation:landscape) and (max-height:500px){.v3 #p-flow.bk .bwx .f-photo,.v3 .bwx .f-photo{display:none}.v3 .flow.bwx:has(.f-foot) .f-body ul.inc{display:grid}.v3 .flow.bwx:has(.f-foot) .f-body :is(.stabs-more,.f-studio){display:flex}.v3 .bwx .f-body .stabs-more{flex-direction:column}.v3 .flow.bwx{display:block}.v3 .bwx .f-main{padding-left:var(--g)}}
+@media (max-width:349.98px){.v3 .bwx .opt{padding:0 14px}.v3 .bwx .f-bar .dp-go{font-size:16px}}
+@media (prefers-reduced-motion:reduce){.v3 :is(.bwx .opt,.bx button,.bwx .f-bar .dp-go){transition:none}.v3 .bx button:active,.v3 .bwx .f-bar .dp-go:active{scale:none;transform:none}}
+@media (prefers-reduced-motion:reduce){.v3 .bwx .f-photo .bw>.bw-ps{display:none}}

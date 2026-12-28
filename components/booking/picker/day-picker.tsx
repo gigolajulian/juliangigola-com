@@ -29,15 +29,21 @@ const tone = (start: string) => {
 };
 const monthName = (ym: string, month: "short" | "long") => fromIso(`${ym}-01`).toLocaleDateString("en-US", { month });
 
-/** The Time step's heading: the session and its price on one line. */
+/** The Time step's heading: the session and its price on one line, or the price under it beside the photos. */
 export function SessionHead({ skin, slug, full }: { skin: StepsSkin; slug: string; full?: Full }) {
   const price = full
     ? `$${full.price}`
     : !takesDeposit(slug)
       ? "Free call"
       : skin.from != null
-        ? `From $${skin.from}`
+        ? `$${skin.from}`
         : `$${depositFor(slug)} deposit`;
+  if (skin.wall)
+    return (
+      <span className="bw-h">
+        <span>{skin.name}</span> <small>{price}</small>
+      </span>
+    );
   return (
     <span className="dp-h" style={{ "--n": skin.name.length } as React.CSSProperties}>
       <span>{skin.name}</span>{" "}
@@ -54,7 +60,7 @@ export function SessionHead({ skin, slug, full }: { skin: StepsSkin; slug: strin
   );
 }
 
-/** "One hour, two looks, 20 retouched photos. Ready in 1 week." */
+/** "One hour, two looks, 15 retouched photos. Ready in 1 week." */
 export function sessionLine(skin: StepsSkin, length: number, slug: string, full?: Full) {
   const long = length === 60 ? "One hour" : duration(length);
   if (full) return `${long}. ${full.place}`;
@@ -69,7 +75,14 @@ export function sessionLine(skin: StepsSkin, length: number, slug: string, full?
 export function SessionLine({ skin, length, slug, full }: { skin: StepsSkin; length: number; slug: string; full?: Full }) {
   return (
     <p className="dp-inc">
-      {sessionLine(skin, length, slug, full)} <b>Pick a day to see its times.</b>
+      {/* two sentences on two lines beside the photos, no number apart from its word */}
+      {skin.wall
+        ? sessionLine(skin, length, slug, full)
+            .replace(/(\d+) (?=\w)/g, "$1\u00a0")
+            .split(/(?=Ready in)/)
+            .map((x) => <span key={x}>{x}</span>)
+        : sessionLine(skin, length, slug, full)}{" "}
+      <b>Pick a day to see its times.</b>
     </p>
   );
 }

@@ -22,6 +22,7 @@ import { takesDeposit, LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import { recordLead, type LeadStore } from "@/lib/leads/lead-store";
 import { priceOfEvent } from "@/lib/booking/catalog";
 import { ANSWERS_SEP, answersLine, answersNote, parseAnswers, type Answers } from "@/lib/booking/call-questions";
+import { cleanExtras, extrasTotal, extraMinutes, owedOn, plusTravel, ruleFor } from "@/lib/booking/extras";
 import { miniOf } from "@/lib/booking/minis";
 import { clashes, openNow, type Busy, type HoursKV } from "@/lib/booking/slots";
 import { statusOf } from "@/lib/http";
@@ -70,6 +71,10 @@ export type BookingRecord = {
   /** The address for a shoot, or the Meet link for a video call. */
   where?: string;
   notes?: string;
+  /** The extras picked (`lib/booking/extras.ts`): more time is already in `end`. */
+  extras?: string;
+  /** The session's price and its extras when it was booked, in dollars. Unset for a quote, a mini, and before 2026-12-28. */
+  total?: number;
   via?: CallVia;
   /** What they answered before a free call. Only Julian reads it: never in `notes`, which the event shows its guest. */
   answers?: Partial<Answers>;
@@ -125,6 +130,8 @@ export function parseBooking(raw: unknown, call = false): Parsed {
     notes: cap(b.notes) || undefined,
     source: isSource(b.source) ? b.source : undefined,
   };
+  const extras = call ? "" : cleanExtras(slug, b.extras);
+  if (extras) booking.extras = extras;
   // A free call also says how it is held; anything else there is no choice. It has no place (the picker never asks,
   // `slots` answers where: false), so none is kept: a stranger's text never reaches the client's mail as "Where".
   if (call) {
@@ -181,6 +188,8 @@ export const clientView = (r: BookingRecord) => ({
   // paid with a gift code: a cancel restores the code, nothing goes to a card (deposit.ts `cancelGiftBooking`)
   ...(r.intent?.startsWith("gift:") ? { gift: true } : {}),
   deposit: depositPaid(r),
+  // moved, it needs a time with room for its extra half hour
+  ...(extraMinutes(r.slug, r.extras) ? { long: true } : {}),
   // A mini was paid in full: the screens say "payment", not "deposit".
   ...(miniOf(r.slug) ? { full: true } : {}),
   cancelled: !!r.cancelled,
@@ -202,14 +211,17 @@ export const writeHours = (store: Store, h: Hours) => store.put("hours", h);
 export const allBookings = async (store: Store) => [...(await store.list<BookingRecord>({ prefix: "b:" })).values()];
 
 /** The event's text on hello@'s calendar: everything Julian needs at a glance. */
-function description(b: BookInput, id: string) {
+function description(b: BookInput, id: string, total?: number) {
+  const { added, due } = owedOn({ ...b, total, deposit: depositPaid(b) });
   return [
     `${b.name} <${b.email}>`,
     b.phone && `Phone: ${b.phone}`,
     b.via && `Call: ${b.via === "Phone" ? `ring ${b.phone ?? ""}`.trim() : "video"}`,
     b.where && `Where: ${b.where}`,
+    added && `Extras: ${added.join(", ")}`,
     b.notes && `\n${b.notes}`,
     b.intent && `\n${b.paidInFull ? "Paid in full by gift" : "Deposit paid on the site"}: $${depositPaid(b)} (ref ${b.intent}).`,
+    due != null && due > 0 && `Due after the shoot: $${due}${plusTravel(b.where)}.`,
     `\nBooked on juliangigola.com, booking ${id}.`,
   ]
     .filter(Boolean)
@@ -254,10 +266,10 @@ const heldOthers = async (store: Store, mine?: string): Promise<Busy[]> =>
 export async function holdOwn(
   store: Store,
   secret: string | undefined,
-  { id, slug, start, take }: { id: string; slug: string; start: string; take?: string },
+  { id, slug, start, take, extras }: { id: string; slug: string; start: string; take?: string; extras?: string },
   kv?: HoursKV,
 ): Promise<HoldResult> {
-  const rule = EVENTS[slug];
+  const rule = ruleFor(slug, extras);
   const t = Date.parse(start);
   if (!rule || isNaN(t)) return { ok: false, reason: "unknown" };
   const holds = await liveHolds(store);
@@ -270,7 +282,7 @@ export async function holdOwn(
     )
   )
     return { ok: false, reason: "held" };
-  if (!(await openNow(secret, slug, start, { kv, hours: await readHours(store) }))) return { ok: false, reason: "taken" };
+  if (!(await openNow(secret, slug, start, { kv, hours: await readHours(store), extras }))) return { ok: false, reason: "taken" };
   const until = Date.now() + HOLD_MS;
   await store.put(HOLDS, { ...holds, [id]: { start: t, end: t + rule.length * MINUTE_MS, until, take } });
   return { ok: true, until };
@@ -288,7 +300,7 @@ export async function releaseHold(store: Store, id: string, take?: string): Prom
 
 /** Books `b` if its time is still open. Call it only through the lock. Throws when Google fails. */
 export async function bookOwn(store: Store, secret: string | undefined, b: BookInput, kv?: HoursKV): Promise<BookResult> {
-  const rule = EVENTS[b.slug];
+  const rule = ruleFor(b.slug, b.extras);
   if (!rule) return { ok: false, reason: "unknown" };
   // A deposit books once, however often Stripe delivers it.
   if (b.intent) {
@@ -298,11 +310,13 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
   const now = Date.now();
   const at = typeof b.at === "number" && b.at < now ? Math.max(b.at, now - NOTICE_GRACE_MS) : now;
   const held = await heldOthers(store, b.hold);
-  if (!(await openNow(secret, b.slug, b.start, { kv, hours: await readHours(store), now: at, held })))
+  if (!(await openNow(secret, b.slug, b.start, { kv, hours: await readHours(store), now: at, held, extras: b.extras })))
     return { ok: false, reason: "taken" };
 
   const id = newId();
   const end = new Date(Date.parse(b.start) + rule.length * MINUTE_MS).toISOString();
+  const price = b.intent ? priceOfEvent(b.slug) : null;
+  const total = price == null ? undefined : price + extrasTotal(b.slug, b.extras);
   const meet = rule.call && b.via !== "Phone";
   const ev = await googleApi<{ id: string; hangoutLink?: string }>(
     secret,
@@ -310,7 +324,7 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
     {
       body: {
         summary: `${rule.title}: ${b.name}`,
-        description: description(b, id),
+        description: description(b, id, total),
         start: { dateTime: b.start, timeZone: TZ },
         end: { dateTime: end, timeZone: TZ },
         attendees: [{ email: b.email, displayName: b.name }],
@@ -335,6 +349,8 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
     ...(b.phone ? { phone: b.phone } : {}),
     ...(meet && ev.hangoutLink ? { where: ev.hangoutLink } : b.where ? { where: b.where } : {}),
     ...(b.notes ? { notes: b.notes } : {}),
+    ...(b.extras ? { extras: b.extras } : {}),
+    ...(total != null ? { total } : {}),
     ...(b.via ? { via: b.via } : {}),
     ...(b.answers ? { answers: b.answers } : {}),
     ...(b.source ? { source: b.source } : {}),
@@ -367,6 +383,7 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
  */
 export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?: string) {
   const now = Date.now();
+  const { added, due } = owedOn(r);
   const id = crypto.randomUUID();
   const stored = bookingEnquiry(
     {
@@ -376,7 +393,14 @@ export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?:
       startTime: r.start,
       endTime: r.end,
       location: r.where,
-      additionalNotes: [r.phone && `Phone: ${r.phone}`, r.via && `Call: ${r.via}`, r.answers && answersNote(r.answers, Date.parse(r.at)), r.notes, `Booked on the site (${r.id}).`]
+      additionalNotes: [
+        r.phone && `Phone: ${r.phone}`,
+        r.via && `Call: ${r.via}`,
+        r.answers && answersNote(r.answers, Date.parse(r.at)),
+        added && `Extras: ${added.join(", ")}`,
+        r.notes,
+        `Booked on the site (${r.id}).`,
+      ]
         .filter(Boolean)
         .join("\n"),
       attendees: [{ name: r.name, email: r.email }],
@@ -398,13 +422,19 @@ export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?:
   // balance and paid flag read `deposit` (the site engine's bookings had none until 2026-12-03, Yves Roland Kolé's showed "None").
   // A session with a fixed price brings its quote (studio digitals $300), kept only while the lead has none of his own.
   // A session a gift paid for whole has no balance to quote.
-  const price = r.call || r.paidInFull ? null : priceOfEvent(r.slug);
+  // shortcut: the extras on a full gift are owed in the note only; the desk's gift jobs have no balance to hold them.
+  const price = r.call || r.paidInFull ? null : (r.total ?? priceOfEvent(r.slug));
   await recordLead(env, r.email, {
     event: {
       at: r.at,
       kind: r.call ? "call" : "booking",
       ref: r.id,
-      note: r.answers ? `${r.session}${ANSWERS_SEP}${answersLine(r.answers, Date.parse(r.at))}` : r.session,
+      ...(!r.call && r.total != null ? { total: r.total } : {}),
+      note: r.answers
+        ? `${r.session}${ANSWERS_SEP}${answersLine(r.answers, Date.parse(r.at))}`
+        : [r.session, [...(added ?? []), ...(r.paidInFull && due ? [`$${due} due for the extras`] : [])].join(", ")]
+            .filter(Boolean)
+            .join(ANSWERS_SEP),
     },
     name: r.name,
     // The kind they picked is only a first word on it: one Julian or an earlier inquiry set stays.
@@ -458,10 +488,14 @@ export async function rescheduleOwn(
   if (miniOf(was.slug) && (was.moves ?? 0) >= MINI_MOVES) return { ok: false, reason: "movedOnce" };
   // Inside the last day a slot cannot be sold again, so it no longer moves.
   if (Date.parse(was.start) - Date.now() < MOVE_HOURS * HOUR_MS) return { ok: false, reason: "late" };
-  const rule = EVENTS[was.slug];
+  const rule = ruleFor(was.slug, was.extras);
   const t = Date.parse(start);
   const held = await heldOthers(store);
-  if (!rule || isNaN(t) || !(await openNow(secret, was.slug, start, { mine: was, kv, hours: await readHours(store), held })))
+  if (
+    !rule ||
+    isNaN(t) ||
+    !(await openNow(secret, was.slug, start, { mine: was, kv, hours: await readHours(store), held, extras: was.extras }))
+  )
     return { ok: false, reason: "taken" };
   const end = new Date(t + rule.length * MINUTE_MS).toISOString();
   await googleApi(secret, `/calendars/primary/events/${encodeURIComponent(was.eventId)}?sendUpdates=none`, {
