@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.688
+
+The Leads desk has a Rates page: every public price in one place, and private rates only Julian sees.
+
 ## v3.0.687
 
 The site editor and the build refuse a session price of 0 or below its deposit.
