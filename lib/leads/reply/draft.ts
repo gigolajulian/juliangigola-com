@@ -6,15 +6,20 @@
  * - Without it (daily cap, no AI binding, a model error, an empty answer):
  *   a plain template for the category, cleaned the same way.
  * - Vendor mail gets no draft.
- * The system message holds only his rules, FACTS from content/site.json and
- * the private rates he lets drafts quote (`ratesForDrafts`). Everything a person wrote (the email, past mail in the examples)
+ * The system message holds only his rules, FACTS from content/site.json and content/rates.json,
+ * and the private rates he lets drafts quote (`ratesForDrafts`). Everything a person wrote (the email, past mail in the examples)
  * goes in the user message as quoted data. Those rates come in as an argument,
  * never from a file in the repo.
  * ─────────────────────────────────────────────────────────────── */
 import { CONTENT } from "@/lib/content";
+import { EXTRA_PRICE, extraName, offersOf } from "@/lib/booking/extras";
+import { DEPOSIT_POLICY } from "@/lib/booking/rules";
+import { TRAVEL_NOTE, TRAVEL_ROWS } from "@/lib/booking/travel";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
+import { RATES } from "@/lib/rates";
 import type { Seal } from "@/lib/seal";
 import { RATES_CHARS } from "../own";
+import type { PhotoPrice } from "./photo-price";
 import { enforceRules, hidePrices } from "./rules";
 import type { Category } from "./sort";
 import { canSpend, nearest, spend, type MailBody, type MailDb } from "./store";
@@ -25,11 +30,11 @@ export const DRAFT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 export const EMBED_COST = 5;
 /**
  * Neurons per draft, a ceiling. Llama 3.3 70B fp8-fast is 26,668 neurons per M input tokens and 204,805 per M output.
- * Input is capped below at about 15,000 characters (rules and FACTS 2,500, rates 1,500, 4 examples of 1,600, email 3,000,
- * his records of the sender 600, the collab line and block labels 400, the rest is framing), read at 3 characters a token
- * and rounded to 5,500 tokens: 147. Output is capped at DRAFT_TOKENS (400): 82. 229, rounded to 230.
+ * Input stays under 18,000 characters (rules and FACTS 4,500, rates 1,500, 4 examples of 1,600, email 3,000, his records of
+ * the sender 600, names, labels and framing the rest; a test holds it), read at 3 characters a token, 6,000 tokens: 160.
+ * Output is capped at DRAFT_TOKENS (400): 82. 242, rounded to 245. A made-up email with no examples used 1,230 tokens.
  */
-export const DRAFT_COST = 230;
+export const DRAFT_COST = 245;
 export const DRAFT_TOKENS = 400;
 const EMBED_CHARS = 2000;
 const MAIL_CHARS = 3000;
@@ -40,17 +45,63 @@ type AiLike = { run(model: string, input: unknown): Promise<unknown> };
 export type Desk = { db: MailDb; ai?: AiLike };
 export type Draft = { text: string; learned: string[]; template: boolean };
 
-/** The site's facts the model may quote: each session's price, deposit, what it includes and its turnaround. */
+type Offer = { name: string; slug: string; from: number | null; includes: string[]; turnaround: string };
+/** Every session with a page or a booking. The model test is in content/rates.json, not among the site's listed sessions. */
+const OFFERS: Offer[] = [
+  ...CONTENT.sessions.map((s) => ({ ...s, slug: s.slug === "studio-digitals" ? "digitals" : s.slug })),
+  { ...RATES.modelTest, name: "Model test", slug: "model-test" },
+];
+const offer = ({ name, slug, from, includes, turnaround }: Offer) => {
+  const deposit = takesDeposit(slug) ? ` A $${depositFor(slug)} deposit at juliangigola.com/book holds the date.` : "";
+  const has = offersOf(slug);
+  const extras = has.map((k) => `${extraName(slug, k)}, $${EXTRA_PRICE[k]}`);
+  // Said outright: asked for a rush headshot, the model offered another session's rush.
+  const rush = has.includes("rush") ? "" : ` Photos in 48 hours: not available for ${name}, the turnaround stays ${turnaround}.`;
+  return `${name}: ${from ? `$${from}` : "priced by quote, no set price"}.${deposit} Includes ${includes.join(", ")}. Turnaround ${turnaround}.${extras.length ? ` Can add: ${extras.join("; ")}.` : ""}${rush}`;
+};
+
+/** The facts the model may quote, from the same files the site's pages, booking and mails read, so a price is typed in one place. */
 export const FACTS = [
   "Based in San Jose. I travel across the Bay Area.",
   "Book a session at juliangigola.com/book. The work is at juliangigola.com/portfolio.",
-  ...CONTENT.sessions.map((s) => {
-    const slug = s.slug === "studio-digitals" ? "digitals" : s.slug;
-    const deposit = takesDeposit(slug) ? ` A $${depositFor(slug)} deposit at juliangigola.com/book holds the date.` : "";
-    return `${s.name}: ${s.from ? `$${s.from}` : "priced by quote, no set price"}.${deposit} Includes ${s.includes.join(", ")}. Turnaround ${s.turnaround}.`;
-  }),
+  ...OFFERS.map(offer),
+  `${TRAVEL_NOTE} ${TRAVEL_ROWS.map(([far, cost]) => `${far}, ${cost.toLowerCase()}`).join("; ")}; farther by quote. The miles are one way, and the fee is added once to the session. Weddings, teams and commissions have travel in their quote.`,
+  `Deposit terms for a new booking: ${DEPOSIT_POLICY} The balance is due after the shoot.`,
+  "Someone who already booked can move or cancel with the link in their confirmation email, which shows what they get back.",
   "A musician or band's shoot (cover art, EP or single artwork, press photos) is a Portraits session.",
 ].join("\n");
+
+/** Each session by a word that finds it in a mail: "headshot", "digital". */
+const finds = (rush: boolean) =>
+  new RegExp(`\\b(?:${OFFERS.filter((o) => offersOf(o.slug).includes("rush") === rush).map((o) => (o.slug === "digitals" ? "digital" : o.name.replace(/s$/, ""))).join("|")})`, "i");
+const [RUSH, NO_RUSH] = [finds(true), finds(false)];
+const REFUSED =
+  /\bnot (?:available|offered|possible|an option|something)\b|\bno (?:rush|faster|48)|\b(?:is|are)(?:n['\u2019]t| not)\b|\b(?:can(?:['\u2019]t|not)|(?:do|does)(?:n['\u2019]t| not)) (?:offer|do|have|promise|deliver|get|include|send|turn)\b/i;
+/** Marks a 48-hour promise unless this is clearly about a session that sells one: the figure itself is a real one, another
+    session's, so the price check lets it through. `mail`: what they wrote, since the reply may not name the session.
+    A refusal and the deposit terms ("48 hours before the shoot") are left alone, and so is a mark that is there already. */
+export const markRush = (text: string, mail: string) => {
+  const about = `${mail}\n${text}`;
+  if (RUSH.test(about) && !NO_RUSH.test(about)) return text;
+  return text.replace(/[^.?!\n]+/g, (s) =>
+    REFUSED.test(s)
+      ? s
+      : s.replace(/\[\[.*?\]\]|\b(?:(?:with)?in )?(?:48|forty[- ]eight)[- ]?(?:hours?|hrs?)\b(?! (?:before|prior|ahead|in advance))|\b(?:with)?in (?:two|2) days\b/gi, (m) => (m.startsWith("[[") ? m : `[[${m}]]`)),
+  );
+};
+/** The rush in the words a reply uses for it, for the check on promises of when. Whether it is sold here is `markRush`'s. */
+const RUSH_WORDS = "within 48 hours";
+
+/** What an extra gallery photo costs the person writing (`photoPriceFor`). Not known: the draft gives no figure. */
+const photoFact = (p?: PhotoPrice) =>
+  !p
+    ? "Extra gallery photos: what this person's gallery charges is not known here. Say you will check it and get back to them, and give no figure."
+    : p.theirs
+      ? `Extra gallery photos for this person: $${p.price} each, picked in their gallery.`
+      : `Extra gallery photos on a new booking: $${p.price} each, picked in the gallery after the shoot.`;
+
+/** What his past mail may still quote: a session's own price today. A deposit or an extra is a number an old price can share. */
+const SAID = CONTENT.sessions.flatMap((s) => (s.from ? [`$${s.from}`] : [])).join(" ");
 
 /** His tone, written from his own sent mail (patterns only), with the site's rules taking precedence. */
 const STYLE = [
@@ -60,6 +111,7 @@ const STYLE = [
   "Mention one concrete detail from their email, once, so it reads written for them.",
   "Answer every question they asked first, from FACTS: what a session includes, the price, how to book. Never ask for something their email already says.",
   "Quote only the one session that fits what they asked for. Never offer Headshots unless they ask for headshots.",
+  "Mention an extra, travel or the deposit terms only when their email asks about it, or names a place, a second person, more time or a deadline it covers. Then give that one price. Never list the others. Give a total only when they ask for one.",
   "Then ask for what is still missing, in one clear question ending with a question mark, or none if nothing is.",
   "Never promise when something will be ready or delivered unless FACTS says it.",
   "No filler: never \"looking forward to\", \"good fit\", \"I appreciate\", \"don't hesitate\", \"I hope this finds you well\".",
@@ -100,10 +152,12 @@ export function draftPrompt(
   examples: { source: string; incoming: string; reply: string }[],
   rates?: string,
   history?: string,
+  photo?: PhotoPrice,
 ) {
-  const system = `${RULES}\n\nHOW HE WRITES\n${STYLE}\n\nFACTS\n${FACTS}${rates ? `\n\nRATES\n${rates.slice(0, RATES_CHARS)}` : ""}`;
+  const system = `${RULES}\n\nHOW HE WRITES\n${STYLE}\n\nFACTS\n${FACTS}\n${photoFact(photo)}${rates ? `\n\nRATES\n${rates.slice(0, RATES_CHARS)}` : ""}`;
   // His past mail may quote a rate whose switch is off, or another client's price: only what this draft may say stays.
-  const shown = examples.map((e) => ({ ...e, incoming: hidePrices(e.incoming, `${FACTS}\n${rates ?? ""}`), reply: hidePrices(e.reply, `${FACTS}\n${rates ?? ""}`) }));
+  const may = `${SAID}\n${rates ?? ""}`;
+  const shown = examples.map((e) => ({ ...e, incoming: hidePrices(e.incoming, may), reply: hidePrices(e.reply, may) }));
   const ex = shown.map((e) =>
     e.source === "icloud" || !e.incoming.trim()
       ? `EXAMPLE (older personal mail, for tone only)\nHe wrote:\n${data(e.reply, EXAMPLE_CHARS)}\nEND EXAMPLE`
@@ -155,10 +209,10 @@ function template(mail: MailBody, category: Exclude<Category, "vendor">, known: 
  * A draft reply to one email, or null for vendor mail. Never throws for a model problem: it falls back to the template.
  * The meter is charged before each model call, so a call that fails still counts against the day's cap.
  */
-export async function draftReply(desk: Desk, seal: Seal, mail: MailBody, category: Category, now = Date.now(), rates?: string, history?: string): Promise<Draft | null> {
+export async function draftReply(desk: Desk, seal: Seal, mail: MailBody, category: Category, now = Date.now(), rates?: string, history?: string, photo?: PhotoPrice): Promise<Draft | null> {
   if (category === "vendor") return null;
   // His own records of the sender are known too: their dates and amounts are not for him to check.
-  const known = `${FACTS}\n${rates ?? ""}\n${mail.subject}\n${mail.text}${history ? `\n${history}` : ""}`;
+  const known = `${FACTS}\n${photoFact(photo)}\n${rates ?? ""}\n${mail.subject}\n${mail.text}${history ? `\n${history}` : ""}`;
   const { db, ai } = desk;
   if (!ai || !(await canSpend(db, EMBED_COST + DRAFT_COST, now))) return template(mail, category, known);
   try {
@@ -167,12 +221,12 @@ export async function draftReply(desk: Desk, seal: Seal, mail: MailBody, categor
     const vec = emb?.data?.[0];
     const examples = vec ? await nearest(db, seal, category, vec, 4, now) : [];
     await spend(db, DRAFT_COST, now);
-    const r = (await ai.run(DRAFT_MODEL, { messages: draftPrompt(mail, category, examples, rates, history), max_tokens: DRAFT_TOKENS })) as {
+    const r = (await ai.run(DRAFT_MODEL, { messages: draftPrompt(mail, category, examples, rates, history, photo), max_tokens: DRAFT_TOKENS })) as {
       response?: unknown;
       choices?: { message?: { content?: unknown } }[];
     };
     const out = r?.response ?? r?.choices?.[0]?.message?.content;
-    const text = typeof out === "string" ? enforceRules(out, known) : "";
+    const text = typeof out === "string" ? markRush(enforceRules(out, `${known}\n${RUSH_WORDS}`), `${mail.subject}\n${mail.text}`) : "";
     if (!text) return template(mail, category, known);
     return { text, learned: examples.map((e) => e.id), template: false };
   } catch {
