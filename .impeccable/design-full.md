@@ -311,7 +311,7 @@ The photographs are the room's only color and its only spectacle. Everything els
 
 Dark is the default and light is a second world, each tuned on its own terms and never inverted. The theme follows the visitor's system, and the half-disc toggle overrides it for the session. Type and scrims laid over a photograph stay light in both themes.
 
-V3 is square. UI corners and photographs are 0, and the only pill is the filter chip. Motion is a few authored moments (the hero crossfade, the logo strip drift, the glass header arriving), all off under reduced motion. Several pre-V3 surfaces still ship (the discipline strips with their rail, the commission booking card at /book/<commission>, the contact plate); they keep their own corners and are described under Components so they are not mistaken for drift.
+V3 is square. UI corners and photographs are 0, and the only pills are the filter chip and the controls under The Round To Tap Rule. Motion is a few authored moments (the hero crossfade, the logo strip drift, the glass header arriving), all off under reduced motion. Several pre-V3 surfaces still ship (the discipline strips with their rail, the commission booking card at /book/<commission>, the contact plate); they keep their own corners and are described under Components so they are not mistaken for drift.
 
 **Motion tokens** (app/styles/tokens.css on origin/next): three curves only. `out` is `--ease-out-strong` (enter, leave, answer a click), `move` is `--ease-in-out-strong` (something travelling), `drawer` is `--ease-drawer` (page and sheet slides, line 84). No ease-in. Six durations, each with one job (lines 236 to 241): press 100ms, hover 150ms, small 250ms (menus, notices, chips, every exit), page 400ms, photo 600ms (a photo travelling), show 1000ms (splash and hero crossfade only). An exit takes about two thirds of its entrance. `--ease-rubber` (line 115) is only for a strip's release past an end. Two one-offs are allowed outside the tokens: the scroll reveal on phone and tablet (0.7s fade, 0.9s rise on cubic-bezier(.16,1,.3,1), components/home/motion/reveal.css) and the header frost (0.4s in, 0.3s out, app/styles/navfx.css). Values are in the sidecar's `extensions.motion`.
 
@@ -383,7 +383,7 @@ A near-achromatic ground (chroma 0.003 to 0.005) in two tuned themes, with a sin
 - **Bio** (Plex Mono 400, 15px to 18px, 1.7, ragged, `text-wrap: pretty`): the About bio.
 - **Note** (Plex Mono 400, 13px): errors, small paragraphs.
 - **Label** (Plex Mono 400, 11px, 0.14em, uppercase, tabular figures): nav, captions, counts, steps.
-- **Button** (Plex Mono 500, 11px, 0.14em, uppercase): every button.
+- **Button** (Plex Mono 500, 11px, 0.14em, uppercase): every square button. Round ones (The Round To Tap Rule, DESIGN.md) are Inter Tight 700, 15px or more, sentence case.
 - **Caption** (10px) and **Micro** (9px, the floor): the hero frame label on a phone, legacy rail names.
 - **Booking calendar** (`time-picker`): the month heading drops to 2.125rem in a phone-width card; time boxes are Plex Mono 500 at 1.0625rem, 1.125rem when they swipe in one row on a phone; the booked confirmation note is 1.0625rem sentence case.
 - **Fitted** (900, sized from the name's own length between a floor and a ceiling): legacy discipline strip names (1rem to 5rem; grid 0.875rem to 2.5rem), covers (1.25rem to 3rem), chapters (1rem to 3rem; grid 0.75rem to 1.5rem) and titles (2.25rem to 6rem; 2.7rem on a phone). The frontmatter carries face and weight only; the floor and ceiling live here.
@@ -418,9 +418,9 @@ Flat. Surfaces lift by a few points of lightness, not by shadows. The one floati
 
 ## Shapes
 
-Square is the default for UI: buttons, fields, the error box, tabs, the call dialog (4px), hairline grids. Photographs are 0 too; the reference panel and the selected view toggle take 4px. The filter chip is the only V3 pill (999px). A scrollbar thumb is 4px on the page and 3px in the notes field. Legacy surfaces keep their corners: the booking card 12px with a 0.5px hairline, the contact form's glass plate 16px with 15px for what sits inside its 1px border, small thumbnails 6px, the picker's boxes 2px. A pad behind a photo keeps its corner concentric: the photo's radius plus the pad's outset (0.75rem, the card step).
+Square is the default for UI: buttons not yet moved to The Round To Tap Rule, fields, the error box, tabs, the call dialog (4px), hairline grids. Photographs are 0 too; the reference panel and the selected view toggle take 4px. The filter chip and the controls under The Round To Tap Rule are the only V3 pills (999px). A scrollbar thumb is 4px on the page and 3px in the notes field. Legacy surfaces keep their corners: the booking card 12px with a 0.5px hairline, the contact form's glass plate 16px with 15px for what sits inside its 1px border, small thumbnails 6px, the picker's boxes 2px. A pad behind a photo keeps its corner concentric: the photo's radius plus the pad's outset (0.75rem, the card step).
 
-**The Pill Means Filter Rule.** In V3 a pill is a filter chip and nothing else. Buttons are square.
+**The Pill Means Filter Rule.** Replaced 2026-12-28 by The Round To Tap Rule (DESIGN.md): a pill is a filter chip, or something a client taps to book, pick, or send. Other buttons are square until their page is moved over.
 
 ## Tokens
 
@@ -472,7 +472,7 @@ Eight steps, two registers: titles are Inter Tight 900, everything else is the m
 | `--ds-grid-gap` | 72px | heading to grid on desktop |
 | `--ds-page-max` | 100rem | widest page |
 | `--ds-r` | 0 | frames and UI are square |
-| `--ds-r-pill` | 9999px | the filter chip, the only pill |
+| `--ds-r-pill` | 9999px | the filter chip, and controls under The Round To Tap Rule |
 | `--ds-r-dot` | 50% | dots |
 
 Not tokens yet: the spacing scale (4, 8, 12, 16, 24, 32, 48, 64, 96) and the three breakpoints (700px, 1024px, 1700px) are rules with raw values.
@@ -559,7 +559,7 @@ Dev and admin surfaces are not part of the visual system and their values are no
 - **Do** use the JG monogram from `logo/kit/` wherever a mark is needed.
 
 ### Don't:
-- **Don't** use a pill for anything but a filter chip in V3.
+- **Don't** use a pill for anything but a filter chip or a control under The Round To Tap Rule.
 - **Don't** use glow, neon, gradients as decoration, or shadows under cards.
 - **Don't** put a decorative eyebrow or kicker above a title; only the audience lines over the doors and the service-page keyword line stay. They are not decoration (Julian, 2026-11-11): the audience line over each door ("For art directors and artists", "For private clients", "Published and commissioned by" over the client strip), and the keyword line over a service page's h1 (`kicker` in `lib/booking/booking.ts`, it carries search terms).
 - **Don't** add a third type family or a weight between the 900 titles and the mono. The V4 hero tagline's Geist Mono 400 is the one exception.
