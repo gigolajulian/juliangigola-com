@@ -9,9 +9,9 @@ export type { SessionType };
     `from` stays null until a price is set there. */
 export const SESSION_TYPES: SessionType[] = CONTENT.sessions;
 
-/** A starting price as the service pages and the structured data print it: null is "On request".
+/** A session's price as the service pages and the structured data print it: null is "On request".
     The session cards print `priceLabel` instead, which reads differently (no thousands comma, a call's length, a deposit). */
-export const formatPrice = (from: number | null): string => (from === null ? "On request" : `From $${from.toLocaleString("en-US")}`);
+export const formatPrice = (from: number | null): string => (from === null ? "On request" : `$${from.toLocaleString("en-US")}`);
 
 const w = (slug: string, n: string) => `/work/${slug}/${n}.jpg`;
 
@@ -47,6 +47,8 @@ export type Session = {
       `alt`: what the frame shows, copied from `lib/work/alt-text.ts` (that map is
       not imported here: this file ships to the browser); "<name> sample frame" when unset. */
   photo: { d: string; l: string; m?: string; desk?: string; at?: { d?: string; l?: string }; alt?: string };
+  /** The photos beside its booking, the first two at the top (`components/booking/photo-wall.tsx`): work of this kind only. */
+  photos?: string[];
   /** The enquiry type an on-request booking posts (`lib/leads/enquiry.ts`); "session" when unset. */
   type?: string;
 };
@@ -55,11 +57,21 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
   portraits: {
     slug: "portraits",
     name: "Portraits",
-    blurb: "One hour with direction, lighting, and 20 retouched photos. My studio is in San Jose, and I travel across the Bay Area.",
+    blurb: "One hour with direction, lighting, and 15 retouched photos. My studio is in San Jose, and I travel across the Bay Area.",
     from: null,
-    includes: ["One hour, studio or location", "Two looks", "20 retouched photos", "Crops for web and print"],
+    includes: ["One hour, studio or location", "Two looks", "15 retouched photos", "Crops for web and print"],
     turnaround: "1 week",
     cal: "juliangigola/portraits",
+    photos: [
+      w("fleece", "05"),
+      w("gilt", "03"),
+      w("retro-reverie-vol-02", "06"),
+      w("channel-orange", "05"),
+      w("shattered-mercury", "04"),
+      w("poise", "06"),
+      w("sage", "06"),
+      w("sian", "01"),
+    ],
     // FLEECE 05, Julian's pick for the Portraits booking photo (2026-12-14): it holds a face in the wide phone and tablet crop. Was SIAN 01.
     photo: {
       d: w("fleece", "05"),
@@ -74,9 +86,19 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
     blurb:
       "Cap and gown, on campus or in studio. Enough coverage for the family frame and the announcement. My studio is in San Jose, and I travel across the Bay Area. SJSU and SCU are included. Farther out, travel adds $75 or $175.",
     from: 400,
-    includes: ["90 minutes on location", "Two outfit changes", "Edited gallery", "Print release"],
+    includes: ["90 minutes on location", "Two outfit changes", "25 or more edited photos", "Print release"],
     turnaround: "1 week",
     cal: "juliangigola/graduation",
+    photos: [
+      w("graduation", "01"),
+      w("graduation", "03"),
+      w("graduation", "08"),
+      w("graduation", "04"),
+      w("graduation", "10"),
+      w("graduation", "05"),
+      w("graduation", "07"),
+      w("graduation", "02"),
+    ],
     // Julian's picks, 2026-11-24: one main frame per session, the same in both themes.
     photo: {
       d: w("graduation", "01"),
@@ -91,9 +113,19 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
     blurb:
       "Clean, current, and usable everywhere: LinkedIn, press, casting, a company about page. My studio is in San Jose, and I travel across the Bay Area.",
     from: 400,
-    includes: ["Studio lighting", "Multiple backgrounds", "Retouched selects", "Crops for web and print"],
+    includes: ["3 retouched photos", "Studio lighting", "Multiple backgrounds", "Crops for web and print"],
     turnaround: "3 business days",
     cal: "juliangigola/headshots",
+    photos: [
+      w("headshots", "04"),
+      w("headshots", "01"),
+      w("headshots", "05"),
+      w("headshots", "06"),
+      w("headshots", "02"),
+      w("headshots", "07"),
+      w("headshots", "10"),
+      w("headshots", "03"),
+    ],
     photo: { d: w("headshots", "04"), l: w("headshots", "04"), at: { d: "50% 30%", l: "50% 30%" } },
   },
   "studio-digitals": {
@@ -108,17 +140,34 @@ const LISTED: Record<SessionSlug, Omit<Session, "paid">> = {
     ],
     turnaround: "2 business days",
     cal: "juliangigola/digitals",
+    photos: [
+      w("abril", "03"),
+      w("mya", "05"),
+      w("jenin", "05"),
+      w("giselle-studio-digitals", "02"),
+      w("mya", "06"),
+      w("jenin", "03"),
+      w("abril", "02"),
+      w("giselle-studio-digitals", "13"),
+    ],
     photo: { d: w("abril", "03"), l: w("abril", "03"), at: { d: "50% 10%", l: "50% 10%" } },
   },
-  /* The name, an hour, a week and the $100 deposit; the rate is quoted on the call. */
+  /* Priced here and not in content/site.json: listed there it would join the forms, the menus and the search data. */
   "model-test": {
     slug: "model-test",
     name: "Model test",
     blurb: "One look, built with you.",
-    from: null,
-    includes: ["One hour", "Styled"],
+    from: 400,
+    includes: ["One hour", "One styled look", "5 retouched photos"],
     turnaround: "1 week",
     cal: "juliangigola/model-test",
+    photos: [
+      w("sonder", "01"),
+      w("sonder", "02"),
+      w("sonder", "03"),
+      w("sonder", "04"),
+      w("sonder", "05"),
+    ],
     photo: { d: w("sonder", "01"), l: w("sonder", "01") },
   },
   weddings: {
@@ -215,7 +264,7 @@ export const TAB_ORDER: SessionSlug[] = [
 /** The homepage index and the doors' order. */
 export const INDEX_ORDER: SessionSlug[] = ["portraits", "graduation", "headshots", "studio-digitals", "weddings"];
 export const priceLabel = (s: Session) =>
-  !s.paid && s.cal ? "15 min" : s.from != null ? `From $${s.from}` : s.paid ? `$${depositFor(eventOf(s))} deposit` : "On request";
+  !s.paid && s.cal ? "15 min" : s.from != null ? `$${s.from}` : s.paid ? `$${depositFor(eventOf(s))} deposit` : "On request";
 /** Session lengths in minutes: the event's own (`EVENTS`), or these where there is none or the stepper says otherwise.
     Where /api/slots answers, the event's length is the one booked. */
 const OWN_LENGTH: Partial<Record<SessionSlug, number>> = {

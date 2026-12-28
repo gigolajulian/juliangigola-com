@@ -31,7 +31,7 @@ export type LockOps = {
   /** The booking a deposit's intent made, read only: a stuck webhook asks it before warning hello@. */
   byIntent: [string, { record: BookingRecord | null }];
   /** Holds a paid time while its client pays (`holdOwn`): queued with the bookings, so two can never hold one time. */
-  hold: [{ id: string; slug: string; start: string; take?: string }, HoldResult];
+  hold: [{ id: string; slug: string; start: string; take?: string; extras?: string }, HoldResult];
   /** The live holds, read only: the picker shows their times as taken. */
   holds: [null, { held: Hold[] }];
   /** Ends a hold before it lapses (`releaseHold`): its payment failed, or its card was left unpaid. */

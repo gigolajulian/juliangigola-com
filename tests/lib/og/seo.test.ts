@@ -127,7 +127,7 @@ describe("share", () => {
 describe("sessions and site claims", () => {
   it("say a price or On request", () => {
     expect(formatPrice(null)).toBe("On request");
-    expect(formatPrice(1500)).toBe("From $1,500");
+    expect(formatPrice(1500)).toBe("$1,500");
   });
   it("have one entry per slug", () => {
     const slugs = SESSION_TYPES.map((s) => s.slug);

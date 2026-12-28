@@ -178,7 +178,7 @@ export async function remindPreview(g: Gated, token: unknown) {
 /** A typed email that fails isEmail is refused, so a save never clears the stored one; a blank one still clears it. */
 const badEmail = (v: unknown) => typeof v === "string" && v.trim() !== "" && !isEmail(v);
 
-/** Frames a gallery includes when Julian typed no number: 20 for a Portraits client, by the shoot on their lead. */
+/** Frames a gallery includes when Julian typed no number: 15 for a Portraits client, by the shoot on their lead. */
 async function includedFor(g: Gated, email?: string): Promise<number> {
   if (!email) return DEFAULTS.included;
   const found = await findLead(g.kv, g.s, email).catch(logged("proof desk: shoot type"));

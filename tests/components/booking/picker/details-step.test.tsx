@@ -66,6 +66,16 @@ async function openDetails(path = "julian/portraits") {
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your details");
   return ui;
 }
+/** Beside the photos (`wall`), on a day where 12 PM has no room for 30 more minutes. */
+async function openWall(at: string) {
+  vi.mocked(fetch).mockImplementation(async (url) =>
+    String(url).startsWith("/api/slots") ? Response.json({ ...answer, tight: ["2026-11-19T12:00:00-08:00"] }) : Response.json({ ok: true }),
+  );
+  const g = { ...skin, wall: true };
+  render(<Card path="julian/portraits" title="Pick a time" fallback={null} skin={g} />);
+  fireEvent.click(await screen.findByRole("button", { name: at }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+}
 const type = (label: RegExp, value: string) => fireEvent.input(screen.getByLabelText(label), { target: { value } });
 
 beforeEach(() => {
@@ -93,6 +103,31 @@ const fill = () => {
   type(/^Name/, "Ana Lee");
   type(/^Email/, "ana@example.com");
 };
+
+describe("the extras", () => {
+  const total = () => document.querySelector(".bx-total output")!.textContent;
+  it("add to the total as they are picked, up to ten photos", async () => {
+    await openWall("11:00 AM");
+    expect(total()).toBe("$650");
+    const more = screen.getByRole("button", { name: "One more photo" });
+    fireEvent.click(more);
+    expect(total()).toBe("$700");
+    for (let i = 0; i < 12; i++) fireEvent.click(more);
+    expect(total()).toBe("$1150");
+    const time = screen.getByRole("button", { name: "30 more minutes, a third look" });
+    fireEvent.click(time);
+    expect(time.getAttribute("aria-pressed")).toBe("true");
+    expect(total()).toBe("$1300");
+    fireEvent.click(time);
+    expect(total()).toBe("$1150");
+  });
+
+  it("leave the half hour out where the next one is taken", async () => {
+    await openWall("12:00 PM");
+    expect(screen.queryByRole("button", { name: /30 more minutes/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Photos in 48 hours" })).toBeTruthy();
+  });
+});
 
 describe("the details step", () => {
   it("puts a wrong phone's error on the phone, with the focus, and goes on once it is fixed or empty", async () => {

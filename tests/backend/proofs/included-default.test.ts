@@ -6,7 +6,7 @@ import { readProof, writeProof } from "@/lib/proofs/proof-store";
 import { sealer } from "@/lib/seal";
 import { FakeKV, LEADS_KEY, TEST_ACCESS } from "../fakes";
 
-/* What a new gallery includes: 20 for a Portraits client, as the session promises, 10 for everyone else (Julian, 2026-12-27).
+/* What a new gallery includes: 15 for a Portraits client, as the session promises, 10 for everyone else (Julian, 2026-12-27).
    Every frame past it is charged, so the number has to match what the client was told. */
 
 const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
@@ -45,15 +45,15 @@ beforeEach(async () => {
 });
 
 describe("frames a new gallery includes", () => {
-  it("is 20 for a Portraits client, from Lightroom and from the desk", async () => {
-    expect(await included(await fromLightroom("maya@x.com"))).toBe(20);
-    expect(await included((await send(deskPost, { name: "Shoot", email: "maya@x.com" })).token)).toBe(20);
+  it("is 15 for a Portraits client, from Lightroom and from the desk", async () => {
+    expect(await included(await fromLightroom("maya@x.com"))).toBe(15);
+    expect(await included((await send(deskPost, { name: "Shoot", email: "maya@x.com" })).token)).toBe(15);
   });
 
   it("reads the session however a lead spells it", async () => {
     for (const kind of ["Portraits", "portrait", "portrait session", "Portrait shoot"]) {
       await lead("other@x.com", kind);
-      expect(await included(await fromLightroom("other@x.com")), kind).toBe(20);
+      expect(await included(await fromLightroom("other@x.com")), kind).toBe(15);
     }
   });
 
@@ -74,7 +74,7 @@ describe("frames a new gallery includes", () => {
   it("survives the next publish from Lightroom, and the desk can still lower it", async () => {
     const token = await fromLightroom("maya@x.com");
     await send(lrPatch, { token, email: "maya@x.com", included: 10, price: 15, days: 14 });
-    expect(await included(token)).toBe(20);
+    expect(await included(token)).toBe(15);
     await send(deskPatch, { token, included: 25 });
     await send(lrPatch, { token, email: "maya@x.com", included: 10 });
     expect(await included(token)).toBe(25);
@@ -87,7 +87,7 @@ describe("frames a new gallery includes", () => {
   it("follows the client's address when it is added after the gallery is made", async () => {
     const token = await fromLightroom("");
     await send(lrPatch, { token, email: "maya@x.com", included: 10 });
-    expect(await included(token)).toBe(20);
+    expect(await included(token)).toBe(15);
   });
 
   it("never changes a gallery that is already with its client", async () => {

@@ -186,11 +186,11 @@ describe("POST /api/gift", () => {
   });
 
   it.each([
-    ["portraits", 25000, 65000],
+    ["portraits", 25000, 60000],
     ["headshots", 20000, 40000],
     ["graduation", 20000, 40000],
     ["digitals", 15000, 30000],
-    ["model-test", 10000, null],
+    ["model-test", 10000, 40000],
   ] as const)("prices %s at its deposit and, where the catalog has one, its full price", async (sessionType, deposit, full) => {
     const one = async (kind: string) => {
       calls.length = 0;
@@ -301,7 +301,13 @@ describe("GET /api/gift/<code>", () => {
       label: "Portraits",
     });
     const full = await mint("pi_FULL1234567890", { sessionType: "digitals", giftKind: "full", cents: 30000 });
-    expect(await (await ask(full)).json()).toMatchObject({ valid: true, cents: 30000, sessionType: "digitals", kind: "full", label: "Studio digitals" });
+    expect(await (await ask(full)).json()).toMatchObject({
+      valid: true,
+      cents: 30000,
+      sessionType: "digitals",
+      kind: "full",
+      label: "Studio digitals",
+    });
   });
 
   it("says no to an unknown or malformed code, and is off with the flag", async () => {
@@ -415,8 +421,22 @@ describe("POST /api/deposit with a gift code", () => {
     const mail = sentTo(BODY.email)[0].text;
     expect(mail).toContain("Paid in full: $400.00");
     expect(mail).toContain("Gift code: " + code);
-    expect(mail).toContain(`Paid with gift code ${code}, in full. Nothing is due on the day. Cancel 24 hours or more before and I restore the code.`);
+    expect(mail).toContain(
+      `Paid with gift code ${code}, in full. Nothing is due on the day. Cancel 24 hours or more before and I restore the code.`,
+    );
     expect(mail).not.toMatch(/The balance is due|Deposit paid|\u2014|!/);
+  });
+
+  it("a full gift pays the session and not its extras: every mail names what is left", async () => {
+    const code = await mint("pi_FULLX12345678", { sessionType: "headshots", giftKind: "full", cents: 40000 });
+    await redeem(code, { ...BODY, slug: "headshots", extras: "photo:2" });
+    const note = mails.find((m) => m.subject.startsWith("Booked with a gift"))!;
+    expect(note.text).toContain("The gift paid the session. The extras are due after the shoot: $100.");
+    expect(note.text).not.toContain("nothing is due");
+    const mail = sentTo(BODY.email)[0].text;
+    expect(mail).toContain("Session paid: $400.00");
+    expect(mail).toContain("which covers the session. Your extras, $100, are due after the shoot.");
+    expect(mail).not.toMatch(/Nothing is due|Paid in full/);
   });
 
   it("leaves a deposit gift's booking with its balance and quote", async () => {
@@ -424,10 +444,12 @@ describe("POST /api/deposit with a gift code", () => {
     await redeem(code);
     const lead = await leadOf(ctx.env.INBOX as FakeKV, BODY.email);
     expect(lead?.paidInFull).toBeUndefined();
-    expect(lead?.quote).toBe(650);
+    expect(lead?.quote).toBe(600);
     expect(sentTo(BODY.email)).toHaveLength(1);
     const mail = sentTo(BODY.email)[0].text;
-    expect(mail).toContain(`Paid with gift code ${code}. The balance is due after the shoot. Cancel 24 hours or more before and I restore the code.`);
+    expect(mail).toContain(
+      `Paid with gift code ${code}. The balance, $350, is due after the shoot. Cancel 24 hours or more before and I restore the code.`,
+    );
   });
 
   it("leaves the code unspent when the time is gone", async () => {
@@ -473,7 +495,13 @@ describe("POST /api/deposit with a gift code", () => {
 
   it("refuses a full gift that does not even reach the deposit (a part payment is not built)", async () => {
     const small = (
-      await lockOp(lock(), "giftMint", { intent: "pi_SMALL12345678", sessionType: "portraits", kind: "full", cents: 5000, buyer: { name: "S", email: "s@example.com" } })
+      await lockOp(lock(), "giftMint", {
+        intent: "pi_SMALL12345678",
+        sessionType: "portraits",
+        kind: "full",
+        cents: 5000,
+        buyer: { name: "S", email: "s@example.com" },
+      })
     ).gift;
     const res = await redeem(small.code);
     expect(res.status).toBe(409);
@@ -489,7 +517,9 @@ describe("POST /api/deposit with a gift code", () => {
     const r = await cancelBooking(ctx.env as never, record!, record!, "client");
     expect(r).toEqual({ refunded: undefined, back: 0, restored: { code, cents: 25000 } });
     expect(stripeCalls()).toEqual([]);
-    expect(mails.at(-1)!.text).toContain(`Paid with gift code ${code}: nothing went back to a card. The code is restored in full ($250) and works again.`);
+    expect(mails.at(-1)!.text).toContain(
+      `Paid with gift code ${code}: nothing went back to a card. The code is restored in full ($250) and works again.`,
+    );
   });
 });
 
@@ -511,7 +541,9 @@ const refund = async (pi = GIFT_PI, over: object = {}) => {
       previous_attributes: { amount_refunded: 0 },
     },
   });
-  return hook(new Request("https://juliangigola.com/api/stripe", { method: "POST", body, headers: { "stripe-signature": await signed(body) } }));
+  return hook(
+    new Request("https://juliangigola.com/api/stripe", { method: "POST", body, headers: { "stripe-signature": await signed(body) } }),
+  );
 };
 const refundNotes = () => mails.filter((m) => m.subject.startsWith("Gift refunded"));
 const readCode = async (code: string) => (await lockOp(lock(), "giftRead", code)).gift!;
@@ -700,9 +732,20 @@ describe("the buyer's copy and the test flag", () => {
 
   it("makes no copy when there is no recipient, or the recipient is the buyer", async () => {
     const buyer = { name: "S", email: "s@example.com" };
-    const a = (await lockOp(lock(), "giftMint", { intent: "pi_SELF123456789", sessionType: "portraits", kind: "deposit", cents: 25000, buyer })).gift;
+    const a = (
+      await lockOp(lock(), "giftMint", { intent: "pi_SELF123456789", sessionType: "portraits", kind: "deposit", cents: 25000, buyer })
+    ).gift;
     expect(a.copy).toBeUndefined();
-    const b = (await lockOp(lock(), "giftMint", { intent: "pi_SELF223456789", sessionType: "portraits", kind: "deposit", cents: 25000, buyer, to: { email: "S@example.com" } })).gift;
+    const b = (
+      await lockOp(lock(), "giftMint", {
+        intent: "pi_SELF223456789",
+        sessionType: "portraits",
+        kind: "deposit",
+        cents: 25000,
+        buyer,
+        to: { email: "S@example.com" },
+      })
+    ).gift;
     expect(b.copy).toBeUndefined();
   });
 
@@ -762,7 +805,9 @@ describe("a refunded gift purchase voids its code", () => {
     const out = await cancelBooking(ctx.env as never, one, one, "client");
     expect(out.restored).toBeNull();
     expect((await readCode(code)).redeemed).toMatchObject({ booking: one.id });
-    expect((clientMails.at(-1) as { text: string }).text).toContain(`Your gift code ${code} cannot be restored, because the gift was refunded.`);
+    expect((clientMails.at(-1) as { text: string }).text).toContain(
+      `Your gift code ${code} cannot be restored, because the gift was refunded.`,
+    );
     expect(mails.at(-1)!.text).toContain("The gift purchase was refunded, so the code is void and was not restored.");
   });
 
@@ -829,7 +874,11 @@ describe("a booking's paid-in-full mark follows that booking", () => {
     await cancelBooking(ctx.env as never, one, soon(one, 36), "client");
     expect((await leadOf(inbox, BODY.email))?.paidInFull).toBeUndefined();
     // Then a card-deposit booking.
-    await recordBooking(ctx.env as never, rec({ id: "card1", intent: "pi_CARD12345678", deposit: 250 }), "https://dashboard.stripe.com/test/payments/pi_CARD12345678");
+    await recordBooking(
+      ctx.env as never,
+      rec({ id: "card1", intent: "pi_CARD12345678", deposit: 250 }),
+      "https://dashboard.stripe.com/test/payments/pi_CARD12345678",
+    );
     expect((await leadOf(inbox, BODY.email))?.paidInFull).toBeUndefined();
   });
 

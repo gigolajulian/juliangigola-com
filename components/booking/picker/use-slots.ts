@@ -1,6 +1,7 @@
 import * as React from "react";
 import { takesDeposit } from "@/lib/leads/deposit-terms";
 import type { SlotsAnswer } from "@/lib/booking/slots";
+import { EXTRA_MINUTES } from "@/lib/booking/extras";
 import { AHEAD } from "@/components/booking/picker/parts";
 import { localDayKey } from "@/components/booking/picker/dates";
 import { getJson, reply } from "@/lib/http";
@@ -26,13 +27,16 @@ const peek = (key: string) => {
 
 /* The picker's open times and its event, fetched from `/api/slots`
    (`use-picker.tsx` loads them once it mounts). */
-/** `full`: a mini session (`/api/minis`), paid in full here though the client's deposit list does not name it. */
-export function useSlots(username: string, slug: string, tz: string, full = false) {
+/** `long`: a booking with the extra half hour being moved, so only the starts with room for it.
+    `full`: a mini session (`/api/minis`), paid in full here though the client's deposit list does not name it. */
+export function useSlots(username: string, slug: string, tz: string, full = false, long = false) {
   const [length, setLength] = React.useState(30);
   /** The event takes its place from the visitor (a studio session or their own address). */
   const [needsWhere, setNeedsWhere] = React.useState(false);
   const [session, setSession] = React.useState("");
   const [days, setDays] = React.useState<Record<string, string[]> | null>(null);
+  /** The starts with no room for the extra half hour; undefined while that is not known. */
+  const [tight, setTight] = React.useState<string[] | undefined>();
   const [state, setState] = React.useState<"loading" | "ready" | "fallback">("loading");
   /* A paid session, its deposit taken here (`?deposit`, deposit-step.tsx). */
   const [paid, setPaid] = React.useState(false);
@@ -74,10 +78,12 @@ export function useSlots(username: string, slug: string, tz: string, full = fals
           return;
         }
         setPaid(owes);
-        setLength(slots.length);
+        setLength(slots.length + (long ? EXTRA_MINUTES : 0));
         setSession(slots.title);
         setNeedsWhere(slots.where);
-        setDays(slots.slots);
+        const no = new Set(long ? slots.tight : []);
+        setDays(no.size ? Object.fromEntries(Object.entries(slots.slots).map(([d, l]) => [d, l.filter((x) => !no.has(x))])) : slots.slots);
+        setTight(slots.tight);
         setState("ready");
       } catch {
         recent.delete(key);
@@ -86,8 +92,8 @@ export function useSlots(username: string, slug: string, tz: string, full = fals
         setState((s) => (s === "ready" ? s : "fallback"));
       }
     },
-    [username, slug, tz, full],
+    [username, slug, tz, full, long],
   );
 
-  return { length, setLength, needsWhere, setNeedsWhere, session, setSession, days, setDays, state, setState, paid, setPaid, load };
+  return { length, setLength, needsWhere, setNeedsWhere, session, setSession, days, setDays, tight, state, setState, paid, setPaid, load };
 }

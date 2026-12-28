@@ -1,5 +1,6 @@
 import { MINIS, miniTotal } from "@/lib/booking/minis";
 import { DEFAULT_HOURS, EVENTS, windowOn, type Hours, type Rule } from "@/lib/booking/rules";
+import { EXTRA_MINUTES, offersOf, ruleFor } from "@/lib/booking/extras";
 import { TZ, DAY_MS } from "@/lib/time-zone";
 import { googleApi } from "@/lib/google";
 import { sha256Hex } from "@/lib/token";
@@ -272,27 +273,59 @@ export async function busyBetween(secret: string | undefined, from: number, to: 
 
 /** What `app/api/slots` answers, read by `components/booking/picker/use-slots.ts`. `where`: the visitor gives the place (no call link).
     Starts are in the visitor's zone, grouped by their day there. */
-export type SlotsAnswer = { title: string; length: number; where: boolean; slots: Record<string, string[]> };
+export type SlotsAnswer = {
+  title: string;
+  length: number;
+  where: boolean;
+  slots: Record<string, string[]>;
+  /** The starts with no room for the extra half hour, written as in `slots`. Only for a session that offers it. */
+  tight?: string[];
+};
 
 /** What a slot check may know beyond the calendar: the booking being moved (`mine`), the store of extra calendars, the hours,
-    and times held for a client paying (`held`, from the lock: `liveHolds` in `lib/booking/engine.ts`). */
-export type SlotOpts = { now?: number; mine?: { start: string; end: string }; kv?: HoursKV; hours?: Hours; held?: Busy[] };
+    times held for a client paying (`held`, from the lock: `liveHolds` in `lib/booking/engine.ts`), and the booking's extras
+    (more time needs a longer gap). */
+export type SlotOpts = {
+  now?: number;
+  mine?: { start: string; end: string };
+  kv?: HoursKV;
+  hours?: Hours;
+  held?: Busy[];
+  extras?: string;
+};
 
-/** Open starts of `slug` between `from` and `to`, as UTC ms. `mine`: a booking being moved, whose own time is not in the way. `kv`: where the extra calendars are listed. */
-export async function openStarts(
+/** What is in the way of `rule` between `from` and `to`: the calendars without the booking being moved, and the held times. */
+async function inTheWay(
   secret: string | undefined,
-  slug: string,
+  rule: Rule,
   from: number,
   to: number,
-  { now = Date.now(), mine, kv, hours, held = [] }: SlotOpts = {},
+  { now = Date.now(), mine, kv, held = [] }: SlotOpts,
 ) {
-  const rule = EVENTS[slug];
-  if (!rule) return [];
   // The buffer after a session reaches past `to`.
   const busy = (
     await busyBetween(secret, Math.max(from, now) - (rule.before ?? 0) * 6e4, to + (rule.length + rule.after) * 6e4, kv)
   ).filter((b) => !mine || b.start !== Date.parse(mine.start) || b.end !== Date.parse(mine.end));
-  return startsFor(rule, [...busy, ...held], from, to, now, hours);
+  return [...busy, ...held];
+}
+
+/** Open starts of `slug` between `from` and `to`, as UTC ms. `mine`: a booking being moved, whose own time is not in the way. `kv`: where the extra calendars are listed. */
+export async function openStarts(secret: string | undefined, slug: string, from: number, to: number, opts: SlotOpts = {}) {
+  const rule = ruleFor(slug, opts.extras);
+  if (!rule) return [];
+  return startsFor(rule, await inTheWay(secret, rule, from, to, opts), from, to, opts.now, opts.hours);
+}
+
+/** `openStarts`, and which of them have no room for the extra half hour, from one read of the calendars. */
+export async function openAndTight(secret: string | undefined, slug: string, from: number, to: number, opts: SlotOpts = {}) {
+  const rule = EVENTS[slug];
+  if (!rule) return { starts: [] };
+  if (!offersOf(slug).includes("time")) return { starts: await openStarts(secret, slug, from, to, opts) };
+  const long = { ...rule, length: rule.length + EXTRA_MINUTES };
+  const busy = await inTheWay(secret, long, from, to, opts);
+  const starts = startsFor(rule, busy, from, to, opts.now, opts.hours);
+  const roomy = new Set(startsFor(long, busy, from, to, opts.now, opts.hours));
+  return { starts, tight: starts.filter((s) => !roomy.has(s)) };
 }
 
 /** Whether `start` (ISO) is still open for `slug`, asking Google now. */

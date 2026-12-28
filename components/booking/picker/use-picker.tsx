@@ -18,6 +18,7 @@ import {
   type StepsSkin,
 } from "@/components/booking/picker/parts";
 import { takesDeposit } from "@/lib/leads/deposit-terms";
+import { offersOf, writeExtras, type ExtraKey, type Extras } from "@/lib/booking/extras";
 import { byCodeUnit } from "@/lib/utils";
 import { clockHere } from "@/components/booking/picker/dates";
 import { forgetTimes, useSlots } from "@/components/booking/picker/use-slots";
@@ -53,12 +54,14 @@ export type Props = {
   startView?: "week" | "month";
   /** A mini session (`/api/minis`): paid in full at `price` dollars, at its fixed `place`. */
   full?: Full;
+  /** A booking with the extra half hour, being moved. */
+  long?: boolean;
 };
 /** A mini session's terms, as `/api/minis` answers them. */
 export type Full = { price: number; place: string };
 
 /* The picker's state, times and motion; the cards below only draw it. */
-export function usePicker({ path, title, className, skin, onPicked, startView, full }: Props): Picker {
+export function usePicker({ path, title, className, skin, onPicked, startView, full, long }: Props): Picker {
   const [username, slug] = path.split("/");
   /* `own`: the visitor's zone, sent with a booking as before. `tz`: the zone the times are listed in. A shoot in
      person happens in San Jose, so its times list in Pacific; a call lists in the visitor's own (review F1). */
@@ -69,8 +72,9 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     const t = setInterval(() => setHere(clockHere()), 15000);
     return () => clearInterval(t);
   }, []);
-  const { length, needsWhere, session, days, state, paid, load } = useSlots(username, slug, tz, !!full);
+  const { length, needsWhere, session, days, tight, state, paid, load } = useSlots(username, slug, tz, !!full, long);
   const [opt, setOpt] = React.useState("");
+  const [added, setAdded] = React.useState<Extras>({});
   /* Who booked, for the page that follows; `via` is video (its Meet link) or phone. */
   const [booked, setBooked] = React.useState({ name: "", email: "", where: "", phone: "", via: "" });
   /* The picker is not drawn while held: the effects that measure it
@@ -95,6 +99,10 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     switchView,
     atStart,
   } = usePickerDays(days, startView);
+  /* The extra half hour only where the next one is free. Picked, then the time changed to one without room: it is left
+     out, and is back if the time is. */
+  const offers = offersOf(slug).filter((k) => k !== "time" || (!!tight && !!pick && !tight.includes(pick.start)));
+  const extras = writeExtras(slug, Object.fromEntries(offers.map((k) => [k, added[k]])));
   const [step, setStep] = React.useState<Step>("pick");
   const [deposit, setDeposit] = React.useState<DepositBody | null>(null);
   // the browser's Back only lands on a step there is something for
@@ -194,7 +202,18 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     const extra = { ...(f.notes ? { notes: f.notes } : {}), ...(needsWhere ? { where: f.where } : {}) };
     if (paid) {
       setBooked({ name: f.firstName, email: f.email.trim(), where: f.where, phone: f.phone, via: "" });
-      setDeposit({ slug, start, timeZone: own, name: f.name, email: f.email, phone: f.phone, ...extra, ...sourceField(), session });
+      setDeposit({
+        slug,
+        start,
+        timeZone: own,
+        name: f.name,
+        email: f.email,
+        phone: f.phone,
+        ...extra,
+        ...(extras ? { extras } : {}),
+        ...sourceField(),
+        session,
+      });
       setRefs(f.refs);
       setStep("pay");
       return;
@@ -310,6 +329,9 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     atStart,
     opt,
     setOpt,
+    offers,
+    extras,
+    setExtra: (k, n) => setAdded((x) => ({ ...x, [k]: n })),
     booked,
     step,
     setStep,
@@ -465,6 +487,10 @@ export type Picker = Pick<Props, "title" | "className" | "skin" | "full"> &
     /* the steps and the form */
     opt: string;
     setOpt: Setter<string>;
+    /** The extras open to the time picked, those picked as text (`lib/booking/extras.ts`), and how many of one. */
+    offers: ExtraKey[];
+    extras: string;
+    setExtra: (k: ExtraKey, n: number) => void;
     booked: { name: string; email: string; where: string; phone: string; via: string };
     step: Step;
     setStep: Setter<Step>;

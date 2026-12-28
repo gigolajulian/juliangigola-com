@@ -143,7 +143,7 @@ describe("the draft prompt", () => {
     expect(draftPrompt(mail, "music", [])[1].content).toContain("juliangigola.com/book");
     expect(draftPrompt(mail, "press", [])[1].content).toContain("No prices, no deposit");
     expect(draftPrompt(mail, "wedding", [])[1].content).toContain("No deposit and no booking link");
-    expect(draftPrompt(mail, "portrait", [])[0].content).toMatch(/Portraits: from \$\d+\. A \$\d+ deposit/);
+    expect(draftPrompt(mail, "portrait", [])[0].content).toMatch(/Portraits: \$\d+\. A \$\d+ deposit/);
   });
 
   it("puts his records of the sender in the user message as data, before the email", () => {

@@ -270,8 +270,8 @@ export function stage(p: Pick<Proof, "sentAt" | "firstViewAt" | "firstSelectAt" 
 }
 
 export const DEFAULTS = { included: 10, price: 15, days: 14, watermark: true } as const;
-/** What a new gallery includes for a Portraits client: the 20 retouched photos the session promises (Julian, 2026-12-27). */
-export const PORTRAITS_INCLUDED = 20;
+/** What a new gallery includes for a Portraits client: the 15 retouched photos the session promises (Julian, 2026-12-27). */
+export const PORTRAITS_INCLUDED = 15;
 
 export const proofKey = (token: string) => `proof:${token}`;
 export const aliasKey = (id: string) => `proofalias:${id}`;

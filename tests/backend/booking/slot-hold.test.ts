@@ -112,6 +112,14 @@ describe("slot hold", () => {
     expect(intents[0].get("metadata[hold]")).not.toBe("../not-a-hold");
   });
 
+  it("holds the extra half hour too: a start that only fits without it is taken", async () => {
+    // 10 AM with 30 more ends 11:30, and an hour stays clear after it
+    expect((await post({ ...BODY, extras: "time" })).status).toBe(200);
+    expect(intents[0].get("metadata[extras]")).toBe("time");
+    const held = (await lockOp(env(), "holds", null)).held;
+    expect(held[0].end - held[0].start).toBeGreaterThanOrEqual(90 * 6e4);
+  });
+
   it("hides a held time from the picker", async () => {
     const q = "slug=portraits&start=2026-11-18&end=2026-11-18&timeZone=America/Los_Angeles";
     const before = (await (await slots(new Request(`https://juliangigola.com/api/slots?${q}`))).json()).slots["2026-11-18"];

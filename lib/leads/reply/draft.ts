@@ -47,7 +47,7 @@ export const FACTS = [
   ...CONTENT.sessions.map((s) => {
     const slug = s.slug === "studio-digitals" ? "digitals" : s.slug;
     const deposit = takesDeposit(slug) ? ` A $${depositFor(slug)} deposit at juliangigola.com/book holds the date.` : "";
-    return `${s.name}: ${s.from ? `from $${s.from}` : "priced by quote, no set price"}.${deposit} Includes ${s.includes.join(", ")}. Turnaround ${s.turnaround}.`;
+    return `${s.name}: ${s.from ? `$${s.from}` : "priced by quote, no set price"}.${deposit} Includes ${s.includes.join(", ")}. Turnaround ${s.turnaround}.`;
   }),
   "A musician or band's shoot (cover art, EP or single artwork, press photos) is a Portraits session.",
 ].join("\n");

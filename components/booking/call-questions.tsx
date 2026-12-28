@@ -138,7 +138,7 @@ export function CallQuestions({
                 />
               </div>
               {priced ? (
-                <p className="cq-priced">Set price{priced.from ? `, from $${priced.from}` : ""}. Books online, no call needed.</p>
+                <p className="cq-priced">Set price{priced.from ? `, $${priced.from}` : ""}. Books online, no call needed.</p>
               ) : (
                 <>
                   <Budget value={budget} onSet={setBudget} />
