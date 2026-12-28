@@ -4,12 +4,6 @@ export const EXTRA_PHOTO = 25;
 
 const COUNT = /^\d+ retouched photos$/;
 
-/** The photos a session promises, from its `includes`: 15, 3, or the 25 of "25 or more edited photos". None for digitals. */
-export function photoCount(includes: string[] = []): number | undefined {
-  const n = includes.map((x) => /^(\d+)(?: or more)? (?:retouched|edited) photos$/.exec(x)?.[1]).find(Boolean);
-  return n ? Number(n) : undefined;
-}
-
 /** Said while booking and in the confirmation (Julian, 2026-12-28), from a session's `includes`. None for a session with no
     count of retouched photos: graduation is "25 or more edited", digitals are unretouched. */
 export function morePhotos(includes: string[] = []): string | undefined {

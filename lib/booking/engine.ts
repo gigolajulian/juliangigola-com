@@ -15,8 +15,6 @@ import { googleApi } from "@/lib/google";
 import { bookingEnquiry, enquiryKey } from "@/lib/leads/enquiry";
 import { putEnquiry } from "@/lib/leads/inbox-store";
 import { sealerFor } from "@/lib/seal";
-import { isSession, SESSIONS } from "@/lib/booking/catalog";
-import { photoCount } from "@/lib/proofs/extra-photo";
 import { looksLikeEmail } from "@/lib/utils";
 import { isSource, type Source } from "@/lib/analytics/source";
 import { sourceLabel } from "@/lib/leads/source";
@@ -426,14 +424,12 @@ export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?:
   // A session a gift paid for whole has no balance to quote.
   // shortcut: the extras on a full gift are owed in the note only; the desk's gift jobs have no balance to hold them.
   const price = r.call || r.paidInFull ? null : (r.total ?? priceOfEvent(r.slug));
-  const photos = !r.call && isSession(r.slug) ? photoCount(SESSIONS[r.slug].includes) : undefined;
   await recordLead(env, r.email, {
     event: {
       at: r.at,
       kind: r.call ? "call" : "booking",
       ref: r.id,
       ...(!r.call && r.total != null ? { total: r.total } : {}),
-      ...(photos ? { photos } : {}),
       note: r.answers
         ? `${r.session}${ANSWERS_SEP}${answersLine(r.answers, Date.parse(r.at))}`
         : [r.session, [...(added ?? []), ...(r.paidInFull && due ? [`$${due} due for the extras`] : [])].join(", ")]

@@ -1,7 +1,7 @@
 /* ── client proofs ────────────────────────────────────────────────
  * A Lightroom collection becomes a private gallery at
- * /proof/<token>. The client selects frames, a set number are included (terms.ts), each extra is
- * $25 ($15 for an earlier client) and paid through Stripe Checkout, and the selects go back to Lightroom
+ * /proof/<token>. The client selects frames, ten are included (20 for Portraits), each extra is
+ * $15 and paid through Stripe Checkout, and the selects go back to Lightroom
  * as a color label and Comments on the next Publish.
  *
  * One `proof:<token>` record per gallery in the INBOX namespace (beside the
@@ -73,8 +73,6 @@ export type Proof = {
   price: number;
   /** `price` is the default, not one Julian typed: it follows the client's address until the proofs go out. */
   stockPrice?: true;
-  /** The same for `included`. */
-  stockIncluded?: true;
   /** Dollars left on the shoot, paid with the extras at Send: the balance is paid to send selects. */
   balance?: number;
   /** Days open, counted from when the email goes out (or the link is first copied). */

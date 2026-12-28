@@ -6,8 +6,7 @@ import { readProof, writeProof } from "@/lib/proofs/proof-store";
 import { sealer } from "@/lib/seal";
 import { FakeKV, LEADS_KEY, TEST_ACCESS } from "../fakes";
 
-/* What a new gallery includes and charges: what the booking promised (Portraits 15, Headshots 3, Model test 5, Graduation 25,
-   any other 10), $25 a photo past it. A client who
+/* What a new gallery includes and charges: 15 for a Portraits client, 10 for everyone else, $25 a photo past it. A client who
    booked before 2026-12-28 keeps 20 and $15 (Julian, 2026-12-28). Both are money, so they have to match what they were told. */
 
 const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
@@ -65,7 +64,7 @@ describe("frames a new gallery includes", () => {
   });
 
   it("stays 10 for any other session, an address with no lead, and no address", async () => {
-    for (const kind of ["headshots", "graduation portraits", "wedding portraits", "weddings", "digitals", undefined]) {
+    for (const kind of ["headshots", "graduation", "graduation portraits", "wedding portraits", "weddings", undefined]) {
       await lead("other@x.com", kind);
       expect(await included(await fromLightroom("other@x.com")), String(kind)).toBe(10);
     }
@@ -108,82 +107,6 @@ describe("frames a new gallery includes", () => {
     await send(deskPatch, { token: old, included: 10 });
     await send(lrPatch, { token: old, email: "maya@x.com", included: 10 });
     expect(await included(old)).toBe(10);
-  });
-});
-
-describe("a gallery includes what its booking promised", () => {
-  /** A booking as `recordBooking` files it now: its total and the photos it promised. */
-  const said = (photos: number | undefined, ref = "b1") => ({ ...booking(400, ref), ...(photos ? { photos } : {}) });
-  const both = async (kind: string | undefined, ...events: object[]) => {
-    await lead("c@x.com", kind, events);
-    const lr = await included(await fromLightroom("c@x.com"));
-    expect(await included((await send(deskPost, { name: "Shoot", email: "c@x.com" })).token)).toBe(lr);
-    return lr;
-  };
-
-  it("Headshots 3, Model test 5, Graduation 25, Portraits 15, Studio digitals 10", async () => {
-    expect(await both("headshots", said(3))).toBe(3);
-    expect(await both("model-test", said(5))).toBe(5);
-    expect(await both("Model test", said(5))).toBe(5);
-    expect(await both("graduation", said(25))).toBe(25);
-    expect(await both("portraits", said(15))).toBe(15);
-    expect(await both("digitals", said(undefined))).toBe(10);
-  });
-
-  it("takes the most when two bookings or another kind of shoot are on the lead", async () => {
-    expect(await both("headshots", said(25), said(3, "b2"))).toBe(25);
-    expect(await both("headshots", said(3), said(undefined, "b2"))).toBe(10);
-    expect(await both("campaign", said(3))).toBe(10);
-    expect(await both("portraits", said(3))).toBe(15);
-  });
-
-  it("without the promise on the booking, never goes under 10, and Graduation still has 25", async () => {
-    expect(await both("headshots", said(undefined))).toBe(10);
-    expect(await both("graduation", said(undefined))).toBe(25);
-  });
-
-  it("leaves an earlier client, and one with no booking, at 10", async () => {
-    expect(await both("headshots", booking())).toBe(10);
-    expect(await both("headshots", booking(), said(3, "b2"))).toBe(10);
-    expect(await both("graduation", booking())).toBe(10);
-    expect(await both("headshots")).toBe(10);
-  });
-
-  it("the 3 survives Lightroom's publish and the desk's save, and a typed number wins", async () => {
-    await lead("c@x.com", "headshots", [said(3)]);
-    const token = await fromLightroom("c@x.com");
-    await send(lrPatch, { token, email: "c@x.com", included: 10, price: 15, days: 14 });
-    expect(await included(token)).toBe(3);
-    await send(deskPatch, { token, included: 3, price: 25, days: 14 });
-    expect(await included(token)).toBe(3);
-    await send(lrPatch, { token, included: 6 });
-    expect(await included(token)).toBe(6);
-    await send(deskPatch, { token, included: 10 });
-    expect(await included(token)).toBe(10);
-    expect(await included((await send(deskPost, { name: "Shoot", email: "c@x.com", included: 10 })).token)).toBe(10);
-  });
-
-  it("follows an address put right later, both ways, unless he typed the number or the proofs are out", async () => {
-    await lead("c@x.com", "headshots", [said(3)]);
-    const moved = async (from: string, to: string, then: (token: string) => Promise<unknown> = async () => {}) => {
-      const token = await fromLightroom(from);
-      await then(token);
-      await send(deskPatch, { token, email: to, included: (await stored(token)).included, price: 25, days: 14 });
-      return included(token);
-    };
-    expect(await moved("c@x.com", "maya@x.com")).toBe(15);
-    expect(await moved("maya@x.com", "c@x.com")).toBe(3);
-    expect(await moved("maya@x.com", "c@x.com", (token) => send(deskPatch, { token, included: 8 }))).toBe(8);
-    const sent = async (token: string) => writeProof(kv as never, await seal(), { ...(await stored(token)), sentAt: NOW });
-    expect(await moved("maya@x.com", "c@x.com", sent)).toBe(15);
-  });
-
-  it("never takes a gallery from before under its 10", async () => {
-    await lead("c@x.com", "headshots", [said(3)]);
-    const token = await fromLightroom("");
-    await writeProof(kv as never, await seal(), { ...(await stored(token)), stockIncluded: undefined, stockPrice: undefined });
-    await send(lrPatch, { token, email: "c@x.com", included: 10, price: 15, days: 14 });
-    expect(await included(token)).toBe(10);
   });
 });
 

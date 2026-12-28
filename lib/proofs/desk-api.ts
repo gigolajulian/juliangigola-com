@@ -46,7 +46,7 @@ import {
   viewsKey,
   type Proof,
 } from "@/lib/proofs/proof-model";
-import { termsFor } from "@/lib/proofs/terms";
+import { PORTRAITS_INCLUDED, termsFor } from "@/lib/proofs/terms";
 import { isEmail, logged } from "@/lib/utils";
 import { forDesk, hashPass, listProofs, nextProofId, readProof, writeProof, writeViews } from "@/lib/proofs/proof-store";
 import { deliveryMail, deliveryUrl, proofMail, proofUrl, reminderMail, webImages } from "@/lib/proofs/proof-mail";
@@ -195,7 +195,6 @@ export async function createGallery(g: Gated, b: Record<string, unknown>, lightr
     ...terms,
     ...set,
     ...(set.price === undefined ? { stockPrice: true } : {}),
-    ...(set.included === undefined ? { stockIncluded: true } : {}),
     createdAt: new Date().toISOString(),
     frames: [],
     selects: [],
@@ -385,19 +384,17 @@ export async function saveSettings(g: Gated, b: Record<string, unknown>, lightro
   if (p.archivedAt) return archivedRefusal();
   if (badEmail(b.email)) return json({ error: "That email does not look right." }, 400);
   const set = cleanSettings(b);
-  // Lightroom sends its untouched $15 and 10 again on every publish: neither changes a gallery (the desk can set both).
+  // Lightroom sends its untouched $15 and 10 again on every publish: the $15 never changes a price, and the 10 never takes a
+  // Portraits gallery's 15 (or more) back down (the desk can do both).
   if (lightroom && set.price === LIGHTROOM_PRICE) delete set.price;
-  if (lightroom && set.included === DEFAULTS.included) delete set.included;
-  // The client's address came after the gallery was made: the defaults follow their shoot, until the proofs go out.
-  // The desk sends both numbers with every save: only one that moved is typed.
-  const stockIncluded = p.stockIncluded && (set.included ?? p.included) === p.included ? p.stockIncluded : undefined;
-  // A gallery with no mark (made before 2026-12-28, or its 10 typed) can go up from its 10, never down.
-  const plainTen = !p.stockIncluded && p.included === DEFAULTS.included && (set.included ?? p.included) === DEFAULTS.included;
+  if (lightroom && set.included === DEFAULTS.included && p.included >= PORTRAITS_INCLUDED) delete set.included;
+  // The client's address came after the gallery was made: the default follows their shoot, until the proofs go out.
+  const stillDefault = p.included === DEFAULTS.included && (set.included ?? DEFAULTS.included) === DEFAULTS.included;
+  // The desk sends the price with every save: only one that moved is typed.
   const stockPrice = p.stockPrice && (set.price ?? p.price) === p.price ? p.stockPrice : undefined;
-  if (!p.sentAt && set.email && set.email !== p.email && (stockIncluded || plainTen || stockPrice)) {
+  if (!p.sentAt && set.email && set.email !== p.email && (stillDefault || stockPrice)) {
     const terms = await termsFor(g.kv, g.s, set.email);
-    if (stockIncluded) set.included = terms.included;
-    else if (plainTen) set.included = Math.max(terms.included, DEFAULTS.included);
+    if (stillDefault) set.included = terms.included;
     if (stockPrice) set.price = terms.price;
   }
   // The client's order: the desk sends every frame id, or null for shot order.
@@ -417,7 +414,6 @@ export async function saveSettings(g: Gated, b: Record<string, unknown>, lightro
     ...p,
     ...set,
     stockPrice,
-    stockIncluded,
     ...pass,
     ...("order" in b ? { order: order ?? undefined } : {}),
     ...(placed ? { frames: placed } : {}),
