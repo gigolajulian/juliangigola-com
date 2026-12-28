@@ -4,6 +4,7 @@ import { renderToString } from "react-dom/server";
 import { CoverPage } from "@/components/cover/cover-page";
 import { CampusSpots } from "@/components/booking/campus-spots";
 import { ServiceBar } from "@/components/booking/service-bar";
+import { ClientBar, ClientGrid } from "@/components/about/client-marks";
 import { LogoBand } from "@/components/about/logo-band";
 import { PageFoot } from "@/components/site/foot";
 import { ProjectViewer } from "@/components/portfolio/project-viewer";
@@ -118,6 +119,18 @@ describe("ServiceBar (s1)", () => {
   });
 });
 
+describe("client marks", () => {
+  it("name every client once, still in the grid and drifting in the bar", () => {
+    const grid = render(<ClientGrid />).container;
+    expect(screen.getAllByRole("img")).toHaveLength(10);
+    expect(grid.querySelector(".lg-row")).toBeNull();
+    cleanup();
+    const bar = render(<ClientBar />).container;
+    expect(screen.getAllByRole("img")).toHaveLength(10);
+    expect(bar.querySelector(".lg-row")).toBeTruthy();
+  });
+});
+
 describe("LogoBand (a2)", () => {
   it("is the plain line under reduced motion", () => {
     vi.spyOn(window, "matchMedia").mockImplementation(
@@ -166,6 +179,31 @@ describe("LogoBand (a2)", () => {
 });
 
 describe("PageFoot", () => {
+  it("leaves a last block marked data-no-sink where it is", () => {
+    desktop();
+    vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(9000);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 100, bottom: 500, height: 400, width: 800 } as DOMRect);
+    onScreen();
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => frames.push(f));
+    const sunk = (still: boolean) => {
+      frames.length = 0;
+      const { container } = render(
+        <>
+          <section {...(still ? { "data-no-sink": "" } : {})} />
+          <PageFoot />
+        </>,
+      );
+      frames.splice(0).forEach((f) => f(16));
+      const on = container.querySelector("section")!.hasAttribute("data-v4-sink");
+      cleanup();
+      return on;
+    };
+    expect(sunk(false)).toBe(true);
+    expect(sunk(true)).toBe(false);
+  });
+
   it("lists the sessions, the inquiry types, the pages and the ways to reach me", () => {
     render(<PageFoot />);
     const nav = screen.getByRole("navigation", { name: "Footer" });

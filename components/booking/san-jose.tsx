@@ -3,8 +3,7 @@ import Link from "next/link";
 import { Icon } from "@/components/site/icon";
 import { PageFoot } from "@/components/site/foot";
 import { Doors } from "@/components/site/doors";
-import { Marks } from "@/components/site/duo";
-import { LogoBand } from "@/components/about/logo-band";
+import { ClientBar } from "@/components/about/client-marks";
 import { FlipTiles } from "@/components/booking/flip-tiles";
 import { framesAt, type GuidePage } from "@/lib/booking/service-pages";
 import { SESSIONS, type SessionSlug } from "@/lib/booking/catalog";
@@ -122,12 +121,7 @@ export function SanJose({ page }: { page: GuidePage }) {
           </figure>
         </div>
 
-        <section className="ab-logos sj-logos" aria-label="Clients">
-          <h2 className="lbl mute">Commissioned and published by</h2>
-          <LogoBand>
-            <Marks cell />
-          </LogoBand>
-        </section>
+        <ClientBar />
 
         <section className="sj-sec" aria-labelledby="shoot">
           <div className="sj-head">

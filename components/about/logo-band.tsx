@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { cssDrift, driftLoop } from "@/lib/motion/drift";
 
-/* About's client marks (a2): one line on the charcoal band that drifts
+/* The client marks on the homepage and the city pages (a2): one line that drifts
    and that scroll pushes, the numbers V4's band uses (mt/motion/commissions.ts).
    The row scrolls sideways natively: that is its touch and reduced-motion form. */
 const IDLE = 0.028; // px/ms
