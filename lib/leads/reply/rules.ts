@@ -11,13 +11,13 @@
  * Marks are `[[...]]` in the text; the desk renders them as highlights and
  * strips the brackets before anything is sent.
  * ─────────────────────────────────────────────────────────────── */
+import { amounts, eachPrice } from "./prices";
 
 /** The em and en dash, built from their code points so no source file carries one. */
 const LONG_DASH = new RegExp(`\\s*[${String.fromCharCode(0x2014, 0x2013)}]\\s*`, "g");
 const OWN_HOST = /^(www\.)?juliangigola\.com$/i;
 const LINK = /\b(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)(\/[^\s)>\]]*)?/gi;
 const TLD = /\.(com|net|org|io|co|us|me|app|dev|xyz|info|biz|link|ly|gl|to|page|site|studio|photo|photography)$/i;
-const PRICE = /\$\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:-|to)\s?\$?\s?\d[\d,]*(?:\.\d+)?)?/g;
 const MONTHS = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
 const DATE = new RegExp(`\\b(?:(?:${MONTHS})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?)\\b`, "gi");
 const TIME = /\b\d{1,2}(?::\d{2})?\s?(?:am|pm)\b/gi;
@@ -31,27 +31,17 @@ const SOON = new RegExp(
 const QUESTION = /(^|[.?]\s+)((?:can|could|would|will|do|does|did|are|is)\s+(?:you|i|we|they|it|there|this|that)\b[^.?!\n]*)\.(?=\s|$)/gim;
 const SIGNOFF_NAME = /\n+\s*(?:-+\s*)?julian(?:\s+gigola)?\.?\s*$/i;
 
-/** Digits only, so "$2,000" in FACTS matches "$2000" in a draft. */
-const digits = (s: string) => s.replace(/[^\d]/g, "");
-
-/** Whether `found` appears in `known` (FACTS plus the client's email), compared loosely: case and spacing ignored, prices by their numbers. */
-function isKnown(found: string, known: string, price: boolean): boolean {
-  if (price) {
-    const nums = found.match(/\d[\d,]*/g)?.map(digits) ?? [];
-    const have = new Set((known.match(/\d[\d,]*/g) ?? []).map(digits));
-    return nums.every((n) => have.has(n));
-  }
-  return known.toLowerCase().replace(/\s+/g, " ").includes(found.toLowerCase().replace(/\s+/g, " "));
+/** Whether every amount in `price` is in `known` (FACTS plus the client's email), however each is typed: "$2,000" is "$2000" and "2k". */
+function isSaid(price: string, known: string): boolean {
+  const have = new Set([...amounts(known), ...(known.match(/\d[\d,]*/g) ?? []).map((n) => Number(n.replaceAll(",", "")))]);
+  eachPrice(known, (p) => (amounts(p).forEach((n) => have.add(n)), p), true);
+  return amounts(price).every((n) => have.has(n));
 }
+const flat = (s: string) => s.toLowerCase().replace(/\s+/g, " ");
+const mark = (text: string, re: RegExp, known: string) => text.replace(re, (m) => (flat(known).includes(flat(m)) ? m : `[[${m}]]`));
 
-const mark = (text: string, re: RegExp, known: string, price = false) =>
-  text.replace(re, (m) => (isKnown(m, known, price) ? m : `[[${m}]]`));
-
-const MONEY =
-  /\$\s?\d(?:[\d,]*\d)?(?:\.\d+)?k?(?:\s?(?:-|to)\s?\$?\s?\d(?:[\d,]*\d)?(?:\.\d+)?k?)?|\b(?![468]k\b)\d(?:[\d,]*\d)?(?:\.\d+)?\s?(?:k|dollars|usd|bucks)\b|\b\d{1,3}(?:,\d{3})+\b/gi;
 /** Every price in `text` that `known` does not hold, taken out. Reads as a sentence, in case the model repeats it. */
-export const hidePrices = (text: string, known: string) =>
-  text.replace(MONEY, (m) => (/\.\d|k/i.test(m) || !isKnown(m, known, true) ? "a quoted price" : m));
+export const hidePrices = (text: string, known: string) => eachPrice(text, (m) => (isSaid(m, known) ? m : "a quoted price"));
 
 /** The draft cleaned to Julian's rules, with unchecked prices, dates and times marked. `known` is FACTS plus the client's email. */
 export function enforceRules(draft: string, known: string): string {
@@ -71,7 +61,7 @@ export function enforceRules(draft: string, known: string): string {
   t = t.replace(LINK, (m: string, host: string) => (OWN_HOST.test(host) || !TLD.test(host) ? m : ""));
   // A question the model ended with a period ("Can you send your portfolio.") gets its question mark.
   t = t.replace(QUESTION, "$1$2?");
-  t = mark(t, PRICE, known, true);
+  t = eachPrice(t, (m) => (isSaid(m, known) ? m : `[[${m}]]`), true);
   t = mark(t, DATE, known);
   t = mark(t, TIME, known);
   t = mark(t, SOON, known);
