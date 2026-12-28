@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.684
+
+New galleries include the photos each booking promised: Graduation 25, Portraits 15, Model test 5, Headshots 3.
+
 ## v3.0.683
 
 Said on the booking page and in the confirmation email that extra photos are 25 dollars each from the gallery.
