@@ -1,7 +1,7 @@
 /* v4 home motion: hero. Applies only under html[data-mt-motion]. */
 /* held: "See the work" would scroll across the sticky stage, so it sits at the end of the hold and rises into the ground under the last row */
 html[data-mt-held] .mt-hero { position: relative; }
-html[data-mt-held] .mt-hero .mt-more { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; justify-content: flex-end; padding: 0 calc(64 * var(--u)) calc(92 * var(--u)); }
+html[data-mt-held] .mt-hero .mt-more { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; justify-content: flex-end; padding-top: 0; padding-bottom: calc(92 * var(--u)); }
 html[data-mt-scrolling] .mt-hero .mt-more .btn { pointer-events: none; }
 /* captions keep clear of the name, tagline and buttons (hero.ts clearance) */
 html[data-mt-motion] .mt-hero .mt-col figcaption span { transition: opacity .15s ease-out; }
