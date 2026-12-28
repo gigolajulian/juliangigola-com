@@ -30,10 +30,10 @@ import { duration } from "@/lib/booking/rules";
 import { isOwnId } from "@/lib/leads/own";
 import { getOwn } from "@/lib/leads/own-store";
 import { ownRate, SITE_RATES, sessionWord, siteRateOf, type DeskRate } from "@/lib/leads/rates";
-import { isEarlier, termsOf } from "@/lib/proofs/terms";
+import { isEarlier, termsOf, thisJob } from "@/lib/proofs/terms";
 import { readLog } from "@/lib/leads/activity-log";
 import { contractMail, sendClient } from "@/lib/proofs/proof-mail";
-import { confirmNeeds, jobOf } from "@/lib/leads/job";
+import { confirmNeeds } from "@/lib/leads/job";
 import { yesAsked } from "@/lib/leads/deal-rules";
 import { quoteOk, WON, type Lead, type LeadEvent } from "@/lib/leads/leads";
 import { attachment } from "@/lib/proofs/delivery-serve";
@@ -156,9 +156,7 @@ export async function PUT(request: Request) {
  * before the terms changed the photo count their gallery gives them (`lib/proofs/terms.ts`). Undefined for anyone else.
  */
 function bookedTerms(lead: Lead, log: LeadEvent[], rate: DeskRate): Partial<Filled> | undefined {
-  const { all, from, ours } = jobOf(lead, log);
-  // Only this job: an earlier one's bookings and money say nothing of its terms.
-  const job = { ...lead, events: all.filter((e) => ours(e.at)), ...(from ? { firstAt: from } : {}) };
+  const { all, job } = thisJob(lead, log);
   const off = new Set(all.filter((e) => e.kind === "cancel").map((e) => e.ref));
   const last = job.events.findLast((x) => x.kind === "booking" && !off.has(`cancel:${x.ref}`));
   const e = last && sessionWord(last.note?.split(ANSWERS_SEP)[0]) === sessionWord(rate.name) ? last : undefined;

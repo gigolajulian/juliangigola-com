@@ -2,6 +2,7 @@ import { readLog } from "@/lib/leads/activity-log";
 import { findLead } from "@/lib/leads/lead-store";
 import { ANSWERS_SEP } from "@/lib/booking/call-questions";
 import { WON, type Lead, type LeadEvent } from "@/lib/leads/leads";
+import { jobOf } from "@/lib/leads/job";
 import { sessionWord } from "@/lib/leads/rates";
 import type { Sealer } from "@/lib/seal";
 import { SESSIONS } from "@/lib/booking/catalog";
@@ -45,6 +46,13 @@ export function isEarlier(lead: Lead, log: LeadEvent[]): boolean {
   return booked.length ? booked.some((e) => e.total == null) : byHand;
 }
 
+/** The lead with only the job at hand: an earlier job's bookings and money say nothing of its terms. `from`: the day it opened,
+    unset on a first job. */
+export function thisJob(lead: Lead, log: LeadEvent[]) {
+  const { all, from, ours } = jobOf(lead, log);
+  return { all, from, job: { ...lead, events: all.filter((e) => ours(e.at)), ...(from ? { firstAt: from } : {}) } };
+}
+
 export function termsOf(lead: Lead, log: LeadEvent[]): Terms {
   const { booked } = bookings(lead, log);
   const earlier = isEarlier(lead, log);
@@ -53,7 +61,12 @@ export function termsOf(lead: Lead, log: LeadEvent[]): Terms {
     (e) => e.photos ?? (e.total == null ? [] : Math.max(DEFAULTS.included, promised(e.note?.split(ANSWERS_SEP)[0]))),
   );
   // An earlier client, or no booking to read at all: 20 for Portraits, never a charge for a photo they were promised.
-  const floor = booked.length && !earlier ? promised(lead.kind) : sessionWord(lead.kind) === "portrait" ? EARLIER_PORTRAITS : DEFAULTS.included;
+  const kind = sessionWord(lead.kind) === "portrait" ? EARLIER_PORTRAITS : DEFAULTS.included;
+  // One who is new and booked by hand has today's contract too: "25 or more" for Graduation.
+  const floor = earlier ? kind : booked.length ? promised(lead.kind) : Math.max(kind, promised(lead.kind));
+  // An earlier client back for a new job has that job's contract.
+  const { from, job } = thisJob(lead, log);
+  if (from && !isEarlier(job, [])) said.push(promised(lead.kind));
   // The most of it all: nothing here says which shoot the gallery is of.
   return { price: earlier ? EARLIER_PRICE : DEFAULTS.price, included: Math.max(floor, ...said) };
 }

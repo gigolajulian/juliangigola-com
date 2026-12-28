@@ -88,6 +88,21 @@ describe("a new contract", () => {
       expect([count(since), await gallery(), since.filled!.photos]).toEqual([now, now, rate(kind).photos]);
     });
 
+    it.each(Object.keys(NAME))("%s: a new client booked by hand gets a gallery with at least the contract's photos", async (kind) => {
+      await fresh({ kind, quote: 500 });
+      expect(await gallery()).toBe({ portraits: 20, graduation: 25 }[kind] ?? 10);
+      expect(await gallery()).toBeGreaterThanOrEqual(count((await make()).row));
+    });
+
+    it("an earlier client back for a Graduation by hand gets that job's count, and one with only the earlier job keeps theirs", async () => {
+      const first = [{ at: EARLY, kind: "booking" as const, ref: "b1", note: "Graduation photos" }, { at: "2026-12-05T20:00:00.000Z", kind: "stage" as const, note: "Delivered" }];
+      await fresh({ kind: "graduation", quote: 500, firstAt: EARLY, events: [...first, { at: T, kind: "inquiry" }] });
+      expect([count((await make()).row), await gallery()]).toEqual([25, 25]);
+      await fresh({ kind: "graduation", stage: "Delivered", stageAt: "2026-12-05T20:00:00.000Z", firstAt: EARLY, events: first });
+      const s = await seal();
+      expect(termsOf((await readLead(kv as never, s, LEAD))!, await readLog(kv as never, s, LEAD))).toEqual({ included: 10, price: 15 });
+    });
+
     it("reads a kind he typed by hand, and leaves an earlier client's price to him when none was quoted", async () => {
       await fresh({ kind: "Portrait session", stageAt: EARLY, firstAt: EARLY });
       const { row } = await make();
