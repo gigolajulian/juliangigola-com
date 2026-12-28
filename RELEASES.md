@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.680
+
+Set new session prices and paid extras, moved extra photos to the gallery at 25 dollars each, and put drifting photos beside booking.
+
 ## v3.0.679
 
 Made client logos larger on five pages, kept the budget slider clear of the Continue bar on phones, and labeled spec work in photo descriptions.
