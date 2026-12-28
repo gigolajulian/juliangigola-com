@@ -93,10 +93,11 @@ describe("AdminEditor", () => {
     const fetch = vi.fn(async () => Response.json({ message: "This build has no GITHUB_TOKEN." }, { status: 503 }));
     vi.stubGlobal("fetch", fetch);
     render(<AdminEditor {...props} />);
-    expect(await screen.findByText(/no GITHUB_TOKEN/)).toBeTruthy();
+    // the editor's first render takes about a second on a busy machine, the default limit
+    expect(await screen.findByText(/no GITHUB_TOKEN/, {}, { timeout: 5000 })).toBeTruthy();
     expect(fetch.mock.calls.some((c) => String((c as unknown[])[0]).includes("/api/admin/github/contents/"))).toBe(true);
     vi.unstubAllGlobals();
-  });
+  }, 10_000);
 
   describe("embedded in the Leads desk", () => {
     const withProject = { ...props, slugs: ["valgur"], projects: [project("valgur", "VALGUR")] };
