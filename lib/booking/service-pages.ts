@@ -431,22 +431,23 @@ export const BOOKING_PAGES: BookingPage[] = [
     // Only the frames that read as digitals: plain ground, standing or
     // close, no styling. Taneka's and Zoe's sets are posed floor work and
     // stay in the gallery.
+    // Mixed so each row shows different people (Julian): the grid fills three across.
     picks: [
       "/work/yves/01.jpg",
+      "/work/abril/02.jpg",
+      "/work/jenin/03.jpg",
+      "/work/mya/06.jpg",
       "/work/yves/02.jpg",
+      "/work/giselle-studio-digitals/13.jpg",
       "/work/yves/03.jpg",
+      "/work/jenin/05.jpg",
       "/work/yves/04.jpg",
       "/work/yves/05.jpg",
       "/work/yves/06.jpg",
+      "/work/abril/03.jpg",
+      "/work/mya/05.jpg",
       "/work/yves/07.jpg",
       "/work/yves/08.jpg",
-      "/work/giselle-studio-digitals/13.jpg",
-      "/work/abril/03.jpg",
-      "/work/abril/02.jpg",
-      "/work/mya/06.jpg",
-      "/work/mya/05.jpg",
-      "/work/jenin/03.jpg",
-      "/work/jenin/05.jpg",
     ],
     n: 15,
     book: { type: "session", session: digitals.name, title: "Book digitals", cal: "juliangigola/digitals" },
