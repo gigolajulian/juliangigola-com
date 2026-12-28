@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.693
+
+The Leads desk has a Contracts tab, filled from the rates, and a gallery never gives fewer photos than its contract.
+
 ## v3.0.692
 
 Buttons on the homepage are round, and its rows have plain arrows.
