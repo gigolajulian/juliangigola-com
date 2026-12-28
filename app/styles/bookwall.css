@@ -90,6 +90,8 @@
 .v3 .bwx .f-stack>.bill div.now{font-size:20px;font-weight:800;letter-spacing:-.03em}
 .v3 .bwx .bill span+span{flex:none}
 .v3 .bwx .gift-ask{font-size:14px}
+/* half of Stripe's 48px button: round, as every button here */
+.v3 .bwx .f-wal>div{border-radius:24px}
 
 /* the way on: one pill at the end of the step, not pinned */
 .v3 .flow.bwx .f-bar{position:static;margin:4px 0 0;padding:0;border:0;max-width:560px}

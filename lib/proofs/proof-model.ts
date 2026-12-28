@@ -1,7 +1,7 @@
 /* ── client proofs ────────────────────────────────────────────────
  * A Lightroom collection becomes a private gallery at
- * /proof/<token>. The client selects frames, ten are included (20 for Portraits), each extra is
- * $15 and paid through Stripe Checkout, and the selects go back to Lightroom
+ * /proof/<token>. The client selects frames, a set number are included (terms.ts), each extra is
+ * $25 ($15 for an earlier client) and paid through Stripe Checkout, and the selects go back to Lightroom
  * as a color label and Comments on the next Publish.
  *
  * One `proof:<token>` record per gallery in the INBOX namespace (beside the
@@ -17,6 +17,7 @@
  * `proofalias:<id>` key; its old public link stops.
  * ─────────────────────────────────────────────────────────────── */
 
+import { EXTRA_PHOTO } from "@/lib/proofs/extra-photo";
 import { isEmail } from "@/lib/utils";
 import { DAY_MS, TZ } from "@/lib/time-zone";
 
@@ -72,6 +73,8 @@ export type Proof = {
   price: number;
   /** `price` is the default, not one Julian typed: it follows the client's address until the proofs go out. */
   stockPrice?: true;
+  /** The same for `included`. */
+  stockIncluded?: true;
   /** Dollars left on the shoot, paid with the extras at Send: the balance is paid to send selects. */
   balance?: number;
   /** Days open, counted from when the email goes out (or the link is first copied). */
@@ -272,7 +275,7 @@ export function stage(p: Pick<Proof, "sentAt" | "firstViewAt" | "firstSelectAt" 
 }
 
 /** A new gallery's settings. Who gets another count or price: `lib/proofs/terms.ts`. */
-export const DEFAULTS = { included: 10, price: 25, days: 14, watermark: true } as const;
+export const DEFAULTS = { included: 10, price: EXTRA_PHOTO, days: 14, watermark: true } as const;
 /** What Lightroom's form sends as the price on every gallery (`GallerySettings.lua`), touched or not: never read as typed. */
 export const LIGHTROOM_PRICE = 15;
 

@@ -25,7 +25,7 @@ export type Stripe = {
 };
 export type Element = {
   mount: (el: HTMLElement) => void;
-  on: (e: string, f: (ev: { availablePaymentMethods?: object; complete?: boolean }) => void) => void;
+  on: (e: string, f: (ev: { availablePaymentMethods?: object; complete?: boolean; resolve?: (o: object) => void }) => void) => void;
   update: (o: object) => void;
   destroy: () => void;
 };
@@ -304,6 +304,13 @@ export function DepositStep({
     // a wallet that answers after its place closed stays out: opening it again would push the card fields down mid-typing
     let gaveUp = false;
     const made: Element[] = [];
+    /* One per wallet. Stripe takes a button's color only when it is made (`update` ignores `buttonTheme`), so light and dark
+       build it again in its place: never one the browser lacks, nor while its sheet is open or a payment is on its way. */
+    type Wallet = "applePay" | "googlePay";
+    const walls: { k: Wallet; el: Element; dark: boolean; lacks?: boolean }[] = [];
+    let build: ((k: Wallet) => (typeof walls)[number]) | undefined;
+    let sheet = false;
+    let confirming = false;
     loadStripe()
       .then((s) => {
         if (gone || !box.current || !number.current || !expiry.current || !cvc.current || !apple.current || !google.current) return;
@@ -334,13 +341,15 @@ export function DepositStep({
         exp.mount(expiry.current);
         code.mount(cvc.current);
         // One element per wallet, each with its own outline: a browser can have both.
-        const walls = (["applePay", "googlePay"] as const).map((k) => {
+        build = (k) => {
+          const theme = walletTheme(box.current!);
           const express = s.elements({
             mode: "payment",
             amount: usd * 100,
             currency: "usd",
             allowedPaymentMethodTypes: ["card"],
-            appearance: { variables: { borderRadius: "2px" } },
+            // the corners of the place it mounts in (`.f-wal>div`), so the button and its line agree
+            appearance: { variables: { borderRadius: getComputedStyle(apple.current!).borderTopLeftRadius } },
           });
           const wall = express.create("expressCheckout", {
             paymentMethods: {
@@ -354,13 +363,30 @@ export function DepositStep({
             },
             buttonHeight: 48,
             buttonType: { applePay: "plain", googlePay: "plain" },
-            buttonTheme: walletTheme(box.current!),
+            buttonTheme: theme,
           });
-          const has = (on: boolean) => !gone && !gaveUp && setWallets((w) => ({ ...w, [k]: on }));
+          const wallet: (typeof walls)[number] = { k, el: wall, dark: theme.applePay === "black" };
+          const has = (on: boolean) => {
+            // one replaced since has nothing to say
+            if (gone || wallet.el !== walls.find((w) => w.k === k)?.el) return;
+            wallet.lacks = !on;
+            if (!gaveUp || !on) setWallets((w) => ({ ...w, [k]: on }));
+          };
           wall.on("ready", (e) => has(!!e.availablePaymentMethods));
           wall.on("loaderror", () => has(false));
+          // Stripe opens the sheet only once a click it told of is resolved, within a second
+          wall.on("click", (e) => {
+            e.resolve?.({});
+            sheet = true;
+          });
+          // it can also come after `confirm`, whose payment then still holds the button
+          wall.on("cancel", () => {
+            sheet = false;
+            retheme();
+          });
           wall.on("confirm", async () => {
             setError("");
+            confirming = true;
             try {
               const m = await now.current.make();
               if (!m) return;
@@ -377,28 +403,42 @@ export function DepositStep({
               void now.current.paid(m.intentId);
             } catch {
               now.current.back(PAY_FAILED);
+            } finally {
+              sheet = confirming = false;
+              retheme();
             }
           });
           wall.mount((k === "applePay" ? apple : google).current!);
-          return wall;
-        });
+          return wallet;
+        };
+        walls.push(build("applePay"), build("googlePay"));
         late = setTimeout(() => {
           gaveUp = true;
           if (!gone) setWaited(true);
         }, 8000);
-        made.push(card, exp, code, ...walls);
+        made.push(card, exp, code);
         els.current = { stripe: s, card };
       })
       .catch(() => !gone && setStage("broken"));
+    /* Stripe destroys an element itself when it fails to load (the
+       wallet with no Apple or Google Pay, a key the account rejects);
+       destroying it again throws and would take the page down. */
+    const drop = (f: Element) => {
+      try {
+        f.destroy();
+      } catch {}
+    };
     // Light and dark, as the rest of the card.
     const retheme = () => {
-      if (!box.current) return;
-      made.slice(0, 3).forEach((f) => f.update({ style: fieldStyle(box.current!) }));
-      made.slice(3).forEach((f) => {
-        // a wallet the browser lacks is already destroyed (below), and must not stop the next one
-        try {
-          f.update({ buttonTheme: walletTheme(box.current!) });
-        } catch {}
+      // an end screen ("taken", "refunded") has no fields and no wallets
+      if (gone || !box.current || !apple.current || !google.current) return;
+      made.forEach((f) => f.update({ style: fieldStyle(box.current!) }));
+      const dark = walletTheme(box.current).applePay === "black";
+      if (sheet || confirming || !build) return;
+      walls.forEach((w, i) => {
+        if (w.lacks || w.dark === dark) return;
+        drop(w.el);
+        walls[i] = build!(w.k);
       });
     };
     const mq = matchMedia("(prefers-color-scheme: dark)");
@@ -410,14 +450,7 @@ export function DepositStep({
       clearTimeout(late);
       mq.removeEventListener("change", retheme);
       mo.disconnect();
-      /* Stripe destroys an element itself when it fails to load (the
-         wallet with no Apple or Google Pay, a key the account rejects);
-         destroying it again throws and would take the page down. */
-      made.forEach((f) => {
-        try {
-          f.destroy();
-        } catch {}
-      });
+      [...made, ...walls.map((w) => w.el)].forEach(drop);
       els.current = null;
     };
   }, [tries, body.name, body.email, usd]);

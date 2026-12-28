@@ -47,6 +47,12 @@ function isKnown(found: string, known: string, price: boolean): boolean {
 const mark = (text: string, re: RegExp, known: string, price = false) =>
   text.replace(re, (m) => (isKnown(m, known, price) ? m : `[[${m}]]`));
 
+const MONEY =
+  /\$\s?\d(?:[\d,]*\d)?(?:\.\d+)?k?(?:\s?(?:-|to)\s?\$?\s?\d(?:[\d,]*\d)?(?:\.\d+)?k?)?|\b(?![468]k\b)\d(?:[\d,]*\d)?(?:\.\d+)?\s?(?:k|dollars|usd|bucks)\b|\b\d{1,3}(?:,\d{3})+\b/gi;
+/** Every price in `text` that `known` does not hold, taken out. Reads as a sentence, in case the model repeats it. */
+export const hidePrices = (text: string, known: string) =>
+  text.replace(MONEY, (m) => (/\.\d|k/i.test(m) || !isKnown(m, known, true) ? "a quoted price" : m));
+
 /** The draft cleaned to Julian's rules, with unchecked prices, dates and times marked. `known` is FACTS plus the client's email. */
 export function enforceRules(draft: string, known: string): string {
   let t = draft.replace(/\r\n/g, "\n").trim();

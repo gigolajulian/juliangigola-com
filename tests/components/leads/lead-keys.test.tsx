@@ -415,7 +415,7 @@ describe("the search with filters", () => {
     type("theo");
     await waitFor(() => expect(found().join()).toMatch(/Theo Brandt/));
     await settle();
-    for (const q of ["11262", "Q1226", "contract", "jackets"]) {
+    for (const q of ["11262", "Q1226", "contract, ana", "jackets"]) {
       type(q);
       await settle();
       expect(await within(screen.getByRole("dialog")).findByText(/Nothing matches/)).toBeTruthy();

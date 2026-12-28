@@ -6,7 +6,7 @@ import { Doors } from "@/components/site/doors";
 import { ClientBar } from "@/components/about/client-marks";
 import { FlipTiles } from "@/components/booking/flip-tiles";
 import { framesAt, type GuidePage } from "@/lib/booking/service-pages";
-import { SESSIONS, type SessionSlug } from "@/lib/booking/catalog";
+import { photosOf, SESSIONS, type SessionSlug } from "@/lib/booking/catalog";
 import { depositFor } from "@/lib/leads/deposit-terms";
 
 /* /san-jose-photographer, its own layout (Julian approved the mock, 2026-12-06): the title and the
@@ -47,7 +47,7 @@ const BOOK: { slug: SessionSlug; title: string; line: string; photo: string; pos
   {
     slug: "portraits",
     title: "Portraits",
-    line: "One hour in the studio or on location, two looks, 15 retouched photos, and crops for web and print.",
+    line: `One hour in the studio or on location, two looks, ${photosOf("portraits")}, and crops for web and print.`,
     photo: "/work/sonder/01.jpg",
     pos: "50% 30%",
     cta: "Book portraits",

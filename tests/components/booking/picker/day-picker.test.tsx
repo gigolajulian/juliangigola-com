@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { DayPicker, SessionHead, sessionLine, type Shown } from "@/components/booking/picker/day-picker";
+import { DayPicker, SessionHead, SessionLine, sessionLine, type Shown } from "@/components/booking/picker/day-picker";
 import { monthWeeks, monthsBetween, nearest, pickLabel } from "@/components/booking/picker/day-grid";
 import { fromIso, minutesOf, type PickedTime, type StepsSkin } from "@/components/booking/picker/parts";
 import { usePicker, type CardCtx } from "@/components/booking/picker/use-picker";
 import { BookSteps, useStepsLayout } from "@/components/booking/picker/steps";
 import { forgetAllTimes } from "@/components/booking/picker/use-slots";
 import { DAYPICK_HEAD, daypickOn } from "@/lib/flags/daypick";
+import { SESSIONS, type SessionSlug } from "@/lib/booking/catalog";
 
 vi.mock("@/components/reference-picks", () => ({ ReferencePicks: () => null }));
 
@@ -283,7 +284,11 @@ describe("the flagged Time step", () => {
   it("heads the step with the session, and Continue says the pick and goes on with it", async () => {
     await step("America/Los_Angeles");
     expect(head()).toBe("Portraits $650 $250 deposit");
-    expect(screen.getByText("One hour, two looks, 20 retouched photos. Ready in 1 week.")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "One hour, two looks. 20 retouched photos included. You can add more from your gallery for $25 each. Ready in 1 week.",
+      ),
+    ).toBeTruthy();
     expect(screen.getByRole("status").className).toBe("sr-only");
     fireEvent.click(day("Saturday, December 26"));
     fireEvent.click(button("2 PM"));
@@ -315,7 +320,34 @@ describe("the heading's words", () => {
   });
   it("keeps a mini's place, and a call to one line", () => {
     expect(sessionLine(skin({}), 20, "some-mini", { price: 150, place: "Studio in San Jose." })).toBe("20 minutes. Studio in San Jose.");
-    expect(sessionLine(skin({ includes: ["Phone or video", "Dates and references"] }), 15, "consultation")).toBe("15 minutes, phone or video.");
+    expect(sessionLine(skin({ includes: ["Phone or video", "Dates and references"] }), 15, "consultation")).toBe(
+      "15 minutes, phone or video.",
+    );
+  });
+});
+
+describe("the photos on the session's line", () => {
+  const line = (slug: SessionSlug, length: number) => {
+    const { name, from, includes, turnaround } = SESSIONS[slug];
+    return sessionLine({ name, from, includes, turnaround } as never, length, slug === "studio-digitals" ? "digitals" : slug);
+  };
+  it("says the count once and what one more costs, where there is a count of retouched photos", () => {
+    const more = "You can add more from your gallery for $25 each.";
+    expect(line("portraits", 60)).toBe(`One hour, two looks. 15 retouched photos included. ${more} Ready in 1 week.`);
+    expect(line("headshots", 45)).toBe(`45 minutes, studio lighting. 3 retouched photos included. ${more} Ready in 3 business days.`);
+    expect(line("model-test", 60)).toBe(`One hour, one styled look. 5 retouched photos included. ${more} Ready in 1 week.`);
+    expect(line("graduation", 90)).not.toContain("$");
+    expect(line("studio-digitals", 45)).not.toContain("$");
+  });
+  it("beside the photos, each part has a line of its own", () => {
+    const { name, from, includes, turnaround } = SESSIONS.portraits;
+    const skin = { name, from, includes, turnaround, wall: true } as never;
+    const { container } = render(<SessionLine skin={skin} length={60} slug="portraits" />);
+    expect([...container.querySelectorAll("span")].map((x) => x.textContent!.replace(/\u00a0/g, " "))).toEqual([
+      "One hour, two looks.",
+      "15 retouched photos included. You can add more from your gallery for $25 each.",
+      "Ready in 1 week.",
+    ]);
   });
 });
 

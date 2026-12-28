@@ -7,14 +7,15 @@
  *   a plain template for the category, cleaned the same way.
  * - Vendor mail gets no draft.
  * The system message holds only his rules, FACTS from content/site.json and
- * his rates. Everything a person wrote (the email, past mail in the examples)
- * goes in the user message as quoted data. Rates come in as an argument
- * (a secret later), never from a file in the repo.
+ * the private rates he lets drafts quote (`ratesForDrafts`). Everything a person wrote (the email, past mail in the examples)
+ * goes in the user message as quoted data. Those rates come in as an argument,
+ * never from a file in the repo.
  * ─────────────────────────────────────────────────────────────── */
 import { CONTENT } from "@/lib/content";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
 import type { Seal } from "@/lib/seal";
-import { enforceRules } from "./rules";
+import { RATES_CHARS } from "../own";
+import { enforceRules, hidePrices } from "./rules";
 import type { Category } from "./sort";
 import { canSpend, nearest, spend, type MailBody, type MailDb } from "./store";
 
@@ -33,7 +34,6 @@ export const DRAFT_TOKENS = 400;
 const EMBED_CHARS = 2000;
 const MAIL_CHARS = 3000;
 const EXAMPLE_CHARS = 800;
-const RATES_CHARS = 1500;
 const HISTORY_CHARS = 600;
 
 type AiLike = { run(model: string, input: unknown): Promise<unknown> };
@@ -102,7 +102,9 @@ export function draftPrompt(
   history?: string,
 ) {
   const system = `${RULES}\n\nHOW HE WRITES\n${STYLE}\n\nFACTS\n${FACTS}${rates ? `\n\nRATES\n${rates.slice(0, RATES_CHARS)}` : ""}`;
-  const ex = examples.map((e) =>
+  // His past mail may quote a rate whose switch is off, or another client's price: only what this draft may say stays.
+  const shown = examples.map((e) => ({ ...e, incoming: hidePrices(e.incoming, `${FACTS}\n${rates ?? ""}`), reply: hidePrices(e.reply, `${FACTS}\n${rates ?? ""}`) }));
+  const ex = shown.map((e) =>
     e.source === "icloud" || !e.incoming.trim()
       ? `EXAMPLE (older personal mail, for tone only)\nHe wrote:\n${data(e.reply, EXAMPLE_CHARS)}\nEND EXAMPLE`
       : `EXAMPLE\nThey wrote:\n${data(e.incoming, EXAMPLE_CHARS)}\n\nHe replied:\n${data(e.reply, EXAMPLE_CHARS)}\nEND EXAMPLE`,
