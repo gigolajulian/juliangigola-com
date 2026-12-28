@@ -7,9 +7,9 @@
  *   a plain template for the category, cleaned the same way.
  * - Vendor mail gets no draft.
  * The system message holds only his rules, FACTS from content/site.json and
- * his rates. Everything a person wrote (the email, past mail in the examples)
- * goes in the user message as quoted data. Rates come in as an argument
- * (a secret later), never from a file in the repo.
+ * the private rates he lets drafts quote (`ratesForDrafts`). Everything a person wrote (the email, past mail in the examples)
+ * goes in the user message as quoted data. Those rates come in as an argument,
+ * never from a file in the repo.
  * ─────────────────────────────────────────────────────────────── */
 import { CONTENT } from "@/lib/content";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";

@@ -20,6 +20,18 @@ export async function listOwn<K extends OwnKind>(kv: InboxKV, s: Pick<Sealer, "o
   return out;
 }
 
+/** The private rates a reply draft may quote, one a line; undefined for none. The rest are left out here, so the model never
+    reads them. A list that cannot be read drafts without any. */
+export const ratesForDrafts = (kv: InboxKV, s: Pick<Sealer, "open">) =>
+  listOwn(kv, s, "rate").then(
+    (all) =>
+      all
+        .filter((r) => r.reply)
+        .map((r) => `${r.name}: $${r.price.toLocaleString("en-US")}${[r.length, r.photos].filter(Boolean).map((x) => `, ${x}`).join("")}.`)
+        .join("\n") || undefined,
+    logged("rates for drafts"),
+  );
+
 export async function getOwn<K extends OwnKind>(kv: InboxKV, s: Pick<Sealer, "open">, kind: K, id: string): Promise<OwnKinds[K] | null> {
   const sealed = await kv.get(prefix(kind) + id);
   return sealed ? s.open<OwnKinds[K]>(sealed).catch(logged("own item replaced", id)).then((v) => v ?? null) : null;

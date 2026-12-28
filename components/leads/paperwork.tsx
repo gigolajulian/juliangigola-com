@@ -58,7 +58,7 @@ export function ContractsDesk({ leads, open, size }: { leads: LeadSummary[]; ope
       );
   const waiting = rows?.filter((r) => r.sentAt && !r.signedAt).length ?? 0;
   return (
-    <Page title="Money" meta={rows ? `Contracts. ${waiting ? `${waiting} waiting for a signature` : "None waiting for a signature"}` : "Contracts"}>
+    <Page title="Rates and contracts" meta={rows ? (waiting ? `${waiting} waiting for a signature` : "None waiting for a signature") : "Contracts"}>
       {failed ? (
         <FailedRetry what="your contracts" onRetry={load} rows={4} />
       ) : !rows ? (
