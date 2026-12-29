@@ -151,7 +151,7 @@ export function InvoiceRow({ inv, l, full }: { inv: Invoice; l: LeadSummary; ful
 type LineB = { desc: string; sub: string; amt: string };
 
 /** The page as the PDF draws it, scaled to its box. Its CSS is the approved prototype's. */
-const PAGE_B_CSS = `
+export const PAGE_B_CSS = `
 @font-face{font-family:"Archivo B";src:url(/leads-app/invoice/archivo-800-125.ttf) format("truetype");font-weight:800}
 .ivb{aspect-ratio:210/297;width:100%;container-type:inline-size;position:relative;overflow:hidden;background:#0D0D0F;color:#EDEDEF;display:grid;grid-template-columns:41% 1fr;font-family:var(--font-display),sans-serif;line-height:1.4}
 .ivb .l{font:500 1.55cqw/1.4 var(--font-mono),monospace;letter-spacing:.06em;text-transform:uppercase;color:#7C7F88}
@@ -208,7 +208,7 @@ type PageBProps = {
   tone: "dark" | "light";
 };
 
-function PageB(p: PageBProps) {
+export function PageB(p: PageBProps) {
   const ph = React.useRef<HTMLDivElement>(null);
   const [box, setBox] = React.useState({ w: 0, h: 0 });
   const [nat, setNat] = React.useState({ w: 0, h: 0 });

@@ -28,6 +28,8 @@ export type SendResult =
   /** Gmail's answer was lost a moment ago: not known yet, never resent. Ask again in a minute. */
   | { status: "unknown"; error?: string };
 
+/** Which draft a paper (a quote, an invoice) was sent by. */
+const paperKey = (paper: string) => `send-paper:${paper}`;
 export const sendKey = (draftId: string) => `send:${draftId}`;
 /** A lost answer younger than this is not settled: right after a send Gmail's draft list can lag (seen in MAIL PROTO). */
 export const SETTLE_MS = 2 * 60_000;
@@ -49,13 +51,16 @@ async function sentCopy(secret: string | undefined, r: SendRecord): Promise<Gmai
     .at(-1);
 }
 
-/** Sends draft `id` once. `messageId`: the version the app showed; a different one in Gmail means it was edited there. */
+/** Sends draft `id` once. `messageId`: the version the app showed; a different one in Gmail means it was edited there.
+    `paper`: the quote or invoice on it. Two screens can each make a draft of one paper: the second gets the first one's answer. */
 export async function sendDraft(
   store: Store,
   secret: string | undefined,
-  arg: { id: string; messageId?: string },
+  arg: { id: string; messageId?: string; paper?: string },
   now = Date.now(),
 ): Promise<SendResult> {
+  const first = arg.paper && (await store.get<string>(paperKey(arg.paper)));
+  if (first && first !== arg.id && (await sendRecord(store, first))) return sendDraft(store, secret, { id: first }, now);
   const key = sendKey(arg.id);
   const held = await sendRecord(store, arg.id);
   if (held?.state === "sent") return { status: "sent", record: held, again: true };
@@ -85,6 +90,7 @@ export async function sendDraft(
 
   const sending: SendRecord = { state: "sending", at: new Date(now).toISOString(), messageId: draft.messageId, threadId: draft.threadId };
   await store.put(key, sending);
+  if (arg.paper) await store.put(paperKey(arg.paper), arg.id);
   try {
     const sent = await googleApi<GmailMessage>(secret, `${GMAIL}/drafts/send`, { method: "POST", body: { id: arg.id } });
     const record: SendRecord = { ...sending, state: "sent", sentId: sent.id, threadId: sent.threadId || sending.threadId };

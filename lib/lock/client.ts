@@ -44,7 +44,7 @@ export type LockOps = {
   waitForget: [string, { removed: number }];
   waitFor: [string, { entries: { slug: string; month?: string; askedAt: string; lapsesAt: string }[] }];
   /** Sends a Gmail draft once (`lib/leads/mail/send.ts`): the lock runs one at a time, so a repeat reads the first one's record. */
-  sendDraft: [{ id: string; messageId?: string }, SendResult];
+  sendDraft: [{ id: string; messageId?: string; paper?: string }, SendResult];
   /** A draft's send record, read only: the desk refuses to change or discard a draft that is sending or sent. */
   sendState: [string, { record: SendRecord | null }];
   /** Email tracking (`lib/leads/mail/track.ts`), none of it queued: each is a few storage calls with no fetch between. */
