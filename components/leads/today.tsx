@@ -638,7 +638,7 @@ export function TodayDesk({
         content={
           <LayoutContent role="main" label="Today" padding={4}>
             <div className="jgc-day">
-              <ColorHero {...top} leads={leads} due={owes} open={open} loading={loading} />
+              <ColorHero {...top} phone={size === "phone"} leads={leads} due={owes} open={open} loading={loading} />
               <div className="jgc-two">
                 <div>
                   {loading ? null : (
