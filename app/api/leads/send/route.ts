@@ -3,6 +3,7 @@ import { refuseHuman } from "@/lib/admin/vouch";
 import { lockOp } from "@/lib/lock/client";
 import { bodyOf, json } from "@/lib/http";
 import { logged } from "@/lib/utils";
+import { recordLead } from "@/lib/leads/lead-store";
 import { readDraft } from "@/lib/leads/mail/drafts";
 
 /* ── POST /api/leads/send: Julian's Send, one email per draft ─────
@@ -16,7 +17,8 @@ import { readDraft } from "@/lib/leads/mail/drafts";
  * sending again, and a draft changed or sent in Gmail since sends nothing.
  * Nothing retries here: "unknown" means ask again in a minute (GET
  * /api/leads/draft?id=). After a send the tracked email is marked sent at
- * once; the bounce look runs when the desk reads it (`app/api/leads/track`).
+ * once, and a mail that carries a quote or an invoice is put on its lead here (sent, and the stage it moves to), so a closed
+ * tab loses nothing; the Gmail sync reads the same message later and adds nothing. `lead` in the answer is that lead. The bounce look runs when the desk reads it (`app/api/leads/track`).
  * ─────────────────────────────────────────────────────────────── */
 
 export const dynamic = "force-dynamic";
@@ -48,5 +50,14 @@ export async function POST(request: Request) {
       at: result.record.at,
       id: result.record.sentId,
     }).catch(logged("send: mark tracked"));
+  // Named as the sync names it: "Quote Q1226", "Invoice 1226".
+  const lead =
+    result.status === "sent" && result.record.sentId && draft && /\b(quote|invoice) Q?\d/i.test(draft.subject)
+      ? await recordLead(env, draft.to, {
+          event: { at: result.record.at, kind: "replied", ref: result.record.sentId, note: draft.subject.slice(0, 120) },
+          mailed: draft.subject,
+        }).catch(logged("send: lead"))
+      : undefined;
+  if (lead?.status === "written") return json({ ...result, lead: { ...lead.lead, id: lead.id } });
   return json(result, result.status === "sent" ? 200 : result.status === "unknown" ? 202 : 409);
 }

@@ -269,8 +269,8 @@ export async function recordLead(env: LeadStore, email: string, change: Change |
     const { id, lead: before } = await findLead(env.INBOX!, seal, email);
     const after = changes.reduce<Lead | null>((l, c) => applyLeadEvent(l, email, c), before);
     if (!after || after === before) return { status: "same" } as const;
-    await writeLead(env.INBOX!, seal, id, after, before);
-    return { status: "written", lead: after, id } as const;
+    // As stored, its new `rev` too: a page that takes it can write next.
+    return { status: "written", lead: await writeLead(env.INBOX!, seal, id, after, before), id } as const;
   };
   let out: Awaited<ReturnType<typeof once>>;
   try {

@@ -1,4 +1,5 @@
 import { googleApi } from "@/lib/google";
+import { asRecord } from "@/lib/json";
 import { bodyHtml, PLAIN_SIGNATURE, SIGNATURE_FALLBACK } from "./html";
 
 export { bodyHtml, PLAIN_SIGNATURE, SIGNATURE_FALLBACK };
@@ -47,16 +48,34 @@ const b64 = (s: string) => {
 /** Base64 in 76-column lines, as MIME wants. */
 const wrapped = (s: string) => b64(s).replace(/.{76}/g, "$&\r\n");
 /** The raw message in Gmail's base64url. */
-export const raw = (mime: string) => b64(mime).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export const raw = (mime: string) =>
+  // Node's own encoder: a PDF is a megabyte of text, and byte by byte that is the Worker's whole CPU time.
+  (typeof Buffer === "undefined" ? b64(mime) : Buffer.from(mime).toString("base64")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+/** A PDF on a mail, as base64. Built by the desk, checked by `cleanFile` before it gets here. */
+export type MailFile = { name: string; data: string };
+/** The biggest PDF a mail takes, in base64 characters (about 2.6 MB of file), so the request stays under `BODY_MAX`. */
+export const FILE_MAX = 3_500_000;
+/** The desk's PDF checked: a plain file name and a real PDF's bytes, or null. */
+export function cleanFile(v: unknown): MailFile | null {
+  const o = asRecord(v);
+  const { name, data } = o;
+  if (typeof name !== "string" || !/^[\w .,&'()-]{1,96}\.pdf$/i.test(name)) return null;
+  // "JVBERi" is "%PDF-" in base64.
+  if (typeof data !== "string" || data.length > FILE_MAX || data.length % 4 || !/^JVBERi[A-Za-z0-9+/]+={0,2}$/.test(data)) return null;
+  return { name, data };
+}
 
 export type Thread = { threadId: string; messageId: string; references?: string; subject?: string };
 /** `track` is the bare id (the X-JG-Track header); `mark` the signed one for the HTML. Both or neither. */
-export type Mail = { to: string; subject: string; text: string; track?: string; mark?: string; reply?: Thread };
+export type Mail = { to: string; subject: string; text: string; track?: string; mark?: string; reply?: Thread; file?: MailFile };
 
-/** The full MIME message: From hello@, To, Subject (Re: on a reply), the thread headers, and the two parts. */
+/** The full MIME message: From hello@, To, Subject (Re: on a reply), the thread headers, the two parts, and the PDF when there is one. */
 export function mime(m: Mail, sig: string): string {
   const subject = line(m.reply && !/^re:/i.test(m.subject) ? `Re: ${m.subject}` : m.subject);
   const boundary = `jg-${crypto.randomUUID()}`;
+  const alternative = `Content-Type: multipart/alternative; boundary="${boundary}"`;
+  const outer = `jg-mixed-${crypto.randomUUID()}`;
   const head = [
     `From: ${FROM}`,
     `To: ${line(m.to)}`,
@@ -66,10 +85,28 @@ export function mime(m: Mail, sig: string): string {
       : []),
     ...(m.track ? [`X-JG-Track: ${line(m.track)}`] : []),
     "MIME-Version: 1.0",
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    m.file ? `Content-Type: multipart/mixed; boundary="${outer}"` : alternative,
   ];
   const part = (type: string, body: string) =>
     [`--${boundary}`, `Content-Type: ${type}; charset="UTF-8"`, "Content-Transfer-Encoding: base64", "", wrapped(body)].join("\r\n");
   const text = `${m.text.trim()}\n\n${PLAIN_SIGNATURE}\n`;
-  return [...head, "", part("text/plain", text), part("text/html", bodyHtml(m.text, sig, m.mark)), `--${boundary}--`, ""].join("\r\n");
+  const body = [part("text/plain", text), part("text/html", bodyHtml(m.text, sig, m.mark)), `--${boundary}--`, ""];
+  if (!m.file) return [...head, "", ...body].join("\r\n");
+  return [
+    ...head,
+    "",
+    `--${outer}`,
+    alternative,
+    "",
+    ...body,
+    `--${outer}`,
+    `Content-Type: application/pdf; name="${m.file.name}"`,
+    `Content-Disposition: attachment; filename="${m.file.name}"`,
+    "Content-Transfer-Encoding: base64",
+    "",
+    // Base64 already, from the browser: only broken into lines here.
+    m.file.data.replace(/.{76}/g, "$&\r\n"),
+    `--${outer}--`,
+    "",
+  ].join("\r\n");
 }
