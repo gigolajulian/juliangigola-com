@@ -63,9 +63,14 @@ export function BrandBlocks({ next }: { next?: { href: string; name: string } })
               {campaigns} campaigns{spec ? `, ${spec} spec` : null} · California based, travel worldwide
             </p>
           </div>
-          <Link className="btn fill" href={BRAND_INQUIRY_HREF}>
-            Inquire about a campaign
-          </Link>
+          <div className="bb-ask">
+            <Link className="btn fill" href={BRAND_INQUIRY_HREF}>
+              Inquire about a campaign
+            </Link>
+            <Link className="lbl mute" href="/brand-photography">
+              How I run a campaign <Icon name="right" />
+            </Link>
+          </div>
         </header>
         <p className="bb-intro">
           <b>{BRAND_INTRO[0]}</b> {BRAND_INTRO[1]}
