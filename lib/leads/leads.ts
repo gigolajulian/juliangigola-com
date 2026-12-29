@@ -456,7 +456,7 @@ export type Change = {
   /** Kind "payment" from a Stripe payment that is not a deposit: settle a matching invoice. `invoiceNo` from the payment, when it names one. */
   settles?: boolean;
   invoiceNo?: string;
-  /** Kind "replied": the sent mail's subject and attachment names, for the invoice it carries. */
+  /** Kind "replied": the sent mail's subject and attachment names, for the quote or invoice it carries. */
   mailed?: string;
   /** Imported from before (`lib/leads/sync/stripe-import.ts`): a line on the log, never news, never out of Archived. */
   past?: boolean;
@@ -464,6 +464,13 @@ export type Change = {
 
 /** Events that end "left the booking": they booked, wrote or paid, or Julian answered or moved it. */
 const SUPERSEDES: LeadEvent["kind"][] = ["inquiry", "call", "booking", "deposit-stuck", "no-deposit", "payment", "wrote", "replied", "stage", "outcome"];
+
+/** Where sending the paper moves the job. Only from the steps it answers: a second quote on a booked job, or an invoice before
+    the shoot, moves nothing. */
+export const SENDS = {
+  quote: { from: ["Inquiry", "Replied", "Call booked"], to: "Quoted" },
+  invoice: { from: ["Shot"], to: "Invoiced" },
+} as const satisfies Record<string, { from: readonly Stage[]; to: Stage }>;
 
 /** One event folded into a lead. Returns the lead unchanged when the event
     was already folded in (a webhook retry carries the same ref). */
@@ -550,6 +557,12 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
     // The same for a quote: "Quote Q1226".
     const quoted = c.mailed ? next.quotes?.filter((v) => !v.sentAt && namesQuote(c.mailed!, v.no)) : undefined;
     if (quoted?.length) next.quotes = next.quotes!.map((v) => (quoted.includes(v) ? { ...v, sentAt: event.at } : v));
+    // One mail can name both: the move is the one this stage takes.
+    const move = [quoted?.length && SENDS.quote, sent?.length && SENDS.invoice].find((m) => m && (m.from as readonly Stage[]).includes(next.stage));
+    if (move && !next.outcome) {
+      Object.assign(next, { stage: move.to, stageAt: event.at, flags: next.flags?.filter((f) => f !== "no-deposit") });
+      next.events = [...next.events, { at: event.at, kind: "stage" as const, note: move.to }].slice(-KEEP);
+    }
     next.unread = false;
     return tidy(next);
   }

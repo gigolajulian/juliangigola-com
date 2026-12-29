@@ -3,7 +3,8 @@ import { refuseHuman } from "@/lib/admin/vouch";
 import { lockOp } from "@/lib/lock/client";
 import { bodyOf, json } from "@/lib/http";
 import { logged } from "@/lib/utils";
-import { readDraft } from "@/lib/leads/mail/drafts";
+import { recordLead } from "@/lib/leads/lead-store";
+import { readDraft, readSent } from "@/lib/leads/mail/drafts";
 
 /* ── POST /api/leads/send: Julian's Send, one email per draft ─────
  * `{ id, messageId }`: the Gmail draft and the message the desk showed him.
@@ -16,7 +17,8 @@ import { readDraft } from "@/lib/leads/mail/drafts";
  * sending again, and a draft changed or sent in Gmail since sends nothing.
  * Nothing retries here: "unknown" means ask again in a minute (GET
  * /api/leads/draft?id=). After a send the tracked email is marked sent at
- * once; the bounce look runs when the desk reads it (`app/api/leads/track`).
+ * once, and a mail that carries a quote or an invoice is put on its lead here (sent, and the stage it moves to), so a closed
+ * tab loses nothing; the Gmail sync reads the same message later and adds nothing. `lead` in the answer is that lead. The bounce look runs when the desk reads it (`app/api/leads/track`).
  * ─────────────────────────────────────────────────────────────── */
 
 export const dynamic = "force-dynamic";
@@ -31,11 +33,14 @@ export async function POST(request: Request) {
   // The message he saw is required: a draft edited in Gmail since must not go out unseen.
   if (!id || !messageId) return json({ error: "Which draft, and which version of it?" }, 400);
 
+  // The quote or invoice on it, as the desk names it: one paper goes out once, whichever draft it is on.
+  const paper = typeof b?.paper === "string" && b.paper.length <= 160 ? b.paper : undefined;
+
   // Read before the lock so a sent copy can be marked sent; the lock re-reads it before sending.
   const draft = await readDraft(env.GCAL_OAUTH, id).catch(logged("send: draft read"));
   let result;
   try {
-    result = await lockOp(env, "sendDraft", { id, messageId });
+    result = await lockOp(env, "sendDraft", { id, messageId, paper });
   } catch (e) {
     console.error("send: lock", String(e));
     return json({ status: "unknown", error: "No answer yet. Nothing is sent twice: check again in a minute." }, 503);
@@ -48,5 +53,19 @@ export async function POST(request: Request) {
       at: result.record.at,
       id: result.record.sentId,
     }).catch(logged("send: mark tracked"));
+  // Named as the sync names it: "Quote Q1226", "Invoice 1226". An answer to a retry too, whose draft is gone by now.
+  const sentId = result.status === "sent" ? result.record.sentId : undefined;
+  const mail = sentId ? (draft ?? (await readSent(env.GCAL_OAUTH, sentId).catch(logged("send: sent read")))) : undefined;
+  const to = mail && /[^\s<>,;]+@[^\s<>,;]+/.exec(mail.to)?.[0];
+  const lead =
+    result.status === "sent" && mail && to && /\b(quote|invoice) Q?\d/i.test(mail.subject)
+      ? await recordLead(
+          env,
+          to,
+          { event: { at: result.record.at, kind: "replied", ref: sentId, note: mail.subject.slice(0, 120) }, mailed: mail.subject },
+          { known: true },
+        ).catch(logged("send: lead"))
+      : undefined;
+  if (lead?.status === "written") return json({ ...result, lead: { ...lead.lead, id: lead.id } });
   return json(result, result.status === "sent" ? 200 : result.status === "unknown" ? 202 : 409);
 }

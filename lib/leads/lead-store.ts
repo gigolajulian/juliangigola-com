@@ -256,7 +256,7 @@ export type Recorded = { status: "written"; lead: Lead; id: string } | { status:
 /** Past a failed lead write, the wait before reading and writing again: KV takes one write a second to a key. */
 export const LEAD_RETRY_MS = 1100;
 
-export async function recordLead(env: LeadStore, email: string, change: Change | Change[]): Promise<Recorded> {
+export async function recordLead(env: LeadStore, email: string, change: Change | Change[], o: { /** Only onto a lead that is there: it starts none. */ known?: boolean } = {}): Promise<Recorded> {
   const seal = await sealerFor(env);
   if (!env.INBOX || !email.includes("@")) return { status: "skipped" };
   if (!seal) {
@@ -267,10 +267,11 @@ export async function recordLead(env: LeadStore, email: string, change: Change |
   const once = async () => {
     // Mail from the art director lands on the client's lead (`findLead`).
     const { id, lead: before } = await findLead(env.INBOX!, seal, email);
+    if (o.known && !before) return { status: "skipped" } as const;
     const after = changes.reduce<Lead | null>((l, c) => applyLeadEvent(l, email, c), before);
     if (!after || after === before) return { status: "same" } as const;
-    await writeLead(env.INBOX!, seal, id, after, before);
-    return { status: "written", lead: after, id } as const;
+    // As stored, its new `rev` too: a page that takes it can write next.
+    return { status: "written", lead: await writeLead(env.INBOX!, seal, id, after, before), id } as const;
   };
   let out: Awaited<ReturnType<typeof once>>;
   try {

@@ -29,11 +29,9 @@ import type { LeadSummary } from "@/lib/leads/leads";
 import { bodyHtml, SIGNATURE_FALLBACK } from "@/lib/leads/mail/html";
 import { errorText } from "@/lib/utils";
 import { useUnsaved } from "@/components/leads/unsaved";
+import { LATE_MS, UNDO_S, useUndoWindow } from "@/components/leads/undo-window";
 
-/** One undo window for every send in the desk (this sheet and the Mail screen). */
-export const UNDO_S = 20;
-/** A send window that ends this late (the page was asleep) sends nothing. */
-export const LATE_MS = (UNDO_S + 5) * 1000;
+export { LATE_MS, UNDO_S };
 const SAVE_MS = 1200;
 
 type Draft = { id: string; messageId: string };
@@ -77,12 +75,10 @@ export function ComposeSheet({
   const [tab, setTab] = React.useState("write");
   const [saved, setSaved] = React.useState<string>("Not saved yet");
   const [note, setNote] = React.useState<string | null>(null);
-  const [left, setLeft] = React.useState<number | null>(null); // seconds left in the undo window; null when not sending
   const [busy, setBusy] = React.useState(false);
   const draft = React.useRef<Draft | null>(null);
   const saving = React.useRef<Promise<unknown>>(Promise.resolve());
   const dirty = React.useRef(false);
-  const timer = React.useRef<ReturnType<typeof setInterval> | null>(null);
 
   const ok = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(mail.to.trim()) && !!mail.subject.trim() && !!mail.text.trim();
 
@@ -119,12 +115,7 @@ export function ComposeSheet({
     dirty.current = true;
     setMail((m) => ({ ...m, ...p }));
   };
-  const stop = () => {
-    if (timer.current) clearInterval(timer.current);
-    timer.current = null;
-    setLeft(null);
-  };
-  React.useEffect(() => stop, []);
+  const { left, start: startWindow, stop } = useUndoWindow(setNote);
 
   async function sendNow() {
     setBusy(true);
@@ -153,15 +144,7 @@ export function ComposeSheet({
   function send() {
     if (!ok || left !== null || busy) return;
     setNote(null);
-    const began = Date.now();
-    setLeft(UNDO_S);
-    timer.current = setInterval(() => {
-      const gone = Date.now() - began;
-      if (gone < UNDO_S * 1000) return setLeft(Math.ceil((UNDO_S * 1000 - gone) / 1000));
-      stop();
-      if (gone > LATE_MS) return setNote(`Not sent: the app was away during the ${UNDO_S} s. Send again if you still want it.`);
-      void sendNow();
-    }, 250);
+    startWindow(() => void sendNow());
   }
 
   const close = (open: boolean) => {
