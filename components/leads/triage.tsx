@@ -12,6 +12,7 @@ import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { Kbd } from "@astryxdesign/core/Kbd";
 import { HStack } from "@astryxdesign/core/Layout";
 import { Text } from "@astryxdesign/core/Text";
+import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { UNDO_S } from "@/components/leads/compose";
 import { instantIn } from "@/lib/booking/slots";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
@@ -171,7 +172,7 @@ const undoOf = (l: LeadSummary) => ({
 /** Done and Snooze by key, with an undo for each. `mask` lays what is still being saved over a lead. */
 export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | null; changed: (l: Lead) => void; reload: () => void }) {
   const [over, setOver] = React.useState<Record<string, Partial<LeadSummary>>>({});
-  const [said, setSaid] = React.useState<{ text: string; /** `true`: the last one put off. */ undo?: true | (() => void); /** Seconds it stays. */ s?: number } | null>(null);
+  const [said, setSaid] = React.useState<{ text: string; /** `true`: the last one put off. */ undo?: true | (() => void); /** When what it says happens: it counts down to it and stays until then. */ ends?: number } | null>(null);
   const stack = React.useRef<Off[]>([]);
   const queue = React.useRef(new Map<string, Promise<unknown>>());
   const revs = React.useRef(new Map<string, number>());
@@ -182,7 +183,7 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
   }, [leads]);
   React.useEffect(() => {
     if (!said) return;
-    const t = setTimeout(() => setSaid((s) => (s === said ? null : s)), (said.s ?? 6) * 1000);
+    const t = setTimeout(() => setSaid((s) => (s === said ? null : s)), said.ends ? said.ends - Date.now() : 6000);
     return () => clearTimeout(t);
   }, [said]);
 
@@ -276,7 +277,7 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
     hold: (id: string, name: string, text: string, cancel: () => void) => {
       const off: Off = { id, name, before: {}, body: {}, saved: Promise.resolve(), cancel };
       stack.current.push(off);
-      setSaid({ text, undo: true, s: UNDO_S });
+      setSaid({ text, undo: true, ends: Date.now() + UNDO_S * 1000 });
       return () => {
         stack.current = stack.current.filter((o) => o !== off);
       };
@@ -373,8 +374,33 @@ export function KeyHints() {
 export const KEYS_CSS =
   "[data-astryx-desk][data-astryx-desk] li[data-key-row]{transition:background-color 120ms;outline-offset:-2px!important}@media (hover:hover){[data-astryx-desk][data-astryx-desk] li[data-key-row]:hover{background-color:color-mix(in oklab,var(--color-text-primary) 3%,transparent)}}[data-astryx-desk][data-astryx-desk] li[data-key-row]:active{background-color:color-mix(in oklab,var(--color-text-primary) 6%,transparent)}[data-astryx-desk][data-astryx-desk] li[data-key-row]:has([aria-current=true]){background-color:color-mix(in oklab,var(--color-accent) 8%,transparent)}[data-key-home]:focus{outline:none}";
 
+/** Seconds left, counting on screen; a screen reader hears the first number only. */
+function Secs({ ends }: { ends: number }) {
+  const left = () => Math.max(0, Math.ceil((ends - Date.now()) / 1000));
+  const [n, setN] = React.useState(left);
+  const [first] = React.useState(n);
+  React.useEffect(() => {
+    const t = setInterval(() => setN(left()), 250);
+    return () => clearInterval(t);
+  });
+  return (
+    <>
+      <VisuallyHidden>{first} s</VisuallyHidden>
+      <span aria-hidden>{n} s</span>
+    </>
+  );
+}
+export const saidLine = (said: PutOff["said"]) =>
+  said?.ends ? (
+    <>
+      {said.text} <Secs key={said.ends} ends={said.ends} />
+    </>
+  ) : (
+    said?.text
+  );
+
 /** One line over the desk with an Undo. */
-export function DeskToast({ text, onUndo, bottom, ...rest }: { text: string; onUndo?: () => void; bottom: string; role?: string }) {
+export function DeskToast({ text, onUndo, bottom, ...rest }: { text: React.ReactNode; onUndo?: () => void; bottom: string; role?: string }) {
   return (
     <div
       {...rest}

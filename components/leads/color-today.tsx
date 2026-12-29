@@ -15,7 +15,7 @@ import { RefreshButton, RefreshNote } from "@/components/leads/pull-refresh";
 import type { DeskMail } from "@/components/leads/reply";
 import { LoadingRows } from "@/components/leads/states";
 import { useSwipeOff } from "@/components/leads/swipe-off";
-import { SnoozeMenu, untilReply, useTriageKeys, type PutOff, type Sel, type SnoozeFor } from "@/components/leads/triage";
+import { saidLine, SnoozeMenu, untilReply, useTriageKeys, type PutOff, type Sel, type SnoozeFor } from "@/components/leads/triage";
 import { lastFrom, type Waiting } from "@/components/leads/waiting";
 import { CLEAR_GROUPS, CLEAR_RULE, clearOrder, COLD_DAYS, fitOf, type ClearRow } from "@/lib/leads/clear-order";
 import { dollarsLabel, now, shootDay, ymdPT } from "@/lib/leads/lead-desk";
@@ -91,8 +91,8 @@ export function ColorHero({ leads, due, open, loading, mail, putOff, w, sel, set
     if (!loading && picked && (picked.id !== sel?.id || picked.at !== sel.at)) setSel(picked);
   });
 
-  // Their drafts: the one shown, and the next while he clears. A moment late, so J held down opens nothing.
-  const [m1, m2] = [cur, w.open ? next : undefined].map((r) => (r && !due.bills.some((b) => b.lead === r.l.id) ? lastFrom(mail, r.l)?.id : undefined));
+  // Their drafts: the one shown and the next, and on a phone, which shows no one until he opens the cards, none before. A moment late, so J held down opens nothing.
+  const [m1, m2] = (phone && !w.open ? [] : [cur, next]).map((r) => (r && !due.bills.some((b) => b.lead === r.l.id) ? lastFrom(mail, r.l)?.id : undefined));
   const { load } = w;
   React.useEffect(() => {
     const t = setTimeout(() => [m1, m2].forEach((id) => id && load(id)), 250);
@@ -110,9 +110,9 @@ export function ColorHero({ leads, due, open, loading, mail, putOff, w, sel, set
   const done = (id: string) => {
     const r = row(id);
     const billed = due.bills.some((b) => b.lead === id);
-    return putOff.done(r.l, billed ? `${nameOf(r.l)}: hidden for 30 days, still unpaid` : undefined) && left(r);
+    return putOff.done(r.l, billed ? `${nameOf(r.l)}: hidden for 30 days, still unpaid` : undefined) && (w.note(id, "done"), left(r));
   };
-  const snooze = (id: string, how: SnoozeFor) => putOff.snooze(row(id).l, how) && left(row(id));
+  const snooze = (id: string, how: SnoozeFor) => putOff.snooze(row(id).l, how) && (w.note(id, "later"), left(row(id)));
   const start = (write: boolean) => {
     if (!cur) return;
     const t = tell(cur, mail, due.bills, w.drafts);
@@ -122,6 +122,12 @@ export function ColorHero({ leads, due, open, loading, mail, putOff, w, sel, set
   };
 
   const home = React.useRef<HTMLHeadingElement>(null);
+  // Closed, and what opened it has left the list: the heading takes the focus.
+  const wasOpen = React.useRef(false);
+  React.useLayoutEffect(() => {
+    if (wasOpen.current && !w.open && document.activeElement === document.body) home.current?.focus({ preventScroll: true });
+    wasOpen.current = w.open;
+  }, [w.open]);
   // J and K walk the rows on screen.
   const ids = list.filter((r) => showCold || !isCold(r)).map((r) => r.l.id!);
   const keys = useTriageKeys({
@@ -249,7 +255,7 @@ export function ColorHero({ leads, due, open, loading, mail, putOff, w, sel, set
       ) : (
         <div className="jgc-pan jgt-zero">
           <h2>You have answered everyone</h2>
-          <p>New mail shows up here.</p>
+          <p>{w.tally ? `${w.tally}.` : "New mail shows up here."}</p>
         </div>
       )}
       {w.open ? (
@@ -259,7 +265,7 @@ export function ColorHero({ leads, due, open, loading, mail, putOff, w, sel, set
           left={list.length}
           w={w}
           phone={phone}
-          said={putOff.said?.text}
+          said={saidLine(putOff.said)}
           done={done}
           snooze={snooze}
           undo={() => {

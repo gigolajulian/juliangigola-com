@@ -25,7 +25,7 @@ export function useSwipeOff<T extends HTMLElement>(on: boolean, go: (side: 1 | -
     let id: number | null = null;
     let moved = false;
     let [x0, y0, dx, lx, lt, v] = [0, 0, 0, 0, 0, 0];
-    const at = (x: number) => `translateX(${x}px) rotate(${x * tilt}deg)`;
+    const at = (x: number) => `translateX(${x}px) rotate(${calm() ? 0 : x * tilt}deg)`;
     const move = (x: number) => {
       el.style.setProperty("--d", String(x));
       el.style.transform = x ? at(x) : "";

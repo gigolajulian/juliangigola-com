@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, configure, fireEvent, render, waitFor } from "@testing-library/react";
 import { LeadsDesk } from "@/components/leads/desk";
 import type { LeadSummary } from "@/lib/leads/leads";
+import { refreshMail } from "@/components/leads/mail-state";
 import { inv, json, lead } from "./leads-fixtures";
 
 /* Today: who is waiting, and clearing them one by one (components/leads/color-today.tsx, clear.tsx, waiting.ts). Fake people only. */
@@ -56,6 +57,7 @@ function desk(rows: LeadSummary[], { mail = [], invoices = [], answer }: { mail?
       if (path === "") return json({ leads: [...store.values()] });
       if (path === "/desk") return json({ mail });
       if (path === "/invoices") return json({ invoices });
+      if (path === "/track") return json({ leads: tracks });
       if (path === "/tasks") return json({ tasks: [] });
       if (path === "/templates") return json({ templates: [] });
       if (url.includes("traffic")) return json({ visits: 0, days: [] });
@@ -63,7 +65,7 @@ function desk(rows: LeadSummary[], { mail = [], invoices = [], answer }: { mail?
     }),
   );
   render(<LeadsDesk />);
-  return { sent, to: (p: string) => sent.filter((s) => s.path === p) };
+  return { sent, to: (p: string) => sent.filter((s) => s.path === p), change: (id: string, o: object) => void Object.assign(store.get(id)!, o) };
 }
 const wait = (ms = 40) => act(() => vi.advanceTimersByTimeAsync(ms));
 const all = (css: string) => [...document.querySelectorAll<HTMLElement>(css)];
@@ -81,6 +83,7 @@ const ready = async (n: string) => {
 };
 const three = () => [wrote("ana", 5), wrote("bo", 60), wrote("cy", 120)];
 let narrow = false;
+let tracks: Record<string, unknown> = {};
 
 beforeEach(() => {
   narrow = false;
@@ -97,6 +100,8 @@ beforeEach(() => {
   }));
 });
 afterEach(() => {
+  tracks = {};
+  act(() => refreshMail());
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -112,15 +117,18 @@ describe("Today, who is waiting", () => {
     expect(onScreen()).toEqual(["ana", "bo", "old"]);
   });
 
-  it("shows the whole message, the session with its price, and the draft, opening mail for the one shown only", async () => {
-    const { to } = desk(three(), { mail: [mailOf("ana", 5), mailOf("bo", 60)] });
+  it("shows the whole message, the session with its price, and the draft, opening mail for the one shown and the next only", async () => {
+    const { to } = desk(three(), { mail: [mailOf("ana", 5), mailOf("bo", 60), mailOf("cy", 120)] });
     await ready("Three people are waiting on you");
     const pane = one(".jgt-pane")!.textContent;
     expect(pane).toContain("The whole message from ana");
     expect(pane).toMatch(/Portraits, \$\d+/);
     await waitFor(() => expect(one(".jgt-pane .jgt-dr")!.textContent).toContain("a draft for m-ana"));
     expect(one(".jgt-pane mark")!.textContent).toBe("m-ana");
-    expect(to("/desk").map((s) => s.body)).toEqual([{ id: "m-ana", do: "open" }]);
+    expect(to("/desk").map((s) => s.body)).toEqual([
+      { id: "m-ana", do: "open" },
+      { id: "m-bo", do: "open" },
+    ]);
   });
 
   it("has words for no draft, no message, a draft that failed, and an address that is not mail", async () => {
@@ -243,6 +251,7 @@ describe("clear them one by one", () => {
     fireEvent.click(button("Reply", D));
     expect((one(`${D} textarea`) as HTMLTextAreaElement).value).toBe("Hi, a draft for m-ana.");
     fireEvent.change(one(`${D} textarea`)!, { target: { value: "My own words" } });
+    await wait(600);
     fireEvent.click(button("Send to Ana", D));
     expect([card(), left()]).toEqual(["Bo Vale", "2 left"]);
     await wait(19_000);
@@ -258,6 +267,7 @@ describe("clear them one by one", () => {
     const { to } = await start();
     fireEvent.click(button("Write a reply", D));
     fireEvent.change(one(`${D} textarea`)!, { target: { value: "Wait" } });
+    await wait(600);
     fireEvent.click(button("Send to Ana", D));
     await wait(5_000);
     fireEvent.click(button("Undo", D));
@@ -270,10 +280,13 @@ describe("clear them one by one", () => {
   it("brings them back with his words when it does not go out, and tries the same Gmail draft again", async () => {
     let ok = false;
     const { to } = await start(three(), { answer: (s) => (s.path === "/send" && !ok ? json({ status: "unknown" }, 202) : undefined) });
-    const write = () => fireEvent.click(button("Send to Ana", D));
+    const write = async () => {
+      await wait(600);
+      fireEvent.click(button("Send to Ana", D));
+    };
     fireEvent.click(button("Write a reply", D));
     fireEvent.change(one(`${D} textarea`)!, { target: { value: "Hello" } });
-    write();
+    await write();
     await wait(21_000);
     expect(said()).toContain("Ana Vale is back. No answer yet.");
     expect(left()).toBe("3 left");
@@ -281,12 +294,123 @@ describe("clear them one by one", () => {
     key("k");
     key("k");
     fireEvent.click(button("Write a reply", D));
-    write();
+    await write();
     await wait(21_000);
     expect(to("/draft")).toHaveLength(1);
     expect(to("/draft")[0].body.replyTo).toBe("ref-ana");
     expect(to("/send").map((s) => s.body.id)).toEqual(["g1", "g1"]);
     expect(left()).toBe("2 left");
+  });
+
+  it("keeps a person out after a reload when his reply just left, until they write again", async () => {
+    const state = (min: number) => ({ track: "t", state: "sent", at: at(min) });
+    tracks = { "ana@x.com": state(2), "bo@x.com": state(20), "cy@x.com": state(200) };
+    desk([wrote("ana", 5), wrote("bo", 10), wrote("cy", 120)]);
+    act(() => refreshMail());
+    await ready("Two people are waiting on you");
+    expect(onScreen()).toEqual(["bo", "cy"]);
+  });
+
+  /** Opens the reply, types and presses Send. */
+  const sendAna = async (text: string) => {
+    while (card() !== "Ana Vale") key("k");
+    fireEvent.click(button("Write a reply", D));
+    if (text) fireEvent.change(one(`${D} textarea`)!, { target: { value: text } });
+    await wait(600);
+    fireEvent.click(button("Send to Ana", D));
+  };
+
+  it("does not take the second press of a double click on Reply for Send, nor on Back for Done", async () => {
+    const { sent } = await start(three(), { mail: [mailOf("ana", 5)] });
+    fireEvent.click(button("Reply", D));
+    fireEvent.click(button("Send to Ana", D));
+    expect(one(`${D} textarea`)).toBeTruthy();
+    await wait(600);
+    fireEvent.click(button("Back", D));
+    fireEvent.click(button("Done", D));
+    await wait(21_000);
+    expect([card(), left()]).toEqual(["Ana Vale", "3 left"]);
+    expect(sent.every((s) => s.path === "/desk")).toBe(true);
+  });
+
+  it("puts the focus on Back, never on Send, on a phone", async () => {
+    narrow = true;
+    await start(three(), { mail: [mailOf("ana", 5)] });
+    fireEvent.click(button("Reply", D));
+    expect(document.activeElement).toBe(button("Back", D));
+  });
+
+  it("keeps a person out while his reply waits to go, even when they write again, and asks before the page closes", async () => {
+    const rows = three();
+    const { to, change } = await start(rows);
+    const closing = () => !dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    expect(closing()).toBe(false);
+    await sendAna("One");
+    expect(closing()).toBe(true);
+    change("ana", { mail: { at: at(-1), in: true } });
+    fireEvent.click(button("Today", D));
+    await wait(300);
+    fireEvent.click(button("Refresh"));
+    await wait(1_000);
+    expect(onScreen()).toEqual(["bo", "cy"]);
+    await wait(21_000);
+    expect(to("/send")).toHaveLength(1);
+    expect(closing()).toBe(false);
+    // Their new message came after his reply, so they wait again.
+    expect(onScreen()).toContain("ana");
+  });
+
+  it("sends the words shown when the draft was changed in Gmail, and writes a new one only after saying it is gone", async () => {
+    const says = ["edited", "gone", "sent"];
+    const { to } = await start(three(), { answer: (s) => (s.path === "/send" ? json({ status: says[0] }, says.shift() === "sent" ? 200 : 409) : undefined) });
+    await sendAna("Hello");
+    await wait(21_000);
+    expect(said()).toContain("It was changed in Gmail");
+    await sendAna("");
+    await wait(21_000);
+    expect(said()).toContain("Check Sent before you send again");
+    await sendAna("");
+    await wait(21_000);
+    expect(to("/draft").map((s) => [s.body.id, s.body.text])).toEqual([[undefined, "Hello"], ["g1", "Hello"], [undefined, "Hello"]]);
+    expect(said()).toContain("Sent to Ana Vale");
+  });
+
+  it("closes the snooze menu when another person comes up", async () => {
+    let fail = () => {};
+    const { sent, change } = await start(three(), { answer: (s) => (s.path === "" && s.body.id === "ana" ? new Promise<Response>((r) => (fail = () => void json({ error: "No room." }, 500).then(r))) : undefined) });
+    key("e");
+    await wait();
+    key("h");
+    await wait(100);
+    expect(one("[role=menu]")).toBeTruthy();
+    change("bo", { snoozeUntil: at(-DAY) });
+    await act(async () => fail());
+    await wait(100);
+    expect(card()).not.toBe("Bo Vale");
+    key("1");
+    await wait(100);
+    expect(sent.filter((s) => s.body.snoozeUntil && s.body.id !== "ana")).toEqual([]);
+  });
+
+  it("opens no draft on a phone before the cards are open", async () => {
+    narrow = true;
+    const { to } = desk(three(), { mail: [mailOf("ana", 5), mailOf("bo", 60)] });
+    await ready("Three people are waiting on you");
+    await wait(500);
+    expect(to("/desk")).toEqual([]);
+    fireEvent.click(button("Clear them one by one"));
+    await wait(500);
+    expect(to("/desk").map((s) => s.body.id)).toEqual(["m-ana", "m-bo"]);
+  });
+
+  it("counts what he did at the end, and gives the heading the focus after", async () => {
+    await start([wrote("ana", 5), wrote("bo", 60)]);
+    fireEvent.click(button("Done", D));
+    fireEvent.click(button("Tomorrow", D));
+    expect(one(".jgt-all p")!.textContent).toBe("1 done, 1 back later.");
+    fireEvent.click(button("Back to Today", D));
+    await wait();
+    expect(document.activeElement).toBe(one("h1"));
   });
 
   it("ends on everyone answered, with Undo still there", async () => {

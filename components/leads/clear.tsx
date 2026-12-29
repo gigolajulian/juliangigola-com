@@ -12,7 +12,6 @@ import { Kbd } from "@astryxdesign/core/Kbd";
 import { firstOf, nameOf, Person, startOf, type Told } from "@/components/leads/person";
 import { calm, useSwipeOff } from "@/components/leads/swipe-off";
 import { SnoozeMenu, untilReply, type SnoozeFor } from "@/components/leads/triage";
-import { useUnsaved } from "@/components/leads/unsaved";
 import type { Waiting } from "@/components/leads/waiting";
 import { now } from "@/lib/leads/lead-desk";
 import { leadKey, typingIn } from "@/lib/leads/lead-keys";
@@ -73,7 +72,7 @@ export function ClearView({
   w: Waiting;
   phone: boolean;
   /** What the last press did, in words. */
-  said?: string;
+  said?: React.ReactNode;
   /** Each says whether they left the list. */
   done: (id: string) => boolean;
   snooze: (id: string, how: SnoozeFor) => boolean;
@@ -85,13 +84,15 @@ export function ClearView({
   const dialog = React.useRef<HTMLDialogElement>(null);
   const air = React.useRef<HTMLDivElement>(null);
   const top = () => dialog.current?.querySelector<HTMLElement>(".jgt-stage>article");
-  const [menu, setMenu] = React.useState(false);
   const label = React.useId();
   const id = t?.row.l.id;
+  // The snooze menu is one person's: another on screen closes it.
+  const [menuOn, setMenuOn] = React.useState<string | null>(null);
+  if (menuOn && menuOn !== id) setMenuOn(null);
+  const menu = !!id && menuOn === id;
+  const setMenu = (on: boolean) => setMenuOn(on ? (id ?? null) : null);
   const writing = !!id && w.write === id;
   const text = writing ? startOf(t, w.texts) : "";
-  // A refresh waits while he types.
-  useUnsaved(text, writing && t.draft ? startOf(t, {}) : "");
 
   React.useLayoutEffect(() => {
     const d = dialog.current!;
@@ -159,16 +160,22 @@ export function ClearView({
   const reply = () => t && (t.act.writes ? w.setWrite(id!) : open(t.row.l));
 
   // The box takes the caret on a computer; a phone's keyboard would cover the message, so there he taps it.
-  const wrote = React.useRef<boolean | null>(null);
+  // Send never takes the focus on its own.
+  const none = !left;
+  const turned = React.useRef({ writing, at: -Infinity });
   React.useEffect(() => {
     const d = dialog.current!;
     const box = d.querySelector("textarea");
     if (box && !phone) {
       box.focus();
       box.setSelectionRange(box.value.length, box.value.length);
-    } else if (wrote.current !== writing || !left) d.querySelector<HTMLElement>("[data-main] button")?.focus({ preventScroll: true });
-    wrote.current = writing;
-  }, [writing, phone, left]);
+    } else d.querySelector<HTMLElement>(writing ? "footer button" : "[data-main] button")?.focus({ preventScroll: true });
+  }, [writing, phone, none]);
+  // Send stands where Reply was and Done where Back was: the second press of a double click is not one of its own.
+  React.useLayoutEffect(() => {
+    if (turned.current.writing !== writing) turned.current = { writing, at: performance.now() };
+  }, [writing]);
+  const meant = () => performance.now() - turned.current.at > 500;
 
   const keys = (e: React.KeyboardEvent) => {
     const k = leadKey(e.nativeEvent, typingIn(e.target), menu, true);
@@ -231,7 +238,7 @@ export function ClearView({
       ) : (
         <div className="jgt-all">
           <h2>You have answered everyone</h2>
-          <p>New mail shows up on Today.</p>
+          <p>{w.tally ? `${w.tally}.` : "New mail shows up on Today."}</p>
           <div data-main="">
             <Button label="Back to Today" variant="primary" size="lg" onClick={() => w.setOpen(false)} />
           </div>
@@ -240,7 +247,7 @@ export function ClearView({
       {t ? (
         <footer data-write={writing ? "" : undefined}>
           {writing ? (
-            <div>
+            <div key="write">
               <Button label="Back" variant="secondary" size="lg" onClick={() => w.setWrite(null)} />
               <div data-main="">
                 <Button
@@ -249,6 +256,7 @@ export function ClearView({
                   size="lg"
                   isDisabled={!text.trim()}
                   onClick={() => {
+                    if (!meant()) return;
                     toss(-1);
                     send(text.trim());
                   }}
@@ -256,8 +264,8 @@ export function ClearView({
               </div>
             </div>
           ) : (
-            <div>
-              <Button label="Done" variant="secondary" size="lg" onClick={() => off("done")} />
+            <div key="card">
+              <Button label="Done" variant="secondary" size="lg" onClick={() => meant() && off("done")} />
               <div data-main="">
                 <Button label={t.act.label} variant="primary" size="lg" onClick={reply} />
               </div>
@@ -312,7 +320,7 @@ button.jgt-gh{min-height:56px;padding:6px 10px;cursor:pointer}button.jgt-gh:hove
 .jgt-fit{display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:16px!important;font-size:16px}.jgt-fit dt{font-size:13px;color:var(--soft)}
 .jgt-dr{max-width:66ch;white-space:pre-line;overflow-wrap:anywhere}.jgt-dr[data-none]{color:var(--soft)}.jgt-dr mark{border-radius:4px;padding:0 2px;color:inherit;background:color-mix(in oklch,var(--color-border-warning) 26%,transparent)}.jgt-dr button{margin-top:10px}.jgt-pane .jgt-dr:not([data-none]){display:-webkit-box;-webkit-line-clamp:8;-webkit-box-orient:vertical;overflow:hidden}
 .jgt-note{margin-top:8px!important;color:var(--soft)}
-.jgt-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:22px}.jgt-end{margin-left:auto}.jgt-later{position:relative;display:inline-flex}
+.jgt-act button{min-height:44px}.jgt-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:22px}.jgt-end{margin-left:auto}.jgt-later{position:relative;display:inline-flex}
 .jgt-zero{padding:44px 22px;margin-bottom:26px;text-align:center;font:400 14px/1.5 ${F}}.jgt-zero h2{margin:0;font:500 22px/1.3 ${F}}.jgt-zero p{margin:5px 0 0;text-align:center;color:var(--soft)}
 .jgt-facts{padding:16px 18px;font:400 14px/1.5 ${F}}.jgt-facts h3{margin:0 0 4px;font:500 18px/1.3 ${F}}.jgt-facts ul{margin:0;padding:0;list-style:none}.jgt-facts li{display:flex;align-items:center;gap:11px;min-height:40px}.jgt-facts li[data-ok] svg{color:var(--soft)}.jgt-facts li span{margin-left:auto;color:var(--soft);text-align:right}
 .jgt-one{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border:0;padding:14px 20px 18px;color:var(--color-text-primary);font:400 14px/1.5 ${F};font-variant-numeric:tabular-nums;overflow:hidden;background:linear-gradient(255deg,oklch(from var(--c) var(--a1) calc(c*var(--gc)) h),oklch(from var(--c) var(--a2) calc(c*.7*var(--gc)) calc(h + 18)) 42%,transparent 88%) 0 0/100% 820px no-repeat,var(--ground)}
@@ -328,7 +336,7 @@ button.jgt-gh{min-height:56px;padding:6px 10px;cursor:pointer}button.jgt-gh:hove
 .jgt-stage>:last-child .jgt-card{z-index:3}
 .jgt-chip{position:absolute;bottom:18px;padding:8px 14px;border-radius:12px;font-weight:500;background:var(--face);opacity:0;pointer-events:none}[data-side=later]>.jgt-chip{left:18px;opacity:1}[data-side=done]>.jgt-chip{right:18px;opacity:1}[data-side=later]>.jgt-chip:before{content:"Tomorrow"}[data-side=done]>.jgt-chip:before{content:"Done"}[data-go]>.jgt-chip{background:var(--color-text-primary);color:light-dark(#fff,#111)}
 .jgt-one>footer{display:grid;gap:12px;justify-items:center}.jgt-one>footer>div:first-child{display:flex;gap:10px}.jgt-one>footer button{min-height:50px}.jgt-one>footer [data-main] button{min-width:190px}
-.jgt-all{display:grid;place-content:center;justify-items:center;gap:6px;text-align:center}.jgt-all h2{margin:0;font:500 34px/1.2 ${F};letter-spacing:-.02em}.jgt-all p{margin:0 0 14px;font-size:16px;color:var(--soft)}
+.jgt-all{display:grid;place-content:center;justify-items:center;gap:6px;text-align:center}.jgt-all h2{margin:0;font:500 34px/1.2 ${F};letter-spacing:-.02em}.jgt-all button{min-height:44px}.jgt-all p{margin:0 0 14px;font-size:16px;color:var(--soft)}
 @media (max-width:760px){
 .jgt-go{order:3;flex-basis:100%;margin-top:12px}.jgt-go button{width:100%;min-height:52px}
 .jgt{display:block}.jgt-rule{padding:14px 14px 12px}.jgt-who{border:0;padding:4px 4px 8px}

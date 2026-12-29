@@ -44,7 +44,7 @@ import { localGet, localSet } from "@/lib/storage";
 import { dealOf, isClosed, isStage, leadIdOf, leadStoreKey, leadSummary, listStage, shootTag, type Lead, type LeadPatch, type LeadSummary, type Stage } from "@/lib/leads/leads";
 import { TodayDesk, useDue } from "@/components/leads/today";
 import { useWaiting } from "@/components/leads/waiting";
-import { DeskToast, DONE_DAYS, KEYS_CSS, usePutOff, type Sel } from "@/components/leads/triage";
+import { DeskToast, DONE_DAYS, KEYS_CSS, saidLine, usePutOff, type Sel } from "@/components/leads/triage";
 import { FindInput, useFinder } from "@/components/leads/finder";
 import { LEAD_KEYS } from "@/lib/flags/leadkeys";
 import { LEAD_LOOK } from "@/lib/flags/leadlook";
@@ -515,7 +515,6 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const pullOk = React.useRef(false);
   const [tick, setTick] = React.useState(0);
   const holds = React.useRef(false);
-  React.useLayoutEffect(() => void (holds.current = unsaved.any), [unsaved.any]);
   const bump = React.useCallback(() => setTick((t) => t + 1), []);
   // The check the pull and the ↻ share: reload, remount the page (money, visits, galleries), and say by name
   // which rows were not there before. New rows get a teal edge that fades (`fresh`).
@@ -612,6 +611,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const putOff = usePutOff({ leads, changed, reload: load });
   const keyed = LEAD_KEYS && size !== "phone";
   const clearing = useWaiting(putOff);
+  const writing = clearing.write !== null;
+  React.useLayoutEffect(() => void (holds.current = unsaved.any || writing), [unsaved.any, writing]);
 
   if (error === LOCKED) return <LockedGate desk="Leads" />;
 
@@ -1344,7 +1345,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
             <div role="status">
               {putOff.said ? (
                 <DeskToast
-                  text={putOff.said.text}
+                  text={saidLine(putOff.said)}
                   // Over the phone's tab bar, and over the reply bar of a lead in the new look.
                   bottom={
                     LEAD_LOOK && (lead || (beside && screen === "today"))
