@@ -9,6 +9,7 @@ import { priceOfEvent } from "@/lib/booking/catalog";
 import { sealer } from "@/lib/seal";
 import { forgetToken } from "@/lib/google";
 import { BookingLock } from "@/worker/booking-lock";
+import { DEPOSITS } from "@/tests/prices";
 
 // Pinned clock: weekday hours, DST and the 48h refund window must not depend on the day the suite runs.
 vi.useFakeTimers({ toFake: ["Date"] });
@@ -152,7 +153,11 @@ describe("POST /api/book (a free call)", () => {
       await settled();
       expect(inserts[0].body.description).toContain("\nTwo looks\n");
       expect(client.sent).toHaveLength(1);
-      for (const seen of [JSON.stringify(inserts[0].body), JSON.stringify(client.sent[0]), JSON.stringify(clientView(store.data.get(`b:${out.id}`) as BookingRecord))])
+      for (const seen of [
+        JSON.stringify(inserts[0].body),
+        JSON.stringify(client.sent[0]),
+        JSON.stringify(clientView(store.data.get(`b:${out.id}`) as BookingRecord)),
+      ])
         expect(seen).not.toMatch(/5,000|Budget|Brand campaign|Next month/);
     });
 
@@ -299,13 +304,13 @@ describe("bookDeposit (a paid session on the site's engine)", () => {
     expect(await bookDeposit(env(), "pi_TEST1234567890", META)).toBe("booked");
     const s = (await sealer(LEADS_KEY))!;
     expect((await readLog(kv as never, s, await s.id("qa@example.com"))).find((e) => e.kind === "payment")).toMatchObject({
-      amount: 250,
+      amount: DEPOSITS.portraits,
       note: "Deposit",
     });
     // The lead carries the Stripe link, so its Deposit row, balance and paid flag show the deposit.
     const lead = await readLead(kv as never, s, await s.id("qa@example.com"));
     expect(lead?.deposit).toContain("pi_TEST1234567890");
-    expect(depositOfLead(lead!)).toBe(250);
+    expect(depositOfLead(lead!)).toBe(DEPOSITS.portraits);
     // Portraits has a fixed price: it is the quote, so the balance is the price less the deposit.
     expect(lead?.quote).toBe(priceOfEvent("portraits"));
   });
@@ -329,7 +334,10 @@ describe("bookDeposit (a paid session on the site's engine)", () => {
     ctx.env = { ...ctx.env, LEADS_KEY };
     const s = (await sealer(LEADS_KEY))!;
     const id = await s.id("qa@example.com");
-    await writeLead(kv as never, s, id, { ...applyLeadEvent(null, "qa@example.com", { event: { at: START, kind: "inquiry" } }), quote: 999 });
+    await writeLead(kv as never, s, id, {
+      ...applyLeadEvent(null, "qa@example.com", { event: { at: START, kind: "inquiry" } }),
+      quote: 999,
+    });
     expect(await bookDeposit(env(), "pi_TEST1234567890", META)).toBe("booked");
     expect((await readLead(kv as never, s, id))?.quote).toBe(999);
     expect(priceOfEvent("weddings")).toBeNull();

@@ -8,6 +8,7 @@ import { cancelBooking } from "@/lib/booking/deposit";
 import { deskAction } from "@/lib/booking/changes";
 import { recordBooking, type BookingRecord } from "@/lib/booking/engine";
 import { applyLeadEvent } from "@/lib/leads/leads";
+import { DEPOSITS, EXTRAS, PRICES } from "@/tests/prices";
 
 // Pinned clock, as in api-deposit.test.ts.
 vi.useFakeTimers({ toFake: ["Date"] });
@@ -151,13 +152,13 @@ describe("POST /api/gift", () => {
     expect(await res.json()).toEqual({
       clientSecret: `${GIFT_PI}_secret_x`,
       intentId: GIFT_PI,
-      amount: 25000,
+      amount: DEPOSITS.portraits * 100,
       currency: "usd",
       sessionType: "portraits",
       kind: "deposit",
     });
     const form = new URLSearchParams(String(stripeCalls()[0].init!.body));
-    expect(form.get("amount")).toBe("25000");
+    expect(form.get("amount")).toBe(String(DEPOSITS.portraits * 100));
     expect(form.get("metadata[kind]")).toBe("gift");
     expect(form.get("metadata[sessionType]")).toBe("portraits");
     expect(form.get("metadata[giftKind]")).toBe("deposit");
@@ -185,13 +186,8 @@ describe("POST /api/gift", () => {
     expect(calls).toEqual([]);
   });
 
-  it.each([
-    ["portraits", 25000, 60000],
-    ["headshots", 20000, 40000],
-    ["graduation", 20000, 40000],
-    ["digitals", 15000, 30000],
-    ["model-test", 10000, 40000],
-  ] as const)("prices %s at its deposit and, where the catalog has one, its full price", async (sessionType, deposit, full) => {
+  it.each(Object.keys(DEPOSITS) as (keyof typeof DEPOSITS)[])("prices %s at its deposit and at its full price", async (sessionType) => {
+    const [deposit, full] = [DEPOSITS[sessionType] * 100, PRICES[sessionType] * 100];
     const one = async (kind: string) => {
       calls.length = 0;
       const res = await buy(json({ ...BUY, sessionType, kind, amount: 1 }));
@@ -202,15 +198,9 @@ describe("POST /api/gift", () => {
     expect(d.form.get("amount")).toBe(String(deposit));
     expect(d.form.get("metadata[sessionType]")).toBe(sessionType);
     const f = await one("full");
-    if (full === null) {
-      // No full price in the catalog: refused, and Stripe is never asked.
-      expect(f.res.status).toBe(400);
-      expect(stripeCalls()).toEqual([]);
-    } else {
-      expect((await f.res.json()).amount).toBe(full);
-      expect(f.form.get("amount")).toBe(String(full));
-      expect(f.form.get("metadata[giftKind]")).toBe("full");
-    }
+    expect((await f.res.json()).amount).toBe(full);
+    expect(f.form.get("amount")).toBe(String(full));
+    expect(f.form.get("metadata[giftKind]")).toBe("full");
   });
 
   it("refuses a wedding, a call, an unknown session and a bad kind, and asks Stripe for nothing", async () => {
@@ -327,9 +317,9 @@ describe("POST /api/deposit with a gift code", () => {
     expect(out).toMatchObject({ gift: true, status: "booked", amount: 0, currency: "usd", booking: { start: START } });
     expect(insertedEvents()).toBe(1);
     expect(calls.some((c) => c.url.endsWith("/payment_intents"))).toBe(false);
-    // The record says a $250 deposit was paid, by the gift.
+    // The record says the deposit was paid, by the gift.
     const { record } = await lockOp(lock(), "get", out.booking.uid);
-    expect(record).toMatchObject({ intent: `gift:${code}:1`, deposit: 250 });
+    expect(record).toMatchObject({ intent: `gift:${code}:1`, deposit: DEPOSITS.portraits });
     expect(mails.some((m) => m.subject.startsWith("Booked with a gift"))).toBe(true);
     // Spent: refused for anyone else, at the field and at the deposit step.
     expect(await (await redeem(code, { ...BODY, email: "other@example.com" })).json()).toMatchObject({
@@ -398,7 +388,7 @@ describe("POST /api/deposit with a gift code", () => {
     const code = await mint("pi_DIG1234567890", { sessionType: "digitals", cents: 15000 });
     const out = await (await redeem(code, { ...BODY, slug: "digitals" })).json();
     const record = (await lockOp(lock(), "get", out.booking.uid)).record!;
-    expect(record).toMatchObject({ deposit: 150 });
+    expect(record).toMatchObject({ deposit: DEPOSITS.digitals });
     expect(record.paidInFull).toBeUndefined();
     expect((await redeem(code, { ...BODY, slug: "headshots", start: START })).status).toBe(409);
   });
@@ -431,11 +421,11 @@ describe("POST /api/deposit with a gift code", () => {
     const code = await mint("pi_FULLX12345678", { sessionType: "headshots", giftKind: "full", cents: 40000 });
     await redeem(code, { ...BODY, slug: "headshots", extras: "time" });
     const note = mails.find((m) => m.subject.startsWith("Booked with a gift"))!;
-    expect(note.text).toContain("The gift paid the session. The extras are due after the shoot: $150.");
+    expect(note.text).toContain(`The gift paid the session. The extras are due after the shoot: $${EXTRAS.time}.`);
     expect(note.text).not.toContain("nothing is due");
     const mail = sentTo(BODY.email)[0].text;
     expect(mail).toContain("Session paid: $400.00");
-    expect(mail).toContain("which covers the session. Your extras, $150, are due after the shoot.");
+    expect(mail).toContain(`which covers the session. Your extras, $${EXTRAS.time}, are due after the shoot.`);
     expect(mail).not.toMatch(/Nothing is due|Paid in full/);
   });
 
@@ -444,11 +434,11 @@ describe("POST /api/deposit with a gift code", () => {
     await redeem(code);
     const lead = await leadOf(ctx.env.INBOX as FakeKV, BODY.email);
     expect(lead?.paidInFull).toBeUndefined();
-    expect(lead?.quote).toBe(600);
+    expect(lead?.quote).toBe(PRICES.portraits);
     expect(sentTo(BODY.email)).toHaveLength(1);
     const mail = sentTo(BODY.email)[0].text;
     expect(mail).toContain(
-      `Paid with gift code ${code}. The balance, $350, is due after the shoot. Cancel 24 hours or more before and I restore the code.`,
+      `Paid with gift code ${code}. The balance, $${PRICES.portraits - DEPOSITS.portraits}, is due after the shoot. Cancel 24 hours or more before and I restore the code.`,
     );
   });
 
@@ -835,12 +825,12 @@ describe("the lock, and what a gift covers at spend time", () => {
   });
 
   it("covers a deposit gift's session deposit whatever the deposit is now", async () => {
-    // Bought when the portraits deposit was $200; it is $250 now.
-    const code = await mint("pi_OLDDEP1234567", { cents: 20000 });
+    // Bought when the portraits deposit was less than it is now.
+    const code = await mint("pi_OLDDEP1234567", { cents: DEPOSITS.portraits * 100 - 5000 });
     const res = await redeem(code);
     expect(res.status).toBe(200);
     const out = await res.json();
-    expect((await lockOp(lock(), "get", out.booking.uid)).record).toMatchObject({ deposit: 250 });
+    expect((await lockOp(lock(), "get", out.booking.uid)).record).toMatchObject({ deposit: DEPOSITS.portraits });
     expect(await (await ask(code)).json()).toMatchObject({ valid: false, reason: "used" });
   });
 

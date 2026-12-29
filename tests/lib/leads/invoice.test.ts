@@ -16,6 +16,7 @@ import {
   usdTrim,
   type InvoiceDetails,
 } from "@/lib/leads/invoice";
+import { DEPOSITS } from "@/tests/prices";
 
 describe("invoice", () => {
   it("numbers by month: 1126, 1126-2, 1126-3", () => {
@@ -36,7 +37,7 @@ describe("invoice", () => {
   it("takes a lead's deposit from what was paid, else their session, else the old $100", () => {
     expect(depositOfLead({ kind: "headshots", events: [{ kind: "payment", note: "Deposit", amount: 100 }] })).toBe(100);
     expect(depositOfLead({ kind: "headshots", events: [] })).toBe(BY_SESSION.headshots);
-    expect(depositOfLead({ kind: "digitals" })).toBe(150);
+    expect(depositOfLead({ kind: "digitals" })).toBe(DEPOSITS.digitals);
     expect(depositOfLead({ kind: "session" })).toBe(100);
     // A returning client: the October $100 and today's $200. The link's intent wins, else the latest.
     const events = [
