@@ -44,6 +44,15 @@ describe("ProjectView", () => {
     expect(on.querySelector(".pj-big img")!.getAttribute("src")).toContain("06.jpg");
   });
 
+  // The tall window's "one fewer" is drawn by CSS (data-n), so the text holds the true total once.
+  it("says the frame count once as text", () => {
+    const lithe = PROJECTS.find((p) => p.slug === "lithe")!;
+    const { container } = render(<ProjectView project={lithe} />);
+    const line = container.querySelector(".pj-row p")!;
+    expect(line.textContent!.match(/\d+/g)).toEqual([String(lithe.images.length)]);
+    expect(line.querySelector(".pj-ct.tall")!.getAttribute("data-n")).toBe(String(lithe.images.length - 1));
+  });
+
   it("pre-tags the commission form for Automotive and Places", () => {
     for (const slug of ["automotive", "places"]) expect(hrefs(slug).some((h) => h?.includes("type=campaign"))).toBe(true);
   });

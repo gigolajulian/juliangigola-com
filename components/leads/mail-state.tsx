@@ -39,7 +39,8 @@ export function refreshMail() {
     .catch(() => undefined);
 }
 
-function useMail(email: string | undefined): MailState | undefined {
+/** Every lead's last tracked email, by canonical address. */
+export function useMails(): Record<string, MailState> {
   const s = React.useSyncExternalStore(
     (f) => (subs.add(f), () => subs.delete(f)),
     () => states,
@@ -48,6 +49,10 @@ function useMail(email: string | undefined): MailState | undefined {
   React.useEffect(() => {
     if (Date.now() - asked > 60_000) refreshMail();
   }, []);
+  return s;
+}
+function useMail(email: string | undefined): MailState | undefined {
+  const s = useMails();
   return email ? s[canonicalEmail(email)] : undefined;
 }
 

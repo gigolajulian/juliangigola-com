@@ -12,7 +12,7 @@ export type MoveGroup = (typeof MOVE_GROUPS)[number];
 export type MoveRow = { l: LeadSummary; reason: string; age: string };
 
 /** Unpaid past its due date, and the lead it is on. */
-type Bill = Pick<Invoice, "date" | "b" | "lines" | "paid" | "payments"> & { lead: string };
+export type Bill = Pick<Invoice, "date" | "b" | "lines" | "paid" | "payments"> & { lead: string };
 type Due = Pick<TaskRow, "lead" | "text" | "due"> & { late: boolean };
 
 const noon = (ymd: string) => Date.parse(`${ymd}T12:00:00Z`);
