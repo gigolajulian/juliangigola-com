@@ -12,6 +12,7 @@ import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { Kbd } from "@astryxdesign/core/Kbd";
 import { HStack } from "@astryxdesign/core/Layout";
 import { Text } from "@astryxdesign/core/Text";
+import { UNDO_S } from "@/components/leads/compose";
 import { instantIn } from "@/lib/booking/slots";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { dayLabel, now, plusDays, reminderDue, sendLeadPatch, ymdPT } from "@/lib/leads/lead-desk";
@@ -159,7 +160,7 @@ export function useTriageKeys({
   return { cur, menu, setMenu, pick, row };
 }
 
-type Off = { id: string; name: string; until?: string; before: Partial<LeadSummary>; body: LeadPatch; saved: Promise<unknown>; landed?: boolean };
+type Off = { id: string; name: string; until?: string; before: Partial<LeadSummary>; body: LeadPatch; saved: Promise<unknown>; landed?: boolean; /** A reply still waiting to go out: this stops it, and nothing was saved. */ cancel?: () => void };
 const nameOf = (l: LeadSummary) => l.name || l.email;
 /** What puts a lead back as it was before it was put off. Clearing a snooze flags it unread, so `seen` goes with it. */
 const undoOf = (l: LeadSummary) => ({
@@ -170,7 +171,7 @@ const undoOf = (l: LeadSummary) => ({
 /** Done and Snooze by key, with an undo for each. `mask` lays what is still being saved over a lead. */
 export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | null; changed: (l: Lead) => void; reload: () => void }) {
   const [over, setOver] = React.useState<Record<string, Partial<LeadSummary>>>({});
-  const [said, setSaid] = React.useState<{ text: string; /** `true`: the last one put off. */ undo?: true | (() => void) } | null>(null);
+  const [said, setSaid] = React.useState<{ text: string; /** `true`: the last one put off. */ undo?: true | (() => void); /** Seconds it stays. */ s?: number } | null>(null);
   const stack = React.useRef<Off[]>([]);
   const queue = React.useRef(new Map<string, Promise<unknown>>());
   const revs = React.useRef(new Map<string, number>());
@@ -181,7 +182,7 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
   }, [leads]);
   React.useEffect(() => {
     if (!said) return;
-    const t = setTimeout(() => setSaid(null), 6000);
+    const t = setTimeout(() => setSaid((s) => (s === said ? null : s)), (said.s ?? 6) * 1000);
     return () => clearTimeout(t);
   }, [said]);
 
@@ -236,6 +237,11 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
       setSaid({ text: "Nothing to undo" });
       return undefined;
     }
+    if (off.cancel) {
+      off.cancel();
+      setSaid({ text: `${off.name} is back` });
+      return off.id;
+    }
     const row = rows.current?.find((r) => r.id === off.id);
     // They wrote, or it was moved since: putting the old snooze back would hide that.
     if (off.landed && (!row || row.snoozeUntil !== off.until)) {
@@ -266,7 +272,16 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
     say: (text: string, undo?: () => void) => setSaid({ text, undo }),
     send,
     undo,
-    done: (l: LeadSummary) => put(l, inDays(DONE_DAYS), `${nameOf(l)} is done`),
+    /** A reply that goes out later: Undo stops it, in turn with the rest. What it gives back takes it off the undo list. */
+    hold: (id: string, name: string, text: string, cancel: () => void) => {
+      const off: Off = { id, name, before: {}, body: {}, saved: Promise.resolve(), cancel };
+      stack.current.push(off);
+      setSaid({ text, undo: true, s: UNDO_S });
+      return () => {
+        stack.current = stack.current.filter((o) => o !== off);
+      };
+    },
+    done: (l: LeadSummary, text = `${nameOf(l)} is done`) => put(l, inDays(DONE_DAYS), text),
     snooze: (l: LeadSummary, how: SnoozeFor) => {
       const until = how === "reply" ? replyDay() : inDays(how);
       return put(l, until, `${nameOf(l)}: ${how === "reply" ? "until they reply, or" : "back"} ${dayLabel(until)}`, how === "reply" || undefined);
@@ -286,7 +301,7 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
         `snoozeUntil`: the lead's as its page has it. */
     take: (id: string, snoozeUntil: string | undefined): LeadPatch | string => {
       const off = stack.current.at(-1);
-      if (off?.id !== id) return "Nothing to undo here.";
+      if (off?.id !== id || off.cancel) return "Nothing to undo here.";
       if (!off.landed) return "Still saving. Try again.";
       stack.current.pop();
       const row = rows.current?.find((r) => r.id === id);

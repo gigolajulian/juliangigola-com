@@ -43,6 +43,7 @@ import type { Template } from "@/lib/leads/lead-crm";
 import { localGet, localSet } from "@/lib/storage";
 import { dealOf, isClosed, isStage, leadIdOf, leadStoreKey, leadSummary, listStage, shootTag, type Lead, type LeadPatch, type LeadSummary, type Stage } from "@/lib/leads/leads";
 import { TodayDesk, useDue } from "@/components/leads/today";
+import { useWaiting } from "@/components/leads/waiting";
 import { DeskToast, DONE_DAYS, KEYS_CSS, usePutOff, type Sel } from "@/components/leads/triage";
 import { FindInput, useFinder } from "@/components/leads/finder";
 import { LEAD_KEYS } from "@/lib/flags/leadkeys";
@@ -321,7 +322,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const [waited, setWaited] = React.useState(false);
   if (waited !== (noRoom && beside)) {
     setWaited(!waited);
-    if (waited && noRoom && screen === "today" && !day && !open && keySel) setOpen(keySel.id);
+    if (waited && noRoom && !color && screen === "today" && !day && !open && keySel) setOpen(keySel.id);
   }
   // desk motion (off with ?swipeback=0): a lead, or a page opened from More on a phone, pushes in over the page below and is a history entry;
   // in the installed app it drags off from the left edge (components/leads/swipe-back.tsx)
@@ -610,6 +611,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // Done and Snooze by key on Today.
   const putOff = usePutOff({ leads, changed, reload: load });
   const keyed = LEAD_KEYS && size !== "phone";
+  const clearing = useWaiting(putOff);
 
   if (error === LOCKED) return <LockedGate desk="Leads" />;
 
@@ -1139,7 +1141,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         />
       ) : leads || wait ? (
         <TodayDesk
-          top={color ? { mail, putOff, add: () => show("new"), find: () => setFinding(true) } : undefined}
+          top={color ? { mail, putOff, w: clearing, sel: keySel, setSel: setKeySel, add: () => show("new"), find: () => setFinding(true) } : undefined}
           leads={keyed || color ? allLive.map(putOff.mask) : allLive}
           size={size}
           open={openLead}
