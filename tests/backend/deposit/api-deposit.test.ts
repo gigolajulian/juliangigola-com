@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKV, FakeStore, fakeLock, LEADS_KEY, refusesTargets, reply, GOOGLE_OAUTH as OAUTH } from "../fakes";
 import { forgetToken } from "@/lib/google";
 import { BookingLock } from "@/worker/booking-lock";
+import { DEPOSITS } from "@/tests/prices";
 
 // Pinned clock: weekday hours, DST and the 48h refund window must not depend on the day the suite runs.
 vi.useFakeTimers({ toFake: ["Date"] });
@@ -169,9 +170,9 @@ describe("POST /api/deposit", () => {
 
   it("creates the session's intent whatever amount was sent, with the booking in its metadata", async () => {
     const res = await post(BODY);
-    expect(await res.json()).toEqual({ clientSecret: `${PI}_secret_x`, intentId: PI, amount: 25000, currency: "usd" });
+    expect(await res.json()).toEqual({ clientSecret: `${PI}_secret_x`, intentId: PI, amount: DEPOSITS.portraits * 100, currency: "usd" });
     const form = new URLSearchParams(String(calls.find((c) => c.url.endsWith("/payment_intents"))!.init!.body));
-    expect(form.get("amount")).toBe("25000");
+    expect(form.get("amount")).toBe(String(DEPOSITS.portraits * 100));
     expect(form.getAll("payment_method_types[]")).toEqual(["card"]);
     expect(form.get("metadata[slug]")).toBe("portraits");
     expect(form.get("metadata[start]")).toBe(START);

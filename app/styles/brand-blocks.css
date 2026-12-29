@@ -2,6 +2,7 @@
 .v3 .bb{--bh:30px;--gap:12px}
 .v3 .bb-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:24px;padding:56px var(--gr) 0 var(--g)}
 .v3 .bb-top>div{display:flex;flex-direction:column;align-items:flex-start;gap:20px}
+.v3 .bb-top>.bb-ask{align-items:flex-end;gap:14px}
 .v3 .bb-intro{margin:0;padding:34px var(--gr) 40px var(--g);max-width:calc(62ch + var(--g) + var(--gr));font:400 clamp(16px,1.35vw,19px)/1.35 var(--display);color:var(--mute)}
 .v3 .bb-intro b{font-weight:500;color:var(--ink)}
 .v3 .bb-list{padding:0 var(--gr) 0 var(--g)}
@@ -50,7 +51,8 @@
 
 @media (max-width:700px){
   .v3 .bb{--bh:24px;--gap:8px}
-  .v3 .bb-top>.btn{width:100%}
+  .v3 .bb-top>.bb-ask{width:100%;align-items:center}
+  .v3 .bb-ask>.btn{width:100%}
   .v3 .bb-blk{margin-bottom:40px}
   .v3 .bb-bh{flex-wrap:wrap;gap:10px;padding-bottom:12px}
   .v3 .bb-bv{padding:7px 11px;font-size:10px}

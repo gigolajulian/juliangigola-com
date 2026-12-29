@@ -2,6 +2,7 @@ import type * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { DepositStep, type DepositBody } from "@/components/booking/deposit-step";
+import { DEPOSITS } from "@/tests/prices";
 
 vi.stubGlobal(
   "fetch",
@@ -26,7 +27,7 @@ const body: DepositBody = {
 };
 const rows: [string, string][] = [
   ["Session", "Portraits"],
-  ["Deposit today", "$250"],
+  ["Deposit today", `$${DEPOSITS.portraits}`],
 ];
 /* The V3 stepper's shell, drawn plain. */
 const shell = (p: { head: string; sub?: string; body: React.ReactNode; bar: React.ReactNode }) => (
@@ -54,7 +55,7 @@ describe("DepositStep", () => {
     render(<DepositStep shell={shell} body={body} rows={rows} onBooked={() => {}} onTaken={() => {}} onBack={onBack} />);
     expect(screen.getByRole("region", { name: "Deposit" })).toBeTruthy();
     expect(screen.getByText("Portraits")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Pay $250 deposit" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: `Pay $${DEPOSITS.portraits} deposit` }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(onBack).toHaveBeenCalled();
   });
@@ -215,11 +216,11 @@ describe("DepositStep", () => {
     vi.resetModules();
     const { DepositStep: Fresh } = await import("@/components/booking/deposit-step");
     render(<Fresh shell={shell} body={body} rows={rows} onBooked={() => {}} onTaken={() => {}} onBack={() => {}} />);
-    const pay = screen.getByRole("button", { name: "Pay $250 deposit" }) as HTMLButtonElement;
+    const pay = screen.getByRole("button", { name: `Pay $${DEPOSITS.portraits} deposit` }) as HTMLButtonElement;
     await vi.waitFor(() => expect(pay.disabled).toBe(false), { timeout: 3000 });
     fireEvent.click(pay);
-    fireEvent.click(await screen.findByRole("button", { name: "Try again · $250" }));
-    await screen.findByRole("button", { name: "Try again · $250" });
+    fireEvent.click(await screen.findByRole("button", { name: `Try again · $${DEPOSITS.portraits}` }));
+    await screen.findByRole("button", { name: `Try again · $${DEPOSITS.portraits}` });
     await vi.waitFor(() => expect(secrets).toHaveLength(2));
     expect(made.mock.calls.filter(([u]) => String(u) === "/api/deposit")).toHaveLength(1);
     expect(secrets).toEqual(["pi_1_secret_x", "pi_1_secret_x"]);
@@ -263,7 +264,7 @@ describe("DepositStep", () => {
     expect(pay().disabled).toBe(true);
     fireEvent.click(pay());
     act(() => changes[2]({ complete: true }));
-    expect(pay().textContent).toBe("Pay $250 deposit");
+    expect(pay().textContent).toBe(`Pay $${DEPOSITS.portraits} deposit`);
     expect(pay().disabled).toBe(false);
     // a field emptied again holds it once more
     act(() => changes[2]({ complete: false }));

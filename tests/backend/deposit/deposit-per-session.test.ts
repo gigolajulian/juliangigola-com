@@ -9,13 +9,13 @@ import { priceLabel, SESSIONS } from "@/lib/booking/catalog";
 import { BookingLock } from "@/worker/booking-lock";
 import { recordLead } from "@/lib/leads/lead-store";
 import { DEFAULTS } from "@/lib/proofs/proof-model";
+import { DEPOSITS, EXTRAS, PRICES, share } from "@/tests/prices";
 
 // Pinned clock, as in booking/manage-booking.test.ts: hours and the 48h window must not depend on the day.
 vi.useFakeTimers({ toFake: ["Date"] });
 vi.setSystemTime(new Date("2026-11-11T20:00:00Z"));
 
-/* The deposit by session (Julian, 2026-11-15 and 11-16): Portraits $250,
-   Headshots and Graduation $200, Studio digitals $150, Model test $100. Through the real routes with Stripe and
+/* The deposit by session, each its own (content/rates.json). Through the real routes with Stripe and
    Google mocked: the intent's amount comes from the slug, the webhook
    books it, every mail and log says what was paid, and a cancel returns it. */
 
@@ -143,18 +143,15 @@ const money = async () =>
     .map((e) => [e.kind, e.amount]);
 
 describe("the amount is the session's, set on the server", () => {
-  it.each([
-    ["headshots", 20000],
-    ["digitals", 15000],
-    ["portraits", 25000],
-    ["graduation", 20000],
-    ["model-test", 10000],
-  ])("%s creates a %i cent intent, whatever amount the request names", async (slug, cents) => {
-    const res = await open(slug);
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ intentId: PI, amount: cents, currency: "usd" });
-    expect(stripeCalls.find((c) => c.url.endsWith("/payment_intents"))!.form.get("amount")).toBe(String(cents));
-  });
+  it.each(Object.entries(DEPOSITS).map(([slug, usd]) => [slug, usd * 100] as const))(
+    "%s creates a %i cent intent, whatever amount the request names",
+    async (slug, cents) => {
+      const res = await open(slug);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ intentId: PI, amount: cents, currency: "usd" });
+      expect(stripeCalls.find((c) => c.url.endsWith("/payment_intents"))!.form.get("amount")).toBe(String(cents));
+    },
+  );
 
   it("names the session and the person on the payment in Stripe", async () => {
     await open("headshots");
@@ -181,10 +178,10 @@ describe("the amount is the session's, set on the server", () => {
 });
 
 describe.each([
-  ["portraits", 250],
-  ["headshots", 200],
-  ["graduation", 200],
-  ["digitals", 150],
+  ["portraits", DEPOSITS.portraits],
+  ["headshots", DEPOSITS.headshots],
+  ["graduation", DEPOSITS.graduation],
+  ["digitals", DEPOSITS.digitals],
 ])("%s end to end at $%i", (slug, usd) => {
   it("books, says the figure everywhere, and a cancel returns it", async () => {
     expect((await open(slug)).status).toBe(200);
@@ -194,7 +191,8 @@ describe.each([
     const confirm = client.sent.at(-1)!;
     expect(String(confirm.text)).toContain(`Deposit paid: $${usd}.00`);
     expect(String(confirm.html)).toContain(`$${usd}.00`);
-    expect(String(confirm.html)).not.toContain("$100");
+    // the old deposit, printed to the cent as a payment is: a balance may well be $100
+    if (usd !== 100) expect(String(confirm.html)).not.toContain("$100.00");
     expect(mail.sent.at(-1)!.subject).toMatch(new RegExp(`^Deposit paid: .*\\$${usd}$`));
     expect(events[0].description).toContain(`Deposit paid on the site: $${usd} (ref ${PI}).`);
     expect(await money()).toEqual([["payment", usd]]);
@@ -211,28 +209,28 @@ describe.each([
     expect(refund.form.get("payment_intent")).toBe(PI);
     expect(refund.form.get("amount")).toBe(String(usd * 90));
     expect(String(client.sent.at(-1)!.text)).toContain(
-      `$${usd * 0.9} of your $${usd} deposit is refunded to your card. $${usd * 0.1} is kept as the booking fee.`,
+      `$${share(usd, 90)} of your $${usd} deposit is refunded to your card. $${share(usd, 10)} is kept as the booking fee.`,
     );
     expect(await money()).toEqual([
       ["payment", usd],
-      ["refund", usd * 0.9],
+      ["refund", share(usd, 90)],
     ]);
   });
 });
 
 describe("the photos line in the confirmation", () => {
-  const book = async (slug: string, cents: number) => {
+  const book = async (slug: keyof typeof DEPOSITS) => {
     await open(slug);
-    expect((await pay(slug, cents)).status).toBe(200);
+    expect((await pay(slug, DEPOSITS[slug] * 100)).status).toBe(200);
     return String(client.sent.at(-1)!.text);
   };
 
   it.each([
-    ["portraits", 25000, 15],
-    ["headshots", 20000, 3],
-    ["model-test", 10000, 5],
-  ])("%s says its count and the gallery's own price", async (slug, cents, n) => {
-    expect(await book(slug, cents)).toContain(
+    ["portraits", 15],
+    ["headshots", 3],
+    ["model-test", 5],
+  ] as const)("%s says its count and the gallery's own price", async (slug, n) => {
+    expect(await book(slug)).toContain(
       `Photos: ${n} retouched photos included. You can add more from your gallery for $${DEFAULTS.price} each.`,
     );
     // the gallery reads the same count off the lead
@@ -241,10 +239,10 @@ describe("the photos line in the confirmation", () => {
   });
 
   it.each([
-    ["graduation", 20000, 25],
-    ["digitals", 15000, undefined],
-  ])("%s has none: no count of retouched photos", async (slug, cents, n) => {
-    expect(await book(slug, cents)).not.toContain("Photos:");
+    ["graduation", 25],
+    ["digitals", undefined],
+  ] as const)("%s has none: no count of retouched photos", async (slug, n) => {
+    expect(await book(slug)).not.toContain("Photos:");
     const { events } = (await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!;
     expect(events.find((e) => e.kind === "booking")!.photos).toBe(n);
   });
@@ -254,7 +252,7 @@ describe("the photos line in the confirmation", () => {
       event: { at: "2026-10-01T18:00:00Z", kind: "booking", ref: "earlier", note: "Headshots" },
       name: "Q",
     });
-    const text = await book("portraits", 25000);
+    const text = await book("portraits");
     expect(text).toContain("You’re in.");
     expect(text).not.toContain("Photos:");
   });
@@ -264,29 +262,30 @@ describe("extras", () => {
   it("go on the balance: the deposit stays, and the event, the mails and the lead's quote carry them", async () => {
     await open("portraits", "rush,time,second");
     const form = stripeCalls.find((c) => c.url.endsWith("/payment_intents"))!.form;
-    expect(form.get("amount")).toBe("25000");
+    expect(form.get("amount")).toBe(String(DEPOSITS.portraits * 100));
     // a second graduate is not for portraits
     expect(form.get("metadata[extras]")).toBe("time,rush");
-    expect((await pay("portraits", 25000)).status).toBe(200);
+    expect((await pay("portraits", DEPOSITS.portraits * 100)).status).toBe(200);
     // 60 minutes and 30 more
     expect(Date.parse(busy[0].end) - Date.parse(busy[0].start)).toBe(90 * 6e4);
     const words = "30 more minutes for a third look, photos in 48 hours";
     expect(events[0].description).toContain(`Extras: ${words}`);
-    // 600 + 150 + 100, less 250
-    expect(events[0].description).toContain("Due after the shoot: $600");
+    const total = PRICES.portraits + EXTRAS.time + EXTRAS.rush;
+    const due = total - DEPOSITS.portraits;
+    expect(events[0].description).toContain(`Due after the shoot: $${due}`);
     const confirm = String(client.sent.at(-1)!.text);
     expect(confirm).toContain(`Extras: ${words}`);
-    expect(confirm).toContain("The balance, $600, is due after the shoot.");
-    expect(String(mail.sent.at(-1)!.text)).toContain("Due after the shoot: $600");
+    expect(confirm).toContain(`The balance, $${due}, is due after the shoot.`);
+    expect(String(mail.sent.at(-1)!.text)).toContain(`Due after the shoot: $${due}`);
     const lead = (await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!;
-    expect(lead.quote).toBe(850);
+    expect(lead.quote).toBe(total);
     // what a new gallery reads to tell this client from an earlier one (lib/proofs/terms.ts)
-    expect(lead.events.find((e) => e.kind === "booking")!.total).toBe(850);
+    expect(lead.events.find((e) => e.kind === "booking")!.total).toBe(total);
   });
 
   it("a move keeps the extra half hour, and refuses a time without room for it", async () => {
     await open("portraits", "time");
-    await pay("portraits", 25000);
+    await pay("portraits", DEPOSITS.portraits * 100);
     // 10 AM a week on, with something at noon: room for the session and the hour after it, not for 30 minutes more
     busy = [{ start: "2026-11-25T20:00:00.000Z", end: "2026-11-25T21:00:00.000Z", id: "x" }];
     expect((await act({ action: "reschedule", start: "2026-11-25T18:00:00.000Z" })).status).toBe(409);
@@ -297,7 +296,7 @@ describe("extras", () => {
 
   it("a session without the extra moves to that same time", async () => {
     await open("portraits");
-    await pay("portraits", 25000);
+    await pay("portraits", DEPOSITS.portraits * 100);
     busy = [{ start: "2026-11-25T20:00:00.000Z", end: "2026-11-25T21:00:00.000Z", id: "x" }];
     expect((await act({ action: "reschedule", start: "2026-11-25T18:00:00.000Z" })).status).toBe(200);
   });
@@ -330,22 +329,22 @@ describe("the screens read the same map", () => {
   it("prints each session's /book price on the home rows, and its deposit on the line under Book", () => {
     // the rows show what /book shows (priceLabel): "From" where there is a price, the deposit where the price is quoted after
     expect(Object.fromEntries(BOOK_ROWS.map((r) => [r.slug, r.price]))).toEqual({
-      portraits: "$600",
-      headshots: "$400",
-      graduation: "$400",
-      "studio-digitals": "$300",
+      portraits: `$${PRICES.portraits}`,
+      headshots: `$${PRICES.headshots}`,
+      graduation: `$${PRICES.graduation}`,
+      "studio-digitals": `$${PRICES.digitals}`,
     });
     expect(Object.fromEntries(BOOK_ROWS.map((r) => [r.slug, r.dep]))).toEqual({
-      portraits: "$250",
-      headshots: "$200",
-      graduation: "$200",
-      "studio-digitals": "$150",
+      portraits: `$${DEPOSITS.portraits}`,
+      headshots: `$${DEPOSITS.headshots}`,
+      graduation: `$${DEPOSITS.graduation}`,
+      "studio-digitals": `$${DEPOSITS.digitals}`,
     });
     // Every paid session's Cal.com slug is one the map knows: "studio-digitals" must never fall through to $100.
     for (const s of Object.values(SESSIONS).filter((x) => x.paid)) expect(DEPOSIT_SESSIONS).toContain(s.cal!.split("/")[1]);
-    expect(priceLabel({ ...SESSIONS["studio-digitals"], from: null })).toBe("$150 deposit");
-    expect(priceLabel({ ...SESSIONS.headshots, from: null })).toBe("$200 deposit");
-    expect(depositFor("digitals")).toBe(150);
+    expect(priceLabel({ ...SESSIONS["studio-digitals"], from: null })).toBe(`$${DEPOSITS.digitals} deposit`);
+    expect(priceLabel({ ...SESSIONS.headshots, from: null })).toBe(`$${DEPOSITS.headshots} deposit`);
+    expect(depositFor("digitals")).toBe(DEPOSITS.digitals);
   });
 });
 

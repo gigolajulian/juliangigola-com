@@ -6,6 +6,7 @@ import { BookingLock } from "@/worker/booking-lock";
 import { findBooking, saveBooking } from "@/lib/booking/engine";
 import { MINIS } from "@/lib/booking/minis";
 import { registerMini, EVENTS } from "@/lib/booking/rules";
+import { DEPOSITS, share } from "@/tests/prices";
 
 // Pinned clock: weekday hours, DST and the 48h refund window must not depend on the day the suite runs.
 vi.useFakeTimers({ toFake: ["Date"] });
@@ -26,6 +27,8 @@ const { POST: change } = await import("@/app/api/booking/[id]/route");
 const { bookDeposit } = await import("@/lib/booking/deposit");
 
 const SECRET = "booking-secret-for-tests";
+const DEP = DEPOSITS.portraits;
+const [EARLY, PART] = [share(DEP, 90), share(DEP, 70)];
 /** A Wednesday 10 AM Pacific at least `days` out. */
 const wednesday = (days: number) => {
   const d = new Date(Date.now() + days * 864e5);
@@ -144,9 +147,9 @@ describe("cancel", () => {
     expect(await res.json()).toMatchObject({ refunded: true, record: { cancelled: true, paid: true } });
     expect(calls.some((c) => c.method === "DELETE" && c.url.includes("sendUpdates=none"))).toBe(true);
     expect(calls.filter((c) => c.url.endsWith("/refunds"))).toHaveLength(1);
-    expect(calls.find((c) => c.url.endsWith("/refunds"))!.form).toContain("amount=22500");
+    expect(calls.find((c) => c.url.endsWith("/refunds"))!.form).toContain(`amount=${DEP * 90}`);
     expect(String(client.sent.at(-1)!.text)).toContain(
-      "$225 of your $250 deposit is refunded to your card. $25 is kept as the booking fee.",
+      `$${EARLY} of your $${DEP} deposit is refunded to your card. $${share(DEP, 10)} is kept as the booking fee.`,
     );
     expect(mail.sent.at(-1)!.subject).toMatch(/^Cancelled: /);
     expect(String(client.sent.at(-1)!.text)).toContain("refunded to your card");
@@ -162,12 +165,12 @@ describe("cancel", () => {
     vi.setSystemTime(Date.parse(start) - 47 * 36e5);
     const res = await post(id, { t, action: "cancel" });
     vi.setSystemTime(PIN);
-    expect(await res.json()).toMatchObject({ refunded: true, back: 175, record: { cancelled: true } });
+    expect(await res.json()).toMatchObject({ refunded: true, back: PART, record: { cancelled: true } });
     const refunds = calls.filter((c) => c.url.endsWith("/refunds"));
     expect(refunds).toHaveLength(1);
-    expect(refunds[0].form).toContain("amount=17500");
-    expect(String(client.sent.at(-1)!.text)).toContain("$175 of your $250 deposit is refunded");
-    expect(String(mail.sent.at(-1)!.text)).toContain("Refunded $175 of the $250 deposit");
+    expect(refunds[0].form).toContain(`amount=${DEP * 70}`);
+    expect(String(client.sent.at(-1)!.text)).toContain(`$${PART} of your $${DEP} deposit is refunded`);
+    expect(String(mail.sent.at(-1)!.text)).toContain(`Refunded $${PART} of the $${DEP} deposit`);
   });
 
   it("at exactly 24 hours: still 70%", async () => {
@@ -177,7 +180,7 @@ describe("cancel", () => {
     vi.setSystemTime(Date.parse(start) - 24 * 36e5);
     const res = await post(id, { t, action: "cancel" });
     vi.setSystemTime(PIN);
-    expect(await res.json()).toMatchObject({ refunded: true, back: 175 });
+    expect(await res.json()).toMatchObject({ refunded: true, back: PART });
   });
 
   it("under 24 hours: cancelled, deposit kept", async () => {
@@ -198,7 +201,7 @@ describe("cancel", () => {
     const res = await post(id, { t, action: "cancel" });
     expect(await res.json()).toMatchObject({ refunded: false, back: 0, record: { cancelled: true } });
     expect(calls.some((c) => c.url.endsWith("/refunds"))).toBe(false);
-    expect(String(mail.sent.at(-1)!.text)).toContain("The refund FAILED: refund $225 by hand in Stripe.");
+    expect(String(mail.sent.at(-1)!.text)).toContain(`The refund FAILED: refund $${EARLY} by hand in Stripe.`);
     expect(String(client.sent.at(-1)!.text)).toContain("I’ll send it by hand");
   });
 
@@ -211,7 +214,7 @@ describe("cancel", () => {
     const res = await post(id, { t, action: "cancel" });
     vi.setSystemTime(PIN);
     expect(await res.json()).toMatchObject({ refunded: false, back: 0 });
-    expect(String(mail.sent.at(-1)!.text)).toContain("refund $175 by hand");
+    expect(String(mail.sent.at(-1)!.text)).toContain(`refund $${PART} by hand`);
   });
 
   it("a booking made before the fee was sold a full refund, and still gets it", async () => {
@@ -220,9 +223,9 @@ describe("cancel", () => {
     delete r.fee;
     await saveBooking(store, r);
     const res = await post(id, { t, action: "cancel" });
-    expect(await res.json()).toMatchObject({ refunded: true, back: 250 });
+    expect(await res.json()).toMatchObject({ refunded: true, back: DEP });
     expect(calls.find((c) => c.url.endsWith("/refunds"))!.form).not.toContain("amount");
-    expect(String(client.sent.at(-1)!.text)).toContain("Your $250 deposit is refunded to your card.");
+    expect(String(client.sent.at(-1)!.text)).toContain(`Your $${DEP} deposit is refunded to your card.`);
   });
 
   it("judges the refund by the time first booked: moved out, then cancelled, keeps the deposit", async () => {
@@ -246,7 +249,7 @@ describe("cancel", () => {
     const { id, t } = await paid(wednesday(7));
     refundOk = false;
     expect(await (await post(id, { t, action: "cancel" })).json()).toMatchObject({ refunded: false });
-    expect(String(mail.sent.at(-1)!.text)).toContain("refund $225 by hand");
+    expect(String(mail.sent.at(-1)!.text)).toContain(`refund $${EARLY} by hand`);
   });
 
   it("still cancels when the event was deleted from the calendar by hand", async () => {
@@ -457,17 +460,17 @@ describe("the desk", () => {
     const res = await post(id, { action: "cancel-mine" }, KEY);
     vi.setSystemTime(PIN);
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ refunded: true, back: 250, record: { cancelled: true } });
+    expect(await res.json()).toMatchObject({ refunded: true, back: DEP, record: { cancelled: true } });
     const refunds = calls.filter((c) => c.url.endsWith("/refunds"));
     expect(refunds).toHaveLength(1);
     expect(refunds[0].form).not.toContain("amount");
     expect(calls.some((c) => c.method === "DELETE" && c.url.includes("sendUpdates=none"))).toBe(true);
     expect(String(client.sent.at(-1)!.text)).toContain("I had to cancel this one");
-    expect(String(client.sent.at(-1)!.text)).toContain("Your $250 deposit is refunded in full to your card.");
+    expect(String(client.sent.at(-1)!.text)).toContain(`Your $${DEP} deposit is refunded in full to your card.`);
     expect(mail.sent.at(-1)!.subject).toMatch(/^Cancelled by you: /);
-    expect(String(mail.sent.at(-1)!.text)).toContain("Deposit refunded in full: $250.");
+    expect(String(mail.sent.at(-1)!.text)).toContain(`Deposit refunded in full: $${DEP}.`);
     const events = (await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!.events;
-    expect(events.filter((e) => e.kind === "refund").map((e) => [e.ref, e.amount])).toEqual([["refund-pi_TEST1234567890", 250]]);
+    expect(events.filter((e) => e.kind === "refund").map((e) => [e.ref, e.amount])).toEqual([["refund-pi_TEST1234567890", DEP]]);
     expect(events.some((e) => e.kind === "cancel" && String(e.note).endsWith("by Julian"))).toBe(true);
     // A second click does nothing more.
     expect((await post(id, { action: "cancel-mine" }, KEY)).status).toBe(409);
@@ -482,7 +485,7 @@ describe("the desk", () => {
       back: 0,
       record: { cancelled: true },
     });
-    expect(String(mail.sent.at(-1)!.text)).toContain("The refund FAILED: refund $250 by hand in Stripe.");
+    expect(String(mail.sent.at(-1)!.text)).toContain(`The refund FAILED: refund $${DEP} by hand in Stripe.`);
     expect(String(client.sent.at(-1)!.text)).toContain("I’ll send it by hand");
     const events = (await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!.events;
     expect(events.some((e) => e.kind === "refund")).toBe(false);
@@ -505,7 +508,7 @@ describe("the desk", () => {
     expect(await again.json()).toEqual({ ok: true, already: true });
     const noShows = mail.sent.filter((m) => /^No-show: /.test(String(m.subject)));
     expect(noShows).toHaveLength(1);
-    expect(String(noShows[0].text)).toContain("The $250 deposit is kept.");
+    expect(String(noShows[0].text)).toContain(`The $${DEP} deposit is kept.`);
     const lead = (await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!;
     expect(lead.events.filter((e) => e.kind === "no-show")).toHaveLength(1);
   });
