@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.696
+
+Today on the Leads desk is a list to clear, one person at a time.
+
 ## v3.0.695
 
 The brand campaigns page links to how I run a campaign, and a project's frame count reads once as text.
