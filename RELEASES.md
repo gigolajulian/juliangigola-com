@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.697
+
+A client's page on the Leads desk is one overview, and sends a quote or an invoice with its PDF.
+
 ## v3.0.696
 
 Today on the Leads desk is a list to clear, one person at a time.

@@ -83,7 +83,7 @@ export function mailChanges(m: Msg): { email: string; c: Change }[] {
     const mailed = [h("subject"), ...files(m.payload?.parts)].join(" | ");
     return people(`${h("to")},${h("cc")}`).map((email) => ({
       email,
-      c: { event: { ...event, kind: "replied" as const }, ...(/invoice/i.test(mailed) ? { mailed } : {}) },
+      c: { event: { ...event, kind: "replied" as const }, ...(/invoice|quote/i.test(mailed) ? { mailed } : {}) },
     }));
   }
   const from = realFrom(h);
