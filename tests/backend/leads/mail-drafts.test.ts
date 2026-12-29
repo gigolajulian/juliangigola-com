@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKV, FakeStore, fakeLock, GOOGLE_OAUTH, TEST_ACCESS, LEADS_KEY } from "../fakes";
 import { forgetToken } from "@/lib/google";
 import { readLead, writeLead } from "@/lib/leads/lead-store";
-import { applyLeadEvent, type Lead } from "@/lib/leads/leads";
+import { applyLeadEvent, leadStoreKey, type Lead } from "@/lib/leads/leads";
 import { sealer } from "@/lib/seal";
 import { forgetSignature, mime, SIGNATURE_FALLBACK } from "@/lib/leads/mail/build";
 import { SETTLE_MS, sendDraft, sendKey } from "@/lib/leads/mail/send";
@@ -114,6 +114,8 @@ beforeEach(() => {
       if (sendMode === "lost-after") throw new TypeError("answer lost");
       return Response.json({ id: sent.id, threadId: d.threadId });
     }
+    const sentOne = [...threads.values()].flat().find((m) => path === `/messages/${m.id}`);
+    if (sentOne) return Response.json(meta(sentOne));
     const draft = /^\/drafts\/([^/]+)$/.exec(path)?.[1];
     if (draft) {
       const d = drafts.get(draft);
@@ -315,6 +317,23 @@ describe("a PDF on the mail", () => {
     expect(now).toMatchObject({ stage: "Quoted", quotes: [{ no: "Q1226", sentAt: expect.any(String) }] });
     const again = applyLeadEvent(now, MAIL.to, { event: { at: iso(), kind: "replied", ref: "s1" }, mailed: DOC.subject });
     expect(again).toBe(now);
+  });
+
+  it("a retry that finds it sent puts it on the lead too, though its draft is gone", async () => {
+    const stored = await seed({ stage: "Call booked" });
+    const d = await made();
+    await lockSend(d);
+    expect((await stored()).stage).toBe("Call booked");
+    expect(await send(d)).toMatchObject({ status: "sent", again: true, lead: { stage: "Quoted" } });
+    expect(sends).toBe(1);
+  });
+
+  it("starts no lead for someone the desk does not hold", async () => {
+    const d = await made();
+    const s = (await sealer(LEADS_KEY))!;
+    await kv.delete(leadStoreKey(await s.id(MAIL.to)));
+    expect((await send(d)).lead).toBeUndefined();
+    expect(await readLead(kv as never, s, await s.id(MAIL.to))).toBeNull();
   });
 
   it("sending an invoice moves Shot to Invoiced", async () => {

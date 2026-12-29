@@ -467,7 +467,7 @@ const SUPERSEDES: LeadEvent["kind"][] = ["inquiry", "call", "booking", "deposit-
 
 /** Where sending the paper moves the job. Only from the steps it answers: a second quote on a booked job, or an invoice before
     the shoot, moves nothing. */
-const SENDS = {
+export const SENDS = {
   quote: { from: ["Inquiry", "Replied", "Call booked"], to: "Quoted" },
   invoice: { from: ["Shot"], to: "Invoiced" },
 } as const satisfies Record<string, { from: readonly Stage[]; to: Stage }>;
@@ -559,7 +559,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
     if (quoted?.length) next.quotes = next.quotes!.map((v) => (quoted.includes(v) ? { ...v, sentAt: event.at } : v));
     const move = quoted?.length ? SENDS.quote : sent?.length ? SENDS.invoice : undefined;
     if (move && !next.outcome && (move.from as readonly Stage[]).includes(next.stage)) {
-      Object.assign(next, { stage: move.to, stageAt: event.at });
+      Object.assign(next, { stage: move.to, stageAt: event.at, flags: next.flags?.filter((f) => f !== "no-deposit") });
       next.events = [...next.events, { at: event.at, kind: "stage" as const, note: move.to }].slice(-KEEP);
     }
     next.unread = false;

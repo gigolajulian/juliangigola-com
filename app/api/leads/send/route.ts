@@ -4,7 +4,7 @@ import { lockOp } from "@/lib/lock/client";
 import { bodyOf, json } from "@/lib/http";
 import { logged } from "@/lib/utils";
 import { recordLead } from "@/lib/leads/lead-store";
-import { readDraft } from "@/lib/leads/mail/drafts";
+import { readDraft, readSent } from "@/lib/leads/mail/drafts";
 
 /* ── POST /api/leads/send: Julian's Send, one email per draft ─────
  * `{ id, messageId }`: the Gmail draft and the message the desk showed him.
@@ -50,13 +50,18 @@ export async function POST(request: Request) {
       at: result.record.at,
       id: result.record.sentId,
     }).catch(logged("send: mark tracked"));
-  // Named as the sync names it: "Quote Q1226", "Invoice 1226".
+  // Named as the sync names it: "Quote Q1226", "Invoice 1226". An answer to a retry too, whose draft is gone by now.
+  const sentId = result.status === "sent" ? result.record.sentId : undefined;
+  const mail = sentId ? (draft ?? (await readSent(env.GCAL_OAUTH, sentId).catch(logged("send: sent read")))) : undefined;
+  const to = mail && /[^\s<>,;]+@[^\s<>,;]+/.exec(mail.to)?.[0];
   const lead =
-    result.status === "sent" && result.record.sentId && draft && /\b(quote|invoice) Q?\d/i.test(draft.subject)
-      ? await recordLead(env, draft.to, {
-          event: { at: result.record.at, kind: "replied", ref: result.record.sentId, note: draft.subject.slice(0, 120) },
-          mailed: draft.subject,
-        }).catch(logged("send: lead"))
+    result.status === "sent" && mail && to && /\b(quote|invoice) Q?\d/i.test(mail.subject)
+      ? await recordLead(
+          env,
+          to,
+          { event: { at: result.record.at, kind: "replied", ref: sentId, note: mail.subject.slice(0, 120) }, mailed: mail.subject },
+          { known: true },
+        ).catch(logged("send: lead"))
       : undefined;
   if (lead?.status === "written") return json({ ...result, lead: { ...lead.lead, id: lead.id } });
   return json(result, result.status === "sent" ? 200 : result.status === "unknown" ? 202 : 409);

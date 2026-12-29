@@ -90,6 +90,12 @@ export async function readDraft(secret: string | undefined, id: string): Promise
   }
 }
 
+/** Who a sent message went to and its subject: its draft is gone once it is sent. */
+export async function readSent(secret: string | undefined, id: string): Promise<{ to: string; subject: string }> {
+  const m = await googleApi<GmailMessage>(secret, `${GMAIL}/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=To&metadataHeaders=Subject`);
+  return { to: header(m, "to"), subject: header(m, "subject") };
+}
+
 /** Every draft on hello@, newest first, for the drafts tracker. shortcut: one page of 40 (a read each, under the subrequest cap), more waits for a cursor. */
 export async function listDrafts(secret: string | undefined): Promise<Draft[]> {
   const { drafts = [] } = await googleApi<{ drafts?: { id: string }[] }>(secret, `${GMAIL}/drafts?maxResults=40`);
