@@ -13,10 +13,16 @@ export type DocKind = "quote" | "invoice";
 /** `made`: written already and not sent, so it goes as it is and never twice. `from`: the quote an invoice is made of. */
 export type DocToSend = { kind: DocKind; made?: Invoice | Quote; from?: Quote };
 
+/** Every paper of one kind on the lead. */
+export const papersOf = (l: Lead, kind: DocKind): (Invoice | Quote)[] => (kind === "quote" ? l.quotes : l.invoices) ?? [];
+/** What a paper says, to compare two copies of it. A quote's page also shows the lead's deposit. */
+export const paperSays = (l: Lead, kind: DocKind, d: Invoice | Quote) =>
+  JSON.stringify([d.date, d.lines, d.paid, d.payments ?? [], d.b, kind === "quote" ? depositOfLead(l) : 0]);
+
 const newest = <T extends { at: string }>(a: T[]) => [...a].sort((x, y) => x.at.localeCompare(y.at)).at(-1);
 
 /** Out already: marked, or named by a mail of his on the log (the sync marked no quotes before 2026-12-29). */
-const isOut = (l: Lead, d: Invoice | Quote) =>
+export const isOut = (l: Lead, d: Invoice | Quote) =>
   !!d.sentAt || l.events.some((e) => e.kind === "replied" && !!e.note && (namesQuote(e.note, d.no) || namesInvoice(e.note, d.no)));
 
 /** The paper of one kind as it stands on the lead: the one already written and not sent, else what a new one starts from.

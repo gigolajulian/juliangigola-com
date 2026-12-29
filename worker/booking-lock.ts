@@ -91,8 +91,8 @@ export class BookingLock {
       waitForget: (person) => this.serial(async () => ({ removed: await forgetWaits(store, String(person)) })),
       waitFor: async (email) => ({ entries: await waitsFor(store, String(email)) }),
       // Queued with the bookings: Gmail's send happens inside, so a second tap waits and reads the first one's record.
-      sendDraft: ({ id, messageId }) =>
-        this.serial(() => sendDraft(store, env.GCAL_OAUTH, { id: String(id), messageId: messageId && String(messageId) })),
+      sendDraft: ({ id, messageId, paper }) =>
+        this.serial(() => sendDraft(store, env.GCAL_OAUTH, { id: String(id), messageId: messageId && String(messageId), paper: paper && String(paper) })),
       sendState: async (id) => ({ record: await sendRecord(store, String(id)) }),
       mailDraft: async (d) => (await noteDraft(store, d), { ok: true }),
       mailHit: async ({ track, hit }) => ({ kept: await noteHit(store, String(track), hit) }),

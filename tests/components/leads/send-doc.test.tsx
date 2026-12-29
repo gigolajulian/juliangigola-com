@@ -12,12 +12,13 @@ vi.mock("@/lib/leads/invoice-photo", async (real) => ({
   shrink: async () => "data:image/jpeg;base64,AAAA",
   toneFor: () => "dark",
 }));
-const pdf = vi.hoisted(() => ({ fail: false, made: 0 }));
+const pdf = vi.hoisted(() => ({ fail: false, made: 0, of: null as null | { payments?: { amount: number }[] } }));
 vi.mock("@/components/leads/invoice", async (real) => ({
   ...(await real<object>()),
-  makePdf: async (inv: { no: string }) => {
+  makePdf: async (inv: { no: string; payments?: { amount: number }[] }) => {
     if (pdf.fail) throw new Error("No PDF.");
     pdf.made++;
+    pdf.of = inv;
     return new File(["%PDF-1.4 x"], `PAPER ${inv.no} - ANA.pdf`);
   },
 }));
@@ -34,11 +35,15 @@ const base = (o: Partial<Lead> = {}): Lead =>
   ({ id: `a${++n}`, email: "ana@x.com", name: "Ana Ruiz", kind: "Portraits", stage: "Call booked", when: ago(1), stageAt: ago(3), firstAt: ago(9), lastAt: ago(1), unread: false, rev: 1, quote: 600, events: [], ...o }) as unknown as Lead;
 type Sent = { path: string; body: Record<string, unknown> };
 let sent: Sent[];
+/** The lead as another screen changes it on the server. */
+let elsewhere: (o: object) => void;
+let readFails: boolean;
 let answer: (s: Sent) => Response | Promise<Response> | undefined;
 
 function page(start: Lead) {
   let lead = start as Lead & Record<string, unknown>;
   sent = [];
+  elsewhere = (o) => void (lead = { ...lead, ...o, rev: (lead.rev ?? 0) + 1 });
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     const path = String(url).replace("/api/leads", "");
     if (init?.method && init.method !== "GET") {
@@ -54,6 +59,8 @@ function page(start: Lead) {
         lead = { ...lead, stage, rev: 9, quotes: lead.quotes?.map((q) => ({ ...q, sentAt: at })), invoices: lead.invoices?.map((q) => ({ ...q, sentAt: at })) } as typeof lead;
         return json({ status: "sent", lead });
       }
+      const pay = (s.body as { payment?: { amount: number } }).payment;
+      if (pay) lead = { ...lead, invoices: lead.invoices?.map((v) => ({ ...v, payments: [{ at: ago(0), amount: pay.amount, how: "Zelle", ref: "p1" }] })) } as typeof lead;
       const { quoteDoc, invoice, quoteToInvoice, quote } = s.body as Record<string, never>;
       const doc = (no: string, d: object) => ({ paid: 0, ...d, no, at: ago(0) });
       if (quoteDoc) lead = { ...lead, quote, quotes: [...(lead.quotes ?? []), doc("Q1226", quoteDoc)] } as unknown as typeof lead;
@@ -61,6 +68,7 @@ function page(start: Lead) {
       if (quoteToInvoice) lead = { ...lead, invoices: [doc("1226", { ...lead.quotes![0], sentAt: undefined })] } as typeof lead;
       return json({ lead: (lead = { ...lead, rev: (lead.rev ?? 0) + 1 }) });
     }
+    if (path.startsWith("?id=") && readFails) return json({ error: "Down." }, 500);
     if (path.startsWith("?id=")) return json({ lead });
     if (path.startsWith("/log")) return json({ log: [] });
     if (path.startsWith("/invoice-from")) return json({ from: { name: "J", bank: "B" }, no: "1226", quoteNo: "Q1226" });
@@ -89,6 +97,8 @@ const press = async (name: string) => {
 beforeEach(() => {
   pdf.fail = false;
   pdf.made = 0;
+  pdf.of = null;
+  readFails = false;
   answer = () => undefined;
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
@@ -237,6 +247,133 @@ describe("send the invoice", () => {
     await waitFor(() => expect(to("/send")).toHaveLength(1));
     expect(papers()).toHaveLength(1);
     expect(papers()[0].body.invoice).toMatchObject({ lines: [{ desc: "Portraits", rate: 700 }] });
+  });
+});
+
+describe("the lead changed since it was on screen", () => {
+  const lines = [{ desc: "Portraits", qty: 1, rate: 600 }];
+  const b = { due: "2099-01-01" };
+  const bill = { no: "1226", at: ago(1), date: "2026-12-04", lines, paid: 0, b };
+  const quote = { ...bill, no: "Q1226" };
+  const paid = { payments: [{ at: ago(0), amount: 200, how: "Zelle", ref: "p1" }] };
+  const shot = (o: object = {}) => page(base({ stage: "Shot", invoices: [bill], ...o } as never));
+  const nothing = () => expect([to("/draft"), to("/send")]).toEqual([[], []]);
+
+  it("a part payment logged on this page while it waits: it stops, and the next Send carries the new balance", async () => {
+    shot();
+    await press("Send invoice");
+    fireEvent.click(await button("Edit money"));
+    fireEvent.click(await button("Log payment"));
+    fireEvent.change(screen.getByLabelText("Amount in dollars"), { target: { value: "200" } });
+    fireEvent.blur(screen.getByLabelText("Amount in dollars"));
+    fireEvent.click(await button("Log"));
+    await waitFor(() => expect(message().value).toContain("$400"));
+    await wait(21_000);
+    expect(await screen.findByText(/it is \$400 now\. Nothing was sent/)).toBeTruthy();
+    nothing();
+    await press("Send invoice");
+    await wait(21_000);
+    await waitFor(() => expect(to("/send")).toHaveLength(1));
+    expect(to("/draft")[0].body.text).toContain("$400");
+    expect(pdf.of?.payments).toMatchObject([{ amount: 200 }]);
+  });
+
+  it("a part payment from another screen after a failed send: the retry makes the PDF and the draft again", async () => {
+    shot();
+    answer = (s) => (s.path === "/send" && to("/send").length === 1 ? (json({ status: "not-sent" }, 409) as never) : undefined);
+    await press("Send invoice");
+    await wait(21_000);
+    await waitFor(() => expect(to("/send")).toHaveLength(1));
+    fireEvent.change(message(), { target: { value: "It is $600, less what you paid: $400." } });
+    elsewhere({ invoices: [{ ...bill, ...paid }] });
+    await press("Send invoice");
+    await wait(21_000);
+    expect(await screen.findByText(/it is \$400 now/)).toBeTruthy();
+    expect(to("/send")).toHaveLength(1);
+    await press("Send invoice");
+    await wait(21_000);
+    await waitFor(() => expect(to("/send")).toHaveLength(2));
+    expect(pdf.made).toBe(2);
+    expect(pdf.of?.payments).toMatchObject([{ amount: 200 }]);
+    expect(to("/draft")).toHaveLength(2);
+    expect(to("/draft")[1].body.id).toBe("d1");
+  });
+
+  it("paid in full from another screen: nothing goes", async () => {
+    shot();
+    await press("Send invoice");
+    elsewhere({ invoices: [{ ...bill, payments: [{ ...paid.payments[0], amount: 600 }] }] });
+    await wait(21_000);
+    expect(await screen.findByText("Invoice 1226 is paid. Nothing was sent.")).toBeTruthy();
+    nothing();
+  });
+
+  it("sent from another screen: nothing more goes, and it is not offered again", async () => {
+    page(base({ quotes: [quote] } as never));
+    await press("Send quote");
+    elsewhere({ stage: "Quoted", quotes: [{ ...quote, sentAt: ago(0) }] });
+    await wait(21_000);
+    expect(await screen.findByText("Quote Q1226 is already sent. Nothing more went out.")).toBeTruthy();
+    nothing();
+    expect(screen.queryByRole("button", { name: "Send quote" })).toBeNull();
+  });
+
+  it("a draft made on another screen is the one asked about and sent", async () => {
+    page(base({ quotes: [quote] } as never));
+    answer = (s) => (s.body.messageId === "none" ? (json({ status: "edited" }, 409) as never) : undefined);
+    await press("Send quote");
+    elsewhere({ events: [{ at: ago(0), kind: "drafted", ref: "d7", note: "Quote Q1226, portraits" }] });
+    await wait(21_000);
+    await waitFor(() => expect(to("/send")).toHaveLength(2));
+    expect(to("/send")[0].body.id).toBe("d7");
+    expect(to("/draft").map((s) => s.body.id)).toEqual(["d7"]);
+  });
+
+  it("the check itself fails: nothing goes", async () => {
+    page(base({ quotes: [quote] } as never));
+    await press("Send quote");
+    readFails = true;
+    await wait(21_000);
+    expect(await screen.findByText(/^Could not check the quote first, so nothing was sent/)).toBeTruthy();
+    nothing();
+  });
+
+  it("deleted from the lead: nothing goes", async () => {
+    page(base({ quotes: [quote] } as never));
+    await press("Send quote");
+    elsewhere({ quotes: [] });
+    await wait(21_000);
+    expect(await screen.findByText("Quote Q1226 is no longer on this lead. Nothing was sent.")).toBeTruthy();
+    nothing();
+  });
+
+  it("an invoice not saved yet: one made on another screen is not made twice", async () => {
+    shot({ invoices: undefined, quotes: [{ ...quote, b: undefined, sentAt: ago(9) }] });
+    await press("Send invoice");
+    elsewhere({ invoices: [bill] });
+    await wait(21_000);
+    expect(await screen.findByText(/was made on another screen/)).toBeTruthy();
+    expect(papers()).toEqual([]);
+    nothing();
+  });
+
+  it("an invoice not saved yet: a deposit that came in meanwhile stops it, and comes off", async () => {
+    shot({ invoices: undefined, quotes: [{ ...quote, b: undefined, sentAt: ago(9) }] });
+    await press("Send invoice");
+    elsewhere({ deposit: true, depositPaid: 100 });
+    await wait(21_000);
+    expect(await screen.findByText(/^The numbers on this lead changed/)).toBeTruthy();
+    expect(papers()).toEqual([]);
+    nothing();
+    expect(screen.getByLabelText<HTMLInputElement>(/paid/i).value).not.toBe("0");
+  });
+
+  it("names the paper to the lock, so two screens in the same second send one mail", async () => {
+    page(base({ quotes: [quote] } as never));
+    await press("Send quote");
+    await wait(21_000);
+    await waitFor(() => expect(to("/send")).toHaveLength(1));
+    expect(to("/send")[0].body.paper).toMatch(/:Q1226:/);
   });
 });
 

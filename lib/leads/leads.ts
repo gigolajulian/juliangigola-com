@@ -557,8 +557,9 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
     // The same for a quote: "Quote Q1226".
     const quoted = c.mailed ? next.quotes?.filter((v) => !v.sentAt && namesQuote(c.mailed!, v.no)) : undefined;
     if (quoted?.length) next.quotes = next.quotes!.map((v) => (quoted.includes(v) ? { ...v, sentAt: event.at } : v));
-    const move = quoted?.length ? SENDS.quote : sent?.length ? SENDS.invoice : undefined;
-    if (move && !next.outcome && (move.from as readonly Stage[]).includes(next.stage)) {
+    // One mail can name both: the move is the one this stage takes.
+    const move = [quoted?.length && SENDS.quote, sent?.length && SENDS.invoice].find((m) => m && (m.from as readonly Stage[]).includes(next.stage));
+    if (move && !next.outcome) {
       Object.assign(next, { stage: move.to, stageAt: event.at, flags: next.flags?.filter((f) => f !== "no-deposit") });
       next.events = [...next.events, { at: event.at, kind: "stage" as const, note: move.to }].slice(-KEEP);
     }

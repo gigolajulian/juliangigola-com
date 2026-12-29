@@ -33,11 +33,14 @@ export async function POST(request: Request) {
   // The message he saw is required: a draft edited in Gmail since must not go out unseen.
   if (!id || !messageId) return json({ error: "Which draft, and which version of it?" }, 400);
 
+  // The quote or invoice on it, as the desk names it: one paper goes out once, whichever draft it is on.
+  const paper = typeof b?.paper === "string" && b.paper.length <= 160 ? b.paper : undefined;
+
   // Read before the lock so a sent copy can be marked sent; the lock re-reads it before sending.
   const draft = await readDraft(env.GCAL_OAUTH, id).catch(logged("send: draft read"));
   let result;
   try {
-    result = await lockOp(env, "sendDraft", { id, messageId });
+    result = await lockOp(env, "sendDraft", { id, messageId, paper });
   } catch (e) {
     console.error("send: lock", String(e));
     return json({ status: "unknown", error: "No answer yet. Nothing is sent twice: check again in a minute." }, 503);

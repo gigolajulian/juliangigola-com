@@ -1815,6 +1815,7 @@ export function LeadDesk({
                           patch={patch}
                           replyTo={replyTo}
                           hold={(on) => setGoing(on ? sending : null)}
+                          onRead={take}
                           onSent={(say, after) => {
                             setNote(say);
                             setGoing(null);

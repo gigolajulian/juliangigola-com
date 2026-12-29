@@ -274,7 +274,7 @@ describe("a PDF on the mail", () => {
   };
   const made = async (body: unknown = DOC) =>
     ((await (await call(POST, "POST", "", body)).json()) as { draft: { id: string; messageId: string } }).draft;
-  const send = async (d: { id: string; messageId: string }) => (await call(SEND, "POST", "", d)).json() as Promise<{ status: string; lead?: Lead }>;
+  const send = async (d: { id: string; messageId: string; paper?: string }) => (await call(SEND, "POST", "", d)).json() as Promise<{ status: string; lead?: Lead }>;
   const seed = async (o: Partial<Lead>) => {
     const s = (await sealer(LEADS_KEY))!;
     const at = "2026-12-01T00:00:00.000Z";
@@ -326,6 +326,32 @@ describe("a PDF on the mail", () => {
     expect((await stored()).stage).toBe("Call booked");
     expect(await send(d)).toMatchObject({ status: "sent", again: true, lead: { stage: "Quoted" } });
     expect(sends).toBe(1);
+  });
+
+  it("two screens, two drafts of one paper, the same second: one mail, and both hear it went", async () => {
+    await seed({ stage: "Call booked" });
+    const [a, b] = [await made(), await made()];
+    const out = await Promise.all([a, b].map((d) => send({ ...d, paper: "a1:Q1226:x" })));
+    expect(sends).toBe(1);
+    expect(out.map((r) => r.status)).toEqual(["sent", "sent"]);
+    // Another paper still goes.
+    expect(await send({ ...(await made()), paper: "a1:Q1227:x" })).toMatchObject({ status: "sent" });
+    expect(sends).toBe(2);
+  });
+
+  it("a first draft Gmail refused does not hold the paper back", async () => {
+    const [a, b] = [await made(), await made()];
+    sendMode = "refuse";
+    expect((await send({ ...a, paper: "a1:Q1226:x" })).status).toBe("not-sent");
+    sendMode = "ok";
+    expect((await send({ ...b, paper: "a1:Q1226:x" })).status).toBe("sent");
+    expect(sends).toBe(1);
+  });
+
+  it("one mail that names an old quote and the invoice moves Shot to Invoiced", async () => {
+    const stored = await seed({ stage: "Shot" });
+    const now = applyLeadEvent(await stored(), MAIL.to, { event: { at: iso(), kind: "replied", ref: "s9" }, mailed: "Quote Q1226 and Invoice 1226" });
+    expect(now.stage).toBe("Invoiced");
   });
 
   it("starts no lead for someone the desk does not hold", async () => {

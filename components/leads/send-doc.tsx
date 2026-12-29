@@ -13,7 +13,7 @@ import { makePdf, PAGE_B_CSS, PageB } from "@/components/leads/invoice";
 import { UNDO_S, useUndoWindow } from "@/components/leads/undo-window";
 import { useUnsaved } from "@/components/leads/unsaved";
 import { adminCall } from "@/lib/admin/admin-call";
-import { docAmount, docDays, docMail, fieldsOf, linesOf, mailName, movesTo, type DocFields, type DocToSend } from "@/lib/leads/doc-send";
+import { docAmount, docDays, docMail, fieldsOf, linesOf, mailName, movesTo, type DocFields, type DocToSend, docOf, isOut, papersOf, paperSays } from "@/lib/leads/doc-send";
 import { balance, depositOfLead, dueOf, namesInvoice, namesQuote, pageWords, shortDate, subtotal, usdTrim, type Crop, type Invoice, type InvoiceDetails, type InvoiceFrom } from "@/lib/leads/invoice";
 import { loadImage, shrink, toneFor } from "@/lib/leads/invoice-photo";
 import { deskCall, now, shootDay, ymdPT, type Patch } from "@/lib/leads/lead-desk";
@@ -63,6 +63,7 @@ export function SendDoc({
   patch,
   replyTo,
   hold,
+  onRead,
   onSent,
   later,
   more,
@@ -75,6 +76,8 @@ export function SendDoc({
   replyTo?: string;
   /** On from Send until it is out, undone or failed: the page keeps this step. */
   hold: (on: boolean) => void;
+  /** The lead as the server has it now: the page shows that one. */
+  onRead: (l: Lead) => void;
   /** Sent. `after`: the lead as the send left it; missing when it could not be written. */
   onSent: (say: string, after?: Lead) => void;
   /** The way out: Tomorrow for a step that is due, Not now for a paper he asked for ahead of it. */
@@ -88,8 +91,10 @@ export function SendDoc({
   const Noun = quote ? "Quote" : "Invoice";
   const first = l.name.split(" ")[0] || "there";
 
-  const [start] = React.useState(() => fieldsOf(lead, doc));
-  const [f, setF] = React.useState<DocFields>(start);
+  // What he has not typed over follows the lead: a deposit logged while this is open comes off.
+  const start = fieldsOf(lead, doc);
+  const [edits, setEdits] = React.useState<Partial<DocFields>>({});
+  const f: DocFields = { ...start, ...edits };
   const [typed, setTyped] = React.useState<string | null>(null);
   const [photo, setPhoto] = React.useState<Photo | null>(null);
   const [from, setFrom] = React.useState<InvoiceFrom | null>(null);
@@ -102,12 +107,16 @@ export function SendDoc({
   const [unsure, setUnsure] = React.useState(!!before?.unsure);
   const [gone, setGone] = React.useState(!!before?.sent);
 
-  // What an earlier try finished. The paper is on the lead too, but the lead may not be back yet.
-  const saved = React.useRef<{ doc: Invoice; lead: Lead } | null>(null);
-  const file = React.useRef<{ no: string; name: string; data: string } | null>(null);
-
-  const [made, setMade] = React.useState(doc.made);
-  if (!made && doc.made) setMade(doc.made);
+  // The PDF of an earlier try, good while the paper says the same.
+  const file = React.useRef<{ says: string; name: string; data: string } | null>(null);
+  // The paper itself is read from the lead each time, never kept: a payment logged while this is open is on it.
+  const [savedNo, setSavedNo] = React.useState<string>();
+  const byNo = (at: Lead, no?: string) => papersOf(at, kind).find((d) => d.no === no);
+  const made = byNo(lead, savedNo) ?? byNo(lead, doc.made?.no);
+  const latest = React.useRef(lead);
+  React.useLayoutEffect(() => {
+    latest.current = lead;
+  }, [lead]);
 
   React.useEffect(() => {
     let live = true;
@@ -163,13 +172,11 @@ export function SendDoc({
 
   const set = (k: keyof DocFields) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const v = k === "desc" ? e.target.value.slice(0, 48) : e.target.value.replace(k === "photos" ? /\D/g : /[^\d.]/g, "");
-    setF((o) => ({ ...o, [k]: v }));
+    setEdits((o) => ({ ...o, [k]: v }));
   };
 
   /** Saved once. A quote that nothing was changed on becomes its invoice, as "Make invoice" does. */
   async function save(): Promise<{ doc: Invoice; lead: Lead }> {
-    const has = saved.current ?? (made ? { doc: made, lead } : null);
-    if (has) return has;
     const same = doc.from && f.amount === start.amount && f.paid === start.paid && (!photo || photo.key === doc.from.b?.photo);
     let after: Lead;
     if (same) after = await patch({ quoteToInvoice: doc.from!.no });
@@ -186,12 +193,38 @@ export function SendDoc({
     }
     const it = (quote ? after.quotes : after.invoices)?.at(-1);
     if (!it) throw new Error(`The ${noun} did not save.`);
-    setMade(it);
-    return (saved.current = { doc: it, lead: after });
+    setSavedNo(it.no);
+    return { doc: it, lead: after };
+  }
+
+  /** The paper as the server has it now, against what was on screen at the press. Null: nothing may go, and he is told why. */
+  async function check(): Promise<{ doc: Invoice; lead: Lead } | null> {
+    const { lead: read } = await deskCall<{ lead: Lead }>({ path: `?id=${encodeURIComponent(l.id!)}` }).catch((e: unknown) => {
+      throw new Error(`Could not check the ${noun} first, so nothing was sent. ${errorText(e)}`);
+    });
+    // A read can lag a write this page has the answer to.
+    const at = (read.rev ?? 0) < (latest.current.rev ?? 0) ? latest.current : read;
+    const stop = (say: string) => (onRead(at), setNote(say), null);
+    const close = (say: string) => (onSent(say, at), null);
+    // Not saved yet: one that another screen saved since, or numbers that moved.
+    const it = made ? byNo(at, made.no) : papersOf(at, kind).findLast((d) => !byNo(lead, d.no));
+    if (it && isOut(at, it)) return close(`${Noun} ${it.no} is already sent. Nothing more went out.`);
+    if (!made) {
+      if (it) return stop(`${Noun} ${it.no} was made on another screen. Nothing was sent. Check it, then send.`);
+      const next = docOf(at, kind, now());
+      if (JSON.stringify([fieldsOf(at, next), next.from?.lines]) !== JSON.stringify([start, doc.from?.lines]))
+        return stop("The numbers on this lead changed. Nothing was sent. Check them, then send.");
+      return save();
+    }
+    if (!it) return close(`${Noun} ${made.no} is no longer on this lead. Nothing was sent.`);
+    if (!quote && balance(it) <= 0) return close(`Invoice ${it.no} is paid. Nothing was sent.`);
+    if (paperSays(at, kind, it) !== paperSays(lead, kind, made))
+      return stop(`${Noun} ${it.no} changed: it is ${docAmount(kind, it as Invoice)} now. Nothing was sent. Check it, then send.`);
+    return { doc: it as Invoice, lead: at };
   }
 
   type Answer = { sent?: boolean; unsure?: boolean; gone?: boolean; say: string; lead?: Lead };
-  async function ask(body: { id: string; messageId: string }): Promise<Answer> {
+  async function ask(body: { id: string; messageId: string; paper: string }): Promise<Answer> {
     const res = await fetch("/api/leads/send", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -228,7 +261,8 @@ export function SendDoc({
     setBusy(true);
     setNote(null);
     try {
-      const has = await save();
+      const has = await check();
+      if (!has) return;
       const { no } = has.doc;
       // The server's own numbers, against the ones on the screen when he pressed Send.
       if (docAmount(kind, has.doc) !== amount) throw new Error(`${Noun} ${no} came out at ${docAmount(kind, has.doc)}. Check it, then send.`);
@@ -236,20 +270,26 @@ export function SendDoc({
       // Written from the paper as saved: its day is the server's.
       const say = typed ?? docMail(kind, first, has.doc);
       const key = `${l.id}:${no}`;
+      // Its day too: a number can come back after a paper is deleted.
+      const paper = `${key}:${has.doc.at}`;
+      const says = paperSays(has.lead, kind, has.doc);
+      const holds = `${says}${say}`;
       // An earlier try's draft: from this visit, or logged on the lead before a reload.
-      const logged = has.lead.events.findLast((e) => e.kind === "drafted" && !!e.note && (quote ? namesQuote : namesInvoice)(e.note, no))?.ref;
-      let draft = drafts.get(key) ?? (logged ? { id: logged } : undefined);
+      const logged = has.lead.events.findLast((e) => e.kind === "drafted" && e.at >= has.doc.at && !!e.note && (quote ? namesQuote : namesInvoice)(e.note, no))?.ref;
+      let draft = drafts.get(key);
+      // Another screen's is newer than the one from here.
+      if (logged && logged !== draft?.id) draft = { id: logged };
       // He was told it left Gmail and pressed Send again: a new one.
       if (draft?.gone) draft = undefined;
       else if (draft && (draft.unsure || !draft.messageId)) {
-        const was = await ask({ id: draft.id, messageId: ASK });
+        const was = await ask({ id: draft.id, messageId: ASK, paper });
         if (was.sent || was.unsure || was.gone) return finish(key, draft, was, no);
       }
-      if (file.current?.no !== no) {
+      if (file.current?.says !== says) {
         const pdf = await makePdf(has.doc, l, has.lead, photo && photo.key === has.doc.b?.photo ? photo.src : undefined);
-        file.current = { no, name: mailName(pdf.name), data: await base64(pdf) };
+        file.current = { says, name: mailName(pdf.name), data: await base64(pdf) };
       }
-      if (!draft || draft.holds !== say) {
+      if (!draft || draft.holds !== holds) {
         const { name, data } = file.current!;
         const o = await deskCall<{ draft: { id: string; messageId: string } }>({
           path: "/draft",
@@ -264,10 +304,10 @@ export function SendDoc({
             ...(draft ? { id: draft.id } : {}),
           }),
         });
-        draft = { id: o.draft.id, messageId: o.draft.messageId, holds: say };
+        draft = { id: o.draft.id, messageId: o.draft.messageId, holds };
         drafts.set(key, draft);
       }
-      finish(key, draft, await ask({ id: draft.id, messageId: draft.messageId! }), no);
+      finish(key, draft, await ask({ id: draft.id, messageId: draft.messageId!, paper }), no);
     } catch (e) {
       setNote(navigator.onLine === false ? "Offline. Send again when you are back." : errorText(e));
     } finally {
