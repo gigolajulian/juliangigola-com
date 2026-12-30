@@ -1,4 +1,4 @@
-import { balance, isSettled, type Invoice, type Quote } from "./invoice";
+import { balance, isOpen, type Invoice, type Quote } from "./invoice";
 import { markSent } from "./paper";
 import { DAY_MS } from "@/lib/time-zone";
 import { sessionIso } from "./shoot-day";
@@ -180,6 +180,10 @@ export type LeadPatch = {
   payment?: { amount?: number; date?: string; method?: string; ref?: string; undo?: string; invoice?: string };
   /** A new quote, checked as an invoice is (`cleanQuote`); numbered Q1226 by the server. */
   quoteDoc?: unknown;
+  /** An unsent quote or invoice, by its number, with a new page (`editPaper`). */
+  paperEdit?: { no: string; page: unknown };
+  /** An invoice canceled, restored, or its client told (`cancelInvoice`). */
+  invoiceCancel?: { no: string; what: "cancel" | "restore" | "told" };
   /** A quote's number: it becomes an invoice, numbered as a new one is. */
   quoteToInvoice?: string;
   /** The whole list of people on the lead, replacing what was there. */
@@ -565,7 +569,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   // A payment that is not a deposit goes on the invoice it names, whatever the amount (part of it, or all), or on the one
   // unpaid invoice of exactly that balance. It is a row on that invoice: paid once the rows bring the balance to nothing.
   if (event.kind === "payment" && c.settles && event.amount && next.invoices?.length) {
-    const open = next.invoices.filter((v) => !isSettled(v));
+    const open = next.invoices.filter(isOpen);
     const same = open.filter((v) => Math.abs(balance(v) - event.amount!) < 0.005);
     const hit = (c.invoiceNo && open.find((v) => v.no === c.invoiceNo)) || (same.length === 1 ? same[0] : undefined);
     const row = { at: event.at, amount: event.amount, how: "Stripe", ref: event.ref ?? `stripe:${event.at}` };

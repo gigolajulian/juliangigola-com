@@ -48,13 +48,13 @@ export function docRows(leads: LeadSummary[], mail: DeskMail[] | null, docs: Doc
     }),
     ...(docs.quotes ?? []).filter((q) => !trashed.has(q.lead)).map((q) => {
       const l = byId.get(q.lead);
-      const late = !q.invoicedAs && l?.stage === "Quoted" && isLate(l, now());
-      return doc(`quote:${q.no}`, "Quotes", `Quote ${q.no}, ${q.name}`, `${usd(subtotal(q.lines))}, ${q.invoicedAs ? "invoiced" : q.sentAt ? "sent" : "not sent"}`, paper(q), l, late);
+      const late = !q.invoicedAs && !q.replacedBy && l?.stage === "Quoted" && isLate(l, now());
+      return doc(`quote:${q.no}`, "Quotes", `Quote ${q.no}, ${q.name}`, `${usd(subtotal(q.lines))}, ${q.invoicedAs ? "invoiced" : q.replacedBy ? "replaced" : q.sentAt ? "sent" : "not sent"}`, paper(q), l, late);
     }),
     ...(docs.invoices ?? []).filter((i) => !trashed.has(i.lead)).map((i) => {
       const late = overdue(i, today);
       const state = late ? `late, was due ${shortDate(dueOf(i))}` : invoiceState(i, today).toLowerCase();
-      return doc(`invoice:${i.no}`, "Invoices", `Invoice ${i.no}, ${i.name}`, `${usd(state === "paid" ? subtotal(i.lines) : balance(i))}, ${state}`, paper(i), byId.get(i.lead), late);
+      return doc(`invoice:${i.no}`, "Invoices", `Invoice ${i.no}, ${i.name}`, `${usd(state === "paid" || state === "canceled" ? subtotal(i.lines) : balance(i))}, ${state}`, paper(i), byId.get(i.lead), late);
     }),
     ...live
       .filter((l) => l.contract === "Sent" || l.contract === "Signed")

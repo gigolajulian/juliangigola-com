@@ -46,6 +46,11 @@ export type Invoice = {
   paidAt?: string;
   unpaid?: boolean;
   sentAt?: string;
+  /** When its page was last changed by hand. A paper that is sent is never changed. */
+  editedAt?: string;
+  /** An invoice he canceled: it counts nowhere and can be restored. `toldAt`: the client knows, by his word. */
+  canceledAt?: string;
+  toldAt?: string;
   /** Money taken against it after it was made: a Stripe payment matched to it, or one he logged (Zelle, cash). `ref` is the
    *  payment event's, so a webhook retry adds nothing and an undo finds its row. */
   payments?: InvoicePayment[];
@@ -53,31 +58,37 @@ export type Invoice = {
 export type InvoicePayment = { at: string; amount: number; how: string; ref: string };
 /** A quote (`lead.quotes`): the same page titled QUOTE, numbered Q1226 in its own series; `b.due` is the day it is valid until.
  *  Kept apart from `lead.invoices`, so nothing that counts money owed ever counts a quote. `invoicedAs`: the invoice it became. */
+/** `replacedBy`: the newer quote of the same job; this one is only for reading. */
 /** `deposit`: what books the date, as the quote said when it was made. None on one from before 2026-12-30 (`depositWas`). */
-export type Quote = Invoice & { invoicedAs?: string; deposit?: number };
+export type Quote = Invoice & { invoicedAs?: string; replacedBy?: string; deposit?: number };
 /** Invoices made before the activity log count as paid: read here, no record rewritten. */
 export const PAID_BEFORE = "2026-11-12";
-type Settles = Pick<Invoice, "paidAt" | "unpaid" | "at" | "payments"> & Partial<Pick<Invoice, "lines" | "paid">>;
+type Settles = Pick<Invoice, "paidAt" | "unpaid" | "at" | "payments" | "canceledAt"> & Partial<Pick<Invoice, "lines" | "paid">>;
 /** Its payments bring it to nothing left. */
 const paidDown = (i: Settles) => !!i.payments?.length && balance({ lines: i.lines ?? [], paid: i.paid ?? 0, payments: i.payments }) <= 0;
 /** Paid: marked by hand, paid down to nothing by its payments, or made before the activity log. */
 export const isSettled = (i: Settles) => !!i.paidAt || paidDown(i) || (!i.unpaid && i.at < PAID_BEFORE);
+/** Counts as billed: everything but a canceled one. */
+export const isBilled = (i: Pick<Invoice, "canceledAt">) => !i.canceledAt;
+/** Still owed: billed, and not paid. */
+export const isOpen = (i: Settles) => isBilled(i) && !isSettled(i);
 /** When it was paid: his mark, else the payment that cleared it. */
 export const paidOn = (i: Settles) => i.paidAt ?? (paidDown(i) ? i.payments!.at(-1)!.at : undefined);
 /** Design B carries its due date; an invoice from before design B is due 14 days after its date. */
 export const dueOf = (i: Pick<Invoice, "date" | "b">) =>
   i.b?.due ?? new Date(Date.parse(`${i.date}T12:00:00Z`) + 14 * DAY_MS).toISOString().slice(0, 10);
 /** Unpaid and past its due date on `today` (YYYY-MM-DD, Pacific). */
-export const overdue = (i: Settles & Pick<Invoice, "date" | "b">, today: string) => !isSettled(i) && dueOf(i) < today;
-export type DocState = "Draft" | "Sent" | "Partly paid" | "Paid" | "Overdue" | "Invoiced";
-/** An invoice's state, worked out each time, never stored: Paid beats Overdue beats Partly paid beats Sent. Draft is made, not mailed yet. */
+export const overdue = (i: Settles & Pick<Invoice, "date" | "b">, today: string) => isOpen(i) && dueOf(i) < today;
+export type DocState = "Draft" | "Sent" | "Partly paid" | "Paid" | "Overdue" | "Invoiced" | "Replaced" | "Canceled";
+/** An invoice's state, worked out each time, never stored: Canceled beats Paid beats Overdue beats Partly paid beats Sent. Draft is made, not mailed yet. */
 export function invoiceState(i: Invoice, today: string): DocState {
+  if (i.canceledAt) return "Canceled";
   if (isSettled(i)) return "Paid";
   if (overdue(i, today)) return "Overdue";
   if (paidIn(i) > 0) return "Partly paid";
   return i.sentAt ? "Sent" : "Draft";
 }
-export const quoteState = (q: Quote): DocState => (q.invoicedAs ? "Invoiced" : q.sentAt ? "Sent" : "Draft");
+export const quoteState = (q: Quote): DocState => (q.invoicedAs ? "Invoiced" : q.replacedBy ? "Replaced" : q.sentAt ? "Sent" : "Draft");
 /** A sent mail's subject or attachment names (`text`) name invoice `no`: "Invoice 1126", "INVOICE 1126-2 - CLIENT.pdf". Never 1126 inside 1126-2 or 11260, and only beside the word invoice, so "1126 Main St" is not one. */
 export const namesInvoice = (text: string, no: string) =>
   /invoice/i.test(text) && /^[\d-]+$/.test(no) && new RegExp(`(?<![\\dA-Za-z-])${no}(?!\\d|-\\d)`).test(text);
@@ -222,7 +233,7 @@ export function stateChip(i: Invoice | Quote, today: string, day: (iso: string) 
     const n = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${dueOf(i)}T12:00:00Z`)) / DAY_MS);
     return { s, label: `Overdue ${n} day${n === 1 ? "" : "s"}` };
   }
-  const when = s === "Paid" ? paidOn(i) : s === "Sent" ? i.sentAt : undefined;
+  const when = s === "Paid" ? paidOn(i) : s === "Sent" ? i.sentAt : s === "Canceled" ? i.canceledAt : undefined;
   return { s, label: when ? `${s} ${day(when)}` : s };
 }
 
@@ -234,7 +245,7 @@ export function deskTotals(invs: Invoice[], today: string) {
     over = 0,
     paid = 0;
   for (const i of invs) {
-    if (!isSettled(i)) {
+    if (isOpen(i)) {
       left += balance(i);
       if (overdue(i, today)) over += balance(i);
     }

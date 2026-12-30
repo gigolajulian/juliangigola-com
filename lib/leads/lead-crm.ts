@@ -12,7 +12,7 @@ import { canonicalEmail } from "@/lib/seal";
 import { siteBooked } from "@/lib/leads/job";
 import { sessionIso } from "@/lib/leads/shoot-day";
 import { isStage, listStage, outcomeOf, stalledAt, STAGES, WON, type Lead, type LeadEvent, type Person, type ShootPlan, type Stage, type Task } from "./leads";
-import { balance, dueOf, isSettled, PAID_BEFORE } from "./invoice";
+import { balance, dueOf, isOpen, PAID_BEFORE } from "./invoice";
 import { csvCell, paidTotal, type MasterEntry } from "./activity-log";
 import { byCodeUnit } from "@/lib/utils";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
@@ -568,7 +568,7 @@ export function ledger(all: (Lead & { id?: string })[], now: number, master: Mas
     if (paid <= 0 && l.firstAt < PAID_BEFORE) continue;
     const left = Math.max(0, l.quote - paid);
     if (left <= 0) continue;
-    const open = (l.invoices ?? []).filter((i) => !isSettled(i) && balance(i) > 0).sort((a, b) => byCodeUnit(dueOf(a), dueOf(b)))[0];
+    const open = (l.invoices ?? []).filter((i) => isOpen(i) && balance(i) > 0).sort((a, b) => byCodeUnit(dueOf(a), dueOf(b)))[0];
     const due = open && dueOf(open);
     const late = due ? Math.round((Date.parse(today) - Date.parse(due)) / DAY_MS) : 0;
     const state: OwedRow["state"] = open
@@ -662,7 +662,7 @@ export function leadsCsv(leads: Lead[], paid: Record<string, number> = {}): stri
       sourceGroup(l.source),
       l.quote,
       paid[l.email] ?? 0,
-      (l.invoices ?? []).filter((v) => !isSettled(v)).reduce((n, v) => n + balance(v), 0),
+      (l.invoices ?? []).filter(isOpen).reduce((n, v) => n + balance(v), 0),
       l.lostReason,
       l.firstAt,
       l.lastAt,
