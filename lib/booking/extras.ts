@@ -1,7 +1,7 @@
 import { isSession, photosOf, priceOfEvent, SESSIONS } from "@/lib/booking/catalog";
 import { EVENTS, type Rule } from "@/lib/booking/rules";
 import { depositFor } from "@/lib/leads/deposit-terms";
-import { RATES, type ExtraKey } from "@/lib/rates";
+import { halfOf, RATES, type ExtraKey } from "@/lib/rates";
 
 /* ── extras on a paid session ─────────────────────────────────────
  * Picked on the details step (Julian, 2026-12-27). They go on the balance and the deposit stays,
@@ -83,11 +83,17 @@ export const extraMinutes = (slug: string, raw: unknown) => {
 /** The most minutes this session's extras can add: what a "tight" start has no room for. */
 export const longerBy = (slug: string) => addUp(known(slug));
 
-/** The deposit in dollars for a session and its extras: the one place that says it, for the charge, the screens and the mails.
-    Half of the whole with Portraits added, to the nearest $10 so a refund's share is whole dollars; else the session's own. */
-export function depositWith(slug: string, raw?: unknown): number {
+/** What a session and its extras cost together, or null where no price is set. */
+export const totalOf = (slug: string, raw?: unknown): number | null => {
   const price = priceOfEvent(slug);
-  return parseExtras(slug, raw).editorial && price != null ? Math.round((price + extrasTotal(slug, raw)) / 20) * 10 : depositFor(slug);
+  return price == null ? null : price + extrasTotal(slug, raw);
+};
+
+/** The deposit in dollars for a session and its extras: the one place that says it, for the charge, the screens and the mails.
+    Half of the whole with Portraits added, else half of the session alone (`depositFor`): its other extras are all balance. */
+export function depositWith(slug: string, raw?: unknown): number {
+  const total = totalOf(slug, raw);
+  return parseExtras(slug, raw).editorial && total != null ? halfOf(total) : depositFor(slug);
 }
 
 /** What a booking promises, as its session lists it. Digitals are unretouched with no count; Portraits added bring theirs. */

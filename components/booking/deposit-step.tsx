@@ -3,6 +3,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { depositWith } from "@/lib/booking/extras";
+import { depositFor } from "@/lib/leads/deposit-terms";
 import type { Status } from "@/lib/booking/deposit";
 import { DEPOSIT_POLICY, MINI_POLICY, type Booking } from "@/lib/booking/rules";
 import { getJson, postJson } from "@/lib/http";
@@ -225,9 +226,13 @@ export function DepositStep({
   const make = async (): Promise<{ clientSecret: string; intentId: string } | null> => {
     const key = JSON.stringify(body);
     if (kept.current?.key === key) return kept.current.made;
-    const r = await postJson<{ clientSecret: string; intentId: string; amount?: number }>("/api/deposit", { ...body, hold: holdId() });
+    const r = await postJson<{ clientSecret: string; intentId: string; amount?: number }>("/api/deposit", { ...body, hold: holdId(), shown: usd });
     if (!r.ok && (r.code === "taken" || r.code === "held")) {
       setStage(r.code);
+      return null;
+    }
+    if (!r.ok && r.code === "price") {
+      back(r.error ?? PAY_FAILED);
       return null;
     }
     if (!r.ok) throw new Error(r.error ?? String(r.status));
@@ -499,7 +504,9 @@ export function DepositStep({
     setChecking(false);
     if (!r.ok) return setGiftSays(r.status === 0 ? GIFT_OFFLINE : (r.error ?? GIFT_OFFLINE));
     if (!r.data.valid) return setGiftSays(GIFT_REASON[r.data.reason ?? "none"] ?? GIFT_REASON.none);
-    if ((r.data.cents ?? 0) < usd * 100) return setGiftSays(GIFT_SHORT);
+    // A deposit gift is for the deposit, whatever it was when it was bought; not for one an extra raised (the route says the same).
+    const whole = r.data.kind === "deposit" && usd === depositFor(body.slug);
+    if (!whole && (r.data.cents ?? 0) < usd * 100) return setGiftSays(GIFT_SHORT);
     setGift({ code, kind: r.data.kind === "full" ? "full" : "deposit", label: r.data.label ?? "Session" });
   };
   /* The gift path: no card and no intent. The server books the time and spends the code in one step, and answers booked. */

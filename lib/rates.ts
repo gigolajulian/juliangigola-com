@@ -1,5 +1,5 @@
 /* ── my public prices, other than the sessions' own ───────────────
- * `content/rates.json`, checked at build: deposits, the model test, extras and travel. A session's price, photos and
+ * `content/rates.json`, checked at build: the model test, extras and travel. A deposit is half its session's price (`halfOf`). A session's price, photos and
  * words are in `content/site.json`, which Pages and work edits too. Still typed elsewhere: an extra gallery photo
  * (`lib/proofs/`) and cover design (`lib/booking/service-pages.ts`). The repo is public: a private rate never goes in either file.
  * A bad field throws, so the deploy fails and the site keeps its last good prices.
@@ -18,8 +18,6 @@ export const EXTRAS = [...PRICED, "editorial"] as const;
 export type ExtraKey = (typeof EXTRAS)[number];
 
 export type Rates = {
-  /** Dollars that hold the date, by event slug. */
-  deposits: Record<PaidSlug, number>;
   /** Not in site.json: listed there it would join the forms, the menus and the search data. */
   modelTest: { from: number; includes: string[]; turnaround: string };
   extras: Record<(typeof PRICED)[number], number>;
@@ -30,6 +28,11 @@ export type Rates = {
   /** One way from downtown San Jose: free to `free` miles, `near` dollars to `nearMiles`, `far` to `farMiles`, then by quote. */
   travel: { free: number; nearMiles: number; near: number; farMiles: number; far: number };
 };
+
+/** The deposit on `usd` dollars: half, to the nearest $10 and up from the middle ($450 takes $230), so a refund's 90% or 70% is whole dollars. */
+export const halfOf = (usd: number) => Math.round(usd / 20) * 10;
+/** The least a paid session can cost: under it, half would not be a deposit in tens. */
+const LOWEST = 20;
 
 const { fail, str } = contentChecks(RATES_PATH);
 const obj = (v: unknown, path: string) => (isRecord(v) ? v : fail(path, "an object", v));
@@ -52,10 +55,8 @@ export function parseRates(v: unknown): Rates {
     includes: list(m.includes, "modelTest.includes"),
     turnaround: str(m.turnaround, "modelTest.turnaround"),
   };
-  const deposits = each(PAID, o.deposits, "deposits");
-  if (deposits["model-test"] > modelTest.from) fail("deposits.model-test", "no more than its price", deposits["model-test"]);
+  if (modelTest.from < LOWEST) fail("modelTest.from", `${LOWEST} or more`, modelTest.from);
   return {
-    deposits,
     modelTest,
     extras: each(PRICED, o.extras, "extras"),
     together: each(["off", "digitals"], o.together, "together"),
@@ -73,12 +74,11 @@ export function parseRates(v: unknown): Rates {
 
 export const RATES: Rates = parseRates(raw);
 
-/** Why a session's price cannot go on the site, or null when it can. Null is by quote; a price equal to the deposit leaves
-    nothing due and is allowed. The site editor and the build (`lib/content.ts`) both ask this. */
+/** Why a session's price cannot go on the site, or null when it can. Null is by quote. The site editor and the build (`lib/content.ts`) both ask this. */
 export function priceProblem(slug: string, price: unknown): string | null {
   if (price === null) return null;
   if (typeof price !== "number" || !Number.isInteger(price) || price <= 0) return "Use whole dollars above 0, or leave it empty.";
   // The site's "studio-digitals" books as "digitals"; every other session keeps its slug.
-  const deposit = RATES.deposits[(slug === "studio-digitals" ? "digitals" : slug) as PaidSlug];
-  return deposit && price < deposit ? `Below its $${deposit} deposit. Use $${deposit} or more.` : null;
+  const paid = (PAID as readonly string[]).includes(slug === "studio-digitals" ? "digitals" : slug);
+  return paid && price < LOWEST ? `Too low for a deposit of half. Use $${LOWEST} or more.` : null;
 }
