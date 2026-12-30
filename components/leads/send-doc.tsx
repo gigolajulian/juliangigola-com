@@ -1,24 +1,22 @@
 "use client";
 
 /* ── send the quote or the invoice from the lead page ─────────────
- * The step he is on, done in place: the numbers, the mail and the page it carries. Send waits UNDO_S with Undo and writes
- * nothing before that. Then, in order: the paper is saved on the lead (once), its PDF is made, the Gmail draft takes it, and the
- * draft is sent. The send route marks it sent and moves the stage. A retry picks up where the last try stopped, so there is
- * never a second paper or a second mail. A paper made before and not sent goes as it is.
+ * The step he is on, done in place: the numbers, the mail and the page it carries. How it goes out is in `paper-send.tsx`.
+ * A paper made before and not sent goes as it is.
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
-import { sendWords } from "@/components/leads/compose";
-import { makePdf, PAGE_B_CSS, PageB } from "@/components/leads/invoice";
-import { UNDO_S, useUndoWindow } from "@/components/leads/undo-window";
+import { PAGE_B_CSS, PageB } from "@/components/leads/invoice";
+import { usePaperSend } from "@/components/leads/paper-send";
+import { UNDO_S } from "@/components/leads/undo-window";
 import { useUnsaved } from "@/components/leads/unsaved";
 import { adminCall } from "@/lib/admin/admin-call";
-import { docAmount, docDays, docMail, fieldsOf, linesOf, mailName, movesTo, type DocFields, type DocToSend, docOf } from "@/lib/leads/doc-send";
+import { docAmount, docDays, docMail, fieldsOf, linesOf, movesTo, type DocFields, type DocToSend, docOf } from "@/lib/leads/doc-send";
 import { balance, depositOfLead, dueOf, pageWords, shortDate, subtotal, usdTrim, type Crop, type Invoice, type InvoiceDetails, type InvoiceFrom } from "@/lib/leads/invoice";
 import { loadImage, shrink, toneFor } from "@/lib/leads/invoice-photo";
 import { deskCall, now, shootDay, ymdPT, type Patch } from "@/lib/leads/lead-desk";
 import type { Lead, LeadSummary } from "@/lib/leads/leads";
-import { draftOf, mayGo, paperId, paperName, papersOf, paperSays } from "@/lib/leads/paper";
+import { papersOf } from "@/lib/leads/paper";
 import { SESSION_SHOTS } from "@/lib/leads/plan-frames";
 import { siteRateOf } from "@/lib/leads/rates";
 import { errorText } from "@/lib/utils";
@@ -26,21 +24,6 @@ import { errorText } from "@/lib/utils";
 type Photo = { src: string; key?: string; crop: Crop; tone: "dark" | "light" };
 const CENTER: Crop = { x: 0.5, y: 0.5, z: 1 };
 const fixed = () => {};
-
-const base64 = (file: File) =>
-  new Promise<string>((ok, no) => {
-    const r = new FileReader();
-    r.onload = () => ok(String(r.result).split(",")[1]);
-    r.onerror = () => no(new Error("Could not read the PDF."));
-    r.readAsDataURL(file);
-  });
-
-/** The Gmail draft of a paper, by lead and number. Kept past the step itself, so a step that closed while Gmail's answer was
-    missing takes up the same draft: the server sends a draft once, and a second draft would be a second mail. */
-type Draft = { id: string; messageId?: string; holds?: string; unsure?: boolean; sent?: boolean; gone?: boolean };
-const drafts = new Map<string, Draft>();
-/** No message has this id, so a send asked with it only settles an earlier one, or says the draft is still there. */
-const ASK = "none";
 
 /** The photo it starts with: the last paper's on this lead, else his own frame for the session. */
 async function firstPhoto(l: Lead): Promise<Photo> {
@@ -101,37 +84,10 @@ export function SendDoc({
   const [from, setFrom] = React.useState<InvoiceFrom | null>(null);
   const [nextNo, setNextNo] = React.useState("");
   const [days] = React.useState(() => docDays(now()));
-  const [note, setNote] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState(false);
-  // No answer from Gmail: only the same draft may be tried again, so nothing on it changes.
-  const before = doc.made && drafts.get(`${l.id}:${doc.made.no}`);
-  const [unsure, setUnsure] = React.useState(!!before?.unsure);
-  const [gone, setGone] = React.useState(!!before?.sent);
-
-  // The PDF of an earlier try, good while the paper says the same.
-  const file = React.useRef<{ says: string; name: string; data: string } | null>(null);
   // The paper itself is read from the lead each time, never kept: a payment logged while this is open is on it.
   const [savedNo, setSavedNo] = React.useState<string>();
   const byNo = (at: Lead, no?: string) => papersOf(at, kind).find((d) => d.no === no);
   const made = byNo(lead, savedNo) ?? byNo(lead, doc.made?.no);
-  const latest = React.useRef(lead);
-  React.useLayoutEffect(() => {
-    latest.current = lead;
-  }, [lead]);
-
-  React.useEffect(() => {
-    let live = true;
-    const fail = (e: unknown) => live && setNote(errorText(e));
-    deskCall<{ from: InvoiceFrom | null; no?: string; quoteNo?: string }>({ path: `/invoice-from?no=${days.date}` }).then((o) => {
-      if (!live) return;
-      setFrom(o.from);
-      setNextNo((quote ? o.quoteNo : o.no) ?? "");
-    }, fail);
-    firstPhoto(lead).then((p) => live && setPhoto((has) => has ?? p), fail);
-    return () => void (live = false);
-    // Once: what the lead lends it is what it had when the step opened.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // The shoot, never the call.
   const shoot = shootDay(l);
@@ -162,12 +118,41 @@ export function SendDoc({
   const text = typed ?? docMail(kind, first, asDoc);
   const words = pageWords(asDoc, quote ? depositOfLead({ ...lead, quotes: made ? [made] : undefined }) : 0);
 
-  const { left, start: startWindow, stop } = useUndoWindow((say) => {
-    setNote(say);
-    hold(false);
+  const out = usePaperSend({
+    kind,
+    l,
+    lead,
+    made,
+    start: doc.made?.no,
+    amount,
+    due: dueOf(asDoc),
+    typed,
+    photo,
+    replyTo,
+    hold,
+    onRead,
+    onSent,
+    save,
+    moved: (at) => {
+      const next = docOf(at, kind, now());
+      return JSON.stringify([fieldsOf(at, next), next.from?.lines]) !== JSON.stringify([start, doc.from?.lines]);
+    },
   });
-  const running = left !== null;
-  const held = running || busy || unsure;
+  const { left, running, busy, unsure, gone, held, note, setNote } = out;
+
+  React.useEffect(() => {
+    let live = true;
+    const fail = (e: unknown) => live && setNote(errorText(e));
+    deskCall<{ from: InvoiceFrom | null; no?: string; quoteNo?: string }>({ path: `/invoice-from?no=${days.date}` }).then((o) => {
+      if (!live) return;
+      setFrom(o.from);
+      setNextNo((quote ? o.quoteNo : o.no) ?? "");
+    }, fail);
+    firstPhoto(lead).then((p) => live && setPhoto((has) => has ?? p), fail);
+    return () => void (live = false);
+    // Once: what the lead lends it is what it had when the step opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const touched = typed !== null || JSON.stringify(f) !== JSON.stringify(start) || (!!photo && !photo.key && photo.crop !== CENTER);
   useUnsaved(!gone && (touched || held), false);
 
@@ -198,121 +183,6 @@ export function SendDoc({
     return { doc: it, lead: after };
   }
 
-  /** The paper as the server has it now, against what was on screen at the press. Null: nothing may go, and he is told why. */
-  async function check(): Promise<{ doc: Invoice; lead: Lead } | null> {
-    const { lead: read } = await deskCall<{ lead: Lead }>({ path: `?id=${encodeURIComponent(l.id!)}` }).catch((e: unknown) => {
-      throw new Error(`Could not check the ${noun} first, so nothing was sent. ${errorText(e)}`);
-    });
-    // A read can lag a write this page has the answer to.
-    const at = (read.rev ?? 0) < (latest.current.rev ?? 0) ? latest.current : read;
-    const next = docOf(at, kind, now());
-    const moved = JSON.stringify([fieldsOf(at, next), next.from?.lines]) !== JSON.stringify([start, doc.from?.lines]);
-    const may = mayGo(at, kind, made?.no, { lead, moved });
-    if ("go" in may) return may.go ? { doc: may.go as Invoice, lead: at } : save();
-    if (may.over) onSent(may.say, at);
-    else {
-      onRead(at);
-      setNote(may.say);
-    }
-    return null;
-  }
-
-  type Answer = { sent?: boolean; unsure?: boolean; gone?: boolean; stopped?: boolean; say: string; lead?: Lead };
-  async function ask(body: { id: string; messageId: string; no: string; paper: string }): Promise<Answer> {
-    const res = await fetch("/api/leads/send", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-      cache: "no-store",
-    }).catch(() => null);
-    // No answer at all: it may have landed.
-    if (!res) return { unsure: true, say: "No answer. Nothing is sent twice: try again in a minute." };
-    const o = (await res.json().catch(() => ({}))) as { status?: string; error?: string; lead?: Lead };
-    return {
-      sent: res.status === 200 && o.status === "sent",
-      // An answer that does not say, from a server that broke, may have sent too.
-      unsure: o.status === "unknown" || (res.status >= 500 && !o.status),
-      gone: o.status === "gone",
-      stopped: o.status === "stopped",
-      say: o.status === "edited" ? "Changed in Gmail since. Nothing sent. Send again uses the message written here." : sendWords(res.status, o).say,
-      lead: o.lead,
-    };
-  }
-
-  /** What an answer means here, kept with the draft for the next time this step opens. */
-  function finish(key: string, draft: Draft, a: Answer, no: string) {
-    setUnsure(!!a.unsure);
-    if (a.gone) {
-      drafts.set(key, { id: draft.id, gone: true });
-      return setNote("That draft is gone from Gmail: sent or discarded there. Look in Sent first. Send again makes a new one.");
-    }
-    drafts.set(key, { ...draft, unsure: a.unsure, sent: a.sent, ...(a.sent || a.unsure ? {} : { holds: undefined }) });
-    // Sent or paid from elsewhere in the meantime: the page shows the lead as it is.
-    if (a.stopped) return onSent(a.say, a.lead);
-    if (!a.sent) return setNote(a.say);
-    setGone(true);
-    onSent(`${Noun} ${no} sent to ${first}.`, a.lead);
-  }
-
-  async function go() {
-    setBusy(true);
-    setNote(null);
-    try {
-      const has = await check();
-      if (!has) return;
-      const { no } = has.doc;
-      // The server's own numbers, against the ones on the screen when he pressed Send.
-      if (docAmount(kind, has.doc) !== amount) throw new Error(`${Noun} ${no} came out at ${docAmount(kind, has.doc)}. Check it, then send.`);
-      if (typed !== null && dueOf(has.doc) !== dueOf(asDoc)) throw new Error(`The day on it is now ${shortDate(dueOf(has.doc))}. Check your message, then send.`);
-      // Written from the paper as saved: its day is the server's.
-      const say = typed ?? docMail(kind, first, has.doc);
-      const key = `${l.id}:${no}`;
-      const paper = paperId(l.id, has.doc);
-      const says = paperSays(has.lead, kind, has.doc);
-      const holds = `${says}${say}`;
-      // An earlier try's draft: from this visit, or logged on the lead before a reload.
-      const logged = draftOf(has.lead, has.doc);
-      let draft = drafts.get(key);
-      // Another screen's is newer than the one from here.
-      if (logged && logged !== draft?.id) draft = { id: logged };
-      // He was told it left Gmail and pressed Send again: a new one.
-      if (draft?.gone) draft = undefined;
-      else if (draft && (draft.unsure || !draft.messageId)) {
-        const was = await ask({ id: draft.id, messageId: ASK, no, paper });
-        if (was.sent || was.unsure || was.gone) return finish(key, draft, was, no);
-      }
-      if (file.current?.says !== says) {
-        const pdf = await makePdf(has.doc, l, has.lead, photo && photo.key === has.doc.b?.photo ? photo.src : undefined);
-        file.current = { says, name: mailName(pdf.name), data: await base64(pdf) };
-      }
-      if (!draft || draft.holds !== holds) {
-        const { name, data } = file.current!;
-        const o = await deskCall<{ draft: { id: string; messageId: string } }>({
-          path: "/draft",
-          method: "POST",
-          body: JSON.stringify({
-            to: l.email,
-            // The send goes by the number. The words are for the Gmail sync, when he sends this draft from Gmail himself.
-            paper: no,
-            subject: `${paperName(has.doc)}, ${has.doc.lines[0].desc.toLowerCase()}`,
-            text: say,
-            file: { name, data },
-            ...(replyTo ? { replyTo } : {}),
-            ...(draft ? { id: draft.id } : {}),
-          }),
-        });
-        draft = { id: o.draft.id, messageId: o.draft.messageId, holds };
-        drafts.set(key, draft);
-      }
-      finish(key, draft, await ask({ id: draft.id, messageId: draft.messageId!, no, paper }), no);
-    } catch (e) {
-      setNote(navigator.onLine === false ? "Offline. Send again when you are back." : errorText(e));
-    } finally {
-      setBusy(false);
-      hold(false);
-    }
-  }
-
   const missing = !from?.name || (!quote && !from.bank);
   function send() {
     if (held && !unsure) return;
@@ -323,9 +193,7 @@ export function SendDoc({
     if (subtotal(asDoc.lines) <= 0) return setNote("Add the price.");
     if (!quote && balance(asDoc) <= 0) return setNote("Nothing is left to pay on this invoice.");
     if (!text.trim()) return setNote("Write the message.");
-    setNote(null);
-    hold(true);
-    startWindow(() => void go());
+    out.send();
   }
 
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -412,10 +280,7 @@ export function SendDoc({
             {running ? (
               <button
                 type="button"
-                onClick={() => {
-                  stop();
-                  hold(false);
-                }}
+                onClick={out.undo}
               >
                 Undo
               </button>

@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.704
+
+Leads desk: send, edit, replace and cancel a quote or an invoice from its own row and form.
+
 ## v3.0.703
 
 Leads desk: a quote or invoice always goes out with its PDF, once, and not after it is paid.

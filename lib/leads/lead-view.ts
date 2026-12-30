@@ -5,7 +5,7 @@
  */
 import { callSheet, fillTemplate, mailable, TEMPLATES, type Template } from "@/lib/leads/lead-crm";
 import { ANSWERS_SEP } from "@/lib/booking/call-questions";
-import { balance, depositOfLead, isSettled, subtotal, usdTrim } from "@/lib/leads/invoice";
+import { balance, depositOfLead, isBilled, isSettled, subtotal, usdTrim } from "@/lib/leads/invoice";
 import { confirmNeeds, jobOf } from "@/lib/leads/job";
 import { sessionIso, shootIso } from "@/lib/leads/shoot-day";
 import { agoLong, dateTimeLabel, dayLabel, needsRenewal, nextStep, stageLabel, ymdPT } from "@/lib/leads/lead-desk";
@@ -83,7 +83,7 @@ export function leadView(lead: Lead | null, summary: LeadSummary, templates: Tem
   const ahead = !!l.when && Date.parse(l.when) > now;
 
   // One invoice total per client, lines as needed. Once invoiced, the balance is what the open invoices still owe.
-  const invoices = full?.invoices ?? [];
+  const invoices = (full?.invoices ?? []).filter(isBilled);
   const invoiced = invoices.length ? subtotal(invoices.flatMap((v) => v.lines)) : undefined;
   const owed = invoices.length
     ? invoices.filter((v) => !isSettled(v)).reduce((n, v) => n + balance(v), 0)
@@ -123,7 +123,7 @@ const HISTORY_MAX = 600;
  */
 export function leadHistory(l: Lead): string {
   const day = (iso: string) => `${dayLabel(iso)}, ${iso.slice(0, 4)}`;
-  const invoices = l.invoices ?? [];
+  const invoices = (l.invoices ?? []).filter(isBilled);
   const money = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
   const owed = invoices.filter((v) => !isSettled(v)).reduce((n, v) => n + balance(v), 0);
   const shoot = sessionIso(l);
@@ -205,12 +205,12 @@ export function standingOf(l: Lead, now: number, log: LeadEvent[] | null = []): 
 
   if (unsure) return stage;
 
-  const invoices = (l.invoices ?? []).filter((v) => ours(v.at));
+  const invoices = (l.invoices ?? []).filter((v) => isBilled(v) && ours(v.at));
   const owed = invoices.filter((v) => !isSettled(v)).reduce((n, v) => n + balance(v), 0);
   // The invoice does not say money went back, so a refund since it was made leaves what was paid unsaid.
   const refunded = all.some((e) => e.kind === "refund" && invoices.some((v) => Date.parse(e.at) >= Date.parse(v.at)));
   const paid = owed > 0 ? `, ${usdTrim(owed)} still owed` : refunded ? "" : ", paid in full";
-  const sent = l.quotes?.findLast((q) => q.sentAt && ours(q.sentAt));
+  const sent = l.quotes?.findLast((q) => q.sentAt && !q.replacedBy && ours(q.sentAt));
   const gift = l.paidInFull && set((e) => e.kind === "booking");
   // Its extras are not in the gift: the booking's own line says what they come to (`recordBooking`).
   const extrasDue = /\$\d+ due for the extras/.exec(all.findLast((e) => e.kind === "booking")?.note ?? "")?.[0];

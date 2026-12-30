@@ -2,7 +2,7 @@
  * The seven steps with their days, and the days of its month. From the record only: a day it does not hold is left out. Pure.
  * ─────────────────────────────────────────────────────────────── */
 import { dayLabel, isCall, shootDay, ymdPT } from "@/lib/leads/lead-desk";
-import { dueOf, isSettled } from "@/lib/leads/invoice";
+import { dueOf, isBilled, isOpen, isSettled } from "@/lib/leads/invoice";
 import { rank, type Lead, type LeadEvent } from "@/lib/leads/leads";
 
 export const ROAD_STEPS = ["Inquiry", "Quote", "Yes", "Contract", "Shoot", "Invoice", "Gallery"] as const;
@@ -26,13 +26,14 @@ export function roadOf(l: Lead, log: LeadEvent[] = l.events): RoadStep[] {
   const moved = (s: string) => log.findLast((e) => e.kind === "stage" && e.note === s)?.at;
   const shoot = shootDay(l);
   const day = (iso?: string) => (iso ? dayLabel(iso.length === 10 ? `${iso}T12:00:00` : iso) : undefined);
+  const billed = (l.invoices ?? []).filter(isBilled);
   const when = [
     day(l.firstAt),
     day(newest((l.quotes ?? []).map((q) => q.sentAt)) ?? moved("Quoted")),
     day(l.quoteYes ?? log.findLast((e) => e.kind === "booking")?.at ?? moved("Confirmed")),
     l.contract === "Signed" || l.contract === "Sent" ? l.contract : undefined,
     day(shoot),
-    l.invoices?.length && l.invoices.every(isSettled) ? "Paid" : day(newest((l.invoices ?? []).map((i) => i.sentAt)) ?? moved("Invoiced")),
+    billed.length && billed.every(isSettled) ? "Paid" : day(newest(billed.map((i) => i.sentAt)) ?? moved("Invoiced")),
     day(moved("Delivered") ?? l.deliver?.due),
   ];
   return ROAD_STEPS.map((name, i) => {
@@ -51,7 +52,7 @@ export function jobDays(l: Lead): MonthDay[] {
   const ymd = (iso: string) => (iso.length === 10 ? iso : ymdPT(Date.parse(iso)));
   const out: (MonthDay | undefined)[] = [
     shoot ? { day: ymd(shoot), kind: "shoot", what: isCall(l) ? "the call" : "the shoot" } : undefined,
-    ...(l.invoices ?? []).filter((i) => !isSettled(i)).map((i) => ({ day: dueOf(i), kind: "due" as const, what: `invoice ${i.no} due` })),
+    ...(l.invoices ?? []).filter(isOpen).map((i) => ({ day: dueOf(i), kind: "due" as const, what: `invoice ${i.no} due` })),
     l.deliver?.due ? { day: l.deliver.due, kind: "due", what: "photos due" } : undefined,
     ...(l.tasks ?? []).filter((t) => t.due && !t.doneAt).map((t) => ({ day: t.due!, kind: "due" as const, what: t.text })),
     l.remind ? { day: ymd(l.remind.at), kind: "due", what: l.remind.text || "reminder" } : undefined,
