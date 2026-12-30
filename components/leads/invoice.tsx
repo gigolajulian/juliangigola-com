@@ -23,6 +23,7 @@ import {
   type InvoiceDetails,
   type InvoiceFrom,
 } from "@/lib/leads/invoice";
+import { papersOf } from "@/lib/leads/paper";
 import { BOTH, bookedBoth } from "@/lib/leads/rates";
 import { framed, loadImage, coverFit, shrink, toneFor } from "@/lib/leads/invoice-photo";
 import { dayLabel, deskCall, plusDays, ymdPT } from "@/lib/leads/lead-desk";
@@ -556,7 +557,7 @@ export function InvoiceSheetB({
       saved.current ??= await patch(quote ? { quoteDoc: doc } : { invoice: { ...(typedNo.current ? { no } : {}), ...doc } });
       // The PATCH answers with the lead as stored, so no second read (that one asked for a key the full lead has no id for).
       const fresh = saved.current;
-      const inv = (quote ? fresh.quotes : fresh.invoices)!.at(-1)!;
+      const inv = papersOf(fresh, quote ? "quote" : "invoice").at(-1)!;
       setMade({ inv, file: await makePdf(inv, l, fresh, src) });
     } catch (e) {
       setErr(errorText(e));

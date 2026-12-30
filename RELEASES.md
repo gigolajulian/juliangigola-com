@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.703
+
+Leads desk: a quote or invoice always goes out with its PDF, once, and not after it is paid.
+
 ## v3.0.702
 
 Leave a review: a link in the footer, and one line in a client gallery after a download.
