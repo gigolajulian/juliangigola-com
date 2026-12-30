@@ -29,8 +29,8 @@ let drafts: Map<string, Msg>;
 let gone: Map<string, Msg>;
 let sends: number;
 let n: number;
-/** What the fake does wrong: the attachment will not read, the draft will not read, the send's answer is lost. */
-let broken: "" | "attachment" | "draft" | "answer";
+/** What the fake does wrong: the attachment will not read, the draft will not read, the send's answer is lost, or it is lost before anything went. */
+let broken: "" | "attachment" | "draft" | "answer" | "before";
 let kv: FakeKV;
 
 const text = (raw: string) => Buffer.from(raw, "base64url").toString();
@@ -71,6 +71,7 @@ beforeEach(async () => {
     if (path === "/drafts/send") {
       const d = drafts.get(body.id);
       if (!d) return no();
+      if (broken === "before") throw new TypeError("network lost");
       drafts.delete(body.id);
       const sent = { ...d, id: `s${++sends}`, labelIds: ["SENT"], internalDate: String(Date.now()) };
       gone.set(sent.id, sent);
@@ -162,9 +163,20 @@ describe("a send by number", () => {
     expect(sends).toBe(1);
   });
 
-  it("asking after an earlier try sends nothing", async () => {
+  it("a send not settled yet is not called stopped, though the paper was paid since", async () => {
     await seed();
-    expect(await send({ ...(await make()), messageId: "none" })).toMatchObject({ status: "edited" });
+    const d = await make();
+    broken = "before";
+    expect(await send(d)).toMatchObject({ status: "unknown" });
+    const l = await stored();
+    await seed({ events: l.events, invoices: [{ ...l.invoices![0], paidAt: AT }] });
+    expect(await send(d)).toMatchObject({ code: 202, status: "unknown" });
+    expect(sends).toBe(0);
+  });
+
+  it("asking after an earlier try sends nothing, and hears about the draft, not the paper", async () => {
+    await seed();
+    expect(await send({ ...(await make({ file: undefined })), messageId: "none" })).toMatchObject({ status: "edited" });
     expect(sends).toBe(0);
   });
 
