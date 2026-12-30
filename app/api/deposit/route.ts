@@ -3,8 +3,9 @@ import { liveHours, parseBooking } from "@/lib/booking/engine";
 import { lockOp } from "@/lib/lock/client";
 import { asRecord } from "@/lib/json";
 import { amountOf, intentForm } from "@/lib/booking/deposit";
-import { CURRENCY, depositFor } from "@/lib/leads/deposit-terms";
+import { CURRENCY, depositFor, depositWas } from "@/lib/leads/deposit-terms";
 import { offersOf, ruleFor, type ExtraKey } from "@/lib/booking/extras";
+import { miniOf } from "@/lib/booking/minis";
 import { openNow } from "@/lib/booking/slots";
 import { PAYMENTS_DOWN, stripe } from "@/lib/stripe";
 import { SMALL_BODY, bodyOf, json, limited, limitedFor, taken, upstreamError } from "@/lib/http";
@@ -22,7 +23,7 @@ import { GIFT_SAYS, giftSessionSays, redeemGift } from "@/lib/booking/gift-flow"
  *
  * A `gift` code (`lib/booking/gift.ts`) pays the deposit with no card: the lock books the time and spends the code in
  * one step, and the answer is already "booked". A code that does not cover the whole deposit is refused for now
- * (every deposit is at most the $250 gift); a part payment would need the webhook to spend the code.
+ * (a gift of the deposit always covers it); a part payment would need the webhook to spend the code.
  * ─────────────────────────────────────────────────────────────── */
 
 export const dynamic = "force-dynamic";
@@ -52,6 +53,12 @@ export async function POST(request: Request) {
   const amount = amountOf(b.slug, b.extras);
   /** The deposit an extra changed (Portraits on digitals). */
   const raised = amount !== depositFor(b.slug) * 100;
+
+  // The deposit the page showed. One opened before a price changed is never charged the new figure. A page from before
+  // 2026-12-30 says none: its figures were `depositWas`, and one with Portraits added checks the answer itself.
+  const { shown, gift: paying } = asRecord(raw);
+  const same = shown === undefined ? raised || !!miniOf(b.slug) || depositWas(b.slug) * 100 === amount : shown === amount / 100;
+  if (!same && !paying) return json({ error: "The price changed since you opened this page. Reload it to see the new one.", code: "price" }, 409);
 
   // A gift code: read and checked before the time is held, spent only with the booking.
   const asking = asRecord(raw).gift;

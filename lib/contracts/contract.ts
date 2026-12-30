@@ -84,7 +84,7 @@ const longDay = (iso: string) =>
 /** Jobs a client books for themselves. Anything else (brand, editorial, music, a type he typed) says its usage or waits for him. */
 const PERSONAL = /^(portraits?|headshots?|graduation|(studio-)?digitals|model-test|session|weddings?(: .*)?|wedding-call)$/;
 
-type ForContract = Pick<Lead, "name" | "when" | "quote" | "licence"> & Partial<Pick<Lead, "shootOn" | "kind" | "deposit" | "events" | "paidInFull">>;
+type ForContract = Pick<Lead, "name" | "when" | "quote" | "licence"> & Partial<Pick<Lead, "shootOn" | "kind" | "deposit" | "events" | "paidInFull" | "quotes">>;
 /**
  * What a new contract is filled with. Their own terms come first: a price he quoted (a site booking sets one too), a deposit paid,
  * and what the booking promised (`booked`). A rate fills the rest. A value nobody knows is left out, and holds the send (`UNSET`).

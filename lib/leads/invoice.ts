@@ -1,4 +1,4 @@
-import { depositFor } from "@/lib/leads/deposit-terms";
+import { depositFor, depositWas } from "@/lib/leads/deposit-terms";
 import type { InboxKV as KV } from "@/lib/kv";
 import { asRecord } from "@/lib/json";
 import { DAY_MS, TZ } from "@/lib/time-zone";
@@ -53,7 +53,8 @@ export type Invoice = {
 export type InvoicePayment = { at: string; amount: number; how: string; ref: string };
 /** A quote (`lead.quotes`): the same page titled QUOTE, numbered Q1226 in its own series; `b.due` is the day it is valid until.
  *  Kept apart from `lead.invoices`, so nothing that counts money owed ever counts a quote. `invoicedAs`: the invoice it became. */
-export type Quote = Invoice & { invoicedAs?: string };
+/** `deposit`: what books the date, as the quote said when it was made. None on one from before 2026-12-30 (`depositWas`). */
+export type Quote = Invoice & { invoicedAs?: string; deposit?: number };
 /** Invoices made before the activity log count as paid: read here, no record rewritten. */
 export const PAID_BEFORE = "2026-11-12";
 type Settles = Pick<Invoice, "paidAt" | "unpaid" | "at" | "payments"> & Partial<Pick<Invoice, "lines" | "paid">>;
@@ -101,15 +102,22 @@ export type InvoiceFrom = {
   tax: string;
 };
 
-/** A lead's deposit in dollars: what the site logged as paid (`tell` in lib/booking/deposit.ts), else their session's (`lib/leads/deposit-terms.ts`), else the $100 every deposit was before 2026-11-15. */
+/** A lead's deposit in dollars: what the site logged as paid (`tell` in lib/booking/deposit.ts), else what stood when it was taken or quoted, else
+    their session's now (`lib/leads/deposit-terms.ts`). A new quote passes no `quotes`; an old one's page, its own alone. */
 export function depositOfLead(l: {
   kind?: string;
   deposit?: string;
-  events?: { kind: string; ref?: string; note?: string; amount?: number }[];
+  events?: { kind: string; ref?: string; note?: string; amount?: number; deposit?: number }[];
+  quotes?: Quote[];
 }) {
+  const kind = l.kind ?? "";
+  const quote = l.quotes?.at(-1);
   const paid = (l.events ?? []).filter((e) => e.kind === "payment" && e.note === "Deposit");
   // The one the lead's Stripe link names, else the latest: a returning client has an older deposit on the log too.
-  return (paid.find((e) => e.ref && l.deposit?.endsWith(e.ref)) ?? paid.at(-1))?.amount ?? depositFor(l.kind ?? "");
+  const logged = (paid.find((e) => e.ref && l.deposit?.endsWith(e.ref)) ?? paid.at(-1))?.amount;
+  if (logged !== undefined) return logged;
+  if (l.deposit) return l.events?.findLast((e) => e.deposit)?.deposit ?? depositWas(kind);
+  return quote ? (quote.deposit ?? depositWas(kind)) : depositFor(kind);
 }
 /** Lines that fit above the notes block on the page. */
 export const MAX_LINES = 8;

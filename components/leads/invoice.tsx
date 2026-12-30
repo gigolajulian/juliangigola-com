@@ -61,7 +61,7 @@ export async function makePdf(inv: Invoice, l: LeadSummary, full: Lead, src?: st
       from,
       inv,
       to: { name: l.name, email: mailable(l.email) ? l.email : undefined, phone: full.phone },
-      ...(isQuote(inv) ? { deposit: depositOfLead(full) } : {}),
+      ...(isQuote(inv) ? { deposit: depositOfLead({ ...full, quotes: [inv] }) } : {}),
     },
     photo,
   );
@@ -522,7 +522,7 @@ export function InvoiceSheetB({
       paid: dep,
       b: { depositNote } as InvoiceDetails,
     },
-    quote ? depositOfLead(full) : 0,
+    quote ? depositOfLead({ ...full, quotes: undefined }) : 0,
   );
   const rows = [...lines.map((x) => ({ t: x.desc, sub: x.sub, n: Number(x.amt) || 0 })), ...(W.taken ? [W.taken] : [])];
   const total = W.amount;

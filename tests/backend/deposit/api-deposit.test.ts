@@ -35,6 +35,8 @@ const BODY = {
   phone: "+14085550100",
   where: "Studio",
   amount: 1,
+  /** The deposit the page showed, as the card sends it. */
+  shown: DEPOSITS.portraits,
 };
 
 type Call = { url: string; init?: RequestInit };
