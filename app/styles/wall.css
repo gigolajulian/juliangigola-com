@@ -85,7 +85,8 @@
 .v3 #p-work.wall-on .wtabs,
 .v3 #p-work.wall-on .wchips {
   scrollbar-width: none;
-  overflow-x: auto;
+  /* hidden, or it computes to auto and a sideways swipe on an iPhone also slides the words up and down */
+  overflow: auto hidden;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
 }
@@ -416,7 +417,7 @@
   .v3 #p-work.wall-on .wtabs button::before {
     content: "";
     position: absolute;
-    inset: -2px -8px;
+    inset: 0 -8px;
   }
   .v3 #p-work.wall-on .wtslot {
     padding-right: calc(var(--gr) - 4px);
