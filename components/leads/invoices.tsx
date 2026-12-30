@@ -27,6 +27,7 @@ import { kindOf } from "@/components/leads/shared";
 import { balance, deskTotals, isQuote, isSettled, overdue, stateChip, subtotal, usd, type Invoice } from "@/lib/leads/invoice";
 import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
 import { dayLabel, deskCall, sendLeadPatch, stageLabel, ymdPT, type Patch } from "@/lib/leads/lead-desk";
+import { statusOf } from "@/lib/http";
 import { errorText } from "@/lib/utils";
 import type { Lead, LeadSummary } from "@/lib/leads/leads";
 
@@ -90,7 +91,14 @@ export function InvoicesDesk({
     lead(id).then(setFull, (e: unknown) => setNote(errorText(e)));
   };
   const patch: Patch = async (body) => {
-    const next = await sendLeadPatch(making!, body, full?.rev);
+    const next = await sendLeadPatch(making!, body, full?.rev).catch(async (e: unknown) => {
+      // Another screen wrote first: hold the stored lead, so the next press goes through. The sheet keeps what was typed.
+      if (statusOf(e) === 409)
+        await lead(making!)
+          .then((l) => (setFull(l), changed(l)))
+          .catch(() => {});
+      throw e;
+    });
     setFull(next);
     changed(next);
     return next;

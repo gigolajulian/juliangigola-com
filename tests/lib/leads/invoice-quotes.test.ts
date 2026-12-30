@@ -95,6 +95,16 @@ describe("numbers", () => {
     expect((await stored()).invoices).toHaveLength(1);
   });
 
+  it("a new quote is the lead's price, from a sheet that sends no price of its own, and the yes to the old one goes", async () => {
+    await seed({ quote: 400, quoteYes: "2026-12-02T20:00:00Z" });
+    const r = await patch({ quoteDoc: QUOTE });
+    expect(r.lead).toMatchObject({ quote: 650 });
+    expect(r.lead).not.toHaveProperty("quoteYes");
+    // A price sent beside the quote stands, and an invoice leaves it be.
+    expect((await patch({ quoteDoc: QUOTE, quote: 700 })).lead?.quote).toBe(700);
+    expect((await patch({ invoice: BILL })).lead?.quote).toBe(700);
+  });
+
   it("refuses a quote without its page, and a typed number or deposit is dropped", async () => {
     expect(await patch({ quoteDoc: { ...QUOTE, b: undefined } })).toMatchObject({ status: 400 });
     const r = await patch({ quoteDoc: { ...QUOTE, no: "9999", paid: 100 } });
