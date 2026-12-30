@@ -3,11 +3,18 @@ import { refuseHuman } from "@/lib/admin/vouch";
 import { lockOp } from "@/lib/lock/client";
 import { bodyOf, json } from "@/lib/http";
 import { logged } from "@/lib/utils";
-import { recordLead } from "@/lib/leads/lead-store";
-import { readDraft, readSent } from "@/lib/leads/mail/drafts";
+import { findLead, recordLead } from "@/lib/leads/lead-store";
+import { readDraft, readSent, type Draft } from "@/lib/leads/mail/drafts";
+import { draftPdf, sentPdf } from "@/lib/leads/mail/pdf";
+import { mayGo, paperBy, paperId, paperName, paperOnDraft } from "@/lib/leads/paper";
+import { isQuote } from "@/lib/leads/invoice";
+import { sealerFor } from "@/lib/seal";
 
 /* ── POST /api/leads/send: Julian's Send, one email per draft ─────
- * `{ id, messageId }`: the Gmail draft and the message the desk showed him.
+ * `{ id, messageId, no?, paper? }`: the Gmail draft and the message the desk showed him, and the number of the quote or invoice
+ * on it with its key for the lock (`paperId`). A paper is checked against the lead the draft is addressed to before it goes: it
+ * is there, may still go (`lib/leads/paper.ts`) and its PDF is on the mail. A draft made for a paper is known as one from any
+ * other part of the desk too.
  * Only Julian's Cloudflare Access sign-in (hello@ or ADMIN_EMAILS) may send, and a cookie-only
  * request only from this site's own page (`ownWrite`), so a cross-site form
  * cannot ride his cookie. QA's service token is refused here too, so "Claude
@@ -17,34 +24,91 @@ import { readDraft, readSent } from "@/lib/leads/mail/drafts";
  * sending again, and a draft changed or sent in Gmail since sends nothing.
  * Nothing retries here: "unknown" means ask again in a minute (GET
  * /api/leads/draft?id=). After a send the tracked email is marked sent at
- * once, and a mail that carries a quote or an invoice is put on its lead here (sent, and the stage it moves to), so a closed
- * tab loses nothing; the Gmail sync reads the same message later and adds nothing. `lead` in the answer is that lead. The bounce look runs when the desk reads it (`app/api/leads/track`).
+ * once, and a paper is marked sent on its lead here by its number (and the stage it moves to), so a closed
+ * tab loses nothing; the Gmail sync reads the same message later and adds nothing. Words mark one only for a tab from before
+ * 2026-12-30, which sends no number, and only with a PDF on the mail. `lead` in the answer is that lead. The bounce look runs when the desk reads it (`app/api/leads/track`).
  * ─────────────────────────────────────────────────────────────── */
 
 export const dynamic = "force-dynamic";
 
+const ADDRESS = /[^\s<>,;]+@[^\s<>,;]+/;
+
+/** The lead an address belongs to, or null. */
+async function leadAt(env: CloudflareEnv, to: string) {
+  const s = await sealerFor(env);
+  const email = ADDRESS.exec(to)?.[0];
+  return s && env.INBOX && email ? findLead(env.INBOX, s, email) : null;
+}
+
+/** Why a paper's mail stays. "stopped": there is nothing left to send, and `lead` shows it. */
+type Why = { status: "not-sent" | "stopped"; error: string; lead?: unknown };
+
+/** The paper on a draft, named by the desk (`no`) or by the draft itself, with its key for the lock, and why it may not go.
+    Neither for an ordinary mail. Throws when it cannot be checked. */
+async function paperOn(env: CloudflareEnv, draft: Draft, no: string, key?: string): Promise<{ no?: string; key?: string; why?: Why }> {
+  const at = await leadAt(env, draft.to).catch((e: unknown) => {
+    if (no) throw e;
+    logged("send: lead read")(e);
+    return null;
+  });
+  const doc = at?.lead && (no ? paperBy(at.lead, no) : paperOnDraft(at.lead, draft.id));
+  const own = at && doc ? paperId(at.id, doc) : undefined;
+  if (!at?.lead || !doc || (no && key && key !== own))
+    return no ? { why: { status: "not-sent", error: `${paperName({ no })} is not on the lead this mail goes to. Nothing was sent. If you just made it, send again.` } } : {};
+  const found = { no: doc.no, key: own };
+  const may = mayGo(at.lead, isQuote(doc) ? "quote" : "invoice", doc.no);
+  if ("say" in may) return { ...found, why: { status: "stopped", error: may.say, lead: { ...at.lead, id: at.id } } };
+  const has = await draftPdf(env.GCAL_OAUTH, draft.id);
+  // A version newer than the one he saw is the lock's to refuse.
+  if (has.pdf || has.messageId !== draft.messageId) return found;
+  return { ...found, why: { status: "not-sent", error: `The PDF of ${paperName(doc).toLowerCase()} is not on this mail, so nothing was sent. Send it from the client's page.` } };
+}
+
 export async function POST(request: Request) {
   const { env } = await getCloudflareContext({ async: true });
-  const no = await refuseHuman(request, env, "Only Julian's own sign-in can send. Open the desk at juliangigola.com/admin.");
-  if (no) return no;
+  const refused = await refuseHuman(request, env, "Only Julian's own sign-in can send. Open the desk at juliangigola.com/admin.");
+  if (refused) return refused;
   const b = await bodyOf(request);
   const id = typeof b?.id === "string" && b.id.length <= 64 ? b.id : "";
   const messageId = typeof b?.messageId === "string" && b.messageId.length <= 64 ? b.messageId : "";
   // The message he saw is required: a draft edited in Gmail since must not go out unseen.
   if (!id || !messageId) return json({ error: "Which draft, and which version of it?" }, 400);
 
-  // The quote or invoice on it, as the desk names it: one paper goes out once, whichever draft it is on.
-  const paper = typeof b?.paper === "string" && b.paper.length <= 160 ? b.paper : undefined;
+  // The quote or invoice on it. One paper goes out once, whichever draft it is on.
+  const no = typeof b?.no === "string" && b.no.length <= 12 ? b.no : "";
+  const key = typeof b?.paper === "string" && b.paper.length <= 160 ? b.paper : undefined;
 
+  const unknown = (label: string, e: unknown) => {
+    console.error(label, String(e));
+    return json({ status: "unknown", error: "No answer yet. Nothing is sent twice: check again in a minute." }, 503);
+  };
   // Read before the lock so a sent copy can be marked sent; the lock re-reads it before sending.
-  const draft = await readDraft(env.GCAL_OAUTH, id).catch(logged("send: draft read"));
+  let draft: Draft | null = null;
+  try {
+    draft = await readDraft(env.GCAL_OAUTH, id);
+  } catch (e) {
+    // For every mail: a paper's own draft is known only once it is read.
+    return unknown("send: draft read", e);
+  }
+  // Only the version he saw can go from here. Any other, or a draft that is gone, only asks the lock what became of it.
+  let paper: Awaited<ReturnType<typeof paperOn>> = {};
+  if (draft?.messageId === messageId)
+    try {
+      paper = await paperOn(env, draft, no, key);
+    } catch (e) {
+      return unknown("send: paper check", e);
+    }
+  const sends = paper.no ?? no;
+
   let result;
   try {
-    result = await lockOp(env, "sendDraft", { id, messageId, paper });
+    // A send of this draft that is under way or done is the lock's to answer, also for a paper that may not go: asked with no
+    // version that can match, so this never sends.
+    result = await lockOp(env, "sendDraft", paper.why ? { id, messageId: "none" } : { id, messageId, paper: paper.key ?? key });
   } catch (e) {
-    console.error("send: lock", String(e));
-    return json({ status: "unknown", error: "No answer yet. Nothing is sent twice: check again in a minute." }, 503);
+    return unknown("send: lock", e);
   }
+  if (paper.why && result.status !== "sent" && result.status !== "unknown") return json(paper.why, 409);
   if (result.status === "sent" && !result.again && draft?.track && result.record.sentId)
     await lockOp(env, "mailSent", {
       track: draft.track,
@@ -53,16 +117,22 @@ export async function POST(request: Request) {
       at: result.record.at,
       id: result.record.sentId,
     }).catch(logged("send: mark tracked"));
-  // Named as the sync names it: "Quote Q1226", "Invoice 1226". An answer to a retry too, whose draft is gone by now.
+  // An answer to a retry too, whose draft is gone by now.
   const sentId = result.status === "sent" ? result.record.sentId : undefined;
   const mail = sentId ? (draft ?? (await readSent(env.GCAL_OAUTH, sentId).catch(logged("send: sent read")))) : undefined;
-  const to = mail && /[^\s<>,;]+@[^\s<>,;]+/.exec(mail.to)?.[0];
+  const to = mail && ADDRESS.exec(mail.to)?.[0];
+  const words = !!mail && !sends && /\b(quote|invoice) Q?\d/i.test(mail.subject);
+  // Named with no PDF on it is an ordinary mail: said on the line, so the sync's words do not mark the paper either.
+  const bare = words && (await sentPdf(env.GCAL_OAUTH, sentId!).catch(logged("send: sent pdf"))) === false;
   const lead =
-    result.status === "sent" && mail && to && /\b(quote|invoice) Q?\d/i.test(mail.subject)
+    result.status === "sent" && mail && to && (sends || words)
       ? await recordLead(
           env,
           to,
-          { event: { at: result.record.at, kind: "replied", ref: sentId, note: mail.subject.slice(0, 120) }, mailed: mail.subject },
+          {
+            event: { at: result.record.at, kind: "replied", ref: sentId, note: mail.subject.slice(0, 120), ...(sends || bare ? { paper: sends } : {}) },
+            ...(words && !bare ? { mailed: mail.subject } : {}),
+          },
           { known: true },
         ).catch(logged("send: lead"))
       : undefined;
