@@ -24,13 +24,12 @@ import {
 import { contractStep } from "@/lib/contracts/contract-lead";
 import { cleanFields, depositOver, fillText, sameWords, UNSET, type Filled } from "@/lib/contracts/fields";
 import { ANSWERS_SEP } from "@/lib/booking/call-questions";
-import { isSession, LENGTH } from "@/lib/booking/catalog";
-import { EXTRA_MINUTES } from "@/lib/booking/extras";
+import { isSession, LENGTH, SESSIONS } from "@/lib/booking/catalog";
+import { DIGITALS_GETS, EXTRA_MINUTES } from "@/lib/booking/extras";
 import { duration } from "@/lib/booking/rules";
 import { isOwnId } from "@/lib/leads/own";
 import { getOwn } from "@/lib/leads/own-store";
 import { BOTH, ownRate, saysEditorial, SITE_RATES, sessionWord, siteRateOf, type DeskRate } from "@/lib/leads/rates";
-import { RATES } from "@/lib/rates";
 import { isEarlier, termsOf, thisJob } from "@/lib/proofs/terms";
 import { readLog } from "@/lib/leads/activity-log";
 import { contractMail, sendClient } from "@/lib/proofs/proof-mail";
@@ -181,8 +180,8 @@ function bookedTerms(lead: Lead, log: LeadEvent[], rate: DeskRate): Partial<Fill
       ? {
           name: BOTH.name,
           length: BOTH.length,
-          photos: `${BOTH.photos}, and the digitals unretouched`,
-          back: `${rate.back} (digitals) or ${RATES.modelTest.turnaround} (portraits)`,
+          photos: `${BOTH.photos}, and ${DIGITALS_GETS}`,
+          back: `${rate.back} (digitals) or ${SESSIONS.portraits.turnaround} (portraits)`,
         }
       : {}),
   };

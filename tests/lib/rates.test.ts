@@ -16,6 +16,7 @@ describe("content/rates.json", () => {
     for (const bad of [undefined, 0, -5, 99.5, "250"])
       expect(but((r) => Object.assign(r.deposits, { portraits: bad }))).toThrow("deposits.portraits");
     expect(but((r) => Object.assign(r.extras, { rush: null }))).toThrow("extras.rush");
+    expect(but((r) => (r.together.off = 0))).toThrow("together.off");
   });
   it("refuses travel steps out of order, an extra it does not know, and a deposit above the price", () => {
     expect(but((r) => (r.travel.nearMiles = 90))).toThrow("travel");

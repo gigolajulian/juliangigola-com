@@ -12,7 +12,7 @@ import { DEFAULTS } from "@/lib/proofs/proof-model";
 import { termsOf } from "@/lib/proofs/terms";
 import { depositOfLead } from "@/lib/leads/invoice";
 import { fieldsOf } from "@/lib/leads/doc-send";
-import { DEPOSITS, EXTRAS, PRICES, share } from "@/tests/prices";
+import { DEPOSITS, EXTRAS, PRICES, share, TOGETHER } from "@/tests/prices";
 
 // Pinned clock, as in booking/manage-booking.test.ts: hours and the 48h window must not depend on the day.
 vi.useFakeTimers({ toFake: ["Date"] });
@@ -305,10 +305,12 @@ describe("extras", () => {
   });
 });
 
-describe("digitals with editorial portraits, one visit", () => {
-  const TOTAL = PRICES.digitals + PRICES["model-test"];
+describe("digitals with Portraits, one visit", () => {
+  const TOTAL = TOGETHER;
   const HALF = TOTAL / 2;
   const made = () => stripeCalls.find((c) => c.url.endsWith("/payment_intents"))?.form;
+
+  it("is $800 with $400 down, the offer as it stands (2026-12-29)", () => expect([TOTAL, HALF]).toEqual([800, 400]));
 
   it("charges half of the whole, from the extras the server cleaned and never from the request", async () => {
     const res = await open("digitals", "editorial");
@@ -350,7 +352,7 @@ describe("digitals with editorial portraits, one visit", () => {
     await open("digitals", "editorial");
     expect((await pay("digitals", HALF * 100)).status).toBe(200);
     expect(Date.parse(busy[0].end) - Date.parse(busy[0].start)).toBe(105 * 6e4);
-    const words = "editorial portraits in the same visit";
+    const words = "portraits in the same visit";
     for (const text of [events[0].description, String(mail.sent.at(-1)!.text)]) {
       expect(text).toContain(`Extras: ${words}`);
       expect(text).toContain(`Due after the shoot: $${TOTAL - HALF}`);
@@ -359,18 +361,18 @@ describe("digitals with editorial portraits, one visit", () => {
     const confirm = String(client.sent.at(-1)!.text);
     expect(confirm).toContain("105 minutes");
     expect(confirm).toContain(`Extras: ${words}`);
-    expect(confirm).toContain("Photos: 5 retouched photos included.");
+    expect(confirm).toContain("Photos: 6 digitals, unretouched, and 15 retouched photos included. You can add more from your gallery for $25 each.");
     expect(confirm).toContain(`Deposit paid: $${HALF}.00`);
     expect(confirm).toContain(`The balance, $${TOTAL - HALF}, is due after the shoot.`);
     const lead = (await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!;
     expect(lead.quote).toBe(TOTAL);
-    expect(lead.events.find((e) => e.kind === "booking")).toMatchObject({ total: TOTAL, photos: 5 });
+    expect(lead.events.find((e) => e.kind === "booking")).toMatchObject({ total: TOTAL, photos: 15 });
     expect(depositOfLead(lead)).toBe(HALF);
-    expect(termsOf(lead, []).included).toBe(5);
+    expect(termsOf(lead, []).included).toBe(15);
     expect(fieldsOf(lead, { kind: "invoice" } as never)).toEqual({
-      desc: "Studio digitals and editorial portraits",
+      desc: "Studio digitals and portraits",
       amount: String(TOTAL),
-      photos: "5",
+      photos: "15",
       paid: String(HALF),
     });
 

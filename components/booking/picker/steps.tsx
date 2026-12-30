@@ -204,9 +204,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
   } = l;
   const { v3steps, v3sub } = stepsCopy(paid, slug, full);
   const wall = !!skin.wall;
-  // editorial portraits on a digitals visit: they change the deposit, so the lines that state one say so
+  // Portraits on a digitals visit: they change the deposit, so the lines that state one say so
   const both = !!parseExtras(slug, extras).editorial;
-  // the extra half hour counts once it is picked, from the details on; editorial portraits are on from the times
+  // the extra half hour counts once it is picked, from the details on; Portraits are on from the times
   const long = length + (step === "pick" && !both ? 0 : extraMinutes(slug, extras));
   const end = pick.min + long;
   /** "10 to 11:45 AM", but "11 AM to 12:45 PM". */
@@ -485,7 +485,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           sub: wall ? (
             <span aria-live="polite">
               {both
-                ? `${skin.name} and editorial portraits, ${sameHalf ? pickLabel(pick).replace(/ [AP]M$/, "") : pickLabel(pick)} to ${hourLabel(end)} ${abbr}`
+                ? `${skin.name} and portraits, ${sameHalf ? pickLabel(pick).replace(/ [AP]M$/, "") : pickLabel(pick)} to ${hourLabel(end)} ${abbr}`
                 : `${skin.name}, ${pickLabel(pick)} ${abbr}`}
             </span>
           ) : undefined,
@@ -666,7 +666,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     // on screen only when the pill does not say it all: the hour changed, went, or is read on another clock
     const say = taken
       ? `${hourLabel(pick.min)} was just taken. Pick another.`
-      : [note, noRoom ? "No open time fits the editorial portraits too. This books digitals alone." : "", mine ? `${span}, ${mine.replace(":00", "")} your time.` : away ? `${span}.` : ""].filter(Boolean).join(" ");
+      : [note, noRoom ? "No open time fits the portraits too. This books digitals alone." : "", mine ? `${span}, ${mine.replace(":00", "")} your time.` : away ? `${span}.` : ""].filter(Boolean).join(" ");
     return shell({
       head: <SessionHead skin={skin} slug={slug} full={full} extras={extras} />,
       sub: v3sub,

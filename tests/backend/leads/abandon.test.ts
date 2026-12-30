@@ -226,16 +226,16 @@ describe("the follow-up mail", () => {
     expect(mailed()).toBe(0);
   });
 
-  it("keeps editorial portraits picked with digitals: on the lead, in the mail and on its link", async () => {
+  it("keeps Portraits picked with digitals: on the lead, in the mail and on its link", async () => {
     expect((await post({ ...BODY, slug: "digitals", extras: "editorial,rush" })).status).toBe(200);
     const lead = (await leadOf(kv, BODY.email)) as Lead;
     expect(lead.abandoned).toMatchObject({ slug: "digitals", extras: "editorial" });
     const { text } = abandonMail(lead.abandoned!, T0);
-    expect(text).toContain("You started booking a studio digitals session with editorial portraits and stopped");
+    expect(text).toContain("You started booking a studio digitals session with portraits and stopped");
     expect(text).toContain("https://juliangigola.com/book/studio-digitals?add=editorial");
     // picked on another session it is nothing
     expect(parseAbandon({ ...BODY, extras: "editorial" })).not.toHaveProperty("extras");
-    expect(abandonMail({ slug: "digitals" }, T0).text).not.toContain("editorial");
+    expect(abandonMail({ slug: "digitals" }, T0).text).not.toMatch(/editorial|with portraits/);
   });
 
   it("writes held only when a hold is given", () => {

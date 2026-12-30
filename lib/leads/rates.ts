@@ -121,13 +121,13 @@ export const SITE_RATES: DeskRate[] = [
   extra("second", "Second graduate"),
   extra("rush", "Photos in 48 hours"),
   {
-    ...extra("editorial", "Editorial portraits, same visit"),
-    // The model test's own price, length and photos. The one extra that changes the deposit.
-    sub: join(`With ${SESSIONS[DIGITALS].name}`, photosOf("model-test"), `${minutesOfExtra("editorial")} more minutes`),
+    ...extra("editorial", "Portraits, same visit"),
+    // Portraits' own length and photos, and its price less the discount. The one extra that changes the deposit.
+    sub: join(`With ${SESSIONS[DIGITALS].name}`, photosOf("portraits"), `${minutesOfExtra("editorial")} more minutes`),
     says: {
       "Booking page": `Adds ${usd(EXTRA_PRICE.editorial)}. ${usd(depositWith("digitals", "editorial"))} deposit, half of the total`,
       "Confirmation email": "Half of the total paid, half due after the shoot",
-      "Client gallery": `Includes ${photosOf("model-test")}, on new bookings`,
+      "Client gallery": `Includes ${photosOf("portraits")}, on new bookings`,
       "Reply drafts": `Adds ${usd(EXTRA_PRICE.editorial)}, deposit half of the total`,
       Invoices: `${usd(EXTRA_PRICE.editorial)} in the total`,
       Contracts: "In the total",
@@ -152,10 +152,10 @@ export const siteRateOf = (kind = ""): DeskRate | undefined => {
   return k ? SITE_RATES.find((r) => r.group === "Sessions" && [r.id, r.name, r.id === DIGITALS ? "digitals" : ""].some((x) => sessionWord(x) === k)) : undefined;
 };
 
-/** What a digitals visit booked with editorial portraits is called on a paper, and the photos it comes with. */
-export const BOTH = { name: `${SESSIONS[DIGITALS].name} and editorial portraits`, photos: photosOf("model-test"), length: duration(LENGTH[DIGITALS] + minutesOfExtra("editorial")) };
+/** What a digitals visit booked with Portraits is called on a paper, and the photos it comes with. */
+export const BOTH = { name: `${SESSIONS[DIGITALS].name} and portraits`, photos: photosOf("portraits"), length: duration(LENGTH[DIGITALS] + minutesOfExtra("editorial")) };
 /** Whether a booking's line on the log (`recordBooking`) has them. */
-export const saysEditorial = (note = "") => /\beditorial portraits\b/i.test(note.split(ANSWERS_SEP).slice(1).join(" "));
+export const saysEditorial = (note = "") => /\bportraits in the same visit\b/i.test(note.split(ANSWERS_SEP).slice(1).join(" "));
 /** Whether the lead's last standing booking is a digitals visit with them. */
 export const bookedBoth = (l: { kind?: string; events?: { kind: string; ref?: string; note?: string }[] }) => {
   const off = new Set((l.events ?? []).filter((e) => e.kind === "cancel").map((e) => e.ref));
@@ -195,14 +195,14 @@ const NAMES: Partial<Record<string, RegExp>> = {
   "model-test": /\bmodel tests?\b/i,
   [DIGITALS]: /\bdigitals\b/i,
   weddings: /\bweddings?\b/i,
-  editorial: /\beditorial portraits?\b/i,
+  editorial: /\bsame visit\b/i,
 };
 const FIGURE =
   /\$\s?(\d+(?:,\d{3})*(?:\.\d+)?)(k\b)?(?:(?:\s?[-\u2013]\s?\$?|\s?to\s?\$)(\d+(?:,\d{3})*(?:\.\d+)?)(k\b)?)?|\b(\d+(?:,\d{3})*(?:\.\d+)?)\s?(?:dollars|usd)\b/gi;
 const COUNT = /\b(\d+)(?: or more)?((?: (?:retouched|edited|final))*) (?:photos|images|pictures)\b/gi;
 const dollars = (n?: string, k?: string) => (n ? [Number(n.replaceAll(",", "")) * (k ? 1000 : 1)] : []);
 /** Prices and photo counts typed by hand in his saved words that match no rate: the old price a template still says. A sentence that
-    names a rate is held to that rate, the extras and travel; one that names none, to every rate. Editorial portraits go with
+    names a rate is held to that rate, the extras and travel; one that names none, to every rate. Portraits at that price go with
     digitals only, so their price and what the two cost together are no answer for another session. */
 export function strays(words: Words[], rates: DeskRate[]): { from: string; said: string }[] {
   return words.flatMap(({ from, text }) => {

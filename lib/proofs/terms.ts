@@ -23,7 +23,7 @@ export const EARLIER_PORTRAITS = 20;
 /** A client booked by hand has no site booking to read: their first payment or yes before this day counts as an earlier one. */
 export const BY_HAND_BEFORE = "2026-12-30T08:00:00Z";
 
-/** Digitals have no count of their own, so one booked with editorial portraits promises just the portraits' (its event says it). */
+/** Digitals have no count of their own, so one booked with Portraits promises just the portraits' (its event says it). */
 const counted = (kind: string | undefined, booked: LeadEvent[]) =>
   siteRateOf(kind)?.id === "studio-digitals" && booked.length > 0 && booked.every((e) => e.photos) ? 0 : promised(kind);
 const promised = (kind?: string) =>

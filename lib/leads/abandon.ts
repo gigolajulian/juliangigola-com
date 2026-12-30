@@ -93,7 +93,7 @@ export const greetName = (name?: string) => {
  */
 export function abandonMail(a: { slug: string; slot?: string; extras?: string; heldUntil?: number; name?: string }, now = Date.now()) {
   const both = !!parseExtras(a.slug, a.extras).editorial;
-  const noun = `${SESSION_NOUN[a.slug] ?? `${(EVENTS[a.slug]?.title ?? "session").toLowerCase()} session`}${both ? " with editorial portraits" : ""}`;
+  const noun = `${SESSION_NOUN[a.slug] ?? `${(EVENTS[a.slug]?.title ?? "session").toLowerCase()} session`}${both ? " with portraits" : ""}`;
   const subject = `Your ${noun}`;
   const link = `${bookLink(a.slug)}${both ? "?add=editorial" : ""}`;
   const first = greetName(a.name);

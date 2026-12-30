@@ -1,24 +1,21 @@
 import Image from "next/image";
 import Link from "next/link";
 import { LENGTH, SESSIONS } from "@/lib/booking/catalog";
-import { depositWith, EXTRA_PRICE, extraMinutes } from "@/lib/booking/extras";
-import { RATES } from "@/lib/rates";
+import { depositWith, DIGITALS_GETS, EDITORIAL_GETS, EXTRA_PRICE, extraMinutes, offersOf } from "@/lib/booking/extras";
 
-/* "New to modeling?" on /model-digitals (Julian, 2026-12-29): digitals and editorial portraits in one visit. The portraits are
-   the model test as an extra (`lib/booking/extras.ts`), so every figure is read from there. */
+/* "New to modeling?" on /model-digitals (Julian, 2026-12-29): digitals and Portraits in one visit, for less than the two
+   booked apart. Portraits are an extra on digitals (`lib/booking/extras.ts`), so every figure is read from there. */
 
 const PICS = [
   { src: "/work/yves/02.jpg", alt: "Studio digital, facing the camera in a black tee", name: "Studio digitals" },
   {
     src: "/work/threshold/08.jpg",
     alt: "Editorial portrait, looking down in a black suit and open white shirt",
-    name: "Editorial portraits",
+    name: "Portraits",
   },
 ];
 
 const D = SESSIONS["studio-digitals"];
-/** "One hour, one styled look, 5 retouched photos". */
-const GETS = RATES.modelTest.includes.map((x, i) => (i ? x[0].toLowerCase() + x.slice(1) : x)).join(", ");
 /** "1 hour 45 minutes". */
 const hours = (min: number) =>
   [
@@ -31,7 +28,8 @@ const hours = (min: number) =>
 
 export function NewModels() {
   // A quote has no sum to show.
-  if (D.from == null) return null;
+  if (D.from == null || !offersOf("digitals").includes("editorial")) return null;
+  const apart = D.from + (SESSIONS.portraits.from ?? 0);
   const both = depositWith("digitals", "editorial");
   return (
     <section className="sv-new" aria-labelledby="new-h">
@@ -48,25 +46,33 @@ export function NewModels() {
       <div className="sv-new-copy">
         <h2 id="new-h">New to modeling?</h2>
         <p className="sv-lead">
-          Add editorial portraits to your digitals. You get a plain set for agencies and a styled set for your book, and I direct your poses
-          and expressions throughout.
+          A price for beginner models: digitals and portraits in one visit. You get a plain set for agencies and a styled set for your
+          book, and I direct your poses and expressions throughout.
         </p>
         <dl>
           <div>
             <dt>
-              Studio digitals<span>{LENGTH["studio-digitals"]} minutes, front and profile, unretouched</span>
+              Studio digitals<span>{LENGTH["studio-digitals"]} minutes, {DIGITALS_GETS}</span>
             </dt>
             <dd>${D.from}</dd>
           </div>
           <div>
             <dt>
-              Editorial portraits<span>{GETS}</span>
+              Portraits<span>One hour, {EDITORIAL_GETS}</span>
             </dt>
-            <dd>${EXTRA_PRICE.editorial}</dd>
+            <dd>${SESSIONS.portraits.from}</dd>
           </div>
           <div className="tot">
             <dt>One visit, {hours(LENGTH["studio-digitals"] + extraMinutes("digitals", "editorial"))}</dt>
-            <dd>${D.from + EXTRA_PRICE.editorial}</dd>
+            <dd>
+              <span className="sr-only">
+                ${apart} booked separately, ${D.from + EXTRA_PRICE.editorial} together
+              </span>
+              <span className="apart" aria-hidden="true">
+                <del>${apart}</del> booked separately
+              </span>
+              <ins aria-hidden="true">${D.from + EXTRA_PRICE.editorial}</ins>
+            </dd>
           </div>
         </dl>
         <div className="ctas">

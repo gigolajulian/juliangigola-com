@@ -393,7 +393,7 @@ describe("POST /api/deposit with a gift code", () => {
     expect((await redeem(code, { ...BODY, slug: "headshots", start: START })).status).toBe(409);
   });
 
-  it("does not cover the deposit editorial portraits raise, a full digitals gift included, and is not spent", async () => {
+  it("does not cover the deposit Portraits raise, a full digitals gift included, and is not spent", async () => {
     const both = { ...BODY, slug: "digitals", extras: "editorial" };
     for (const [id, giftKind, cents] of [
       ["pi_DIGA123456789", "deposit", DEPOSITS.digitals * 100],

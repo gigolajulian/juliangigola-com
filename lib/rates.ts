@@ -13,7 +13,7 @@ export const RATES_PATH = "content/rates.json";
 export const PAID = ["portraits", "headshots", "graduation", "digitals", "model-test"] as const;
 export type PaidSlug = (typeof PAID)[number];
 const PRICED = ["time", "second", "rush"] as const;
-/** "editorial" is the model test added to a digitals visit: its price is `modelTest.from`, never typed twice. */
+/** "editorial" is the Portraits session added to a digitals visit: `lib/booking/extras.ts` works out its price. */
 export const EXTRAS = [...PRICED, "editorial"] as const;
 export type ExtraKey = (typeof EXTRAS)[number];
 
@@ -22,7 +22,9 @@ export type Rates = {
   deposits: Record<PaidSlug, number>;
   /** Not in site.json: listed there it would join the forms, the menus and the search data. */
   modelTest: { from: number; includes: string[]; turnaround: string };
-  extras: Record<ExtraKey, number>;
+  extras: Record<(typeof PRICED)[number], number>;
+  /** Digitals and Portraits in one visit: the dollars `off` the two prices, and how many `digitals` it comes with. */
+  together: { off: number; digitals: number };
   /** The extras each session offers, in the order it lists them. None for a session not here. */
   offers: Record<string, ExtraKey[]>;
   /** One way from downtown San Jose: free to `free` miles, `near` dollars to `nearMiles`, `far` to `farMiles`, then by quote. */
@@ -55,7 +57,8 @@ export function parseRates(v: unknown): Rates {
   return {
     deposits,
     modelTest,
-    extras: { ...each(PRICED, o.extras, "extras"), editorial: modelTest.from },
+    extras: each(PRICED, o.extras, "extras"),
+    together: each(["off", "digitals"], o.together, "together"),
     offers: Object.fromEntries(
       Object.entries(obj(o.offers, "offers")).map(([slug, xs]) => [
         slug,

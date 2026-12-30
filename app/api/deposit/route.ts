@@ -4,7 +4,7 @@ import { lockOp } from "@/lib/lock/client";
 import { asRecord } from "@/lib/json";
 import { amountOf, intentForm } from "@/lib/booking/deposit";
 import { CURRENCY, depositFor } from "@/lib/leads/deposit-terms";
-import { ruleFor } from "@/lib/booking/extras";
+import { offersOf, ruleFor, type ExtraKey } from "@/lib/booking/extras";
 import { openNow } from "@/lib/booking/slots";
 import { PAYMENTS_DOWN, stripe } from "@/lib/stripe";
 import { SMALL_BODY, bodyOf, json, limited, limitedFor, taken, upstreamError } from "@/lib/http";
@@ -17,7 +17,7 @@ import { GIFT_SAYS, giftSessionSays, redeemGift } from "@/lib/booking/gift-flow"
  * (`holdOwn`: still open in hello@'s calendar, no one else paying for it)
  * and creates the session's PaymentIntent for the Payment Element, the
  * hold's id on its metadata so the webhook's booking can use the time. The amount is set here from the session and its extras, never taken from the request.
- * Extras (`lib/booking/extras.ts`) go on the balance; editorial portraits also raise the deposit (`depositWith`). More time makes the hold longer.
+ * Extras (`lib/booking/extras.ts`) go on the balance; Portraits also raise the deposit (`depositWith`). More time makes the hold longer.
  * Off (503) until STRIPE_SECRET_KEY is set. See `lib/booking/deposit.ts`.
  *
  * A `gift` code (`lib/booking/gift.ts`) pays the deposit with no card: the lock books the time and spends the code in
@@ -45,8 +45,12 @@ export async function POST(request: Request) {
   const busy = await limitedFor(env.PUBLIC_WRITE_LIMIT, "deposit", (await sha256Hex(b.email.trim().toLowerCase())).slice(0, 32));
   if (busy) return busy;
 
+  // A page from before a price was taken off can still ask for the extra it priced: nothing is held or charged for it.
+  if (b.extras?.split(",").some((k) => !offersOf(b.slug).includes(k as ExtraKey)))
+    return json({ error: "That extra is not on sale right now. Reload the page and pick again." }, 409);
+
   const amount = amountOf(b.slug, b.extras);
-  /** The deposit an extra changed (editorial portraits on digitals). */
+  /** The deposit an extra changed (Portraits on digitals). */
   const raised = amount !== depositFor(b.slug) * 100;
 
   // A gift code: read and checked before the time is held, spent only with the booking.

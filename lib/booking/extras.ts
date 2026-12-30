@@ -1,11 +1,11 @@
-import { isSession, priceOfEvent, SESSIONS } from "@/lib/booking/catalog";
+import { isSession, photosOf, priceOfEvent, SESSIONS } from "@/lib/booking/catalog";
 import { EVENTS, type Rule } from "@/lib/booking/rules";
 import { depositFor } from "@/lib/leads/deposit-terms";
 import { RATES, type ExtraKey } from "@/lib/rates";
 
 /* ── extras on a paid session ─────────────────────────────────────
  * Picked on the details step (Julian, 2026-12-27). They go on the balance and the deposit stays,
- * but for editorial portraits on a digitals visit: then the deposit is half of the whole (`depositWith`, Julian, 2026-12-29).
+ * but for Portraits on a digitals visit ("editorial"): then the deposit is half of the whole (`depositWith`, Julian, 2026-12-29).
  * Extra photos are not among them: they are sold in the gallery, once the client has seen the frames (`lib/proofs`).
  * They travel as one string ("time,rush"), which a PaymentIntent's metadata can hold, and are read again by
  * `cleanExtras` at every step. The prices are in content/rates.json and never taken from a request.
@@ -17,12 +17,18 @@ export type Extras = Partial<Record<ExtraKey, boolean>>;
 
 export const EXTRA_MINUTES = 30;
 /** The minutes an extra adds. At most one of these to a session: the picker knows one longer length (`longerBy`). */
-const MINUTES: Partial<Record<ExtraKey, number>> = { time: EXTRA_MINUTES, editorial: EVENTS["model-test"].length };
-export const EXTRA_PRICE: Record<ExtraKey, number> = RATES.extras;
+const MINUTES: Partial<Record<ExtraKey, number>> = { time: EXTRA_MINUTES, editorial: EVENTS.portraits.length };
+/** Portraits on a digitals visit: the session's own price, less what booking the two together takes off. */
+export const EXTRA_PRICE: Record<ExtraKey, number> = { ...RATES.extras, editorial: Math.max(0, (SESSIONS.portraits.from ?? 0) - RATES.together.off) };
 
 /** What each session offers, in the order it is listed, by event slug. None for a session not here. */
 const OFFERS = RATES.offers;
-export const offersOf = (slug: string): ExtraKey[] => (Object.hasOwn(OFFERS, slug) ? OFFERS[slug] : []);
+/** Every extra the session knows, sold today or not: a booking already made keeps its own. */
+const known = (slug: string): ExtraKey[] => (Object.hasOwn(OFFERS, slug) ? OFFERS[slug] : []);
+/** With no price set on Portraits, or none on the session, there is no sum to charge half of: not offered. */
+const sold = (slug: string, k: ExtraKey) => k !== "editorial" || (EXTRA_PRICE.editorial > 0 && priceOfEvent(slug) != null);
+/** The extras on sale now, for a screen or a new booking. */
+export const offersOf = (slug: string): ExtraKey[] => known(slug).filter((k) => sold(slug, k));
 
 /** What the extra half hour is for. */
 const LOOK: Record<string, string> = { headshots: "one more look", graduation: "a third outfit" };
@@ -31,26 +37,26 @@ export const extraName = (slug: string, k: ExtraKey) =>
     time: `${EXTRA_MINUTES} more minutes, ${LOOK[slug] ?? "a third look"}`,
     second: "Second graduate",
     rush: "Photos in 48 hours",
-    editorial: "Editorial portraits, same visit",
+    editorial: "Portraits, same visit",
   })[k];
-/** What the editorial portraits come with, from the model test, without its length: "one styled look, 5 retouched photos". */
-export const EDITORIAL_GETS = RATES.modelTest.includes
-  .filter((x) => !/^one hour$/i.test(x))
-  .map((x) => x[0].toLowerCase() + x.slice(1))
-  .join(", ");
+/** What the added Portraits come with (the "editorial" extra), from the session's own list: "two looks, 15 retouched photos". */
+export const EDITORIAL_LOOKS = SESSIONS.portraits.includes.find((x) => /\blooks?$/i.test(x))?.toLowerCase() ?? "";
+export const EDITORIAL_GETS = [EDITORIAL_LOOKS, photosOf("portraits")].filter(Boolean).join(", ");
+/** The digitals in that visit: "6 digitals, unretouched". */
+export const DIGITALS_GETS = `${RATES.together.digitals} digitals, unretouched`;
 
-/** Any extras text as the ones this session offers. What it does not offer, or cannot read, is dropped and never an error:
+/** Any extras text as the ones this session knows. What it does not know, or cannot read, is dropped and never an error:
     the webhook reads this too, and a refusal there would refund a paid booking. */
 export function parseExtras(slug: string, raw: unknown): Extras {
   const asked: string[] = typeof raw === "string" ? raw.split(",") : [];
   return Object.fromEntries(
-    offersOf(slug)
+    known(slug)
       .filter((k) => asked.includes(k))
       .map((k) => [k, true]),
   );
 }
 export const writeExtras = (slug: string, x: Extras) =>
-  offersOf(slug)
+  known(slug)
     .filter((k) => x[k])
     .join(",");
 /** The same text, made safe; "" for none. */
@@ -59,7 +65,7 @@ export const cleanExtras = (slug: string, raw: unknown) => writeExtras(slug, par
 /** Each extra picked as a bill line: what, and its dollars. */
 export function extraLines(slug: string, raw: unknown): [string, number][] {
   const x = parseExtras(slug, raw);
-  return offersOf(slug)
+  return known(slug)
     .filter((k) => x[k])
     .map((k) => [extraName(slug, k), EXTRA_PRICE[k]]);
 }
@@ -72,21 +78,21 @@ export const minutesOfExtra = (k: ExtraKey) => MINUTES[k] ?? 0;
 const addUp = (ks: ExtraKey[]) => ks.reduce((t, k) => t + minutesOfExtra(k), 0);
 export const extraMinutes = (slug: string, raw: unknown) => {
   const x = parseExtras(slug, raw);
-  return addUp(offersOf(slug).filter((k) => x[k]));
+  return addUp(known(slug).filter((k) => x[k]));
 };
 /** The most minutes this session's extras can add: what a "tight" start has no room for. */
-export const longerBy = (slug: string) => addUp(offersOf(slug));
+export const longerBy = (slug: string) => addUp(known(slug));
 
 /** The deposit in dollars for a session and its extras: the one place that says it, for the charge, the screens and the mails.
-    Half of the whole with editorial portraits added, to the nearest $10 so a refund's share is whole dollars; else the session's own. */
+    Half of the whole with Portraits added, to the nearest $10 so a refund's share is whole dollars; else the session's own. */
 export function depositWith(slug: string, raw?: unknown): number {
   const price = priceOfEvent(slug);
   return parseExtras(slug, raw).editorial && price != null ? Math.round((price + extrasTotal(slug, raw)) / 20) * 10 : depositFor(slug);
 }
 
-/** What a booking promises, as its session lists it. Digitals are unretouched with no count; editorial portraits added bring theirs. */
+/** What a booking promises, as its session lists it. Digitals are unretouched with no count; Portraits added bring theirs. */
 export const promises = (slug: string, raw?: unknown): string[] =>
-  parseExtras(slug, raw).editorial ? RATES.modelTest.includes : isSession(slug) ? SESSIONS[slug].includes : [];
+  parseExtras(slug, raw).editorial ? SESSIONS.portraits.includes : isSession(slug) ? SESSIONS[slug].includes : [];
 
 /** The booking rule of `slug` with its extras' time in the length. Every check of a time and every end reads this one. */
 export function ruleFor(slug: string, raw?: unknown): Rule | undefined {

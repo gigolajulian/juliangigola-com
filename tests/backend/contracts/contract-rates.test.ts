@@ -53,23 +53,23 @@ describe("a new contract", () => {
     expect(row.filled!.length).not.toBe(rate("portraits").length);
   });
 
-  it("a digitals visit with editorial portraits has the length, photos and deposit of both", async () => {
+  it("a digitals visit with Portraits has the length, photos and deposit of both", async () => {
     await put({
       kind: "digitals",
-      quote: 700,
+      quote: 800,
       deposit: "https://dashboard.stripe.com/payments/pi_1",
       events: [
-        { at: T, kind: "payment", ref: "pi_1", note: "Deposit", amount: 350 },
-        { at: T, kind: "booking", ref: "b1", note: `Studio digitals${ANSWERS_SEP}editorial portraits in the same visit`, total: 700, photos: 5 },
+        { at: T, kind: "payment", ref: "pi_1", note: "Deposit", amount: 400 },
+        { at: T, kind: "booking", ref: "b1", note: `Studio digitals${ANSWERS_SEP}portraits in the same visit`, total: 800, photos: 15 },
       ],
     });
     const { row } = await make();
     expect(row.filled).toMatchObject({
-      name: "Studio digitals and editorial portraits",
-      fee: 700,
-      deposit: 350,
+      name: "Studio digitals and portraits",
+      fee: 800,
+      deposit: 400,
       length: "105 minutes",
-      photos: "5 retouched photos, and the digitals unretouched",
+      photos: "15 retouched photos, and 6 digitals, unretouched",
       terms: "booked",
     });
     expect(row.filled!.back).toContain("1 week");

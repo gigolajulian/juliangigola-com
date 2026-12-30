@@ -2,7 +2,7 @@ import type * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { DepositStep, type DepositBody } from "@/components/booking/deposit-step";
-import { DEPOSITS, PRICES } from "@/tests/prices";
+import { DEPOSITS, TOGETHER } from "@/tests/prices";
 
 vi.stubGlobal(
   "fetch",
@@ -49,10 +49,10 @@ describe("DepositStep", () => {
     expect(screen.getByRole("button", { name: "Edit details" })).toBeTruthy();
   });
 
-  it("names the deposit the server charges when editorial portraits are added", () => {
+  it("names the deposit the server charges when Portraits are added", () => {
     const both = { ...body, slug: "digitals", extras: "editorial" };
     render(<DepositStep shell={shell} body={both} rows={rows} onBooked={() => {}} onTaken={() => {}} onBack={() => {}} />);
-    expect(screen.getByRole("button", { name: `Pay $${(PRICES.digitals + PRICES["model-test"]) / 2} deposit` })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `Pay $${TOGETHER / 2} deposit` })).toBeTruthy();
   });
 
   it("shows the bill and holds Pay while the card fields load", () => {
@@ -250,7 +250,7 @@ describe("DepositStep", () => {
     vi.resetModules();
     const { DepositStep: Fresh } = await import("@/components/booking/deposit-step");
     const both = { ...body, slug: "digitals", extras: "editorial" };
-    const half = (PRICES.digitals + PRICES["model-test"]) / 2;
+    const half = TOGETHER / 2;
     render(<Fresh shell={shell} body={both} rows={rows} onBooked={() => {}} onTaken={() => {}} onBack={() => {}} />);
     const pay = screen.getByRole("button", { name: `Pay $${half} deposit` }) as HTMLButtonElement;
     await vi.waitFor(() => expect(pay.disabled).toBe(false), { timeout: 3000 });

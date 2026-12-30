@@ -2,7 +2,7 @@ import { duration, EARLY_SHARE, MINI_MOVES, MINI_POLICY, PART_SHARE, REFUND_HOUR
 import { pacificFormat, whenPT } from "@/lib/time-zone";
 import { LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import { miniOf } from "@/lib/booking/minis";
-import { owedOn, plusTravel, promises } from "@/lib/booking/extras";
+import { DIGITALS_GETS, owedOn, parseExtras, plusTravel, promises } from "@/lib/booking/extras";
 import { depositPaid, recordBooking, type BookingEnv, type BookingRecord, type CallVia } from "@/lib/booking/engine";
 import { logMail, recordLead } from "@/lib/leads/lead-store";
 import { manageLinks } from "@/lib/booking/manage-link";
@@ -380,7 +380,7 @@ async function photosLine(env: BookingEnv, r: BookingRecord) {
   const line = r.call ? undefined : morePhotos(promises(r.slug, r.extras));
   const seal = line ? await sealerFor(env) : null;
   if (!seal || !env.INBOX) return undefined;
-  return (await termsFor(env.INBOX, seal, r.email)).price === EXTRA_PHOTO ? line : undefined;
+  return (await termsFor(env.INBOX, seal, r.email)).price === EXTRA_PHOTO ? `${parseExtras(r.slug, r.extras).editorial ? `${DIGITALS_GETS}, and ` : ""}${line}` : undefined;
 }
 
 /** After a booking: file it on the lead desk, mail the client their "You’re in.", log that mail on the lead.

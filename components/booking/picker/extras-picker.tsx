@@ -1,15 +1,27 @@
+import type * as React from "react";
+import { SESSIONS } from "@/lib/booking/catalog";
 import { EDITORIAL_GETS, EXTRA_PRICE, extraName, type ExtraKey, type Extras } from "@/lib/booking/extras";
 import { Icon } from "@/components/site/icon";
 
-/** What an extra costs, and what a line of it means. */
-const note = (k: ExtraKey, turnaround?: string) =>
-  k === "editorial"
-    ? `$${EXTRA_PRICE.editorial}, one more hour, ${EDITORIAL_GETS}`
-    :   k === "second"
-    ? `$${EXTRA_PRICE.second}, same place and time`
-    : k === "rush" && turnaround
-      ? `$${EXTRA_PRICE.rush}, usually ${turnaround}`
-      : `$${EXTRA_PRICE[k]}`;
+/** What an extra costs, and what a line of it means. Portraits: their price on their own crossed out, beside the one with digitals. */
+const note = (k: ExtraKey, turnaround?: string): React.ReactNode =>
+  k === "editorial" ? (
+    <>
+      <span className="sr-only">
+        ${EXTRA_PRICE.editorial} with digitals, ${SESSIONS.portraits.from} on its own.{" "}
+      </span>
+      <span className="bx-price" aria-hidden="true">
+        <del>${SESSIONS.portraits.from}</del> <strong>${EXTRA_PRICE.editorial} with digitals</strong>
+      </span>
+      One more hour, {EDITORIAL_GETS}
+    </>
+  ) : k === "second" ? (
+    `$${EXTRA_PRICE.second}, same place and time`
+  ) : k === "rush" && turnaround ? (
+    `$${EXTRA_PRICE.rush}, usually ${turnaround}`
+  ) : (
+    `$${EXTRA_PRICE[k]}`
+  );
 
 /** The extras of the details step (`lib/booking/extras.ts`), each on or off. */
 export function ExtrasPicker({

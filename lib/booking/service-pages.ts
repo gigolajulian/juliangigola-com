@@ -24,8 +24,9 @@ import { ALL_PROJECTS, LINKABLE, getProject, projectsIn } from "../work/work";
 import { COVER_RELEASES } from "../work/cover-art-data";
 import { PROJECTS as ARCHIVE } from "../work/work-data";
 import type { BookingSlug } from "./slugs";
-import { depositWith, EXTRA_PRICE } from "@/lib/booking/extras";
+import { depositWith, DIGITALS_GETS, EDITORIAL_GETS, EXTRA_PRICE, offersOf } from "@/lib/booking/extras";
 import { DEPOSIT } from "@/lib/leads/deposit-terms";
+import { RATES } from "@/lib/rates";
 import { TRAVEL_FAR, TRAVEL_FAR_MILES, TRAVEL_MILES, TRAVEL_NEAR, TRAVEL_NEAR_MILES } from "./travel";
 import type { Frame } from "@/lib/work/work-types";
 
@@ -438,7 +439,7 @@ export const BOOKING_PAGES: BookingPage[] = [
       },
       {
         q: "Do you shoot portfolio tests too?",
-        a: `Yes. Add editorial portraits when you book digitals: one more hour, one styled look, and ${photosOf("model-test")} for ${usd(EXTRA_PRICE.editorial)}.${digitals.from == null ? "" : ` The two together are ${usd(digitals.from + EXTRA_PRICE.editorial)}, and the deposit is half, ${usd(depositWith("digitals", "editorial"))}.`}`,
+        a: `Yes. A styled test is a different shoot from digitals. A model test is ${formatPrice(SESSIONS["model-test"].from)}: one hour, one styled look, and ${photosOf("model-test")}. The deposit is ${usd(DEPOSIT["model-test"])}.${digitals.from == null || !offersOf("digitals").includes("editorial") ? "" : ` For a fuller book, add Portraits when you book digitals: one more hour, ${EDITORIAL_GETS}. You get ${DIGITALS_GETS}, in the same visit. The two together are ${usd(digitals.from + EXTRA_PRICE.editorial)}, ${usd(RATES.together.off)} less than booked apart, and the deposit is half, ${usd(depositWith("digitals", "editorial"))}.`}`,
       },
       BOOK_FAQ,
     ],

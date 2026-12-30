@@ -8,12 +8,12 @@ import { localDayKey } from "@/components/booking/picker/dates";
 import { AHEAD, clock, fromIso, minutesOf, type PickedTime, type StepsSkin } from "@/components/booking/picker/parts";
 import type { Full } from "@/components/booking/picker/use-picker";
 import { hourLabel, longDay, monthWeeks, monthsBetween, nearest, shortWeekday, sundayOf } from "@/components/booking/picker/day-grid";
-import { depositWith, extraMinutes, extrasTotal, parseExtras, promises } from "@/lib/booking/extras";
+import { depositWith, DIGITALS_GETS, EDITORIAL_LOOKS, extraMinutes, extrasTotal, parseExtras, promises } from "@/lib/booking/extras";
 import { takesDeposit } from "@/lib/leads/deposit-terms";
 import { duration } from "@/lib/booking/rules";
 import { skyColors } from "@/lib/booking/sky";
 import { morePhotos } from "@/lib/proofs/extra-photo";
-import { RATES } from "@/lib/rates";
+import { SESSIONS } from "@/lib/booking/catalog";
 import { DAY_MS } from "@/lib/time-zone";
 
 /* ── the time picker, one month ───────────────────────────────────
@@ -68,7 +68,7 @@ export function SessionHead({ skin, slug, full, extras }: { skin: StepsSkin; slu
 /** "One hour, two looks. 15 retouched photos included. You can add more from your gallery for $25 each. Ready in 1 week." */
 export function sessionLine(skin: StepsSkin, length: number, slug: string, full?: Full, extras?: string) {
   if (parseExtras(slug, extras).editorial)
-    return `${duration(length + extraMinutes(slug, extras))}, digitals and editorial portraits. ${morePhotos(promises(slug, extras)) ?? ""} Ready in ${skin.turnaround}, the portraits in ${RATES.modelTest.turnaround}.`;
+    return `${duration(length + extraMinutes(slug, extras))}: ${DIGITALS_GETS}, and portraits${EDITORIAL_LOOKS && ` in ${EDITORIAL_LOOKS}`}. ${morePhotos(promises(slug, extras)) ?? ""} Ready in ${skin.turnaround}, the portraits in ${SESSIONS.portraits.turnaround}.`;
   const long = length === 60 ? "One hour" : duration(length);
   if (full) return `${long}. ${full.place}`;
   const more = morePhotos(skin.includes);

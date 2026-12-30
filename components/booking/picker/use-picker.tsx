@@ -81,7 +81,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is the browser's: the server draws none
     if (asked.editorial) setAdded(asked);
   }, [slug]);
-  /* Editorial portraits on: only the times with room for the longer visit, so changing the time never drops them.
+  /* Portraits on: only the times with room for the longer visit, so changing the time never drops them.
      Every time when none has room. */
   const days = React.useMemo(() => {
     if (!added.editorial || !every || !tight?.length) return every;
@@ -505,7 +505,7 @@ export type Picker = Pick<Props, "title" | "className" | "skin" | "full"> &
     /** The extras open to the time picked, and those picked as text (`lib/booking/extras.ts`). */
     offers: ExtraKey[];
     extras: string;
-    /** Editorial portraits asked for ("Book both") at a time without room for them. */
+    /** Portraits asked for ("Book both") at a time without room for them. */
     noRoom: boolean;
     setExtra: (k: ExtraKey, on: boolean) => void;
     booked: { name: string; email: string; where: string; phone: string; via: string };

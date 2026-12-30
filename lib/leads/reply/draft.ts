@@ -12,10 +12,11 @@
  * never from a file in the repo.
  * ─────────────────────────────────────────────────────────────── */
 import { CONTENT } from "@/lib/content";
-import { EDITORIAL_GETS, EXTRA_PRICE, extraName, minutesOfExtra, offersOf } from "@/lib/booking/extras";
+import { DIGITALS_GETS, EDITORIAL_GETS, EXTRA_PRICE, extraName, minutesOfExtra, offersOf } from "@/lib/booking/extras";
 import { DEPOSIT_POLICY } from "@/lib/booking/rules";
 import { TRAVEL_NOTE, TRAVEL_ROWS } from "@/lib/booking/travel";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
+import { SESSIONS } from "@/lib/booking/catalog";
 import { RATES } from "@/lib/rates";
 import type { Seal } from "@/lib/seal";
 import { RATES_CHARS } from "../own";
@@ -57,7 +58,7 @@ const offer = ({ name, slug, from, includes, turnaround }: Offer) => {
   const extras = has.map((k) => `${extraName(slug, k)}, $${EXTRA_PRICE[k]}`);
   // Said outright: asked for a rush headshot, the model offered another session's rush.
   const rush = has.includes("rush") ? "" : ` Photos in 48 hours: not available for ${name}, the turnaround stays ${turnaround}.`;
-  const both = has.includes("editorial") ? ` Editorial portraits add ${minutesOfExtra("editorial")} minutes, ${EDITORIAL_GETS}, back in ${RATES.modelTest.turnaround}; the deposit is then half of the total.` : "";
+  const both = has.includes("editorial") ? ` Portraits in the same visit add ${minutesOfExtra("editorial")} minutes, ${EDITORIAL_GETS} the client picks from a gallery, back in ${SESSIONS.portraits.turnaround}, and make the visit $${(from ?? 0) + EXTRA_PRICE.editorial} in total, less than the two booked apart; it then has ${DIGITALS_GETS}, and the deposit is half of the total.` : "";
   return `${name}: ${from ? `$${from}` : "priced by quote, no set price"}.${deposit} Includes ${includes.join(", ")}. Turnaround ${turnaround}.${extras.length ? ` Can add: ${extras.join("; ")}.` : ""}${both}${rush}`;
 };
 
