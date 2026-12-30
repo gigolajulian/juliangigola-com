@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.699
+
+Studio digitals and Portraits can be booked in one visit: 800 dollars, half down, 105 minutes.
+
 ## v3.0.698
 
 The portfolio's filter row only moves sideways on a phone.
