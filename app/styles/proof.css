@@ -465,6 +465,11 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 .dlv-dl{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px}
 .dlv-dl .proof-mu{margin:0}
 .dlv-dl .proof-mu b{font-weight:500;color:var(--foreground)}
+/* the Google review line, once something was downloaded */
+.dlv-ask{max-width:38ch;text-align:inherit}
+.dlv-ask a{display:inline-block;color:var(--foreground)}
+@media (pointer:coarse){.dlv-ask a{padding-block:12px;margin-block:-12px}}
+@media (prefers-reduced-motion:no-preference){.dlv-ask{animation:pw-in var(--ds-small) var(--ds-out) backwards}}
 .proof [data-done]{opacity:.7}
 .dlv-models{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:36px 6px}
 .dlv-minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:100%;margin-top:3px}

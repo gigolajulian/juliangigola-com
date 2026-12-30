@@ -29,6 +29,7 @@ import { isEmail, noSubscribe, pad } from "@/lib/utils";
 import { TZ } from "@/lib/time-zone";
 import { Icon } from "@/components/site/icon";
 import { localGet, localSet } from "@/lib/storage";
+import { GOOGLE_REVIEW } from "@/lib/reviews";
 import { CompCards, CompReady, type CompProps } from "@/components/proofs/comp-cards";
 
 const size = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
@@ -221,6 +222,8 @@ export function DeliveryGallery({
 
   // What this address already took, kept in this browser: the button reads "Downloaded · Nov 19" after.
   const [done, setDone] = React.useState<Record<string, string>>({});
+  // The review line. A save from a model card sits below it, so it waits for the next view: Safari would push the grid down mid-tap.
+  const [ask, setAsk] = React.useState(false);
   const keyOf = (address: string) => `dlv-done:${id}:${address.toLowerCase()}`;
   const doneKey = email ? keyOf(email) : null;
 
@@ -237,12 +240,14 @@ export function DeliveryGallery({
   /** Logged first, then the browser takes the file: a plain link, so phones save it their own way. */
   const zipHref = (k: string) => `/delivery/${id}/zip?m=${encodeURIComponent(k)}`;
   /** Kept in this browser per address: "Downloaded · Nov 19" on a zip, "Saved · Nov 19" on Save to Photos (`p:<key>`). */
-  const mark = (key: string) =>
+  const mark = (key: string) => {
+    if (view !== "models" || key === "all" || key === "p:all") setAsk(true);
     setDone((d) => {
       const next = { ...d, [key]: new Date().toISOString() };
       if (doneKey) localSet(doneKey, JSON.stringify(next));
       return next;
     });
+  };
   const took = (what: string) => {
     if (email) track({ email, kind: "download", id: what });
     if (what === "all" || models.some(([k]) => k === what)) mark(what);
@@ -324,7 +329,9 @@ export function DeliveryGallery({
     setEmail(address);
     // a kept value that is not JSON leaves the list empty
     try {
-      setDone(JSON.parse(localGet(keyOf(address)) ?? "{}"));
+      const kept = JSON.parse(localGet(keyOf(address)) ?? "{}");
+      setDone(kept);
+      setAsk(Object.keys(kept).length > 0);
     } catch {}
     if (!fresh) return;
     localSet(emailKey, address);
@@ -423,6 +430,7 @@ export function DeliveryGallery({
   }, [nextSrc, prevSrc]);
   /** A model pushes an entry; back to the list pops it when this page pushed it, else replaces. */
   const go = (v: string) => {
+    if (Object.keys(done).length) setAsk(true);
     stopPicking();
     if (v === "models" && pushed()) history.back();
     else nav(v, null, v !== "all" && v !== "models");
@@ -575,6 +583,15 @@ export function DeliveryGallery({
               {closes ? (
                 <p className="proof-mu">
                   <b>Closes {closes}</b>. Keep a copy.
+                </p>
+              ) : null}
+              {/* Once they have their photos, the same words for every client (Google's rule). A new tab, so the gallery stays open. */}
+              {ask ? (
+                <p className="proof-mu dlv-ask">
+                  A line or two on Google about our shoot helps new clients find me.{" "}
+                  <a href={GOOGLE_REVIEW} target="_blank" rel="noopener">
+                    Leave a review
+                  </a>
                 </p>
               ) : null}
             </div>
