@@ -429,7 +429,7 @@ export type Change = {
   deposit?: string;
   /** A booking a gift code paid for whole. */
   paidInFull?: "gift";
-  /** A booked session's fixed price (`SESSIONS[slug].from`): the lead's quote, only while it has none of his own. */
+  /** A booked session's fixed price (`SESSIONS[slug].from`): the lead's quote, while it has none of his own (an earlier booking's gives way). */
   quote?: number;
   flag?: Flag;
   /** Julian's own stage move (kind "stage"): any direction. */
@@ -608,7 +608,9 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   if (c.deposit) next.deposit = c.deposit;
   // Each booking says whether a gift paid for it whole, so an earlier gift booking never labels a later card one.
   if (event.kind === "booking") next.paidInFull = c.paidInFull;
-  if (c.quote !== undefined && next.quote === undefined) next.quote = c.quote;
+  // A returning client: the quote an earlier booking brought is not his own, so the new booking's takes its place.
+  const booked = lead?.events.some((e) => e.kind === "booking" && e.total !== undefined && e.total === next.quote);
+  if (c.quote !== undefined && (next.quote === undefined || booked)) next.quote = c.quote;
   if (c.flag && !next.flags?.includes(c.flag)) next.flags = [...(next.flags ?? []), c.flag];
   if (c.snippet !== undefined) Object.assign(next, { snippet: c.snippet.replace(/\s+/g, " ").trim().slice(0, 140), refs: c.refs });
   if (c.source && !next.source) next.source = c.source.slice(0, 40);

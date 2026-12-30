@@ -332,6 +332,20 @@ describe("digitals with editorial portraits, one visit", () => {
     expect(made()!.get("metadata[extras]") ?? "").not.toContain("editorial");
   });
 
+  it.each([
+    ["an earlier booking's quote gives way to this one's", PRICES.digitals, TOTAL],
+    ["a quote of his own stays", 500, 500],
+  ])("%s", async (_what, quote, now) => {
+    await recordLead(ctx.env as never, "qa@example.com", {
+      event: { at: "2026-10-01T18:00:00Z", kind: "booking", ref: "earlier", note: "Studio digitals", total: PRICES.digitals },
+      name: "Q",
+      quote,
+    });
+    await open("digitals", "editorial");
+    await pay("digitals", HALF * 100);
+    expect((await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!.quote).toBe(now);
+  });
+
   it("books 105 minutes and says the right figures on the event, the mails, the lead and the refund", async () => {
     await open("digitals", "editorial");
     expect((await pay("digitals", HALF * 100)).status).toBe(200);

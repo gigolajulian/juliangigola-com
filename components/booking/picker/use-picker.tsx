@@ -345,6 +345,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     setOpt,
     offers,
     extras,
+    noRoom: !!added.editorial && !!pick && !offers.includes("editorial"),
     setExtra: (k, on) => setAdded((x) => ({ ...x, [k]: on })),
     booked,
     step,
@@ -504,6 +505,8 @@ export type Picker = Pick<Props, "title" | "className" | "skin" | "full"> &
     /** The extras open to the time picked, and those picked as text (`lib/booking/extras.ts`). */
     offers: ExtraKey[];
     extras: string;
+    /** Editorial portraits asked for ("Book both") at a time without room for them. */
+    noRoom: boolean;
     setExtra: (k: ExtraKey, on: boolean) => void;
     booked: { name: string; email: string; where: string; phone: string; via: string };
     step: Step;

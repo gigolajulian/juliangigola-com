@@ -154,6 +154,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     opt,
     setOpt,
     offers,
+    noRoom,
     extras,
     setExtra,
     booked,
@@ -665,7 +666,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     // on screen only when the pill does not say it all: the hour changed, went, or is read on another clock
     const say = taken
       ? `${hourLabel(pick.min)} was just taken. Pick another.`
-      : [note, mine ? `${span}, ${mine.replace(":00", "")} your time.` : away ? `${span}.` : ""].filter(Boolean).join(" ");
+      : [note, noRoom ? "No open time fits the editorial portraits too. This books digitals alone." : "", mine ? `${span}, ${mine.replace(":00", "")} your time.` : away ? `${span}.` : ""].filter(Boolean).join(" ");
     return shell({
       head: <SessionHead skin={skin} slug={slug} full={full} extras={extras} />,
       sub: v3sub,

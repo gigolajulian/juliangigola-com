@@ -225,7 +225,7 @@ export function DepositStep({
   const make = async (): Promise<{ clientSecret: string; intentId: string } | null> => {
     const key = JSON.stringify(body);
     if (kept.current?.key === key) return kept.current.made;
-    const r = await postJson<{ clientSecret: string; intentId: string }>("/api/deposit", { ...body, hold: holdId() });
+    const r = await postJson<{ clientSecret: string; intentId: string; amount?: number }>("/api/deposit", { ...body, hold: holdId() });
     if (!r.ok && (r.code === "taken" || r.code === "held")) {
       setStage(r.code);
       return null;
@@ -233,6 +233,8 @@ export function DepositStep({
     if (!r.ok) throw new Error(r.error ?? String(r.status));
     held.current = true;
     const made = r.data;
+    // Never charge a figure the button did not say: mid-deploy, the server can still be on the other deposit. The hold goes back on leaving.
+    if (made.amount !== undefined && made.amount !== usd * 100) throw new Error("amount");
     // References ride beside the intent before the charge, so the "Deposit paid" mail finds them. Never in the way of paying.
     if (refs) await fetch(`/api/deposit/${encodeURIComponent(made.intentId)}`, { method: "PUT", body: refs }).catch(() => {});
     kept.current = { key, made };

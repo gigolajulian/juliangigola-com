@@ -232,6 +232,36 @@ describe("DepositStep", () => {
     expect(secrets).toEqual(["pi_1_secret_x", "pi_1_secret_x"]);
   });
 
+  it("charges nothing when the server's amount is not the button's", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      fillRect() {},
+      getImageData: () => ({ data: [0, 0, 0, 255] }),
+    } as never);
+    const field = () => ({
+      mount() {},
+      on: (e: string, f: (ev: object) => void) => (e === "ready" || e === "change") && setTimeout(() => f({ complete: true })),
+      update() {},
+      destroy() {},
+    });
+    const confirm = vi.fn(async () => ({ error: { type: "api_connection_error" } }));
+    window.Stripe = (() => ({ elements: () => ({ create: field }), confirmCardPayment: confirm, confirmPayment: confirm })) as never;
+    let amount = DEPOSITS.digitals * 100;
+    vi.stubGlobal("fetch", async () => Response.json({ clientSecret: "pi_1_secret_x", intentId: "pi_1", amount }));
+    vi.resetModules();
+    const { DepositStep: Fresh } = await import("@/components/booking/deposit-step");
+    const both = { ...body, slug: "digitals", extras: "editorial" };
+    const half = (PRICES.digitals + PRICES["model-test"]) / 2;
+    render(<Fresh shell={shell} body={both} rows={rows} onBooked={() => {}} onTaken={() => {}} onBack={() => {}} />);
+    const pay = screen.getByRole("button", { name: `Pay $${half} deposit` }) as HTMLButtonElement;
+    await vi.waitFor(() => expect(pay.disabled).toBe(false), { timeout: 3000 });
+    fireEvent.click(pay);
+    const again = await screen.findByRole("button", { name: `Try again · $${half}` });
+    expect(confirm).not.toHaveBeenCalled();
+    amount = half * 100;
+    fireEvent.click(again);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+  });
+
   it("holds Pay until the card number, expiry and CVC are all complete, and makes no intent before", async () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
       fillRect() {},

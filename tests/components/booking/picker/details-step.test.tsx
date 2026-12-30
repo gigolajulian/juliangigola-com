@@ -177,6 +177,18 @@ describe("editorial portraits with digitals", () => {
   });
 });
 
+describe("Book both with no room for both", () => {
+  it.each([[undefined], [[...new Set(Object.values(answer.slots).flat())] as string[]]])("says the portraits are left out (%#)", async (tight) => {
+    history.replaceState(null, "", "?add=editorial");
+    vi.mocked(fetch).mockImplementation(async () => Response.json({ ...answer, length: 45, tight }));
+    document.documentElement.dataset.daypick = "";
+    render(<Card path="julian/digitals" title="Pick a time" fallback={null} skin={{ ...skin, name: "Studio digitals", wall: true }} />);
+    expect(await screen.findByText(/No open time fits the editorial portraits too\. This books digitals alone\./)).toBeTruthy();
+    delete document.documentElement.dataset.daypick;
+    history.replaceState(null, "", location.pathname);
+  });
+});
+
 describe("the details step", () => {
   it("puts a wrong phone's error on the phone, with the focus, and goes on once it is fixed or empty", async () => {
     await openDetails();
