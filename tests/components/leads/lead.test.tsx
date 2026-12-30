@@ -5,6 +5,9 @@ import { LeadDesk } from "@/components/leads/lead";
 import { deskCall } from "@/lib/leads/lead-desk";
 import type { DeskMail } from "@/components/leads/reply";
 import type { Lead, LeadSummary } from "@/lib/leads/leads";
+import { DEPOSITS } from "@/tests/prices";
+
+const DEP_PAID = new RegExp(`^\\$${DEPOSITS.portraits}\\.00 paid`);
 
 vi.mock("@/lib/leads/lead-desk", async (actual) => ({ ...(await actual<typeof import("@/lib/leads/lead-desk")>()), deskCall: vi.fn() }));
 // jsdom has no modal dialogs (the compose sheet is one).
@@ -36,7 +39,12 @@ const full: Lead = {
   quote: 1800,
 } as unknown as Lead;
 
-function setup({ proofs = true, log = true, lead = full, ...props }: { proofs?: boolean; log?: boolean; lead?: Lead } & Partial<ComponentProps<typeof LeadDesk>> = {}) {
+function setup({
+  proofs = true,
+  log = true,
+  lead = full,
+  ...props
+}: { proofs?: boolean; log?: boolean; lead?: Lead } & Partial<ComponentProps<typeof LeadDesk>> = {}) {
   // The proofs list and the PATCH go through fetch; the lead and its log through `deskCall`.
   const fetch = vi.fn(async (_: string, init?: RequestInit) => {
     if (init?.method === "PATCH") return Response.json({ lead: { ...lead, ...JSON.parse(String(init.body)) } });
@@ -52,7 +60,18 @@ function setup({ proofs = true, log = true, lead = full, ...props }: { proofs?: 
     return { lead };
   });
   const onChange = vi.fn();
-  render(<LeadDesk summary={summary} onChange={onChange} onBack={() => {}} reload={() => {}} templates={[]} others={[]} size="wide" {...props} />);
+  render(
+    <LeadDesk
+      summary={summary}
+      onChange={onChange}
+      onBack={() => {}}
+      reload={() => {}}
+      templates={[]}
+      others={[]}
+      size="wide"
+      {...props}
+    />,
+  );
   return { onChange, fetch };
 }
 
@@ -72,13 +91,14 @@ describe("LeadDesk", () => {
     const stripe = "https://dashboard.stripe.com/test/payments/pi_GIFT";
     setup({ lead: { ...full, kind: "portraits", deposit: stripe, paidInFull: "gift" } as Lead });
     expect(await screen.findByText(/^Paid in full by gift/)).toBeTruthy();
-    expect(screen.queryByText(/^\$250\.00 paid/)).toBeNull();
+    expect(screen.queryByText(DEP_PAID)).toBeNull();
   });
 
   it("keeps a deposit row at its amount when a gift paid only the deposit", async () => {
     const stripe = "https://dashboard.stripe.com/test/payments/pi_GIFT";
-    setup({ lead: { ...full, kind: "portraits", deposit: stripe } as Lead });
-    expect(await screen.findByText(/^\$250\.00 paid/)).toBeTruthy();
+    const events = [...full.events, { at: "2026-12-30T20:00:00Z", kind: "booking" as const, ref: "b1", note: "Portraits", deposit: DEPOSITS.portraits }];
+    setup({ lead: { ...full, events, kind: "portraits", deposit: stripe } as Lead });
+    expect(await screen.findByText(DEP_PAID)).toBeTruthy();
     expect(screen.queryByText(/Paid in full by gift/)).toBeNull();
   });
 

@@ -443,6 +443,7 @@ states its rule inline. `SPEC-home-scroll.md` citations point at
 ### lib/leads/deposit-terms.ts
 - 2026-11-15: Headshots 200, Studio digitals 150.
 - 2026-11-16: Portraits 250, Graduation 200.
+- 2026-12-30: every deposit is half its session's price, to the nearest $10. Graduation goes to 500.
 
 ### lib/booking/slots.ts
 - 2026-11-04: "add other calendars to read off of".

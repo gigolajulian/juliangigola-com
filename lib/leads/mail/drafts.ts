@@ -1,6 +1,7 @@
 import { googleApi } from "@/lib/google";
 import { statusOf } from "@/lib/http";
 import { GMAIL, mime, raw, signature, type Mail, type Thread } from "./build";
+import { keptPdf } from "./pdf";
 
 /* ── hello@'s Gmail drafts, for the lead desk ────────────────────
  * Make, update, read, list and discard real Gmail drafts on hello@ through
@@ -61,14 +62,15 @@ export async function threadOf(secret: string | undefined, messageId: string): P
   return { threadId: m.threadId, messageId: id, references: header(m, "references") || undefined, subject: header(m, "subject") };
 }
 
-/** Makes the draft, or updates `draftId` in place. A reply goes into the thread it answers. */
+/** Makes the draft, or updates `draftId` in place: with no `file` given it keeps the PDF that is on it. A reply goes into the thread it answers. */
 export async function saveDraft(
   secret: string | undefined,
   mail: Omit<Mail, "reply"> & { replyTo?: string },
   draftId?: string,
 ): Promise<Draft> {
   const reply = mail.replyTo ? await threadOf(secret, mail.replyTo) : undefined;
-  const message = { raw: raw(mime({ ...mail, reply }, await signature(secret))), ...(reply && { threadId: reply.threadId }) };
+  const file = mail.file ?? (draftId ? await keptPdf(secret, draftId) : undefined);
+  const message = { raw: raw(mime({ ...mail, file, reply }, await signature(secret))), ...(reply && { threadId: reply.threadId }) };
   const d = draftId
     ? await googleApi<GmailDraft>(secret, `${GMAIL}/drafts/${encodeURIComponent(draftId)}`, {
         method: "PUT",
@@ -88,6 +90,12 @@ export async function readDraft(secret: string | undefined, id: string): Promise
     if (statusOf(e) === 404) return null;
     throw e;
   }
+}
+
+/** Who a sent message went to and its subject: its draft is gone once it is sent. */
+export async function readSent(secret: string | undefined, id: string): Promise<{ to: string; subject: string }> {
+  const m = await googleApi<GmailMessage>(secret, `${GMAIL}/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=To&metadataHeaders=Subject`);
+  return { to: header(m, "to"), subject: header(m, "subject") };
 }
 
 /** Every draft on hello@, newest first, for the drafts tracker. shortcut: one page of 40 (a read each, under the subrequest cap), more waits for a cursor. */

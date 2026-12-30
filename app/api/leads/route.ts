@@ -1,5 +1,7 @@
 import { buryLead, findLead, leadSummaries, openLead, trashedIds, UNOPENABLE, writeLead } from "@/lib/leads/lead-store";
 import { manualLead } from "@/lib/leads/lead-crm";
+import { lockOp } from "@/lib/lock/client";
+import { draftOf, isOut, paperBy, paperName } from "@/lib/leads/paper";
 import { patchLead } from "@/lib/leads/lead-patch";
 import { sealedGate } from "@/lib/admin/gate";
 import { LEADS_READ } from "@/lib/admin/access";
@@ -50,6 +52,24 @@ export async function GET(request: Request) {
   return json({ leads });
 }
 
+/** A paper is not changed or canceled while a send of it has no answer: what went out would not be what the desk shows. */
+async function sendOn(g: { env: CloudflareEnv; kv: Parameters<typeof openLead>[0]; s: Parameters<typeof openLead>[1] }, given: Record<string, unknown>) {
+  const off = given.invoiceCancel as { no?: unknown; what?: unknown } | undefined;
+  const no = off?.what === "cancel" ? off.no : (given.paperEdit as { no?: unknown } | undefined)?.no;
+  if (typeof no !== "string") return null;
+  try {
+    const lead = await openLead(g.kv, g.s, given.id as string);
+    const doc = lead && paperBy(lead, no);
+    // Marked sent: that send is settled, and the rules answer.
+    const draft = doc && !isOut(lead, doc) && draftOf(lead, doc);
+    if (!draft || !(await lockOp(g.env, "sendState", draft)).record) return null;
+    return json({ error: `The last send of ${paperName(doc).toLowerCase()} has no answer yet, so it can't be ${off ? "canceled" : "changed"} yet. Press Send on it to hear what became of it.` }, 409);
+  } catch (e) {
+    logged("paper edit: send check")(e);
+    return json({ error: "Could not check whether it was sent, so nothing was changed. Try again." }, 503);
+  }
+}
+
 export async function PATCH(request: Request) {
   const g = await sealedGate(request);
   if (g.error) return g.error;
@@ -57,6 +77,8 @@ export async function PATCH(request: Request) {
   if (!given) return json({ error: "Not JSON." }, 400);
   if (typeof given.id !== "string" || !given.id) return json({ error: "Unknown." }, 400);
   const seal = g.s;
+  const why = await sendOn(g, given);
+  if (why) return why;
   const r = await patchLead(g.kv, seal, given);
   return "error" in r ? json({ error: r.error }, r.status) : json({ lead: r.lead });
 }

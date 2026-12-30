@@ -4,7 +4,8 @@
  * Client-safe: no server imports, and nothing here holds a private figure.
  * ─────────────────────────────────────────────────────────────── */
 import { LENGTH, photosOf, SESSIONS, type SessionSlug } from "@/lib/booking/catalog";
-import { EXTRA_MINUTES, EXTRA_PRICE, offersOf } from "@/lib/booking/extras";
+import { ANSWERS_SEP } from "@/lib/booking/call-questions";
+import { depositWith, EXTRA_MINUTES, EXTRA_PRICE, minutesOfExtra, offersOf } from "@/lib/booking/extras";
 import { duration } from "@/lib/booking/rules";
 import { TRAVEL_FAR, TRAVEL_FAR_MILES, TRAVEL_MILES, TRAVEL_NEAR, TRAVEL_NEAR_MILES } from "@/lib/booking/travel";
 import { CONTENT } from "@/lib/content";
@@ -119,9 +120,48 @@ export const SITE_RATES: DeskRate[] = [
   extra("time", `${EXTRA_MINUTES} more minutes`),
   extra("second", "Second graduate"),
   extra("rush", "Photos in 48 hours"),
+  {
+    ...extra("editorial", "Portraits, same visit"),
+    // Portraits' own length and photos, and its price less the discount. The one extra that changes the deposit.
+    sub: join(`With ${SESSIONS[DIGITALS].name}`, photosOf("portraits"), `${minutesOfExtra("editorial")} more minutes`),
+    says: {
+      "Booking page": `Adds ${usd(EXTRA_PRICE.editorial)}. ${usd(depositWith("digitals", "editorial"))} deposit, half of the total`,
+      "Confirmation email": "Half of the total paid, half due after the shoot",
+      "Client gallery": `Includes ${photosOf("portraits")}, on new bookings`,
+      "Reply drafts": `Adds ${usd(EXTRA_PRICE.editorial)}, deposit half of the total`,
+      Invoices: `${usd(EXTRA_PRICE.editorial)} in the total`,
+      Contracts: "In the total",
+    },
+  },
   travel("near", TRAVEL_NEAR_MILES, TRAVEL_NEAR),
   travel("far", TRAVEL_FAR_MILES, TRAVEL_FAR),
 ];
+
+/** A session however it is written: "Portraits", "portrait session" and "model-test" by one word each. Not `shootTag`: that also
+    reads "graduation portraits" as Portraits. */
+export const sessionWord = (kind = "") =>
+  kind
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, " ")
+    .replace(/ (session|shoot|photos)$/, "")
+    .replace(/s$/, "");
+/** The public rate of a lead's kind: a slug, an event slug ("digitals") or a service page's name ("Portraits"). */
+export const siteRateOf = (kind = ""): DeskRate | undefined => {
+  const k = sessionWord(kind);
+  return k ? SITE_RATES.find((r) => r.group === "Sessions" && [r.id, r.name, r.id === DIGITALS ? "digitals" : ""].some((x) => sessionWord(x) === k)) : undefined;
+};
+
+/** What a digitals visit booked with Portraits is called on a paper, and the photos it comes with. */
+export const BOTH = { name: `${SESSIONS[DIGITALS].name} and portraits`, photos: photosOf("portraits"), length: duration(LENGTH[DIGITALS] + minutesOfExtra("editorial")) };
+/** Whether a booking's line on the log (`recordBooking`) has them. */
+export const saysEditorial = (note = "") => /\bportraits in the same visit\b/i.test(note.split(ANSWERS_SEP).slice(1).join(" "));
+/** Whether the lead's last standing booking is a digitals visit with them. */
+export const bookedBoth = (l: { kind?: string; events?: { kind: string; ref?: string; note?: string }[] }) => {
+  const off = new Set((l.events ?? []).filter((e) => e.kind === "cancel").map((e) => e.ref));
+  const last = l.events?.findLast((e) => e.kind === "booking" && !off.has(`cancel:${e.ref}`));
+  return siteRateOf(l.kind)?.id === DIGITALS && saysEditorial(last?.note);
+};
 
 /** A private rate as the list shows it. `room`: a reply draft has room for it. */
 export const ownRate = (r: Rate, room = true): DeskRate => ({
@@ -155,21 +195,27 @@ const NAMES: Partial<Record<string, RegExp>> = {
   "model-test": /\bmodel tests?\b/i,
   [DIGITALS]: /\bdigitals\b/i,
   weddings: /\bweddings?\b/i,
+  editorial: /\bsame visit\b/i,
 };
 const FIGURE =
   /\$\s?(\d+(?:,\d{3})*(?:\.\d+)?)(k\b)?(?:(?:\s?[-\u2013]\s?\$?|\s?to\s?\$)(\d+(?:,\d{3})*(?:\.\d+)?)(k\b)?)?|\b(\d+(?:,\d{3})*(?:\.\d+)?)\s?(?:dollars|usd)\b/gi;
 const COUNT = /\b(\d+)(?: or more)?((?: (?:retouched|edited|final))*) (?:photos|images|pictures)\b/gi;
 const dollars = (n?: string, k?: string) => (n ? [Number(n.replaceAll(",", "")) * (k ? 1000 : 1)] : []);
 /** Prices and photo counts typed by hand in his saved words that match no rate: the old price a template still says. A sentence that
-    names a rate is held to that rate, the extras and travel; one that names none, to every rate. */
+    names a rate is held to that rate, the extras and travel; one that names none, to every rate. Portraits at that price go with
+    digitals only, so their price and what the two cost together are no answer for another session. */
 export function strays(words: Words[], rates: DeskRate[]): { from: string; said: string }[] {
   return words.flatMap(({ from, text }) => {
     const odd = text.split(/\n|(?<=[.?!])\s+/).flatMap((line) => {
       const named = rates.filter(
         (r) => NAMES[r.id]?.test(line) || (r.group === "Only you" && line.toLowerCase().includes(r.name.toLowerCase())),
       );
-      const held = named.length ? [...named, ...rates.filter((r) => r.group === "Extras" || r.group === "Travel")] : rates;
+      const both = !named.length || named.some((r) => r.id === DIGITALS || r.id === "editorial");
+      const held = named.length
+        ? [...named, ...rates.filter((r) => (r.group === "Extras" && (both || r.id !== "editorial")) || r.group === "Travel")]
+        : rates;
       const money = new Set(held.flatMap((r) => [r.price, r.deposit, r.price && r.deposit ? r.price - r.deposit : null]));
+      if (both) [depositWith("digitals", "editorial"), (SESSIONS[DIGITALS].from ?? 0) + EXTRA_PRICE.editorial].forEach((n) => money.add(n));
       const counts = new Set(held.flatMap((r) => (r.photos && /\d/.test(r.photos) ? [parseInt(r.photos, 10)] : [])));
       return [
         ...[...line.matchAll(FIGURE)]

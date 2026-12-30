@@ -280,7 +280,7 @@ export function ProjectView({
               <p className="lbl mute">
                 {sub ? `${sub} · ` : null}
                 <span className="pj-ct">{imgs.length}</span>
-                {lead.length > 1 ? <span className="pj-ct tall">{imgs.length - 1}</span> : null} frames
+                {lead.length > 1 ? <span className="pj-ct tall" data-n={imgs.length - 1} /> : null} frames
               </p>
             </div>
             {BRANDS.some((b) => b.slug === project.slug) ? (

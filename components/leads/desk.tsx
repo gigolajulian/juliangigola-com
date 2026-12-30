@@ -43,7 +43,8 @@ import type { Template } from "@/lib/leads/lead-crm";
 import { localGet, localSet } from "@/lib/storage";
 import { dealOf, isClosed, isStage, leadIdOf, leadStoreKey, leadSummary, listStage, shootTag, type Lead, type LeadPatch, type LeadSummary, type Stage } from "@/lib/leads/leads";
 import { TodayDesk, useDue } from "@/components/leads/today";
-import { DeskToast, DONE_DAYS, KEYS_CSS, usePutOff, type Sel } from "@/components/leads/triage";
+import { useWaiting } from "@/components/leads/waiting";
+import { DeskToast, DONE_DAYS, KEYS_CSS, saidLine, usePutOff, type Sel } from "@/components/leads/triage";
 import { FindInput, useFinder } from "@/components/leads/finder";
 import { LEAD_KEYS } from "@/lib/flags/leadkeys";
 import { LEAD_LOOK } from "@/lib/flags/leadlook";
@@ -76,7 +77,8 @@ import { LINE_CSS, OwnToast } from "@/components/leads/own";
 import { TodoDesk } from "@/components/leads/todo";
 import { PitchesDesk, TouchDesk } from "@/components/leads/outreach";
 import { EditingDesk, ShootDesk } from "@/components/leads/shoot";
-import { ContractsDesk, CostsDesk, GearDesk } from "@/components/leads/paperwork";
+import { ContractsDesk } from "@/components/leads/contracts";
+import { CostsDesk, GearDesk } from "@/components/leads/paperwork";
 import { RatesDesk } from "@/components/leads/rates";
 import type { Contact } from "@/lib/leads/reply/contacts";
 import { draftFor, MailDesk, waiting, type DeskMail } from "@/components/leads/reply";
@@ -320,7 +322,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const [waited, setWaited] = React.useState(false);
   if (waited !== (noRoom && beside)) {
     setWaited(!waited);
-    if (waited && noRoom && screen === "today" && !day && !open && keySel) setOpen(keySel.id);
+    if (waited && noRoom && !color && screen === "today" && !day && !open && keySel) setOpen(keySel.id);
   }
   // desk motion (off with ?swipeback=0): a lead, or a page opened from More on a phone, pushes in over the page below and is a history entry;
   // in the installed app it drags off from the left edge (components/leads/swipe-back.tsx)
@@ -513,7 +515,6 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const pullOk = React.useRef(false);
   const [tick, setTick] = React.useState(0);
   const holds = React.useRef(false);
-  React.useLayoutEffect(() => void (holds.current = unsaved.any), [unsaved.any]);
   const bump = React.useCallback(() => setTick((t) => t + 1), []);
   // The check the pull and the ↻ share: reload, remount the page (money, visits, galleries), and say by name
   // which rows were not there before. New rows get a teal edge that fades (`fresh`).
@@ -609,6 +610,9 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // Done and Snooze by key on Today.
   const putOff = usePutOff({ leads, changed, reload: load });
   const keyed = LEAD_KEYS && size !== "phone";
+  const clearing = useWaiting(putOff);
+  const writing = clearing.write !== null;
+  React.useLayoutEffect(() => void (holds.current = unsaved.any || writing), [unsaved.any, writing]);
 
   if (error === LOCKED) return <LockedGate desk="Leads" />;
 
@@ -1070,7 +1074,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       />
     ),
     rates: <RatesDesk size={size} toTemplates={() => show("templates")} />,
-    contracts: noList("Rates and contracts") ?? <ContractsDesk leads={leads ?? []} size={size} open={openLead} />,
+    contracts: noList("Rates and contracts") ?? <ContractsDesk leads={leads ?? []} size={size} open={openLead} toRates={() => show("rates")} />,
     costs: noList("Money") ?? <CostsDesk leads={allLive} size={size} />,
     gear: <GearDesk size={size} />,
     stats: <StatsDesk />,
@@ -1138,7 +1142,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         />
       ) : leads || wait ? (
         <TodayDesk
-          top={color ? { mail, putOff, add: () => show("new"), find: () => setFinding(true) } : undefined}
+          top={color ? { mail, putOff, w: clearing, sel: keySel, setSel: setKeySel, add: () => show("new"), find: () => setFinding(true) } : undefined}
           leads={keyed || color ? allLive.map(putOff.mask) : allLive}
           size={size}
           open={openLead}
@@ -1341,7 +1345,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
             <div role="status">
               {putOff.said ? (
                 <DeskToast
-                  text={putOff.said.text}
+                  text={saidLine(putOff.said)}
                   // Over the phone's tab bar, and over the reply bar of a lead in the new look.
                   bottom={
                     LEAD_LOOK && (lead || (beside && screen === "today"))

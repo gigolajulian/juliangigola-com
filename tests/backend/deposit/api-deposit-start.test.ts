@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/deposit/route";
 import { FakeKV, reply } from "../fakes";
 import { forgetToken } from "@/lib/google";
+import { DEPOSITS } from "@/tests/prices";
 
 /* /api/deposit: off without Stripe, rate limited, refuses a bad booking,
    and creates the session's fixed intent for an open time. */
@@ -23,6 +24,8 @@ const BODY = {
   phone: "+14085550100",
   where: "Studio",
   amount: 1,
+  /** The deposit the page showed, as the card sends it. */
+  shown: DEPOSITS.portraits,
 };
 const post = (body: unknown) => POST(new Request("https://juliangigola.com/api/deposit", { method: "POST", body: JSON.stringify(body) }));
 
@@ -73,7 +76,7 @@ describe("POST /api/deposit", () => {
   it("creates the session's intent whatever amount was asked", async () => {
     const res = await post(BODY);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ clientSecret: `${PI}_secret_x`, intentId: PI, amount: 25000, currency: "usd" });
-    expect(new URLSearchParams(intents[0]).get("amount")).toBe("25000");
+    expect(await res.json()).toEqual({ clientSecret: `${PI}_secret_x`, intentId: PI, amount: DEPOSITS.portraits * 100, currency: "usd" });
+    expect(new URLSearchParams(intents[0]).get("amount")).toBe(String(DEPOSITS.portraits * 100));
   });
 });

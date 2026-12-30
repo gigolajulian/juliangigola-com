@@ -1,13 +1,16 @@
-import { describe, expect, it } from "vitest";
-import { cleanExtras, extraWords, extrasTotal, lostExtras, offersOf, owedOn, ruleFor } from "@/lib/booking/extras";
+import { describe, expect, it, vi } from "vitest";
+import { cleanExtras, depositWith, extraWords, extrasTotal, keptExtras, lostExtras, offersOf, owedOn, ruleFor } from "@/lib/booking/extras";
 import { EVENTS } from "@/lib/booking/rules";
+import { ADDED, DEPOSITS, EXTRAS, PRICES, TOGETHER } from "@/tests/prices";
 
 describe("extras", () => {
   it("keeps what the session offers, in its own order, and drops the rest without an error", () => {
     expect(cleanExtras("portraits", "rush,time")).toBe("time,rush");
     expect(cleanExtras("portraits", "second,rush")).toBe("rush");
     for (const bad of [undefined, null, 5, {}, "", "nope", "time:2", "__proto__"]) expect(cleanExtras("portraits", bad)).toBe("");
-    for (const slug of ["digitals", "model-test", "wedding-call", "constructor", "__proto__"]) {
+    expect(offersOf("digitals")).toEqual(["editorial"]);
+    expect(cleanExtras("digitals", "second,time,rush")).toBe("");
+    for (const slug of ["model-test", "wedding-call", "constructor", "__proto__"]) {
       expect(offersOf(slug)).toEqual([]);
       expect(cleanExtras(slug, "second,time,rush")).toBe("");
     }
@@ -21,8 +24,8 @@ describe("extras", () => {
   });
 
   it("adds up at Julian's prices", () => {
-    expect(extrasTotal("portraits", "time,rush")).toBe(250);
-    expect(extrasTotal("graduation", "second,time,rush")).toBe(350);
+    expect(extrasTotal("portraits", "time,rush")).toBe(EXTRAS.time + EXTRAS.rush);
+    expect(extrasTotal("graduation", "second,time,rush")).toBe(EXTRAS.second + EXTRAS.time + EXTRAS.rush);
     expect(extraWords("graduation", "second,time")).toEqual(["second graduate", "30 more minutes for a third outfit"]);
     expect(extraWords("headshots", "time")).toEqual(["30 more minutes for one more look"]);
   });
@@ -37,20 +40,55 @@ describe("extras", () => {
   });
 
   it("says what is left: the total less the deposit, the extras alone on a full gift, nothing for an old booking", () => {
-    expect(owedOn({ slug: "portraits", extras: "rush", total: 700, deposit: 250 })).toEqual({
+    const [price, deposit] = [PRICES.portraits, DEPOSITS.portraits];
+    const total = price + EXTRAS.rush;
+    expect(owedOn({ slug: "portraits", extras: "rush", total, deposit })).toEqual({
       added: ["photos in 48 hours"],
-      due: 450,
+      due: total - deposit,
     });
-    expect(owedOn({ slug: "portraits", extras: "rush", total: 700, deposit: 600, paidInFull: "gift" })).toMatchObject({ due: 100 });
-    expect(owedOn({ slug: "portraits", total: 600, deposit: 600, paidInFull: "gift" })).toEqual({ due: 0 });
-    expect(owedOn({ slug: "portraits", deposit: 250 })).toEqual({});
+    expect(owedOn({ slug: "portraits", extras: "rush", total, deposit: price, paidInFull: "gift" })).toMatchObject({ due: EXTRAS.rush });
+    expect(owedOn({ slug: "portraits", total: price, deposit: price, paidInFull: "gift" })).toEqual({ due: 0 });
+    expect(owedOn({ slug: "portraits", deposit })).toEqual({});
   });
 
   it("tells me when a booking did not keep what was picked", () => {
     expect(lostExtras("portraits", "time,rush", undefined)).toEqual([
-      "NOT SAVED, add by hand: 30 more minutes for a third look, photos in 48 hours, $250.",
+      `NOT SAVED, add by hand: 30 more minutes for a third look, photos in 48 hours, $${EXTRAS.time + EXTRAS.rush}.`,
     ]);
     expect(lostExtras("portraits", "rush", "rush")).toEqual([]);
     expect(lostExtras("portraits", undefined, undefined)).toEqual([]);
+  });
+
+  it("adds Portraits to digitals: the price less the discount, an hour, and a deposit of half", () => {
+    const total = TOGETHER;
+    expect(extrasTotal("digitals", "editorial")).toBe(ADDED);
+    expect(ruleFor("digitals", "editorial")!.length).toBe(EVENTS.digitals.length + EVENTS.portraits.length);
+    expect(depositWith("digitals", "editorial")).toBe(total / 2);
+    expect(depositWith("digitals")).toBe(DEPOSITS.digitals);
+    expect(depositWith("graduation", "second,time,rush")).toBe(DEPOSITS.graduation);
+  });
+
+  it("with no price on Portraits, sells the visit no more and keeps the one already booked", async () => {
+    const site = (await import("@/content/site.json")).default;
+    vi.resetModules();
+    vi.doMock("@/content/site.json", () => ({
+      default: { ...site, sessions: site.sessions.map((s) => (s.slug === "portraits" ? { ...s, from: null } : s)) },
+    }));
+    const x = await import("@/lib/booking/extras");
+    vi.doUnmock("@/content/site.json");
+    expect(x.offersOf("digitals")).toEqual([]);
+    expect(x.ruleFor("digitals", "editorial")!.length).toBe(105);
+    expect(x.longerBy("digitals")).toBe(60);
+    expect(x.extraWords("digitals", "editorial")).toEqual(["portraits in the same visit"]);
+  });
+
+  it("knows a booking an older lock Worker made short, and prints no balance below zero for it", () => {
+    const start = "2027-01-06T18:00:00.000Z";
+    const r = (min: number) => ({ slug: "digitals", extras: "editorial", start, end: new Date(Date.parse(start) + min * 6e4).toISOString() });
+    expect(keptExtras(r(105))).toBe("editorial");
+    expect(lostExtras("digitals", "editorial", keptExtras(r(45)))).toEqual([
+      `NOT SAVED, add by hand: portraits in the same visit, $${ADDED}.`,
+    ]);
+    expect(owedOn({ ...r(45), total: PRICES.digitals, deposit: 400 }).due).toBeUndefined();
   });
 });

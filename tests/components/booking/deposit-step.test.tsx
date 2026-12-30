@@ -2,6 +2,7 @@ import type * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { DepositStep, type DepositBody } from "@/components/booking/deposit-step";
+import { DEPOSITS, TOGETHER } from "@/tests/prices";
 
 vi.stubGlobal(
   "fetch",
@@ -26,7 +27,7 @@ const body: DepositBody = {
 };
 const rows: [string, string][] = [
   ["Session", "Portraits"],
-  ["Deposit today", "$250"],
+  ["Deposit today", `$${DEPOSITS.portraits}`],
 ];
 /* The V3 stepper's shell, drawn plain. */
 const shell = (p: { head: string; sub?: string; body: React.ReactNode; bar: React.ReactNode }) => (
@@ -48,13 +49,19 @@ describe("DepositStep", () => {
     expect(screen.getByRole("button", { name: "Edit details" })).toBeTruthy();
   });
 
+  it("names the deposit the server charges when Portraits are added", () => {
+    const both = { ...body, slug: "digitals", extras: "editorial" };
+    render(<DepositStep shell={shell} body={both} rows={rows} onBooked={() => {}} onTaken={() => {}} onBack={() => {}} />);
+    expect(screen.getByRole("button", { name: `Pay $${TOGETHER / 2} deposit` })).toBeTruthy();
+  });
+
   it("shows the bill and holds Pay while the card fields load", () => {
     // Stripe.js never arrives in jsdom (no script loading): the stage stays loading.
     const onBack = vi.fn();
     render(<DepositStep shell={shell} body={body} rows={rows} onBooked={() => {}} onTaken={() => {}} onBack={onBack} />);
     expect(screen.getByRole("region", { name: "Deposit" })).toBeTruthy();
     expect(screen.getByText("Portraits")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Pay $250 deposit" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: `Pay $${DEPOSITS.portraits} deposit` }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(onBack).toHaveBeenCalled();
   });
@@ -215,14 +222,44 @@ describe("DepositStep", () => {
     vi.resetModules();
     const { DepositStep: Fresh } = await import("@/components/booking/deposit-step");
     render(<Fresh shell={shell} body={body} rows={rows} onBooked={() => {}} onTaken={() => {}} onBack={() => {}} />);
-    const pay = screen.getByRole("button", { name: "Pay $250 deposit" }) as HTMLButtonElement;
+    const pay = screen.getByRole("button", { name: `Pay $${DEPOSITS.portraits} deposit` }) as HTMLButtonElement;
     await vi.waitFor(() => expect(pay.disabled).toBe(false), { timeout: 3000 });
     fireEvent.click(pay);
-    fireEvent.click(await screen.findByRole("button", { name: "Try again · $250" }));
-    await screen.findByRole("button", { name: "Try again · $250" });
+    fireEvent.click(await screen.findByRole("button", { name: `Try again · $${DEPOSITS.portraits}` }));
+    await screen.findByRole("button", { name: `Try again · $${DEPOSITS.portraits}` });
     await vi.waitFor(() => expect(secrets).toHaveLength(2));
     expect(made.mock.calls.filter(([u]) => String(u) === "/api/deposit")).toHaveLength(1);
     expect(secrets).toEqual(["pi_1_secret_x", "pi_1_secret_x"]);
+  });
+
+  it("charges nothing when the server's amount is not the button's", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      fillRect() {},
+      getImageData: () => ({ data: [0, 0, 0, 255] }),
+    } as never);
+    const field = () => ({
+      mount() {},
+      on: (e: string, f: (ev: object) => void) => (e === "ready" || e === "change") && setTimeout(() => f({ complete: true })),
+      update() {},
+      destroy() {},
+    });
+    const confirm = vi.fn(async () => ({ error: { type: "api_connection_error" } }));
+    window.Stripe = (() => ({ elements: () => ({ create: field }), confirmCardPayment: confirm, confirmPayment: confirm })) as never;
+    let amount = DEPOSITS.digitals * 100;
+    vi.stubGlobal("fetch", async () => Response.json({ clientSecret: "pi_1_secret_x", intentId: "pi_1", amount }));
+    vi.resetModules();
+    const { DepositStep: Fresh } = await import("@/components/booking/deposit-step");
+    const both = { ...body, slug: "digitals", extras: "editorial" };
+    const half = TOGETHER / 2;
+    render(<Fresh shell={shell} body={both} rows={rows} onBooked={() => {}} onTaken={() => {}} onBack={() => {}} />);
+    const pay = screen.getByRole("button", { name: `Pay $${half} deposit` }) as HTMLButtonElement;
+    await vi.waitFor(() => expect(pay.disabled).toBe(false), { timeout: 3000 });
+    fireEvent.click(pay);
+    const again = await screen.findByRole("button", { name: `Try again · $${half}` });
+    expect(confirm).not.toHaveBeenCalled();
+    amount = half * 100;
+    fireEvent.click(again);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
   });
 
   it("holds Pay until the card number, expiry and CVC are all complete, and makes no intent before", async () => {
@@ -263,7 +300,7 @@ describe("DepositStep", () => {
     expect(pay().disabled).toBe(true);
     fireEvent.click(pay());
     act(() => changes[2]({ complete: true }));
-    expect(pay().textContent).toBe("Pay $250 deposit");
+    expect(pay().textContent).toBe(`Pay $${DEPOSITS.portraits} deposit`);
     expect(pay().disabled).toBe(false);
     // a field emptied again holds it once more
     act(() => changes[2]({ complete: false }));

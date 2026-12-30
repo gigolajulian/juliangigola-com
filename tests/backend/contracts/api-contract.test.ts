@@ -7,6 +7,7 @@ import { fillContract, readContract, signedCopy, type Contract } from "@/lib/con
 import { sha256Hex } from "@/lib/token";
 import type { Lead } from "@/lib/leads/leads";
 import { FakeEmail, FakeKV, LEADS_KEY, TEST_ACCESS as KEY, refusesTargets } from "../fakes";
+import { DEPOSITS } from "@/tests/prices";
 
 /* /api/contract (the desk) and /api/contract/[id] (the client): a contract
    made from a lead's template, sent, signed once with a hash of the exact
@@ -84,7 +85,16 @@ describe("/api/contract", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const r = await GET(admin("GET", undefined, "?all"));
     const { contracts } = (await r.json()) as { contracts: Record<string, unknown>[] };
-    expect(contracts).toEqual([expect.objectContaining({ id: contract.id, lead: LEAD, name: "Sam Rivera", text: contract.text, sentAt: expect.any(String), signedAt: expect.any(String) })]);
+    expect(contracts).toEqual([
+      expect.objectContaining({
+        id: contract.id,
+        lead: LEAD,
+        name: "Sam Rivera",
+        text: contract.text,
+        sentAt: expect.any(String),
+        signedAt: expect.any(String),
+      }),
+    ]);
     expect(JSON.stringify(contracts)).not.toMatch(/203\.0\.113\.9|Test UA/);
     expect((await GET(new Request("https://juliangigola.com/api/contract?all"))).status).toBeGreaterThanOrEqual(401);
   });
@@ -206,7 +216,7 @@ describe("/api/contract", () => {
     await writeLead(kv as never, await seal(), LEAD, { ...lead, kind: "portraits", licence: undefined, deposit: undefined }, null);
     await PUT(admin("PUT", { templates: [{ id: "x", name: "Short", body: "Deposit: {deposit}\nUsage: {usage}" }] }));
     const { contract: c } = await made();
-    expect(c.text).toBe("Deposit: $250\nUsage: Personal use");
+    expect(c.text).toBe(`Deposit: $${DEPOSITS.portraits}\nUsage: Personal use`);
     expect((await send(c)).status).toBe(200);
     expect((await PATCH(admin("PATCH", { ...c, text: "Deposit: to be set" }))).status).toBe(400);
     await writeLead(kv as never, await seal(), LEAD, { ...lead, kind: "campaign", licence: undefined }, null);
@@ -312,10 +322,10 @@ describe("fillContract / signedCopy", () => {
     for (const kind of [undefined, "", "campaign", "editorial", "music", "Brand lookbook", "Portrait of the CEO"])
       expect(terms({ kind, quote: 5000 })).toBe("to be set | to be set");
     expect(terms({ kind: "portrait" })).toBe("to be set | Personal use");
-    expect(terms({ kind: "portraits" })).toBe("$250 | Personal use");
-    expect(terms({ kind: "model-test" })).toBe("$100 | Personal use");
+    expect(terms({ kind: "portraits" })).toBe(`$${DEPOSITS.portraits} | Personal use`);
+    expect(terms({ kind: "model-test" })).toBe(`$${DEPOSITS["model-test"]} | Personal use`);
     // As the service pages and the home card store them.
-    expect(terms({ kind: "Portraits" })).toBe("$250 | Personal use");
+    expect(terms({ kind: "Portraits" })).toBe(`$${DEPOSITS.portraits} | Personal use`);
     expect(terms({ kind: "Weddings: Engagement · When: June 2027" })).toBe("to be set | Personal use");
   });
   it("states the licence on the lead, and the deposit they paid, but not on a later job of another kind", () => {

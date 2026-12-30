@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKV, FakeStore, fakeLock, GOOGLE_OAUTH, TEST_ACCESS, LEADS_KEY } from "../fakes";
 import { forgetToken } from "@/lib/google";
-import { readLead } from "@/lib/leads/lead-store";
+import { readLead, writeLead } from "@/lib/leads/lead-store";
+import { applyLeadEvent, leadStoreKey, type Lead } from "@/lib/leads/leads";
 import { sealer } from "@/lib/seal";
 import { forgetSignature, mime, SIGNATURE_FALLBACK } from "@/lib/leads/mail/build";
 import { SETTLE_MS, sendDraft, sendKey } from "@/lib/leads/mail/send";
@@ -113,6 +114,8 @@ beforeEach(() => {
       if (sendMode === "lost-after") throw new TypeError("answer lost");
       return Response.json({ id: sent.id, threadId: d.threadId });
     }
+    const sentOne = [...threads.values()].flat().find((m) => path === `/messages/${m.id}`);
+    if (sentOne) return Response.json(meta(sentOne));
     const draft = /^\/drafts\/([^/]+)$/.exec(path)?.[1];
     if (draft) {
       const d = drafts.get(draft);
@@ -259,6 +262,120 @@ describe("/api/leads/draft", () => {
     expect((await call(DELETE, "DELETE", `?id=${id}`)).status).toBe(409);
   });
 });
+
+describe("a PDF on the mail", () => {
+  /** Bytes that are no text in any encoding, so a re-encode on the way would show. */
+  const bytes = Uint8Array.from([37, 80, 68, 70, 45, 49, 46, 52, 10, ...Array.from({ length: 4000 }, (_, i) => (i * 7) % 256)]);
+  const PDF = { name: "QUOTE Q1226 - ANA.pdf", data: Buffer.from(bytes).toString("base64") };
+  const DOC = { ...MAIL, subject: "Quote Q1226, portraits", file: PDF };
+  const attached = (raw: string) => {
+    const b = /filename="QUOTE Q1226 - ANA\.pdf"\r\nContent-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]+?)\r\n--/.exec(decode(raw))?.[1];
+    return b === undefined ? null : new Uint8Array(Buffer.from(b.replace(/\r\n/g, ""), "base64"));
+  };
+  const made = async (body: unknown = DOC) =>
+    ((await (await call(POST, "POST", "", body)).json()) as { draft: { id: string; messageId: string } }).draft;
+  const send = async (d: { id: string; messageId: string; paper?: string }) => (await call(SEND, "POST", "", d)).json() as Promise<{ status: string; lead?: Lead }>;
+  const seed = async (o: Partial<Lead>) => {
+    const s = (await sealer(LEADS_KEY))!;
+    const at = "2026-12-01T00:00:00.000Z";
+    const doc = (no: string) => ({ no, date: "2026-12-01", lines: [{ desc: "Portraits", qty: 1, rate: 600 }], paid: 0, at });
+    const l = { email: MAIL.to, name: "Ana", stage: "Replied", stageAt: at, firstAt: at, lastAt: at, unread: false, events: [], quotes: [doc("Q1226")], invoices: [doc("1226")], ...o } as Lead;
+    await writeLead(kv as never, s, await s.id(MAIL.to), l);
+    return async () => (await readLead(kv as never, s, await s.id(MAIL.to)))!;
+  };
+
+  it("arrives byte for byte, beside both text parts", async () => {
+    const raw = drafts.get((await made()).id)!.raw!;
+    expect(attached(raw)).toEqual(bytes);
+    expect(plain(raw)).toContain("SIG-LIVE");
+    expect(decode(raw)).toContain("multipart/alternative");
+  });
+
+  it("stays on when tracking can't be noted and the draft is saved again without it", async () => {
+    const real = ctx.env.BOOKING_LOCK as ReturnType<typeof fakeLock>;
+    ctx.env.BOOKING_LOCK = { ...real, idFromName: () => "x", get: () => ({ fetch: async () => new Response("down", { status: 500 }) }) };
+    const { id } = await made();
+    expect(headersOf(drafts.get(id)!.raw!)["x-jg-track"]).toBeUndefined();
+    expect(attached(drafts.get(id)!.raw!)).toEqual(bytes);
+  });
+
+  it.each([
+    ["not a PDF", { ...PDF, data: Buffer.from("<html>hello</html>").toString("base64") }],
+    ["not base64", { ...PDF, data: "JVBERi0x\r\n--x\r\n" }],
+    ["a name that would break the header", { ...PDF, name: 'a"\r\nBcc: x@evil.test.pdf' }],
+    ["too big", { ...PDF, data: "JVBERi" + "A".repeat(3_600_002) }],
+  ])("refuses %s", async (_, file) => {
+    expect((await call(POST, "POST", "", { ...DOC, file })).status).toBe(400);
+    expect(drafts.size).toBe(0);
+  });
+
+  it("sending a quote marks it sent and moves the lead to Quoted, and the Gmail sync's copy changes nothing more", async () => {
+    const stored = await seed({ stage: "Call booked" });
+    const out = await send(await made());
+    const now = await stored();
+    expect(out).toMatchObject({ status: "sent", lead: { stage: "Quoted", rev: now.rev } });
+    expect(now).toMatchObject({ stage: "Quoted", quotes: [{ no: "Q1226", sentAt: expect.any(String) }] });
+    const again = applyLeadEvent(now, MAIL.to, { event: { at: iso(), kind: "replied", ref: "s1" }, mailed: DOC.subject });
+    expect(again).toBe(now);
+  });
+
+  it("a retry that finds it sent puts it on the lead too, though its draft is gone", async () => {
+    const stored = await seed({ stage: "Call booked" });
+    const d = await made();
+    await lockSend(d);
+    expect((await stored()).stage).toBe("Call booked");
+    expect(await send(d)).toMatchObject({ status: "sent", again: true, lead: { stage: "Quoted" } });
+    expect(sends).toBe(1);
+  });
+
+  it("two screens, two drafts of one paper, the same second: one mail, and both hear it went", async () => {
+    await seed({ stage: "Call booked" });
+    const [a, b] = [await made(), await made()];
+    const out = await Promise.all([a, b].map((d) => send({ ...d, paper: "a1:Q1226:x" })));
+    expect(sends).toBe(1);
+    expect(out.map((r) => r.status)).toEqual(["sent", "sent"]);
+    // Another paper still goes.
+    expect(await send({ ...(await made()), paper: "a1:Q1227:x" })).toMatchObject({ status: "sent" });
+    expect(sends).toBe(2);
+  });
+
+  it("a first draft Gmail refused does not hold the paper back", async () => {
+    const [a, b] = [await made(), await made()];
+    sendMode = "refuse";
+    expect((await send({ ...a, paper: "a1:Q1226:x" })).status).toBe("not-sent");
+    sendMode = "ok";
+    expect((await send({ ...b, paper: "a1:Q1226:x" })).status).toBe("sent");
+    expect(sends).toBe(1);
+  });
+
+  it("one mail that names an old quote and the invoice moves Shot to Invoiced", async () => {
+    const stored = await seed({ stage: "Shot" });
+    const now = applyLeadEvent(await stored(), MAIL.to, { event: { at: iso(), kind: "replied", ref: "s9" }, mailed: "Quote Q1226 and Invoice 1226" });
+    expect(now.stage).toBe("Invoiced");
+  });
+
+  it("starts no lead for someone the desk does not hold", async () => {
+    const d = await made();
+    const s = (await sealer(LEADS_KEY))!;
+    await kv.delete(leadStoreKey(await s.id(MAIL.to)));
+    expect((await send(d)).lead).toBeUndefined();
+    expect(await readLead(kv as never, s, await s.id(MAIL.to))).toBeNull();
+  });
+
+  it("sending an invoice moves Shot to Invoiced", async () => {
+    const stored = await seed({ stage: "Shot" });
+    await send(await made({ ...DOC, subject: "Invoice 1226, portraits" }));
+    expect(await stored()).toMatchObject({ stage: "Invoiced", invoices: [{ sentAt: expect.any(String) }] });
+  });
+
+  it("a second quote on a booked job, or an invoice before the shoot, moves nothing", async () => {
+    const stored = await seed({ stage: "Confirmed" });
+    await send(await made());
+    await send(await made({ ...DOC, subject: "Invoice 1226, portraits" }));
+    expect(await stored()).toMatchObject({ stage: "Confirmed", quotes: [{ sentAt: expect.any(String) }], invoices: [{ sentAt: expect.any(String) }] });
+  });
+});
+const iso = () => new Date().toISOString();
 
 describe("no email is ever sent twice", () => {
   it("a double tap or fast repeat taps: one email, the same answer", async () => {

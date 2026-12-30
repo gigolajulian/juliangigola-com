@@ -114,7 +114,7 @@ describe("the desk in color", () => {
     fireEvent.click(text("Tomorrow"));
     await waitFor(() => expect(document.querySelector("h1")?.textContent).toBe("One person is waiting on you"));
     expect(sent.some((s) => s.body.snoozeUntil)).toBe(true);
-    expect(await screen.findByText("Undo")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Undo" })).toBeTruthy();
   });
 
   it("says late in words on a card, not by red alone", async () => {

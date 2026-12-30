@@ -3,7 +3,9 @@ import { liveHours, parseBooking } from "@/lib/booking/engine";
 import { lockOp } from "@/lib/lock/client";
 import { asRecord } from "@/lib/json";
 import { amountOf, intentForm } from "@/lib/booking/deposit";
-import { CURRENCY } from "@/lib/leads/deposit-terms";
+import { CURRENCY, depositFor, depositWas } from "@/lib/leads/deposit-terms";
+import { offersOf, ruleFor, type ExtraKey } from "@/lib/booking/extras";
+import { miniOf } from "@/lib/booking/minis";
 import { openNow } from "@/lib/booking/slots";
 import { PAYMENTS_DOWN, stripe } from "@/lib/stripe";
 import { SMALL_BODY, bodyOf, json, limited, limitedFor, taken, upstreamError } from "@/lib/http";
@@ -15,13 +17,13 @@ import { GIFT_SAYS, giftSessionSays, redeemGift } from "@/lib/booking/gift-flow"
  * The card posts the booking it wants; this holds the time in the lock
  * (`holdOwn`: still open in hello@'s calendar, no one else paying for it)
  * and creates the session's PaymentIntent for the Payment Element, the
- * hold's id on its metadata so the webhook's booking can use the time. The amount is set here from the session, never taken from the request.
- * Extras (`lib/booking/extras.ts`) go on the balance, so they never change it; more time makes the hold longer.
+ * hold's id on its metadata so the webhook's booking can use the time. The amount is set here from the session and its extras, never taken from the request.
+ * Extras (`lib/booking/extras.ts`) go on the balance; Portraits also raise the deposit (`depositWith`). More time makes the hold longer.
  * Off (503) until STRIPE_SECRET_KEY is set. See `lib/booking/deposit.ts`.
  *
  * A `gift` code (`lib/booking/gift.ts`) pays the deposit with no card: the lock books the time and spends the code in
  * one step, and the answer is already "booked". A code that does not cover the whole deposit is refused for now
- * (every deposit is at most the $250 gift); a part payment would need the webhook to spend the code.
+ * (a gift of the deposit always covers it); a part payment would need the webhook to spend the code.
  * ─────────────────────────────────────────────────────────────── */
 
 export const dynamic = "force-dynamic";
@@ -44,6 +46,20 @@ export async function POST(request: Request) {
   const busy = await limitedFor(env.PUBLIC_WRITE_LIMIT, "deposit", (await sha256Hex(b.email.trim().toLowerCase())).slice(0, 32));
   if (busy) return busy;
 
+  // A page from before a price was taken off can still ask for the extra it priced: nothing is held or charged for it.
+  if (b.extras?.split(",").some((k) => !offersOf(b.slug).includes(k as ExtraKey)))
+    return json({ error: "That extra is not on sale right now. Reload the page and pick again." }, 409);
+
+  const amount = amountOf(b.slug, b.extras);
+  /** The deposit an extra changed (Portraits on digitals). */
+  const raised = amount !== depositFor(b.slug) * 100;
+
+  // The deposit the page showed. One opened before a price changed is never charged the new figure. A page from before
+  // 2026-12-30 says none: its figures were `depositWas`, and one with Portraits added checks the answer itself.
+  const { shown, gift: paying } = asRecord(raw);
+  const same = shown === undefined ? raised || !!miniOf(b.slug) || depositWas(b.slug) * 100 === amount : shown === amount / 100;
+  if (!same && !paying) return json({ error: "The price changed since you opened this page. Reload it to see the new one.", code: "price" }, 409);
+
   // A gift code: read and checked before the time is held, spent only with the booking.
   const asking = asRecord(raw).gift;
   let gift: Gift | undefined;
@@ -57,8 +73,8 @@ export async function POST(request: Request) {
     if (!read.gift || why === "none" || why === "expired") return json({ error: GIFT_SAYS[why ?? "none"], code: "gift" }, 409);
     // A code books only the session it was bought for.
     if (read.gift.sessionType !== b.slug) return json({ error: giftSessionSays(read.gift), code: "gift_session" }, 409);
-    // A deposit gift is for "the deposit", whatever it is now; a full one must still reach it.
-    if (read.gift.kind === "full" && giftSplit(amountOf(b.slug), read.gift.cents).card > 0) return json({ error: GIFT_SAYS.short, code: "gift_short" }, 409);
+    // A deposit gift is for "the deposit", whatever it is now; a full one, or any against a deposit an extra raised, must still reach it.
+    if ((raised || read.gift.kind === "full") && giftSplit(amount, read.gift.cents).card > 0) return json({ error: GIFT_SAYS.short, code: "gift_short" }, 409);
     gift = read.gift;
   }
 
@@ -95,6 +111,12 @@ export async function POST(request: Request) {
       return null;
     });
     if (held && !held.ok) return held.reason === "held" ? json({ error: HELD, code: "held" }, 409) : taken();
+    // A raised deposit is charged only on a hold as long as the visit: a lock Worker older than the site knows no such extra,
+    // and would book the short time at the short total.
+    if (raised && held?.minutes !== ruleFor(b.slug, b.extras)?.length) {
+      if (held) await lockOp(env, "release", { id: hold, take }).catch((e: unknown) => console.error("deposit release", String(e)));
+      return json({ error: "Could not hold that time. Try again in a few minutes." }, 503);
+    }
     // No answer from the lock: the check it makes, without the hold. The webhook's refund still backs a clash.
     if (!held && !(await openNow(env.GCAL_OAUTH, b.slug, b.start, { kv: env.INBOX, hours: await liveHours(env), extras: b.extras }))) return taken();
   } catch (e) {
@@ -103,7 +125,7 @@ export async function POST(request: Request) {
 
   try {
     const pi = await stripe(env.STRIPE_SECRET_KEY, "/payment_intents", intentForm(b, hold, take));
-    return json({ clientSecret: pi.client_secret, intentId: pi.id, amount: amountOf(b.slug), currency: CURRENCY });
+    return json({ clientSecret: pi.client_secret, intentId: pi.id, amount, currency: CURRENCY });
   } catch (e) {
     return upstreamError("deposit intent", e, PAYMENTS_DOWN);
   }

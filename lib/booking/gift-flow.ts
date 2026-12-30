@@ -10,7 +10,7 @@ import { recordLead } from "@/lib/leads/lead-store";
 import type { PaymentIntent } from "@/lib/leads/sync/stripe-payment";
 import { CLIENT_FROM, clientReplyTo } from "@/lib/email/client-mail";
 import { depositPaid, type BookingRecord } from "@/lib/booking/engine";
-import { lostExtras, owedOn } from "@/lib/booking/extras";
+import { keptExtras, lostExtras, owedOn } from "@/lib/booking/extras";
 import { whenPT } from "@/lib/time-zone";
 import type { Booking } from "@/lib/booking/rules";
 import { logged } from "@/lib/utils";
@@ -167,7 +167,7 @@ export async function redeemGift(
   wait?: (p: Promise<unknown>) => void,
 ): Promise<Redeemed> {
   // A full gift pays the whole session, so its record carries the gift's value; a deposit gift, the deposit as it is now.
-  const usd = g.kind === "full" ? g.cents / 100 : amountOf(b.slug) / 100;
+  const usd = g.kind === "full" ? g.cents / 100 : amountOf(b.slug, b.extras) / 100;
   const r = await lockOp(env, "giftBook", { code: g.code, live: isLiveKey(key), booking: { ...b, deposit: usd, ...(hold ? { hold } : {}) } });
   if (!r.ok) return r;
   // The same request again: its booking was made, mailed and filed the first time.
@@ -182,7 +182,7 @@ export async function redeemGift(
         `${b.name} <${b.email}>`,
         `Paid with gift code ${g.code} ($${usd} of the $${g.cents / 100}). No card was charged.`,
         ...(added ? [`Extras: ${added.join(", ")}`] : []),
-        ...lostExtras(b.slug, b.extras, record.extras),
+        ...lostExtras(b.slug, b.extras, keptExtras(record)),
         g.kind === "full" && !due
           ? "Paid in full by gift: nothing is due on the day."
           : `${g.kind === "full" ? "The gift paid the session. The extras are" : "The balance is"} due after the shoot${due ? `: $${due}` : ""}.`,

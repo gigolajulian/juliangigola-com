@@ -16,6 +16,7 @@ import {
   usdTrim,
   type InvoiceDetails,
 } from "@/lib/leads/invoice";
+import { DEPOSITS } from "@/tests/prices";
 
 describe("invoice", () => {
   it("numbers by month: 1126, 1126-2, 1126-3", () => {
@@ -36,7 +37,7 @@ describe("invoice", () => {
   it("takes a lead's deposit from what was paid, else their session, else the old $100", () => {
     expect(depositOfLead({ kind: "headshots", events: [{ kind: "payment", note: "Deposit", amount: 100 }] })).toBe(100);
     expect(depositOfLead({ kind: "headshots", events: [] })).toBe(BY_SESSION.headshots);
-    expect(depositOfLead({ kind: "digitals" })).toBe(150);
+    expect(depositOfLead({ kind: "digitals" })).toBe(DEPOSITS.digitals);
     expect(depositOfLead({ kind: "session" })).toBe(100);
     // A returning client: the October $100 and today's $200. The link's intent wins, else the latest.
     const events = [
@@ -45,6 +46,14 @@ describe("invoice", () => {
     ];
     expect(depositOfLead({ kind: "headshots", events })).toBe(200);
     expect(depositOfLead({ kind: "headshots", deposit: "https://dashboard.stripe.com/payments/pi_OLD", events })).toBe(100);
+  });
+  it("keeps the deposit an earlier payment or quote was made with, and gives a new one today's", () => {
+    const q = { no: "Q1226", at: "2026-12-10T20:00:00Z", date: "2026-12-10", lines: [], paid: 0 };
+    // paid before amounts were logged, and a quote from before it held its own
+    expect(depositOfLead({ kind: "portraits", deposit: "https://dashboard.stripe.com/payments/pi_X" })).toBe(250);
+    expect(depositOfLead({ kind: "graduation", quotes: [q] })).toBe(200);
+    expect(depositOfLead({ kind: "portraits", quotes: [q, { ...q, deposit: 275 }] })).toBe(275);
+    expect(depositOfLead({ kind: "portraits" })).toBe(DEPOSITS.portraits);
   });
   it("refuses empty lines, a bad date and a negative deposit", () => {
     expect(cleanInvoice({ date: "2026-11-06", lines: [] })).toHaveProperty("error");

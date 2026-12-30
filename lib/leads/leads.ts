@@ -1,4 +1,5 @@
-import { balance, isSettled, namesInvoice, namesQuote, type Invoice, type Quote } from "./invoice";
+import { balance, isOpen, type Invoice, type Quote } from "./invoice";
+import { markSent } from "./paper";
 import { DAY_MS } from "@/lib/time-zone";
 import { sessionIso } from "./shoot-day";
 
@@ -110,8 +111,13 @@ export type LeadEvent = {
   /** Kind "booking": the session's price and its extras when it was booked, in dollars. Unset for one from before
       2026-12-28, which is how a new gallery tells an earlier client (`lib/proofs/terms.ts`). */
   total?: number;
+  /** A booking's deposit in dollars (a gift's logs no payment), or a pasted deposit link's. None on one from before 2026-12-30. */
+  deposit?: number;
   /** kind "booking": the photos the session promised that day (`photoCount`), which its gallery includes. */
   photos?: number;
+  /** Kind "drafted" or "replied" from the desk: the number of the paper on that mail (`lib/leads/paper.ts`). "" on a draft
+      made for none, and on a sent mail that names one and carries none. Unset on mail from outside the desk. */
+  paper?: string;
   /** Kind "mail": who it went to, which mail, and the booking it was about. */
   mail?: Sent;
 };
@@ -123,7 +129,7 @@ export type Sent = { to: "client" | "hello@"; kind: string; booking?: string };
 export const ABANDON_MAIL = "abandon";
 /** Someone who left a paid session's details step with their email typed, and the lead that came of it. Gone once they
     book, write or are written to, or Julian moves it (`SUPERSEDES`). `mailed`: when the one follow-up was claimed. */
-export type Abandoned = { slug: string; slot?: string; at: string; mailed?: string };
+export type Abandoned = { slug: string; slot?: string; /** Picked on the details step (`lib/booking/extras.ts`). */ extras?: string; at: string; mailed?: string };
 
 /** Contract and model release, tracked from Confirmed on. */
 export const PAPER = ["Not sent", "Sent", "Signed", "Not needed"] as const;
@@ -174,6 +180,10 @@ export type LeadPatch = {
   payment?: { amount?: number; date?: string; method?: string; ref?: string; undo?: string; invoice?: string };
   /** A new quote, checked as an invoice is (`cleanQuote`); numbered Q1226 by the server. */
   quoteDoc?: unknown;
+  /** An unsent quote or invoice, by its number, with a new page (`editPaper`). */
+  paperEdit?: { no: string; page: unknown };
+  /** An invoice canceled, restored, or its client told (`cancelInvoice`). */
+  invoiceCancel?: { no: string; what: "cancel" | "restore" | "told" };
   /** A quote's number: it becomes an invoice, numbered as a new one is. */
   quoteToInvoice?: string;
   /** The whole list of people on the lead, replacing what was there. */
@@ -429,7 +439,7 @@ export type Change = {
   deposit?: string;
   /** A booking a gift code paid for whole. */
   paidInFull?: "gift";
-  /** A booked session's fixed price (`SESSIONS[slug].from`): the lead's quote, only while it has none of his own. */
+  /** A booked session's fixed price (`SESSIONS[slug].from`): the lead's quote, while it has none of his own (an earlier booking's gives way). */
   quote?: number;
   flag?: Flag;
   /** Julian's own stage move (kind "stage"): any direction. */
@@ -451,12 +461,13 @@ export type Change = {
   /** An inquiry's brief as a plan (`lib/leads/shoot-brief.ts`): only while the lead has none, never over his. */
   plan?: ShootPlan;
   /** Kind "abandoned": the session (event slug) and the time they had picked, and the number they typed. */
-  abandoned?: { slug: string; slot?: string };
+  abandoned?: { slug: string; slot?: string; extras?: string };
   phone?: string;
   /** Kind "payment" from a Stripe payment that is not a deposit: settle a matching invoice. `invoiceNo` from the payment, when it names one. */
   settles?: boolean;
   invoiceNo?: string;
-  /** Kind "replied": the sent mail's subject and attachment names, for the invoice it carries. */
+  /** Kind "replied" from outside the desk: the sent mail's subject and attachment names, for the paper it carries. The desk's
+      own mail says it in `event.paper`. */
   mailed?: string;
   /** Imported from before (`lib/leads/sync/stripe-import.ts`): a line on the log, never news, never out of Archived. */
   past?: boolean;
@@ -469,7 +480,12 @@ const SUPERSEDES: LeadEvent["kind"][] = ["inquiry", "call", "booking", "deposit-
     was already folded in (a webhook retry carries the same ref). */
 export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lead {
   const { event } = c;
-  if (lead && event.ref && lead.events.some((e) => e.kind === event.kind && e.ref === event.ref)) return lead;
+  if (lead && event.ref && lead.events.some((e) => e.kind === event.kind && e.ref === event.ref)) {
+    // The Gmail sync read the desk's mail first: the paper it carried is still marked, by its number.
+    const was = lead.events.find((e) => e.kind === event.kind && e.ref === event.ref)!.paper;
+    const marked = event.kind === "replied" && event.paper && (was === undefined || was === event.paper) ? markSent(lead, { no: event.paper }, event.at, event.ref) : lead;
+    return marked === lead ? lead : tidy(marked);
+  }
 
   const base: Lead = lead ?? {
     email: email.trim().toLowerCase(),
@@ -538,20 +554,9 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   // His own reply from Gmail answers the inquiry: Replied, and off Needs me.
   if (event.kind === "replied") {
     if (next.stage === "Inquiry" && !next.outcome) Object.assign(next, { stage: "Replied", stageAt: event.at });
-    // A mail to them that names an invoice sent it: Sent on the desk, and a line on the log.
-    const sent = c.mailed ? next.invoices?.filter((v) => !v.sentAt && namesInvoice(c.mailed!, v.no)) : undefined;
-    if (sent?.length) {
-      next.invoices = next.invoices!.map((v) => (sent.includes(v) ? { ...v, sentAt: event.at } : v));
-      next.events = [
-        ...next.events,
-        ...sent.map((v) => ({ at: event.at, kind: "invoice" as const, ref: event.ref, note: `${v.no} sent` })),
-      ].slice(-KEEP);
-    }
-    // The same for a quote: "Quote Q1226".
-    const quoted = c.mailed ? next.quotes?.filter((v) => !v.sentAt && namesQuote(c.mailed!, v.no)) : undefined;
-    if (quoted?.length) next.quotes = next.quotes!.map((v) => (quoted.includes(v) ? { ...v, sentAt: event.at } : v));
-    next.unread = false;
-    return tidy(next);
+    // The paper on it is sent: by its number from the desk, by its words from anywhere else.
+    const by = event.paper !== undefined ? { no: event.paper } : c.mailed ? { words: c.mailed } : null;
+    return tidy({ ...(by ? markSent(next, by, event.at, event.ref) : next), unread: false });
   }
   if (event.kind === "snooze") {
     next.snoozeUntil = c.snoozeUntil || undefined;
@@ -564,7 +569,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   // A payment that is not a deposit goes on the invoice it names, whatever the amount (part of it, or all), or on the one
   // unpaid invoice of exactly that balance. It is a row on that invoice: paid once the rows bring the balance to nothing.
   if (event.kind === "payment" && c.settles && event.amount && next.invoices?.length) {
-    const open = next.invoices.filter((v) => !isSettled(v));
+    const open = next.invoices.filter(isOpen);
     const same = open.filter((v) => Math.abs(balance(v) - event.amount!) < 0.005);
     const hit = (c.invoiceNo && open.find((v) => v.no === c.invoiceNo)) || (same.length === 1 ? same[0] : undefined);
     const row = { at: event.at, amount: event.amount, how: "Stripe", ref: event.ref ?? `stripe:${event.at}` };
@@ -595,7 +600,9 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   if (c.deposit) next.deposit = c.deposit;
   // Each booking says whether a gift paid for it whole, so an earlier gift booking never labels a later card one.
   if (event.kind === "booking") next.paidInFull = c.paidInFull;
-  if (c.quote !== undefined && next.quote === undefined) next.quote = c.quote;
+  // A returning client: the quote an earlier booking brought is not his own, so the new booking's takes its place.
+  const booked = lead?.events.some((e) => e.kind === "booking" && e.total !== undefined && e.total === next.quote);
+  if (c.quote !== undefined && (next.quote === undefined || booked)) next.quote = c.quote;
   if (c.flag && !next.flags?.includes(c.flag)) next.flags = [...(next.flags ?? []), c.flag];
   if (c.snippet !== undefined) Object.assign(next, { snippet: c.snippet.replace(/\s+/g, " ").trim().slice(0, 140), refs: c.refs });
   if (c.source && !next.source) next.source = c.source.slice(0, 40);

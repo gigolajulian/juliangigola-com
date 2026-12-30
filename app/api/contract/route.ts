@@ -12,30 +12,42 @@ import {
   contractUrl,
   copyName,
   draft,
-  fillContract,
+  contractFill,
   fromLines,
   readContract,
+  rowOf,
   signedCopy,
   writeContract,
   CONTRACT_TEMPLATES,
   type Contract,
-  UNSET,
 } from "@/lib/contracts/contract";
 import { contractStep } from "@/lib/contracts/contract-lead";
+import { cleanFields, depositOver, fillText, sameWords, UNSET, type Filled } from "@/lib/contracts/fields";
+import { ANSWERS_SEP } from "@/lib/booking/call-questions";
+import { isSession, LENGTH, SESSIONS } from "@/lib/booking/catalog";
+import { DIGITALS_GETS, EXTRA_MINUTES } from "@/lib/booking/extras";
+import { duration } from "@/lib/booking/rules";
+import { isOwnId } from "@/lib/leads/own";
+import { getOwn } from "@/lib/leads/own-store";
+import { BOTH, ownRate, saysEditorial, SITE_RATES, sessionWord, siteRateOf, type DeskRate } from "@/lib/leads/rates";
+import { isEarlier, termsOf, thisJob } from "@/lib/proofs/terms";
+import { readLog } from "@/lib/leads/activity-log";
 import { contractMail, sendClient } from "@/lib/proofs/proof-mail";
 import { confirmNeeds } from "@/lib/leads/job";
 import { yesAsked } from "@/lib/leads/deal-rules";
-import { quoteOk, WON, type Lead } from "@/lib/leads/leads";
+import { quoteOk, WON, type Lead, type LeadEvent } from "@/lib/leads/leads";
 import { attachment } from "@/lib/proofs/delivery-serve";
 import { bodyOf, json, NO_STORE } from "@/lib/http";
-import { parseOr } from "@/lib/json";
+import { isRecord, parseOr } from "@/lib/json";
 import { logged } from "@/lib/utils";
 
 /* ── contracts, Julian's side ─────────────────────────────────────
  * Behind the /admin gate. GET ?templates, ?lead=<lead id>
  * (its contract), ?copy=<contract id> (the signed copy as an HTML file),
  * ?link=<contract id> (a sent one's link, to copy again).
- * PUT {templates}. POST {lead, template}: a contract filled from the lead.
+ * PUT {templates}. POST {lead, template, rate?, fresh?}: a contract filled from the lead and a rate, their session's own unless
+ * `rate` names one; `fresh` refuses when they have one not signed yet, instead of writing over it.
+ * PATCH {id, fields}: some of a draft's values, its text written again; refused once it is out or its words were edited by hand.
  * PATCH {id, to, text, send?: "mail" | "link"}: the draft saved, then sent
  * by mail or marked sent when he copies the link himself.
  * With lib/flags/leadrules.ts or leadlook.ts on (`yesAsked`), sending one and copying its link wait
@@ -139,6 +151,42 @@ export async function PUT(request: Request) {
   return json({ templates: t });
 }
 
+/**
+ * What this client was promised for this job, over what the rate says today: their site booking's terms, and for a client from
+ * before the terms changed the photo count their gallery gives them (`lib/proofs/terms.ts`). Undefined for anyone else.
+ */
+function bookedTerms(lead: Lead, log: LeadEvent[], rate: DeskRate): Partial<Filled> | undefined {
+  const { all, job } = thisJob(lead, log);
+  const off = new Set(all.filter((e) => e.kind === "cancel").map((e) => e.ref));
+  const last = job.events.findLast((x) => x.kind === "booking" && !off.has(`cancel:${x.ref}`));
+  const e = last && sessionWord(last.note?.split(ANSWERS_SEP)[0]) === sessionWord(rate.name) ? last : undefined;
+  const earlier = isEarlier(job, []);
+  if (!e && !earlier) return undefined;
+  const count = e?.photos ?? (earlier && e?.total == null ? termsOf(job, []).included : undefined);
+  const said = Number(rate.photos?.match(/^\d+/)?.[0]);
+  // "25 or more" is what the rate promises today, not what another count was sold as.
+  const photos = rate.photos && count && said && count !== said ? rate.photos.replace(/^\d+( or more)?/, String(count)) : undefined;
+  const extras = e?.note?.split(ANSWERS_SEP).slice(1).join(" ") ?? "";
+  const both = rate.id === "studio-digitals" && saysEditorial(e?.note);
+  return {
+    // Two prices on the lead, and nothing says which stands: he picks. None: today's is not what an earlier client agreed to.
+    fee: e?.total === undefined || lead.quote === undefined || e.total === lead.quote ? (lead.quote ?? e?.total) : undefined,
+    ...(e ? { due: "After the shoot" } : {}),
+    ...(photos ? { photos } : {}),
+    ...(/more minutes/i.test(extras) && isSession(rate.id) ? { length: duration(LENGTH[rate.id] + EXTRA_MINUTES) } : {}),
+    ...(/48 hours/i.test(extras) ? { back: "48 hours" } : {}),
+    // Two kinds of photos in one visit: the unretouched digitals and the counted portraits, each with its own delivery.
+    ...(both
+      ? {
+          name: BOTH.name,
+          length: BOTH.length,
+          photos: `${BOTH.photos}, and ${DIGITALS_GETS}`,
+          back: `${rate.back} (digitals) or ${SESSIONS.portraits.turnaround} (portraits)`,
+        }
+      : {}),
+  };
+}
+
 /** A contract from a template, filled from the lead. Replaces an unsigned one; a signed one stays and a new one starts. */
 export async function POST(request: Request) {
   const g = await contractGate(request);
@@ -151,14 +199,29 @@ export async function POST(request: Request) {
   if (!t) return json({ error: "Add a contract template first." }, 400);
   const before = await openOr("contract before new", contractOf(g.kv, g.s, b.lead));
   if (before instanceof Response) return before;
+  if (b.fresh && before && !before.signed) return json({ error: "They already have a contract that is not signed. Open that one." }, 409);
+  const own = siteRateOf(lead.kind);
+  let rate = own;
+  if (typeof b.rate === "string") {
+    const mine = isOwnId(b.rate) ? await getOwn(g.kv, g.s, "rate", b.rate) : null;
+    rate = SITE_RATES.find((r) => r.id === b.rate && r.group === "Sessions") ?? (mine ? ownRate(mine) : undefined);
+    if (!rate) return json({ error: "That rate is gone. Pick another." }, 404);
+  }
+  const theirs = !!rate && rate.id === own?.id;
+  // The whole log: a lead keeps only its last 50 events. One that will not open stops here, so no contract gets the wrong terms.
+  const log = await openOr("contract log", readLog(g.kv, g.s, b.lead));
+  if (log instanceof Response) return log;
   const email = mailable(lead.email) ? lead.email : "";
   // A call's time, or the last job's day, is not this shoot's: {date} stays to be set.
+  const l = yesAsked() && !WON.includes(lead.stage) && confirmNeeds(lead).date ? { ...lead, when: undefined } : lead;
+  const filled = contractFill(t.body, l, { rate, own: theirs, booked: rate && theirs ? bookedTerms(lead, log, rate) : undefined });
   const c = draft(
     before?.signed ? null : before,
     b.lead,
     {
       to: { name: lead.name, email },
-      text: fillContract(t.body, yesAsked() && !WON.includes(lead.stage) && confirmNeeds(lead).date ? { ...lead, when: undefined } : lead),
+      text: fillText(filled),
+      filled,
       template: t.id,
     },
     new Date().toISOString(),
@@ -167,7 +230,7 @@ export async function POST(request: Request) {
   const made = yesAsked() && !quoteOk(lead) ? shut(c) : c;
   if (made.sentAt && UNSET.test(made.text)) return json({ error: "This contract is already with the client. Edit it instead." }, 409);
   await writeContract(g.kv, g.s, made);
-  return json({ contract: made, url: contractUrl(made.id) });
+  return json({ contract: made, url: contractUrl(made.id), row: rowOf(made) });
 }
 
 export async function PATCH(request: Request) {
@@ -178,6 +241,16 @@ export async function PATCH(request: Request) {
   const before = typeof b.id === "string" ? await openOr("contract save", readContract(g.kv, g.s, b.id)) : null;
   if (before instanceof Response) return before;
   if (!before) return json({ error: "Gone." }, 404);
+  if (isRecord(b.fields)) {
+    if (before.signed || before.sentAt) return json({ error: "It is already with the client. Edit it on the lead's page." }, 409);
+    if (!sameWords(before)) return json({ error: "Its words were edited by hand. Edit it on the lead's page." }, 409);
+    const f = cleanFields(b.fields);
+    if ("error" in f) return json(f, 400);
+    const filled = { ...before.filled, ...f };
+    const next = { ...before, filled, text: fillText(filled), updatedAt: new Date().toISOString() };
+    await writeContract(g.kv, g.s, next);
+    return json({ row: rowOf(next) });
+  }
   const d = cleanDraft(b);
   if ("error" in d) return json(d, 400);
   const at = new Date().toISOString();
@@ -186,6 +259,7 @@ export async function PATCH(request: Request) {
   const send = b.send === "mail" || b.send === "link" ? b.send : null;
   // Sent means the client can sign it, so a plain save is held too.
   if ((send || c.sentAt) && UNSET.test(c.text)) return json({ error: 'Fill in every line marked "to be set" first.' }, 400);
+  if ((send || c.sentAt) && sameWords(c) && depositOver(c.filled)) return json({ error: "The deposit is more than the price. Change one of them first." }, 400);
   if (send === "mail" && !c.to.email) return json({ error: "Add the client's email to send it." }, 400);
   const wait = await notYet(g.kv, g.s, before.lead);
   if (wait && send) return wait;

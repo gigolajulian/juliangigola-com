@@ -75,10 +75,14 @@
 .v3 .bx-row:last-child{border-bottom:1px solid var(--line)}
 .v3 .bx-row p{margin:0;font-size:14px;line-height:1.45;color:var(--mute)}
 .v3 .bx-row b{display:block;font-size:17px;font-weight:700;line-height:1.3;letter-spacing:-.02em;color:var(--ink)}
+.v3 .bx-price{display:block}
+.v3 .bx-price strong{font-weight:500;color:var(--ink)}
 .v3 .bx button{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:99px;background:none;color:inherit;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px var(--line);cursor:pointer;transition:background .15s,color .15s,scale .12s}
 .v3 .bx button:active{scale:.92}
 .v3 .bx button[aria-pressed="true"]{background:var(--ink);color:var(--bg);box-shadow:none}
 .v3 .bx-total{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:0;font-size:20px;font-weight:800;letter-spacing:-.03em}
+.v3 .bx-total:has(+.bx-half){margin-bottom:0}
+.v3 .bx-half{margin-top:6px}
 .v3 .bx-total small{font-size:14px;font-weight:500;color:var(--mute)}
 .v3 .bx-total output{font-variant-numeric:tabular-nums}
 

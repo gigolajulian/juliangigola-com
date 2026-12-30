@@ -20,6 +20,8 @@ import {
   stateChip,
   type Invoice,
 } from "../../../lib/leads/invoice";
+import { depositOfLead } from "@/lib/leads/invoice";
+import { DEPOSITS } from "@/tests/prices";
 import { FakeKV, LEADS_KEY } from "../../backend/fakes";
 
 /* Quotes, payments on an invoice, and the state each one shows (Julian, 2026-12-04: "build our own into leads so it's
@@ -68,6 +70,18 @@ const inv = (over: Partial<Invoice> = {}): Invoice => ({
   ...over,
 });
 
+it("a new quote holds the deposit it was made with, an old one on the lead or not", async () => {
+  await seed({ kind: "portraits", quotes: [inv({ no: "Q1126", paid: 0 })] });
+  await patch({ quoteDoc: QUOTE });
+  expect((await stored()).quotes!.map((q) => q.deposit)).toEqual([undefined, DEPOSITS.portraits]);
+});
+
+it("a deposit link he pastes stands for the deposit of that day", async () => {
+  await seed({ kind: "portraits" });
+  expect((await patch({ deposit: "https://dashboard.stripe.com/payments/pi_BYHAND123" })).status).toBe(200);
+  expect(depositOfLead(await stored())).toBe(DEPOSITS.portraits);
+});
+
 describe("numbers", () => {
   it("quotes count in their own series, apart from invoices", async () => {
     expect([quoteNo("2026-12-03", 0), quoteNo("2026-12-03", 1)]).toEqual(["Q1226", "Q1226-2"]);
@@ -79,6 +93,16 @@ describe("numbers", () => {
     expect(kv.data.get("invoices:1226")?.value).toBe("1");
     // A quote is never money owed: nothing reads it as an invoice.
     expect((await stored()).invoices).toHaveLength(1);
+  });
+
+  it("a new quote is the lead's price, from a sheet that sends no price of its own, and the yes to the old one goes", async () => {
+    await seed({ quote: 400, quoteYes: "2026-12-02T20:00:00Z" });
+    const r = await patch({ quoteDoc: QUOTE });
+    expect(r.lead).toMatchObject({ quote: 650 });
+    expect(r.lead).not.toHaveProperty("quoteYes");
+    // A price sent beside the quote stands, and an invoice leaves it be.
+    expect((await patch({ quoteDoc: QUOTE, quote: 700 })).lead?.quote).toBe(700);
+    expect((await patch({ invoice: BILL })).lead?.quote).toBe(700);
   });
 
   it("refuses a quote without its page, and a typed number or deposit is dropped", async () => {

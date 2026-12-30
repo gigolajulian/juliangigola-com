@@ -58,3 +58,20 @@ for (const width of [1440, 900, 390])
     // up to 700 the header tucks away on the way down, and the bar rises to the top after it
     if (width > 700) expect(Math.abs(stuck.gap), "header to bar").toBeLessThan(0.05);
   });
+
+/* The tabs' touch areas reached 2px under their row, so the row could scroll up and down as well: on an iPhone a sideways
+   swipe slid the words off their line, and out of sight (Julian's recording, 2026-12-29). */
+for (const width of [440, 390])
+  test(`the lens row moves sideways only, ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/portfolio", { waitUntil: "load" });
+    const rows = await page.evaluate(() =>
+      ["#p-work .wtabs", "#p-work .wchips"].map((s) => {
+        const el = document.querySelector(s)!;
+        el.scrollTo({ left: 60, top: 60, behavior: "instant" });
+        return { y: el.scrollTop, x: el.scrollLeft, spare: el.scrollHeight - el.clientHeight, overflow: getComputedStyle(el).overflowY };
+      }),
+    );
+    expect(rows[0].x, "the tabs still scroll sideways").toBeGreaterThan(0);
+    for (const r of rows) expect(r).toMatchObject({ y: 0, spare: 0, overflow: "hidden" });
+  });

@@ -5,7 +5,7 @@
  * on full leads, never in the list's summaries). Each row's state is worked
  * out by `stateChip`; the three tiles by `deskTotals`, invoices only, so a
  * quote is never money owed. New invoice picks the lead and
- * opens the same design B sheet the lead page uses (InvoiceSheetB), whose
+ * opens the same design B sheet the lead page uses (PaperSheet), whose
  * page sits beside the form once the content is 760 wide.
  * ─────────────────────────────────────────────────────────────── */
 
@@ -13,7 +13,6 @@ import * as React from "react";
 import { HStack, StackItem, Card, VStack } from "@astryxdesign/core/Layout";
 import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
-import { Badge } from "@astryxdesign/core/Badge";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Table, pixel, type TableColumn } from "@astryxdesign/core/Table";
 import { Link } from "@astryxdesign/core/Link";
@@ -22,16 +21,20 @@ import { Grid } from "@astryxdesign/core/Grid";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Page } from "@/components/leads/lists";
 import { StatTile } from "@/components/leads/numbers";
-import { CHIP, Deliver, InvoiceSheetB, makePdf } from "@/components/leads/invoice";
+import { Deliver, makePdf, StateChip } from "@/components/leads/invoice";
+import { PAPER_CSS } from "@/components/leads/paper-css";
+import { PaperSheet } from "@/components/leads/paper-sheet";
 import { kindOf } from "@/components/leads/shared";
-import { balance, deskTotals, isQuote, isSettled, overdue, stateChip, subtotal, usd, type Invoice } from "@/lib/leads/invoice";
+import { balance, deskTotals, isOpen, isQuote, isSettled, overdue, stateChip, subtotal, usd, type Invoice } from "@/lib/leads/invoice";
 import { EmptyLine, FailedRetry, LoadingRows } from "@/components/leads/states";
 import { dayLabel, deskCall, sendLeadPatch, stageLabel, ymdPT, type Patch } from "@/lib/leads/lead-desk";
+import { paperName } from "@/lib/leads/paper";
+import { statusOf } from "@/lib/http";
 import { errorText } from "@/lib/utils";
 import type { Lead, LeadSummary } from "@/lib/leads/leads";
 
 /** One invoice or quote as `/invoices` answers it: the document, its lead's id and name. */
-export type InvoiceRow = Invoice & { lead: string; name: string; invoicedAs?: string };
+export type InvoiceRow = Invoice & { lead: string; name: string; invoicedAs?: string; replacedBy?: string };
 type Row = InvoiceRow & Record<string, unknown>;
 type Show = "all" | "unpaid" | "overdue" | "quotes";
 // The phone table keeps No., Client, Left and State, as the approved mock did, so each cell reads whole at 390.
@@ -39,10 +42,14 @@ type Show = "all" | "unpaid" | "overdue" | "quotes";
 const PHONE_HIDES = new Set(["shoot", "date", "total", "do"]);
 const count = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
+/** Off the table: still in All, dimmed, and in no total. */
+const isOff = (r: InvoiceRow) => !!r.canceledAt || (!r.invoicedAs && !!r.replacedBy);
+const dim = (r: InvoiceRow, v: string) => (isOff(r) ? <Text color="secondary">{v}</Text> : v);
+
 /** The rows a filter shows: invoices and quotes together for All, newest first. */
 export function shown(invoices: InvoiceRow[], quotes: InvoiceRow[], show: Show, today: string) {
   if (show === "quotes") return quotes;
-  if (show === "unpaid") return invoices.filter((r) => !isSettled(r));
+  if (show === "unpaid") return invoices.filter(isOpen);
   if (show === "overdue") return invoices.filter((r) => overdue(r, today));
   return [...invoices, ...quotes].sort((a, b) => b.at.localeCompare(a.at));
 }
@@ -89,8 +96,20 @@ export function InvoicesDesk({
     setFull(null);
     lead(id).then(setFull, (e: unknown) => setNote(errorText(e)));
   };
+  // Read at send time: a save waiting on a newer read goes out with that one.
+  const rev = React.useRef<number | undefined>(undefined);
+  React.useLayoutEffect(() => {
+    rev.current = full?.rev;
+  }, [full]);
   const patch: Patch = async (body) => {
-    const next = await sendLeadPatch(making!, body, full?.rev);
+    const next = await sendLeadPatch(making!, body, rev.current).catch(async (e: unknown) => {
+      // Another screen wrote first: hold the stored lead, so the next press goes through. The sheet keeps what was typed.
+      if (statusOf(e) === 409)
+        await lead(making!)
+          .then((l) => (setFull(l), changed(l)))
+          .catch(() => {});
+      throw e;
+    });
     setFull(next);
     changed(next);
     return next;
@@ -149,10 +168,15 @@ export function InvoicesDesk({
       ) : null}
       {making && picked ? (
         full ? (
-          <InvoiceSheetB
+          <PaperSheet
             l={picked}
             full={full}
             patch={patch}
+            onLead={(after) => {
+              if (!after) return;
+              setFull(after);
+              changed(after);
+            }}
             done={() => {
               setMaking(null);
               load();
@@ -168,12 +192,17 @@ export function InvoicesDesk({
             <HStack vAlign="center">
               <StackItem size="fill">
                 <Text weight="semibold">
-                  Invoice {made.inv.no}, {made.l.name}
+                  {paperName(made.inv)}, {made.l.name}
                 </Text>
               </StackItem>
               <Button label="Close" variant="ghost" size="sm" onClick={() => setMade(null)} />
             </HStack>
-            <Deliver file={made.file} inv={made.inv} l={made.l} />
+            <style>{PAPER_CSS}</style>
+            <div className="pp">
+              <div className="pp-act">
+                <Deliver file={made.file} />
+              </div>
+            </div>
           </VStack>
         </Card>
       ) : null}
@@ -196,7 +225,7 @@ export function InvoicesDesk({
                 width: isPhone ? pixel(78) : undefined,
                 renderCell: (r) => (
                   // Phone: one line, 12 px as in the mock; 78 holds "Q1226-12".
-                  <Text type="code" size={isPhone ? "xsm" : undefined} textWrap="nowrap">
+                  <Text type="code" size={isPhone ? "xsm" : undefined} textWrap="nowrap" color={isOff(r) ? "secondary" : undefined}>
                     {r.no}
                   </Text>
                 ),
@@ -205,10 +234,10 @@ export function InvoicesDesk({
                 key: "name",
                 header: "Client",
                 renderCell: (r) => {
-                  if (!isPhone) return r.name;
+                  if (!isPhone) return dim(r, r.name);
                   // Two lines at most, broken between words (the table's wrap breaks anywhere), then an ellipsis.
                   const name = (
-                    <Text size="sm" maxLines={2} wordBreak="break-word" color="inherit">
+                    <Text size="sm" maxLines={2} wordBreak="break-word" color={isOff(r) ? "secondary" : "inherit"}>
                       {/* Small type fits an 11-letter name whole at 375; a longer word breaks at a syllable where the browser hyphenates. */}
                       <span className="hyphens-auto">{r.name}</span>
                     </Text>
@@ -216,16 +245,16 @@ export function InvoicesDesk({
                   return byId(r.lead) ? <Link onClick={() => open(byId(r.lead)!)}>{name}</Link> : name;
                 },
               },
-              { key: "shoot", header: "Shoot", renderCell: (r) => kindOf(byId(r.lead)?.kind) ?? "" },
-              { key: "date", header: "Date", renderCell: (r) => dayLabel(`${r.date}T12:00:00`) },
-              { key: "total", header: "Total", renderCell: (r) => <Text type="code">{usd(subtotal(r.lines))}</Text> },
+              { key: "shoot", header: "Shoot", renderCell: (r) => dim(r, kindOf(byId(r.lead)?.kind) ?? "") },
+              { key: "date", header: "Date", renderCell: (r) => dim(r, dayLabel(`${r.date}T12:00:00`)) },
+              { key: "total", header: "Total", renderCell: (r) => <Text type="code" color={isOff(r) ? "secondary" : undefined}>{usd(subtotal(r.lines))}</Text> },
               {
                 key: "balance",
                 header: "Left",
                 // 84 holds $10,000.00 in the same 12 px code type; money never wraps.
                 width: isPhone ? pixel(84) : undefined,
                 renderCell: (r) =>
-                  isQuote(r) ? "" : (
+                  isQuote(r) || r.canceledAt ? "" : (
                     <Text type="code" size={isPhone ? "xsm" : undefined} textWrap="nowrap">
                       {usd(isSettled(r) ? 0 : Math.max(0, balance(r)))}
                     </Text>
@@ -238,7 +267,7 @@ export function InvoicesDesk({
                 renderCell: (r) => {
                   const c = stateChip(r, today, dayLabel);
                   // Phone: the state word alone ("Overdue"), which fits whole; the day is on the lead page.
-                  return <Badge label={isPhone ? c.s : c.label} variant={CHIP[c.s]} />;
+                  return <StateChip s={c.s} label={isPhone ? c.s : c.label} />;
                 },
               },
               {

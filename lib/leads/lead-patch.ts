@@ -21,9 +21,10 @@ import {
   type Paper,
   type Stage,
 } from "@/lib/leads/leads";
+import { cancelInvoice, editPaper, makePaper, setPrice, type Cancel, type Make } from "@/lib/leads/paper";
 import { buryLead, hasPerson, linkPeople, openLead, personKey, UNOPENABLE, writeLead } from "@/lib/leads/lead-store";
 import { adoptLog, readLog } from "@/lib/leads/activity-log";
-import { confirmNeeds, needsText, siteBooked } from "@/lib/leads/job";
+import { confirmNeeds, jobOf, needsText, siteBooked } from "@/lib/leads/job";
 import { ALL_RULES, readStageRules, yesAsked } from "@/lib/leads/deal-rules";
 import { isShootOn } from "@/lib/leads/shoot-day";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
@@ -36,16 +37,14 @@ import {
   invoiceCountKey,
   invoiceNo,
   invoicesTaken,
-  MAX_INVOICE_ROWS,
+  isQuote,
   quoteCountKey,
   quoteNo,
   quotesTaken,
-  subtotal,
   takenBy,
   usd,
-  type Invoice,
 } from "@/lib/leads/invoice";
-import { DAY_MS, TZ } from "@/lib/time-zone";
+import { TZ } from "@/lib/time-zone";
 import { logged } from "@/lib/utils";
 import type { Refused } from "@/lib/http";
 
@@ -97,9 +96,11 @@ export function cleanPatch(given: Record<string, unknown>):
       release?: Paper;
       bill?: Exclude<ReturnType<typeof cleanInvoice>, { error: string }>;
       quoted?: Exclude<ReturnType<typeof cleanQuote>, { error: string }>;
+      edited?: { no: string; page: Exclude<ReturnType<typeof cleanQuote>, { error: string }> };
+      cancel?: { no: string; what: Cancel };
     }
   | Refused {
-  const { stage, snoozeUntil, remind, quote, invoice, licence, contract, release, deliver, payment, deposit, quoteDoc, quoteToInvoice } =
+  const { stage, snoozeUntil, remind, quote, invoice, licence, contract, release, deliver, payment, deposit, quoteDoc, quoteToInvoice, paperEdit, invoiceCancel } =
     given as LeadPatch; // the types are only claimed here: every line below checks one
   const pay = payment === undefined ? undefined : cleanPayment(payment);
   if (pay && "error" in pay) return refuse(pay.error, 400);
@@ -108,6 +109,18 @@ export function cleanPatch(given: Record<string, unknown>):
   if (bill && "error" in bill) return refuse(bill.error, 400);
   const quoted = quoteDoc === undefined ? undefined : cleanQuote(quoteDoc);
   if (quoted && "error" in quoted) return refuse(quoted.error, 400);
+  let edited: { no: string; page: Exclude<ReturnType<typeof cleanQuote>, { error: string }> } | undefined;
+  if (paperEdit !== undefined) {
+    const no = paperEdit && typeof paperEdit.no === "string" ? paperEdit.no : "";
+    if (!no) return refuse("Which quote or invoice?", 400);
+    // Its number is its own: one typed beside the page is not read.
+    const page = isQuote({ no }) ? cleanQuote(paperEdit.page) : cleanInvoice({ ...(paperEdit.page as object), no: undefined });
+    if ("error" in page) return refuse(page.error, 400);
+    if (bill || quoted || quoteToInvoice) return refuse("One quote or invoice at a time.", 400);
+    edited = { no, page };
+  }
+  if (invoiceCancel !== undefined && !(invoiceCancel && typeof invoiceCancel.no === "string" && ["cancel", "restore", "told"].includes(invoiceCancel.what)))
+    return refuse("Which invoice?", 400);
   if (quoteToInvoice !== undefined && typeof quoteToInvoice !== "string") return refuse("No such quote.", 404);
   // Both take the month's next invoice number: one per patch.
   if (bill && quoteToInvoice) return refuse("One invoice at a time.", 400);
@@ -142,6 +155,8 @@ export function cleanPatch(given: Record<string, unknown>):
     stage,
     contract,
     release,
+    edited,
+    cancel: invoiceCancel && { no: invoiceCancel.no, what: invoiceCancel.what },
   };
 }
 
@@ -179,7 +194,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   } = given as LeadPatch & { id: string };
   const clean = cleanPatch(given);
   if ("error" in clean) return clean;
-  const { pay, bill, quoted, contract, release } = clean;
+  const { pay, bill, quoted, contract, release, edited, cancel } = clean;
   // Under the rules a move to Lost (the desktop app's menu, the 0 key) is "they said no": the stage stays where it stalled.
   // With the rules off an outcome is only taken off: a stored one can still be opened again.
   const ends = !LEAD_RULES ? (outcome === null ? null : undefined) : outcome === undefined && clean.stage === "Lost" ? "lost" : outcome;
@@ -220,7 +235,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const quoteN = quoted ? await quotesTaken(inbox, quoted.date) : 0;
   const madeQuoteNo = quoted ? quoteNo(quoted.date, quoteN) : undefined;
   // A log that will not open falls back to the lead's own last events.
-  const log = LEAD_RULES && (stage === "Confirmed" || shootOn) ? ((await readLog(inbox, seal, id).catch(logged("lead rules: log", id))) ?? []) : [];
+  const log = (LEAD_RULES && (stage === "Confirmed" || shootOn)) || quoted ? ((await readLog(inbox, seal, id).catch(logged("lead rules: log", id))) ?? []) : [];
   const asks = LEAD_RULES && stage === "Confirmed" ? await readStageRules(inbox) : ALL_RULES;
   const at = new Date().toISOString();
   const payRef = `${HAND_PAY}${crypto.randomUUID().slice(0, 8)}`;
@@ -251,16 +266,6 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
       lead = { ...lead, tasks: t.tasks.length ? t.tasks : undefined, events: [...lead.events, ...t.events].slice(-50) };
     }
     const nos = [...(lead.invoices ?? []), ...(other?.invoices ?? [])].map((v) => v.no);
-    if (billNo && nos.includes(billNo)) return refuse(`Invoice ${billNo} is already on this lead.`, 409);
-    if (madeQuoteNo && [...(lead.quotes ?? []), ...(other?.quotes ?? [])].some((q) => q.no === madeQuoteNo))
-      return refuse(`Quote ${madeQuoteNo} is already on this lead.`, 409);
-    // The quote that becomes an invoice: there, with its page, and not made one already.
-    const fromQ = quoteToInvoice ? lead.quotes?.find((q) => q.no === quoteToInvoice) : undefined;
-    if (quoteToInvoice && !fromQ) return refuse("No such quote.", 404);
-    if (fromQ?.invoicedAs) return refuse(`That quote is invoice ${fromQ.invoicedAs} already.`, 409);
-    const fromDeposit = fromQ && lead.deposit ? depositOfLead(lead) : 0;
-    if (fromQ && fromQ.lines.length + (fromDeposit ? 1 : 0) > MAX_INVOICE_ROWS)
-      return refuse(`${MAX_INVOICE_ROWS} rows fit on an invoice, the deposit counted. Make this one from the invoice sheet.`, 400);
     if (paidNo && !nos.includes(paidNo) && paidNo !== billNo) return refuse("No such invoice.", 404);
     // What the log compares against: events already logged (this lead's, and a merged record's) are not logged again.
     let from: Lead = base;
@@ -293,14 +298,8 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
       };
       lead = { ...lead, ...d, events: [...lead.events, { at, kind: "edit" as const }].slice(-50) };
     }
-    if (quote !== undefined)
-      lead = {
-        ...lead,
-        quote: quote ?? undefined,
-        // The yes was to the old price.
-        ...((quote ?? undefined) !== lead.quote ? { quoteYes: undefined } : {}),
-        events: [...lead.events, { at, kind: "quote" as const, note: quote === null ? "" : String(quote) }].slice(-50),
-      };
+    // Beside a new quote it is that quote's price, set as the quote is made.
+    if (quote !== undefined && !quoted) lead = setPrice(lead, quote, at);
     if (LEAD_RULES && shootOn !== undefined && (shootOn ?? undefined) !== lead.shootOn) {
       if (shootOn && siteBooked(lead, log)) return refuse("They booked on the site, so the shoot date is that booking's.", 409);
       const note = shootOn ? `shoot date ${shootOn}` : "shoot date cleared";
@@ -308,7 +307,11 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     }
     if (isDeal(deal)) lead = { ...lead, deal, dealSet: true };
     if (typeof lostReason === "string") lead = { ...lead, lostReason: cut(lostReason, 80) };
-    if (deposit) lead = { ...lead, deposit, events: [...lead.events, { at, kind: "edit" as const, note: "deposit link" }].slice(-50) };
+    if (deposit) {
+      // The deposit it stands for as of now: the quote's, else the session's.
+      const usd = depositOfLead({ ...lead, deposit: undefined });
+      lead = { ...lead, deposit, events: [...lead.events, { at, kind: "edit" as const, note: "deposit link", deposit: usd }].slice(-50) };
+    }
     if (licence !== undefined) lead = { ...lead, licence: licence ? { use: cut(licence.use, 80) ?? "", end: licence.end! } : undefined };
     if (deliver !== undefined) {
       const d =
@@ -320,46 +323,26 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
       lead = merge(lead, other, at);
       from = { ...from, events: [...from.events, ...other.events] };
     }
-    // A new invoice takes the month's next number: 1126, then 1126-2.
-    if (bill) {
-      const made = { ...bill, no: billNo!, at };
-      lead = {
-        ...lead,
-        invoices: [...(lead.invoices ?? []), made],
-        events: [...lead.events, { at, kind: "invoice" as const, note: `${made.no}, ${usd(balance(made))} due` }].slice(-50),
-      };
+    // An invoice takes the month's next number (1126, then 1126-2), a quote its own series (Q1126, then Q1126-2).
+    const makes: Make[] = [
+      ...(bill ? [{ invoice: bill, no: billNo!, at }] : []),
+      ...(quoted ? [{ quote: quoted, price: quote, no: madeQuoteNo!, at, ours: jobOf(lead, log).ours }] : []),
+      ...(quoteToInvoice ? [{ from: quoteToInvoice, date: billDate!, no: billNo!, at }] : []),
+    ];
+    for (const m of makes) {
+      const made = makePaper(lead, m);
+      if ("error" in made) return made;
+      lead = made;
     }
-    // A new quote takes its own series: Q1126, then Q1126-2.
-    if (quoted) {
-      const made = { ...quoted, no: madeQuoteNo!, at };
-      lead = {
-        ...lead,
-        quotes: [...(lead.quotes ?? []), made],
-        quoteYes: undefined,
-        events: [...lead.events, { at, kind: "invoice" as const, note: `Quote ${made.no}, ${usd(subtotal(made.lines))}` }].slice(-50),
-      };
+    if (edited) {
+      const done = editPaper(lead, edited.no, edited.page, at);
+      if ("error" in done) return done;
+      lead = done;
     }
-    // A quote becomes an invoice: its lines and page, today's date, due in 7 days, the site deposit taken off as the sheet does.
-    if (fromQ) {
-      const made: Invoice = {
-        no: billNo!,
-        at,
-        date: billDate!,
-        lines: fromQ.lines,
-        paid: fromDeposit,
-        ...(fromQ.b
-          ? { b: { ...fromQ.b, due: new Date(Date.parse(`${billDate}T12:00:00Z`) + 7 * DAY_MS).toISOString().slice(0, 10) } }
-          : {}),
-      };
-      lead = {
-        ...lead,
-        invoices: [...(lead.invoices ?? []), made],
-        quotes: lead.quotes!.map((q) => (q === fromQ ? { ...q, invoicedAs: made.no } : q)),
-        events: [
-          ...lead.events,
-          { at, kind: "invoice" as const, note: `${made.no} from quote ${fromQ.no}, ${usd(balance(made))} due` },
-        ].slice(-50),
-      };
+    if (cancel) {
+      const done = cancelInvoice(lead, cancel.no, cancel.what, at);
+      if ("error" in done) return done;
+      lead = done;
     }
     // They said yes to the quote, or he takes that back; a second tap keeps the first day. After the quote itself, which clears it.
     if (yesAsked() && typeof quoteYes === "boolean" && quoteYes !== !!lead.quoteYes)
@@ -372,6 +355,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     if (invoicePaid && typeof invoicePaid.no === "string") {
       const inv = lead.invoices?.find((v) => v.no === invoicePaid.no);
       if (!inv) return refuse("No such invoice.", 404);
+      if (inv.canceledAt) return refuse(`Invoice ${inv.no} is canceled. Restore it first.`, 409);
       // A second tap (or a retry) on an invoice already in that state changes nothing: no double count in paid total.
       if (!!inv.paidAt !== !!invoicePaid.paid) {
         // What his last hand mark on this invoice added, if that mark is still standing.
@@ -415,6 +399,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
       // Against an invoice: one row on it, the same money as the one payment line (paid total counts the line, never the row).
       const inv = pay.invoice ? lead.invoices?.find((v) => v.no === pay.invoice) : undefined;
       if (pay.invoice && !inv) return refuse("No such invoice.", 404);
+      if (inv?.canceledAt) return refuse(`Invoice ${inv.no} is canceled. Restore it first.`, 409);
       if (inv)
         lead = {
           ...lead,

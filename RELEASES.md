@@ -6,6 +6,54 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.704
+
+Leads desk: send, edit, replace and cancel a quote or an invoice from its own row and form.
+
+## v3.0.703
+
+Leads desk: a quote or invoice always goes out with its PDF, once, and not after it is paid.
+
+## v3.0.702
+
+Leave a review: a link in the footer, and one line in a client gallery after a download.
+
+## v3.0.701
+
+Leads desk: a new quote sets the lead's price, the Money page recovers from a stale save, and archiving a gallery says what is owed.
+
+## v3.0.700
+
+Graduation is 500 dollars, and every session's deposit is half its price.
+
+## v3.0.699
+
+Studio digitals and Portraits can be booked in one visit: 800 dollars, half down, 105 minutes.
+
+## v3.0.698
+
+The portfolio's filter row only moves sideways on a phone.
+
+## v3.0.697
+
+A client's page on the Leads desk is one overview, and sends a quote or an invoice with its PDF.
+
+## v3.0.696
+
+Today on the Leads desk is a list to clear, one person at a time.
+
+## v3.0.695
+
+The brand campaigns page links to how I run a campaign, and a project's frame count reads once as text.
+
+## v3.0.694
+
+Reply drafts on the Leads desk know the extras, travel, and deposit terms.
+
+## v3.0.693
+
+The Leads desk has a Contracts tab, filled from the rates, and a gallery never gives fewer photos than its contract.
+
 ## v3.0.692
 
 Buttons on the homepage are round, and its rows have plain arrows.

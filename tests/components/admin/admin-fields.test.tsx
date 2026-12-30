@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ContactFields, QuoteFields, SessionFields } from "@/components/admin/editor/fields";
 import { CONTENT, type SiteContent } from "@/lib/content";
-import { DEPOSIT } from "@/lib/leads/deposit-terms";
 
 /* `components/admin/editor/fields.tsx`: the editor's text panels write the
    draft through `set`, in the draft's own shape. */
@@ -21,7 +20,7 @@ describe("SessionFields", () => {
     expect(set).toHaveBeenLastCalledWith("sessions", [{ ...session, from: 650 }]);
   });
 
-  it("says why beside a price that cannot go on the site, with the deposit", () => {
+  it("says why beside a price that cannot go on the site", () => {
     const show = (from: number | null) => {
       const { unmount } = render(<SessionFields draft={draft({ sessions: [{ ...session, slug: "portraits", from }] })} set={vi.fn()} />);
       const said = screen.getByRole("status").textContent;
@@ -29,10 +28,9 @@ describe("SessionFields", () => {
       unmount();
       return [said, flagged];
     };
-    const deposit = DEPOSIT.portraits;
     expect(show(0)).toEqual(["Use whole dollars above 0, or leave it empty.", "true"]);
-    expect(show(deposit - 1)).toEqual([`Below its $${deposit} deposit. Use $${deposit} or more.`, "true"]);
-    for (const ok of [null, deposit, session.from]) expect(show(ok)).toEqual(["", "false"]);
+    expect(show(19)).toEqual(["Too low for a deposit of half. Use $20 or more.", "true"]);
+    for (const ok of [null, 20, session.from]) expect(show(ok)).toEqual(["", "false"]);
   });
 
   it("What’s included is one per line, blank lines dropped", () => {

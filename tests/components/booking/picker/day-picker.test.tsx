@@ -9,6 +9,7 @@ import { BookSteps, useStepsLayout } from "@/components/booking/picker/steps";
 import { forgetAllTimes } from "@/components/booking/picker/use-slots";
 import { DAYPICK_HEAD, daypickOn } from "@/lib/flags/daypick";
 import { SESSIONS, type SessionSlug } from "@/lib/booking/catalog";
+import { DEPOSITS } from "@/tests/prices";
 
 vi.mock("@/components/reference-picks", () => ({ ReferencePicks: () => null }));
 
@@ -283,7 +284,7 @@ describe("the flagged Time step", () => {
 
   it("heads the step with the session, and Continue says the pick and goes on with it", async () => {
     await step("America/Los_Angeles");
-    expect(head()).toBe("Portraits $650 $250 deposit");
+    expect(head()).toBe(`Portraits $650 $${DEPOSITS.portraits} deposit`);
     expect(
       screen.getByText(
         "One hour, two looks. 20 retouched photos included. You can add more from your gallery for $25 each. Ready in 1 week.",
@@ -313,8 +314,8 @@ describe("the heading's words", () => {
   const price = (slug: string, p: Partial<StepsSkin> = {}, full?: { price: number; place: string }) =>
     render(<SessionHead skin={skin(p)} slug={slug} full={full} />).container.querySelector("small")?.textContent;
   it("gives a price, a deposit where the price is quoted, a mini's full price, or a free call", () => {
-    expect(price("portraits", { from: 650 })).toBe("$650 $250 deposit");
-    expect(price("model-test")).toBe("$100 deposit");
+    expect(price("portraits", { from: 650 })).toBe(`$650 $${DEPOSITS.portraits} deposit`);
+    expect(price("model-test")).toBe(`$${DEPOSITS["model-test"]} deposit`);
     expect(price("some-mini", { from: 150 }, { price: 150, place: "Studio in San Jose." })).toBe("$150");
     expect(price("consultation")).toBe("Free call");
   });

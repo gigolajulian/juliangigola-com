@@ -1,6 +1,6 @@
 import { MINIS, miniTotal } from "@/lib/booking/minis";
 import { DEFAULT_HOURS, EVENTS, windowOn, type Hours, type Rule } from "@/lib/booking/rules";
-import { EXTRA_MINUTES, offersOf, ruleFor } from "@/lib/booking/extras";
+import { longerBy, ruleFor } from "@/lib/booking/extras";
 import { TZ, DAY_MS } from "@/lib/time-zone";
 import { googleApi } from "@/lib/google";
 import { sha256Hex } from "@/lib/token";
@@ -278,7 +278,7 @@ export type SlotsAnswer = {
   length: number;
   where: boolean;
   slots: Record<string, string[]>;
-  /** The starts with no room for the extra half hour, written as in `slots`. Only for a session that offers it. */
+  /** The starts with no room for the session's longer extra (`longerBy`), written as in `slots`. Only for a session that offers one. */
   tight?: string[];
 };
 
@@ -316,12 +316,13 @@ export async function openStarts(secret: string | undefined, slug: string, from:
   return startsFor(rule, await inTheWay(secret, rule, from, to, opts), from, to, opts.now, opts.hours);
 }
 
-/** `openStarts`, and which of them have no room for the extra half hour, from one read of the calendars. */
+/** `openStarts`, and which of them have no room for the session's longer extra (`longerBy`), from one read of the calendars. */
 export async function openAndTight(secret: string | undefined, slug: string, from: number, to: number, opts: SlotOpts = {}) {
   const rule = EVENTS[slug];
   if (!rule) return { starts: [] };
-  if (!offersOf(slug).includes("time")) return { starts: await openStarts(secret, slug, from, to, opts) };
-  const long = { ...rule, length: rule.length + EXTRA_MINUTES };
+  const more = longerBy(slug);
+  if (!more) return { starts: await openStarts(secret, slug, from, to, opts) };
+  const long = { ...rule, length: rule.length + more };
   const busy = await inTheWay(secret, long, from, to, opts);
   const starts = startsFor(rule, busy, from, to, opts.now, opts.hours);
   const roomy = new Set(startsFor(long, busy, from, to, opts.now, opts.hours));

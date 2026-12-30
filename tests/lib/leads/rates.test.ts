@@ -4,6 +4,7 @@ import { CONTRACT_TEMPLATES } from "@/lib/contracts/contract";
 import { fineId, ownRate, SITE_RATES, strays, usd } from "@/lib/leads/rates";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { depositFor } from "@/lib/leads/deposit-terms";
+import { ADDED, TOGETHER, TRAVEL } from "@/tests/prices";
 
 /* Every rate on one list (lib/leads/rates.ts). Private figures here are made up. */
 
@@ -12,7 +13,7 @@ const half: Rate = { id: "h1", at: "2026-12-28T10:00:00.000Z", name: "Half day",
 describe("the public rates", () => {
   it("say the price and deposit the site charges, in every place that shows them", () => {
     const p = SITE_RATES.find((r) => r.id === "portraits")!;
-    const [price, dep] = [`$${SESSIONS.portraits.from}`, `$${depositFor("portraits")}`];
+    const [price, dep] = [usd(SESSIONS.portraits.from!), usd(depositFor("portraits"))];
     expect(p).toMatchObject({ price: SESSIONS.portraits.from, deposit: depositFor("portraits") });
     expect(p.says["Booking page"]).toContain(price);
     expect(p.says.Contracts).toBe(`Total ${price}, deposit ${dep}`);
@@ -64,6 +65,14 @@ describe("an old price in a sentence that names its session", () => {
   const said = (text: string) => strays([{ from: "A", text }], all).map((o) => o.said);
   const [p, h] = [rate("portraits"), rate("headshots")];
 
+  it("knows what digitals cost with Portraits, and takes that for no other session", () => {
+    const both = TOGETHER;
+    expect(said(`Digitals with portraits are ${usd(both)}, with a ${usd(both / 2)} deposit.`)).toEqual([]);
+    expect(said(`Portraits in the same visit add ${usd(ADDED)}.`)).toEqual([]);
+    for (const n of [ADDED, both]) expect(said(`Portraits are ${usd(n)}.`)).toEqual([usd(n)]);
+    expect(said(`Headshots are ${usd(both)}.`)).toEqual([usd(both)]);
+  });
+
   it("is held to that session, not to any rate that happens to match", () => {
     expect(said(`Portraits are ${usd(h.price!)}.`)).toEqual([usd(h.price!)]);
     expect(said(`Headshots are ${usd(p.price!)}.`)).toEqual([usd(p.price!)]);
@@ -80,8 +89,13 @@ describe("an old price in a sentence that names its session", () => {
   it("leaves alone what is right, and what is no promise", () => {
     expect(said(`Portraits are ${usd(p.price!)} with a ${usd(p.deposit!)} deposit and ${p.photos}.`)).toEqual([]);
     expect(said("Send me 3 photos you like.")).toEqual([]);
-    expect(said("Up to $75 to 30 miles out.")).toEqual([]);
-    expect(strays(CONTRACT_TEMPLATES.map((t) => ({ from: t.name, text: t.body })), all)).toEqual([]);
+    expect(said(`Up to $${TRAVEL.near} to ${TRAVEL.nearMiles} miles out.`)).toEqual([]);
+    expect(
+      strays(
+        CONTRACT_TEMPLATES.map((t) => ({ from: t.name, text: t.body })),
+        all,
+      ),
+    ).toEqual([]);
   });
   it("keeps one name per finding, for the ones he says are fine", () => {
     expect(fineId({ from: "A", said: "$50" })).toBe(fineId({ from: "A", said: "$50" }));

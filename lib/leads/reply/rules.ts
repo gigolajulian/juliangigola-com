@@ -31,9 +31,10 @@ const SOON = new RegExp(
 const QUESTION = /(^|[.?]\s+)((?:can|could|would|will|do|does|did|are|is)\s+(?:you|i|we|they|it|there|this|that)\b[^.?!\n]*)\.(?=\s|$)/gim;
 const SIGNOFF_NAME = /\n+\s*(?:-+\s*)?julian(?:\s+gigola)?\.?\s*$/i;
 
-/** Whether every amount in `price` is in `known` (FACTS plus the client's email), however each is typed: "$2,000" is "$2000" and "2k". */
+/** Whether every amount in `price` is in `known` (FACTS plus the client's email), however each is typed: "$2,000" is "$2000" and "2k".
+    A bare number under 100 is a count or a length ("15 retouched photos", "30 minutes"), so it makes no "$15" known. */
 function isSaid(price: string, known: string): boolean {
-  const have = new Set([...amounts(known), ...(known.match(/\d[\d,]*/g) ?? []).map((n) => Number(n.replaceAll(",", "")))]);
+  const have = new Set([...amounts(known), ...(known.match(/\d[\d,]*/g) ?? []).map((n) => Number(n.replaceAll(",", "")))].filter((n) => n >= 100));
   eachPrice(known, (p) => (amounts(p).forEach((n) => have.add(n)), p), true);
   return amounts(price).every((n) => have.has(n));
 }

@@ -2,14 +2,16 @@ import { gate } from "@/lib/admin/gate";
 import { lockOp } from "@/lib/lock/client";
 import { bodyOf, json, upstreamError } from "@/lib/http";
 import { discardDraft, listDrafts, needsReauth, readDraft } from "@/lib/leads/mail/drafts";
+import { cleanFile } from "@/lib/leads/mail/build";
 import { makeDraft } from "@/lib/leads/mail/make";
 import { errorText, logged, looksLikeEmail } from "@/lib/utils";
 
 /* ── Gmail drafts from the lead desk ─────────────────────────────
- * POST `{ to, subject, text, replyTo?, track?, id? }` makes a real Gmail
+ * POST `{ to, subject, text, replyTo?, track?, id?, file?, paper? }` makes a real Gmail
  * draft on hello@ (or updates draft `id` in place), with his Gmail signature,
  * in the thread of `replyTo` (a Gmail message id) when given, and logs
- * "drafted" on the lead once per draft. GET `?id=` reads one draft and its
+ * "drafted" on the lead once per draft. `file` is one PDF (`{ name, data }`, base64); an update without it keeps the one that is there.
+ * `paper` is the number of the quote or invoice it is for: that mail is only ever sent with a PDF on it (`app/api/leads/send`). GET `?id=` reads one draft and its
  * send record; GET alone lists hello@'s drafts for the drafts tracker.
  * DELETE `?id=` discards one. A draft that is sending or sent can't be
  * changed or discarded. A tracked draft (the default) is noted in the lock,
@@ -56,6 +58,12 @@ export async function POST(request: Request) {
   if (!subject || !text) return json({ error: "A subject and a message." }, 400);
   if ((b.replyTo !== undefined && !replyTo) || (b.id !== undefined && !id)) return json({ error: "Bad replyTo or id." }, 400);
 
+  const paper = b.paper === undefined ? undefined : str(b.paper, 12);
+  if (b.paper !== undefined && !paper) return json({ error: "Which quote or invoice?" }, 400);
+
+  const file = b.file === undefined ? undefined : cleanFile(b.file);
+  if (file === null) return json({ error: "Only a PDF under 2.5 MB can go on the mail." }, 400);
+
   try {
     let track: string | undefined;
     if (id) {
@@ -65,7 +73,7 @@ export async function POST(request: Request) {
       if (!was) return json({ error: "No such draft: sent from Gmail, or discarded." }, 404);
       track = was.track;
     }
-    const draft = await makeDraft(g.env, { to, subject, text, replyTo }, { id, track, tracked: b.track !== false });
+    const draft = await makeDraft(g.env, { to, subject, text, replyTo, file }, { id, track, tracked: b.track !== false, paper });
     return json({ draft }, id ? 200 : 201);
   } catch (e) {
     return fail("draft: save", e);

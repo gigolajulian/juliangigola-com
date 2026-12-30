@@ -24,7 +24,9 @@ import { ALL_PROJECTS, LINKABLE, getProject, projectsIn } from "../work/work";
 import { COVER_RELEASES } from "../work/cover-art-data";
 import { PROJECTS as ARCHIVE } from "../work/work-data";
 import type { BookingSlug } from "./slugs";
+import { depositWith, DIGITALS_GETS, EDITORIAL_GETS, EXTRA_PRICE, offersOf } from "@/lib/booking/extras";
 import { DEPOSIT } from "@/lib/leads/deposit-terms";
+import { RATES } from "@/lib/rates";
 import { TRAVEL_FAR, TRAVEL_FAR_MILES, TRAVEL_MILES, TRAVEL_NEAR, TRAVEL_NEAR_MILES } from "./travel";
 import type { Frame } from "@/lib/work/work-types";
 
@@ -182,7 +184,7 @@ const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
 /** How booking works, on every session page and the two city pages. The deposits come from DEPOSIT. */
 const BOOK_FAQ: Faq = {
   q: "How do I book?",
-  a: `Pick a session and a time on my Book a session page. Portraits, headshots, graduation, and studio digitals book there directly. You choose a time from my calendar and pay a deposit by card through Stripe to hold the date: ${usd(DEPOSIT.portraits)} for portraits, ${usd(DEPOSIT.headshots)} for headshots or graduation, and ${usd(DEPOSIT.digitals)} for digitals. The balance is due after the shoot. The deposit is 90% refundable up to 48 hours before the shoot and 70% up to 24 hours. For weddings, music, fashion, and brand work, book a 15-minute call or send the details through the Inquire form, and I send a quote.`,
+  a: `Pick a session and a time on my Book a session page. Portraits, headshots, graduation, and studio digitals book there directly. You choose a time from my calendar and pay a deposit by card through Stripe to hold the date: ${usd(DEPOSIT.portraits)} for portraits, ${usd(DEPOSIT.headshots)} for headshots, ${usd(DEPOSIT.graduation)} for graduation, and ${usd(DEPOSIT.digitals)} for digitals. That is half the price. The balance is due after the shoot. The deposit is 90% refundable up to 48 hours before the shoot and 70% up to 24 hours. For weddings, music, fashion, and brand work, book a 15-minute call or send the details through the Inquire form, and I send a quote.`,
   link: { href: "/book", label: "Book a session" },
 };
 const PORTFOLIO = { href: "/portfolio", label: "Portfolio" };
@@ -437,7 +439,7 @@ export const BOOKING_PAGES: BookingPage[] = [
       },
       {
         q: "Do you shoot portfolio tests too?",
-        a: `Yes. A styled test is a different shoot from digitals. A model test is ${formatPrice(SESSIONS["model-test"].from)}: one hour, one styled look, and ${photosOf("model-test")}. The deposit is ${usd(DEPOSIT["model-test"])}.`,
+        a: `Yes. A styled test is a different shoot from digitals. A model test is ${formatPrice(SESSIONS["model-test"].from)}: one hour, one styled look, and ${photosOf("model-test")}. The deposit is ${usd(DEPOSIT["model-test"])}.${digitals.from == null || !offersOf("digitals").includes("editorial") ? "" : ` For a fuller book, add Portraits when you book digitals: one more hour, ${EDITORIAL_GETS}. You get ${DIGITALS_GETS}, in the same visit. The two together are ${usd(digitals.from + EXTRA_PRICE.editorial)}, ${usd(RATES.together.off)} less than booked apart, and the deposit is half, ${usd(depositWith("digitals", "editorial"))}.`}`,
       },
       BOOK_FAQ,
     ],
