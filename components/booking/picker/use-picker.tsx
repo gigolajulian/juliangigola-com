@@ -18,7 +18,7 @@ import {
   type StepsSkin,
 } from "@/components/booking/picker/parts";
 import { takesDeposit } from "@/lib/leads/deposit-terms";
-import { offersOf, writeExtras, type ExtraKey, type Extras } from "@/lib/booking/extras";
+import { minutesOfExtra, offersOf, parseExtras, writeExtras, type ExtraKey, type Extras } from "@/lib/booking/extras";
 import { byCodeUnit } from "@/lib/utils";
 import { clockHere } from "@/components/booking/picker/dates";
 import { forgetTimes, useSlots } from "@/components/booking/picker/use-slots";
@@ -54,7 +54,7 @@ export type Props = {
   startView?: "week" | "month";
   /** A mini session (`/api/minis`): paid in full at `price` dollars, at its fixed `place`. */
   full?: Full;
-  /** A booking with the extra half hour, being moved. */
+  /** A booking with its longer extra, being moved. */
   long?: boolean;
 };
 /** A mini session's terms, as `/api/minis` answers them. */
@@ -72,9 +72,23 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     const t = setInterval(() => setHere(clockHere()), 15000);
     return () => clearInterval(t);
   }, []);
-  const { length, needsWhere, session, days, tight, state, paid, load } = useSlots(username, slug, tz, !!full, long);
+  const { length, needsWhere, session, days: every, tight, state, paid, load } = useSlots(username, slug, tz, !!full, long);
   const [opt, setOpt] = React.useState("");
   const [added, setAdded] = React.useState<Extras>({});
+  /* "Book both" on /model-digitals links here with `?add=editorial`: on from the first step. */
+  React.useEffect(() => {
+    const asked = parseExtras(slug, new URLSearchParams(location.search).get("add"));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is the browser's: the server draws none
+    if (asked.editorial) setAdded(asked);
+  }, [slug]);
+  /* Portraits on: only the times with room for the longer visit, so changing the time never drops them.
+     Every time when none has room. */
+  const days = React.useMemo(() => {
+    if (!added.editorial || !every || !tight?.length) return every;
+    const no = new Set(tight);
+    const room = Object.fromEntries(Object.entries(every).map(([d, l]) => [d, l.filter((x) => !no.has(x))]));
+    return Object.values(room).some((l) => l.length) ? room : every;
+  }, [added.editorial, every, tight]);
   /* Who booked, for the page that follows; `via` is video (its Meet link) or phone. */
   const [booked, setBooked] = React.useState({ name: "", email: "", where: "", phone: "", via: "" });
   /* The picker is not drawn while held: the effects that measure it
@@ -99,9 +113,9 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     switchView,
     atStart,
   } = usePickerDays(days, startView);
-  /* The extra half hour only where the next one is free. Picked, then the time changed to one without room: it is left
+  /* An extra that adds time only where the time after is free. Picked, then the time changed to one without room: it is left
      out, and is back if the time is. */
-  const offers = offersOf(slug).filter((k) => k !== "time" || (!!tight && !!pick && !tight.includes(pick.start)));
+  const offers = offersOf(slug).filter((k) => !minutesOfExtra(k) || (!!tight && !!pick && !tight.includes(pick.start)));
   const extras = writeExtras(slug, Object.fromEntries(offers.map((k) => [k, added[k]])));
   const [step, setStep] = React.useState<Step>("pick");
   const [deposit, setDeposit] = React.useState<DepositBody | null>(null);
@@ -112,7 +126,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
   /* What was typed, put back when the deposit step goes back to the form. */
   const typed = React.useRef<Record<string, string>>({});
   // Left on the details step with an email typed: one beacon, so the lead desk keeps it (`use-abandon.ts`).
-  useAbandon(abandonOn(step, paid, !!skin, !!onPicked, !!full), slug, pick ? new Date(pick.start).toISOString() : undefined, typed);
+  useAbandon(abandonOn(step, paid, !!skin, !!onPicked, !!full), slug, pick ? new Date(pick.start).toISOString() : undefined, typed, extras);
   const [error, setError] = React.useState("");
   /* Julian: Confirm's words turn into the orbs, then a check, before the
      form opens. */
@@ -331,6 +345,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     setOpt,
     offers,
     extras,
+    noRoom: !!added.editorial && !!pick && !offers.includes("editorial"),
     setExtra: (k, on) => setAdded((x) => ({ ...x, [k]: on })),
     booked,
     step,
@@ -490,6 +505,8 @@ export type Picker = Pick<Props, "title" | "className" | "skin" | "full"> &
     /** The extras open to the time picked, and those picked as text (`lib/booking/extras.ts`). */
     offers: ExtraKey[];
     extras: string;
+    /** Portraits asked for ("Book both") at a time without room for them. */
+    noRoom: boolean;
     setExtra: (k: ExtraKey, on: boolean) => void;
     booked: { name: string; email: string; where: string; phone: string; via: string };
     step: Step;

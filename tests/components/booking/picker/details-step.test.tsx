@@ -20,7 +20,7 @@ import { JgLoad } from "@/components/splash/jg-load";
 import { clock, fromIso, LIGHTS_NOTE, PHONE_BAD, STUDIO_NOTE, type StepsSkin } from "@/components/booking/picker/parts";
 import { TRAVEL_NOTE } from "@/lib/booking/travel";
 import { forgetAllTimes } from "@/components/booking/picker/use-slots";
-import { EXTRAS, TRAVEL } from "@/tests/prices";
+import { ADDED, DEPOSITS, EXTRAS, PRICES, TOGETHER, TRAVEL } from "@/tests/prices";
 
 /* The details step's two silent stops (site audit, 2026-12-27): a wrong phone says so at its own field, and a place outside
    the studio says what travel costs before the deposit. */
@@ -123,6 +123,72 @@ describe("the extras", () => {
     await openWall("12:00 PM");
     expect(screen.queryByRole("button", { name: /30 more minutes/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Photos in 48 hours" })).toBeTruthy();
+  });
+});
+
+describe("Portraits with digitals", () => {
+  const digitals = { ...skin, name: "Studio digitals", from: PRICES.digitals, wall: true, turnaround: "2 business days" };
+  const TOTAL = TOGETHER;
+  const open = async (at: string, tight = ["2026-11-19T12:00:00-08:00"]) => {
+    vi.mocked(fetch).mockImplementation(async (url) =>
+      String(url).startsWith("/api/slots") ? Response.json({ ...answer, length: 45, tight }) : Response.json({ ok: true }),
+    );
+    render(<Card path="julian/digitals" title="Pick a time" fallback={null} skin={digitals} />);
+    fireEvent.click(await screen.findByRole("button", { name: at }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  };
+  const add = () => screen.getByRole("button", { name: "Portraits, same visit" });
+  const bar = () => document.querySelector("footer")!.textContent;
+  const half = `Half holds the date. The other $${TOTAL / 2} is due after the shoot.`;
+
+  it("raises the deposit to half when picked, and puts it back", async () => {
+    await open("11:00 AM");
+    expect(bar()).toBe(`Continue $${DEPOSITS.digitals} deposit`);
+    const row = add().closest(".bx-row")!;
+    expect(row.querySelector("del")!.textContent).toBe(`$${PRICES.portraits}`);
+    expect(row.querySelector(".sr-only")!.textContent).toBe(`$${ADDED} with digitals, $${PRICES.portraits} on its own. `);
+    expect(row.textContent).toContain("One more hour, two looks, 15 retouched photos");
+    fireEvent.click(add());
+    expect(document.querySelector(".bx-total output")!.textContent).toBe(`$${TOTAL}`);
+    expect(bar()).toBe(`Continue $${TOTAL / 2} deposit`);
+    expect(screen.getByText(half)).toBeTruthy();
+    fireEvent.click(add());
+    expect(bar()).toBe(`Continue $${DEPOSITS.digitals} deposit`);
+    expect(screen.queryByText(half)).toBeNull();
+  });
+
+  it("is not offered at a time with room for the digitals alone", async () => {
+    await open("12:00 PM");
+    expect(screen.queryByRole("button", { name: "Portraits, same visit" })).toBeNull();
+  });
+
+  it("opens already on from Book both, with only the times that have room", async () => {
+    history.replaceState(null, "", "?add=editorial");
+    await open("11:00 AM");
+    expect(add().getAttribute("aria-pressed")).toBe("true");
+    expect(bar()).toBe(`Continue $${TOTAL / 2} deposit`);
+    history.replaceState(null, "", location.pathname);
+  });
+
+  it("leaves out a time without room while it is on", async () => {
+    history.replaceState(null, "", "?add=editorial");
+    vi.mocked(fetch).mockImplementation(async () => Response.json({ ...answer, length: 45, tight: ["2026-11-19T12:00:00-08:00"] }));
+    render(<Card path="julian/digitals" title="Pick a time" fallback={null} skin={digitals} />);
+    expect(await screen.findByRole("button", { name: "11:00 AM" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "12:00 PM" })).toBeNull();
+    history.replaceState(null, "", location.pathname);
+  });
+});
+
+describe("Book both with no room for both", () => {
+  it.each([[undefined], [[...new Set(Object.values(answer.slots).flat())] as string[]]])("says the portraits are left out (%#)", async (tight) => {
+    history.replaceState(null, "", "?add=editorial");
+    vi.mocked(fetch).mockImplementation(async () => Response.json({ ...answer, length: 45, tight }));
+    document.documentElement.dataset.daypick = "";
+    render(<Card path="julian/digitals" title="Pick a time" fallback={null} skin={{ ...skin, name: "Studio digitals", wall: true }} />);
+    expect(await screen.findByText(/No open time fits the portraits too\. This books digitals alone\./)).toBeTruthy();
+    delete document.documentElement.dataset.daypick;
+    history.replaceState(null, "", location.pathname);
   });
 });
 
