@@ -6,8 +6,7 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
-import { Badge } from "@astryxdesign/core/Badge";
-import { CHIP, Deliver, makePdf } from "@/components/leads/invoice";
+import { Deliver, makePdf, StateChip } from "@/components/leads/invoice";
 import { PAPER_CSS } from "@/components/leads/paper-css";
 import { balance, dueOf, isOpen, isQuote, isSettled, paidIn, stateChip, subtotal, usd, type Quote } from "@/lib/leads/invoice";
 import { jobOf } from "@/lib/leads/job";
@@ -113,7 +112,7 @@ function Row({ d, l, full, act, open, write, paying, early }: { d: Doc; early: b
     <li className="pp-row" data-off={off ? "" : undefined}>
       <div className="pp-t">
         <b id={id}>{name}</b>
-        <Badge label={chip.label} variant={CHIP[chip.s]} />
+        <StateChip {...chip} />
         <span className="pp-amt">{usd(isOpen(d) && !quote ? balance(d) : subtotal(d.lines))}</span>
       </div>
       <div className="pp-why">

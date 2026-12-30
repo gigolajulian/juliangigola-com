@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Badge } from "@astryxdesign/core/Badge";
 import { type Lead, type LeadSummary } from "@/lib/leads/leads";
 import { mailable } from "@/lib/leads/lead-crm";
 import {
@@ -19,7 +20,7 @@ import { framed, coverFit } from "@/lib/leads/invoice-photo";
 import { deskCall } from "@/lib/leads/lead-desk";
 
 /** A document's chip colour: the loud ones only for what needs him (Overdue), the rest tinted. */
-export const CHIP: Record<DocState, "neutral" | "blue" | "purple" | "success" | "error"> = {
+const CHIP: Record<DocState, "neutral" | "blue" | "purple" | "success" | "error"> = {
   Draft: "neutral",
   Sent: "blue",
   "Partly paid": "purple",
@@ -29,6 +30,12 @@ export const CHIP: Record<DocState, "neutral" | "blue" | "purple" | "success" | 
   Replaced: "neutral",
   Canceled: "neutral",
 };
+
+/** A paper's state. One off the table is an outline, so it never reads as a live one. */
+export function StateChip({ s, label }: { s: DocState; label: string }) {
+  const off = s === "Replaced" || s === "Canceled";
+  return <Badge label={label} variant={CHIP[s]} style={off ? { background: "none", boxShadow: "inset 0 0 0 1px var(--color-border, currentColor)" } : undefined} />;
+}
 
 /** The PDF of one invoice or quote. Loaded on the tap, fonts and all. A design B one fetches its sealed photo unless `src` is in hand.
  *  A quote says what deposit books the date: the lead's, else its session's. */

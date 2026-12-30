@@ -34,7 +34,7 @@ import { docAmount, docMail, movesTo } from "@/lib/leads/doc-send";
 import { loadImage, shrink, toneFor } from "@/lib/leads/invoice-photo";
 import { jobOf } from "@/lib/leads/job";
 import { mailable } from "@/lib/leads/lead-crm";
-import { deskCall, plusDays, ymdPT, type Patch } from "@/lib/leads/lead-desk";
+import { dayLabel, deskCall, plusDays, ymdPT, type Patch } from "@/lib/leads/lead-desk";
 import type { Lead, LeadSummary } from "@/lib/leads/leads";
 import { papersOf, paperSays, type Doc } from "@/lib/leads/paper";
 import { BOTH, bookedBoth } from "@/lib/leads/rates";
@@ -291,7 +291,7 @@ export function PaperSheet({
     }
     if (subtotal(shown.lines) <= 0) return setErr("Add the price.");
     if (!quote && W.amount <= 0) return setErr("Nothing is left to pay on this invoice.");
-    if (dueOf(shown) < ymdPT()) return setErr(`${quote ? "Its last day" : "Its due day"}, ${shortDate(dueOf(shown))}, has passed. Change the day, then send.`);
+    if (dueOf(shown) < ymdPT()) return setErr(`${quote ? "Its last day" : "Its due day"}, ${dayLabel(`${dueOf(shown)}T12:00:00`)}, has passed. Change the day, then send.`);
     if (!text.trim()) return setErr("Write the message.");
     out.send();
   };
@@ -386,7 +386,7 @@ export function PaperSheet({
                 {Noun} {made.no}, not sent
               </h2>
               <p className="pp-soft">
-                {docAmount(kind, made)}, {quote ? "good until" : "due"} {shortDate(dueOf(made))}. It is saved on {first === "them" ? "their" : `${first}'s`} page.
+                {docAmount(kind, made)}, {quote ? "good until" : "due"} {dayLabel(`${dueOf(made)}T12:00:00`)}. It is saved on {first === "them" ? "their" : `${first}'s`} page.
               </p>
             </div>
             {mail}

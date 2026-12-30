@@ -13,7 +13,6 @@ import * as React from "react";
 import { HStack, StackItem, Card, VStack } from "@astryxdesign/core/Layout";
 import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
-import { Badge } from "@astryxdesign/core/Badge";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Table, pixel, type TableColumn } from "@astryxdesign/core/Table";
 import { Link } from "@astryxdesign/core/Link";
@@ -22,7 +21,7 @@ import { Grid } from "@astryxdesign/core/Grid";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Page } from "@/components/leads/lists";
 import { StatTile } from "@/components/leads/numbers";
-import { CHIP, Deliver, makePdf } from "@/components/leads/invoice";
+import { Deliver, makePdf, StateChip } from "@/components/leads/invoice";
 import { PAPER_CSS } from "@/components/leads/paper-css";
 import { PaperSheet } from "@/components/leads/paper-sheet";
 import { kindOf } from "@/components/leads/shared";
@@ -45,6 +44,7 @@ const count = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 /** Off the table: still in All, dimmed, and in no total. */
 const isOff = (r: InvoiceRow) => !!r.canceledAt || (!r.invoicedAs && !!r.replacedBy);
+const dim = (r: InvoiceRow, v: string) => (isOff(r) ? <Text color="secondary">{v}</Text> : v);
 
 /** The rows a filter shows: invoices and quotes together for All, newest first. */
 export function shown(invoices: InvoiceRow[], quotes: InvoiceRow[], show: Show, today: string) {
@@ -229,7 +229,7 @@ export function InvoicesDesk({
                 key: "name",
                 header: "Client",
                 renderCell: (r) => {
-                  if (!isPhone) return isOff(r) ? <Text color="secondary">{r.name}</Text> : r.name;
+                  if (!isPhone) return dim(r, r.name);
                   // Two lines at most, broken between words (the table's wrap breaks anywhere), then an ellipsis.
                   const name = (
                     <Text size="sm" maxLines={2} wordBreak="break-word" color="inherit">
@@ -240,8 +240,8 @@ export function InvoicesDesk({
                   return byId(r.lead) ? <Link onClick={() => open(byId(r.lead)!)}>{name}</Link> : name;
                 },
               },
-              { key: "shoot", header: "Shoot", renderCell: (r) => kindOf(byId(r.lead)?.kind) ?? "" },
-              { key: "date", header: "Date", renderCell: (r) => dayLabel(`${r.date}T12:00:00`) },
+              { key: "shoot", header: "Shoot", renderCell: (r) => dim(r, kindOf(byId(r.lead)?.kind) ?? "") },
+              { key: "date", header: "Date", renderCell: (r) => dim(r, dayLabel(`${r.date}T12:00:00`)) },
               { key: "total", header: "Total", renderCell: (r) => <Text type="code" color={isOff(r) ? "secondary" : undefined}>{usd(subtotal(r.lines))}</Text> },
               {
                 key: "balance",
@@ -262,7 +262,7 @@ export function InvoicesDesk({
                 renderCell: (r) => {
                   const c = stateChip(r, today, dayLabel);
                   // Phone: the state word alone ("Overdue"), which fits whole; the day is on the lead page.
-                  return <Badge label={isPhone ? c.s : c.label} variant={CHIP[c.s]} />;
+                  return <StateChip s={c.s} label={isPhone ? c.s : c.label} />;
                 },
               },
               {

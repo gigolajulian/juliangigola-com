@@ -31,7 +31,7 @@ export const PAPER_CSS = `
 
 .pp-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px 0;border-top:1px solid var(--v)}.pp-row:first-child{border:0;padding-top:4px}
 .pp-t{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:15px}.pp-t b{font-weight:500}
-.pp-why{grid-column:1;color:var(--q)}
+.pp-why{grid-column:1}.pp .pp-why p{color:var(--q)}
 .pp-do{grid-row:1/3;grid-column:2;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 .pp-row[data-off] .pp-t :is(b,.pp-amt){color:var(--q)}.pp-row[data-off] .pp-amt{text-decoration:line-through}
 .pp-tell{grid-column:1/-1;display:grid;gap:10px;margin-top:8px;padding:14px;border-radius:12px;background:var(--v)}.pp-tell b{font-weight:500}
