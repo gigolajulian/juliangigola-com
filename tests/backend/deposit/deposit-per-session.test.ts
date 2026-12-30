@@ -10,6 +10,7 @@ import { BookingLock } from "@/worker/booking-lock";
 import { recordLead } from "@/lib/leads/lead-store";
 import { DEFAULTS } from "@/lib/proofs/proof-model";
 import { termsOf } from "@/lib/proofs/terms";
+import { depositWith } from "@/lib/booking/extras";
 import { depositOfLead } from "@/lib/leads/invoice";
 import { fieldsOf } from "@/lib/leads/doc-send";
 import { DEPOSITS, EXTRAS, PRICES, share, TOGETHER } from "@/tests/prices";
@@ -99,15 +100,22 @@ const body = (slug: string, extras?: string) => ({
   where: "Studio",
   amount: 1,
 });
-const open = (slug: string, extras?: string) =>
-  start(new Request("https://juliangigola.com/api/deposit", { method: "POST", body: JSON.stringify(body(slug, extras)) }));
+/** `shown`: the deposit the page had on its button; null for a page from before it said. */
+const open = (slug: string, extras?: string, shown: number | null = depositWith(slug, extras)) =>
+  start(
+    new Request("https://juliangigola.com/api/deposit", {
+      method: "POST",
+      body: JSON.stringify({ ...body(slug, extras), ...(shown === null ? {} : { shown }) }),
+    }),
+  );
 
 /** Stripe's signed `payment_intent.succeeded` for the intent the site just made, at `cents`. */
-async function pay(slug: string, cents: number) {
+async function pay(slug: string, cents: number, over: { [k: string]: string } = {}) {
   // The slot hold rides on the intent as the site made it (`intentForm`), so the webhook may book the held time.
   const made = stripeCalls.find((c) => c.url.endsWith("/payment_intents"))?.form;
   const hold = made?.get("metadata[hold]");
   const extras = made?.get("metadata[extras]");
+  const total = made?.get("metadata[total]");
   const metadata = {
     kind: "deposit",
     slug,
@@ -117,6 +125,8 @@ async function pay(slug: string, cents: number) {
     email: "qa@example.com",
     ...(hold && { hold }),
     ...(extras && { extras }),
+    ...(total && { total }),
+    ...over,
   };
   const raw = JSON.stringify({
     type: "payment_intent.succeeded",
@@ -434,6 +444,62 @@ describe("digitals with Portraits, one visit", () => {
     ctx.env.BOOKING_LOCK = undefined;
     expect((await open("digitals", "editorial")).status).toBe(503);
     expect(made()).toBeUndefined();
+  });
+});
+
+describe("prices from before 2026-12-30 (Graduation $400, deposits of their own)", () => {
+  it.each([
+    ["portraits", 409],
+    ["graduation", 409],
+    ["model-test", 409],
+    ["headshots", 200],
+    ["digitals", 200],
+  ] as const)("a page left open on the old %s figures answers %i and never charges a new one", async (slug, status) => {
+    const res = await open(slug, undefined, null);
+    expect(res.status).toBe(status);
+    const made = stripeCalls.find((c) => c.url.endsWith("/payment_intents"));
+    if (status === 409) {
+      expect((await res.json()).code).toBe("price");
+      expect(made).toBeUndefined();
+    } else expect(made!.form.get("amount")).toBe(String(DEPOSITS[slug] * 100));
+  });
+
+  it("a figure that is not the server's is refused, whichever way it is off", async () => {
+    for (const shown of [1, 250, DEPOSITS.portraits + 50]) expect((await open("portraits", undefined, shown)).status).toBe(409);
+    expect(stripeCalls.some((c) => c.url.endsWith("/payment_intents"))).toBe(false);
+  });
+
+  it("a Graduation held at $400 with $200 down books, bills and refunds at that", async () => {
+    // the intent of a site from before: no total on it
+    expect((await pay("graduation", 20000, { extras: "second" })).status).toBe(200);
+    const total = 400 + EXTRAS.second;
+    expect(events[0].description).toContain(`Due after the shoot: $${total - 200}`);
+    expect(String(client.sent.at(-1)!.text)).toContain(`The balance, $${total - 200}, is due after the shoot.`);
+    const lead = (await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!;
+    expect(lead.quote).toBe(total);
+    expect(depositOfLead(lead)).toBe(200);
+    await cancel();
+    expect(stripeCalls.find((c) => c.url.endsWith("/refunds"))!.form.get("amount")).toBe("18000");
+  });
+
+  it("the total on the intent is the one booked, though the price has changed since", async () => {
+    await open("portraits", "rush");
+    const made = stripeCalls.find((c) => c.url.endsWith("/payment_intents"))!.form;
+    expect(made.get("metadata[total]")).toBe(String(PRICES.portraits + EXTRAS.rush));
+    await pay("portraits", 25000, { total: "555" });
+    const lead = (await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!;
+    expect(lead.quote).toBe(555);
+    expect(String(client.sent.at(-1)!.text)).toContain("The balance, $305, is due after the shoot.");
+  });
+
+  it("a total typed into the request is not read", async () => {
+    await start(
+      new Request("https://juliangigola.com/api/deposit", {
+        method: "POST",
+        body: JSON.stringify({ ...body("portraits"), shown: DEPOSITS.portraits, total: 1 }),
+      }),
+    );
+    expect(stripeCalls.find((c) => c.url.endsWith("/payment_intents"))!.form.get("metadata[total]")).toBe(String(PRICES.portraits));
   });
 });
 

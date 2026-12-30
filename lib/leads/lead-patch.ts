@@ -308,7 +308,11 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     }
     if (isDeal(deal)) lead = { ...lead, deal, dealSet: true };
     if (typeof lostReason === "string") lead = { ...lead, lostReason: cut(lostReason, 80) };
-    if (deposit) lead = { ...lead, deposit, events: [...lead.events, { at, kind: "edit" as const, note: "deposit link" }].slice(-50) };
+    if (deposit) {
+      // The deposit it stands for as of now: the quote's, else the session's.
+      const usd = depositOfLead({ ...lead, deposit: undefined });
+      lead = { ...lead, deposit, events: [...lead.events, { at, kind: "edit" as const, note: "deposit link", deposit: usd }].slice(-50) };
+    }
     if (licence !== undefined) lead = { ...lead, licence: licence ? { use: cut(licence.use, 80) ?? "", end: licence.end! } : undefined };
     if (deliver !== undefined) {
       const d =
@@ -331,7 +335,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     }
     // A new quote takes its own series: Q1126, then Q1126-2.
     if (quoted) {
-      const made = { ...quoted, no: madeQuoteNo!, at };
+      const made = { ...quoted, no: madeQuoteNo!, at, deposit: depositOfLead({ ...lead, quotes: undefined }) };
       lead = {
         ...lead,
         quotes: [...(lead.quotes ?? []), made],

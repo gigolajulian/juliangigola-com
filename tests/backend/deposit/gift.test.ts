@@ -8,6 +8,7 @@ import { cancelBooking } from "@/lib/booking/deposit";
 import { deskAction } from "@/lib/booking/changes";
 import { recordBooking, type BookingRecord } from "@/lib/booking/engine";
 import { applyLeadEvent } from "@/lib/leads/leads";
+import { depositOfLead } from "@/lib/leads/invoice";
 import { DEPOSITS, EXTRAS, PRICES } from "@/tests/prices";
 
 // Pinned clock, as in api-deposit.test.ts.
@@ -364,7 +365,7 @@ describe("POST /api/deposit with a gift code", () => {
     const hold = crypto.randomUUID();
     const post = (body: object) =>
       start(new Request("https://juliangigola.com/api/deposit", { method: "POST", body: JSON.stringify(body) }));
-    expect((await post({ ...BODY, hold })).status).toBe(200);
+    expect((await post({ ...BODY, hold, shown: DEPOSITS.portraits })).status).toBe(200);
     expect((await post({ ...BODY, hold, gift: code })).status).toBe(200);
     expect(insertedEvents()).toBe(1);
   });
@@ -493,7 +494,7 @@ describe("POST /api/deposit with a gift code", () => {
     const code = await mint();
     delete ctx.env.GIFTS_ON;
     expect((await redeem(code)).status).toBe(503);
-    expect((await redeem("")).status).toBe(200);
+    expect((await redeem("", { ...BODY, shown: DEPOSITS.portraits })).status).toBe(200);
     expect(calls.some((c) => c.url.endsWith("/payment_intents"))).toBe(true);
   });
 
@@ -846,6 +847,17 @@ describe("the lock, and what a gift covers at spend time", () => {
     const out = await res.json();
     expect((await lockOp(lock(), "get", out.booking.uid)).record).toMatchObject({ deposit: DEPOSITS.portraits });
     expect(await (await ask(code)).json()).toMatchObject({ valid: false, reason: "used" });
+    // the desk says what was booked, though a gift logs no payment
+    expect(depositOfLead((await leadOf(ctx.env.INBOX as FakeKV, BODY.email))!)).toBe(DEPOSITS.portraits);
+  });
+
+  it("pays a whole Graduation with a full gift bought at the old $400", async () => {
+    const code = await mint("pi_GRAD40012345678", { sessionType: "graduation", giftKind: "full", cents: 40000 });
+    const res = await redeem(code, { ...BODY, slug: "graduation" });
+    expect(res.status).toBe(200);
+    const { record } = await lockOp(lock(), "get", (await res.json()).booking.uid);
+    expect(record).toMatchObject({ deposit: 400, paidInFull: "gift" });
+    expect(sentTo(BODY.email)[0].text).toContain("Paid in full: $400.00");
   });
 
   it("still holds a full gift to its own value", async () => {

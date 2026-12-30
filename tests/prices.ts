@@ -9,14 +9,20 @@ const from = (slug: string) => {
   return price;
 };
 
-/** In dollars, by event slug. */
-export const DEPOSITS = rates.deposits;
 export const PRICES = {
   portraits: from("portraits"),
   headshots: from("headshots"),
   graduation: from("graduation"),
   digitals: from("studio-digitals"),
   "model-test": rates.modelTest.from,
+};
+/** Half of each, in tens. In dollars, by event slug. */
+export const DEPOSITS = {
+  portraits: Math.round(PRICES.portraits / 20) * 10,
+  headshots: Math.round(PRICES.headshots / 20) * 10,
+  graduation: Math.round(PRICES.graduation / 20) * 10,
+  digitals: Math.round(PRICES.digitals / 20) * 10,
+  "model-test": Math.round(PRICES["model-test"] / 20) * 10,
 };
 /** Digitals and Portraits booked as one visit, and what the Portraits add to it. */
 export const TOGETHER = PRICES.digitals + PRICES.portraits - rates.together.off;

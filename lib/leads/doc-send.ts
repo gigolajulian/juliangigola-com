@@ -17,7 +17,7 @@ export type DocToSend = { kind: DocKind; made?: Invoice | Quote; from?: Quote };
 export const papersOf = (l: Lead, kind: DocKind): (Invoice | Quote)[] => (kind === "quote" ? l.quotes : l.invoices) ?? [];
 /** What a paper says, to compare two copies of it. A quote's page also shows the lead's deposit. */
 export const paperSays = (l: Lead, kind: DocKind, d: Invoice | Quote) =>
-  JSON.stringify([d.date, d.lines, d.paid, d.payments ?? [], d.b, kind === "quote" ? depositOfLead(l) : 0]);
+  JSON.stringify([d.date, d.lines, d.paid, d.payments ?? [], d.b, kind === "quote" ? depositOfLead({ ...l, quotes: [d] }) : 0]);
 
 const newest = <T extends { at: string }>(a: T[]) => [...a].sort((x, y) => x.at.localeCompare(y.at)).at(-1);
 
