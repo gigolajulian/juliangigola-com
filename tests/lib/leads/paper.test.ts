@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { draftOf, makePaper, markSent, mayGo, paperOnDraft, setPrice } from "@/lib/leads/paper";
-import type { Invoice, Quote } from "@/lib/leads/invoice";
+import { canCancel, cancelInvoice, draftOf, editPaper, makePaper, markSent, mayGo, mustTell, outdated, paperOnDraft, setPrice } from "@/lib/leads/paper";
+import { deskTotals, invoiceState, quoteState, stateChip, type Invoice, type Quote } from "@/lib/leads/invoice";
+import { docOf, docOffer } from "@/lib/leads/doc-send";
 import { applyLeadEvent, type Lead, type LeadEvent } from "@/lib/leads/leads";
 
 /* The rules for a paper (a quote or an invoice), as cases on a lead value. Fake people only. */
@@ -159,5 +160,111 @@ describe("the Gmail draft of a paper", () => {
     expect(paperOnDraft(at({ paper: "Q1226" }), "d1")?.no).toBe("Q1226");
     expect(paperOnDraft(at({ paper: "Q1226", at: T(9) }), "d1")).toBeUndefined();
     expect(paperOnDraft(at({ note: "Re: Quote Q1226" }), "d1")).toBeUndefined();
+  });
+});
+
+describe("a new quote replaces the older ones", () => {
+  const next = (quotes: Quote[], ours?: (at: string) => boolean) => made(makePaper(lead({ quotes }), { quote: page, no: "Q1226-9", at: T(20), ours })).quotes!.map((q) => q.replacedBy);
+
+  it("sent or not, but not one that became an invoice, and one replaced before keeps what replaced it", () => {
+    expect(next([quote(), quote({ no: "Q1226-2", sentAt: T(11) }), quote({ no: "Q1226-3", invoicedAs: "1226" }), quote({ no: "Q1226-4", replacedBy: "Q1226-5" })])).toEqual(["Q1226-9", "Q1226-9", undefined, "Q1226-5", undefined]);
+  });
+
+  it("leaves an earlier shoot's quote alone", () => {
+    expect(next([quote({ at: T(1) }), quote({ no: "Q1226-2" })], (at) => at >= T(5))).toEqual([undefined, "Q1226-9", undefined]);
+  });
+
+  it("a replaced one is not sent, not made an invoice, and not offered", () => {
+    const l = lead({ quotes: [quote({ replacedBy: "Q1226-2", sentAt: T(11) }), quote({ no: "Q1226-2", b: { due: "2099-01-01" } as never })] });
+    expect(quoteState(l.quotes![0])).toBe("Replaced");
+    expect(mayGo(l, "quote", "Q1226")).toEqual({ over: true, say: "Quote Q1226 was replaced by Q1226-2. Nothing was sent." });
+    expect(makePaper(l, { from: "Q1226", date: "2026-12-12", no: "1226", at: T(12) })).toMatchObject({ status: 409, error: "Quote Q1226 was replaced by Q1226-2." });
+    expect(docOf(l, "quote", Date.parse(T(12))).made?.no).toBe("Q1226-2");
+    expect(docOf({ ...l, quotes: [l.quotes![0]] }, "invoice", Date.parse(T(12))).from).toBeUndefined();
+  });
+});
+
+describe("changing an unsent paper", () => {
+  const cheaper = { ...page, lines: [{ desc: "Portraits", qty: 1, rate: 550 }] };
+
+  it("keeps its number, its day, and the money on it", () => {
+    const l = made(editPaper(lead({ invoices: [bill({ payments: [{ at: T(11), amount: 50, how: "Zelle", ref: "p" }] })] }), "1226", cheaper, T(12)));
+    expect(l.invoices).toEqual([{ ...bill(), lines: cheaper.lines, payments: [expect.objectContaining({ amount: 50 })], editedAt: T(12) }]);
+    expect(notes(l, "invoice")).toEqual(["1226 changed, $500.00 due"]);
+  });
+
+  it("a quote's new total is the lead's price and clears the yes; the same total clears nothing", () => {
+    const l = lead({ quote: 600, quoteYes: T(11), quotes: [quote()] });
+    expect(made(editPaper(l, "Q1226", cheaper, T(12)))).toMatchObject({ quote: 550, quoteYes: undefined, quotes: [{ no: "Q1226", at: T(10) }] });
+    expect(made(editPaper(l, "Q1226", page, T(12))).quoteYes).toBe(T(11));
+  });
+
+  it.each<[string, Partial<Lead>, string]>([
+    ["sent", { invoices: [bill({ sentAt: T(11) })] }, "1226"],
+    ["sent before they were marked", { quotes: [quote()], events: [{ at: T(11), kind: "replied", note: "Quote Q1226" }] }, "Q1226"],
+    ["paid", { invoices: [bill({ paidAt: T(11) })] }, "1226"],
+    ["canceled", { invoices: [bill({ canceledAt: T(11) })] }, "1226"],
+    ["replaced", { quotes: [quote({ replacedBy: "Q1226-2" })] }, "Q1226"],
+    ["an invoice already", { quotes: [quote({ invoicedAs: "1226" })] }, "Q1226"],
+  ])("not once it is %s", (_, o, no) => {
+    expect(editPaper(lead(o), no, cheaper, T(12))).toMatchObject({ status: 409 });
+  });
+
+  it("not below what is paid on it, and not one that is not there", () => {
+    const l = lead({ invoices: [bill({ payments: [{ at: T(11), amount: 580, how: "Zelle", ref: "p" }] })] });
+    expect(editPaper(l, "1226", cheaper, T(12))).toMatchObject({ status: 400 });
+    expect(editPaper(l, "1227", cheaper, T(12))).toMatchObject({ status: 404 });
+  });
+
+  it("a draft made before the change holds the old page", () => {
+    const l = lead({ invoices: [bill({ editedAt: T(12) })], events: [{ at: T(11), kind: "drafted", ref: "d1", paper: "1226" }, { at: T(13), kind: "drafted", ref: "d2", paper: "1226" }] });
+    expect([outdated(l, "d1", l.invoices![0]), outdated(l, "d2", l.invoices![0]), outdated(l, "d1", bill())]).toEqual([true, false, false]);
+  });
+});
+
+describe("canceling an invoice", () => {
+  const late = bill({ sentAt: T(11), b: { due: "2026-12-12" } as never });
+  const l = lead({ stage: "Invoiced", invoices: [late] });
+  const off = made(cancelInvoice(l, "1226", "cancel", T(20)));
+
+  it("it counts nowhere, keeps its number and says so", () => {
+    expect(deskTotals(l.invoices!, "2026-12-20")).toMatchObject({ left: 600, over: 600 });
+    expect(deskTotals(off.invoices!, "2026-12-20")).toMatchObject({ left: 0, over: 0 });
+    expect(stateChip(off.invoices![0], "2026-12-20", (x) => x.slice(5, 10))).toEqual({ s: "Canceled", label: "Canceled 12-20" });
+    expect(mayGo(off, "invoice", "1226")).toMatchObject({ over: true, say: "Invoice 1226 is canceled. Nothing was sent." });
+    expect(notes(off, "invoice")).toEqual(["1226 canceled"]);
+  });
+
+  it("restore brings back the very same invoice, told or not", () => {
+    for (const x of [off, made(cancelInvoice(off, "1226", "told", T(21)))]) {
+      const back = made(cancelInvoice(x, "1226", "restore", T(28)));
+      expect(back.invoices).toEqual(l.invoices);
+      expect([back.stage, invoiceState(back.invoices![0], "2026-12-20")]).toEqual(["Invoiced", "Overdue"]);
+    }
+  });
+
+  it("asks to tell the client only when it went out, until he says they know", () => {
+    expect(mustTell(off, off.invoices![0])).toBe(true);
+    const told = made(cancelInvoice(off, "1226", "told", T(21)));
+    expect(mustTell(told, told.invoices![0])).toBe(false);
+    const quiet = made(cancelInvoice(lead({ invoices: [bill()] }), "1226", "cancel", T(20)));
+    expect(mustTell(quiet, quiet.invoices![0])).toBe(false);
+  });
+
+  it("not with a payment on it or once paid; the booking deposit is no payment on it", () => {
+    const paid = [bill({ payments: [{ at: T(11), amount: 50, how: "Zelle", ref: "p" }] }), bill({ paidAt: T(11) })];
+    for (const i of paid) expect([canCancel(i), cancelInvoice(lead({ invoices: [i] }), "1226", "cancel", T(20))]).toMatchObject([false, { status: 409 }]);
+    expect(canCancel(bill({ paid: 300 }))).toBe(true);
+  });
+
+  it("a second tap changes nothing", () => {
+    expect(cancelInvoice(off, "1226", "cancel", T(22))).toBe(off);
+    expect(cancelInvoice(l, "1226", "restore", T(22))).toBe(l);
+  });
+
+  it("a Stripe payment of its amount does not land on it, and the shoot can be invoiced again", () => {
+    const paid = applyLeadEvent(off, off.email, { event: { at: T(22), kind: "payment", amount: 600, ref: "pi_1" }, settles: true, invoiceNo: "1226" });
+    expect(paid.invoices).toEqual(off.invoices);
+    expect(docOffer({ ...off, stage: "Shot" })).toBe("invoice");
   });
 });

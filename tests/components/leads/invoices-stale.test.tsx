@@ -23,9 +23,9 @@ vi.mock("@astryxdesign/core/Selector", () => ({
     </select>
   ),
 }));
-vi.mock("@/components/leads/invoice", async (actual) => ({
-  ...(await actual<typeof import("@/components/leads/invoice")>()),
-  InvoiceSheetB: ({ patch }: { patch: (b: object) => Promise<unknown> }) => <button onClick={() => patch({ invoice: {} }).catch(() => {})}>Save</button>,
+vi.mock("@/components/leads/paper-sheet", async (actual) => ({
+  ...(await actual<typeof import("@/components/leads/paper-sheet")>()),
+  PaperSheet: ({ patch }: { patch: (b: object) => Promise<unknown> }) => <button onClick={() => patch({ invoice: {} }).catch(() => {})}>Save</button>,
 }));
 
 it("a save refused as out of date reads the lead again, so the next press goes through", async () => {

@@ -19,6 +19,7 @@ vi.mock("@/lib/admin/access", async (real) => {
   return { ...m, verifyAccess, viaAccess: async (r: Request) => (await verifyAccess(m.accessToken(r))) === m.ADMIN_EMAIL && m.ownWrite(r) };
 });
 const { POST: DRAFT } = await import("@/app/api/leads/draft/route");
+const { PATCH } = await import("@/app/api/leads/route");
 const { POST: SEND } = await import("@/app/api/leads/send/route");
 
 const TO = "ana@example.com";
@@ -199,6 +200,7 @@ describe("a send by number", () => {
     ["not on the lead it is addressed to", {}, { no: "1227" }, "not-sent", /^Invoice 1227 is not on the lead/],
     ["another paper that had this number", {}, { no: "1226", paper: "x:1226:2026-12-01" }, "not-sent", /^Invoice 1226 is not on the lead/],
     ["sent already, by a mail this lock never saw", { invoices: [{ no: "1226", at: AT, date: "2026-12-20", lines: [], paid: 0, sentAt: AT }] }, undefined, "stopped", /already sent/],
+    ["canceled", { invoices: [{ no: "1226", at: AT, date: "2026-12-20", lines: [{ desc: "P", qty: 1, rate: 6 }], paid: 0, canceledAt: AT }] }, undefined, "stopped", /is canceled/],
     ["paid", { invoices: [{ no: "1226", at: AT, date: "2026-12-20", lines: [{ desc: "P", qty: 1, rate: 6 }], paid: 0, paidAt: AT }] }, undefined, "stopped", /is paid/],
   ])("sends nothing for a paper %s", async (_, o, body, status, say) => {
     await seed(o as Partial<Lead>);
@@ -283,5 +285,48 @@ describe("an ordinary mail", () => {
   it("from a desk tab open since before this, with the PDF and the words but no number, marks it", async () => {
     await seed();
     expect(await send(await make({ paper: undefined, subject: "Invoice 1226, portraits" }), {})).toMatchObject({ lead: { stage: "Invoiced" } });
+  });
+});
+
+describe("a paper changed on the desk", () => {
+  const photo = "invoice-photo:" + "0".repeat(32);
+  const page = (rate: number) => ({ date: "2026-11-20", paid: 0, lines: [{ desc: "Portraits", qty: 1, rate }], b: { due: "2099-01-01", photo, crop: { x: 0.5, y: 0.5, z: 1 }, tone: "dark", to: { name: "Ana" }, project: "Ana", note: [] } });
+  const patch = async (body: object) => {
+    const res = await PATCH(new Request("https://juliangigola.com/api/leads", { method: "PATCH", headers: { "cf-access-jwt-assertion": "human" }, body: JSON.stringify({ id: await (await seal()).id(TO), ...body }) }));
+    return { code: res.status, ...((await res.json()) as { error?: string; lead?: Lead }) };
+  };
+
+  it("keeps its number, and the draft with the old page only goes from the client's page", async () => {
+    await seed();
+    const d = await make();
+    await new Promise((r) => setTimeout(r, 5));
+    expect((await patch({ paperEdit: { no: "1226", page: { ...page(550), no: "9999" } } })).lead!.invoices!.map((i) => i.no)).toEqual(["1226", "1226-2"]);
+    expect(await send(d, {})).toMatchObject({ code: 409, error: expect.stringMatching(/^Invoice 1226 changed after this mail/) });
+    expect(sends).toBe(0);
+    expect(await send(d)).toMatchObject({ status: "sent" });
+  });
+
+  it("is not changed while its send has no answer", async () => {
+    await seed();
+    const d = await make();
+    broken = "answer";
+    expect(await send(d)).toMatchObject({ status: "unknown" });
+    expect(await patch({ paperEdit: { no: "1226", page: page(550) } })).toMatchObject({ code: 409, error: expect.stringMatching(/no answer yet/) });
+    expect((await stored()).invoices![0].lines[0].rate).toBe(600);
+  });
+
+  it("a canceled one takes no payment until it is restored", async () => {
+    await seed();
+    expect(await patch({ invoiceCancel: { no: "1226", what: "cancel" } })).toMatchObject({ code: 200 });
+    expect(await patch({ payment: { amount: 50, date: "2026-12-20", method: "Zelle", invoice: "1226" } })).toMatchObject({ code: 409, error: "Invoice 1226 is canceled. Restore it first." });
+    expect(await patch({ invoicePaid: { no: "1226", paid: true } })).toMatchObject({ code: 409 });
+    expect((await patch({ invoiceCancel: { no: "1226", what: "restore" } })).lead!.invoices![0]).toEqual({ no: "1226", date: "2026-12-20", lines: [{ desc: "Portraits", qty: 1, rate: 600 }], paid: 0, at: AT });
+    expect(await patch({ invoiceCancel: { no: "1226", what: "burn" } })).toMatchObject({ code: 400 });
+  });
+
+  it("a new quote replaces the older one", async () => {
+    await seed();
+    const { lead } = await patch({ quoteDoc: page(500) });
+    expect(lead!.quotes!.map((q) => q.replacedBy)).toEqual([lead!.quotes!.at(-1)!.no, undefined]);
   });
 });

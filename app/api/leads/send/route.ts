@@ -6,7 +6,7 @@ import { logged } from "@/lib/utils";
 import { findLead, recordLead } from "@/lib/leads/lead-store";
 import { readDraft, readSent, type Draft } from "@/lib/leads/mail/drafts";
 import { draftPdf, sentPdf } from "@/lib/leads/mail/pdf";
-import { mayGo, paperBy, paperId, paperName, paperOnDraft } from "@/lib/leads/paper";
+import { mayGo, outdated, paperBy, paperId, paperName, paperOnDraft } from "@/lib/leads/paper";
 import { isQuote } from "@/lib/leads/invoice";
 import { sealerFor } from "@/lib/seal";
 
@@ -58,6 +58,8 @@ async function paperOn(env: CloudflareEnv, draft: Draft, no: string, key?: strin
   const found = { no: doc.no, key: own };
   const may = mayGo(at.lead, isQuote(doc) ? "quote" : "invoice", doc.no);
   if ("say" in may) return { ...found, why: { status: "stopped", error: may.say, lead: { ...at.lead, id: at.id } } };
+  if (!no && outdated(at.lead, draft.id, doc))
+    return { ...found, why: { status: "not-sent", error: `${paperName(doc)} changed after this mail was written, so nothing was sent. Send it from the client's page.` } };
   const has = await draftPdf(env.GCAL_OAUTH, draft.id);
   // A version newer than the one he saw is the lock's to refuse.
   if (has.pdf || has.messageId !== draft.messageId) return found;

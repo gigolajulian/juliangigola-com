@@ -8,6 +8,7 @@ import type { Refused } from "@/lib/http";
 import {
   balance,
   depositOfLead,
+  isOpen,
   isQuote,
   isSettled,
   MAX_INVOICE_ROWS,
@@ -54,8 +55,9 @@ export const setPrice = (l: Lead, price: number | null, at: string): Lead => ({
 });
 
 type Page = Omit<Invoice, "no" | "at">;
-/** `price`: his own beside a quote, else its total. `from`: the quote an invoice is made of, on the day `date`. */
-export type Make = { no: string; at: string } & ({ quote: Page; price?: number | null } | { invoice: Page } | { from: string; date: string });
+/** `price`: his own beside a quote, else its total. `ours`: whether a time is this job's (`jobOf`), so a new quote leaves an earlier
+    shoot's alone. `from`: the quote an invoice is made of, on the day `date`. */
+export type Make = { no: string; at: string } & ({ quote: Page; price?: number | null; ours?: (at: string) => boolean } | { invoice: Page } | { from: string; date: string });
 
 /** The lead with a new paper on it, numbered `no`, or why there is none. */
 export function makePaper(l: Lead, m: Make): Lead | Refused {
@@ -67,7 +69,8 @@ export function makePaper(l: Lead, m: Make): Lead | Refused {
     const made: Quote = { ...m.quote, no, at, deposit: depositOfLead({ ...l, quotes: undefined }) };
     return {
       ...priced,
-      quotes: [...(l.quotes ?? []), made],
+      // One quote counts at a time: every older one of this job is replaced, sent or not. One that became an invoice stays that.
+      quotes: [...(l.quotes ?? []).map((q) => (q.invoicedAs || q.replacedBy || (m.ours && !m.ours(q.at)) ? q : { ...q, replacedBy: no })), made],
       quoteYes: undefined,
       events: log(priced, { at, kind: "invoice", note: `Quote ${no}, ${usd(subtotal(made.lines))}` }),
     };
@@ -80,6 +83,7 @@ export function makePaper(l: Lead, m: Make): Lead | Refused {
   const q = l.quotes?.find((x) => x.no === m.from);
   if (!q) return { error: "No such quote.", status: 404 };
   if (q.invoicedAs) return { error: `That quote is invoice ${q.invoicedAs} already.`, status: 409 };
+  if (q.replacedBy) return { error: `Quote ${q.no} was replaced by ${q.replacedBy}.`, status: 409 };
   const paid = l.deposit ? depositOfLead(l) : 0;
   if (q.lines.length + (paid ? 1 : 0) > MAX_INVOICE_ROWS)
     return { error: `${MAX_INVOICE_ROWS} rows fit on an invoice, the deposit counted. Make this one from the invoice sheet.`, status: 400 };
@@ -92,6 +96,59 @@ export function makePaper(l: Lead, m: Make): Lead | Refused {
     events: log(l, { at, kind: "invoice", note: `${no} from quote ${q.no}, ${usd(balance(made))} due` }),
   };
 }
+
+/* ── changing one ── */
+
+/** Why a paper is only for reading now, or null. */
+export function locked(l: Lead, d: Doc): string | null {
+  const name = paperName(d);
+  if (d.canceledAt) return `${name} is canceled. Restore it first.`;
+  if ("invoicedAs" in d && d.invoicedAs) return `${name} is invoice ${d.invoicedAs} already.`;
+  if ("replacedBy" in d && d.replacedBy) return `${name} was replaced by ${d.replacedBy}.`;
+  if (isOut(l, d)) return `${name} is sent, so it can't be changed. ${isQuote(d) ? "A new quote replaces it." : "Cancel it and make a new one."}`;
+  return !isQuote(d) && isSettled(d) ? `${name} is paid, so it can't be changed.` : null;
+}
+
+/** An unsent paper with a new page. Its number, the day it was made and the money on it stay. */
+export function editPaper(l: Lead, no: string, page: Page, at: string): Lead | Refused {
+  const d = paperBy(l, no);
+  if (!d) return { error: `${paperName({ no })} is not on this lead.`, status: 404 };
+  const why = locked(l, d);
+  if (why) return { error: why, status: 409 };
+  const made = { ...d, ...page, no, at: d.at, editedAt: at };
+  if (made.payments?.length && balance(made) < 0) return { error: "That is less than what is paid on it already.", status: 400 };
+  const swap = <T extends Doc>(all?: T[]) => all?.map((x) => (x.no === no ? (made as T) : x));
+  if (!isQuote(d))
+    return { ...l, invoices: swap(l.invoices), events: log(l, { at, kind: "invoice", note: `${no} changed, ${usd(balance(made))} due` }) };
+  // The lead's price is this quote's, and a yes was to the one before the change.
+  const total = subtotal(made.lines);
+  const priced = total === subtotal(d.lines) ? l : setPrice(l, total, at);
+  return { ...priced, quotes: swap(l.quotes), events: log(priced, { at, kind: "invoice", note: `Quote ${no} changed, ${usd(total)}` }) };
+}
+
+/** `cancel`: an invoice with no payment on it counts nowhere, and nobody is mailed. `restore`: it is back exactly as it was.
+    `told`: the client knows, so the reminder goes. A second tap changes nothing. */
+export type Cancel = "cancel" | "restore" | "told";
+export function cancelInvoice(l: Lead, no: string, what: Cancel, at: string): Lead | Refused {
+  const d = l.invoices?.find((x) => x.no === no);
+  if (!d) return { error: "No such invoice.", status: 404 };
+  const put = (next: Invoice, ...events: LeadEvent[]): Lead => ({ ...l, invoices: l.invoices!.map((x) => (x === d ? next : x)), events: log(l, ...events) });
+  if (what === "told") return d.canceledAt && !d.toldAt ? put({ ...d, toldAt: at }) : l;
+  if (what === "restore") {
+    if (!d.canceledAt) return l;
+    const was = { ...d };
+    delete was.canceledAt;
+    delete was.toldAt;
+    return put(was, { at, kind: "invoice", note: `${no} restored` });
+  }
+  if (d.canceledAt) return l;
+  if (!canCancel(d)) return { error: `Invoice ${no} has a payment on it, so it can't be canceled.`, status: 409 };
+  return put({ ...d, canceledAt: at }, { at, kind: "invoice", note: `${no} canceled` });
+}
+/** No payment on it. The booking deposit taken off is not one: it was paid for the date, not on this invoice. */
+export const canCancel = (d: Invoice) => isOpen(d) && !d.payments?.length;
+/** Canceled after it went out, and the client has not been told. */
+export const mustTell = (l: Lead, d: Invoice) => !!d.canceledAt && !d.toldAt && isOut(l, d);
 
 /* ── whether it may go ── */
 
@@ -111,6 +168,9 @@ export function mayGo(at: Lead, kind: DocKind, no: string | undefined, seen?: { 
   const it = no ? all.find((d) => d.no === no) : all.findLast((d) => seen && !papersOf(seen.lead, kind).some((x) => x.no === d.no));
   const stop = (say: string) => ({ say, over: false });
   const over = (say: string) => ({ say, over: true });
+  // Off the table on another screen while this one waited.
+  if (no && it?.canceledAt) return over(`${paperName(it)} is canceled. Nothing was sent.`);
+  if (no && it && "replacedBy" in it && it.replacedBy) return over(`${paperName(it)} was replaced by ${it.replacedBy}. Nothing was sent.`);
   if (it && isOut(at, it)) return over(`${paperName(it)} is already sent. Nothing more went out.`);
   if (!no) {
     if (it) return stop(`${paperName(it)} was made on another screen. Nothing was sent. Check it, then send.`);
@@ -127,12 +187,15 @@ export function mayGo(at: Lead, kind: DocKind, no: string | undefined, seen?: { 
 /** The Gmail draft last made for a paper. One from before drafts carried a number (2026-12-30) is known by its words. */
 export const draftOf = (l: Lead, d: Doc) =>
   l.events.findLast((e) => e.kind === "drafted" && e.at >= d.at && (e.paper === undefined ? names(e.note, d) : e.paper === d.no))?.ref;
+const madeOf = (l: Lead, draftId: string) => l.events.find((x) => x.kind === "drafted" && x.ref === draftId);
 /** The paper a Gmail draft was made for: undefined for an ordinary mail, whatever its words. */
 export const paperOnDraft = (l: Lead, draftId: string) => {
-  const e = l.events.find((x) => x.kind === "drafted" && x.ref === draftId);
+  const e = madeOf(l, draftId);
   const d = e?.paper ? paperBy(l, e.paper) : undefined;
   return d && d.at <= e!.at ? d : undefined;
 };
+/** The paper changed after this draft was made: only the client's page, which writes the draft again, knows it holds the new page. */
+export const outdated = (l: Lead, draftId: string, d: Doc) => !!d.editedAt && (madeOf(l, draftId)?.at ?? "") < d.editedAt;
 
 /* ── sent ── */
 
@@ -154,8 +217,8 @@ export function markSent(l: Lead, by: { no: string } | { words: string }, at: st
   const quotes = hits("quote");
   const invoices = hits("invoice");
   if (!quotes.length && !invoices.length) return l;
-  // One mail can name both: the move is the one this stage takes.
-  const to = l.outcome ? null : ((quotes.length ? movesTo("quote", l.stage) : null) ?? (invoices.length ? movesTo("invoice", l.stage) : null));
+  // One mail can name both: the move is the one this stage takes. A canceled invoice he mailed from Gmail moves nothing.
+  const to = l.outcome ? null : ((quotes.length ? movesTo("quote", l.stage) : null) ?? (invoices.some((d) => !d.canceledAt) ? movesTo("invoice", l.stage) : null));
   const mark = <T extends Doc>(all: T[], hit: Doc[]) => all.map((d) => (hit.includes(d) ? { ...d, sentAt: at } : d));
   return {
     ...l,

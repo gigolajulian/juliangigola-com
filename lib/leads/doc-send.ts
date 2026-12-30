@@ -4,7 +4,7 @@
  * ─────────────────────────────────────────────────────────────── */
 import { mailable } from "@/lib/leads/lead-crm";
 import { endDay, ymdPT, plusDays } from "@/lib/leads/lead-desk";
-import { balance, depositOfLead, dueOf, isSettled, subtotal, usdTrim, type Invoice, type InvoiceLine, type Quote } from "@/lib/leads/invoice";
+import { balance, depositOfLead, dueOf, isBilled, isOpen, subtotal, usdTrim, type Invoice, type InvoiceLine, type Quote } from "@/lib/leads/invoice";
 import { dealOf, myMove, rank, type Lead } from "@/lib/leads/leads";
 import { docAmount, isOut, movesTo, type DocKind } from "@/lib/leads/paper";
 import { photoCount } from "@/lib/proofs/extra-photo";
@@ -20,9 +20,10 @@ const newest = <T extends { at: string }>(a: T[]) => [...a].sort((x, y) => x.at.
     One past its day is not sent as it is. */
 export function docOf(l: Lead, kind: DocKind, now: number): DocToSend {
   const ready = (d: Invoice | Quote) => !isOut(l, d) && dueOf(d) >= ymdPT(now);
-  if (kind === "quote") return { kind, made: newest((l.quotes ?? []).filter((q) => ready(q) && !q.invoicedAs)) };
-  const made = newest((l.invoices ?? []).filter((i) => ready(i) && !isSettled(i)));
-  return { kind, made, from: made ? undefined : newest((l.quotes ?? []).filter((q) => !q.invoicedAs)) };
+  const live = (q: Quote) => !q.invoicedAs && !q.replacedBy;
+  if (kind === "quote") return { kind, made: newest((l.quotes ?? []).filter((q) => ready(q) && live(q))) };
+  const made = newest((l.invoices ?? []).filter((i) => ready(i) && isOpen(i)));
+  return { kind, made, from: made ? undefined : newest((l.quotes ?? []).filter(live)) };
 }
 
 /** The paper this lead is waiting for, by its stage and not by who wrote last: someone who asks for the invoice still gets it.
@@ -30,10 +31,10 @@ export function docOf(l: Lead, kind: DocKind, now: number): DocToSend {
 export function docToSend(l: Lead, now: number): DocToSend | null {
   if (!mailable(l.email) || l.trashedAt || dealOf(l) === "collab") return null;
   const step = myMove(l, now);
-  if (step === "Send the quote") return l.quotes?.some((q) => isOut(l, q)) ? null : docOf(l, "quote", now);
+  if (step === "Send the quote") return l.quotes?.some((q) => !q.replacedBy && isOut(l, q)) ? null : docOf(l, "quote", now);
   if (step === "Send invoice") {
     const doc = docOf(l, "invoice", now);
-    return doc.made || !l.invoices?.length ? doc : null;
+    return doc.made || !l.invoices?.some(isBilled) ? doc : null;
   }
   return null;
 }
@@ -42,7 +43,7 @@ export function docToSend(l: Lead, now: number): DocToSend | null {
 export function docOffer(l: Lead): DocKind | null {
   if (!mailable(l.email) || l.trashedAt || l.outcome || dealOf(l) === "collab") return null;
   if (rank(l.stage) < rank("Quoted")) return "quote";
-  return l.stage === "Shot" && !l.invoices?.some((i) => !isSettled(i)) ? "invoice" : null;
+  return l.stage === "Shot" && !l.invoices?.some(isOpen) ? "invoice" : null;
 }
 
 export type DocFields = { desc: string; amount: string; photos: string; paid: string };

@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { InvoiceRow } from "@/components/leads/invoice";
+import { PaperRows } from "@/components/leads/paper-rows";
 import { ContractBlock, ContractTemplatesDesk } from "@/components/leads/contract";
 import type { Lead } from "@/lib/leads/leads";
 import { inv, iso, json, lead } from "./leads-fixtures";
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("InvoiceRow", () => {
+describe("PaperRows", () => {
   it("shows what is due and refuses a PDF until his details are in", async () => {
     vi.stubGlobal(
       "fetch",
@@ -15,11 +15,16 @@ describe("InvoiceRow", () => {
     );
     const l = lead("a", { name: "Ana Ruiz" });
     render(
-      <ul>
-        <InvoiceRow inv={inv("1126")} l={l} full={{ ...l, events: [] } as unknown as Lead} />
-      </ul>,
+      <PaperRows
+        l={l}
+        full={{ ...l, events: [], invoices: [inv("1126")] } as unknown as Lead}
+        act={() => {}}
+        open={() => {}}
+        write={() => {}}
+        paying={{ form: null, open: () => {} }}
+      />,
     );
-    expect(screen.getByText(/\$800\.00 due/)).toBeTruthy();
+    expect(screen.getByText("$800.00")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "PDF" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Add your details for invoices first.");
     expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe("/api/leads/invoice-from");
