@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import raw from "../../content/rates.json";
 import { photosOf, SESSIONS } from "@/lib/booking/catalog";
 import { CONTENT } from "@/lib/content";
-import { depositFor } from "@/lib/leads/deposit-terms";
-import { parseRates, RATES } from "@/lib/rates";
+import { DEPOSIT, depositFor } from "@/lib/leads/deposit-terms";
+import { EARLY_SHARE, PART_SHARE, refundCents } from "@/lib/booking/rules";
+import { halfOf, parseRates, RATES } from "@/lib/rates";
 
 const but = (change: (r: typeof raw) => void) => {
   const r = structuredClone(raw);
@@ -14,18 +15,27 @@ const but = (change: (r: typeof raw) => void) => {
 describe("content/rates.json", () => {
   it("refuses a price that is missing, zero, a fraction or a word", () => {
     for (const bad of [undefined, 0, -5, 99.5, "250"])
-      expect(but((r) => Object.assign(r.deposits, { portraits: bad }))).toThrow("deposits.portraits");
+      expect(but((r) => Object.assign(r.modelTest, { from: bad }))).toThrow("modelTest.from");
     expect(but((r) => Object.assign(r.extras, { rush: null }))).toThrow("extras.rush");
     expect(but((r) => (r.together.off = 0))).toThrow("together.off");
   });
-  it("refuses travel steps out of order, an extra it does not know, and a deposit above the price", () => {
+  it("refuses travel steps out of order, an extra it does not know, and a price too low to take half of", () => {
     expect(but((r) => (r.travel.nearMiles = 90))).toThrow("travel");
     expect(but((r) => r.offers.portraits.push("album"))).toThrow("offers.portraits");
-    expect(but((r) => (r.deposits["model-test"] = r.modelTest.from + 1))).toThrow("deposits.model-test");
+    expect(but((r) => (r.modelTest.from = 19))).toThrow("modelTest.from");
   });
 });
 
 describe("deposits", () => {
+  it("are half of each price, as Julian set them on 2026-12-30", () => {
+    expect(DEPOSIT).toEqual({ portraits: 300, headshots: 200, graduation: 250, digitals: 150, "model-test": 200 });
+    for (const s of Object.values(SESSIONS).filter((x) => x.paid)) expect(depositFor(s.cal!.split("/")[1]), s.slug).toBe(s.from! / 2);
+  });
+  it("take an odd price to the nearest $10, so a refund's share stays whole dollars", () => {
+    expect([450, 425, 410, 390, 20, 605].map(halfOf)).toEqual([230, 210, 210, 200, 10, 300]);
+    for (let p = 20; p < 2000; p += 1)
+      for (const share of [EARLY_SHARE, PART_SHARE]) expect(refundCents(halfOf(p), share) % 100, String(p)).toBe(0);
+  });
   it("are never more than the session costs", () => {
     const paid = Object.values(SESSIONS).filter((s) => s.paid);
     expect(paid).toHaveLength(5);

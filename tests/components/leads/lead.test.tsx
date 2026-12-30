@@ -96,7 +96,8 @@ describe("LeadDesk", () => {
 
   it("keeps a deposit row at its amount when a gift paid only the deposit", async () => {
     const stripe = "https://dashboard.stripe.com/test/payments/pi_GIFT";
-    setup({ lead: { ...full, kind: "portraits", deposit: stripe } as Lead });
+    const events = [...full.events, { at: "2026-12-30T20:00:00Z", kind: "booking" as const, ref: "b1", note: "Portraits", deposit: DEPOSITS.portraits }];
+    setup({ lead: { ...full, events, kind: "portraits", deposit: stripe } as Lead });
     expect(await screen.findByText(DEP_PAID)).toBeTruthy();
     expect(screen.queryByText(/Paid in full by gift/)).toBeNull();
   });

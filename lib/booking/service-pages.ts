@@ -184,7 +184,7 @@ const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
 /** How booking works, on every session page and the two city pages. The deposits come from DEPOSIT. */
 const BOOK_FAQ: Faq = {
   q: "How do I book?",
-  a: `Pick a session and a time on my Book a session page. Portraits, headshots, graduation, and studio digitals book there directly. You choose a time from my calendar and pay a deposit by card through Stripe to hold the date: ${usd(DEPOSIT.portraits)} for portraits, ${usd(DEPOSIT.headshots)} for headshots or graduation, and ${usd(DEPOSIT.digitals)} for digitals. The balance is due after the shoot. The deposit is 90% refundable up to 48 hours before the shoot and 70% up to 24 hours. For weddings, music, fashion, and brand work, book a 15-minute call or send the details through the Inquire form, and I send a quote.`,
+  a: `Pick a session and a time on my Book a session page. Portraits, headshots, graduation, and studio digitals book there directly. You choose a time from my calendar and pay a deposit by card through Stripe to hold the date: ${usd(DEPOSIT.portraits)} for portraits, ${usd(DEPOSIT.headshots)} for headshots, ${usd(DEPOSIT.graduation)} for graduation, and ${usd(DEPOSIT.digitals)} for digitals. That is half the price. The balance is due after the shoot. The deposit is 90% refundable up to 48 hours before the shoot and 70% up to 24 hours. For weddings, music, fashion, and brand work, book a 15-minute call or send the details through the Inquire form, and I send a quote.`,
   link: { href: "/book", label: "Book a session" },
 };
 const PORTFOLIO = { href: "/portfolio", label: "Portfolio" };

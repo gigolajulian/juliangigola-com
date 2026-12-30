@@ -24,6 +24,8 @@ const BODY = {
   phone: "+14085550100",
   where: "Studio",
   amount: 1,
+  /** The deposit the page showed, as the card sends it. */
+  shown: DEPOSITS.portraits,
 };
 const post = (body: unknown) => POST(new Request("https://juliangigola.com/api/deposit", { method: "POST", body: JSON.stringify(body) }));
 

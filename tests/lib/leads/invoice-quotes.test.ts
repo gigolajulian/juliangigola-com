@@ -20,6 +20,8 @@ import {
   stateChip,
   type Invoice,
 } from "../../../lib/leads/invoice";
+import { depositOfLead } from "@/lib/leads/invoice";
+import { DEPOSITS } from "@/tests/prices";
 import { FakeKV, LEADS_KEY } from "../../backend/fakes";
 
 /* Quotes, payments on an invoice, and the state each one shows (Julian, 2026-12-04: "build our own into leads so it's
@@ -66,6 +68,18 @@ const inv = (over: Partial<Invoice> = {}): Invoice => ({
   paid: 150,
   b: { ...B, due: "2026-12-26" } as Invoice["b"],
   ...over,
+});
+
+it("a new quote holds the deposit it was made with, an old one on the lead or not", async () => {
+  await seed({ kind: "portraits", quotes: [inv({ no: "Q1126", paid: 0 })] });
+  await patch({ quoteDoc: QUOTE });
+  expect((await stored()).quotes!.map((q) => q.deposit)).toEqual([undefined, DEPOSITS.portraits]);
+});
+
+it("a deposit link he pastes stands for the deposit of that day", async () => {
+  await seed({ kind: "portraits" });
+  expect((await patch({ deposit: "https://dashboard.stripe.com/payments/pi_BYHAND123" })).status).toBe(200);
+  expect(depositOfLead(await stored())).toBe(DEPOSITS.portraits);
 });
 
 describe("numbers", () => {

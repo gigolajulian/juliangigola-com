@@ -110,6 +110,8 @@ export type LeadEvent = {
   /** Kind "booking": the session's price and its extras when it was booked, in dollars. Unset for one from before
       2026-12-28, which is how a new gallery tells an earlier client (`lib/proofs/terms.ts`). */
   total?: number;
+  /** A booking's deposit in dollars (a gift's logs no payment), or a pasted deposit link's. None on one from before 2026-12-30. */
+  deposit?: number;
   /** kind "booking": the photos the session promised that day (`photoCount`), which its gallery includes. */
   photos?: number;
   /** Kind "mail": who it went to, which mail, and the booking it was about. */

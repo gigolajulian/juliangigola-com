@@ -19,7 +19,7 @@ import { photoCount } from "@/lib/proofs/extra-photo";
 import { looksLikeEmail } from "@/lib/utils";
 import { isSource, type Source } from "@/lib/analytics/source";
 import { sourceLabel } from "@/lib/leads/source";
-import { takesDeposit, LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
+import { priceBehind, takesDeposit, LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import { recordLead, type LeadStore } from "@/lib/leads/lead-store";
 import { priceOfEvent } from "@/lib/booking/catalog";
 import { ANSWERS_SEP, answersLine, answersNote, parseAnswers, type Answers } from "@/lib/booking/call-questions";
@@ -160,6 +160,8 @@ export type BookInput = Booking &
   CallExtra & {
     intent?: string;
     deposit?: number;
+    /** The session and its extras in dollars as they were when the card was opened, from the intent (`intentForm`). */
+    total?: number;
     /** Set by the gift lock op from the gift itself (`giftBookOwn`). */
     paidInFull?: "gift";
     at?: number;
@@ -317,7 +319,7 @@ export async function bookOwn(store: Store, secret: string | undefined, b: BookI
   const id = newId();
   const end = new Date(Date.parse(b.start) + rule.length * MINUTE_MS).toISOString();
   const price = b.intent ? priceOfEvent(b.slug) : null;
-  const total = price == null ? undefined : price + extrasTotal(b.slug, b.extras);
+  const total = b.total ?? (price == null ? undefined : priceBehind(b.slug, b.deposit, price) + extrasTotal(b.slug, b.extras));
   const meet = rule.call && b.via !== "Phone";
   const ev = await googleApi<{ id: string; hangoutLink?: string }>(
     secret,
@@ -432,6 +434,7 @@ export async function recordBooking(env: BookingEnv, r: BookingRecord, deposit?:
       kind: r.call ? "call" : "booking",
       ref: r.id,
       ...(!r.call && r.total != null ? { total: r.total } : {}),
+      ...(depositPaid(r) ? { deposit: depositPaid(r) } : {}),
       ...(photos ? { photos } : {}),
       note: r.answers
         ? `${r.session}${ANSWERS_SEP}${answersLine(r.answers, Date.parse(r.at))}`
