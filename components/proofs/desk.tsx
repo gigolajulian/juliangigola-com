@@ -45,6 +45,7 @@ import { errorText } from "@/lib/utils";
 import {
   ARCHIVE_DAYS,
   clientOrder,
+  amountOwed,
   extraFrames,
   proofClosesAt,
   publicId,
@@ -528,12 +529,12 @@ function Gallery({
       )
     )
       return;
-    const owed = !!p.submittedAt && extraFrames(p.selects.length, p.included, p.price).n > 0 && !p.paid && !p.handPaid?.length;
+    const owed = p.submittedAt ? amountOwed(p).cents / 100 : 0;
     const fresh = !!p.closesAt && Date.parse(p.closesAt) < Date.now() && Date.now() - Date.parse(p.closesAt) < 14 * DAY_MS;
     if (
       (owed || fresh) &&
       !confirm(
-        owed ? `"${p.name}" still has extra frames unpaid. Archive anyway?` : `"${p.name}" closed less than 14 days ago. Archive anyway?`,
+        owed ? `"${p.name}" still has $${owed} unpaid. Archive anyway?` : `"${p.name}" closed less than 14 days ago. Archive anyway?`,
       )
     )
       return;

@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.701
+
+Leads desk: a new quote sets the lead's price, the Money page recovers from a stale save, and archiving a gallery says what is owed.
+
 ## v3.0.700
 
 Graduation is 500 dollars, and every session's deposit is half its price.

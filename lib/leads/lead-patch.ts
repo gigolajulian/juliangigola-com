@@ -161,7 +161,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     notes,
     remind,
     details,
-    quote,
+    quote: typed,
     quoteYes,
     shootOn,
     outcome,
@@ -180,6 +180,8 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const clean = cleanPatch(given);
   if ("error" in clean) return clean;
   const { pay, bill, quoted, contract, release } = clean;
+  // A new quote is the lead's price, from whichever screen made it.
+  const quote = typed ?? (quoted ? subtotal(quoted.lines) : typed);
   // Under the rules a move to Lost (the desktop app's menu, the 0 key) is "they said no": the stage stays where it stalled.
   // With the rules off an outcome is only taken off: a stored one can still be opened again.
   const ends = !LEAD_RULES ? (outcome === null ? null : undefined) : outcome === undefined && clean.stage === "Lost" ? "lost" : outcome;
