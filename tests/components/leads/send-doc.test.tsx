@@ -308,6 +308,25 @@ describe("the lead changed since it was on screen", () => {
     nothing();
   });
 
+  it("marked paid by hand from another screen: nothing goes", async () => {
+    shot();
+    await press("Send invoice");
+    elsewhere({ invoices: [{ ...bill, paidAt: ago(0) }] });
+    await wait(21_000);
+    expect(await screen.findByText("Invoice 1226 is paid. Nothing was sent.")).toBeTruthy();
+    nothing();
+  });
+
+  it("the server stops it at the last moment: the page says why and shows the lead as it is", async () => {
+    page(base({ quotes: [quote] } as never));
+    const now = { ...base({ stage: "Quoted" }), rev: 9, quotes: [{ ...quote, sentAt: ago(0) }] };
+    answer = (s) => (s.path === "/send" ? (json({ status: "stopped", error: "Quote Q1226 is already sent. Nothing more went out.", lead: now }, 409) as never) : undefined);
+    await press("Send quote");
+    await wait(21_000);
+    expect(await screen.findByText("Quote Q1226 is already sent. Nothing more went out.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Send quote" })).toBeNull();
+  });
+
   it("sent from another screen: nothing more goes, and it is not offered again", async () => {
     page(base({ quotes: [quote] } as never));
     await press("Send quote");
@@ -374,6 +393,7 @@ describe("the lead changed since it was on screen", () => {
     await wait(21_000);
     await waitFor(() => expect(to("/send")).toHaveLength(1));
     expect(to("/send")[0].body.paper).toMatch(/:Q1226:/);
+    expect([to("/send")[0].body.no, to("/draft")[0].body.paper]).toEqual(["Q1226", "Q1226"]);
   });
 });
 
