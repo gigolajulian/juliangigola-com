@@ -7,6 +7,7 @@ import { ServiceBar } from "@/components/booking/service-bar";
 import { ClientBar, ClientGrid } from "@/components/about/client-marks";
 import { LogoBand } from "@/components/about/logo-band";
 import { PageFoot } from "@/components/site/foot";
+import { GOOGLE_REVIEW } from "@/lib/reviews";
 import { ProjectViewer } from "@/components/portfolio/project-viewer";
 import { Drift } from "@/components/portfolio/drift";
 import { BOOK_ROWS, QUOTE_OPTS } from "@/lib/home/data";
@@ -219,6 +220,7 @@ describe("PageFoot", () => {
     expect(BOOK_ROWS.map((b) => nav.querySelector(`a[href="${ABOUT[b.slug]}"]`)?.textContent)).toEqual(BOOK_ROWS.map((b) => b.name));
     expect([...nav.querySelectorAll('a[href^="/contact/form"]')].map((a) => a.textContent)).toEqual(QUOTE_OPTS.map((o) => o.name));
     expect(nav.querySelector('a[href="mailto:hello@juliangigola.com"]')).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Leave a review" }).getAttribute("href")).toBe(GOOGLE_REVIEW);
     expect(screen.getByRole("link", { name: "Legal" }).getAttribute("href")).toBe("/legal");
     expect(document.body.textContent).toContain(`© ${new Date().getFullYear()} Julian Gigola`);
   });
