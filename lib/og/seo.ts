@@ -22,6 +22,7 @@
 
 import { SESSION_TYPES, formatPrice, photosOf } from "@/lib/booking/catalog";
 import { pageForSession } from "@/lib/booking/service-pages";
+import { GOOGLE_PROFILE } from "@/lib/reviews";
 
 export const SITE = "https://juliangigola.com";
 export const EMAIL = "hello@juliangigola.com";
@@ -324,7 +325,7 @@ export function siteGraph() {
         image: `${SITE}/og.jpg`,
         logo: `${SITE}/icon.svg`,
         founder: { "@id": person },
-        sameAs: PROFILES,
+        sameAs: [...PROFILES, GOOGLE_PROFILE],
         address: {
           "@type": "PostalAddress",
           addressLocality: "San Jose",

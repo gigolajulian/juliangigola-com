@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { DeliveryGallery } from "@/components/proofs/delivery";
 import type { PublicDelivery } from "@/lib/proofs/proof-model";
+import { GOOGLE_REVIEW } from "@/lib/reviews";
 
 /* `components/proofs/delivery.tsx`: the client's finished photos. These
    cover the split gate (`?proofwall=0`): any email opens it, each download
@@ -71,7 +72,10 @@ describe("DeliveryGallery", () => {
   it("Download all is logged, then reads Downloaded and stays so in this browser", async () => {
     render(<DeliveryGallery id="d1" initial={delivery()} />);
     enter();
-    fireEvent.click(await screen.findByRole("button", { name: "Download all · 12 MB" }));
+    const all = await screen.findByRole("button", { name: "Download all · 12 MB" });
+    expect(screen.queryByRole("link", { name: "Leave a review" })).toBeNull();
+    fireEvent.click(all);
+    expect(screen.getByRole("link", { name: "Leave a review" }).getAttribute("href")).toBe(GOOGLE_REVIEW);
     expect(bodies()[1]).toEqual(["/api/proof/d1/track", { email: "a@b.co", kind: "download", id: "all" }]);
     expect(screen.getByRole("button", { name: /^Downloaded · / })).toBeTruthy();
     expect(Object.keys(JSON.parse(localStorage.getItem("dlv-done:d1:a@b.co")!))).toEqual(["all"]);
@@ -129,6 +133,16 @@ describe("DeliveryGallery", () => {
     expect(bodies().at(-1)).toEqual(["/api/proof/d1/track", { email: "a@b.co", kind: "download", id: "M2" }]);
     fireEvent.click(screen.getByRole("button", { name: "ALL PHOTOS" }));
     expect(screen.getAllByRole("button", { name: /^Open photo/ })).toHaveLength(3);
+  });
+
+  it("a save from a model card asks for a review on the next view, not under the finger", async () => {
+    const finals = [final("a", { model: "M1" }), final("b", { model: "M2" })];
+    render(<DeliveryGallery id="d1" initial={delivery({ finals })} />);
+    enter();
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Download zip/ }))[0]);
+    expect(screen.queryByRole("link", { name: "Leave a review" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "ALL PHOTOS" }));
+    expect(screen.getByRole("link", { name: "Leave a review" })).toBeTruthy();
   });
 
   it("on a phone a model's photos go to the share sheet, and a refused share waits for a second tap", async () => {

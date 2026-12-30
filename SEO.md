@@ -39,11 +39,12 @@ crawlers allowed, training crawlers blocked.
 - /portfolio/weddings out of the sitemap; its canonical /weddings is listed (2026-12-06)
 - /graduation-photos booking photo: the written SJSU alt in place of "Graduation sample frame". The 4 empty alts there are the two door cards' photos (commissions, sessions), decorative beside their own headings and links, so they stay empty (2026-12-06)
 - /graduation-photos/sjsu: Service node, provider the business, areaServed San Jose (2026-12-06)
+- Google Business Profile verified (seen 2026-12-30): the listing is in the business `sameAs` (`GOOGLE_PROFILE`, lib/reviews.ts), and "Leave a review" is in the footer and in the client gallery after a download
 
 ## Next (code)
 
 1. Campus guides: SCU and SF State, as data in `lib/graduation/campus-guides.ts` (SJSU is done). Live before January for spring commencement. Copy needs Julian's sign-off. No photos of mine at either yet.
-2. After the Google Business Profile is verified: add it (and Yelp) to `sameAs` in the structured data, and a "Leave a review" link.
+2. Add Yelp to the business `sameAs` once there is a listing.
 3. Session links wrap under "Book a session" at 1280px wide (layout, not ranking).
 
 From the claude-seo audit, 2026-11-29 (each one measured on the live site the same day):
@@ -56,8 +57,7 @@ Checked and clean on 2026-11-29: 157 sitemap URLs all 200, redirects, canonicals
 
 ## Julian only
 
-- Google Business Profile on hello@juliangigola.com: created 2026-10-02, **not verified yet**. Address, text code, then usually a video in the Google Maps app.
-- Ask 5 to 10 past clients for Google reviews once it is verified.
+- Ask 5 to 10 past clients for Google reviews: the same words to everyone, nothing offered in return.
 - Prices: headshots ($400) and portraits ($650) done, as are graduation ($400) and model digitals ($300): each Service Offer carries them as `minPrice` ("starting at") only, never a plain `price`. Julian: "i sell packages and upcharge clients based on what they want and thats a base price" (2026-12-06). Weddings stay quoted on request.
 - Sitemaps done: Google read it 2026-10-05, 119 URLs, success; Bing has it: 119 URLs, crawled 2026-10-03; IndexNow on via Cloudflare Crawler Hints, 2026-10-05).
 - Bing Places (import from Google), Apple Business Connect, Yelp.
