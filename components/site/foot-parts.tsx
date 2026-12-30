@@ -2,11 +2,12 @@
 
 import * as React from "react";
 import { useLocalTime } from "@/lib/local-time";
+import { GOOGLE_REVIEW } from "@/lib/reviews";
 
 /* What the home footer (home/foot.tsx) and the inner pages' footer (site/foot.tsx) say alike, drawn with each one's
    own classes. */
 
-/** The Reach column: email, Instagram, where I am. `based`: the class on the Based label. */
+/** The Reach column: email, Instagram, a Google review, where I am. `based`: the class on the Based label. */
 export function FootReach({ based }: { based: string }) {
   return (
     <div>
@@ -20,6 +21,11 @@ export function FootReach({ based }: { based: string }) {
       <p>
         <a href="https://instagram.com/juliangigola" rel="noopener">
           <span className="dk">Instagram&nbsp;</span>@juliangigola
+        </a>
+      </p>
+      <p>
+        <a href={GOOGLE_REVIEW} rel="noopener">
+          Leave a review
         </a>
       </p>
       <p className={`mute ${based}`}>Based</p>
