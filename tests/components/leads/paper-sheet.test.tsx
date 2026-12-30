@@ -15,11 +15,12 @@ vi.mock("@/lib/leads/invoice-photo", async (real) => ({
   shrink: async () => "data:image/jpeg;base64,AAAA",
   toneFor: () => "dark",
 }));
-const pdf = vi.hoisted(() => ({ fail: false }));
+const pdf = vi.hoisted(() => ({ fail: false, made: 0 }));
 vi.mock("@/components/leads/invoice", async (real) => ({
   ...(await real<object>()),
   makePdf: async (inv: { no: string }) => {
     if (pdf.fail) throw new Error("No PDF.");
+    pdf.made++;
     return new File(["%PDF-1.4 x"], `PAPER ${inv.no} - ANA.pdf`);
   },
 }));
@@ -48,7 +49,7 @@ const base = (o: object = {}): Lead =>
 type Sent = { path: string; body: LeadPatch & Record<string, unknown> };
 let sent: Sent[];
 let lead: Lead;
-let answer: (s: Sent) => Response | undefined;
+let answer: (s: Sent) => Promise<Response> | undefined;
 
 function serve(start: Lead) {
   lead = start;
@@ -58,8 +59,9 @@ function serve(start: Lead) {
     if (init?.method && init.method !== "GET") {
       const s = { path, body: JSON.parse(String(init.body)) } as Sent;
       sent.push(s);
-      const own = answer(s);
+      const own = await answer(s);
       if (own) return own;
+      if (path === "/invoice-from") return json({ from: s.body.from });
       if (path === "/invoice-photo") return json({ key: "invoice-photo:1" });
       if (path === "/draft") return json({ draft: { id: "d1", messageId: `m${sent.length}` } }, 201);
       const at = ago(0);
@@ -135,7 +137,8 @@ describe("the full form", () => {
     expect(await screen.findByText("Invoice 1226 sent to Ana.")).toBeTruthy();
     expect(patches()).toHaveLength(1);
     expect(to("/draft")[0].body).toMatchObject({ to: "ana@x.com", paper: "1226", file: { name: expect.stringMatching(/pdf$/) } });
-    expect(to("/send").at(-1)!.body).toMatchObject({ no: "1226" });
+    expect([to("/draft").length, to("/send").length]).toEqual([1, 1]);
+    expect(to("/send")[0].body).toMatchObject({ no: "1226", edited: "" });
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     await press("Done");
     expect(await can("Invoice 1226")).not.toContain("Edit");
@@ -152,6 +155,102 @@ describe("the full form", () => {
     await wait(25_000);
     expect(patches()).toEqual([]);
     expect(screen.getByLabelText<HTMLInputElement>("Project").value).toBe("Ana");
+  });
+
+  it("a key pressed while it waits does not drop the send", async () => {
+    desk(base({ invoices: [bill()] }));
+    await on("Invoice 1226", "Send…");
+    await wait(50);
+    await press("Send invoice");
+    await screen.findByRole("button", { name: /^Goes out in/ });
+    for (const key of ["Escape", "s"]) fireEvent.keyDown(document.body, { key });
+    await wait(21_000);
+    expect(await screen.findByText("Invoice 1226 sent to Ana.")).toBeTruthy();
+    expect(to("/send").at(-1)!.body).toMatchObject({ no: "1226" });
+  });
+
+  it("no answer from Gmail: nothing on it changes, and he can still leave", async () => {
+    answer = (s) => (s.path === "/send" ? json({ status: "unknown", error: "Not sure." }, 502) : undefined);
+    desk(base({ invoices: [bill()] }));
+    await on("Invoice 1226", "Send…");
+    await wait(50);
+    await press("Send invoice");
+    await wait(21_000);
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    await press("Done");
+    expect(await rows()).toBeTruthy();
+  });
+
+  it("a save whose answer was lost is found again, never made twice", async () => {
+    desk(base());
+    await press("New invoice");
+    await addPhoto();
+    // The space at the end is no change either.
+    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "Ana " } });
+    let lost = true;
+    const landed = (s: Sent) => {
+      if (!s.body.invoice || !lost) return undefined;
+      lost = false;
+      lead = { ...(makePaper(lead, { invoice: s.body.invoice as never, no: "1226", at: ago(0) }) as Lead), rev: 2 };
+      return Promise.reject(new TypeError("network"));
+    };
+    answer = landed;
+    await wait(50);
+    await press("Send invoice");
+    await wait(21_000);
+    await press("Send invoice");
+    await wait(21_000);
+    await screen.findByText(/made on another screen/);
+    await press("Send invoice");
+    await wait(21_000);
+    expect(await screen.findByText("Invoice 1226 sent to Ana.")).toBeTruthy();
+    expect([patches().length, to("/draft").length, lead.invoices!.length]).toEqual([1, 1, 1]);
+  });
+
+  it("new details of his make the PDF again before it goes", async () => {
+    desk(base({ invoices: [bill()] }));
+    await on("Invoice 1226", "Send…");
+    await screen.findByText("Download PDF");
+    const before = pdf.made;
+    await press("Edit");
+    await press("Your details");
+    await press("Save details");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save details" })).toBeNull());
+    await press("Send invoice");
+    await wait(21_000);
+    expect(await screen.findByText("Invoice 1226 sent to Ana.")).toBeTruthy();
+    expect(pdf.made).toBeGreaterThan(before);
+  });
+
+  it("changed after a mail that did not go: one wait, the same draft, the new page", async () => {
+    let refuse = true;
+    answer = (s) => (s.path === "/send" && refuse ? ((refuse = false), json({ status: "not-sent", error: "Not now." }, 409)) : undefined);
+    desk(base({ invoices: [bill()] }));
+    await on("Invoice 1226", "Send…");
+    await wait(50);
+    await press("Send invoice");
+    await wait(21_000);
+    // The server wrote the draft on the lead: it is one version ahead of this page.
+    lead = { ...lead, rev: 5, events: [...lead.events, { at: ago(0), kind: "drafted", ref: "d1", note: "x", paper: "1226" }] };
+    await press("Edit");
+    fireEvent.change(await screen.findByLabelText("Line 1 amount"), { target: { value: "550" } });
+    await press("Send invoice");
+    await wait(21_000);
+    expect(await screen.findByText("Invoice 1226 sent to Ana.")).toBeTruthy();
+    expect(patches()).toMatchObject([{ body: { rev: 5 } }]);
+    expect(to("/draft").at(-1)!.body).toMatchObject({ id: "d1", text: expect.stringContaining("$550") });
+    expect(to("/send").at(-1)!.body.edited).toBe(lead.invoices![0].editedAt);
+  });
+
+  it("Enter in his own details saves those, never the invoice", async () => {
+    desk(base({ invoices: [bill()] }));
+    await on("Invoice 1226", "Edit");
+    await press("Your details");
+    fireEvent.keyDown(await screen.findByLabelText(/^Bank/), { key: "Enter" });
+    await waitFor(() => expect(to("/invoice-from")).toHaveLength(1));
+    expect(screen.queryByText("Invoice 1226, not sent")).toBeNull();
+    expect(patches()).toEqual([]);
   });
 
   it("Save, send later keeps it unsent, with Send under its mail; a failed PDF makes no second one", async () => {
@@ -267,7 +366,7 @@ describe("the Money page", () => {
     render(<InvoicesDesk leads={[l]} open={() => {}} changed={() => {}} />);
     expect(await screen.findByText("1226-2")).toBeTruthy();
     expect(screen.getByText(/^Canceled/)).toBeTruthy();
-    expect(screen.queryByText("$1,200.00")).toBeNull();
+    expect(screen.getByText("LEFT TO PAY").parentElement!.textContent).toContain("$600.00");
     fireEvent.click(screen.getByRole("radio", { name: "Unpaid" }));
     expect(screen.queryByText("1226-2")).toBeNull();
     expect(screen.getByText("1226")).toBeTruthy();

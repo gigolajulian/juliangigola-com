@@ -45,7 +45,7 @@ type Why = { status: "not-sent" | "stopped"; error: string; lead?: unknown };
 
 /** The paper on a draft, named by the desk (`no`) or by the draft itself, with its key for the lock, and why it may not go.
     Neither for an ordinary mail. Throws when it cannot be checked. */
-async function paperOn(env: CloudflareEnv, draft: Draft, no: string, key?: string): Promise<{ no?: string; key?: string; why?: Why }> {
+async function paperOn(env: CloudflareEnv, draft: Draft, no: string, key?: string, edited?: string): Promise<{ no?: string; key?: string; why?: Why }> {
   const at = await leadAt(env, draft.to).catch((e: unknown) => {
     if (no) throw e;
     logged("send: lead read")(e);
@@ -58,6 +58,9 @@ async function paperOn(env: CloudflareEnv, draft: Draft, no: string, key?: strin
   const found = { no: doc.no, key: own };
   const may = mayGo(at.lead, isQuote(doc) ? "quote" : "invoice", doc.no);
   if ("say" in may) return { ...found, why: { status: "stopped", error: may.say, lead: { ...at.lead, id: at.id } } };
+  // The version whose page he sent. A change saved since, on another screen, is not on this mail.
+  if (no && edited !== undefined && edited !== (doc.editedAt ?? ""))
+    return { ...found, why: { status: "not-sent", error: `${paperName(doc)} was changed a moment ago, so nothing was sent. Check it, then send again.` } };
   if (!no && outdated(at.lead, draft.id, doc))
     return { ...found, why: { status: "not-sent", error: `${paperName(doc)} changed after this mail was written, so nothing was sent. Send it from the client's page.` } };
   const has = await draftPdf(env.GCAL_OAUTH, draft.id);
@@ -80,6 +83,8 @@ export async function POST(request: Request) {
   const no = typeof b?.no === "string" && b.no.length <= 12 ? b.no : "";
   const key = typeof b?.paper === "string" && b.paper.length <= 160 ? b.paper : undefined;
 
+  const edited = typeof b?.edited === "string" && b.edited.length <= 40 ? b.edited : undefined;
+
   const unknown = (label: string, e: unknown) => {
     console.error(label, String(e));
     return json({ status: "unknown", error: "No answer yet. Nothing is sent twice: check again in a minute." }, 503);
@@ -96,7 +101,7 @@ export async function POST(request: Request) {
   let paper: Awaited<ReturnType<typeof paperOn>> = {};
   if (draft?.messageId === messageId)
     try {
-      paper = await paperOn(env, draft, no, key);
+      paper = await paperOn(env, draft, no, key, edited);
     } catch (e) {
       return unknown("send: paper check", e);
     }

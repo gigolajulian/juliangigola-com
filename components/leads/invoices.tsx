@@ -96,8 +96,13 @@ export function InvoicesDesk({
     setFull(null);
     lead(id).then(setFull, (e: unknown) => setNote(errorText(e)));
   };
+  // Read at send time: a save waiting on a newer read goes out with that one.
+  const rev = React.useRef<number | undefined>(undefined);
+  React.useLayoutEffect(() => {
+    rev.current = full?.rev;
+  }, [full]);
   const patch: Patch = async (body) => {
-    const next = await sendLeadPatch(making!, body, full?.rev).catch(async (e: unknown) => {
+    const next = await sendLeadPatch(making!, body, rev.current).catch(async (e: unknown) => {
       // Another screen wrote first: hold the stored lead, so the next press goes through. The sheet keeps what was typed.
       if (statusOf(e) === 409)
         await lead(making!)
@@ -232,7 +237,7 @@ export function InvoicesDesk({
                   if (!isPhone) return dim(r, r.name);
                   // Two lines at most, broken between words (the table's wrap breaks anywhere), then an ellipsis.
                   const name = (
-                    <Text size="sm" maxLines={2} wordBreak="break-word" color="inherit">
+                    <Text size="sm" maxLines={2} wordBreak="break-word" color={isOff(r) ? "secondary" : "inherit"}>
                       {/* Small type fits an 11-letter name whole at 375; a longer word breaks at a syllable where the browser hyphenates. */}
                       <span className="hyphens-auto">{r.name}</span>
                     </Text>

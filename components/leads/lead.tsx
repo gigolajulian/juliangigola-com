@@ -371,7 +371,10 @@ function useLeadActions({
   /** Triage by keyboard is on (lib/flags/leadkeys.ts): E is Done, H is Snooze too, Z undoes. Archive is in the menu. */
   putOff?: Pick<PutOff, "remember" | "take">;
 }) {
-  const [editing, setEditing] = React.useState<Editing>(null);
+  const [editing, setForm] = React.useState<Editing>(null);
+  /** A send counts down or goes out in the open form: no key, and nothing saved beside it, takes the form away and drops the send. */
+  const going = React.useRef(false);
+  const setEditing: typeof setForm = (v) => void (going.current || setForm(v));
   const [addingTask, setAddingTask] = React.useState(false);
   // `report`, then close the open editor once the change lands.
   // Any other change (a stage, a yes) leaves a form with text in it open. `form`: the change is that form's own save.
@@ -462,7 +465,8 @@ function useLeadActions({
     )
       desk("no-show", "Marked a no-show.");
   };
-  return { editing, setEditing, addingTask, setAddingTask, run, snoozeFor, archive, setStage, justQuoted, replyLink, cancelMine, noShow };
+  const hold = (on: boolean) => void (going.current = on);
+  return { editing, setEditing, hold, addingTask, setAddingTask, run, snoozeFor, archive, setStage, justQuoted, replyLink, cancelMine, noShow };
 }
 type LeadActions = ReturnType<typeof useLeadActions>;
 type SnoozeItem = { label: string; onClick: () => void } | { type: "divider" };
@@ -1180,7 +1184,12 @@ export function LeadDesk({
           else retry();
           refreshMail();
         }}
-        done={() => setEditing(null)}
+        hold={actions.hold}
+        done={() => {
+          setEditing(null);
+          // The form under the focus is going: back to the section it opened over.
+          requestAnimationFrame(() => (document.querySelector<HTMLElement>(".jgo-full") ?? document.querySelector<HTMLElement>('.jgo [aria-label="Edit money"]'))?.focus());
+        }}
       />
     ) : null;
   const money = paperForm ?? (
@@ -1887,7 +1896,7 @@ export function LeadDesk({
             </LayoutContent>
           }
         />
-        {phoneSize && reply && !sending ? <div style={{ ...frostBar, padding: 12 }}>{reply}</div> : null}
+        {phoneSize && reply && !sending && !paperForm ? <div style={{ ...frostBar, padding: 12 }}>{reply}</div> : null}
       </>
     );
   }
@@ -1993,7 +2002,7 @@ export function LeadDesk({
           ) : undefined
         }
       />
-      {phoneSize && reply ? <div style={{ ...frostBar, padding: 12 }}>{reply}</div> : null}
+      {phoneSize && reply && !paperForm ? <div style={{ ...frostBar, padding: 12 }}>{reply}</div> : null}
     </>
   );
 }

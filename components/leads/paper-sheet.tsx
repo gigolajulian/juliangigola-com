@@ -61,6 +61,7 @@ export function PaperSheet({
   paper,
   open = "edit",
   replyTo,
+  hold = fixed,
   onLead = fixed,
 }: {
   l: LeadSummary;
@@ -74,6 +75,8 @@ export function PaperSheet({
   open?: "edit" | "send";
   /** Their last mail in Gmail, so this lands in its thread. */
   replyTo?: string;
+  /** On from Send until it is out, undone or failed: nothing may take this form away. */
+  hold?: (on: boolean) => void;
   /** The lead as the server has it now. Missing after a send that could not be written on it. */
   onLead?: (l?: Lead) => void;
 }) {
@@ -81,6 +84,7 @@ export function PaperSheet({
   const Noun = quote ? "Quote" : "Invoice";
   const first = l.name.split(" ")[0] || "them";
   const [savedNo, setSavedNo] = React.useState(paper?.no);
+  const [atOpen] = React.useState(() => papersOf(full, kind).map((d) => d.no));
   // Read from the lead each time, never kept: a payment logged while this is open is on it.
   const made = papersOf(full, kind).find((d) => d.no === savedNo);
   const [mode, setMode] = React.useState<"edit" | "send">(paper ? open : "edit");
@@ -118,8 +122,10 @@ export function PaperSheet({
   const [touched, setTouched] = React.useState(false);
   const [file, setFile] = React.useState<{ of: string; file: File } | null>(null);
   const img = React.useRef<HTMLImageElement | null>(null);
+  const picked = React.useRef(false);
   const form = React.useRef<HTMLFormElement>(null);
   const head = React.useRef<HTMLHeadingElement>(null);
+  const sendAt = React.useRef<HTMLButtonElement>(null);
 
   const numbered = !!savedNo;
   React.useEffect(() => {
@@ -142,7 +148,8 @@ export function PaperSheet({
     let live = true;
     deskCall<{ photo?: string }>({ path: `/invoice-photo?key=${last.photo}` })
       .then((o) => {
-        if (!live || !o.photo) return;
+        // His own pick came first: nothing of the last photo is kept.
+        if (!live || !o.photo || picked.current) return;
         setSrc((has) => has ?? o.photo!);
         setPhotoKey((has) => has ?? last.photo);
         if (b) return;
@@ -173,9 +180,20 @@ export function PaperSheet({
   const dep = quote ? 0 : Number(paid) || 0;
   const typed: Pick<Invoice, "date" | "lines" | "paid"> & { b: InvoiceDetails } = {
     date,
-    lines: lines.map((x) => ({ desc: x.desc.trim(), sub: x.sub.trim(), qty: 1, rate: Number(x.amt) || 0 })),
+    lines: lines.map((x) => ({ desc: x.desc.trim(), sub: x.sub.trim(), qty: 1, rate: Math.round((Number(x.amt) || 0) * 100) / 100 })),
     paid: dep,
-    b: { due, to, project, caption, note: note as InvoiceDetails["note"], depositNote, photo: photoKey ?? "", crop, tone },
+    // Trimmed as the server does, so a space at the end is no change.
+    b: {
+      due,
+      to: { name: to.name.trim(), company: to.company.trim(), email: to.email.trim() },
+      project: project.trim(),
+      caption: caption.trim(),
+      note: note.map((x) => x.trim()) as InvoiceDetails["note"],
+      depositNote: depositNote.trim(),
+      photo: photoKey ?? "",
+      crop,
+      tone,
+    },
   };
   const changed = mode === "edit" && !!made && says(typed) !== says(made);
   // On screen: the form's page, or the paper as saved.
@@ -193,6 +211,12 @@ export function PaperSheet({
       setPhotoKey((key = o.key));
     }
     const page = { ...typed, b: { ...typed.b, photo: key } };
+    // An earlier save landed and its answer was lost: that one is this one, never a second.
+    const landed = made ? undefined : papersOf(full, kind).find((d) => !atOpen.includes(d.no) && says(d) === says(page));
+    if (landed) {
+      setSavedNo(landed.no);
+      return { doc: landed as Invoice, lead: full };
+    }
     const lead = await patch(
       made ? { paperEdit: { no: made.no, page } } : quote ? { quoteDoc: page } : { invoice: { ...(typedNo.current ? { no } : {}), ...page } },
     );
@@ -215,7 +239,7 @@ export function PaperSheet({
     typed: words,
     photo: src ? { src, key: photoKey ?? undefined } : null,
     replyTo,
-    hold: fixed,
+    hold,
     onRead: onLead,
     onSent: (say, after) => {
       setEnd(say);
@@ -224,6 +248,8 @@ export function PaperSheet({
     save,
   });
   const held = out.held || saving;
+  // With no answer from Gmail the page is locked, and he can still leave it.
+  const going = out.running || out.busy || saving;
   useUnsaved(!end && ((mode === "edit" && touched) || words !== null || out.held), false);
 
   // Its PDF, ready before the tap: Share needs one in hand.
@@ -248,6 +274,7 @@ export function PaperSheet({
 
   const pick = async (f?: File) => {
     if (!f) return;
+    picked.current = true;
     setErr(null);
     try {
       setSrc(await shrink(f));
@@ -286,6 +313,7 @@ export function PaperSheet({
     if ((held && !out.unsure) || !whole()) return;
     setErr(null);
     if (!from?.name || (!quote && !from.bank)) {
+      setMode("edit");
       setEditFrom(true);
       return setErr("Add your details for invoices first.");
     }
@@ -322,7 +350,7 @@ export function PaperSheet({
   const goes = movesTo(kind, full.stage);
   const status = (
     <p className={err ? "pp-err" : "pp-soft"} role={err ? "alert" : "status"}>
-      {said ?? (out.running ? `Nothing is sent or saved for ${UNDO_S} seconds.` : saving ? "Saving" : canMail ? (goes ? `Send moves it to ${goes}.` : "") : "No email on this lead, so it can't be sent from here. Download or share it once it is saved.")}
+      {said ?? (out.running ? `Nothing is sent${mode === "edit" ? " or saved" : ""} for ${UNDO_S} seconds.` : saving ? "Saving" : canMail ? (goes ? `Send moves it to ${goes}.` : "") : "No email on this lead, so it can't be sent from here. Download or share it once it is saved.")}
     </p>
   );
   const mail = canMail ? (
@@ -341,11 +369,11 @@ export function PaperSheet({
   ) : null;
   const sender = canMail ? (
     <>
-      <button type="button" className="pp-b" data-main="" aria-disabled={out.running || out.busy || saving} onClick={send}>
+      <button type="button" className="pp-b" data-main="" ref={sendAt} aria-disabled={going} onClick={send}>
         {out.running ? `Goes out in ${out.left} s` : out.busy ? "Sending" : out.unsure ? "Try again" : `Send ${kind}`}
       </button>
       {out.running ? (
-        <button type="button" className="pp-b" onClick={out.undo}>
+        <button type="button" className="pp-b" onClick={() => (out.undo(), sendAt.current?.focus())}>
           Undo
         </button>
       ) : null}
@@ -359,7 +387,7 @@ export function PaperSheet({
         <div className="pp-two">
           {made ? page : null}
           <div className="pp-form">
-            <h2 ref={head} tabIndex={-1}>
+            <h2 ref={head} tabIndex={-1} className="pp-h">
               {end ?? `${Noun} ${savedNo} is sent. This page shows it once the Gmail sync has read it.`}
             </h2>
             {said ? status : null}
@@ -382,7 +410,7 @@ export function PaperSheet({
           {page}
           <div className="pp-form">
             <div>
-              <h2 ref={head} tabIndex={-1}>
+              <h2 ref={head} tabIndex={-1} className="pp-h">
                 {Noun} {made.no}, not sent
               </h2>
               <p className="pp-soft">
@@ -399,9 +427,9 @@ export function PaperSheet({
               )}
             </div>
             {status}
-            {held ? null : (
+            {going ? null : (
               <div className="pp-act">
-                {files}
+                {out.unsure ? null : files}
                 <button type="button" className="pp-b" onClick={done}>
                   Done
                 </button>
@@ -425,7 +453,7 @@ export function PaperSheet({
       }}
     >
       <style>{PAGE_B_CSS + PAPER_CSS}</style>
-      <h2 ref={head} tabIndex={-1}>
+      <h2 ref={head} tabIndex={-1} className="pp-h">
         {made ? `Edit ${kind} ${made.no}` : `New ${kind}`}
       </h2>
       <div className="pp-two">
@@ -563,15 +591,17 @@ export function PaperSheet({
                 <button type="submit" className="pp-b" data-main={canMail ? undefined : ""} disabled={!quote && !no}>
                   {made ? "Save changes" : canMail ? "Save, send later" : `Save ${kind}`}
                 </button>
-                <button type="button" onClick={() => (made && !paper ? setMode("send") : done())} className="pp-b">
-                  Cancel
-                </button>
                 {from && !editFrom ? (
                   <button type="button" onClick={() => setEditFrom(true)} className="pp-b">
                     Your details
                   </button>
                 ) : null}
               </>
+            )}
+            {going ? null : (
+              <button type="button" onClick={() => (made && !paper ? setMode("send") : done())} className="pp-b">
+                Cancel
+              </button>
             )}
           </div>
           {status}
@@ -581,6 +611,8 @@ export function PaperSheet({
               saved={(f) => {
                 setFrom(f);
                 setEditFrom(false);
+                out.forget();
+                setFile(null);
               }}
             />
           ) : null}
@@ -635,7 +667,14 @@ function FromForm({ from, saved }: { from: InvoiceFrom; saved: (f: InvoiceFrom) 
       })
       .catch((e: unknown) => setErr(errorText(e)));
   return (
-    <fieldset>
+    <fieldset
+      onKeyDown={(e) => {
+        // Enter here saves these, never the paper around them.
+        if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return;
+        e.preventDefault();
+        void save();
+      }}
+    >
       <legend>Your details for invoices</legend>
       {FROM_FIELDS.map(([k, t]) => (
         <label key={k}>

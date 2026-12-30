@@ -324,9 +324,34 @@ describe("a paper changed on the desk", () => {
     expect(await patch({ invoiceCancel: { no: "1226", what: "burn" } })).toMatchObject({ code: 400 });
   });
 
-  it("a new quote replaces the older one", async () => {
-    await seed();
+  it("a new quote replaces this job's older one, not an earlier job's", async () => {
+    const old = { no: "Q0626", date: "2026-06-01", lines: [{ desc: "Portraits", qty: 1, rate: 500 }], paid: 0, at: "2026-06-01T20:00:00.000Z" };
+    const now = { ...old, no: "Q1226", at: AT };
+    await seed({ stage: "Replied", quotes: [old, now], events: [{ at: "2026-05-01T20:00:00.000Z", kind: "inquiry", ref: "a" }, { at: "2026-07-01T20:00:00.000Z", kind: "stage", note: "Delivered" }, { at: "2026-12-19T20:00:00.000Z", kind: "inquiry", ref: "b" }] });
     const { lead } = await patch({ quoteDoc: page(500) });
-    expect(lead!.quotes!.map((q) => q.replacedBy)).toEqual([lead!.quotes!.at(-1)!.no, undefined]);
+    expect(lead!.quotes!.map((q) => q.replacedBy)).toEqual([undefined, lead!.quotes!.at(-1)!.no, undefined]);
+  });
+
+  it("changed on another screen after its page was made: the old page does not go", async () => {
+    await seed();
+    const d = await make();
+    const { lead } = await patch({ paperEdit: { no: "1226", page: page(550) } });
+    expect(await send(d, { no: "1226", edited: "" })).toMatchObject({ code: 409, error: expect.stringMatching(/was changed a moment ago/) });
+    expect(sends).toBe(0);
+    expect(await send(d, { no: "1226", edited: lead!.invoices![0].editedAt })).toMatchObject({ status: "sent" });
+  });
+
+  it("is not canceled while its send has no answer, and is once that is settled", async () => {
+    await seed();
+    const d = await make();
+    broken = "answer";
+    await send(d);
+    const cancel = { invoiceCancel: { no: "1226", what: "cancel" } };
+    expect(await patch(cancel)).toMatchObject({ code: 409, error: expect.stringMatching(/can't be canceled yet/) });
+    broken = "";
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 3 * 60_000);
+    expect(await send(d)).toMatchObject({ status: "sent" });
+    vi.restoreAllMocks();
+    expect((await patch(cancel)).lead!.invoices![0].canceledAt).toBeTruthy();
   });
 });

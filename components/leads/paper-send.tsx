@@ -98,11 +98,15 @@ export function usePaperSend({
 
   // The PDF of an earlier try, good while the paper says the same.
   const file = React.useRef<{ says: string; file: File } | null>(null);
+  // His own details are on it too and not in what the paper says: a change of those makes it again (`forget`).
+  const details = React.useRef(0);
   async function pdf(doc: Invoice, at: Lead): Promise<File> {
     const says = paperSays(at, kind, doc);
-    if (file.current?.says !== says)
-      file.current = { says, file: await makePdf(doc, l, at, photo && photo.key === doc.b?.photo ? photo.src : undefined) };
-    return file.current.file;
+    if (file.current?.says === says) return file.current.file;
+    const of = details.current;
+    const made = await makePdf(doc, l, at, photo && photo.key === doc.b?.photo ? photo.src : undefined);
+    if (of === details.current) file.current = { says, file: made };
+    return made;
   }
 
   /** The paper as the server has it now, against what was on screen at the press. Null: nothing may go, and he is told why. */
@@ -113,7 +117,16 @@ export function usePaperSend({
     // A read can lag a write this page has the answer to.
     const at = (read.rev ?? 0) < (latest.current.rev ?? 0) ? latest.current : read;
     const may = mayGo(at, kind, made?.no, { lead, moved: moved?.(at) });
-    if ("go" in may) return may.go && !changed ? { doc: may.go as Invoice, lead: at } : save();
+    if ("go" in may) {
+      // Nothing is saved over a send with no answer: only the same draft is asked about.
+      if (may.go && (!changed || unsure)) return { doc: may.go as Invoice, lead: at };
+      if ((at.rev ?? 0) > (latest.current.rev ?? 0)) {
+        // The save goes on top of the version just read (writing the draft made one), once the page holds it.
+        onRead(at);
+        await new Promise((r) => setTimeout(r));
+      }
+      return save();
+    }
     if (may.over) onSent(may.say, at);
     else {
       onRead(at);
@@ -123,7 +136,7 @@ export function usePaperSend({
   }
 
   type Answer = { sent?: boolean; unsure?: boolean; gone?: boolean; stopped?: boolean; say: string; lead?: Lead };
-  async function ask(body: { id: string; messageId: string; no: string; paper: string }): Promise<Answer> {
+  async function ask(body: { id: string; messageId: string; no: string; paper: string; edited: string }): Promise<Answer> {
     const res = await fetch("/api/leads/send", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -173,6 +186,8 @@ export function usePaperSend({
       const say = typed ?? docMail(kind, first, has.doc);
       const key = `${l.id}:${no}`;
       const paper = paperId(l.id, has.doc);
+      // The version whose page is on the mail: the server sends no other.
+      const edited = has.doc.editedAt ?? "";
       const says = paperSays(has.lead, kind, has.doc);
       const holds = `${says}${say}`;
       // An earlier try's draft: from this visit, or logged on the lead before a reload.
@@ -183,7 +198,7 @@ export function usePaperSend({
       // He was told it left Gmail and pressed Send again: a new one.
       if (draft?.gone) draft = undefined;
       else if (draft && (draft.unsure || !draft.messageId)) {
-        const was = await ask({ id: draft.id, messageId: ASK, no, paper });
+        const was = await ask({ id: draft.id, messageId: ASK, no, paper, edited });
         if (was.sent || was.unsure || was.gone) return finish(key, draft, was, no);
       }
       const file = await pdf(has.doc, has.lead);
@@ -205,7 +220,7 @@ export function usePaperSend({
         draft = { id: o.draft.id, messageId: o.draft.messageId, holds };
         drafts.set(key, draft);
       }
-      finish(key, draft, await ask({ id: draft.id, messageId: draft.messageId!, no, paper }), no);
+      finish(key, draft, await ask({ id: draft.id, messageId: draft.messageId!, no, paper, edited }), no);
     } catch (e) {
       setNote(navigator.onLine === false ? "Offline. Send again when you are back." : errorText(e));
     } finally {
@@ -226,6 +241,11 @@ export function usePaperSend({
     note,
     setNote,
     pdf,
+    /** His details changed: every page made with the old ones is dropped. */
+    forget() {
+      details.current++;
+      file.current = null;
+    },
     send() {
       if (running || busy) return;
       setNote(null);

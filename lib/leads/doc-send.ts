@@ -39,10 +39,11 @@ export function docToSend(l: Lead, now: number): DocToSend | null {
   return null;
 }
 
-/** The paper he can send ahead of its step: a quote until one is out for good, an invoice for a shoot with none open. */
+/** The paper he can send ahead of its step: a quote until one is out for good, an invoice for a shoot with none open, or whose only one was canceled. */
 export function docOffer(l: Lead): DocKind | null {
   if (!mailable(l.email) || l.trashedAt || l.outcome || dealOf(l) === "collab") return null;
   if (rank(l.stage) < rank("Quoted")) return "quote";
+  if (l.stage === "Invoiced") return l.invoices?.length && !l.invoices.some(isBilled) ? "invoice" : null;
   return l.stage === "Shot" && !l.invoices?.some(isOpen) ? "invoice" : null;
 }
 

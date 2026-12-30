@@ -6,7 +6,7 @@ const FOCUS = "outline:2px solid var(--color-accent);outline-offset:2px";
 export const PAPER_CSS = `
 .pp{--v:var(--veil,var(--color-background-muted));--q:var(--soft,var(--color-text-secondary));container-type:inline-size;display:grid;gap:14px;font:400 14px/1.45 var(--font-family-body);color:var(--color-text-primary);font-variant-numeric:tabular-nums}
 .pp :is(p,ul){margin:0;padding:0;list-style:none}.pp *{min-width:0}
-.pp h2{margin:0;font:500 20px/1.25 var(--font-family-heading);letter-spacing:-.015em;outline:none}
+.pp.pp h2.pp-h{margin:0;scroll-margin-block:72px 16px;font:500 22px/1.25 var(--font-family-heading);letter-spacing:-.015em;outline:none}
 .pp-soft{color:var(--q)}.pp-err{color:var(--red,var(--color-text-error,#ff8b7c))}
 .pp-b{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 12px;border:0;border-radius:10px;background:var(--v);color:var(--color-text-primary);font:500 14px/1.2 var(--font-family-body);text-decoration:none;white-space:nowrap;cursor:pointer}
 .pp-b[data-main]{background:var(--color-text-primary);color:light-dark(#fff,#111)}.pp-b:is(:disabled,[aria-disabled=true]){cursor:default;opacity:.6}
@@ -21,7 +21,7 @@ export const PAPER_CSS = `
 .pp fieldset label:not(.pp-b){display:grid;gap:4px;color:var(--q);font-size:13px}
 .pp :is(input:not([type=range],[type=file]),textarea){width:100%;min-height:44px;padding:10px 11px;border:0;border-radius:10px;background:var(--v);color:var(--color-text-primary);font:400 16px/1.4 var(--font-family-body)}
 .pp input[readonly]{padding-inline:2px;background:none;color:var(--q)}.pp ::placeholder{color:var(--q);opacity:1}
-.pp textarea{display:block;min-height:176px;resize:vertical;field-sizing:content}.pp fieldset:disabled,.pp textarea:disabled{opacity:.65}
+.pp textarea{display:block;min-height:176px;resize:vertical;field-sizing:content}.pp :is(input,textarea):disabled{opacity:.65}
 .pp .pp-c3{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}.pp .pp-c2{grid-template-columns:110px minmax(0,1fr)}.pp :is(.pp-c2,.pp-c3)>:is(legend,p){grid-column:1/-1}
 .pp-ln{display:grid;grid-template-columns:minmax(0,1fr) 96px 44px;gap:8px}.pp-ln input:nth-of-type(2){text-align:right}
 .pp-x{width:44px;height:44px;border:0;border-radius:10px;background:none;color:var(--q);font-size:20px;cursor:pointer}
@@ -41,7 +41,7 @@ export const PAPER_CSS = `
 .pp .pp-c3{grid-template-columns:repeat(2,minmax(0,1fr))}.pp .pp-c3 label:first-of-type{grid-column:1/-1}
 .pp-row{grid-template-columns:minmax(0,1fr)}.pp-do{grid-row:auto;grid-column:1;justify-content:flex-start;margin-top:8px}.pp-amt{margin-left:auto}
 .pp-form .pp-act .pp-b:not([data-main]){flex:1 1 auto;padding:0 12px}}
-@media(pointer:coarse){.pp-b{min-height:44px}.pp-link{padding:12px 0}}
+@media(pointer:coarse){.pp-b{min-height:44px}.pp-link{padding:12px 0}.pp-zoom input{min-height:44px}}
 @media(hover:hover){.pp-b:not([data-main],:disabled):hover{background:color-mix(in oklab,var(--color-text-primary) 14%,transparent)}}
 @media(prefers-reduced-motion:no-preference){.pp-b{transition:background-color .16s,scale .12s}.pp-b:active{scale:.98}}
 `;

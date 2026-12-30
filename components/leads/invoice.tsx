@@ -34,7 +34,7 @@ const CHIP: Record<DocState, "neutral" | "blue" | "purple" | "success" | "error"
 /** A paper's state. One off the table is an outline, so it never reads as a live one. */
 export function StateChip({ s, label }: { s: DocState; label: string }) {
   const off = s === "Replaced" || s === "Canceled";
-  return <Badge label={label} variant={CHIP[s]} style={off ? { background: "none", boxShadow: "inset 0 0 0 1px var(--color-border, currentColor)" } : undefined} />;
+  return <Badge label={label} variant={CHIP[s]} style={off ? { background: "none", color: "var(--color-text-secondary)", boxShadow: "inset 0 0 0 1px color-mix(in srgb, currentColor 60%, transparent)" } : undefined} />;
 }
 
 /** The PDF of one invoice or quote. Loaded on the tap, fonts and all. A design B one fetches its sealed photo unless `src` is in hand.
@@ -63,13 +63,17 @@ export async function makePdf(inv: Invoice, l: LeadSummary, full: Lead, src?: st
 }
 
 /** What he can do with the PDF. Nothing here sends. */
-export function Deliver({ file }: { file: File }) {
+export function Deliver({ file, focus }: { file: File; /** It takes the place of the button that was pressed. */ focus?: boolean }) {
   const url = React.useMemo(() => URL.createObjectURL(file), [file]);
   React.useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  const link = React.useRef<HTMLAnchorElement>(null);
+  React.useEffect(() => {
+    if (focus) link.current?.focus();
+  }, [focus]);
   const canShare = typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
   return (
     <>
-      <a href={url} download={file.name} className="pp-b">
+      <a ref={link} href={url} download={file.name} className="pp-b">
         Download PDF
       </a>
       {canShare ? (
@@ -93,6 +97,7 @@ export const PAGE_B_CSS = `
 @font-face{font-family:"Archivo B";src:url(/leads-app/invoice/archivo-800-125.ttf) format("truetype");font-weight:800}
 .ivb{aspect-ratio:210/297;width:100%;container-type:inline-size;position:relative;overflow:hidden;background:#0D0D0F;color:#EDEDEF;display:grid;grid-template-columns:41% 1fr;font-family:var(--font-display),sans-serif;line-height:1.4}
 .ivb .l{font:500 1.55cqw/1.4 var(--font-mono),monospace;letter-spacing:.06em;text-transform:uppercase;color:#7C7F88}
+.ivb .sign p{color:inherit}
 .ivb .ph{position:relative;overflow:hidden;background:#222;cursor:grab;touch-action:none;user-select:none}
 .ivb .ph:active{cursor:grabbing}
 .ivb .ph img{position:absolute;max-width:none;pointer-events:none}

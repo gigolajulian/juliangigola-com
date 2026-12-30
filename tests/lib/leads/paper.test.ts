@@ -265,6 +265,6 @@ describe("canceling an invoice", () => {
   it("a Stripe payment of its amount does not land on it, and the shoot can be invoiced again", () => {
     const paid = applyLeadEvent(off, off.email, { event: { at: T(22), kind: "payment", amount: 600, ref: "pi_1" }, settles: true, invoiceNo: "1226" });
     expect(paid.invoices).toEqual(off.invoices);
-    expect(docOffer({ ...off, stage: "Shot" })).toBe("invoice");
+    expect([docOffer({ ...off, stage: "Shot" }), docOffer(off), docOffer(l)]).toEqual(["invoice", "invoice", null]);
   });
 });

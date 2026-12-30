@@ -130,10 +130,23 @@ function Row({ d, l, full, act, open, write, paying, early }: { d: Doc; early: b
           </>
         ) : null}
         {paidByHand && !d.canceledAt ? b("Mark unpaid", () => act({ invoicePaid: { no: d.no, paid: false } }, "Unpaid again.")) : null}
-        {!quote && canCancel(d) ? b("Cancel", () => act({ invoiceCancel: { no: d.no, what: "cancel" } }, `${name} canceled. Nobody was mailed. Restore brings it back.`)) : null}
-        {d.canceledAt ? b("Restore", () => act({ invoiceCancel: { no: d.no, what: "restore" } }, `${name} is back as it was.`)) : null}
+        {d.canceledAt || (!quote && canCancel(d)) ? (
+          // One button that turns, so the focus stays on it.
+          <button
+            type="button"
+            className="pp-b"
+            aria-describedby={id}
+            onClick={() =>
+              d.canceledAt
+                ? act({ invoiceCancel: { no: d.no, what: "restore" } }, `${name} is back as it was.`)
+                : act({ invoiceCancel: { no: d.no, what: "cancel" } }, `${name} canceled. Nobody was mailed. Restore brings it back.`)
+            }
+          >
+            {d.canceledAt ? "Restore" : "Cancel"}
+          </button>
+        ) : null}
         {file ? (
-          <Deliver file={file} />
+          <Deliver file={file} focus />
         ) : (
           b("PDF", () => {
             setErr(null);
