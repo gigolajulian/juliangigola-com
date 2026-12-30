@@ -381,6 +381,7 @@ Design system, second pass (approved by Julian 2026-12-03, his picks A1 B1 C1 D1
 - The Three Breakpoints Rule. New media queries use only 700px (phone), 1024px (tablet) and 1700px (wide). Old widths move when a file is touched.
 - The Stepper Gap Rule. From the stepper to the page title: 20px up to 700px, 30px above.
 - Client galleries (approved by Julian 2026-12-22, "Build all nine"; the default for everyone since 2026-12-23, lib/flags/gallerynine.ts and app/styles/gallery-nine.css). Rollback: `?gallerynine=0` puts one tab back. The watermark, password and closing rules are the server's and never depend on it.
+  - The Google review ask (Julian, 2026-12-30, from the mock "Leave a review link": "Build both"): "Leave a review" in the footer's Reach column under Instagram, and one line under the gallery's download button, only once a set was downloaded or saved. The same words for every client, no stars, no question about how it went, nothing offered.
 - The Bright Pick Rule. A picked photo keeps its full light: one 3px accent line and a filled heart, never dimmed. In a proof gallery the accent marks picks only; labels stay muted.
 - The Full Rows Rule. Proofs sit whole, in shot order, in rows of one height that fill the width, 4px apart. No holes, no crops.
 - The Look In View Rule. The look on screen and how many picks are left stay in view while scrolling, and Close lands on the photo just viewed.
