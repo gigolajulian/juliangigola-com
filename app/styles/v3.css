@@ -956,13 +956,13 @@ html{font-family:var(--font-mono),ui-monospace,monospace}
 .v3 .sv-seq .ph{position:relative;overflow:hidden;border-radius:4px;background:var(--card);aspect-ratio:4/5}
 /* "New to modeling?" on /model-digitals: the two photos, then what one visit gets and costs (new-models.tsx). */
 .v3 .sv-new{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;align-items:end;padding:112px var(--gr) 32px var(--g)}
-.v3 .sv-new-pics{grid-column:1/8;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.v3 .sv-new-pics{grid-column:1/8;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .v3 .sv-new figure{margin:0}
 .v3 .sv-new .ph{position:relative;aspect-ratio:4/5;overflow:hidden;background:var(--card)}
 .v3 .sv-new .ph img{object-fit:cover}
 .v3 .sv-new figcaption{padding-top:10px}
 .v3 .sv-new-copy{grid-column:8/13;padding-left:clamp(0px,3vw,48px)}
-.v3 .sv-new h2{margin:0;font:900 clamp(2.5rem,5vw,4.75rem)/.92 var(--display);letter-spacing:-.05em;text-wrap:balance}
+.v3 .sv-new h2{margin:0;font:900 min(clamp(2.5rem,5vw,4.75rem),18vw)/.92 var(--display);letter-spacing:-.05em;text-wrap:balance}
 .v3 .sv-new .sv-lead{margin:20px 0 0}
 .v3 .sv-new dl{margin:28px 0 0}
 .v3 .sv-new dl div{display:flex;justify-content:space-between;gap:20px;padding:14px 0;border-top:1px solid var(--line)}
