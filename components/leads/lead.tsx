@@ -36,9 +36,11 @@ import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Kbd } from "@astryxdesign/core/Kbd";
 import { References } from "@/components/desk/references";
 import { proofApi, type ProofRow } from "@/lib/proofs/proof-desk";
-import { CHIP, InvoiceRow, InvoiceSheetB } from "@/components/leads/invoice";
+import { PaperRows } from "@/components/leads/paper-rows";
+import { PaperSheet } from "@/components/leads/paper-sheet";
 import { ContractBlock } from "@/components/leads/contract";
-import { balance, isQuote, isSettled, overdue, stateChip, type Invoice, type Quote } from "@/lib/leads/invoice";
+import { balance, isQuote, overdue } from "@/lib/leads/invoice";
+import { paperBy } from "@/lib/leads/paper";
 import { endDay, type Size } from "@/lib/leads/lead-desk";
 import { abandonNote } from "@/lib/booking/abandon";
 import { errorText } from "@/lib/utils";
@@ -342,15 +344,7 @@ function useLeadDetail({
 const READ_MS = 800;
 
 type Editing =
-  "contact" | "quote" | "remind" | "licence" | "snooze" | "merge" | "invoice" | "quoteDoc" | "deliver" | "payment" | `pay:${string}` | null;
-
-/** What came in on an invoice, one line: "Deposit $150 · Zelle $200 Dec 14 · $300 left". */
-const payLine = (inv: Invoice) =>
-  [
-    ...(inv.paid ? [`Deposit ${usd(inv.paid)}`] : []),
-    ...(inv.payments ?? []).map((p) => `${p.how.split(",")[0]} ${usd(p.amount)} ${dayLabel(p.at)}`),
-    `${usd(Math.max(0, balance(inv)))} left`,
-  ].join(" · ");
+  "contact" | "quote" | "remind" | "licence" | "snooze" | "merge" | "invoice" | "quoteDoc" | "deliver" | "payment" | `pay:${string}` | `edit:${string}` | `send:${string}` | null;
 
 /** The lead page's actions that do more than one PATCH: snooze, archive and stage (also on keys:
     R reply, S snooze, E archive, T task, 1 to 9 stage), and cancelling or marking a no-show on the booking the site made.
@@ -377,7 +371,10 @@ function useLeadActions({
   /** Triage by keyboard is on (lib/flags/leadkeys.ts): E is Done, H is Snooze too, Z undoes. Archive is in the menu. */
   putOff?: Pick<PutOff, "remember" | "take">;
 }) {
-  const [editing, setEditing] = React.useState<Editing>(null);
+  const [editing, setForm] = React.useState<Editing>(null);
+  /** A send counts down or goes out in the open form: no key, and nothing saved beside it, takes the form away and drops the send. */
+  const going = React.useRef(false);
+  const setEditing: typeof setForm = (v) => void (going.current || setForm(v));
   const [addingTask, setAddingTask] = React.useState(false);
   // `report`, then close the open editor once the change lands.
   // Any other change (a stage, a yes) leaves a form with text in it open. `form`: the change is that form's own save.
@@ -468,7 +465,8 @@ function useLeadActions({
     )
       desk("no-show", "Marked a no-show.");
   };
-  return { editing, setEditing, addingTask, setAddingTask, run, snoozeFor, archive, setStage, justQuoted, replyLink, cancelMine, noShow };
+  const hold = (on: boolean) => void (going.current = on);
+  return { editing, setEditing, hold, addingTask, setAddingTask, run, snoozeFor, archive, setStage, justQuoted, replyLink, cancelMine, noShow };
 }
 type LeadActions = ReturnType<typeof useLeadActions>;
 type SnoozeItem = { label: string; onClick: () => void } | { type: "divider" };
@@ -859,7 +857,7 @@ export function LeadDesk({
   const { any: typed, leave } = useHeldText();
   const [asked, setAsked] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
-  const [writing, setWriting] = React.useState<{ subject: string; text: string; n: number } | null>(null);
+  const [writing, setWriting] = React.useState<{ subject: string; text: string; n: number; /** The canceled invoice this mail tells them of. */ told?: string } | null>(null);
   const { lead, message, said, msgKey, proofs, log, missed, retry, patch, take } = useLeadDetail({ summary, initial, onChange, reload, quick, beside });
   const read = leadView(lead, summary, templates, now());
   // The record does not say who wrote last, its summary does: beside the list this step and the row's are the same.
@@ -951,6 +949,7 @@ export function LeadDesk({
           setAsked(true);
           setNote(say);
           refreshMail();
+          if (writing.told) run(patch({ invoiceCancel: { no: writing.told, what: "told" } }), say);
         }}
       />
     ) : null;
@@ -1165,7 +1164,35 @@ export function LeadDesk({
       {msgKey && (message.files?.length || message.picks?.length) ? <References msgKey={msgKey} enquiry={message} /> : null}
     </VStack>
   ) : null;
-  const money = (
+  const payFor = editing?.startsWith("pay:") ? lead?.invoices?.find((v) => v.no === editing.slice(4)) : undefined;
+  // The full form of a quote or an invoice, in place of the money section: a new one, or one made before and not sent.
+  const [paperHow, paperNo] = editing?.startsWith("edit:") ? ["edit" as const, editing.slice(5)] : editing?.startsWith("send:") ? ["send" as const, editing.slice(5)] : [];
+  const paperOf = paperNo && lead ? paperBy(lead, paperNo) : undefined;
+  const paperForm =
+    lead && (editing === "invoice" || editing === "quoteDoc" || paperOf) ? (
+      <PaperSheet
+        key={editing}
+        quote={editing === "quoteDoc" || (!!paperOf && isQuote(paperOf))}
+        paper={paperOf}
+        open={paperHow}
+        l={l}
+        full={lead}
+        patch={patch}
+        replyTo={replyTo}
+        onLead={(after) => {
+          if (after) take(after);
+          else retry();
+          refreshMail();
+        }}
+        hold={actions.hold}
+        done={() => {
+          setEditing(null);
+          // The form under the focus is going: back to the section it opened over.
+          requestAnimationFrame(() => (document.querySelector<HTMLElement>(".jgo-full") ?? document.querySelector<HTMLElement>('.jgo [aria-label="Edit money"]'))?.focus());
+        }}
+      />
+    ) : null;
+  const money = paperForm ?? (
     <VStack gap={3}>
       <Head title="Money">
         <Button
@@ -1275,79 +1302,34 @@ export function LeadDesk({
           onCancel={() => setEditing(null)}
         />
       ) : null}
-      {/* Invoices and quotes, newest first. The rows and design B are plain components: the sheet is its own page. */}
-      {lead && (lead.invoices?.length || lead.quotes?.length) ? (
-        <ul>
-          {[...(lead.invoices ?? []), ...(lead.quotes ?? [])]
-            .sort((a, b) => b.at.localeCompare(a.at))
-            .map((inv) => {
-              const chip = stateChip(inv, ymdPT(), dayLabel);
-              // Paid down by its payment rows: undo a payment to open it again, never "Mark unpaid".
-              const byRows = isSettled(inv) && !inv.paidAt && !!inv.payments?.length;
-              return (
-                <React.Fragment key={inv.no}>
-                  <InvoiceRow inv={inv} l={l} full={lead} />
-                  <li style={{ listStyle: "none" }}>
-                    <VStack gap={2}>
-                      {!isQuote(inv) && (inv.paid || inv.payments?.length) ? (
-                        <Text type="code" color="secondary">
-                          {payLine(inv)}
-                        </Text>
-                      ) : null}
-                      <HStack gap={2} vAlign="center" wrap="wrap">
-                        <Badge label={chip.label} variant={CHIP[chip.s]} />
-                        {isQuote(inv) ? (
-                          (inv as Quote).invoicedAs ? null : (
-                            <Button
-                              label="Make invoice"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => run(patch({ quoteToInvoice: inv.no }), "Invoice made.")}
-                            />
-                          )
-                        ) : (
-                          <>
-                            {isSettled(inv) ? null : (
-                              <Button
-                                label="Add payment"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setEditing(`pay:${inv.no}`)}
-                              />
-                            )}
-                            {byRows ? null : (
-                              <Button
-                                label={isSettled(inv) ? "Mark unpaid" : "Mark paid"}
-                                variant="ghost"
-                                size="sm"
-                                onClick={() =>
-                                  run(
-                                    patch({ invoicePaid: { no: inv.no, paid: !isSettled(inv) } }),
-                                    isSettled(inv) ? "Unpaid again." : "Marked paid.",
-                                  )
-                                }
-                              />
-                            )}
-                          </>
-                        )}
-                      </HStack>
-                      {editing === `pay:${inv.no}` ? (
-                        <PaymentForm
-                          amount={balance(inv)}
-                          onSave={(p) => run(patch({ payment: { ...p, invoice: inv.no } }), "Payment logged.", true)}
-                          onCancel={() => setEditing(null)}
-                        />
-                      ) : null}
-                    </VStack>
-                  </li>
-                </React.Fragment>
-              );
-            })}
-        </ul>
-      ) : null}
-      {editing === "invoice" && lead ? <InvoiceSheetB l={l} full={lead} patch={patch} done={() => setEditing(null)} /> : null}
-      {editing === "quoteDoc" && lead ? (
-        <InvoiceSheetB quote l={l} full={lead} patch={patch} done={() => setEditing(null)} />
+      {lead ? (
+        <PaperRows
+          l={l}
+          full={lead}
+          log={log}
+          act={(body, say) => run(patch(body), say)}
+          open={(d, how) => setEditing(`${how}:${d.no}`)}
+          write={(d) =>
+            setWriting({
+              subject: `Invoice ${d.no} is canceled`,
+              text: `Hi ${view.first},\n\nPlease ignore invoice ${d.no}. I canceled it, and nothing is due on it.\n\nThank you,\nJulian`,
+              n: (writing?.n ?? 0) + 1,
+              told: d.no,
+            })
+          }
+          paying={{
+            no: editing?.startsWith("pay:") ? editing.slice(4) : undefined,
+            open: (no) => setEditing(`pay:${no}`),
+            form: payFor ? (
+              <PaymentForm
+                key={payFor.no}
+                amount={balance(payFor)}
+                onSave={(p) => run(patch({ payment: { ...p, invoice: payFor.no } }), "Payment logged.", true)}
+                onCancel={() => setEditing(null)}
+              />
+            ) : null,
+          }}
+        />
       ) : null}
     </VStack>
   );
@@ -1562,7 +1544,7 @@ export function LeadDesk({
     const stage = listStage(l);
     const shoot = shootDay(l);
     const openTasks = (lead?.tasks ?? []).filter((t) => !t.doneAt).length;
-    const inMoney = !!editing && (["quote", "payment", "invoice", "quoteDoc", "licence"].includes(editing) || editing.startsWith("pay:"));
+    const inMoney = !!editing && (["quote", "payment", "invoice", "quoteDoc", "licence"].includes(editing) || /^(pay|edit|send):/.test(editing));
     return (
       <div className="jgl-rec">
         <div className="jgl-scroll" role={beside ? "region" : "main"} aria-label="Lead">
@@ -1914,7 +1896,7 @@ export function LeadDesk({
             </LayoutContent>
           }
         />
-        {phoneSize && reply && !sending ? <div style={{ ...frostBar, padding: 12 }}>{reply}</div> : null}
+        {phoneSize && reply && !sending && !paperForm ? <div style={{ ...frostBar, padding: 12 }}>{reply}</div> : null}
       </>
     );
   }
@@ -2020,7 +2002,7 @@ export function LeadDesk({
           ) : undefined
         }
       />
-      {phoneSize && reply ? <div style={{ ...frostBar, padding: 12 }}>{reply}</div> : null}
+      {phoneSize && reply && !paperForm ? <div style={{ ...frostBar, padding: 12 }}>{reply}</div> : null}
     </>
   );
 }

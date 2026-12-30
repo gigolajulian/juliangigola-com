@@ -7,7 +7,7 @@
 
 import { TZ, WEEK_MS } from "@/lib/time-zone";
 import type { MasterEntry } from "./activity-log";
-import { balance, isSettled, usdTrim } from "./invoice";
+import { balance, isOpen, usdTrim } from "./invoice";
 import type { Lead, LeadEvent } from "./leads";
 
 const day = (t: number) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric" }).format(new Date(t));
@@ -33,7 +33,7 @@ export function weeklyMail(all: (Lead & { id?: string })[], master: MasterEntry[
   const today = ymd(now);
   const stuck = leads.filter((l) => !l.archivedAt && l.flags?.includes("stuck"));
   const overdue = leads.flatMap((l) =>
-    (l.invoices ?? []).filter((v) => !isSettled(v) && v.b?.due && v.b.due < today).map((v) => ({ l, v })),
+    (l.invoices ?? []).filter((v) => isOpen(v) && v.b?.due && v.b.due < today).map((v) => ({ l, v })),
   );
 
   const block = (title: string, rows: string[]) => (rows.length ? [title, ...rows, ""] : []);
