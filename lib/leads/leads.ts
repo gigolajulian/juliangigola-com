@@ -123,7 +123,7 @@ export type Sent = { to: "client" | "hello@"; kind: string; booking?: string };
 export const ABANDON_MAIL = "abandon";
 /** Someone who left a paid session's details step with their email typed, and the lead that came of it. Gone once they
     book, write or are written to, or Julian moves it (`SUPERSEDES`). `mailed`: when the one follow-up was claimed. */
-export type Abandoned = { slug: string; slot?: string; at: string; mailed?: string };
+export type Abandoned = { slug: string; slot?: string; /** Picked on the details step (`lib/booking/extras.ts`). */ extras?: string; at: string; mailed?: string };
 
 /** Contract and model release, tracked from Confirmed on. */
 export const PAPER = ["Not sent", "Sent", "Signed", "Not needed"] as const;
@@ -429,7 +429,7 @@ export type Change = {
   deposit?: string;
   /** A booking a gift code paid for whole. */
   paidInFull?: "gift";
-  /** A booked session's fixed price (`SESSIONS[slug].from`): the lead's quote, only while it has none of his own. */
+  /** A booked session's fixed price (`SESSIONS[slug].from`): the lead's quote, while it has none of his own (an earlier booking's gives way). */
   quote?: number;
   flag?: Flag;
   /** Julian's own stage move (kind "stage"): any direction. */
@@ -451,7 +451,7 @@ export type Change = {
   /** An inquiry's brief as a plan (`lib/leads/shoot-brief.ts`): only while the lead has none, never over his. */
   plan?: ShootPlan;
   /** Kind "abandoned": the session (event slug) and the time they had picked, and the number they typed. */
-  abandoned?: { slug: string; slot?: string };
+  abandoned?: { slug: string; slot?: string; extras?: string };
   phone?: string;
   /** Kind "payment" from a Stripe payment that is not a deposit: settle a matching invoice. `invoiceNo` from the payment, when it names one. */
   settles?: boolean;
@@ -608,7 +608,9 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   if (c.deposit) next.deposit = c.deposit;
   // Each booking says whether a gift paid for it whole, so an earlier gift booking never labels a later card one.
   if (event.kind === "booking") next.paidInFull = c.paidInFull;
-  if (c.quote !== undefined && next.quote === undefined) next.quote = c.quote;
+  // A returning client: the quote an earlier booking brought is not his own, so the new booking's takes its place.
+  const booked = lead?.events.some((e) => e.kind === "booking" && e.total !== undefined && e.total === next.quote);
+  if (c.quote !== undefined && (next.quote === undefined || booked)) next.quote = c.quote;
   if (c.flag && !next.flags?.includes(c.flag)) next.flags = [...(next.flags ?? []), c.flag];
   if (c.snippet !== undefined) Object.assign(next, { snippet: c.snippet.replace(/\s+/g, " ").trim().slice(0, 140), refs: c.refs });
   if (c.source && !next.source) next.source = c.source.slice(0, 40);

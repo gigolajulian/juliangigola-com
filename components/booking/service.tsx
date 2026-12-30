@@ -8,6 +8,7 @@ import { PageFoot } from "@/components/site/foot";
 import { BookFlow } from "@/components/booking/book";
 import { DotList } from "@/components/booking/flow";
 import { Doors } from "@/components/site/doors";
+import { NewModels } from "@/components/booking/new-models";
 import { ServiceBar } from "@/components/booking/service-bar";
 import { BOOKING_PAGES, CITY_PAGES, bookingHref, type BookingPage, type GuidePage } from "@/lib/booking/service-pages";
 import { CAMPUS_GUIDES, campusHref } from "@/lib/graduation/campus-guides";
@@ -110,6 +111,7 @@ export function ServiceBook({ page, frames }: { page: BookingPage | GuidePage; f
           </div>
         </div>
         {page.slug === "san-francisco-photographer" ? <ClientBar /> : null}
+        {page.slug === "model-digitals" ? <NewModels /> : null}
         <div className="b-head seq-head" id="work">
           <h2>{page.gallery.label}</h2>
           {/* Headshots and Graduation show their whole gallery right here: the old address redirects back to this screen (next.config.ts), so a button would loop. */}

@@ -18,6 +18,9 @@ export const PRICES = {
   digitals: from("studio-digitals"),
   "model-test": rates.modelTest.from,
 };
+/** Digitals and Portraits booked as one visit, and what the Portraits add to it. */
+export const TOGETHER = PRICES.digitals + PRICES.portraits - rates.together.off;
+export const ADDED = PRICES.portraits - rates.together.off;
 export const EXTRAS = rates.extras;
 export const TRAVEL = rates.travel;
 /** A share of a price in dollars, to the cent. */

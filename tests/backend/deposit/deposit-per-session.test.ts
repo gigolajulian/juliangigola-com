@@ -9,7 +9,10 @@ import { priceLabel, SESSIONS } from "@/lib/booking/catalog";
 import { BookingLock } from "@/worker/booking-lock";
 import { recordLead } from "@/lib/leads/lead-store";
 import { DEFAULTS } from "@/lib/proofs/proof-model";
-import { DEPOSITS, EXTRAS, PRICES, share } from "@/tests/prices";
+import { termsOf } from "@/lib/proofs/terms";
+import { depositOfLead } from "@/lib/leads/invoice";
+import { fieldsOf } from "@/lib/leads/doc-send";
+import { DEPOSITS, EXTRAS, PRICES, share, TOGETHER } from "@/tests/prices";
 
 // Pinned clock, as in booking/manage-booking.test.ts: hours and the 48h window must not depend on the day.
 vi.useFakeTimers({ toFake: ["Date"] });
@@ -299,6 +302,138 @@ describe("extras", () => {
     await pay("portraits", DEPOSITS.portraits * 100);
     busy = [{ start: "2026-11-25T20:00:00.000Z", end: "2026-11-25T21:00:00.000Z", id: "x" }];
     expect((await act({ action: "reschedule", start: "2026-11-25T18:00:00.000Z" })).status).toBe(200);
+  });
+});
+
+describe("digitals with Portraits, one visit", () => {
+  const TOTAL = TOGETHER;
+  const HALF = TOTAL / 2;
+  const made = () => stripeCalls.find((c) => c.url.endsWith("/payment_intents"))?.form;
+
+  it("is $800 with $400 down, the offer as it stands (2026-12-29)", () => expect([TOTAL, HALF]).toEqual([800, 400]));
+
+  it("charges half of the whole, from the extras the server cleaned and never from the request", async () => {
+    const res = await open("digitals", "editorial");
+    expect(await res.json()).toMatchObject({ amount: HALF * 100 });
+    expect(made()!.get("amount")).toBe(String(HALF * 100));
+    expect(made()!.get("metadata[extras]")).toBe("editorial");
+  });
+
+  it.each([
+    ["digitals", undefined],
+    ["digitals", "Editorial"],
+    ["digitals", "editorial:1"],
+    ["digitals", "time,rush,second"],
+    ["portraits", "editorial"],
+    ["headshots", "time,editorial"],
+    ["graduation", "second,time,rush,editorial"],
+    ["model-test", "editorial"],
+  ] as const)("%s with %s keeps its own deposit", async (slug, extras) => {
+    expect((await open(slug, extras)).status).toBe(200);
+    expect(made()!.get("amount")).toBe(String(DEPOSITS[slug] * 100));
+    expect(made()!.get("metadata[extras]") ?? "").not.toContain("editorial");
+  });
+
+  it.each([
+    ["an earlier booking's quote gives way to this one's", PRICES.digitals, TOTAL],
+    ["a quote of his own stays", 500, 500],
+  ])("%s", async (_what, quote, now) => {
+    await recordLead(ctx.env as never, "qa@example.com", {
+      event: { at: "2026-10-01T18:00:00Z", kind: "booking", ref: "earlier", note: "Studio digitals", total: PRICES.digitals },
+      name: "Q",
+      quote,
+    });
+    await open("digitals", "editorial");
+    await pay("digitals", HALF * 100);
+    expect((await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!.quote).toBe(now);
+  });
+
+  it("books 105 minutes and says the right figures on the event, the mails, the lead and the refund", async () => {
+    await open("digitals", "editorial");
+    expect((await pay("digitals", HALF * 100)).status).toBe(200);
+    expect(Date.parse(busy[0].end) - Date.parse(busy[0].start)).toBe(105 * 6e4);
+    const words = "portraits in the same visit";
+    for (const text of [events[0].description, String(mail.sent.at(-1)!.text)]) {
+      expect(text).toContain(`Extras: ${words}`);
+      expect(text).toContain(`Due after the shoot: $${TOTAL - HALF}`);
+      expect(text).not.toContain("NOT SAVED");
+    }
+    const confirm = String(client.sent.at(-1)!.text);
+    expect(confirm).toContain("105 minutes");
+    expect(confirm).toContain(`Extras: ${words}`);
+    expect(confirm).toContain("Photos: 6 digitals, unretouched, and 15 retouched photos included. You can add more from your gallery for $25 each.");
+    expect(confirm).toContain(`Deposit paid: $${HALF}.00`);
+    expect(confirm).toContain(`The balance, $${TOTAL - HALF}, is due after the shoot.`);
+    const lead = (await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!;
+    expect(lead.quote).toBe(TOTAL);
+    expect(lead.events.find((e) => e.kind === "booking")).toMatchObject({ total: TOTAL, photos: 15 });
+    expect(depositOfLead(lead)).toBe(HALF);
+    expect(termsOf(lead, []).included).toBe(15);
+    expect(fieldsOf(lead, { kind: "invoice" } as never)).toEqual({
+      desc: "Studio digitals and portraits",
+      amount: String(TOTAL),
+      photos: "15",
+      paid: String(HALF),
+    });
+
+    await cancel();
+    expect(stripeCalls.find((c) => c.url.endsWith("/refunds"))!.form.get("amount")).toBe(String(HALF * 90));
+    expect(String(client.sent.at(-1)!.text)).toContain(`$${share(HALF, 90)} of your $${HALF} deposit is refunded`);
+  });
+
+  it("returns 70% between 24 and 48 hours", async () => {
+    await open("digitals", "editorial");
+    await pay("digitals", HALF * 100);
+    const was = Date.now();
+    vi.setSystemTime(new Date(Date.parse(WHEN) - 30 * 36e5));
+    await cancel();
+    vi.setSystemTime(was);
+    expect(stripeCalls.find((c) => c.url.endsWith("/refunds"))!.form.get("amount")).toBe(String(HALF * 70));
+  });
+
+  it("refuses a time with room for the digitals alone, and moves only to one with room for both", async () => {
+    // noon: 45 minutes and the hour after it fit before it, 105 do not
+    const noon = (day: string) => [{ start: `${day}T20:00:00.000Z`, end: `${day}T21:00:00.000Z`, id: "x" }];
+    busy = noon("2026-11-18");
+    expect((await open("digitals", "editorial")).status).toBe(409);
+    expect(made()).toBeUndefined();
+    busy = [];
+    await open("digitals", "editorial");
+    await pay("digitals", HALF * 100);
+    busy = noon("2026-11-25");
+    expect((await act({ action: "reschedule", start: "2026-11-25T18:00:00.000Z" })).status).toBe(409);
+    busy = [];
+    const res = await act({ action: "reschedule", start: "2026-11-25T18:00:00.000Z" });
+    expect(await res.json()).toMatchObject({ record: { end: "2026-11-25T19:45:00.000Z", long: true, deposit: HALF } });
+  });
+
+  it("still sells the digitals alone at that time", async () => {
+    busy = [{ start: "2026-11-18T20:00:00.000Z", end: "2026-11-18T21:00:00.000Z", id: "x" }];
+    expect((await open("digitals")).status).toBe(200);
+  });
+
+  it("charges nothing when the booking Worker is older than the site, and gives the time back", async () => {
+    const lock = new BookingLock({ storage: new FakeStore() }, { GCAL_OAUTH: OAUTH });
+    // The Worker before this extra: it drops what it does not know and answers no length.
+    const old = async (r: Request) => {
+      const { op, arg } = (await r.json()) as { op: string; arg: { extras?: string } };
+      if (op === "hold") delete arg.extras;
+      const res = await lock.fetch(new Request(r.url, { method: "POST", body: JSON.stringify({ op, arg }) }));
+      const out = (await res.json()) as { minutes?: number };
+      if (op === "hold") delete out.minutes;
+      return Response.json(out, { status: res.status });
+    };
+    ctx.env.BOOKING_LOCK = fakeLock({ fetch: old } as never);
+    expect((await open("digitals", "editorial")).status).toBe(503);
+    expect(made()).toBeUndefined();
+    // the hold is gone, and every other booking goes on
+    expect((await open("digitals")).status).toBe(200);
+  });
+
+  it("charges nothing when the lock does not answer", async () => {
+    ctx.env.BOOKING_LOCK = undefined;
+    expect((await open("digitals", "editorial")).status).toBe(503);
+    expect(made()).toBeUndefined();
   });
 });
 

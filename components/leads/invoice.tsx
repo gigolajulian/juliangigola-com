@@ -23,6 +23,7 @@ import {
   type InvoiceDetails,
   type InvoiceFrom,
 } from "@/lib/leads/invoice";
+import { BOTH, bookedBoth } from "@/lib/leads/rates";
 import { framed, loadImage, coverFit, shrink, toneFor } from "@/lib/leads/invoice-photo";
 import { dayLabel, deskCall, plusDays, ymdPT } from "@/lib/leads/lead-desk";
 import { adminCall } from "@/lib/admin/admin-call";
@@ -436,7 +437,7 @@ export function InvoiceSheetB({
     email: mailable(l.email) ? l.email : "",
   });
   const [lines, setLines] = React.useState<LineB[]>([
-    { desc: kindOf(l.kind) ?? "Photography", sub: "", amt: full.quote !== undefined ? String(full.quote) : "" },
+    { desc: bookedBoth(full) ? BOTH.name : (kindOf(l.kind) ?? "Photography"), sub: "", amt: full.quote !== undefined ? String(full.quote) : "" },
   ]);
   const [paid, setPaid] = React.useState(full.deposit ? String(depositOfLead(full)) : "0");
   const [depositNote, setDepositNote] = React.useState("Paid at booking");

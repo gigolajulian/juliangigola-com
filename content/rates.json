@@ -16,10 +16,15 @@
     "second": 100,
     "rush": 100
   },
+  "together": {
+    "off": 100,
+    "digitals": 6
+  },
   "offers": {
     "portraits": ["time", "rush"],
     "headshots": ["time"],
-    "graduation": ["second", "time", "rush"]
+    "graduation": ["second", "time", "rush"],
+    "digitals": ["editorial"]
   },
   "travel": {
     "free": 12,

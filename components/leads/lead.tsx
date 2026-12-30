@@ -1028,7 +1028,7 @@ export function LeadDesk({
         <Banner
           status="info"
           title="Left the booking"
-          description={`${abandonNote(l.abandoned.slug, l.abandoned.slot)}. They typed their email on the details step and did not go on to the deposit.${
+          description={`${abandonNote(l.abandoned.slug, l.abandoned.slot, l.abandoned.extras)}. They typed their email on the details step and did not go on to the deposit.${
             l.abandoned.mailed ? ` The follow-up email went out ${dayLabel(l.abandoned.mailed)}.` : ""
           }`}
         />
