@@ -54,7 +54,7 @@ async function paperOn(env: CloudflareEnv, draft: Draft, no: string, key?: strin
   const doc = at?.lead && (no ? paperBy(at.lead, no) : paperOnDraft(at.lead, draft.id));
   const own = at && doc ? paperId(at.id, doc) : undefined;
   if (!at?.lead || !doc || (no && key && key !== own))
-    return no ? { why: { status: "not-sent", error: `${paperName({ no })} is not on the lead this mail goes to. Nothing was sent.` } } : {};
+    return no ? { why: { status: "not-sent", error: `${paperName({ no })} is not on the lead this mail goes to. Nothing was sent. If you just made it, send again.` } } : {};
   const found = { no: doc.no, key: own };
   const may = mayGo(at.lead, isQuote(doc) ? "quote" : "invoice", doc.no);
   if ("say" in may) return { ...found, why: { status: "stopped", error: may.say, lead: { ...at.lead, id: at.id } } };
@@ -87,16 +87,14 @@ export async function POST(request: Request) {
   try {
     draft = await readDraft(env.GCAL_OAUTH, id);
   } catch (e) {
-    if (no) return unknown("send: draft read", e);
-    logged("send: draft read")(e);
+    // For every mail: a paper's own draft is known only once it is read.
+    return unknown("send: draft read", e);
   }
   // Only the version he saw can go from here. Any other, or a draft that is gone, only asks the lock what became of it.
   let paper: Awaited<ReturnType<typeof paperOn>> = {};
   if (draft?.messageId === messageId)
     try {
       paper = await paperOn(env, draft, no, key);
-      // A send of this draft that is under way or done is the lock's to answer.
-      if (paper.why && !(await lockOp(env, "sendState", id)).record) return json(paper.why, 409);
     } catch (e) {
       return unknown("send: paper check", e);
     }
@@ -104,10 +102,13 @@ export async function POST(request: Request) {
 
   let result;
   try {
-    result = await lockOp(env, "sendDraft", { id, messageId, paper: paper.key ?? key });
+    // A send of this draft that is under way or done is the lock's to answer, also for a paper that may not go: asked with no
+    // version that can match, so this never sends.
+    result = await lockOp(env, "sendDraft", paper.why ? { id, messageId: "none" } : { id, messageId, paper: paper.key ?? key });
   } catch (e) {
     return unknown("send: lock", e);
   }
+  if (paper.why && result.status !== "sent" && result.status !== "unknown") return json(paper.why, 409);
   if (result.status === "sent" && !result.again && draft?.track && result.record.sentId)
     await lockOp(env, "mailSent", {
       track: draft.track,

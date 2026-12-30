@@ -3,7 +3,7 @@ import { FakeKV, FakeStore, fakeLock, GOOGLE_OAUTH, TEST_ACCESS, LEADS_KEY } fro
 import { forgetToken } from "@/lib/google";
 import { readLead, writeLead } from "@/lib/leads/lead-store";
 import { applyLeadEvent, type Lead } from "@/lib/leads/leads";
-import { paperBy, paperId } from "@/lib/leads/paper";
+import { draftOf, paperBy, paperId } from "@/lib/leads/paper";
 import { mailChanges } from "@/lib/leads/sync/gmail-sync";
 import { sealer } from "@/lib/seal";
 import { BookingLock } from "@/worker/booking-lock";
@@ -174,6 +174,21 @@ describe("a send by number", () => {
     expect(sends).toBe(0);
   });
 
+  it("an earlier try settled meanwhile as not sent does not let a paid paper go", async () => {
+    await seed();
+    const d = await make();
+    broken = "before";
+    await send(d);
+    broken = "";
+    const l = await stored();
+    await seed({ events: l.events, invoices: [{ ...l.invoices![0], paidAt: AT }] });
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 3 * 60_000);
+    const both = await Promise.all([send(d), send(d)]);
+    vi.restoreAllMocks();
+    expect(both.map((r) => [r.code, r.status])).toEqual([[409, "stopped"], [409, "stopped"]]);
+    expect(sends).toBe(0);
+  });
+
   it("asking after an earlier try sends nothing, and hears about the draft, not the paper", async () => {
     await seed();
     expect(await send({ ...(await make({ file: undefined })), messageId: "none" })).toMatchObject({ status: "edited" });
@@ -197,7 +212,7 @@ describe("a send by number", () => {
     expect(await send(await make({ to: "sam@example.com" }))).toMatchObject({ code: 409, status: "not-sent" });
     const d = await make();
     broken = "draft";
-    expect(await send(d)).toMatchObject({ code: 503, status: "unknown" });
+    for (const body of [undefined, {}]) expect(await send(d, body)).toMatchObject({ code: 503, status: "unknown" });
     expect(sends).toBe(0);
   });
 
@@ -245,6 +260,16 @@ describe("an ordinary mail", () => {
     expect(await send(await make({ paper: undefined, file: undefined }), {})).toMatchObject({ status: "sent" });
     expect(await send(await make({ paper: undefined, file: undefined, subject: "Re: Invoice 1226" }), {})).toMatchObject({ status: "sent" });
     const now = await synced(await stored(), "s2");
+    expect([now.stage, now.invoices!.some((i) => i.sentAt)]).toEqual(["Shot", false]);
+  });
+
+  it("that named a paper is never taken for that paper's own mail, so the paper is not called sent", async () => {
+    await seed();
+    const d = await make({ paper: undefined, file: undefined, subject: "Re: Invoice 1226" });
+    expect(draftOf(await stored(), paperBy(await stored(), "1226")!)).toBeUndefined();
+    await send(d, {});
+    await send({ ...d, messageId: "none" });
+    const now = await stored();
     expect([now.stage, now.invoices!.some((i) => i.sentAt)]).toEqual(["Shot", false]);
   });
 

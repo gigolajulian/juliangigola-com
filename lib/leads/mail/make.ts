@@ -14,7 +14,7 @@ export type DraftMail = { to: string; subject: string; text: string; replyTo?: s
 
 /**
  * Saves the draft (new, or `id` updated in place) with tracking on unless `tracked` is false, keeping `track`
- * across edits, and logs "drafted" on the lead with `note` (the subject by default) and `paper`, the number of the quote or invoice on it.
+ * across edits, and logs "drafted" on the lead with `note` (the subject by default) and `paper`, the number of the quote or invoice on it ("" for an ordinary mail).
  */
 export async function makeDraft(
   env: DraftEnv,
@@ -43,7 +43,7 @@ export async function makeDraft(
     if (!noted) draft = await saveDraft(env.GCAL_OAUTH, { to, subject, text, replyTo, file }, draft.id);
   }
   await recordLead(env, to, {
-    event: { at: new Date().toISOString(), kind: "drafted", ref: draft.id, note: (o.note ?? subject).slice(0, 120), ...(o.paper ? { paper: o.paper } : {}) },
+    event: { at: new Date().toISOString(), kind: "drafted", ref: draft.id, note: (o.note ?? subject).slice(0, 120), paper: o.paper ?? "" },
   });
   return draft;
 }

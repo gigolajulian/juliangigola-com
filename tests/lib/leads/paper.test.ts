@@ -138,6 +138,13 @@ describe("marking it sent", () => {
     const read = applyLeadEvent(both({ stage: "Shot" }), "ana@example.com", sync("Invoice 1226"));
     expect(applyLeadEvent(read, read.email, desk)).toBe(read);
   });
+
+  it("a mail logged as carrying none, or another, is not made to carry one by a later answer", () => {
+    for (const paper of ["", "1226-2"]) {
+      const l = both({ stage: "Shot", events: [{ at: T(11), kind: "replied", ref: "s1", note: "Re: Invoice 1226", paper }] });
+      expect(applyLeadEvent(l, l.email, { event: { at: T(12), kind: "replied", ref: "s1", paper: "1226" } })).toBe(l);
+    }
+  });
 });
 
 describe("the Gmail draft of a paper", () => {
@@ -146,6 +153,7 @@ describe("the Gmail draft of a paper", () => {
     expect(draftOf(at({ paper: "Q1226", note: "For Friday" }), quote())).toBe("d1");
     expect(draftOf(at({ note: "Quote Q1226, portraits" }), quote())).toBe("d1");
     expect(draftOf(at({ paper: "Q1226-2", note: "Quote Q1226" }), quote())).toBeUndefined();
+    expect(draftOf(at({ paper: "", note: "Re: Quote Q1226" }), quote())).toBeUndefined();
     // The number came back after a paper was deleted: that draft was the old one's.
     expect(draftOf(at({ paper: "Q1226", at: T(9) }), quote())).toBeUndefined();
     expect(paperOnDraft(at({ paper: "Q1226" }), "d1")?.no).toBe("Q1226");

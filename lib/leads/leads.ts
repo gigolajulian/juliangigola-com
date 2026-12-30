@@ -115,8 +115,8 @@ export type LeadEvent = {
   deposit?: number;
   /** kind "booking": the photos the session promised that day (`photoCount`), which its gallery includes. */
   photos?: number;
-  /** Kind "drafted" or "replied" from the desk: the number of the paper on that mail (`lib/leads/paper.ts`). "" on a sent mail
-      that names one and carries none. Unset on mail sent outside the desk. */
+  /** Kind "drafted" or "replied" from the desk: the number of the paper on that mail (`lib/leads/paper.ts`). "" on a draft
+      made for none, and on a sent mail that names one and carries none. Unset on mail from outside the desk. */
   paper?: string;
   /** Kind "mail": who it went to, which mail, and the booking it was about. */
   mail?: Sent;
@@ -478,7 +478,8 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   const { event } = c;
   if (lead && event.ref && lead.events.some((e) => e.kind === event.kind && e.ref === event.ref)) {
     // The Gmail sync read the desk's mail first: the paper it carried is still marked, by its number.
-    const marked = event.kind === "replied" && event.paper ? markSent(lead, { no: event.paper }, event.at, event.ref) : lead;
+    const was = lead.events.find((e) => e.kind === event.kind && e.ref === event.ref)!.paper;
+    const marked = event.kind === "replied" && event.paper && (was === undefined || was === event.paper) ? markSent(lead, { no: event.paper }, event.at, event.ref) : lead;
     return marked === lead ? lead : tidy(marked);
   }
 
