@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.700
+
+Graduation is 500 dollars, and every session's deposit is half its price.
+
 ## v3.0.699
 
 Studio digitals and Portraits can be booked in one visit: 800 dollars, half down, 105 minutes.
