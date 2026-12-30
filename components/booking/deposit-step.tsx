@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { depositFor } from "@/lib/leads/deposit-terms";
+import { depositWith } from "@/lib/booking/extras";
 import type { Status } from "@/lib/booking/deposit";
 import { DEPOSIT_POLICY, MINI_POLICY, type Booking } from "@/lib/booking/rules";
 import { getJson, postJson } from "@/lib/http";
@@ -205,7 +205,7 @@ export function DepositStep({
   /** One source for every pay button: when it takes a tap, and what it says while busy (null: its own idle words). */
   const canPay = (stage === "ready" && (complete || !!sim)) || (!!sim && stage === "loading");
   // The session's deposit in dollars, for the words and the wallet sheet; the server sets the charge itself.
-  const usd = price ?? depositFor(body.slug);
+  const usd = price ?? depositWith(body.slug, body.extras);
   const payLabel =
     stage === "paying"
       ? "Paying"
@@ -225,7 +225,7 @@ export function DepositStep({
   const make = async (): Promise<{ clientSecret: string; intentId: string } | null> => {
     const key = JSON.stringify(body);
     if (kept.current?.key === key) return kept.current.made;
-    const r = await postJson<{ clientSecret: string; intentId: string }>("/api/deposit", { ...body, hold: holdId() });
+    const r = await postJson<{ clientSecret: string; intentId: string; amount?: number }>("/api/deposit", { ...body, hold: holdId() });
     if (!r.ok && (r.code === "taken" || r.code === "held")) {
       setStage(r.code);
       return null;
@@ -233,6 +233,8 @@ export function DepositStep({
     if (!r.ok) throw new Error(r.error ?? String(r.status));
     held.current = true;
     const made = r.data;
+    // Never charge a figure the button did not say: mid-deploy, the server can still be on the other deposit. The hold goes back on leaving.
+    if (made.amount !== undefined && made.amount !== usd * 100) throw new Error("amount");
     // References ride beside the intent before the charge, so the "Deposit paid" mail finds them. Never in the way of paying.
     if (refs) await fetch(`/api/deposit/${encodeURIComponent(made.intentId)}`, { method: "PUT", body: refs }).catch(() => {});
     kept.current = { key, made };

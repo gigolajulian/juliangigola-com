@@ -4,7 +4,7 @@ import { CONTRACT_TEMPLATES } from "@/lib/contracts/contract";
 import { fineId, ownRate, SITE_RATES, strays, usd } from "@/lib/leads/rates";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { depositFor } from "@/lib/leads/deposit-terms";
-import { TRAVEL } from "@/tests/prices";
+import { ADDED, TOGETHER, TRAVEL } from "@/tests/prices";
 
 /* Every rate on one list (lib/leads/rates.ts). Private figures here are made up. */
 
@@ -64,6 +64,14 @@ describe("an old price in a sentence that names its session", () => {
   const rate = (id: string) => SITE_RATES.find((r) => r.id === id)!;
   const said = (text: string) => strays([{ from: "A", text }], all).map((o) => o.said);
   const [p, h] = [rate("portraits"), rate("headshots")];
+
+  it("knows what digitals cost with Portraits, and takes that for no other session", () => {
+    const both = TOGETHER;
+    expect(said(`Digitals with portraits are ${usd(both)}, with a ${usd(both / 2)} deposit.`)).toEqual([]);
+    expect(said(`Portraits in the same visit add ${usd(ADDED)}.`)).toEqual([]);
+    for (const n of [ADDED, both]) expect(said(`Portraits are ${usd(n)}.`)).toEqual([usd(n)]);
+    expect(said(`Headshots are ${usd(both)}.`)).toEqual([usd(both)]);
+  });
 
   it("is held to that session, not to any rate that happens to match", () => {
     expect(said(`Portraits are ${usd(h.price!)}.`)).toEqual([usd(h.price!)]);
