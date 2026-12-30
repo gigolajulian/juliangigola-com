@@ -85,11 +85,11 @@ describe("publishDraft and a price that cannot go on the site", () => {
     });
 
   it("refuses it before anything is read or written, and says which and why", async () => {
-    for (const bad of [0, -1, 450.5, 100]) expect(await publish(bad)).toEqual({ error: expect.stringMatching(/^Not published\. Portraits price: /) });
+    for (const bad of [0, -1, 450.5, 10]) expect(await publish(bad)).toEqual({ error: expect.stringMatching(/^Not published\. Portraits price: /) });
     expect(fetch).not.toHaveBeenCalled();
     expect(gh.commitFiles).not.toHaveBeenCalled();
   });
-  it("publishes a price above the deposit, and one left empty", async () => {
+  it("publishes a price that leaves a deposit of half, and one left empty", async () => {
     for (const ok of [600, null]) expect(await publish(ok)).not.toHaveProperty("error");
     expect(gh.commitFiles).toHaveBeenCalledTimes(2);
   });

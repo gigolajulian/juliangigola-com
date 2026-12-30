@@ -1,11 +1,4 @@
 {
-  "deposits": {
-    "portraits": 250,
-    "headshots": 200,
-    "graduation": 200,
-    "digitals": 150,
-    "model-test": 100
-  },
   "modelTest": {
     "from": 400,
     "includes": ["One hour", "One styled look", "5 retouched photos"],

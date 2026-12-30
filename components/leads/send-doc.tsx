@@ -159,7 +159,7 @@ export function SendDoc({
   const asDoc = page as Invoice;
   const amount = docAmount(kind, asDoc);
   const text = typed ?? docMail(kind, first, asDoc);
-  const words = pageWords(asDoc, quote ? depositOfLead(lead) : 0);
+  const words = pageWords(asDoc, quote ? depositOfLead({ ...lead, quotes: made ? [made] : undefined }) : 0);
 
   const { left, start: startWindow, stop } = useUndoWindow((say) => {
     setNote(say);

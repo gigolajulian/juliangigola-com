@@ -11,6 +11,7 @@ import type { Category } from "@/lib/leads/reply/sort";
 import { writeProof } from "@/lib/proofs/proof-store";
 import type { Proof } from "@/lib/proofs/proof-model";
 import { sealer } from "@/lib/seal";
+import { DEPOSITS } from "@/tests/prices";
 import { FakeKV, LEADS_KEY } from "../fakes";
 
 /* What a reply draft knows about prices, and which figures it may say. Made-up people only. */
@@ -21,7 +22,7 @@ const line = (name: string) => FACTS.split("\n").find((l) => l.startsWith(`${nam
 
 describe("the facts", () => {
   it("hold each extra under the sessions that offer it, the travel steps, the deposit terms and the model test, from the site's files", () => {
-    const { extras: x, travel: t, modelTest: m, deposits: d } = RATES;
+    const { extras: x, travel: t, modelTest: m } = RATES;
     expect(line("Portraits")).toContain(`30 more minutes, a third look, $${x.time}; Photos in 48 hours, $${x.rush}.`);
     expect(line("Graduation")).toContain(`Second graduate, $${x.second}`);
     expect(line("Headshots")).toContain("Photos in 48 hours: not available for Headshots, the turnaround stays 3 business days.");
@@ -30,7 +31,7 @@ describe("the facts", () => {
     expect(FACTS).toContain(`Up to ${t.nearMiles} miles, like Palo Alto or Fremont, $${t.near}; Up to ${t.farMiles} miles, like San Francisco or Oakland, $${t.far}; farther by quote. The miles are one way, and the fee is added once to the session. Weddings, teams and commissions`);
     expect(FACTS).toContain(DEPOSIT_POLICY);
     function m2() {
-      return [`$${m.from}`, `$${d["model-test"]} deposit`, ...m.includes, m.turnaround];
+      return [`$${m.from}`, `$${DEPOSITS["model-test"]} deposit`, ...m.includes, m.turnaround];
     }
   });
 

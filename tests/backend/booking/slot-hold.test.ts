@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEPOSITS } from "@/tests/prices";
 import { FakeKV, FakeStore, fakeLock, reply } from "../fakes";
 import { forgetToken } from "@/lib/google";
 import { lockOp } from "@/lib/lock/client";
@@ -32,6 +33,8 @@ const BODY = {
   name: "QA One",
   email: "one@example.com",
   hold: "11111111-1111-4111-8111-111111111111",
+  /** The deposit the page showed, as the card sends it. */
+  shown: DEPOSITS.portraits,
 };
 const OTHER = { ...BODY, name: "QA Two", email: "two@example.com", hold: "22222222-2222-4222-8222-222222222222" };
 const WHSEC = "whsec_test";

@@ -49,7 +49,7 @@ import { stripe } from "@/lib/stripe";
 import { CURRENCY, DEPOSIT_KIND, DEPOSIT_SESSIONS, LEGACY_DEPOSIT, takesDeposit } from "@/lib/leads/deposit-terms";
 import { logged } from "@/lib/utils";
 import { miniOf } from "@/lib/booking/minis";
-import { depositWith, keptExtras, lostExtras, owedOn, plusTravel } from "@/lib/booking/extras";
+import { depositWith, keptExtras, lostExtras, owedOn, plusTravel, totalOf } from "@/lib/booking/extras";
 /** The charge in cents for a session and its extras. Throws on a slug that takes no deposit: `parseBooking` lets none through. */
 export function amountOf(slug: string, extras?: string): number {
   if (!takesDeposit(slug)) throw new Error("Not a paid session.");
@@ -97,6 +97,9 @@ export function intentForm(b: Booking, hold?: string, take?: string): { [k: stri
   // Marks the site's own intents: the webhook leaves every other payment
   // on the account (invoices, payment links) alone.
   form["metadata[kind]"] = DEPOSIT_KIND;
+  // What the whole costs as they saw it: the booking keeps it if a price changes before the webhook.
+  const total = totalOf(b.slug, b.extras);
+  if (total != null) form["metadata[total]"] = String(total);
   if (hold) form["metadata[hold]"] = hold;
   if (take) form["metadata[take]"] = take;
   return form;
@@ -343,8 +346,9 @@ export async function bookDeposit(
     // any refund: a book by intent returns the booking it already made (`bookOwn`) instead of booking twice.
     // `hold`: the time this intent held while the card was paid (`holdOwn`), open to this booking only.
     const hold = metadata?.hold;
+    const total = Number(metadata?.total);
     const book = () =>
-      lockOp(env, "book", { ...want, intent, deposit: usd, ...(created ? { at: created } : {}), ...(hold ? { hold } : {}) });
+      lockOp(env, "book", { ...want, intent, deposit: usd, ...(total > 0 ? { total } : {}), ...(created ? { at: created } : {}), ...(hold ? { hold } : {}) });
     const own = await book()
       .catch(async (e: unknown) => {
         console.error("deposit book", String(e));
