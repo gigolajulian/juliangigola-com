@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.698
+
+The portfolio's filter row only moves sideways on a phone.
+
 ## v3.0.697
 
 A client's page on the Leads desk is one overview, and sends a quote or an invoice with its PDF.
