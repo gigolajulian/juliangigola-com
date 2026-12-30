@@ -2,7 +2,7 @@ import type * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { DepositStep, type DepositBody } from "@/components/booking/deposit-step";
-import { DEPOSITS } from "@/tests/prices";
+import { DEPOSITS, PRICES } from "@/tests/prices";
 
 vi.stubGlobal(
   "fetch",
@@ -47,6 +47,12 @@ describe("DepositStep", () => {
     expect(await screen.findByText("The payment form did not load.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Edit details" })).toBeTruthy();
+  });
+
+  it("names the deposit the server charges when editorial portraits are added", () => {
+    const both = { ...body, slug: "digitals", extras: "editorial" };
+    render(<DepositStep shell={shell} body={both} rows={rows} onBooked={() => {}} onTaken={() => {}} onBack={() => {}} />);
+    expect(screen.getByRole("button", { name: `Pay $${(PRICES.digitals + PRICES["model-test"]) / 2} deposit` })).toBeTruthy();
   });
 
   it("shows the bill and holds Pay while the card fields load", () => {

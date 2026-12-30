@@ -19,7 +19,8 @@
   "offers": {
     "portraits": ["time", "rush"],
     "headshots": ["time"],
-    "graduation": ["second", "time", "rush"]
+    "graduation": ["second", "time", "rush"],
+    "digitals": ["editorial"]
   },
   "travel": {
     "free": 12,

@@ -12,7 +12,7 @@
  * never from a file in the repo.
  * ─────────────────────────────────────────────────────────────── */
 import { CONTENT } from "@/lib/content";
-import { EXTRA_PRICE, extraName, offersOf } from "@/lib/booking/extras";
+import { EDITORIAL_GETS, EXTRA_PRICE, extraName, minutesOfExtra, offersOf } from "@/lib/booking/extras";
 import { DEPOSIT_POLICY } from "@/lib/booking/rules";
 import { TRAVEL_NOTE, TRAVEL_ROWS } from "@/lib/booking/travel";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
@@ -57,7 +57,8 @@ const offer = ({ name, slug, from, includes, turnaround }: Offer) => {
   const extras = has.map((k) => `${extraName(slug, k)}, $${EXTRA_PRICE[k]}`);
   // Said outright: asked for a rush headshot, the model offered another session's rush.
   const rush = has.includes("rush") ? "" : ` Photos in 48 hours: not available for ${name}, the turnaround stays ${turnaround}.`;
-  return `${name}: ${from ? `$${from}` : "priced by quote, no set price"}.${deposit} Includes ${includes.join(", ")}. Turnaround ${turnaround}.${extras.length ? ` Can add: ${extras.join("; ")}.` : ""}${rush}`;
+  const both = has.includes("editorial") ? ` Editorial portraits add ${minutesOfExtra("editorial")} minutes, ${EDITORIAL_GETS}, back in ${RATES.modelTest.turnaround}; the deposit is then half of the total.` : "";
+  return `${name}: ${from ? `$${from}` : "priced by quote, no set price"}.${deposit} Includes ${includes.join(", ")}. Turnaround ${turnaround}.${extras.length ? ` Can add: ${extras.join("; ")}.` : ""}${both}${rush}`;
 };
 
 /** The facts the model may quote, from the same files the site's pages, booking and mails read, so a price is typed in one place. */

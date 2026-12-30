@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { extraLines, extraMinutes, extrasTotal, extraWords, parseExtras } from "@/lib/booking/extras";
+import { depositWith, extraLines, extraMinutes, extrasTotal, extraWords, parseExtras } from "@/lib/booking/extras";
 import { ExtrasPicker } from "@/components/booking/picker/extras-picker";
 import { cn, emailProblem } from "@/lib/utils";
 import { DepositStep, LEFT_ROW } from "@/components/booking/deposit-step";
@@ -11,7 +11,7 @@ import { Calendar, rove } from "@/components/booking/flow";
 import { weekdayDateLabel, localDayKey, weekCells } from "@/components/booking/picker/dates";
 import { Waitlist, waitsFor } from "@/components/booking/waitlist";
 import { DEPOSIT_POLICY, duration, MINI_POLICY } from "@/lib/booking/rules";
-import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
+import { takesDeposit } from "@/lib/leads/deposit-terms";
 import { clockLabel } from "@/lib/booking/clock";
 import { emailBlur, type Shell } from "@/components/enquiry/flow";
 import { Icon } from "@/components/site/icon";
@@ -203,10 +203,14 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
   } = l;
   const { v3steps, v3sub } = stepsCopy(paid, slug, full);
   const wall = !!skin.wall;
-  // the extra half hour counts once it is picked, from the details on
-  const long = length + (step === "pick" ? 0 : extraMinutes(slug, extras));
+  // editorial portraits on a digitals visit: they change the deposit, so the lines that state one say so
+  const both = !!parseExtras(slug, extras).editorial;
+  // the extra half hour counts once it is picked, from the details on; editorial portraits are on from the times
+  const long = length + (step === "pick" && !both ? 0 : extraMinutes(slug, extras));
   const end = pick.min + long;
-  const usd = full?.price ?? depositFor(slug);
+  /** "10 to 11:45 AM", but "11 AM to 12:45 PM". */
+  const sameHalf = pick.min < 720 === end < 720;
+  const usd = full?.price ?? depositWith(slug, extras);
   const range = `${clockLabel(pick.min)} to ${clockLabel(end)}`;
   // the zone the times are in (Pacific for a shoot in person), on every line that states one (review F1)
   const abbr = zoneAbbr(pick.start, tz);
@@ -477,7 +481,13 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       >
         {shell({
           head: "Your details",
-          sub: wall ? `${skin.name}, ${pickLabel(pick)} ${abbr}` : undefined,
+          sub: wall ? (
+            <span aria-live="polite">
+              {both
+                ? `${skin.name} and editorial portraits, ${sameHalf ? pickLabel(pick).replace(/ [AP]M$/, "") : pickLabel(pick)} to ${hourLabel(end)} ${abbr}`
+                : `${skin.name}, ${pickLabel(pick)} ${abbr}`}
+            </span>
+          ) : undefined,
           back: wall ? () => (setBad({}), backTo("pick")) : undefined,
           body: (
             <>
@@ -617,6 +627,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                     <span>Total{where ? <small> before travel</small> : null}</span> <output>${total}</output>
                   </p>
                 ) : null}
+                {both && total != null ? (
+                  <p className="lbl mute bx-half">Half holds the date. The other ${total - usd} is due after the shoot.</p>
+                ) : null}
               </fieldset>
             </>
           ),
@@ -654,11 +667,11 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       ? `${hourLabel(pick.min)} was just taken. Pick another.`
       : [note, mine ? `${span}, ${mine.replace(":00", "")} your time.` : away ? `${span}.` : ""].filter(Boolean).join(" ");
     return shell({
-      head: <SessionHead skin={skin} slug={slug} full={full} />,
+      head: <SessionHead skin={skin} slug={slug} full={full} extras={extras} />,
       sub: v3sub,
       body: (
         <div className={rollOn() ? "f-in f-set" : "f-in"}>
-          <SessionLine skin={skin} length={length} slug={slug} full={full} />
+          <SessionLine skin={skin} length={length} slug={slug} full={full} extras={extras} />
           <DayPicker
             days={days}
             pick={pick}

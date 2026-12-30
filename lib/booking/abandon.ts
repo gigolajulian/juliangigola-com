@@ -2,6 +2,7 @@ import { takesDeposit } from "@/lib/leads/deposit-terms";
 import { asRecord } from "@/lib/json";
 import { DAY_MS, whenPT } from "@/lib/time-zone";
 import { EVENTS } from "@/lib/booking/rules";
+import { cleanExtras, extraWords } from "@/lib/booking/extras";
 import { isEmail } from "@/lib/utils";
 
 /* ── someone leaves the details step with their email typed ──────
@@ -13,10 +14,10 @@ import { isEmail } from "@/lib/utils";
 export const ABANDON_URL = "/api/book/abandon";
 
 /** What the beacon sends. `source` is optional and only stored; the picker leaves it out until a visit's source is captured. */
-export type AbandonBody = { slug: string; email: string; name?: string; phone?: string; slot?: string; source?: string };
+export type AbandonBody = { slug: string; email: string; name?: string; phone?: string; slot?: string; source?: string; extras?: string };
 
 export type ParsedAbandon =
-  | { ok: true; slug: string; email: string; name: string; phone?: string; slot?: string; source?: string }
+  | { ok: true; slug: string; email: string; name: string; phone?: string; slot?: string; source?: string; extras?: string }
   /** `quiet`: the honeypot was filled, so the route answers ok and keeps nothing. */
   | { ok: false; reason: string; quiet?: true };
 
@@ -33,6 +34,7 @@ export function parseAbandon(raw: unknown, now = Date.now()): ParsedAbandon {
   const at = typeof b.slot === "string" ? Date.parse(b.slot) : NaN;
   const phone = text(b.phone, 20);
   const source = text(b.source, 40);
+  const extras = cleanExtras(slug, b.extras);
   return {
     ok: true,
     slug,
@@ -42,8 +44,10 @@ export function parseAbandon(raw: unknown, now = Date.now()): ParsedAbandon {
     // A time no further back than yesterday and no further ahead than the booking reach, as an ISO string.
     ...(at > now - DAY_MS && at < now + 400 * DAY_MS ? { slot: new Date(at).toISOString() } : {}),
     ...(source ? { source } : {}),
+    ...(extras ? { extras } : {}),
   };
 }
 
 /** "Portraits, Sat, Dec 20, 6:00 PM PST": the line on the lead's timeline and in the mail. */
-export const abandonNote = (slug: string, slot?: string) => [EVENTS[slug]?.title ?? slug, slot ? whenPT(slot) : ""].filter(Boolean).join(", ");
+export const abandonNote = (slug: string, slot?: string, extras?: string) =>
+  [EVENTS[slug]?.title ?? slug, ...extraWords(slug, extras), slot ? whenPT(slot) : ""].filter(Boolean).join(", ");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanExtras, extraWords, extrasTotal, lostExtras, offersOf, owedOn, ruleFor } from "@/lib/booking/extras";
+import { cleanExtras, depositWith, extraWords, extrasTotal, keptExtras, lostExtras, offersOf, owedOn, ruleFor } from "@/lib/booking/extras";
 import { EVENTS } from "@/lib/booking/rules";
 import { DEPOSITS, EXTRAS, PRICES } from "@/tests/prices";
 
@@ -8,7 +8,9 @@ describe("extras", () => {
     expect(cleanExtras("portraits", "rush,time")).toBe("time,rush");
     expect(cleanExtras("portraits", "second,rush")).toBe("rush");
     for (const bad of [undefined, null, 5, {}, "", "nope", "time:2", "__proto__"]) expect(cleanExtras("portraits", bad)).toBe("");
-    for (const slug of ["digitals", "model-test", "wedding-call", "constructor", "__proto__"]) {
+    expect(offersOf("digitals")).toEqual(["editorial"]);
+    expect(cleanExtras("digitals", "second,time,rush")).toBe("");
+    for (const slug of ["model-test", "wedding-call", "constructor", "__proto__"]) {
       expect(offersOf(slug)).toEqual([]);
       expect(cleanExtras(slug, "second,time,rush")).toBe("");
     }
@@ -55,5 +57,24 @@ describe("extras", () => {
     ]);
     expect(lostExtras("portraits", "rush", "rush")).toEqual([]);
     expect(lostExtras("portraits", undefined, undefined)).toEqual([]);
+  });
+
+  it("adds the model test to digitals: its price, an hour, and a deposit of half", () => {
+    const total = PRICES.digitals + PRICES["model-test"];
+    expect(extrasTotal("digitals", "editorial")).toBe(PRICES["model-test"]);
+    expect(ruleFor("digitals", "editorial")!.length).toBe(EVENTS.digitals.length + EVENTS["model-test"].length);
+    expect(depositWith("digitals", "editorial")).toBe(total / 2);
+    expect(depositWith("digitals")).toBe(DEPOSITS.digitals);
+    expect(depositWith("graduation", "second,time,rush")).toBe(DEPOSITS.graduation);
+  });
+
+  it("knows a booking an older lock Worker made short, and prints no balance below zero for it", () => {
+    const start = "2027-01-06T18:00:00.000Z";
+    const r = (min: number) => ({ slug: "digitals", extras: "editorial", start, end: new Date(Date.parse(start) + min * 6e4).toISOString() });
+    expect(keptExtras(r(105))).toBe("editorial");
+    expect(lostExtras("digitals", "editorial", keptExtras(r(45)))).toEqual([
+      `NOT SAVED, add by hand: editorial portraits in the same visit, $${PRICES["model-test"]}.`,
+    ]);
+    expect(owedOn({ ...r(45), total: PRICES.digitals, deposit: 350 }).due).toBeUndefined();
   });
 });

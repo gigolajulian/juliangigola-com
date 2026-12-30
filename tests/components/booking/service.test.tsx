@@ -10,6 +10,7 @@ vi.stubGlobal(
 import BookingPage from "@/app/[service]/page";
 import { ServiceBook } from "@/components/booking/service";
 import { BOOKING_PAGES, GUIDE_PAGES } from "@/lib/booking/service-pages";
+import { PRICES } from "@/tests/prices";
 import { PROJECTS } from "@/lib/work/work";
 
 describe("ServiceBook", () => {
@@ -22,6 +23,23 @@ describe("ServiceBook", () => {
     // headshots shows its whole gallery here; its old address redirects back, so no button to itself
     expect(screen.queryByRole("link", { name: "See the gallery" })).toBeNull();
     expect(container.querySelectorAll(".sv-seq figure")).toHaveLength(6);
+  });
+
+  it("offers editorial portraits with digitals, at the rates' own figures, on the digitals page only", () => {
+    const at = (slug: string) => {
+      const page = BOOKING_PAGES.find((p) => p.slug === slug)!;
+      return render(<ServiceBook page={page} frames={PROJECTS.slice(0, 6).map((p) => p.cover)} />);
+    };
+    const { container, unmount } = at("model-digitals");
+    const text = container.querySelector(".sv-new")!.textContent!;
+    const total = PRICES.digitals + PRICES["model-test"];
+    expect(text).toContain("One hour, one styled look, 5 retouched photos");
+    expect(text).toContain(`One visit, 1 hour 45 minutes$${total}`);
+    expect(text).toContain(`A $${total / 2} deposit holds the date`);
+    expect(screen.getByRole("link", { name: "Book both" }).getAttribute("href")).toBe("/book/studio-digitals?add=editorial");
+    expect(container.textContent).toContain(`The two together are $${total}, and the deposit is half, $${total / 2}.`);
+    unmount();
+    expect(at("headshots").container.querySelector(".sv-new")).toBeNull();
   });
 
   it("links to a gallery that lives on its own page", () => {

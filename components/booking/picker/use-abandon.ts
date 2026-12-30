@@ -23,15 +23,15 @@ export function sendAbandon(body: AbandonBody) {
   }
 }
 
-type Latest = { on: boolean; slug: string; slot?: string };
+type Latest = { on: boolean; slug: string; slot?: string; extras?: string };
 
 /** `on`: this is a paid session's own details step (not a reschedule, a mini or the call). */
-export function useAbandon(on: boolean, slug: string, slot: string | undefined, typed: React.RefObject<Record<string, string>>) {
-  const latest = React.useRef<Latest>({ on, slug, slot });
+export function useAbandon(on: boolean, slug: string, slot: string | undefined, typed: React.RefObject<Record<string, string>>, extras?: string) {
+  const latest = React.useRef<Latest>({ on, slug, slot, extras });
   const sent = React.useRef(new Set<string>());
   const alive = React.useRef(false);
   React.useEffect(() => {
-    latest.current = { on, slug, slot };
+    latest.current = { on, slug, slot, extras };
   });
   React.useEffect(() => {
     alive.current = true;
@@ -49,6 +49,7 @@ export function useAbandon(on: boolean, slug: string, slot: string | undefined, 
         ...(form.name?.trim() ? { name: form.name.trim() } : {}),
         ...(phone ? { phone } : {}),
         ...(l.slot ? { slot: l.slot } : {}),
+        ...(l.extras ? { extras: l.extras } : {}),
       });
     };
     const hidden = () => document.visibilityState === "hidden" && leave();

@@ -1,6 +1,7 @@
 import { sealerFor } from "@/lib/seal";
 import { abandonNote, type ParsedAbandon } from "@/lib/booking/abandon";
 import { SESSIONS } from "@/lib/booking/catalog";
+import { parseExtras } from "@/lib/booking/extras";
 import { EVENTS } from "@/lib/booking/rules";
 import { CLIENT_FROM, clientReplyTo } from "@/lib/email/client-mail";
 import { SIG_DARK, SIG_HTML, SIG_TEXT } from "@/lib/email/email-signature";
@@ -49,12 +50,12 @@ export async function recordAbandon(env: LeadStore, a: Extract<ParsedAbandon, { 
   const used = Number((await kv.get(capKey)) ?? 0);
   if (used >= ABANDON_DAILY_CAP) return "capped";
   const r = await recordLead(env, a.email, {
-    event: { at: new Date(now).toISOString(), kind: "abandoned", ref: `${a.slug}|${a.slot ?? ""}`, note: abandonNote(a.slug, a.slot) },
+    event: { at: new Date(now).toISOString(), kind: "abandoned", ref: `${a.slug}|${a.slot ?? ""}${a.extras ? `|${a.extras}` : ""}`, note: abandonNote(a.slug, a.slot, a.extras) },
     ...(a.name ? { name: a.name } : {}),
     kind: a.slug,
     source: a.source ?? "Booking page",
     ...(a.phone ? { phone: a.phone } : {}),
-    abandoned: { slug: a.slug, ...(a.slot ? { slot: a.slot } : {}) },
+    abandoned: { slug: a.slug, ...(a.slot ? { slot: a.slot } : {}), ...(a.extras ? { extras: a.extras } : {}) },
   });
   if (r.status === "written") await kv.put(capKey, String(used + 1), { expirationTtl: 2 * 86400 }).catch(logged("abandon cap"));
   return r.status === "written" ? "kept" : r.status === "same" ? "same" : "failed";
@@ -90,10 +91,11 @@ export const greetName = (name?: string) => {
  * only way "held" is written; the job never passes it, since a hold belongs to a card being paid (`holdOwn`), never to
  * someone who has not reached the deposit.
  */
-export function abandonMail(a: { slug: string; slot?: string; heldUntil?: number; name?: string }, now = Date.now()) {
-  const noun = SESSION_NOUN[a.slug] ?? `${(EVENTS[a.slug]?.title ?? "session").toLowerCase()} session`;
+export function abandonMail(a: { slug: string; slot?: string; extras?: string; heldUntil?: number; name?: string }, now = Date.now()) {
+  const both = !!parseExtras(a.slug, a.extras).editorial;
+  const noun = `${SESSION_NOUN[a.slug] ?? `${(EVENTS[a.slug]?.title ?? "session").toLowerCase()} session`}${both ? " with editorial portraits" : ""}`;
   const subject = `Your ${noun}`;
-  const link = bookLink(a.slug);
+  const link = `${bookLink(a.slug)}${both ? "?add=editorial" : ""}`;
   const first = greetName(a.name);
   const hi = first ? `Hi ${first},` : "Hi,";
   const when = a.slot && Date.parse(a.slot) > now ? whenPT(a.slot).replace(/ [A-Z]{2,4}$/, "") : "";

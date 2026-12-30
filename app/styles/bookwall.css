@@ -79,6 +79,8 @@
 .v3 .bx button:active{scale:.92}
 .v3 .bx button[aria-pressed="true"]{background:var(--ink);color:var(--bg);box-shadow:none}
 .v3 .bx-total{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:0;font-size:20px;font-weight:800;letter-spacing:-.03em}
+.v3 .bx-total:has(+.bx-half){margin-bottom:0}
+.v3 .bx-half{margin-top:6px}
 .v3 .bx-total small{font-size:14px;font-weight:500;color:var(--mute)}
 .v3 .bx-total output{font-variant-numeric:tabular-nums}
 

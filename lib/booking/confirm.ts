@@ -2,13 +2,12 @@ import { duration, EARLY_SHARE, MINI_MOVES, MINI_POLICY, PART_SHARE, REFUND_HOUR
 import { pacificFormat, whenPT } from "@/lib/time-zone";
 import { LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import { miniOf } from "@/lib/booking/minis";
-import { owedOn, plusTravel } from "@/lib/booking/extras";
+import { owedOn, plusTravel, promises } from "@/lib/booking/extras";
 import { depositPaid, recordBooking, type BookingEnv, type BookingRecord, type CallVia } from "@/lib/booking/engine";
 import { logMail, recordLead } from "@/lib/leads/lead-store";
 import { manageLinks } from "@/lib/booking/manage-link";
 import { alertAndLog } from "@/lib/leads/hello-log";
 import { giftCodeOf, giftDate, giftWhat } from "@/lib/booking/gift";
-import { isSession, SESSIONS } from "@/lib/booking/catalog";
 import { EXTRA_PHOTO, morePhotos } from "@/lib/proofs/extra-photo";
 import { termsFor } from "@/lib/proofs/terms";
 import { sealerFor } from "@/lib/seal";
@@ -378,7 +377,7 @@ export async function sendCancelled(
 /** The photos line for a new booking. None for an earlier client: their gallery has other terms (`lib/proofs/terms.ts`).
     Read after the booking is filed, so its own event is on the lead. */
 async function photosLine(env: BookingEnv, r: BookingRecord) {
-  const line = r.call ? undefined : morePhotos(isSession(r.slug) ? SESSIONS[r.slug].includes : []);
+  const line = r.call ? undefined : morePhotos(promises(r.slug, r.extras));
   const seal = line ? await sealerFor(env) : null;
   if (!seal || !env.INBOX) return undefined;
   return (await termsFor(env.INBOX, seal, r.email)).price === EXTRA_PHOTO ? line : undefined;

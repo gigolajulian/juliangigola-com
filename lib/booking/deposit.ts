@@ -38,22 +38,22 @@ import { giftCodeOf, giftDate, isGiftIntent } from "@/lib/booking/gift";
  * not need a dependency. Test-mode keys until Julian says live.
  *
  * The deposit differs by session (`DEPOSIT` in
- * `lib/leads/deposit-terms.ts`). The charge is set here from the slug, never
- * from the request. What a booking paid is read off the intent and kept
+ * `lib/leads/deposit-terms.ts`), and by its extras for one of them (`depositWith`). The charge is set here from
+ * the slug and the extras it offers, never from the request. What a booking paid is read off the intent and kept
  * on its record, so a refund, a mail or a log never guesses.
  * ─────────────────────────────────────────────────────────────── */
 
 import { type Attachment } from "@/lib/email/hello-mail";
 import { alertAndLog } from "@/lib/leads/hello-log";
 import { stripe } from "@/lib/stripe";
-import { CURRENCY, DEPOSIT_KIND, DEPOSIT_SESSIONS, depositFor, LEGACY_DEPOSIT, takesDeposit } from "@/lib/leads/deposit-terms";
+import { CURRENCY, DEPOSIT_KIND, DEPOSIT_SESSIONS, LEGACY_DEPOSIT, takesDeposit } from "@/lib/leads/deposit-terms";
 import { logged } from "@/lib/utils";
 import { miniOf } from "@/lib/booking/minis";
-import { lostExtras, owedOn, plusTravel } from "@/lib/booking/extras";
-/** The charge in cents for a session. Throws on a slug that takes no deposit: `parseBooking` lets none through. */
-export function amountOf(slug: string): number {
+import { depositWith, keptExtras, lostExtras, owedOn, plusTravel } from "@/lib/booking/extras";
+/** The charge in cents for a session and its extras. Throws on a slug that takes no deposit: `parseBooking` lets none through. */
+export function amountOf(slug: string, extras?: string): number {
   if (!takesDeposit(slug)) throw new Error("Not a paid session.");
-  return depositFor(slug) * 100;
+  return depositWith(slug, extras) * 100;
 }
 /** How old a webhook's timestamp may be before it is treated as a replay. */
 const TOLERANCE_S = 300;
@@ -83,7 +83,7 @@ export const isIntentId = (s: string) => /^pi_[A-Za-z0-9]{8,64}$/.test(s);
 /** The PaymentIntent's form, with the booking and its slot hold (`holdOwn`) in its metadata. */
 export function intentForm(b: Booking, hold?: string, take?: string): { [k: string]: string } {
   const form: { [k: string]: string } = {
-    amount: String(amountOf(b.slug)),
+    amount: String(amountOf(b.slug, b.extras)),
     currency: CURRENCY,
     // Card only, to match the card's deferred-intent Elements. Apple Pay and
     // Google Pay ride on card.
@@ -200,7 +200,7 @@ async function tell(env: Env, status: keyof typeof SAID, b: Booking | string, li
     who ? `${who.name} <${who.email}>` : "Unknown client",
     next,
     ...(added ? [`Extras: ${added.join(", ")}`] : []),
-    ...(made ? lostExtras(made.slug, who?.extras, made.extras) : []),
+    ...(made ? lostExtras(made.slug, who?.extras, keptExtras(made)) : []),
     ...(due ? [`Due after the shoot: $${due}${plusTravel(made?.where)}.`] : []),
     `Stripe: ${link}`,
   ];
@@ -237,7 +237,7 @@ export async function bookDeposit(
 ): Promise<Status> {
   const parsed = fromMetadata(metadata);
   // What the intent took, from Stripe; unset, the session's own deposit.
-  const usd = cents !== undefined ? cents / 100 : parsed.ok ? depositFor(parsed.booking.slug) : LEGACY_DEPOSIT;
+  const usd = cents !== undefined ? cents / 100 : parsed.ok ? depositWith(parsed.booking.slug, parsed.booking.extras) : LEGACY_DEPOSIT;
   const key = recordKey(intent);
   const link = dashboardLink(intent, env.STRIPE_SECRET_KEY);
   // Mails and lead lines, once the status is saved: after Stripe has its answer when the route can wait, else now.

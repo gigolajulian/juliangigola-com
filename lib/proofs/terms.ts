@@ -3,7 +3,7 @@ import { findLead } from "@/lib/leads/lead-store";
 import { ANSWERS_SEP } from "@/lib/booking/call-questions";
 import { WON, type Lead, type LeadEvent } from "@/lib/leads/leads";
 import { jobOf } from "@/lib/leads/job";
-import { sessionWord } from "@/lib/leads/rates";
+import { sessionWord, siteRateOf } from "@/lib/leads/rates";
 import type { Sealer } from "@/lib/seal";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { photoCount } from "@/lib/proofs/extra-photo";
@@ -23,6 +23,9 @@ export const EARLIER_PORTRAITS = 20;
 /** A client booked by hand has no site booking to read: their first payment or yes before this day counts as an earlier one. */
 export const BY_HAND_BEFORE = "2026-12-30T08:00:00Z";
 
+/** Digitals have no count of their own, so one booked with editorial portraits promises just the portraits' (its event says it). */
+const counted = (kind: string | undefined, booked: LeadEvent[]) =>
+  siteRateOf(kind)?.id === "studio-digitals" && booked.length > 0 && booked.every((e) => e.photos) ? 0 : promised(kind);
 const promised = (kind?: string) =>
   photoCount(Object.values(SESSIONS).find((s) => sessionWord(s.slug) === sessionWord(kind))?.includes) ?? DEFAULTS.included;
 
@@ -63,10 +66,10 @@ export function termsOf(lead: Lead, log: LeadEvent[]): Terms {
   // An earlier client, or no booking to read at all: 20 for Portraits, never a charge for a photo they were promised.
   const kind = sessionWord(lead.kind) === "portrait" ? EARLIER_PORTRAITS : DEFAULTS.included;
   // One who is new and booked by hand has today's contract too: "25 or more" for Graduation.
-  const floor = earlier ? kind : booked.length ? promised(lead.kind) : Math.max(kind, promised(lead.kind));
+  const floor = earlier ? kind : booked.length ? counted(lead.kind, booked) : Math.max(kind, promised(lead.kind));
   // An earlier client back for a new job has that job's contract.
   const { from, job } = thisJob(lead, log);
-  if (from && !isEarlier(job, [])) said.push(promised(lead.kind));
+  if (from && !isEarlier(job, [])) said.push(counted(lead.kind, bookings(job, []).booked));
   // The most of it all: nothing here says which shoot the gallery is of.
   return { price: earlier ? EARLIER_PRICE : DEFAULTS.price, included: Math.max(floor, ...said) };
 }

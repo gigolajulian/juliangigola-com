@@ -7,7 +7,7 @@ import { endDay, ymdPT, plusDays } from "@/lib/leads/lead-desk";
 import { namesInvoice, namesQuote, balance, depositOfLead, dueOf, isSettled, subtotal, usdTrim, type Invoice, type InvoiceLine, type Quote } from "@/lib/leads/invoice";
 import { dealOf, myMove, rank, SENDS, type Lead, type Stage } from "@/lib/leads/leads";
 import { photoCount } from "@/lib/proofs/extra-photo";
-import { siteRateOf } from "@/lib/leads/rates";
+import { BOTH, bookedBoth, siteRateOf } from "@/lib/leads/rates";
 
 export type DocKind = "quote" | "invoice";
 /** `made`: written already and not sent, so it goes as it is and never twice. `from`: the quote an invoice is made of. */
@@ -59,11 +59,12 @@ export type DocFields = { desc: string; amount: string; photos: string; paid: st
     invoice made from a quote starts at the quote's total, with the deposit taken off as the desk's own button does. */
 export function fieldsOf(l: Lead, doc: DocToSend): DocFields {
   const rate = siteRateOf(l.kind);
+  const both = bookedBoth(l);
   const price = doc.from ? subtotal(doc.from.lines) : (l.quote ?? rate?.price);
   return {
-    desc: rate?.name ?? "Photography",
+    desc: both ? BOTH.name : (rate?.name ?? "Photography"),
     amount: price == null ? "" : String(price),
-    photos: String(photoCount(rate?.includes) ?? ""),
+    photos: String(photoCount(both ? [BOTH.photos] : rate?.includes) ?? ""),
     paid: doc.kind === "invoice" && l.deposit ? String(depositOfLead(l)) : "0",
   };
 }

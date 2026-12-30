@@ -65,6 +65,12 @@ describe("an old price in a sentence that names its session", () => {
   const said = (text: string) => strays([{ from: "A", text }], all).map((o) => o.said);
   const [p, h] = [rate("portraits"), rate("headshots")];
 
+  it("knows what digitals cost with editorial portraits, and takes that for no other session", () => {
+    const both = SESSIONS["studio-digitals"].from! + SESSIONS["model-test"].from!;
+    expect(said(`Digitals with editorial portraits are ${usd(both)}, with a ${usd(both / 2)} deposit.`)).toEqual([]);
+    expect(said(`Headshots are ${usd(both)}.`)).toEqual([usd(both)]);
+  });
+
   it("is held to that session, not to any rate that happens to match", () => {
     expect(said(`Portraits are ${usd(h.price!)}.`)).toEqual([usd(h.price!)]);
     expect(said(`Headshots are ${usd(p.price!)}.`)).toEqual([usd(p.price!)]);

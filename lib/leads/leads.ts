@@ -123,7 +123,7 @@ export type Sent = { to: "client" | "hello@"; kind: string; booking?: string };
 export const ABANDON_MAIL = "abandon";
 /** Someone who left a paid session's details step with their email typed, and the lead that came of it. Gone once they
     book, write or are written to, or Julian moves it (`SUPERSEDES`). `mailed`: when the one follow-up was claimed. */
-export type Abandoned = { slug: string; slot?: string; at: string; mailed?: string };
+export type Abandoned = { slug: string; slot?: string; /** Picked on the details step (`lib/booking/extras.ts`). */ extras?: string; at: string; mailed?: string };
 
 /** Contract and model release, tracked from Confirmed on. */
 export const PAPER = ["Not sent", "Sent", "Signed", "Not needed"] as const;
@@ -451,7 +451,7 @@ export type Change = {
   /** An inquiry's brief as a plan (`lib/leads/shoot-brief.ts`): only while the lead has none, never over his. */
   plan?: ShootPlan;
   /** Kind "abandoned": the session (event slug) and the time they had picked, and the number they typed. */
-  abandoned?: { slug: string; slot?: string };
+  abandoned?: { slug: string; slot?: string; extras?: string };
   phone?: string;
   /** Kind "payment" from a Stripe payment that is not a deposit: settle a matching invoice. `invoiceNo` from the payment, when it names one. */
   settles?: boolean;

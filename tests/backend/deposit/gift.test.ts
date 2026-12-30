@@ -393,6 +393,20 @@ describe("POST /api/deposit with a gift code", () => {
     expect((await redeem(code, { ...BODY, slug: "headshots", start: START })).status).toBe(409);
   });
 
+  it("does not cover the deposit editorial portraits raise, a full digitals gift included, and is not spent", async () => {
+    const both = { ...BODY, slug: "digitals", extras: "editorial" };
+    for (const [id, giftKind, cents] of [
+      ["pi_DIGA123456789", "deposit", DEPOSITS.digitals * 100],
+      ["pi_DIGB123456789", "full", PRICES.digitals * 100],
+    ] as const) {
+      const code = await mint(id, { sessionType: "digitals", giftKind, cents });
+      const res = await redeem(code, both);
+      expect([res.status, (await res.json()).code]).toEqual([409, "gift_short"]);
+      expect((await readCode(code)).redeemed).toBeUndefined();
+    }
+    expect(insertedEvents()).toBe(0);
+  });
+
   it("pays a whole session with a full gift: no card, marked paid in full, nothing due on the day", async () => {
     const code = await mint("pi_FULLH12345678", { sessionType: "headshots", giftKind: "full", cents: 40000 });
     const out = await (await redeem(code, { ...BODY, slug: "headshots" })).json();

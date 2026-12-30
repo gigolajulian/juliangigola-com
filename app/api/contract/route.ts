@@ -29,7 +29,8 @@ import { EXTRA_MINUTES } from "@/lib/booking/extras";
 import { duration } from "@/lib/booking/rules";
 import { isOwnId } from "@/lib/leads/own";
 import { getOwn } from "@/lib/leads/own-store";
-import { ownRate, SITE_RATES, sessionWord, siteRateOf, type DeskRate } from "@/lib/leads/rates";
+import { BOTH, ownRate, saysEditorial, SITE_RATES, sessionWord, siteRateOf, type DeskRate } from "@/lib/leads/rates";
+import { RATES } from "@/lib/rates";
 import { isEarlier, termsOf, thisJob } from "@/lib/proofs/terms";
 import { readLog } from "@/lib/leads/activity-log";
 import { contractMail, sendClient } from "@/lib/proofs/proof-mail";
@@ -167,6 +168,7 @@ function bookedTerms(lead: Lead, log: LeadEvent[], rate: DeskRate): Partial<Fill
   // "25 or more" is what the rate promises today, not what another count was sold as.
   const photos = rate.photos && count && said && count !== said ? rate.photos.replace(/^\d+( or more)?/, String(count)) : undefined;
   const extras = e?.note?.split(ANSWERS_SEP).slice(1).join(" ") ?? "";
+  const both = rate.id === "studio-digitals" && saysEditorial(e?.note);
   return {
     // Two prices on the lead, and nothing says which stands: he picks. None: today's is not what an earlier client agreed to.
     fee: e?.total === undefined || lead.quote === undefined || e.total === lead.quote ? (lead.quote ?? e?.total) : undefined,
@@ -174,6 +176,15 @@ function bookedTerms(lead: Lead, log: LeadEvent[], rate: DeskRate): Partial<Fill
     ...(photos ? { photos } : {}),
     ...(/more minutes/i.test(extras) && isSession(rate.id) ? { length: duration(LENGTH[rate.id] + EXTRA_MINUTES) } : {}),
     ...(/48 hours/i.test(extras) ? { back: "48 hours" } : {}),
+    // Two kinds of photos in one visit: the unretouched digitals and the counted portraits, each with its own delivery.
+    ...(both
+      ? {
+          name: BOTH.name,
+          length: BOTH.length,
+          photos: `${BOTH.photos}, and the digitals unretouched`,
+          back: `${rate.back} (digitals) or ${RATES.modelTest.turnaround} (portraits)`,
+        }
+      : {}),
   };
 }
 

@@ -8,10 +8,12 @@ import { localDayKey } from "@/components/booking/picker/dates";
 import { AHEAD, clock, fromIso, minutesOf, type PickedTime, type StepsSkin } from "@/components/booking/picker/parts";
 import type { Full } from "@/components/booking/picker/use-picker";
 import { hourLabel, longDay, monthWeeks, monthsBetween, nearest, shortWeekday, sundayOf } from "@/components/booking/picker/day-grid";
-import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
+import { depositWith, extraMinutes, extrasTotal, parseExtras, promises } from "@/lib/booking/extras";
+import { takesDeposit } from "@/lib/leads/deposit-terms";
 import { duration } from "@/lib/booking/rules";
 import { skyColors } from "@/lib/booking/sky";
 import { morePhotos } from "@/lib/proofs/extra-photo";
+import { RATES } from "@/lib/rates";
 import { DAY_MS } from "@/lib/time-zone";
 
 /* ── the time picker, one month ───────────────────────────────────
@@ -31,14 +33,16 @@ const tone = (start: string) => {
 const monthName = (ym: string, month: "short" | "long") => fromIso(`${ym}-01`).toLocaleDateString("en-US", { month });
 
 /** The Time step's heading: the session and its price on one line, or the price under it beside the photos. */
-export function SessionHead({ skin, slug, full }: { skin: StepsSkin; slug: string; full?: Full }) {
+export function SessionHead({ skin, slug, full, extras }: { skin: StepsSkin; slug: string; full?: Full; extras?: string }) {
+  // on from this step only when the link that led here asked for it (`use-picker.tsx`)
+  const from = skin.from != null && parseExtras(slug, extras).editorial ? skin.from + extrasTotal(slug, extras) : skin.from;
   const price = full
     ? `$${full.price}`
     : !takesDeposit(slug)
       ? "Free call"
-      : skin.from != null
-        ? `$${skin.from}`
-        : `$${depositFor(slug)} deposit`;
+      : from != null
+        ? `$${from}`
+        : `$${depositWith(slug, extras)} deposit`;
   if (skin.wall)
     return (
       <span className="bw-h">
@@ -53,7 +57,7 @@ export function SessionHead({ skin, slug, full }: { skin: StepsSkin; slug: strin
         {!full && takesDeposit(slug) && skin.from != null ? (
           <>
             {" "}
-            <span>${depositFor(slug)} deposit</span>
+            <span>${depositWith(slug, extras)} deposit</span>
           </>
         ) : null}
       </small>
@@ -62,7 +66,9 @@ export function SessionHead({ skin, slug, full }: { skin: StepsSkin; slug: strin
 }
 
 /** "One hour, two looks. 15 retouched photos included. You can add more from your gallery for $25 each. Ready in 1 week." */
-export function sessionLine(skin: StepsSkin, length: number, slug: string, full?: Full) {
+export function sessionLine(skin: StepsSkin, length: number, slug: string, full?: Full, extras?: string) {
+  if (parseExtras(slug, extras).editorial)
+    return `${duration(length + extraMinutes(slug, extras))}, digitals and editorial portraits. ${morePhotos(promises(slug, extras)) ?? ""} Ready in ${skin.turnaround}, the portraits in ${RATES.modelTest.turnaround}.`;
   const long = length === 60 ? "One hour" : duration(length);
   if (full) return `${long}. ${full.place}`;
   const more = morePhotos(skin.includes);
@@ -76,16 +82,17 @@ export function sessionLine(skin: StepsSkin, length: number, slug: string, full?
 }
 
 /** What the session gets and, under it, that a day opens its times: the first open one is already picked. */
-export function SessionLine({ skin, length, slug, full }: { skin: StepsSkin; length: number; slug: string; full?: Full }) {
+export function SessionLine({ skin, length, slug, full, extras }: { skin: StepsSkin; length: number; slug: string; full?: Full; extras?: string }) {
+  const line = sessionLine(skin, length, slug, full, extras);
   return (
     <p className="dp-inc">
       {/* each part on a line of its own beside the photos, no number apart from its word */}
       {skin.wall
-        ? sessionLine(skin, length, slug, full)
+        ? line
             .replace(/(\d+) (?=\w)/g, "$1\u00a0")
             .split(/(?<=\.) (?=\d|Ready in)/)
             .map((x) => <span key={x}>{x}</span>)
-        : sessionLine(skin, length, slug, full)}{" "}
+        : line}{" "}
       <b>Pick a day to see its times.</b>
     </p>
   );

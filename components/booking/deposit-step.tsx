@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { depositFor } from "@/lib/leads/deposit-terms";
+import { depositWith } from "@/lib/booking/extras";
 import type { Status } from "@/lib/booking/deposit";
 import { DEPOSIT_POLICY, MINI_POLICY, type Booking } from "@/lib/booking/rules";
 import { getJson, postJson } from "@/lib/http";
@@ -205,7 +205,7 @@ export function DepositStep({
   /** One source for every pay button: when it takes a tap, and what it says while busy (null: its own idle words). */
   const canPay = (stage === "ready" && (complete || !!sim)) || (!!sim && stage === "loading");
   // The session's deposit in dollars, for the words and the wallet sheet; the server sets the charge itself.
-  const usd = price ?? depositFor(body.slug);
+  const usd = price ?? depositWith(body.slug, body.extras);
   const payLabel =
     stage === "paying"
       ? "Paying"

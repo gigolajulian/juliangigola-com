@@ -1,9 +1,11 @@
-import { EXTRA_PRICE, extraName, type ExtraKey, type Extras } from "@/lib/booking/extras";
+import { EDITORIAL_GETS, EXTRA_PRICE, extraName, type ExtraKey, type Extras } from "@/lib/booking/extras";
 import { Icon } from "@/components/site/icon";
 
 /** What an extra costs, and what a line of it means. */
 const note = (k: ExtraKey, turnaround?: string) =>
-  k === "second"
+  k === "editorial"
+    ? `$${EXTRA_PRICE.editorial}, one more hour, ${EDITORIAL_GETS}`
+    :   k === "second"
     ? `$${EXTRA_PRICE.second}, same place and time`
     : k === "rush" && turnaround
       ? `$${EXTRA_PRICE.rush}, usually ${turnaround}`

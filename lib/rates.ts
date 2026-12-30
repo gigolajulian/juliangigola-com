@@ -12,7 +12,9 @@ import { contentChecks, isRecord } from "./json";
 export const RATES_PATH = "content/rates.json";
 export const PAID = ["portraits", "headshots", "graduation", "digitals", "model-test"] as const;
 export type PaidSlug = (typeof PAID)[number];
-export const EXTRAS = ["time", "second", "rush"] as const;
+const PRICED = ["time", "second", "rush"] as const;
+/** "editorial" is the model test added to a digitals visit: its price is `modelTest.from`, never typed twice. */
+export const EXTRAS = [...PRICED, "editorial"] as const;
 export type ExtraKey = (typeof EXTRAS)[number];
 
 export type Rates = {
@@ -53,7 +55,7 @@ export function parseRates(v: unknown): Rates {
   return {
     deposits,
     modelTest,
-    extras: each(EXTRAS, o.extras, "extras"),
+    extras: { ...each(PRICED, o.extras, "extras"), editorial: modelTest.from },
     offers: Object.fromEntries(
       Object.entries(obj(o.offers, "offers")).map(([slug, xs]) => [
         slug,
