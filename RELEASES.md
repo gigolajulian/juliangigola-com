@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.708
+
+Reply drafts learn from my whole sent replies and can lay out a full quote with options.
+
 ## v3.0.707
 
 After booking, clients can say how they found me, and the lead keeps the site they came from.
