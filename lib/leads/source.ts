@@ -10,6 +10,12 @@ export const AI_SOURCE = "ChatGPT / AI";
 const SOURCE_LABEL: Partial<Record<string, string>> = { ig: "Instagram", site: "My site", google: "Google" };
 export const sourceLabel = (bucket: Source | string | undefined) => (bucket ? SOURCE_LABEL[bucket] : undefined);
 
+/** What a booking says of where its visit began: the bucket's name, else the site itself ("chatgpt.com"). */
+export const bookingSource = (b: { source?: string; cameFrom?: string }) => sourceLabel(b.source) ?? b.cameFrom;
+
+/** Sources that only say nothing better was known: a later, named one takes their place. Nobody picks these by hand. */
+export const isPlaceholder = (source: string | undefined) => source === "Booking page" || source === "Direct";
+
 /** The picker on the desk's new-lead form. */
 export const SOURCES = ["Instagram DM", "Referral", AI_SOURCE, "Text", "Phone call", "Email", "In person", "Other"];
 

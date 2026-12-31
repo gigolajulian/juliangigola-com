@@ -143,4 +143,6 @@ export type Booking = {
   extras?: string;
   /** The visit's first-touch bucket (`lib/analytics/source.ts`), for the lead's "where they came from". */
   source?: Source;
+  /** The site behind an "other" visit ("chatgpt.com"). */
+  cameFrom?: string;
 };

@@ -13,7 +13,7 @@ import { isEmail } from "@/lib/utils";
 
 export const ABANDON_URL = "/api/book/abandon";
 
-/** What the beacon sends. `source` is optional and only stored; the picker leaves it out until a visit's source is captured. */
+/** What the beacon sends. `source` is optional and only stored: where the visit began (`bookingSource`). */
 export type AbandonBody = { slug: string; email: string; name?: string; phone?: string; slot?: string; source?: string; extras?: string };
 
 export type ParsedAbandon =
