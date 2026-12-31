@@ -17,6 +17,7 @@ import { useUnsaved } from "@/components/leads/unsaved";
 import { adminCall } from "@/lib/admin/admin-call";
 import {
   depositOfLead,
+  paidUpFront,
   dueOf,
   MAX_INVOICE_ROWS,
   pageWords,
@@ -109,7 +110,7 @@ export function PaperSheet({
       { desc: bookedBoth(full)?.name ?? kindOf(l.kind) ?? "Photography", sub: "", amt: full.quote !== undefined ? String(full.quote) : "" },
     ],
   );
-  const [paid, setPaid] = React.useState(paper ? String(paper.paid) : full.deposit ? String(depositOfLead(full)) : "0");
+  const [paid, setPaid] = React.useState(paper ? String(paper.paid) : String(paidUpFront(full)));
   const [depositNote, setDepositNote] = React.useState(b?.depositNote ?? "Paid at booking");
   const [note, setNote] = React.useState<string[]>([...(b?.note ?? THANKS_NOTES)]);
   const [src, setSrc] = React.useState<string | null>(null);

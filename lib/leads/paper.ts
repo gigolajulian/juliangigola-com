@@ -8,6 +8,7 @@ import type { Refused } from "@/lib/http";
 import {
   balance,
   depositOfLead,
+  paidUpFront,
   isOpen,
   isQuote,
   isSettled,
@@ -84,7 +85,7 @@ export function makePaper(l: Lead, m: Make): Lead | Refused {
   if (!q) return { error: "No such quote.", status: 404 };
   if (q.invoicedAs) return { error: `That quote is invoice ${q.invoicedAs} already.`, status: 409 };
   if (q.replacedBy) return { error: `Quote ${q.no} was replaced by ${q.replacedBy}.`, status: 409 };
-  const paid = l.deposit ? depositOfLead(l) : 0;
+  const paid = paidUpFront(l);
   if (q.lines.length + (paid ? 1 : 0) > MAX_INVOICE_ROWS)
     return { error: `${MAX_INVOICE_ROWS} rows fit on an invoice, the deposit counted. Make this one from the invoice sheet.`, status: 400 };
   const due = new Date(Date.parse(`${m.date}T12:00:00Z`) + 7 * DAY_MS).toISOString().slice(0, 10);

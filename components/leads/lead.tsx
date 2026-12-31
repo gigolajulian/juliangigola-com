@@ -116,6 +116,7 @@ import { Cadence, Conversation, LeadStrip, threadOf } from "@/components/leads/c
 import type { Said } from "@/lib/leads/reply/thread";
 import { SendDoc } from "@/components/leads/send-doc";
 import { docOf, docOffer, docToSend, type DocKind, type DocToSend } from "@/lib/leads/doc-send";
+import { Asks } from "@/components/leads/asks";
 import { History, MoneyFacts, Month, OVERVIEW_CSS, Panel, Road, Rows, Who } from "@/components/leads/overview";
 import { formDateLabel, formFacts } from "@/lib/leads/form-facts";
 
@@ -1833,6 +1834,7 @@ export function LeadDesk({
                   <div>
                     <Panel title="Money" className="jgo-money" end={edit("money", "money")}>
                       {lead ? <MoneyFacts lead={lead} view={view} /> : <LoadingRows rows={2} />}
+                      {lead ? <Asks lead={lead} id={summary.id!} take={take} sheet={LEADS_IOS && phoneSize} /> : null}
                     </Panel>
                     {paperwork ? (
                       <Panel title="Papers" end={edit("papers", "papers")}>

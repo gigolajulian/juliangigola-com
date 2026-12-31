@@ -5,7 +5,7 @@
  */
 import { callSheet, fillTemplate, mailable, TEMPLATES, type Template } from "@/lib/leads/lead-crm";
 import { ANSWERS_SEP } from "@/lib/booking/call-questions";
-import { balance, depositOfLead, isBilled, isSettled, subtotal, usdTrim } from "@/lib/leads/invoice";
+import { balance, paidUpFront, isBilled, isSettled, subtotal, usdTrim } from "@/lib/leads/invoice";
 import { confirmNeeds, jobOf } from "@/lib/leads/job";
 import { sessionIso, shootIso } from "@/lib/leads/shoot-day";
 import { agoLong, dateTimeLabel, dayLabel, needsRenewal, nextStep, stageLabel, ymdPT } from "@/lib/leads/lead-desk";
@@ -88,7 +88,7 @@ export function leadView(lead: Lead | null, summary: LeadSummary, templates: Tem
   const owed = invoices.length
     ? invoices.filter((v) => !isSettled(v)).reduce((n, v) => n + balance(v), 0)
     : full?.quote !== undefined
-      ? full.quote - (full.deposit ? depositOfLead(full) : 0) - handPayments(full.events).reduce((n, e) => n + (e.amount ?? 0), 0)
+      ? full.quote - paidUpFront(full) - handPayments(full.events).reduce((n, e) => n + (e.amount ?? 0), 0)
       : undefined;
   const paidAt = full?.deposit ? full.events.find((e) => e.kind === "booking")?.at : undefined;
 
