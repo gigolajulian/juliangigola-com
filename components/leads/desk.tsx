@@ -153,6 +153,8 @@ const leadsTheme = defineTheme({
     "--color-background-surface": ["#ffffff", "oklch(0.185 0.003 70)"],
     "--color-background-muted": ["oklch(0.92 0.003 250)", "oklch(0.21 0.003 70)"],
     "--color-text-accent": ["oklch(0.5 0.09 195)", "oklch(0.72 0.095 195)"],
+    // Astryx 0.7.35 ties this to the divider color, which leaves a field or an empty checkbox under 3:1.
+    "--color-border-control": ["#848484", "#777777"],
     "--font-family-body": 'var(--font-display), "Inter Tight", system-ui, sans-serif',
     "--font-family-heading": 'var(--font-display), "Inter Tight", system-ui, sans-serif',
     "--font-family-code": 'var(--font-mono), "IBM Plex Mono", ui-monospace, monospace',
