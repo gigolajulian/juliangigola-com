@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.707
+
+After booking, clients can say how they found me, and the lead keeps the site they came from.
+
 ## v3.0.706
 
 Portraits sessions now run 90 minutes, and digitals with Portraits 2 hours 15 minutes, at the same prices.

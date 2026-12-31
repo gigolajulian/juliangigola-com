@@ -461,6 +461,9 @@ html[data-sb]{scrollbar-width:none}html[data-sb]::-webkit-scrollbar{display:none
 .v3 .bill div.now{color:var(--ink)}
 .v3 .done-lines p{margin:0;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}
 .v3 .done-lines{border-top:1px solid var(--line)}
+/* "How did you find me?" under them; the line below the chips keeps its place, so nothing moves when it speaks */
+.v3 .bk-found{padding-top:28px}
+.v3 .bk-thanks{min-height:1.5em}
 :root{--err:oklch(0.62 0.2 25)}
 :root[data-theme="light"]{--err:oklch(0.51 0.2 25)}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--live:oklch(0.5 0.115 152);--err:oklch(0.51 0.2 25)}}
