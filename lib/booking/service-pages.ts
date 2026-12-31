@@ -439,7 +439,7 @@ export const BOOKING_PAGES: BookingPage[] = [
       },
       {
         q: "Do you shoot portfolio tests too?",
-        a: `Yes. A styled test is a different shoot from digitals. A model test is ${formatPrice(SESSIONS["model-test"].from)}: one hour, one styled look, and ${photosOf("model-test")}. The deposit is ${usd(DEPOSIT["model-test"])}.${digitals.from == null || !offersOf("digitals").includes("editorial") ? "" : ` For a fuller book, add Portraits when you book digitals: one more hour, ${EDITORIAL_GETS}. You get ${DIGITALS_GETS}, in the same visit. The two together are ${usd(digitals.from + EXTRA_PRICE.editorial)}, ${usd(RATES.together.off)} less than booked apart, and the deposit is half, ${usd(depositWith("digitals", "editorial"))}.`}`,
+        a: `Yes. A styled test is a different shoot from digitals. A model test is ${formatPrice(SESSIONS["model-test"].from)}: one hour, one styled look, and ${photosOf("model-test")}. The deposit is ${usd(DEPOSIT["model-test"])}.${digitals.from == null || !offersOf("digitals").includes("editorial") ? "" : ` For a fuller book, add Portraits when you book digitals: 90 more minutes, ${EDITORIAL_GETS}. You get ${DIGITALS_GETS}, in the same visit. The two together are ${usd(digitals.from + EXTRA_PRICE.editorial)}, ${usd(RATES.together.off)} less than booked apart, and the deposit is half, ${usd(depositWith("digitals", "editorial"))}.`}`,
       },
       BOOK_FAQ,
     ],
@@ -473,10 +473,10 @@ export const BOOKING_PAGES: BookingPage[] = [
     slug: "portraits",
     name: "Portraits",
     title: "Portrait Photographer, San Jose & Bay Area",
-    description: `Portrait sessions in San Francisco and San Jose: one person and an hour, in the studio or somewhere that says something about you. Ready in ${portraits.turnaround}.`,
+    description: `Portrait sessions in San Francisco and San Jose: one person and 90 minutes, in the studio or somewhere that says something about you. Ready in ${portraits.turnaround}.`,
     h1: "Portraits in San Jose & San Francisco",
     kicker: "Studio · Location · Editorial",
-    lead: `One hour in the studio or on location, with direction, lighting, and ${photosOf("portraits")}.`,
+    lead: `90 minutes in the studio or on location, with direction, lighting, and ${photosOf("portraits")}.`,
     ...sessionFacts(portraits),
     service: "Portrait photography",
     back: SESSIONS_LINK,
@@ -493,7 +493,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "How much is a portrait session?",
         a: costAnswer(
           portraits,
-          `A portrait session with me is {usd}. It includes one hour in my San Jose studio or on location, two looks, ${photosOf("portraits")}, and crops for web and print, ready in ${portraits.turnaround}. Travel is included up to ${TRAVEL_MILES} miles from downtown San Jose, then adds ${usd(TRAVEL_NEAR)} up to ${TRAVEL_NEAR_MILES} miles and ${usd(TRAVEL_FAR)} up to ${TRAVEL_FAR_MILES}.`,
+          `A portrait session with me is {usd}. It includes 90 minutes in my San Jose studio or on location, two looks, ${photosOf("portraits")}, and crops for web and print, ready in ${portraits.turnaround}. Travel is included up to ${TRAVEL_MILES} miles from downtown San Jose, then adds ${usd(TRAVEL_NEAR)} up to ${TRAVEL_NEAR_MILES} miles and ${usd(TRAVEL_FAR)} up to ${TRAVEL_FAR_MILES}.`,
         ),
       },
       {
@@ -1136,7 +1136,7 @@ export const GUIDE_PAGES: GuidePage[] = [
       {
         heading: "Sessions and prices",
         items: [
-          `Portraits: ${formatPrice(portraits.from).toLowerCase()} for one hour and two looks`,
+          `Portraits: ${formatPrice(portraits.from).toLowerCase()} for 90 minutes and two looks`,
           `Headshots: ${formatPrice(heads.from).toLowerCase()}, ready in ${heads.turnaround}`,
           `Graduation: ${formatPrice(grad.from).toLowerCase()} for 90 minutes, SJSU and Santa Clara University included`,
           `Studio digitals: ${formatPrice(digitals.from).toLowerCase()}, ready in ${digitals.turnaround}`,

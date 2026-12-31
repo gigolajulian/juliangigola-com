@@ -334,7 +334,7 @@ describe("the photos on the session's line", () => {
   };
   it("says the count once and what one more costs, where there is a count of retouched photos", () => {
     const more = "You can add more from your gallery for $25 each.";
-    expect(line("portraits", 60)).toBe(`One hour, two looks. 15 retouched photos included. ${more} Ready in 1 week.`);
+    expect(line("portraits", 90)).toBe(`90 minutes, two looks. 15 retouched photos included. ${more} Ready in 1 week.`);
     expect(line("headshots", 45)).toBe(`45 minutes, studio lighting. 3 retouched photos included. ${more} Ready in 3 business days.`);
     expect(line("model-test", 60)).toBe(`One hour, one styled look. 5 retouched photos included. ${more} Ready in 1 week.`);
     expect(line("graduation", 90)).not.toContain("$");
@@ -343,9 +343,9 @@ describe("the photos on the session's line", () => {
   it("beside the photos, each part has a line of its own", () => {
     const { name, from, includes, turnaround } = SESSIONS.portraits;
     const skin = { name, from, includes, turnaround, wall: true } as never;
-    const { container } = render(<SessionLine skin={skin} length={60} slug="portraits" />);
+    const { container } = render(<SessionLine skin={skin} length={90} slug="portraits" />);
     expect([...container.querySelectorAll("span")].map((x) => x.textContent!.replace(/\u00a0/g, " "))).toEqual([
-      "One hour, two looks.",
+      "90 minutes, two looks.",
       "15 retouched photos included. You can add more from your gallery for $25 each.",
       "Ready in 1 week.",
     ]);
