@@ -24,7 +24,7 @@ const EMAIL = "hello@juliangigola.com";
 
 export function PrivacyColumn() {
   return (
-    <LegalColumn id="privacy" title="Privacy Policy" effective="2026-12-22">
+    <LegalColumn id="privacy" title="Privacy Policy" effective="2026-12-31">
       <Clause title="What is collected, and when">
         <p>
           <strong>If you send an inquiry.</strong> The form collects your name, your email address, the kind of shoot you are asking about,
@@ -40,7 +40,7 @@ export function PrivacyColumn() {
           <strong>If you book a session or a call.</strong> The booking card collects your name, your email address, the session and the
           time you picked, your time zone, and what you choose to add: a phone number, the address for the shoot, and a note. The Site
           records when the booking was made and keeps it so I can confirm it, remind you, and let you move or cancel it from the link in
-          your confirmation email.
+          your confirmation email. It also keeps which site sent you here, and how you found me if you tell me.
         </p>
         <p>
           <strong>If you pay a deposit or a balance.</strong> Payment is taken by Stripe. Your card or bank details go from your browser

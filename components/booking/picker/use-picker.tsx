@@ -57,6 +57,8 @@ export type Props = {
   /** A booking with its longer extra, being moved. */
   long?: boolean;
 };
+/** Who booked, for the booked screen. `id`: the booking, once it is made. */
+export type Booked = { name: string; email: string; where: string; phone: string; via: string; id?: string };
 /** A mini session's terms, as `/api/minis` answers them. */
 export type Full = { price: number; place: string };
 
@@ -90,7 +92,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     return Object.values(room).some((l) => l.length) ? room : every;
   }, [added.editorial, every, tight]);
   /* Who booked, for the page that follows; `via` is video (its Meet link) or phone. */
-  const [booked, setBooked] = React.useState({ name: "", email: "", where: "", phone: "", via: "" });
+  const [booked, setBooked] = React.useState<Booked>({ name: "", email: "", where: "", phone: "", via: "" });
   /* The picker is not drawn while held: the effects that measure it
      re-run on `held`, or they ran on nothing and the week never fitted. */
   const [held, setHeld] = React.useState(true);
@@ -234,6 +236,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     }
     /* Development only: `?sim=ok` books nothing, to see the page after. */
     let link = "";
+    let id: string | undefined;
     const sim = process.env.NODE_ENV !== "production" && new URLSearchParams(location.search).get("sim") === "ok";
     /* Back to the form with a line on why: the route's refusal when there is one, else the general one. */
     const failed = (r?: { status: number; error?: string; code?: string }) => {
@@ -253,7 +256,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
         return;
       }
       if (!sim) {
-        const r = await postJson<{ where?: string }>("/api/book", {
+        const r = await postJson<{ id?: string; where?: string }>("/api/book", {
           ...(c.token ? { turnstile: c.token } : {}),
           slug,
           start,
@@ -272,9 +275,10 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
           return;
         }
         link = r.data?.where ?? "";
+        id = r.data?.id;
       }
       // a call has no place: `where` is its Meet link, or empty when Google made none
-      setBooked({ name: f.firstName, email: f.email.trim(), where: link, phone: f.phone, via: f.via });
+      setBooked({ name: f.firstName, email: f.email.trim(), where: link, phone: f.phone, via: f.via, id: sim ? "sim" : id });
       /* The orbs get their moment even when the server answers at once, then
          turn into the check, which is shown before the page that follows. */
       if (orbMoment) {
@@ -348,6 +352,7 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     noRoom: !!added.editorial && !!pick && !offers.includes("editorial"),
     setExtra: (k, on) => setAdded((x) => ({ ...x, [k]: on })),
     booked,
+    setBooked,
     step,
     setStep,
     deposit,
@@ -508,7 +513,8 @@ export type Picker = Pick<Props, "title" | "className" | "skin" | "full"> &
     /** Portraits asked for ("Book both") at a time without room for them. */
     noRoom: boolean;
     setExtra: (k: ExtraKey, on: boolean) => void;
-    booked: { name: string; email: string; where: string; phone: string; via: string };
+    booked: Booked;
+    setBooked: Setter<Booked>;
     step: Step;
     setStep: Setter<Step>;
     deposit: DepositBody | null;
