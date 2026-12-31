@@ -264,6 +264,21 @@ export async function draftReply(desk: Desk, seal: Seal, mail: MailBody, categor
   }
 }
 
+export const ASK_FOUND = "One last thing: how did you find me?";
+const COULD_BOOK: readonly Category[] = ["portrait", "music", "wedding", "brand"];
+/** The email already says it: a site, or someone who sent them. */
+const SAYS_HOW = /\b(instagram|insta|google|googled|chat\s?gpt|gemini|perplexity|copilot|yelp|tiktok|referred|recommended)\b/i;
+
+/** The draft with "how did you find me?" before its sign-off, for someone who might book and has not said. Written here, not
+    asked of the model, so it is always there and never twice. The caller knows whether the desk already has an answer. */
+export function askFound(text: string, mail: Pick<MailBody, "subject" | "text">, category: Category): string {
+  if (!COULD_BOOK.includes(category) || SAYS_HOW.test(`${mail.subject}\n${mail.text}`) || /\b(find|found|hear|heard) (of |about )?me\b/i.test(text)) return text;
+  const parts = text.split("\n\n");
+  const signed = /^(best|thanks|thank you|cheers|talk soon),?$/i.test(parts.at(-1)?.trim() ?? "");
+  parts.splice(signed ? -1 : parts.length, 0, ASK_FOUND);
+  return parts.join("\n\n");
+}
+
 /** Seals a draft onto its email and moves the email to drafted. */
 export async function saveDraft(db: MailDb, seal: Seal, mailId: string, draft: Draft) {
   await db.prepare("UPDATE mail SET draft = ?, state = 'drafted' WHERE id = ?").bind(await seal.seal(draft), mailId).run();

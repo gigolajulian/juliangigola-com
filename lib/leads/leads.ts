@@ -2,6 +2,7 @@ import { balance, isOpen, type Invoice, type Quote } from "./invoice";
 import { markSent } from "./paper";
 import { DAY_MS } from "@/lib/time-zone";
 import { sessionIso } from "./shoot-day";
+import { isPlaceholder } from "./source";
 
 /* ── leads: one record per person ─────────────────────────────────
  * Every inquiry, call and booking
@@ -605,7 +606,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   if (c.quote !== undefined && (next.quote === undefined || booked)) next.quote = c.quote;
   if (c.flag && !next.flags?.includes(c.flag)) next.flags = [...(next.flags ?? []), c.flag];
   if (c.snippet !== undefined) Object.assign(next, { snippet: c.snippet.replace(/\s+/g, " ").trim().slice(0, 140), refs: c.refs });
-  if (c.source && !next.source) next.source = c.source.slice(0, 40);
+  if (c.source && (!next.source || isPlaceholder(next.source))) next.source = c.source.slice(0, 40);
   if (c.company && !next.company) next.company = c.company.slice(0, 80);
   if (c.plan && !next.plan) next.plan = c.plan;
 

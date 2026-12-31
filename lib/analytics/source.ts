@@ -35,14 +35,27 @@ export function bucketOf(utmSource: unknown, referrer = "", userAgent = ""): Sou
   } catch {}
   if (host) {
     if (/(^|\.)instagram\.com$/.test(host)) return "ig";
+    // Gemini lives on Google's domain: an AI answer, not a search, so it keeps its own name (`from`).
+    if (host === "gemini.google.com") return "other";
     if (/(^|\.)google\.[a-z.]+$/.test(host)) return "google";
     return /(^|\.)juliangigola\.com$/.test(host) ? "site" : "other";
   }
   return withApp("direct", userAgent);
 }
 
-/** `b` the bucket; `m` and `c` the utm_medium and utm_campaign, "" when there are none. */
-export type Touch = { b: Source; m: string; c: string };
+/** The site behind an "other" visit, so ChatGPT is not lost among them: its utm_source, else the referrer's host. */
+export function fromOf(utmSource: unknown, referrer = ""): string {
+  const tag = cleanTag(utmSource);
+  if (tag) return tag;
+  try {
+    return cleanTag(new URL(referrer).hostname);
+  } catch {
+    return "";
+  }
+}
+
+/** `b` the bucket; `m` and `c` the utm_medium and utm_campaign, "" when there are none; `f` the site, only on "other". */
+export type Touch = { b: Source; m: string; c: string; f?: string };
 const KEY = "jg-source";
 let mem: Touch | null = null;
 let fresh = false;
@@ -56,9 +69,11 @@ export function touch(): Touch | null {
   if (typeof window === "undefined" || off()) return null;
   if (mem) return mem;
   const kept = sessionJson<Touch>(KEY);
-  if (kept && isSource(kept.b)) return (mem = { b: kept.b, m: cleanTag(kept.m), c: cleanTag(kept.c) });
+  if (kept && isSource(kept.b)) return (mem = { b: kept.b, m: cleanTag(kept.m), c: cleanTag(kept.c), ...(kept.b === "other" && cleanTag(kept.f) ? { f: cleanTag(kept.f) } : {}) });
   const q = new URLSearchParams(location.search);
   mem = { b: bucketOf(q.get("utm_source"), document.referrer, navigator.userAgent), m: cleanTag(q.get("utm_medium")), c: cleanTag(q.get("utm_campaign")) };
+  const from = mem.b === "other" ? fromOf(q.get("utm_source"), document.referrer) : "";
+  if (from) mem.f = from;
   sessionSet(KEY, JSON.stringify(mem));
   fresh = true;
   return mem;
@@ -71,10 +86,10 @@ export const takeFresh = () => {
   return f;
 };
 
-/** The booking and enquiry POSTs' field: `{ source: "ig" }`, or nothing. */
-export const sourceField = (): { source?: Source } => {
+/** The booking POSTs' fields: `{ source: "ig" }`, `{ source: "other", cameFrom: "chatgpt.com" }`, or nothing. */
+export const sourceField = (): { source?: Source; cameFrom?: string } => {
   const t = touch();
-  return t ? { source: t.b } : {};
+  return t ? { source: t.b, ...(t.f ? { cameFrom: t.f } : {}) } : {};
 };
 
 /* ── the traffic tab's rows ───────────────────────────────────────

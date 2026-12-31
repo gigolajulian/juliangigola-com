@@ -1,6 +1,8 @@
 import * as React from "react";
 import { beaconOff } from "@/lib/analytics/track";
 import { ABANDON_URL, type AbandonBody } from "@/lib/booking/abandon";
+import { sourceField } from "@/lib/analytics/source";
+import { bookingSource } from "@/lib/leads/source";
 import { looksLikeEmail } from "@/lib/utils";
 import { e164, type Step } from "@/components/booking/picker/parts";
 
@@ -43,6 +45,7 @@ export function useAbandon(on: boolean, slug: string, slot: string | undefined, 
       if (!l.on || !looksLikeEmail(email) || sent.current.has(email.toLowerCase()) || beaconOff()) return;
       sent.current.add(email.toLowerCase());
       const phone = e164(form.phone ?? "");
+      const source = bookingSource(sourceField());
       sendAbandon({
         slug: l.slug,
         email,
@@ -50,6 +53,7 @@ export function useAbandon(on: boolean, slug: string, slot: string | undefined, 
         ...(phone ? { phone } : {}),
         ...(l.slot ? { slot: l.slot } : {}),
         ...(l.extras ? { extras: l.extras } : {}),
+        ...(source ? { source } : {}),
       });
     };
     const hidden = () => document.visibilityState === "hidden" && leave();

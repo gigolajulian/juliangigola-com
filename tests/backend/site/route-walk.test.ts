@@ -15,6 +15,7 @@ const PUBLIC = new Set(["beacon", "book", "book/abandon", "build", "deposit", "d
 /** Opened by a signed link or a gallery or contract token, tested in their own files. */
 const BY_LINK = new Set([
   "booking/[id]",
+  "booking/[id]/found",
   "contract/[id]",
   "proof/[token]",
   "proof/[token]/send",

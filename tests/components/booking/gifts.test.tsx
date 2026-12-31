@@ -209,7 +209,7 @@ describe("a gift code at the deposit step (on)", () => {
     expect(await screen.findByText("Gift code JG-ABCD-EFGH: Portraits, deposit covered.")).toBeTruthy();
     expect(String(fetched.mock.calls[0][0])).toBe("/api/gift/JG-ABCD-EFGH");
     fireEvent.click(screen.getByRole("button", { name: "Book with gift code" }));
-    await waitFor(() => expect(onBooked).toHaveBeenCalledWith({ gift: "deposit" }));
+    await waitFor(() => expect(onBooked).toHaveBeenCalledWith({ gift: "deposit", id: "b1" }));
     const [url, init] = fetched.mock.calls[1];
     expect(url).toBe("/api/deposit");
     expect(JSON.parse(String(init?.body))).toMatchObject({ slug: "portraits", gift: "JG-ABCD-EFGH" });
@@ -272,7 +272,7 @@ describe("a gift code at the deposit step (on)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(await screen.findByText("Gift code JG-ABCD-EFGH: Portraits, full session, nothing to pay.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Book with gift code" }));
-    await waitFor(() => expect(onBooked).toHaveBeenCalledWith({ gift: "full" }));
+    await waitFor(() => expect(onBooked).toHaveBeenCalledWith({ gift: "full", id: "b1" }));
   });
 
   it("shows the gift_session text as the server gave it", async () => {
