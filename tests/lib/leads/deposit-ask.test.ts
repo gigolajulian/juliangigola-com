@@ -83,12 +83,39 @@ describe("a paid deposit link counts toward what is paid", async () => {
     expect(paidUpFront({ events: [pay("pi_A", 437.5)], asks: [ask] })).toBe(437.5);
   });
   it("two links paid, and a session deposit beside them, each count once", () => {
-    const l = { deposit: "https://pay/pi_S", events: [pay("pi_S", 150), pay("pi_A", 437.5), pay("pi_B", 100)], asks: [ask, { ...ask, id: "1123456789abcdef", ref: "pi_B" }] };
+    const l = { deposit: "https://pay/pi_S", events: [pay("pi_S", 150), pay("pi_A", 437.5), pay("pi_B", 100)], asks: [ask, { ...ask, id: "1123456789abcdef", amount: 100, ref: "pi_B" }] };
     expect(depositOfLead(l)).toBe(150);
     expect(paidUpFront(l)).toBe(687.5);
   });
   it("an unpaid link counts nothing", () => {
     expect(paidUpFront({ events: [], asks: [{ ...ask, paidAt: undefined, ref: undefined }] })).toBe(0);
+  });
+});
+
+describe("a paid link's amount lives on the ask", async () => {
+  const { applyLeadEvent } = await import("@/lib/leads/leads");
+  const { paidUpFront } = await import("@/lib/leads/invoice");
+  const ask = { id: "5123456789abcdef", at: "2026-12-31T00:00:00Z", amount: 300, for: "Deposit", covers: [], until: "2099-01-01" };
+  const start = applyLeadEvent(
+    { email: "a@example.com", name: "A", stage: "Quoted", stageAt: "2026-12-20T00:00:00Z", firstAt: "2026-12-20T00:00:00Z", lastAt: "2026-12-20T00:00:00Z", unread: false, events: [], asks: [ask] } as never,
+    "a@example.com",
+    { event: { at: "2027-01-01T00:00:00Z", kind: "payment", ref: "pi_X", note: "Deposit", amount: 300 }, ask: ask.id },
+  );
+  it("still counts after 60 newer events push the payment off the log", () => {
+    let l = start;
+    for (let i = 0; i < 60; i++) l = applyLeadEvent(l, "a@example.com", { event: { at: `2027-01-02T00:00:${String(i).padStart(2, "0")}Z`, kind: "mail", ref: `m${i}` } } as never);
+    expect(l.events.some((e) => e.ref === "pi_X")).toBe(false);
+    expect(paidUpFront(l)).toBe(300);
+  });
+  it("a part refund, then the rest, take it down to nothing", () => {
+    const half = applyLeadEvent(start, "a@example.com", { event: { at: "2027-01-03T00:00:00Z", kind: "refund", ref: "refund-pi_X-10000", amount: 100 }, ask: ask.id });
+    expect(paidUpFront(half)).toBe(200);
+    const all = applyLeadEvent(half, "a@example.com", { event: { at: "2027-01-04T00:00:00Z", kind: "refund", ref: "refund-pi_X", amount: 200 }, ask: ask.id });
+    expect(paidUpFront(all)).toBe(0);
+  });
+  it("opening it again makes a new Checkout key", async () => {
+    const { checkoutKey } = await import("@/lib/leads/deposit-ask");
+    expect(checkoutKey({ ...ask, opened: 1 }, 0)).not.toBe(checkoutKey(ask, 0));
   });
 });
 

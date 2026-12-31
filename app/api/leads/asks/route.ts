@@ -58,7 +58,7 @@ export const PATCH = async (request: Request) => {
     const cancel = body.cancel !== false;
     // Put back: open again for OPEN_DAYS from today, so an expired one can be sent again.
     return asks.map((a) =>
-      a !== hit ? a : cancel ? { ...a, canceledAt: new Date().toISOString() } : { ...a, canceledAt: undefined, until: addDays(todayPT(), OPEN_DAYS) },
+      a !== hit ? a : cancel ? { ...a, canceledAt: new Date().toISOString() } : { ...a, canceledAt: undefined, until: addDays(todayPT(), OPEN_DAYS), opened: (a.opened ?? 0) + 1 },
     );
   });
   // Taken back: a Stripe tab the client still has open closes now, not within the hour.

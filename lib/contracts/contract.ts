@@ -17,7 +17,7 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import { TZ } from "@/lib/time-zone";
-import { depositOfLead, type InvoiceFrom } from "@/lib/leads/invoice";
+import { askPaidTotal, depositOfLead, paidUpFront, type InvoiceFrom } from "@/lib/leads/invoice";
 import { takesDeposit } from "@/lib/leads/deposit-terms";
 import type { Lead } from "@/lib/leads/leads";
 import { sessionIso } from "@/lib/leads/shoot-day";
@@ -99,7 +99,9 @@ export function contractFill(body: string, l: ForContract, { today = new Date().
       : undefined;
   // The site takes deposits on listed sessions only. On any other kind, a deposit on the lead was paid for an earlier job.
   const paid = !kind && (l.deposit || l.events?.some((e) => e.kind === "payment" && e.note === "Deposit"));
-  const theirs = paid || takesDeposit(kind) ? depositOfLead({ ...l, kind }) : undefined;
+  // A deposit link paid is the deposit (with the session's, if that was paid too): `paidUpFront`.
+  const links = askPaidTotal(l);
+  const theirs = links ? paidUpFront({ ...l, kind }) : paid || takesDeposit(kind) ? depositOfLead({ ...l, kind }) : undefined;
   const shoot = sessionIso(l);
   const base = rate && fromRate(rate);
   return {

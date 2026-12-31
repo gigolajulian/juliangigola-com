@@ -544,6 +544,16 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
     if (c.stage !== "Confirmed") next.flags = next.flags?.filter((f) => f !== "no-deposit");
     return tidy(next);
   }
+  // A pay link's money (`lib/leads/deposit-ask.ts`), kept on the ask itself: the lead's log keeps only its last events.
+  // Before the `past` return, so a Stripe import that logs it first marks it paid too.
+  const asked = c.ask && (event.kind === "payment" || event.kind === "refund") ? next.asks?.find((a) => a.id === c.ask) : undefined;
+  if (asked && event.kind === "refund") {
+    next.asks = next.asks!.map((a) => (a === asked ? { ...a, refunded: Math.round(((a.refunded ?? 0) + (event.amount ?? 0)) * 100) / 100 } : a));
+  } else if (asked && !asked.paidAt) {
+    next.asks = next.asks!.map((a) => (a === asked ? { ...a, paidAt: event.at, ref: event.ref, got: event.amount ?? a.amount } : a));
+    next.flags = next.flags?.filter((f) => f !== "no-deposit");
+    if (!next.outcome && rank(next.stage) < rank("Confirmed")) Object.assign(next, { stage: "Confirmed", stageAt: event.at });
+  }
   // A mail the site sent is a line on the timeline, not news.
   if (event.kind === "mail" || event.kind === "no-show" || c.past) return tidy(next);
   // His own draft is a line too: nothing arrived. A draft to someone new starts their lead read.
@@ -583,12 +593,6 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
       next.invoices = next.invoices.map((v) => (v === hit ? { ...v, payments: [...(v.payments ?? []), row], unpaid: undefined } : v));
   }
   // A deposit he asked for by link: paid, and the job is booked, unless he ended it or it is already past Confirmed.
-  const asked = event.kind === "payment" && c.ask ? next.asks?.find((a) => a.id === c.ask) : undefined;
-  if (asked && !asked.paidAt) {
-    next.asks = next.asks!.map((a) => (a === asked ? { ...a, paidAt: event.at, ref: event.ref } : a));
-    next.flags = next.flags?.filter((f) => f !== "no-deposit");
-    if (!next.outcome && rank(next.stage) < rank("Confirmed")) Object.assign(next, { stage: "Confirmed", stageAt: event.at });
-  }
   // A cancelled session is no longer booked.
   if (event.kind === "cancel") Object.assign(next, { when: undefined, paidInFull: undefined });
   // His own shoot date goes with a booking on the site, its cancel (a call's is not one), and the inquiry of a new job.

@@ -157,7 +157,7 @@ async function refunded(env: CloudflareEnv, c: Charge | undefined, prev?: { amou
   const meta = c.metadata;
   const seal = meta?.ask && meta.lead ? await sealerFor(env) : null;
   if (seal && env.INBOX && meta?.lead) {
-    const done = await onAskLead(env.INBOX, seal, meta.lead, change).catch(logged("refund on ask lead", c.payment_intent));
+    const done = await onAskLead(env.INBOX, seal, meta.lead, { ...change, ask: meta.ask }).catch(logged("refund on ask lead", c.payment_intent));
     if (done === undefined) return text("Not logged.", 500);
     if (done !== "gone") return text("ok", 200);
   }

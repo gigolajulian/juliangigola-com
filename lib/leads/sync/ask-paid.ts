@@ -23,8 +23,16 @@ export async function onAskLead(kv: InboxKV, seal: Sealer, id: string, c: Change
 /** Closes the ask's Checkout sessions still open (a tab left open, a second visit), once it is paid or taken back.
  * Best effort: a session it misses closes by itself within the hour (`expires_at`). */
 export async function expireAskSessions(key: string, ask: string): Promise<void> {
-  const r = (await stripe(key, "/checkout/sessions?status=open&limit=100")) as { data?: { id: string; metadata?: { ask?: string } }[] };
-  await Promise.all((r.data ?? []).filter((s) => s.metadata?.ask === ask).map((s) => stripe(key, `/checkout/sessions/${s.id}/expire`, {}, `expire-${s.id}`)));
+  type Page = { data?: { id: string; metadata?: { ask?: string } }[]; has_more?: boolean };
+  let after = "";
+  // shortcut: pages through every open session (Stripe has no metadata filter); a session index if there are ever thousands open.
+  for (let i = 0; i < 20; i++) {
+    const r = (await stripe(key, `/checkout/sessions?status=open&limit=100${after ? `&starting_after=${after}` : ""}`)) as Page;
+    const data = r.data ?? [];
+    await Promise.all(data.filter((s) => s.metadata?.ask === ask).map((s) => stripe(key, `/checkout/sessions/${s.id}/expire`, {}, `expire-${s.id}`)));
+    if (!r.has_more || !data.length) return;
+    after = data.at(-1)!.id;
+  }
 }
 
 /** A payment from a pay link (`lib/leads/deposit-ask.ts`): its metadata names the lead and the ask, so it lands on that

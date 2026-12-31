@@ -27,6 +27,12 @@ export type DepositAsk = {
   paidAt?: string;
   /** The Stripe payment that paid it. */
   ref?: string;
+  /** What Stripe took, in dollars (the amount asked, unless paid wrong). */
+  got?: number;
+  /** Refunded so far, in dollars, part refunds added up. */
+  refunded?: number;
+  /** Times taken back and opened again: a fresh Checkout session each time (the idempotency key). */
+  opened?: number;
   canceledAt?: string;
 };
 
@@ -76,7 +82,7 @@ export function cleanAsk(given: unknown): { error: string } | Pick<DepositAsk, "
 const slotOf = (now: number) => Math.floor(now / 1_800_000);
 
 /** One Checkout session per half hour per ask: a mail scanner opening the link, or a reload, makes no new one. */
-export const checkoutKey = (a: Pick<DepositAsk, "id" | "amount">, now = Date.now()) => `ask-${a.id}-${a.amount}-${slotOf(now)}`;
+export const checkoutKey = (a: Pick<DepositAsk, "id" | "amount" | "opened">, now = Date.now()) => `ask-${a.id}-${a.opened ?? 0}-${a.amount}-${slotOf(now)}`;
 
 /** Stripe's lines: one item of the amount, named for what it is for, its covers as the description. */
 export function checkoutForm(a: DepositAsk, lead: string, email: string | undefined, back: string, now = Date.now()): Record<string, string> {

@@ -108,6 +108,7 @@ export async function importStripe(env: LeadStore, key: string, dry: boolean): P
       email,
       lead,
       c: {
+        ...(lead ? { ask: pi!.metadata!.ask } : {}),
         event: {
           at: iso(r.created),
           kind: "refund",
