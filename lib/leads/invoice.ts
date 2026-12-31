@@ -120,10 +120,10 @@ type Paying = {
   deposit?: string;
   events?: { kind: string; ref?: string; note?: string; amount?: number; deposit?: number }[];
   quotes?: Quote[];
-  asks?: { paidAt?: string; ref?: string; amount: number; got?: number; refunded?: number }[];
+  asks?: { paidAt?: string; ref?: string; refs?: string[]; amount: number; got?: number; refunded?: number }[];
 };
 /** Stripe refs of deposits paid by link (`lib/leads/deposit-ask.ts`): payments of their own, never the session's deposit. */
-const askRefs = (l: Paying) => new Set((l.asks ?? []).filter((a) => a.paidAt && a.ref).map((a) => a.ref!));
+const askRefs = (l: Paying) => new Set((l.asks ?? []).flatMap((a) => a.refs ?? (a.ref ? [a.ref] : [])));
 /** What the deposit links paid, less what was refunded, from the asks themselves (the lead's log keeps only its last events). */
 export function askPaidTotal(l: Paying): number {
   const n = (l.asks ?? []).filter((a) => a.paidAt).reduce((n, a) => n + Math.max(0, (a.got ?? a.amount) - (a.refunded ?? 0)), 0);

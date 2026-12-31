@@ -549,10 +549,16 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   const asked = c.ask && (event.kind === "payment" || event.kind === "refund") ? next.asks?.find((a) => a.id === c.ask) : undefined;
   if (asked && event.kind === "refund") {
     next.asks = next.asks!.map((a) => (a === asked ? { ...a, refunded: Math.round(((a.refunded ?? 0) + (event.amount ?? 0)) * 100) / 100 } : a));
-  } else if (asked && !asked.paidAt) {
-    next.asks = next.asks!.map((a) => (a === asked ? { ...a, paidAt: event.at, ref: event.ref, got: event.amount ?? a.amount } : a));
-    next.flags = next.flags?.filter((f) => f !== "no-deposit");
-    if (!next.outcome && rank(next.stage) < rank("Confirmed")) Object.assign(next, { stage: "Confirmed", stageAt: event.at });
+  } else if (asked) {
+    // Every payment adds to `got` (a link paid twice, then one refunded, still counts once); the first sets paidAt and the stage.
+    const first = !asked.paidAt;
+    const got = Math.round(((first ? 0 : (asked.got ?? asked.amount)) + (event.amount ?? asked.amount)) * 100) / 100;
+    const refs = [...(asked.refs ?? (asked.ref ? [asked.ref] : [])), ...(event.ref ? [event.ref] : [])];
+    next.asks = next.asks!.map((a) => (a === asked ? { ...a, got, refs, ...(first ? { paidAt: event.at, ref: event.ref } : {}) } : a));
+    if (first) {
+      next.flags = next.flags?.filter((f) => f !== "no-deposit");
+      if (!next.outcome && rank(next.stage) < rank("Confirmed")) Object.assign(next, { stage: "Confirmed", stageAt: event.at });
+    }
   }
   // A mail the site sent is a line on the timeline, not news.
   if (event.kind === "mail" || event.kind === "no-show" || c.past) return tidy(next);

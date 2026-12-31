@@ -27,7 +27,9 @@ export type DepositAsk = {
   paidAt?: string;
   /** The Stripe payment that paid it. */
   ref?: string;
-  /** What Stripe took, in dollars (the amount asked, unless paid wrong). */
+  /** Every Stripe payment on it, the first one too (a link can be paid twice). */
+  refs?: string[];
+  /** What Stripe took, in dollars, every payment on it added up. */
   got?: number;
   /** Refunded so far, in dollars, part refunds added up. */
   refunded?: number;

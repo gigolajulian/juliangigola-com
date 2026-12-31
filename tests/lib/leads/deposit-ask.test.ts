@@ -119,3 +119,26 @@ describe("a paid link's amount lives on the ask", async () => {
   });
 });
 
+describe("a link paid twice, then one payment refunded", async () => {
+  const { applyLeadEvent } = await import("@/lib/leads/leads");
+  const { paidUpFront, depositOfLead } = await import("@/lib/leads/invoice");
+  const ask = { id: "6123456789abcdef", at: "2026-12-31T00:00:00Z", amount: 300, for: "Deposit", covers: [], until: "2099-01-01" };
+  const pay = (l: never, ref: string, at: string) => applyLeadEvent(l, "a@example.com", { event: { at, kind: "payment", ref, note: "Deposit", amount: 300 }, ask: ask.id });
+  const run = (extra: object) => {
+    let l = { email: "a@example.com", name: "A", stage: "Quoted", stageAt: "2026-12-20T00:00:00Z", firstAt: "2026-12-20T00:00:00Z", lastAt: "2026-12-20T00:00:00Z", unread: false, asks: [ask], ...extra } as never;
+    l = pay(l, "pi_1", "2027-01-01T00:00:00Z") as never;
+    l = pay(l, "pi_2", "2027-01-01T01:00:00Z") as never;
+    return applyLeadEvent(l, "a@example.com", { event: { at: "2027-01-02T00:00:00Z", kind: "refund", ref: "refund-pi_2", amount: 300 }, ask: ask.id });
+  };
+  it("counts the deposit once, not zero", () => {
+    const l = run({ events: [] });
+    expect(l.asks![0]).toMatchObject({ ref: "pi_1", got: 600, refunded: 300 });
+    expect(paidUpFront(l)).toBe(300);
+  });
+  it("beside a session deposit, neither link payment is taken as the session's", () => {
+    const l = run({ deposit: "https://pay/pi_S", events: [{ at: "2026-12-21T00:00:00Z", kind: "payment", ref: "pi_S", note: "Deposit", amount: 150 }] });
+    expect(depositOfLead(l)).toBe(150);
+    expect(paidUpFront(l)).toBe(450);
+  });
+});
+
