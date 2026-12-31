@@ -11,7 +11,8 @@
   },
   "together": {
     "off": 100,
-    "digitals": 6
+    "digitals": 6,
+    "modelTestPhotos": 6
   },
   "offers": {
     "portraits": ["time", "rush"],

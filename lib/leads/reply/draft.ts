@@ -19,7 +19,7 @@ import { DEPOSIT_POLICY } from "@/lib/booking/rules";
 import { TRAVEL_NOTE, TRAVEL_ROWS } from "@/lib/booking/travel";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
 import { SESSIONS } from "@/lib/booking/catalog";
-import { RATES } from "@/lib/rates";
+import { halfOf, RATES } from "@/lib/rates";
 import type { Seal } from "@/lib/seal";
 import { RATES_CHARS } from "../own";
 import type { PhotoPrice } from "./photo-price";
@@ -38,12 +38,12 @@ export const EMBED_COST = 5;
 export const DRAFT_MODEL = "@cf/deepseek-ai/deepseek-v4.1-flash-1214";
 /**
  * Neurons per draft, a ceiling. DeepSeek V4.1 Flash is 27,273 neurons per M input tokens and 109,091 per M output.
- * Input stays under 24,000 characters (rules, quote layout and FACTS 6,500, rates 1,500, 3 examples of 4,000, email
+ * Input stays under 25,000 characters (rules, quote layout and FACTS 7,000, rates 1,500, 3 examples of 4,000, email
  * 3,000, his records of the sender 600, names, labels and framing the rest; a test holds it), read at 3 characters a
- * token, 8,000 tokens: 219. Output is capped at DRAFT_TOKENS (1,200, room for a full quote): 131. 350.
+ * token, 8,333 tokens: 228. Output is capped at DRAFT_TOKENS (1,200, room for a full quote): 131. 359, rounded to 360.
  * Input it has seen before (the system message) is billed at 545 per M, so most drafts cost far less.
  */
-export const DRAFT_COST = 350;
+export const DRAFT_COST = 360;
 export const DRAFT_TOKENS = 1200;
 const EMBED_CHARS = 2000;
 const MAIL_CHARS = 3000;
@@ -74,12 +74,23 @@ const offer = ({ name, slug, from, includes, turnaround }: Offer) => {
   return `${name}: ${from ? `$${from}` : "priced by quote, no set price"}.${deposit} Includes ${includes.join(", ")}. Turnaround ${turnaround}.${extras.length ? ` Can add: ${extras.join("; ")}.` : ""}${both}${rush}`;
 };
 
+/** Digitals and a model test in one visit: one discount on the pair (`together.off`), as with Portraits. Not on the booking page yet. */
+const pair = () => {
+  const digitals = SESSIONS["studio-digitals"].from;
+  if (!digitals) return [];
+  const total = digitals + RATES.modelTest.from - RATES.together.off;
+  return [
+    `Digitals + Model test in one visit: $${total}, $${RATES.together.off} less than booked apart. The digitals as listed, then the model test: one hour, one styled look, ${RATES.together.modelTestPhotos} retouched photos. It is not on the booking page: I set it up by email. The deposit is half, $${halfOf(total)}, and the balance is due after the shoot.`,
+  ];
+};
+
 /** The facts the model may quote, from the same files the site's pages, booking and mails read, so a price is typed in one place. */
 export const FACTS = [
   "Based in San Jose. I travel across the Bay Area.",
   "Book a session at juliangigola.com/book. The work is at juliangigola.com/portfolio.",
   ...OFFERS.map(offer),
   `${TRAVEL_NOTE} ${TRAVEL_ROWS.map(([far, cost]) => `${far}, ${cost.toLowerCase()}`).join("; ")}; farther by quote. The miles are one way, and the fee is added once to the session. Weddings, teams and commissions have travel in their quote.`,
+  ...pair(),
   `Deposit terms for a new booking: ${DEPOSIT_POLICY} The balance is due after the shoot.`,
   "Someone who already booked can move or cancel with the link in their confirmation email, which shows what they get back.",
   "A musician or band's shoot (cover art, EP or single artwork, press photos) is a Portraits session.",
