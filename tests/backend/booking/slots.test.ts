@@ -60,8 +60,8 @@ describe("startsFor", () => {
   it("keeps an hour before and after a shoot clear of anything busy, to travel", () => {
     const b = [{ start: WED10 + 3 * 36e5, end: WED10 + 4 * 36e5 }]; // 1 to 2 PM busy
     const day = startsFor(EVENTS.portraits, b, WED10, WED10 + 8 * 36e5, NOW).map((s) => (s - WED10) / 36e5);
-    // 11:00 ends at 12:00, an hour before; 3 PM starts an hour after 2.
-    expect(day).toEqual([0, 1, 5, 6, 7]);
+    // 10:00 ends at 11:30, an hour and a half before; 11:00 ends at 12:30, too close; 3 PM starts an hour after 2.
+    expect(day).toEqual([0, 5, 6, 7]);
     // A call has no travel.
     expect(startsFor(EVENTS["music-call"], b, WED10 + 2 * 36e5, WED10 + 5 * 36e5, NOW).map((s) => (s - WED10) / 36e5)).toEqual([
       2, 2.5, 4, 4.5,
@@ -133,7 +133,7 @@ describe("GET /api/slots", () => {
     vi.setSystemTime(NOW);
     busy = [{ start: "2026-11-18T18:00:00Z", end: "2026-11-18T19:00:00Z" }];
     const r = await (await get("slug=portraits&start=2026-11-18&end=2026-11-18&timeZone=America/New_York")).json();
-    expect(r).toMatchObject({ title: "Portraits", length: 60, where: true });
+    expect(r).toMatchObject({ title: "Portraits", length: 90, where: true });
     expect(r.slots["2026-11-18"][0]).toBe("2026-11-18T15:00:00-05:00");
     expect(Object.keys(r.slots)).toEqual(["2026-11-18"]);
     vi.useRealTimers();

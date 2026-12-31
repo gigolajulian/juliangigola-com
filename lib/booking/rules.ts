@@ -8,8 +8,9 @@ import type { Source } from "@/lib/analytics/source";
  * Client-safe: no server imports.
  * ─────────────────────────────────────────────────────────────── */
 
-/** "60 minutes", "2 hours": the card and the confirmation mail say it the same way. */
-export const duration = (min: number) => (min >= 120 ? `${min / 60} hours` : `${min} minutes`);
+/** "60 minutes", "2 hours", "2 hours 15 minutes": the card and the confirmation mail say it the same way. */
+export const duration = (min: number) =>
+  min >= 120 ? `${Math.floor(min / 60)} hours${min % 60 ? ` ${min % 60} minutes` : ""}` : `${min} minutes`;
 
 /** Minutes after midnight Pacific: the first start, the last start. */
 export type Window = readonly [number, number];
@@ -71,7 +72,7 @@ const CALL = { length: 15, after: 0, interval: 30, call: true };
 /** Every bookable event, by its slug: the part after the slash in a session's `cal` ("juliangigola/portraits").
     A null prototype: a slug from a URL like "constructor" or "toString" finds nothing, not Object's own (audit 8853ae1). */
 export const EVENTS: Record<string, Rule> = Object.assign(Object.create(null) as Record<string, Rule>, {
-  portraits: { title: "Portraits", length: 60, ...SHOOT },
+  portraits: { title: "Portraits", length: 90, ...SHOOT },
   headshots: { title: "Headshots", length: 45, ...SHOOT },
   graduation: { title: "Graduation photos", length: 90, ...SHOOT },
   digitals: { title: "Studio digitals", length: 45, ...SHOOT },

@@ -435,11 +435,11 @@ describe("reschedule", () => {
   it("is not blocked by its own old time, only by another booking", async () => {
     const start = wednesday(7);
     const { id, t } = await paid(start);
-    busy.push({ start: plus(start, 3), end: plus(start, 4), id: "other" });
-    const refused = await post(id, { t, action: "reschedule", start: plus(start, 3) });
+    busy.push({ start: plus(start, 4), end: plus(start, 5), id: "other" });
+    const refused = await post(id, { t, action: "reschedule", start: plus(start, 4) });
     expect(refused.status).toBe(409);
     expect(await refused.json()).toEqual({ error: "That time was just taken. Pick another.", code: "taken" });
-    // One hour on: its own 10 to 11 plus buffer would be in the way if it were not its own.
+    // One hour on: its own 10 to 11:30 plus buffer would be in the way if it were not its own.
     expect((await post(id, { t, action: "reschedule", start: plus(start, 1) })).status).toBe(200);
   });
 });

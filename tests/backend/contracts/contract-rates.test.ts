@@ -68,7 +68,7 @@ describe("a new contract", () => {
       name: "Studio digitals and portraits",
       fee: 800,
       deposit: 400,
-      length: "105 minutes",
+      length: "2 hours 15 minutes",
       photos: "15 retouched photos, and 6 digitals, unretouched",
       terms: "booked",
     });

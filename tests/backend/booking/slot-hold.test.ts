@@ -116,11 +116,11 @@ describe("slot hold", () => {
   });
 
   it("holds the extra half hour too: a start that only fits without it is taken", async () => {
-    // 10 AM with 30 more ends 11:30, and an hour stays clear after it
+    // 10 AM with 30 more ends 12:00, and an hour stays clear after it
     expect((await post({ ...BODY, extras: "time" })).status).toBe(200);
     expect(intents[0].get("metadata[extras]")).toBe("time");
     const held = (await lockOp(env(), "holds", null)).held;
-    expect(held[0].end - held[0].start).toBeGreaterThanOrEqual(90 * 6e4);
+    expect(held[0].end - held[0].start).toBe(120 * 6e4);
   });
 
   it("hides a held time from the picker", async () => {
