@@ -190,3 +190,43 @@ describe("leadHistory", () => {
     expect(leadHistory(lead({ stage: "Inquiry", when: undefined, invoices: undefined, kind: undefined, events: [{ at: "2026-12-05T10:00:00Z", kind: "inquiry" }] }))).toBe("");
   });
 });
+
+/* Long examples carry his private details: they never reach another client's prompt or draft. Every value here is made up. */
+describe("his private details in long examples", () => {
+  const quote = [
+    "Hi Rae,",
+    "Option 1 · Digitals + Model test",
+    "To hold it, send the deposit by Zelle to (555) 010-4477.",
+    "Getting here",
+    "42 Example Ct. #9, Springfield (https://www.google.com/maps/search/?api=1&query=42+Example+Ct)",
+    "Gate code · 11223 (Sunday only)",
+    "Thanks,",
+    "",
+    "Julian Gigola",
+    "Photographer & Creative Director",
+  ].join("\n");
+  const mail = { from: "sam@example.com", name: "Sam", subject: "Two sessions?", text: "Could you quote digitals and portraits?" };
+
+  it("are scrubbed from the examples, signature and all, keeping the layout", () => {
+    const [system, user] = draftPrompt(mail, "portrait", [{ source: "hello", incoming: "Both sessions?", reply: quote }]).map((m) => m.content);
+    expect(user).not.toMatch(/010-4477|42 Example|11223|google\.com\/maps|Photographer &/);
+    expect(user).toContain("[phone number]");
+    expect(user).toContain("[street address]");
+    expect(user).toContain("[gate code]");
+    expect(user).toContain("Option 1 · Digitals + Model test");
+    expect(system).toMatch(/A QUOTE WITH OPTIONS[\s\S]*Option 1 · <what it is> · \$<total>/);
+    expect(system).toMatch(/Never write an address, a gate code or a phone number/);
+  });
+
+  it("are marked in a draft unless known, and so is a gap copied from an example", () => {
+    const out = enforceRules("Text me at (555) 010-4477. The studio is 42 Example Ct. #9. The gate code is 11223. Option 1 is a quoted price. **Option 2**", "");
+    expect(out).toContain("[[(555) 010-4477]]");
+    expect(out).toContain("[[42 Example Ct. #9]]");
+    expect(out).toContain("[[gate code is 11223]]");
+    expect(out).toContain("[[a quoted price]]");
+    expect(out).toContain("Option 2");
+    expect(out).not.toContain("**");
+    expect(enforceRules("Send it by Zelle to (555) 010-4477.", "Zelle: (555) 010-4477")).not.toContain("[[");
+    expect(enforceRules("The address is [street address].", "")).toContain("[[street address]]");
+  });
+});

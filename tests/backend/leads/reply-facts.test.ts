@@ -61,8 +61,9 @@ describe("the facts", () => {
     const all = draftPrompt({ from: long, name: long, subject: long, text: long }, "collab", ex, long, long, { price: 25, theirs: false });
     const chars = all.reduce((n, m) => n + m.content.length, 0);
     expect(all[0].content).toContain("x".repeat(RATES_CHARS));
-    expect(chars).toBeLessThan(18_000);
-    expect(DRAFT_COST).toBeGreaterThanOrEqual(((chars / 3) * 26_668 + DRAFT_TOKENS * 204_805) / 1e6);
+    expect(chars).toBeLessThan(24_000);
+    // DeepSeek V4.1 Flash: 27,273 neurons per M input tokens, 109,091 per M output.
+    expect(DRAFT_COST).toBeGreaterThanOrEqual(((chars / 3) * 27_273 + DRAFT_TOKENS * 109_091) / 1e6);
   });
 });
 

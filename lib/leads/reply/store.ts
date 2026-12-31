@@ -99,26 +99,43 @@ const cosine = (a: number[], b: number[]) => {
   return x && y ? dot / Math.sqrt(x * y) : 0;
 };
 
-/** How much an example's age counts against it: none in its first year, down to 0.8 at five years and older. */
-const recency = (at: number, now: number) => Math.max(0.8, 1 - Math.max(0, (now - at) / YEAR_MS - 1) * 0.05);
+/** How much an example's age counts against it: a little from the start, down to 0.8 at four years and older. */
+const recency = (at: number, now: number) => Math.max(0.8, 1 - Math.max(0, (now - at) / YEAR_MS) * 0.05);
+/** How much an example from another category counts: the sorter files many real quotes as "other". */
+export const OTHER_CATEGORY = 0.85;
+/** The bonus a long reply gets, at most: a whole quote teaches more than a two-line answer. */
+const LONG_BONUS = 0.1;
+const LONG_CHARS = 2500;
+/** Candidates opened for the length bonus; the rest are never decrypted. */
+const SHORTLIST = 12;
 
 /**
- * The `k` past exchanges closest to `vec`, from this category first, then any category when there are too few.
- * Scored by similarity times source weight times recency. Opens only the rows it reads.
- * shortcut: scans every example of the category in the Worker; past a few thousand examples, move to Vectorize.
+ * The `k` past exchanges closest to `vec`, from any category, one in this category counting most.
+ * Scored by similarity times source weight times recency times category, then the closest few are opened and a
+ * long reply gets up to 10% more. Opens only the shortlist.
+ * shortcut: scans every example's vector in the Worker; past a few thousand examples, move to Vectorize.
  */
-export async function nearest(db: MailDb, s: Seal, category: Category, vec: number[], k = 4, now = Date.now()) {
-  const rows = async (sql: string, ...v: unknown[]) =>
-    (await db.prepare(sql).bind(...v).all<{ id: string; source: Source; category: Category; at: number; sealed: string; vec: string }>()).results;
-  let pool = await rows("SELECT id, source, category, at, sealed, vec FROM examples WHERE category = ?", category);
-  if (pool.length < k) pool = await rows("SELECT id, source, category, at, sealed, vec FROM examples WHERE 1 = ?", 1);
+export async function nearest(db: MailDb, s: Seal, category: Category, vec: number[], k = 3, now = Date.now()) {
+  const { results: pool } = await db
+    .prepare("SELECT id, source, category, at, sealed, vec FROM examples WHERE 1 = ?")
+    .bind(1)
+    .all<{ id: string; source: Source; category: Category; at: number; sealed: string; vec: string }>();
   const scored = await Promise.all(
-    pool.map(async (r) => ({ r, score: cosine(vec, await s.open<number[]>(r.vec)) * SOURCE_WEIGHT[r.source] * recency(r.at, now) })),
+    pool.map(async (r) => ({
+      r,
+      score: cosine(vec, await s.open<number[]>(r.vec)) * SOURCE_WEIGHT[r.source] * recency(r.at, now) * (r.category === category ? 1 : OTHER_CATEGORY),
+    })),
   );
-  const top = scored.sort((a, b) => b.score - a.score).slice(0, k);
-  return Promise.all(
-    top.map(async ({ r, score }) => ({ id: r.id, source: r.source, category: r.category, at: r.at, score, ...(await s.open<ExampleBody>(r.sealed)) })),
+  const short = await Promise.all(
+    scored
+      .sort((a, b) => b.score - a.score)
+      .slice(0, Math.max(k, SHORTLIST))
+      .map(async ({ r, score }) => {
+        const body = await s.open<ExampleBody>(r.sealed);
+        return { id: r.id, source: r.source, category: r.category, at: r.at, score: score * (1 + LONG_BONUS * Math.min(1, body.reply.length / LONG_CHARS)), ...body };
+      }),
   );
+  return short.sort((a, b) => b.score - a.score).slice(0, k);
 }
 
 /* ── the neuron meter ── */

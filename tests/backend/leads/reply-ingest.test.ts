@@ -166,6 +166,19 @@ describe("ingestMail", () => {
     const { examples } = await personRows(db, await s(), await (await s()).id("sofia@example.com"));
     expect(examples[0]).toMatchObject({ incoming: "Do you shoot in Napa?", reply: "Yes, Napa works." });
   });
+
+  it("learns his reply to a forwarded booking email even at the day's cap, since it can only be learned once", async () => {
+    const d = on(fakeAi("other"));
+    const fwd = "Can you also do a styled shoot after the digitals? What would both cost?\n\n---------- Forwarded message ---------\nFrom: Julian Gigola <book@juliangigola.com>\nSubject: Booked: Studio digitals\n\nYou're in.";
+    await ingestMail(d, await s(), msg("f1", "Rae <rae@example.com>", fwd, {}, [{ name: "Subject", value: "Fwd: Booked: Studio digitals" }]), never);
+    await spend(db, NEURON_CAP);
+    await ingestMail(d, await s(), msg("f2", "hello@juliangigola.com", "Hi Rae,\n\nOption 1 · Digitals + Model test", { labelIds: ["SENT"], internalDate: String(Date.UTC(2026, 11, 2)) }), never);
+    expect(db.raw.prepare("SELECT state FROM mail").get()).toEqual({ state: "replied" });
+    const { examples } = await personRows(db, await s(), await (await s()).id("rae@example.com"));
+    expect(examples).toHaveLength(1);
+    expect(examples[0].incoming).toMatch(/^Can you also do a styled shoot/);
+    expect(examples[0].incoming).not.toMatch(/You're in/);
+  });
 });
 
 describe("resortOpen", () => {
