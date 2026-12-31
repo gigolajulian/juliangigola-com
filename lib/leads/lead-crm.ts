@@ -248,6 +248,7 @@ export function merge(into: Lead, from: Lead, at: string): Lead {
     notes: notes.slice(0, 5000),
     invoices: [...(from.invoices ?? []), ...(into.invoices ?? [])].sort((a, b) => a.at.localeCompare(b.at)),
     quotes: [...(from.quotes ?? []), ...(into.quotes ?? [])].sort((a, b) => a.at.localeCompare(b.at)),
+    asks: [...(from.asks ?? []), ...(into.asks ?? [])].sort((a, b) => a.at.localeCompare(b.at)),
     // Both records' tasks; this one's plan, or the other's when this has none.
     tasks: [...(into.tasks ?? []), ...(from.tasks ?? []).filter((t) => !into.tasks?.some((x) => x.id === t.id))],
     plan: into.plan ?? from.plan,

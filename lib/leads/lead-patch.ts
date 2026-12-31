@@ -225,6 +225,9 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const other = mergeId ? await openLead(inbox, seal, mergeId) : null;
   if (other === undefined) return refuse(UNOPENABLE, 500);
   if (mergeId && !other) return refuse("Gone.", 404);
+  // A pay link names its lead: folding that lead away would break a link the client may still pay.
+  if (other?.asks?.some((a) => !a.paidAt && !a.canceledAt && a.until >= new Date().toLocaleDateString("en-CA", { timeZone: TZ })))
+    return refuse("That lead has a deposit link open. Take it back first, or merge the other way.", 409);
   const paidNo = invoicePaid && typeof invoicePaid.no === "string" ? invoicePaid.no : undefined;
   // A quote made an invoice is dated today, Pacific, and due in 7 days, as one from the sheet is (Julian, 2026-12-04: all 7 days).
   const today = new Date().toLocaleDateString("en-CA", { timeZone: TZ });
