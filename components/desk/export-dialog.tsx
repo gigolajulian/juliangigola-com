@@ -64,7 +64,13 @@ export function ExportDialog({
   };
   return (
     <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width={460} purpose="form">
-      <DialogHeader title="Export CSV" subtitle="One file per item, in one zip when you pick more than one." onOpenChange={onOpenChange} />
+      {/* The header pulls itself out to the dialog's edge; the body below has its own inset, so the title stays in line with it. */}
+      <DialogHeader
+        title="Export CSV"
+        subtitle="One file per item, in one zip when you pick more than one."
+        onOpenChange={onOpenChange}
+        style={{ marginInline: 0, marginBlockStart: 0 }}
+      />
       <VStack gap={3} padding={4}>
         <SegmentedControl label="Range" value={range} onChange={(v) => setRange(v as Range)} size="sm">
           {(Object.entries(RANGES) as [Range, string][]).map(([v, l]) => (

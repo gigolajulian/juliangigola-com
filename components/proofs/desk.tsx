@@ -11,7 +11,7 @@
 import "@astryxdesign/core/astryx.css";
 import "@astryxdesign/theme-neutral/theme.css";
 import * as React from "react";
-import { Theme } from "@astryxdesign/core/theme";
+import { defineTheme, Theme } from "@astryxdesign/core/theme";
 import { neutralTheme } from "@astryxdesign/theme-neutral/built";
 import { Layout, LayoutContent, LayoutPanel, HStack, VStack } from "@astryxdesign/core/Layout";
 import { PageHead } from "@/components/leads/page-head";
@@ -55,6 +55,13 @@ import {
 } from "@/lib/proofs/proof-model";
 import { DAY_MS } from "@/lib/time-zone";
 import { qflag } from "@/lib/flags/query";
+
+// The outline of a field or an empty checkbox, as in the leads desk: Astryx 0.7.35 left it under 3:1.
+const proofsTheme = defineTheme({
+  name: "proofs",
+  extends: neutralTheme,
+  tokens: { "--color-border-control": ["#848484", "#777777"] },
+});
 
 const CLASSIC = "/admin";
 // The desk's own small copy: it shows while the client's link is closed, offline or locked.
@@ -304,7 +311,7 @@ export function ProofsDesk({ embedded = false, initial }: { embedded?: boolean; 
     );
   if (!mode) return null;
   return (
-    <Theme theme={neutralTheme} mode={mode}>
+    <Theme theme={proofsTheme} mode={mode}>
       {/* The site sets mono capitals everywhere; Astryx sets its own type here, in the site's text face. */}
       {/* The site's global `button, ::placeholder` caps (and h2, h3) reach Astryx buttons, rows and titles: here, not in globals.css, so public CSS stays the same. */}
       <style>{`[data-astryx-desk="proofs"] :is(button,h2,h3),[data-astryx-desk="proofs"] ::placeholder{text-transform:none;letter-spacing:normal}`}</style>
