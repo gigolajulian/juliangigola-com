@@ -86,14 +86,18 @@ export default async function PayPage({ params, searchParams }: { params: Promis
   // The site's own address, so one link always makes the same session (the key) whatever host it was opened on; local runs stay local.
   const host = (await headers()).get("host") ?? "";
   const back = /^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? `http://${host}/pay/${token}` : payUrl(ids.lead, a.id);
+  const url = await openCheckout(key, a, ids.lead, lead.email, back);
+  if (!url) return <Note>Payments are down right now. Try again in a few minutes.</Note>;
+  redirect(url);
+}
+
+/** One clock for the form and its key, so the expiry and the idempotency key come from the same half hour. */
+async function openCheckout(key: string, a: DepositAsk, lead: string, email: string, back: string): Promise<string | undefined> {
   const now = Date.now();
-  let url: string | undefined;
   try {
-    const s = (await stripe(key, "/checkout/sessions", checkoutForm(a, ids.lead, lead.email, back, now), checkoutKey(a, now))) as { url?: string };
-    url = s.url;
+    const s = (await stripe(key, "/checkout/sessions", checkoutForm(a, lead, email, back, now), checkoutKey(a, now))) as { url?: string };
+    return s.url;
   } catch (e) {
     console.error("ask checkout", String(e));
   }
-  if (!url) return <Note>Payments are down right now. Try again in a few minutes.</Note>;
-  redirect(url);
 }

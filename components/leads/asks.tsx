@@ -269,7 +269,7 @@ export function Asks({ lead, id, take, sheet }: { lead: Lead; id: string; take: 
         </dl>
       ) : null}
       {note ? (
-        <Text type="caption" color="secondary">
+        <Text type="body" size="sm" color="secondary" role="alert">
           {note}
         </Text>
       ) : null}
