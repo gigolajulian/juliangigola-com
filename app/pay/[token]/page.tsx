@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { readLead } from "@/lib/leads/lead-store";
-import { askState, checkoutForm, checkoutKey, readToken, type DepositAsk } from "@/lib/leads/deposit-ask";
+import { askState, checkoutForm, checkoutKey, payUrl, readToken, type DepositAsk } from "@/lib/leads/deposit-ask";
 import { todayPT } from "@/lib/booking/engine";
 import { usd } from "@/lib/leads/invoice";
 import { sealerFor } from "@/lib/seal";
@@ -42,10 +42,11 @@ function Thanks({ a, name }: { a: DepositAsk; name: string }) {
         </svg>
       </span>
       <h1 className="font-[family-name:var(--display)] text-[34px] leading-[1.08] font-medium tracking-[-0.02em] text-balance">
-        Deposit paid. Thank you, {name.split(" ")[0]}.
+        {/* An Instagram or phone lead's name can be its handle or number: no name then. */}
+        {/[@+\d]/.test(name) ? "Deposit paid. Thank you." : `Deposit paid. Thank you, ${name.split(" ")[0]}.`}
       </h1>
       <p className="mute">
-        {usd(a.amount)}, {a.for.charAt(0).toLowerCase() + a.for.slice(1)}. Stripe is emailing your receipt.
+        {usd(a.amount)}, {/^deposit\b/i.test(a.for) ? "d" + a.for.slice(1) : a.for}. Stripe is emailing your receipt.
       </p>
       <div>
         <Row k="Paid" v={usd(a.amount)} />
@@ -82,11 +83,13 @@ export default async function PayPage({ params, searchParams }: { params: Promis
   if (state !== "Waiting") return <Note>This link has closed. Reply to my email and I’ll send a new one.</Note>;
   if (!key) return <Note>Payments are off. Reply to my email and I’ll sort it.</Note>;
 
-  const h = await headers();
-  const back = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}/pay/${token}`;
+  // The site's own address, so one link always makes the same session (the key) whatever host it was opened on; local runs stay local.
+  const host = (await headers()).get("host") ?? "";
+  const back = /^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? `http://${host}/pay/${token}` : payUrl(ids.lead, a.id);
+  const now = Date.now();
   let url: string | undefined;
   try {
-    const s = (await stripe(key, "/checkout/sessions", checkoutForm(a, ids.lead, lead.email, back), checkoutKey(a))) as { url?: string };
+    const s = (await stripe(key, "/checkout/sessions", checkoutForm(a, ids.lead, lead.email, back, now), checkoutKey(a, now))) as { url?: string };
     url = s.url;
   } catch (e) {
     console.error("ask checkout", String(e));

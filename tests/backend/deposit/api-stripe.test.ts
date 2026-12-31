@@ -159,4 +159,20 @@ describe("POST /api/stripe, a deposit asked for by link", () => {
     // Nothing went to the other address's lead.
     expect(await readLead(kv as never, s, await s.id("someone-else@example.com"))).toBeNull();
   });
+
+  it("lands on an Instagram lead, which has no address to look it up by", async () => {
+    const { readLead, writeLead } = await import("@/lib/leads/lead-store");
+    const kv = new FakeKV();
+    ctx.env = { ...ctx.env, INBOX: kv, LEADS_KEY };
+    const s = (await sealer(LEADS_KEY))!;
+    const id = await s.id("ig:@someone");
+    const ask = { id: "1123456789abcdef", at: "2026-12-31T00:00:00Z", amount: 300, for: "Deposit", covers: [], until: "2099-01-01" };
+    const lead = { email: "ig:@someone", name: "@someone", stage: "Quoted", stageAt: "2026-12-20T00:00:00Z", firstAt: "2026-12-20T00:00:00Z", lastAt: "2026-12-20T00:00:00Z", unread: false, events: [], asks: [ask] };
+    await writeLead(kv as never, s, id, lead as never);
+    const paid = event({ id: "pi_TEST1234567800", amount: 30000, amount_received: 30000, currency: "usd", metadata: { ask: ask.id, lead: id } });
+    expect((await deliver(paid)).status).toBe(200);
+    const after = (await readLead(kv as never, s, id))!;
+    expect(after.asks![0]!.paidAt).toBeTruthy();
+    expect(after.stage).toBe("Confirmed");
+  });
 });

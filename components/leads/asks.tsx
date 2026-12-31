@@ -38,7 +38,7 @@ export function askMail(lead: Lead, a: DepositAsk, url: string) {
   return [
     `Hi ${first},`,
     "",
-    `Here's the link to pay the ${a.for.charAt(0).toLowerCase()}${a.for.slice(1)}.`,
+    `Here's the link to pay the ${/^deposit\b/i.test(a.for) ? "d" + a.for.slice(1) : a.for}.`,
     ...(a.covers.length ? ["", "What it covers:", ...a.covers.map((c) => `- ${c}`)] : []),
     "",
     `Deposit today: ${usd(a.amount)}`,
@@ -56,10 +56,11 @@ export const ASK_CSS = `
 .jga-amt input{all:unset;width:6.2ch;font:500 56px/1 var(--font-family-body);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .jga-amt input:focus-visible{outline:2px solid var(--color-accent);outline-offset:4px;border-radius:6px}
 .jga-picks{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
-.jga-picks button{min-height:36px;padding:0 14px;border:0;border-radius:99px;background:var(--color-background-muted);color:var(--color-text-secondary);font:400 14px/1 var(--font-family-body);cursor:pointer}
+.jga-picks button{min-height:44px;padding:0 14px;border:0;border-radius:99px;background:var(--color-background-muted);color:var(--color-text-secondary);font:400 14px/1 var(--font-family-body);cursor:pointer}
 .jga-picks button[aria-pressed=true]{background:var(--color-text-primary);color:light-dark(#fff,#111)}
 .jga-of{text-align:center}
-.jga-copy{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.jga-copy{all:unset;cursor:pointer;display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+.jga-row{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;column-gap:12px}
 .jga-copy:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px;border-radius:4px}
 .jga-link{display:block;padding:10px 12px;border-radius:12px;background:var(--color-background-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 `;
@@ -222,7 +223,14 @@ function Made({ lead, id, a, close }: { lead: Lead; id: string; a: DepositAsk; c
 export function Asks({ lead, id, take, sheet }: { lead: Lead; id: string; take: (l: Lead) => void; sheet: boolean }) {
   const [open, setOpen] = React.useState(false);
   const [copied, setCopied] = React.useState<string | null>(null);
+  const [note, setNote] = React.useState<string | null>(null);
   const today = ymdPT();
+  // Takes a link back: the client's page closes, and a Stripe tab already open runs out within the hour.
+  const takeBack = (a: DepositAsk) =>
+    deskCall<{ lead: Lead }>({ path: "/asks", method: "PATCH", body: JSON.stringify({ lead: id, id: a.id, cancel: true }) }).then(
+      (o) => (take(o.lead), setNote(null)),
+      (e: unknown) => setNote(errorText(e)),
+    );
   const asks = [...(lead.asks ?? [])].reverse();
   const close = () => setOpen(false);
   const form = <AskForm lead={lead} id={id} take={take} close={close} />;
@@ -238,21 +246,32 @@ export function Asks({ lead, id, take, sheet }: { lead: Lead; id: string; take: 
                 <dt>Deposit asked {dayLabel(a.at)}</dt>
                 <dd data-tone={s === "Paid" ? "good" : undefined}>
                   {s === "Waiting" ? (
-                    <button
-                      type="button"
-                      className="jga-copy"
-                      onClick={() => navigator.clipboard.writeText(payUrl(id, a.id)).then(() => (setCopied(a.id), setTimeout(() => setCopied(null), 1400)), () => {})}
-                    >
-                      {copied === a.id ? "Copied" : `${usd(a.amount)}, waiting · Copy link`}
-                    </button>
+                    <span className="jga-row">
+                      {usd(a.amount)}, waiting
+                      <button
+                        type="button"
+                        className="jga-copy"
+                        onClick={() => navigator.clipboard.writeText(payUrl(id, a.id)).then(() => (setCopied(a.id), setTimeout(() => setCopied(null), 1400)), () => {})}
+                      >
+                        {copied === a.id ? "Copied" : "Copy link"}
+                      </button>
+                      <button type="button" className="jga-copy" onClick={() => takeBack(a)}>
+                        Take back
+                      </button>
+                    </span>
                   ) : (
-                    `${s === "Paid" ? "Paid" : s} ${usd(a.amount)}${a.paidAt ? `, ${dayLabel(a.paidAt)}` : ""}`
+                    `${s === "Canceled" ? "Taken back" : s} ${usd(a.amount)}${a.paidAt ? `, ${dayLabel(a.paidAt)}` : ""}`
                   )}
                 </dd>
               </div>
             );
           })}
         </dl>
+      ) : null}
+      {note ? (
+        <Text type="caption" color="secondary">
+          {note}
+        </Text>
       ) : null}
       <div className="jgo-act">
         <button type="button" onClick={() => setOpen(true)}>

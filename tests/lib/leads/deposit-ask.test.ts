@@ -46,6 +46,12 @@ describe("deposit asks", () => {
 
   it("puts the ask and lead on the payment for the webhook", () => {
     const f = checkoutForm(ask, "L1", "d@example.com", "https://x/pay/t");
+    // Closes 30 to 60 minutes out, the same for every open within one half hour (so the idempotency key's params match).
+    const now = Date.UTC(2027, 0, 1, 12, 10);
+    const e = Number(checkoutForm(ask, "L1", undefined, "https://x", now).expires_at) * 1000 - now;
+    expect(e).toBeGreaterThanOrEqual(30 * 60_000);
+    expect(e).toBeLessThanOrEqual(60 * 60_000);
+    expect(checkoutForm(ask, "L1", undefined, "https://x", now + 60_000).expires_at).toBe(checkoutForm(ask, "L1", undefined, "https://x", now).expires_at);
     expect(f["payment_intent_data[metadata][ask]"]).toBe(ask.id);
     expect(f["payment_intent_data[metadata][lead]"]).toBe("L1");
     expect(f["line_items[0][price_data][unit_amount]"]).toBe("43750");

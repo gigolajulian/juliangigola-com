@@ -53,9 +53,9 @@ export function AsksDesk({ leads, open, changed }: { leads: LeadSummary[]; open:
       () => (setCopied(r.id), setTimeout(() => setCopied(null), 1400)),
       () => setNote("Copy failed."),
     );
-  const again = (r: Row) =>
-    deskCall<{ lead: Lead }>({ path: "/asks", method: "PATCH", body: JSON.stringify({ lead: r.lead, id: r.id, cancel: false }) }).then(
-      (o) => (changed(o.lead), load(), setNote(`${r.name}'s link is open again for 7 days.`)),
+  const again = (r: Row, cancel = false) =>
+    deskCall<{ lead: Lead }>({ path: "/asks", method: "PATCH", body: JSON.stringify({ lead: r.lead, id: r.id, cancel }) }).then(
+      (o) => (changed(o.lead), load(), setNote(cancel ? `${r.name}'s link is taken back.` : `${r.name}'s link is open again for 7 days.`)),
       (e: unknown) => setNote(errorText(e)),
     );
 
@@ -75,6 +75,7 @@ export function AsksDesk({ leads, open, changed }: { leads: LeadSummary[]; open:
             <SegmentedControlItem value="Waiting" label="Waiting" />
             <SegmentedControlItem value="Paid" label="Paid" />
             <SegmentedControlItem value="Expired" label="Expired" />
+            <SegmentedControlItem value="Canceled" label="Taken back" />
           </SegmentedControl>
         </HStack>
       ) : null}
@@ -107,7 +108,7 @@ export function AsksDesk({ leads, open, changed }: { leads: LeadSummary[]; open:
                   </Text>
                 ),
               },
-              { key: "state", header: "State", width: isPhone ? pixel(96) : undefined, renderCell: (r) => <Badge label={r.state} variant={BADGE[r.state]} /> },
+              { key: "state", header: "State", width: isPhone ? pixel(96) : undefined, renderCell: (r) => <Badge label={r.state === "Canceled" ? "Taken back" : r.state} variant={BADGE[r.state]} /> },
               { key: "at", header: "Asked", renderCell: (r) => dayLabel(r.at) },
               { key: "paidAt", header: "Paid", renderCell: (r) => (r.paidAt ? dayLabel(r.paidAt) : "") },
               {
@@ -117,7 +118,14 @@ export function AsksDesk({ leads, open, changed }: { leads: LeadSummary[]; open:
                 width: isPhone ? pixel(84) : undefined,
                 renderCell: (r) =>
                   r.state === "Waiting" ? (
-                    <Button label={copied === r.id ? "Copied" : isPhone ? "Copy" : "Copy link"} variant="ghost" size="sm" onClick={() => copy(r)} />
+                    isPhone ? (
+                      <Button label={copied === r.id ? "Copied" : "Copy"} variant="ghost" size="sm" onClick={() => copy(r)} />
+                    ) : (
+                      <HStack gap={1}>
+                        <Button label={copied === r.id ? "Copied" : "Copy link"} variant="ghost" size="sm" onClick={() => copy(r)} />
+                        <Button label="Take back" variant="ghost" size="sm" onClick={() => again(r, true)} />
+                      </HStack>
+                    )
                   ) : r.state === "Expired" || r.state === "Canceled" ? (
                     <Button label={isPhone ? "Reopen" : "Open again"} variant="ghost" size="sm" onClick={() => again(r)} />
                   ) : null,

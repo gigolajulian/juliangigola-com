@@ -71,13 +71,17 @@ export function cleanAsk(given: unknown): { error: string } | Pick<DepositAsk, "
   return { amount, for: what, covers, ...(quote ? { quote } : {}), ...(rest ? { rest } : {}) };
 }
 
+const slotOf = (now: number) => Math.floor(now / 1_800_000);
+
 /** One Checkout session per half hour per ask: a mail scanner opening the link, or a reload, makes no new one. */
-export const checkoutKey = (a: Pick<DepositAsk, "id" | "amount">, now = Date.now()) => `ask-${a.id}-${a.amount}-${Math.floor(now / 1_800_000)}`;
+export const checkoutKey = (a: Pick<DepositAsk, "id" | "amount">, now = Date.now()) => `ask-${a.id}-${a.amount}-${slotOf(now)}`;
 
 /** Stripe's lines: one item of the amount, named for what it is for, its covers as the description. */
-export function checkoutForm(a: DepositAsk, lead: string, email: string | undefined, back: string): Record<string, string> {
+export function checkoutForm(a: DepositAsk, lead: string, email: string | undefined, back: string, now = Date.now()): Record<string, string> {
   return {
     mode: "payment",
+    // Closes 30 to 60 minutes out, from the same half hour as the key, so a taken-back or paid link leaves no tab payable for a day.
+    expires_at: String((slotOf(now) + 2) * 1800),
     "line_items[0][quantity]": "1",
     "line_items[0][price_data][currency]": "usd",
     "line_items[0][price_data][unit_amount]": String(Math.round(a.amount * 100)),
