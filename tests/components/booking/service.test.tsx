@@ -34,7 +34,7 @@ describe("ServiceBook", () => {
     const text = container.querySelector(".sv-new")!.textContent!;
     const total = TOGETHER;
     expect(text).toContain(
-      `45 minutes, 6 digitals, unretouched$${PRICES.digitals}PortraitsOne hour, two looks, 15 retouched photos$${PRICES.portraits}One visit, 1 hour 45 minutes$${PRICES.digitals + PRICES.portraits} booked separately, $${total} together`,
+      `45 minutes, 6 digitals, unretouched$${PRICES.digitals}Portraits90 minutes, two looks, 15 retouched photos$${PRICES.portraits}One visit, 2 hours 15 minutes$${PRICES.digitals + PRICES.portraits} booked separately, $${total} together`,
     );
     expect(text).toContain("A price for beginner models: digitals and portraits in one visit.");
     expect(container.querySelector(".sv-new del")!.textContent).toBe(`$${PRICES.digitals + PRICES.portraits}`);
