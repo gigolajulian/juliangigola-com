@@ -27,6 +27,10 @@ export const DEPOSITS = {
 /** Digitals and Portraits booked as one visit, and what the Portraits add to it. */
 export const TOGETHER = PRICES.digitals + PRICES.portraits - rates.together.off;
 export const ADDED = PRICES.portraits - rates.together.off;
+/** Digitals and a model test booked as one visit, and what the model test adds to it. */
+export const TEST_TOGETHER = PRICES.digitals + PRICES["model-test"] - rates.together.off;
+export const TEST_ADDED = PRICES["model-test"] - rates.together.off;
+export const TEST_PHOTOS = rates.together.modelTestPhotos;
 export const EXTRAS = rates.extras;
 export const TRAVEL = rates.travel;
 /** A share of a price in dollars, to the cent. */

@@ -1,7 +1,7 @@
 import { sealerFor } from "@/lib/seal";
 import { abandonNote, type ParsedAbandon } from "@/lib/booking/abandon";
 import { SESSIONS } from "@/lib/booking/catalog";
-import { parseExtras } from "@/lib/booking/extras";
+import { pairOf } from "@/lib/booking/extras";
 import { EVENTS } from "@/lib/booking/rules";
 import { CLIENT_FROM, clientReplyTo } from "@/lib/email/client-mail";
 import { SIG_DARK, SIG_HTML, SIG_TEXT } from "@/lib/email/email-signature";
@@ -92,10 +92,10 @@ export const greetName = (name?: string) => {
  * someone who has not reached the deposit.
  */
 export function abandonMail(a: { slug: string; slot?: string; extras?: string; heldUntil?: number; name?: string }, now = Date.now()) {
-  const both = !!parseExtras(a.slug, a.extras).editorial;
-  const noun = `${SESSION_NOUN[a.slug] ?? `${(EVENTS[a.slug]?.title ?? "session").toLowerCase()} session`}${both ? " with portraits" : ""}`;
+  const pair = pairOf(a.slug, a.extras);
+  const noun = `${SESSION_NOUN[a.slug] ?? `${(EVENTS[a.slug]?.title ?? "session").toLowerCase()} session`}${pair === "modeltest" ? " with a model test" : pair ? " with portraits" : ""}`;
   const subject = `Your ${noun}`;
-  const link = `${bookLink(a.slug)}${both ? "?add=editorial" : ""}`;
+  const link = `${bookLink(a.slug)}${pair ? `?add=${pair}` : ""}`;
   const first = greetName(a.name);
   const hi = first ? `Hi ${first},` : "Hi,";
   const when = a.slot && Date.parse(a.slot) > now ? whenPT(a.slot).replace(/ [A-Z]{2,4}$/, "") : "";

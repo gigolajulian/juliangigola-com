@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.709
+
+Clients can add a model test to a Studio digitals visit: $600 for both, $300 down.
+
 ## v3.0.708
 
 Reply drafts learn from my whole sent replies and can lay out a full quote with options.

@@ -20,7 +20,7 @@ import { JgLoad } from "@/components/splash/jg-load";
 import { clock, fromIso, LIGHTS_NOTE, PHONE_BAD, STUDIO_NOTE, type StepsSkin } from "@/components/booking/picker/parts";
 import { TRAVEL_NOTE } from "@/lib/booking/travel";
 import { forgetAllTimes } from "@/components/booking/picker/use-slots";
-import { ADDED, DEPOSITS, EXTRAS, PRICES, TOGETHER, TRAVEL } from "@/tests/prices";
+import { ADDED, DEPOSITS, EXTRAS, PRICES, TEST_ADDED, TEST_PHOTOS, TEST_TOGETHER, TOGETHER, TRAVEL } from "@/tests/prices";
 
 /* The details step's two silent stops (site audit, 2026-12-27): a wrong phone says so at its own field, and a place outside
    the studio says what travel costs before the deposit. */
@@ -147,7 +147,7 @@ describe("Portraits with digitals", () => {
     const row = add().closest(".bx-row")!;
     expect(row.querySelector("del")!.textContent).toBe(`$${PRICES.portraits}`);
     expect(row.querySelector(".sr-only")!.textContent).toBe(`$${ADDED} with digitals, $${PRICES.portraits} on its own. `);
-    expect(row.textContent).toContain("One more hour, two looks, 15 retouched photos");
+    expect(row.textContent).toContain("90 more minutes, two looks, 15 retouched photos");
     fireEvent.click(add());
     expect(document.querySelector(".bx-total output")!.textContent).toBe(`$${TOTAL}`);
     expect(bar()).toBe(`Continue $${TOTAL / 2} deposit`);
@@ -176,6 +176,55 @@ describe("Portraits with digitals", () => {
     render(<Card path="julian/digitals" title="Pick a time" fallback={null} skin={digitals} />);
     expect(await screen.findByRole("button", { name: "11:00 AM" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "12:00 PM" })).toBeNull();
+    history.replaceState(null, "", location.pathname);
+  });
+});
+
+describe("A model test with digitals", () => {
+  const digitals = { ...skin, name: "Studio digitals", from: PRICES.digitals, wall: true, turnaround: "2 business days" };
+  const open = async (at: string) => {
+    vi.mocked(fetch).mockImplementation(async (url) =>
+      String(url).startsWith("/api/slots")
+        ? Response.json({ ...answer, length: 45, tight: ["2026-11-19T12:00:00-08:00"] })
+        : Response.json({ ok: true }),
+    );
+    render(<Card path="julian/digitals" title="Pick a time" fallback={null} skin={digitals} />);
+    fireEvent.click(await screen.findByRole("button", { name: at }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  };
+  const test = () => screen.getByRole("button", { name: "Model test, same visit" });
+  const portraits = () => screen.getByRole("button", { name: "Portraits, same visit" });
+  const bar = () => document.querySelector("footer")!.textContent;
+
+  it("adds the model test at the pair price, with a deposit of half", async () => {
+    await open("11:00 AM");
+    const row = test().closest(".bx-row")!;
+    expect(row.querySelector("del")!.textContent).toBe(`$${PRICES["model-test"]}`);
+    expect(row.querySelector(".sr-only")!.textContent).toBe(`$${TEST_ADDED} with digitals, $${PRICES["model-test"]} on its own. `);
+    expect(row.textContent).toContain(`One more hour, one styled look, ${TEST_PHOTOS} retouched photos`);
+    fireEvent.click(test());
+    expect(document.querySelector(".bx-total output")!.textContent).toBe(`$${TEST_TOGETHER}`);
+    expect(bar()).toBe(`Continue $${TEST_TOGETHER / 2} deposit`);
+    expect(screen.getByText(`Half holds the date. The other $${TEST_TOGETHER / 2} is due after the shoot.`)).toBeTruthy();
+  });
+
+  it("takes the portraits off when the model test goes on, and the other way", async () => {
+    await open("11:00 AM");
+    fireEvent.click(portraits());
+    fireEvent.click(test());
+    expect(test().getAttribute("aria-pressed")).toBe("true");
+    expect(portraits().getAttribute("aria-pressed")).toBe("false");
+    expect(bar()).toBe(`Continue $${TEST_TOGETHER / 2} deposit`);
+    fireEvent.click(portraits());
+    expect(test().getAttribute("aria-pressed")).toBe("false");
+    expect(bar()).toBe(`Continue $${TOGETHER / 2} deposit`);
+  });
+
+  it("opens already on from ?add=modeltest", async () => {
+    history.replaceState(null, "", "?add=modeltest");
+    await open("11:00 AM");
+    expect(test().getAttribute("aria-pressed")).toBe("true");
+    expect(bar()).toBe(`Continue $${TEST_TOGETHER / 2} deposit`);
     history.replaceState(null, "", location.pathname);
   });
 });
