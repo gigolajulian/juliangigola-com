@@ -28,6 +28,7 @@ const VIEWS = [
   "rates",
   "contracts",
   "invoices",
+  "deposits",
   "licences",
   "aside",
   "mail",
@@ -77,6 +78,7 @@ export const SECTIONS: [View, string, [string, View][]][] = [
     [
       ["Stripe", "money"],
       ["Invoices", "invoices"],
+      ["Deposits", "deposits"],
       ["Costs", "costs"],
       ["Licences", "licences"],
     ],

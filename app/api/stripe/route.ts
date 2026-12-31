@@ -5,6 +5,7 @@ import { isGift } from "@/lib/booking/gift";
 import { giftPaid } from "@/lib/booking/gift-flow";
 import { recordLead } from "@/lib/leads/lead-store";
 import { logPayment } from "@/lib/leads/sync/stripe-payment";
+import { askPaid } from "@/lib/leads/sync/ask-paid";
 import { NO_STORE } from "@/lib/http";
 import { lockOp } from "@/lib/lock/client";
 import { alertAndLog } from "@/lib/leads/hello-log";
@@ -78,6 +79,8 @@ export async function POST(request: Request) {
   if (!pi?.id || !isIntentId(pi.id)) return text("No intent.", 400);
   // A gift's code is minted whether or not gifts are on now: a paid gift must never be lost.
   if (isGift(pi)) return (await giftPaid(env, env.STRIPE_SECRET_KEY, { ...pi, id: pi.id })) ? text("ok", 200) : text("Not minted.", 500);
+  // A deposit he asked for by link: by its lead and ask, not the payer's address.
+  if (pi.metadata?.ask && pi.metadata.lead) return (await askPaid(env, { ...pi, id: pi.id })) ? text("ok", 200) : text("Not logged.", 500);
   if (!isDeposit(pi)) {
     // Not on the lead yet: a 500 makes Stripe deliver it again.
     return (await logPayment(env, env.STRIPE_SECRET_KEY, { ...pi, id: pi.id })) ? text("ok", 200) : text("Not logged.", 500);

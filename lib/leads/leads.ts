@@ -1,5 +1,6 @@
 import { balance, isOpen, type Invoice, type Quote } from "./invoice";
 import { markSent } from "./paper";
+import type { DepositAsk } from "./deposit-ask";
 import { DAY_MS } from "@/lib/time-zone";
 import { sessionIso } from "./shoot-day";
 import { isPlaceholder } from "./source";
@@ -307,6 +308,8 @@ export type Lead = {
   invoices?: Invoice[];
   /** Quotes made from this lead, oldest first: never in `invoices`, so they are never money owed. */
   quotes?: Quote[];
+  /** Deposits he asked for by link, oldest first (`lib/leads/deposit-ask.ts`). */
+  asks?: DepositAsk[];
   /** Opt-in, for commercial work: what the photos may be used for, and the day that ends (YYYY-MM-DD). */
   licence?: Licence;
   /** The finals he owes: the day they are due (YYYY-MM-DD) and how many edits. Shown on Today; galleries live in Proofs. */
@@ -443,6 +446,8 @@ export type Change = {
   /** A booked session's fixed price (`SESSIONS[slug].from`): the lead's quote, while it has none of his own (an earlier booking's gives way). */
   quote?: number;
   flag?: Flag;
+  /** Kind "payment": the deposit ask it pays (`lib/leads/deposit-ask.ts`), by id. */
+  ask?: string;
   /** Julian's own stage move (kind "stage"): any direction. */
   stage?: Stage;
   /** Kind "outcome": how it ended; none reopens it. */
@@ -576,6 +581,13 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
     const row = { at: event.at, amount: event.amount, how: "Stripe", ref: event.ref ?? `stripe:${event.at}` };
     if (hit)
       next.invoices = next.invoices.map((v) => (v === hit ? { ...v, payments: [...(v.payments ?? []), row], unpaid: undefined } : v));
+  }
+  // A deposit he asked for by link: paid, and the job is booked, unless he ended it or it is already past Confirmed.
+  const asked = event.kind === "payment" && c.ask ? next.asks?.find((a) => a.id === c.ask) : undefined;
+  if (asked && !asked.paidAt) {
+    next.asks = next.asks!.map((a) => (a === asked ? { ...a, paidAt: event.at, ref: event.ref } : a));
+    next.flags = next.flags?.filter((f) => f !== "no-deposit");
+    if (!next.outcome && rank(next.stage) < rank("Confirmed")) Object.assign(next, { stage: "Confirmed", stageAt: event.at });
   }
   // A cancelled session is no longer booked.
   if (event.kind === "cancel") Object.assign(next, { when: undefined, paidInFull: undefined });

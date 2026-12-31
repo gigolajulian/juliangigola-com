@@ -130,3 +130,33 @@ describe("POST /api/stripe", () => {
     expect((await logOf(kv, "r@example.com")).map((e) => e.amount)).toEqual([50, 70]);
   });
 });
+
+describe("POST /api/stripe, a deposit asked for by link", () => {
+  it("lands on the lead and ask it names, whatever address paid, and moves a quoted lead to Confirmed once", async () => {
+    const { recordLead, readLead, writeLead } = await import("@/lib/leads/lead-store");
+    const kv = new FakeKV();
+    ctx.env = { ...ctx.env, INBOX: kv, LEADS_KEY };
+    const s = (await sealer(LEADS_KEY))!;
+    await recordLead(ctx.env as never, "client@example.com", { event: { at: "2026-12-20T00:00:00Z", kind: "inquiry" }, name: "Client" });
+    const id = await s.id("client@example.com");
+    const was = (await readLead(kv as never, s, id))!;
+    const ask = { id: "0123456789abcdef", at: "2026-12-31T00:00:00Z", amount: 250, for: "Deposit to hold Feb 14", covers: [], until: "2099-01-01" };
+    await writeLead(kv as never, s, id, { ...was, stage: "Quoted", asks: [ask] });
+    const paid = event({
+      id: "pi_TEST1234567899",
+      amount: 25000,
+      amount_received: 25000,
+      currency: "usd",
+      receipt_email: "someone-else@example.com",
+      metadata: { ask: ask.id, lead: id },
+    });
+    expect((await deliver(paid)).status).toBe(200);
+    expect((await deliver(paid)).status).toBe(200);
+    const after = (await readLead(kv as never, s, id))!;
+    expect(after.stage).toBe("Confirmed");
+    expect(after.asks![0]!.paidAt).toBeTruthy();
+    expect(after.events.filter((e) => e.kind === "payment" && e.note === "Deposit" && e.amount === 250)).toHaveLength(1);
+    // Nothing went to the other address's lead.
+    expect(await readLead(kv as never, s, await s.id("someone-else@example.com"))).toBeNull();
+  });
+});
