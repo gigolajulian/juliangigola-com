@@ -5,6 +5,7 @@ import Link from "next/link";
 import { depositWith, extraLines, extraMinutes, extrasTotal, extraWords, parseExtras } from "@/lib/booking/extras";
 import { ExtrasPicker } from "@/components/booking/picker/extras-picker";
 import { cn, emailProblem } from "@/lib/utils";
+import { FoundMe } from "@/components/booking/found-me";
 import { DepositStep, LEFT_ROW } from "@/components/booking/deposit-step";
 import { ReferencePicks } from "@/components/reference-picks";
 import { Calendar, rove } from "@/components/booking/flow";
@@ -158,6 +159,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     extras,
     setExtra,
     booked,
+    setBooked,
     days,
     view,
     setView,
@@ -304,6 +306,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
         onBooked={(o) => {
           forgetTimes(username, slug, tz);
           setGift(o?.gift ?? null);
+          setBooked((b) => ({ ...b, id: o?.id }));
           setStep("done");
         }}
         onTaken={() => {
@@ -360,11 +363,14 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
       head: `${booked.name}, you’re in.`,
       sub: `Your confirmation is on its way to ${booked.email}.`,
       body: (
-        <div className="done-lines">
-          {lines.map((l) => (
-            <p key={l}>{l}</p>
-          ))}
-        </div>
+        <>
+          <div className="done-lines">
+            {lines.map((l) => (
+              <p key={l}>{l}</p>
+            ))}
+          </div>
+          {booked.id ? <FoundMe id={booked.id} /> : null}
+        </>
       ),
       bar: (
         <>

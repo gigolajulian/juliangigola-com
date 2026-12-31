@@ -160,8 +160,8 @@ export function DepositStep({
   head?: React.ReactNode;
   body: DepositBody;
   rows: [string, string][];
-  /** `gift`: booked with a gift code, no card and no deposit charged. */
-  onBooked: (o?: { gift: "deposit" | "full" }) => void;
+  /** `gift`: booked with a gift code, no card and no deposit charged. `id`: the booking. */
+  onBooked: (o?: { gift?: "deposit" | "full"; id?: string }) => void;
   /** The time went before the payment: back to the times. */
   onTaken: () => void;
   /** Back to the form, what was typed still in it. */
@@ -258,9 +258,9 @@ export function DepositStep({
     setStage("confirming");
     for (let n = 0; n < 20; n++) {
       await new Promise((go) => setTimeout(go, 1000));
-      const r = await getJson<{ status: Status }>(`/api/deposit/${encodeURIComponent(intentId)}`);
+      const r = await getJson<{ status: Status; booking?: { uid: string } }>(`/api/deposit/${encodeURIComponent(intentId)}`);
       const status = r.ok ? r.data?.status : undefined;
-      if (status === "booked") return onBooked();
+      if (r.ok && status === "booked") return onBooked({ id: r.data.booking?.uid });
       if (status === "refunded" || status === "failed") return setStage(status);
     }
     setStage("slow");
@@ -473,7 +473,7 @@ export function DepositStep({
         setError("Your card was declined.");
         return setStage("declined");
       }
-      if (sim === "ok") return onBooked();
+      if (sim === "ok") return onBooked({ id: "sim" });
       return setStage(sim as Stage);
     }
     if (!e) return;
@@ -514,8 +514,8 @@ export function DepositStep({
     if (!gift || stage === "paying") return;
     setStage("paying");
     setError("");
-    const r = await postJson<{ status: string }>("/api/deposit", { ...body, hold: holdId(), gift: gift.code });
-    if (r.ok) return onBooked({ gift: gift.kind });
+    const r = await postJson<{ status: string; booking?: { uid: string } }>("/api/deposit", { ...body, hold: holdId(), gift: gift.code });
+    if (r.ok) return onBooked({ gift: gift.kind, id: r.data.booking?.uid });
     if (r.code === "taken" || r.code === "held") return setStage(r.code);
     back(r.error ?? PAY_FAILED);
   };

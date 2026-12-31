@@ -36,6 +36,15 @@ export const FORM_SOURCES = ["Instagram", "Google", AI_SOURCE, "A friend or refe
 /** The visitor's own answer when it is one of `FORM_SOURCES`, else undefined. */
 export const formSource = (v: unknown) => (typeof v === "string" && FORM_SOURCES.includes(v.trim()) ? v.trim() : undefined);
 
+/** A lead's source once its client answered "How did you find me?" (`lib/leads/found.ts`). The answer beats what the visit
+    showed (`tracked`) and a source that only says how they wrote; one he set or an earlier inquiry brought stays. An AI
+    assistant's own host ("chatgpt.com") says more than the answer, and "Other" says less than anything known. */
+export function foundSource(now: string | undefined, answer: string, tracked?: string): string | undefined {
+  const blank = !now || isPlaceholder(now) || now === "Email" || now === SOURCE_LABEL.site;
+  if (blank) return answer;
+  return now === tracked && answer !== "Other" && sourceGroup(now) !== answer ? answer : now;
+}
+
 /** An enquiry's source from its visit: the referrer host, or ChatGPT's utm tag when the browser sent no referrer.
     `utm` is as visit-trail stores it: the tags without their `utm_` prefix, space-separated (`source=chatgpt.com medium=x`). */
 export function enquirySource(context?: { referrer?: string; utm?: string; src?: string }): string {
