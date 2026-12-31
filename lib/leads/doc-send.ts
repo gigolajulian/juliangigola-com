@@ -4,7 +4,7 @@
  * ─────────────────────────────────────────────────────────────── */
 import { mailable } from "@/lib/leads/lead-crm";
 import { endDay, ymdPT, plusDays } from "@/lib/leads/lead-desk";
-import { balance, depositOfLead, dueOf, isBilled, isOpen, subtotal, usdTrim, type Invoice, type InvoiceLine, type Quote } from "@/lib/leads/invoice";
+import { balance, paidUpFront, dueOf, isBilled, isOpen, subtotal, usdTrim, type Invoice, type InvoiceLine, type Quote } from "@/lib/leads/invoice";
 import { dealOf, myMove, rank, type Lead } from "@/lib/leads/leads";
 import { docAmount, isOut, movesTo, type DocKind } from "@/lib/leads/paper";
 import { photoCount } from "@/lib/proofs/extra-photo";
@@ -58,7 +58,7 @@ export function fieldsOf(l: Lead, doc: DocToSend): DocFields {
     desc: both ? both.name : (rate?.name ?? "Photography"),
     amount: price == null ? "" : String(price),
     photos: String(photoCount(both ? [both.photos] : rate?.includes) ?? ""),
-    paid: doc.kind === "invoice" && l.deposit ? String(depositOfLead(l)) : "0",
+    paid: doc.kind === "invoice" ? String(paidUpFront(l)) : "0",
   };
 }
 /** The lines as typed. One line of a quote takes a new total; a quote with more lines keeps its own (`amount` is then not asked). */

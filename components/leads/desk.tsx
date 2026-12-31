@@ -72,6 +72,7 @@ import { iosPhone, LeadRow, SwipeCtx } from "@/components/leads/lead-row";
 import { LeadSheets, type SheetReq } from "@/components/leads/sheets";
 import { PeekCtx, type PeekAct } from "@/components/leads/peek";
 import { InvoicesDesk } from "@/components/leads/invoices";
+import { AsksDesk } from "@/components/leads/asks-desk";
 import { ContactsDesk } from "@/components/leads/contacts";
 import { LINE_CSS, OwnToast } from "@/components/leads/own";
 import { TodoDesk } from "@/components/leads/todo";
@@ -229,7 +230,7 @@ function finderItems(leads: LeadSummary[] | null, openName: string | undefined, 
 /** A phone's tab roots, and the pages beside them; anything else on a phone is opened from More and pushes over it. */
 const ROOTS: readonly View[] = ["today", "leads", "calendar", "more", "aside", "mail", "contacts", "touch", "pitches", "new"];
 /** With lib/flags/leadsios.ts on, Money is a tab of its own, and its Invoices and Licences are its tab row: not pushed over More. */
-const roots = () => (LEADS_IOS ? [...ROOTS, "money", "invoices", "costs", "licences"] : ROOTS);
+const roots = () => (LEADS_IOS ? [...ROOTS, "money", "invoices", "deposits", "costs", "licences"] : ROOTS);
 
 /** A row of tabs wider than the screen opens with the one that is on in view. */
 const onTab = (row: HTMLElement | null) => {
@@ -1044,6 +1045,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   );
   const pages: Partial<Record<View, React.ReactNode>> = {
     invoices: noList("Money") ?? <InvoicesDesk leads={allLive} open={openLead} changed={changed} />,
+    deposits: noList("Money") ?? <AsksDesk leads={allLive} open={openLead} changed={changed} />,
     licences: noList("Money") ?? <LicencesDesk leads={allLive} open={openLead} />,
     aside: noList("Leads", switcher) ?? (
       <AsideDesk
