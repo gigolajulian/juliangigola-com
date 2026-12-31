@@ -238,6 +238,12 @@ describe("the follow-up mail", () => {
     expect(abandonMail({ slug: "digitals" }, T0).text).not.toMatch(/editorial|with portraits/);
   });
 
+  it("keeps a model test picked with digitals: in the mail and on its link", () => {
+    const { subject, text } = abandonMail({ slug: "digitals", extras: "modeltest" }, T0);
+    expect(subject).toBe("Your studio digitals session with a model test");
+    expect(text).toContain("https://juliangigola.com/book/studio-digitals?add=modeltest");
+  });
+
   it("writes held only when a hold is given", () => {
     const plain = abandonMail({ slug: "portraits", slot: SLOT }, T0);
     expect(plain.text).not.toMatch(/held/i);

@@ -1,14 +1,27 @@
 import { describe, expect, it, vi } from "vitest";
-import { cleanExtras, depositWith, extraWords, extrasTotal, keptExtras, lostExtras, offersOf, owedOn, ruleFor } from "@/lib/booking/extras";
+import {
+  cleanExtras,
+  depositWith,
+  extraWords,
+  extrasTotal,
+  keptExtras,
+  longerBy,
+  lostExtras,
+  offersOf,
+  owedOn,
+  pairOf,
+  promises,
+  ruleFor,
+} from "@/lib/booking/extras";
 import { EVENTS } from "@/lib/booking/rules";
-import { ADDED, DEPOSITS, EXTRAS, PRICES, TOGETHER } from "@/tests/prices";
+import { ADDED, DEPOSITS, EXTRAS, PRICES, TEST_ADDED, TEST_PHOTOS, TEST_TOGETHER, TOGETHER } from "@/tests/prices";
 
 describe("extras", () => {
   it("keeps what the session offers, in its own order, and drops the rest without an error", () => {
     expect(cleanExtras("portraits", "rush,time")).toBe("time,rush");
     expect(cleanExtras("portraits", "second,rush")).toBe("rush");
     for (const bad of [undefined, null, 5, {}, "", "nope", "time:2", "__proto__"]) expect(cleanExtras("portraits", bad)).toBe("");
-    expect(offersOf("digitals")).toEqual(["editorial"]);
+    expect(offersOf("digitals")).toEqual(["editorial", "modeltest"]);
     expect(cleanExtras("digitals", "second,time,rush")).toBe("");
     for (const slug of ["model-test", "wedding-call", "constructor", "__proto__"]) {
       expect(offersOf(slug)).toEqual([]);
@@ -68,6 +81,29 @@ describe("extras", () => {
     expect(depositWith("graduation", "second,time,rush")).toBe(DEPOSITS.graduation);
   });
 
+  it("adds a model test to digitals: its price less the discount, an hour, a deposit of half, and the pair's photos", () => {
+    expect(extrasTotal("digitals", "modeltest")).toBe(TEST_ADDED);
+    expect(ruleFor("digitals", "modeltest")!.length).toBe(EVENTS.digitals.length + EVENTS["model-test"].length);
+    expect(depositWith("digitals", "modeltest")).toBe(TEST_TOGETHER / 2);
+    expect(promises("digitals", "modeltest")).toContain(`${TEST_PHOTOS} retouched photos`);
+    expect(promises("digitals", "modeltest").join()).not.toMatch(/\b5 retouched/);
+    expect(extraWords("digitals", "modeltest")).toEqual(["model test in the same visit"]);
+  });
+
+  it("keeps one added session to a visit, never both, whatever the request says", () => {
+    for (const raw of ["editorial,modeltest", "modeltest,editorial"]) {
+      expect(cleanExtras("digitals", raw)).toBe("editorial");
+      expect(pairOf("digitals", raw)).toBe("editorial");
+      expect(extrasTotal("digitals", raw)).toBe(ADDED);
+      expect(depositWith("digitals", raw)).toBe(TOGETHER / 2);
+    }
+    expect(pairOf("digitals", "modeltest")).toBe("modeltest");
+    expect(pairOf("digitals", "")).toBeUndefined();
+    expect(cleanExtras("portraits", "modeltest")).toBe("");
+    // the longer of the two, not both added up
+    expect(longerBy("digitals")).toBe(EVENTS.portraits.length);
+  });
+
   it("with no price on Portraits, sells the visit no more and keeps the one already booked", async () => {
     const site = (await import("@/content/site.json")).default;
     vi.resetModules();
@@ -76,7 +112,7 @@ describe("extras", () => {
     }));
     const x = await import("@/lib/booking/extras");
     vi.doUnmock("@/content/site.json");
-    expect(x.offersOf("digitals")).toEqual([]);
+    expect(x.offersOf("digitals")).toEqual(["modeltest"]);
     expect(x.ruleFor("digitals", "editorial")!.length).toBe(135);
     expect(x.longerBy("digitals")).toBe(90);
     expect(x.extraWords("digitals", "editorial")).toEqual(["portraits in the same visit"]);
