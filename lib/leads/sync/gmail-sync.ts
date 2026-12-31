@@ -13,7 +13,7 @@ import { photoPriceFor } from "../reply/photo-price";
 import { ratesForDrafts } from "../own-store";
 import { CATEGORY_LABEL, skipMail } from "../reply/sort";
 import { openMail, type HeldDraft } from "../reply/desk";
-import { draftReply, saveDraft as keepDraft } from "../reply/draft";
+import { askFound, draftReply, saveDraft as keepDraft } from "../reply/draft";
 import { unmark } from "../reply/rules";
 import { saveDraft as saveGmailDraft } from "../mail/drafts";
 import { leadUrl, notify } from "../lead-push";
@@ -153,6 +153,7 @@ async function draftFirst(env: SyncEnv, kv: KV, d: Desk | null, s: Sealer, m: Ms
       what = CATEGORY_LABEL[row.category];
       const draft = row.state === "new" && !row.draft ? await draftReply(d, s, row.body, row.category, undefined, await ratesForDrafts(kv, s), undefined, await photoPriceFor(kv, s, row.body, row.category)) : null;
       if (draft) {
+        draft.text = askFound(draft.text, row.body, row.category);
         const mail = { to: row.body.from, subject: row.body.subject || "Your note", text: unmark(draft.text), replyTo: m.id };
         const g = await saveGmailDraft(env.GCAL_OAUTH, mail);
         const held: HeldDraft = { ...draft, gmail: { id: g.id, messageId: g.messageId } };

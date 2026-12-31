@@ -8,7 +8,7 @@ import { readLead } from "@/lib/leads/lead-store";
 import { ratesForDrafts } from "@/lib/leads/own-store";
 import { saveDraft as saveGmailDraft } from "@/lib/leads/mail/drafts";
 import { examplesById, openMail, type HeldDraft, type OpenMail } from "@/lib/leads/reply/desk";
-import { draftReply, saveDraft } from "@/lib/leads/reply/draft";
+import { askFound, draftReply, saveDraft } from "@/lib/leads/reply/draft";
 import { embed, replyDesk } from "@/lib/leads/reply/ingest";
 import { unmark } from "@/lib/leads/reply/rules";
 import { addExample, listMail, setState } from "@/lib/leads/reply/store";
@@ -61,10 +61,13 @@ const shown = async (g: Gate, m: OpenMail, draft: HeldDraft | null) =>
 async function redraft(g: Gate, m: OpenMail) {
   // What his records say about a returning client goes into the prompt; a failed lookup drafts without it.
   // The sender's own lead only: a stylist listed on a client's lead must not get that client's history or amounts.
-  const history = await g.s.id(m.body.from).then((id) => readLead(g.kv, g.s, id)).then((lead) => (lead ? leadHistory(lead) : ""), logged("desk: history"));
+  const lead = await g.s.id(m.body.from).then((id) => readLead(g.kv, g.s, id)).catch(logged("desk: history"));
+  const history = lead ? leadHistory(lead) : "";
   const photo = await photoPriceFor(g.kv, g.s, m.body, m.category);
   const d = await draftReply(g.desk, g.s, m.body, m.category, undefined, await ratesForDrafts(g.kv, g.s), history || undefined, photo);
   if (!d) return null;
+  // Asked once, on the first reply, while the desk only knows they wrote.
+  if (lead && (!lead.source || lead.source === "Email") && !lead.events.some((e) => e.kind === "replied")) d.text = askFound(d.text, m.body, m.category);
   // A Gmail draft already made for this email is kept, so a send after the redraft still reuses it.
   const held: HeldDraft = m.draft?.gmail ? { ...d, gmail: m.draft.gmail } : d;
   await saveDraft(g.desk.db, g.s, m.id, held);
