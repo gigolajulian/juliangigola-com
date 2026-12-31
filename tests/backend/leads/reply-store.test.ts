@@ -63,7 +63,7 @@ describe("the reply desk's store", () => {
     expect(db.raw.prepare("SELECT id FROM examples").all()).toEqual([]);
   });
 
-  it("finds the closest examples in the category, weighting hello@ over iCloud", async () => {
+  it("finds the closest examples, this category first, weighting hello@ over iCloud", async () => {
     const now = Date.UTC(2026, 11, 9);
     const add = (id: string, source: "hello" | "icloud", category: "wedding" | "portrait", vec: number[]) =>
       s().then((x) => addExample(db, x, { id, person: null, source, category, at: now }, { incoming: id, reply: `reply ${id}` }, vec));
@@ -71,11 +71,23 @@ describe("the reply desk's store", () => {
     await add("same-icloud", "icloud", "wedding", [1, 0]);
     await add("far", "hello", "wedding", [0, 1]);
     await add("other-cat", "hello", "portrait", [1, 0]);
-    const got = await nearest(db, await s(), "wedding", [1, 0], 3, now);
-    expect(got.map((g) => g.id)).toEqual(["same-hello", "same-icloud", "far"]);
+    const got = await nearest(db, await s(), "wedding", [1, 0], 4, now);
+    // Just as close, another category counts less (0.85) than this one; iCloud less again (0.7); a far one last.
+    expect(got.map((g) => g.id)).toEqual(["same-hello", "other-cat", "same-icloud", "far"]);
     expect(got[0].reply).toBe("reply same-hello");
-    // Too few in the category: the rest of the examples fill in.
-    expect((await nearest(db, await s(), "brand", [1, 0], 2, now)).length).toBe(2);
+    // A category with none of its own still gets the closest from the rest: the sorter files many quotes as "other".
+    expect((await nearest(db, await s(), "brand", [1, 0], 2, now)).map((g) => g.id)).toEqual(["other-cat", "same-hello"]);
+  });
+
+  it("leans to a long reply and a newer one, but never past a clearly closer match", async () => {
+    const now = Date.UTC(2026, 11, 9);
+    const add = (id: string, reply: string, vec: number[], at = now) =>
+      s().then((x) => addExample(db, x, { id, person: null, source: "hello", category: "portrait", at }, { incoming: id, reply }, vec));
+    await add("short", "Yes.", [1, 0.05]);
+    await add("quote", "Option 1 ".repeat(300), [1, 0.1]);
+    await add("old-quote", "Option 1 ".repeat(300), [1, 0.1], now - 3 * YEAR_MS);
+    await add("unrelated-quote", "Option 1 ".repeat(300), [0.3, 1]);
+    expect((await nearest(db, await s(), "portrait", [1, 0], 4, now)).map((g) => g.id)).toEqual(["quote", "short", "old-quote", "unrelated-quote"]);
   });
 
   it("caps Workers AI at 9,000 neurons a UTC day", async () => {

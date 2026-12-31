@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { leadHistory } from "@/lib/leads/lead-view";
 import type { Lead } from "@/lib/leads/leads";
 import { draftPrompt } from "@/lib/leads/reply/draft";
-import { enforceRules, unmark } from "@/lib/leads/reply/rules";
+import { enforceRules, scrubPrivate, unmark } from "@/lib/leads/reply/rules";
 import { formCategory, parseCategory, skipMail, sortPrompt } from "@/lib/leads/reply/sort";
 
 const EM = String.fromCharCode(0x2014);
@@ -189,4 +189,68 @@ describe("leadHistory", () => {
     expect(leadHistory(lead({ kind: "x".repeat(5000), events: Array.from({ length: 50 }, () => ({ at: "2026-12-05T10:00:00Z", kind: "mail" as const })) })).length).toBeLessThanOrEqual(600);
     expect(leadHistory(lead({ stage: "Inquiry", when: undefined, invoices: undefined, kind: undefined, events: [{ at: "2026-12-05T10:00:00Z", kind: "inquiry" }] }))).toBe("");
   });
+});
+
+/* Long examples carry his private details: they never reach another client's prompt or draft. Every value here is made up. */
+describe("his private details in long examples", () => {
+  const quote = [
+    "Hi Rae,",
+    "Option 1 · Digitals + Model test",
+    "To hold it, send the deposit by Zelle to (555) 010-4477.",
+    "Getting here",
+    "42 Example Ct. #9, Springfield (https://www.google.com/maps/search/?api=1&query=42+Example+Ct)",
+    "Gate code · 11223 (Sunday only)",
+    "Thanks,",
+    "",
+    "Julian Gigola",
+    "Photographer & Creative Director",
+  ].join("\n");
+  const mail = { from: "sam@example.com", name: "Sam", subject: "Two sessions?", text: "Could you quote digitals and portraits?" };
+
+  it("are scrubbed from the examples, signature and all, keeping the layout", () => {
+    const [system, user] = draftPrompt(mail, "portrait", [{ source: "hello", incoming: "Both sessions?", reply: quote }]).map((m) => m.content);
+    expect(user).not.toMatch(/010-4477|42 Example|11223|google\.com\/maps|Photographer &/);
+    expect(user).toContain("[phone number]");
+    expect(user).toContain("[street address]");
+    expect(user).toContain("[gate code]");
+    expect(user).toContain("Option 1 · Digitals + Model test");
+    expect(system).toMatch(/A QUOTE WITH OPTIONS[\s\S]*Option 1 · <what it is> · \$<total>/);
+    expect(system).toMatch(/Never write an address, a gate code or a phone number/);
+  });
+
+  it("are marked in a draft unless known, and so is a gap copied from an example", () => {
+    const out = enforceRules("Text me at (555) 010-4477. The studio is 42 Example Ct. #9. The gate code is 11223. Option 1 is a quoted price. **Option 2**", "");
+    expect(out).toContain("[[(555) 010-4477]]");
+    expect(out).toContain("[[42 Example Ct. #9]]");
+    expect(out).toContain("[[gate code is 11223]]");
+    expect(out).toContain("[[a quoted price]]");
+    expect(out).toContain("Option 2");
+    expect(out).not.toContain("**");
+    expect(enforceRules("Send it by Zelle to (555) 010-4477.", "Zelle: (555) 010-4477")).not.toContain("[[");
+    expect(enforceRules("The address is [street address].", "")).toContain("[[street address]]");
+  });
+});
+
+/* The shapes addresses and entry codes come in (made up), and quote lines that only look close. */
+describe("an address or entry code in any common shape", () => {
+  const STREETS = ["1234 N Maple Ave", "1234 N 1st St", "120 S 3rd Street", "1234 maple street", "1234 El Camino Real", "1234 The Alameda", "55 Maple Cir", "1234 Maple Ter"];
+  const CODES = ["the code for the gate is 4821", "gate code is #48", "use 4821 at the gate", "buzz 4821", "Gate code · 11223"];
+  it.each(STREETS)("scrubs and marks the street: %s", (t) => {
+    expect(scrubPrivate(`Meet me at ${t}.`)).toBe("Meet me at [street address].");
+    expect(enforceRules(`Meet me at ${t}.`, "")).toContain(`[[${t}]]`);
+  });
+  it.each(CODES)("scrubs and marks the code: %s", (t) => {
+    expect(scrubPrivate(t)).toContain("[gate code]");
+    expect(scrubPrivate(t)).not.toMatch(/\d{2,}/);
+    expect(enforceRules(`Sunday: ${t}.`, "")).toMatch(/\[\[[^\]]*\d{2,}[^\]]*\]\]/);
+  });
+  it.each([
+    "15 retouched photos",
+    "Pay $150 at the door.",
+    "The gate opens at 1:45 PM.",
+    "Headshots are $400, ready in 3 business days.",
+    "I shoot 2 hours, then 30 minutes in the studio.",
+    "Extra photos are $25 each, up to 75.",
+    "Option 1 · Digitals + Model test · $600",
+  ])("leaves a quote line alone: %s", (t) => expect(scrubPrivate(t)).toBe(t));
 });

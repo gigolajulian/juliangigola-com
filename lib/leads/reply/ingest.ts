@@ -109,9 +109,12 @@ export async function sortMail(d: Desk, mail: { from: string; subject: string; t
   return c === "client" && !known ? "other" : c;
 }
 
-/** The text's embedding, or null past the cap or on a model failure. */
-export async function embed(d: Desk, text: string, now = Date.now()): Promise<number[] | null> {
-  if (!text.trim() || !(await canSpend(d.db, EMBED_COST, now))) return null;
+/** His reply can be learned only once, when the sync sees it: its embed may use this much of the room Workers AI leaves above NEURON_CAP. */
+export const LEARN_ROOM = 500;
+
+/** The text's embedding, or null past the cap (plus `room`) or on a model failure. */
+export async function embed(d: Desk, text: string, now = Date.now(), room = 0): Promise<number[] | null> {
+  if (!text.trim() || !(await canSpend(d.db, EMBED_COST - room, now))) return null;
   const r = (await d.ai.run(EMBED_MODEL, { text: [text.slice(0, EMBED_CHARS)] }).catch(logged("reply embed"))) as { data?: number[][] } | undefined;
   await spend(d.db, EMBED_COST, now);
   return r?.data?.[0] ?? null;
@@ -190,7 +193,7 @@ async function learnReply(d: Desk, s: Seal, m: FullMsg, at: number) {
   await noteSent(d.db, row.person, at).catch(logged("reply contact"));
   const reply = mailText(m.payload);
   const incoming = await s.open<{ subject: string; text: string }>(row.sealed);
-  const vec = reply && (await embed(d, incoming.text || incoming.subject));
+  const vec = reply && (await embed(d, incoming.text || incoming.subject, Date.now(), LEARN_ROOM));
   if (vec) await addExample(d.db, s, { id: m.id, person: row.person, source: "hello", category: row.category, at }, { incoming: incoming.text, reply, subject: incoming.subject }, vec);
 }
 

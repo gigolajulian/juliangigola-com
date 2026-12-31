@@ -18,6 +18,7 @@ describe("content/rates.json", () => {
       expect(but((r) => Object.assign(r.modelTest, { from: bad }))).toThrow("modelTest.from");
     expect(but((r) => Object.assign(r.extras, { rush: null }))).toThrow("extras.rush");
     expect(but((r) => (r.together.off = 0))).toThrow("together.off");
+    expect(but((r) => Object.assign(r.together, { modelTestPhotos: undefined }))).toThrow("together.modelTestPhotos");
   });
   it("refuses travel steps out of order, an extra it does not know, and a price too low to take half of", () => {
     expect(but((r) => (r.travel.nearMiles = 90))).toThrow("travel");
