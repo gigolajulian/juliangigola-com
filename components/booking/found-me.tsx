@@ -11,18 +11,28 @@ const LABEL: Record<string, string> = { "A friend or referral": "A friend" };
     `id`: the booking. Its own component, since `BookSteps` is called as a plain function and can hold no state. */
 export function FoundMe({ id }: { id: string }) {
   const [value, setValue] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
   const [says, setSays] = React.useState("");
+  const want = React.useRef("");
+  const saved = React.useRef("");
+  const saving = React.useRef(false);
+  /* One save at a time, and the last tap wins: one made while a save is under way goes right after it. */
   const tap = async (s: string) => {
-    if (busy) return;
-    const next = value === s ? "" : s;
-    setValue(next);
+    want.current = want.current === s ? "" : s;
+    setValue(want.current);
     setSays("");
-    setBusy(true);
-    const r = await postJson(`/api/booking/${encodeURIComponent(id)}/found`, { found: next });
-    setBusy(false);
-    if (!r.ok) setValue(value);
-    setSays(!r.ok ? "That did not save. Tap it again." : next ? "Thanks. That helps me." : "");
+    if (saving.current) return;
+    saving.current = true;
+    let failed = false;
+    while (!failed && want.current !== saved.current) {
+      const next = want.current;
+      const r = await postJson(`/api/booking/${encodeURIComponent(id)}/found`, { found: next });
+      if (r.ok) saved.current = next;
+      else failed = true;
+    }
+    saving.current = false;
+    want.current = saved.current;
+    setValue(saved.current);
+    setSays(failed ? "That did not save. Tap it again." : saved.current ? "Thanks. That helps me." : "");
   };
   return (
     <div className="fld bk-found" role="group" aria-labelledby="bk-found">

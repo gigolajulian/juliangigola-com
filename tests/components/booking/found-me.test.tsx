@@ -27,6 +27,15 @@ describe("How did you find me?", () => {
     ]);
   });
 
+  it("saves the last of two quick taps", async () => {
+    render(<FoundMe id="AbCdEfGh12345678" />);
+    fireEvent.click(chip("Google"));
+    fireEvent.click(chip("Instagram"));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Thanks. That helps me."));
+    expect(on("Instagram")).toBe(true);
+    expect(calls().map(([, b]) => b.found)).toEqual(["Google", "Instagram"]);
+  });
+
   it("does not claim a tap that did not save", async () => {
     ok = false;
     render(<FoundMe id="AbCdEfGh12345678" />);
