@@ -74,13 +74,13 @@ const offer = ({ name, slug, from, includes, turnaround }: Offer) => {
   return `${name}: ${from ? `$${from}` : "priced by quote, no set price"}.${deposit} Includes ${includes.join(", ")}. Turnaround ${turnaround}.${extras.length ? ` Can add: ${extras.join("; ")}.` : ""}${both}${rush}`;
 };
 
-/** Digitals and a model test in one visit: one discount on the pair (`together.off`), as with Portraits. Not on the booking page yet. */
+/** Digitals and a model test in one visit: one discount on the pair (`together.off`), as with Portraits. Booked as the "modeltest" extra. */
 const pair = () => {
   const digitals = SESSIONS["studio-digitals"].from;
-  if (!digitals) return [];
-  const total = digitals + RATES.modelTest.from - RATES.together.off;
+  if (!digitals || !offersOf("digitals").includes("modeltest")) return [];
+  const total = digitals + EXTRA_PRICE.modeltest;
   return [
-    `Digitals + Model test in one visit: $${total}, $${RATES.together.off} less than booked apart. The digitals as listed, then the model test: one hour, one styled look, ${RATES.together.modelTestPhotos} retouched photos. It is not on the booking page: I set it up by email. The deposit is half, $${halfOf(total)}, and the balance is due after the shoot.`,
+    `Digitals + Model test in one visit: $${total}, $${RATES.together.off} less than booked apart. The digitals as listed, then the model test: one hour, one styled look, ${RATES.together.modelTestPhotos} retouched photos. It books at juliangigola.com/book: pick Studio digitals and add the model test on the details step. The deposit is half, $${halfOf(total)}, and the balance is due after the shoot.`,
   ];
 };
 

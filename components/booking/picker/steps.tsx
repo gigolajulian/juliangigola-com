@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { depositWith, extraLines, extraMinutes, extrasTotal, extraWords, parseExtras } from "@/lib/booking/extras";
+import { depositWith, extraLines, extraMinutes, extrasTotal, extraWords, pairOf, parseExtras } from "@/lib/booking/extras";
 import { ExtrasPicker } from "@/components/booking/picker/extras-picker";
 import { cn, emailProblem } from "@/lib/utils";
 import { FoundMe } from "@/components/booking/found-me";
@@ -206,9 +206,10 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
   } = l;
   const { v3steps, v3sub } = stepsCopy(paid, slug, full);
   const wall = !!skin.wall;
-  // Portraits on a digitals visit: they change the deposit, so the lines that state one say so
-  const both = !!parseExtras(slug, extras).editorial;
-  // the extra half hour counts once it is picked, from the details on; Portraits are on from the times
+  // Portraits or a model test on a digitals visit: they change the deposit, so the lines that state one say so
+  const pair = pairOf(slug, extras);
+  const both = !!pair;
+  // the extra half hour counts once it is picked, from the details on; Portraits or a model test are on from the times
   const long = length + (step === "pick" && !both ? 0 : extraMinutes(slug, extras));
   const end = pick.min + long;
   /** "10 to 11:45 AM", but "11 AM to 12:45 PM". */
@@ -491,7 +492,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
           sub: wall ? (
             <span aria-live="polite">
               {both
-                ? `${skin.name} and portraits, ${sameHalf ? pickLabel(pick).replace(/ [AP]M$/, "") : pickLabel(pick)} to ${hourLabel(end)} ${abbr}`
+                ? `${skin.name} and ${pair === "modeltest" ? "a model test" : "portraits"}, ${sameHalf ? pickLabel(pick).replace(/ [AP]M$/, "") : pickLabel(pick)} to ${hourLabel(end)} ${abbr}`
                 : `${skin.name}, ${pickLabel(pick)} ${abbr}`}
             </span>
           ) : undefined,
@@ -672,7 +673,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     // on screen only when the pill does not say it all: the hour changed, went, or is read on another clock
     const say = taken
       ? `${hourLabel(pick.min)} was just taken. Pick another.`
-      : [note, noRoom ? "No open time fits the portraits too. This books digitals alone." : "", mine ? `${span}, ${mine.replace(":00", "")} your time.` : away ? `${span}.` : ""].filter(Boolean).join(" ");
+      : [note, noRoom ? `No open time fits the ${noRoom} too. This books digitals alone.` : "", mine ? `${span}, ${mine.replace(":00", "")} your time.` : away ? `${span}.` : ""].filter(Boolean).join(" ");
     return shell({
       head: <SessionHead skin={skin} slug={slug} full={full} extras={extras} />,
       sub: v3sub,

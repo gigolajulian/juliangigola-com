@@ -1,19 +1,29 @@
 import type * as React from "react";
 import { SESSIONS } from "@/lib/booking/catalog";
-import { EDITORIAL_GETS, EXTRA_PRICE, extraName, type ExtraKey, type Extras } from "@/lib/booking/extras";
+import { EDITORIAL_GETS, EXTRA_PRICE, extraName, minutesOfExtra, MODEL_TEST_GETS, type ExtraKey, type Extras } from "@/lib/booking/extras";
 import { Icon } from "@/components/site/icon";
 
-/** What an extra costs, and what a line of it means. Portraits: their price on their own crossed out, beside the one with digitals. */
+/** A session added to digitals: its own session, and what it brings. */
+const PAIRED = {
+  editorial: { own: SESSIONS.portraits.from, gets: EDITORIAL_GETS },
+  modeltest: { own: SESSIONS["model-test"].from, gets: MODEL_TEST_GETS },
+};
+const more = (k: ExtraKey) => {
+  const m = minutesOfExtra(k);
+  return m === 60 ? "One more hour" : `${m} more minutes`;
+};
+
+/** What an extra costs, and what a line of it means. Portraits or a model test: their price on their own crossed out, beside the one with digitals. */
 const note = (k: ExtraKey, turnaround?: string): React.ReactNode =>
-  k === "editorial" ? (
+  k === "editorial" || k === "modeltest" ? (
     <>
       <span className="sr-only">
-        ${EXTRA_PRICE.editorial} with digitals, ${SESSIONS.portraits.from} on its own.{" "}
+        ${EXTRA_PRICE[k]} with digitals, ${PAIRED[k].own} on its own.{" "}
       </span>
       <span className="bx-price" aria-hidden="true">
-        <del>${SESSIONS.portraits.from}</del> <strong>${EXTRA_PRICE.editorial} with digitals</strong>
+        <del>${PAIRED[k].own}</del> <strong>${EXTRA_PRICE[k]} with digitals</strong>
       </span>
-      One more hour, {EDITORIAL_GETS}
+      {more(k)}, {PAIRED[k].gets}
     </>
   ) : k === "second" ? (
     `$${EXTRA_PRICE.second}, same place and time`
