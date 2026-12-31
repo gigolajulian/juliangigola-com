@@ -38,7 +38,7 @@ import { mailable } from "@/lib/leads/lead-crm";
 import { dayLabel, deskCall, plusDays, ymdPT, type Patch } from "@/lib/leads/lead-desk";
 import type { Lead, LeadSummary } from "@/lib/leads/leads";
 import { papersOf, paperSays, type Doc } from "@/lib/leads/paper";
-import { BOTH, bookedBoth } from "@/lib/leads/rates";
+import { bookedBoth } from "@/lib/leads/rates";
 import { errorText } from "@/lib/utils";
 
 type Line = { desc: string; sub: string; amt: string };
@@ -107,7 +107,7 @@ export function PaperSheet({
   const [to, setTo] = React.useState<InvoiceDetails["to"]>(b?.to ?? { name: l.name, company: full.company ?? "", email: mailable(l.email) ? l.email : "" });
   const [lines, setLines] = React.useState<Line[]>(
     paper?.lines.map((x) => ({ desc: x.desc, sub: x.sub ?? "", amt: String(x.qty * x.rate) })) ?? [
-      { desc: bookedBoth(full) ? BOTH.name : (kindOf(l.kind) ?? "Photography"), sub: "", amt: full.quote !== undefined ? String(full.quote) : "" },
+      { desc: bookedBoth(full)?.name ?? kindOf(l.kind) ?? "Photography", sub: "", amt: full.quote !== undefined ? String(full.quote) : "" },
     ],
   );
   const [paid, setPaid] = React.useState(paper ? String(paper.paid) : String(paidUpFront(full)));

@@ -8,7 +8,7 @@ import { balance, paidUpFront, dueOf, isBilled, isOpen, subtotal, usdTrim, type 
 import { dealOf, myMove, rank, type Lead } from "@/lib/leads/leads";
 import { docAmount, isOut, movesTo, type DocKind } from "@/lib/leads/paper";
 import { photoCount } from "@/lib/proofs/extra-photo";
-import { BOTH, bookedBoth, siteRateOf } from "@/lib/leads/rates";
+import { bookedBoth, siteRateOf } from "@/lib/leads/rates";
 
 export { docAmount, movesTo, type DocKind };
 /** `made`: written already and not sent, so it goes as it is and never twice. `from`: the quote an invoice is made of. */
@@ -55,9 +55,9 @@ export function fieldsOf(l: Lead, doc: DocToSend): DocFields {
   const both = bookedBoth(l);
   const price = doc.from ? subtotal(doc.from.lines) : (l.quote ?? rate?.price);
   return {
-    desc: both ? BOTH.name : (rate?.name ?? "Photography"),
+    desc: both ? both.name : (rate?.name ?? "Photography"),
     amount: price == null ? "" : String(price),
-    photos: String(photoCount(both ? [BOTH.photos] : rate?.includes) ?? ""),
+    photos: String(photoCount(both ? [both.photos] : rate?.includes) ?? ""),
     paid: doc.kind === "invoice" ? String(paidUpFront(l)) : "0",
   };
 }
