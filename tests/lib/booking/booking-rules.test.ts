@@ -15,6 +15,7 @@ describe("duration", () => {
     expect(duration(90)).toBe("90 minutes");
     expect(duration(120)).toBe("2 hours");
     expect(duration(180)).toBe("3 hours");
+    expect(duration(135)).toBe("2 hours 15 minutes");
   });
 });
 

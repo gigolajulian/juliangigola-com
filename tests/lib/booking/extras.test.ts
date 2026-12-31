@@ -77,15 +77,15 @@ describe("extras", () => {
     const x = await import("@/lib/booking/extras");
     vi.doUnmock("@/content/site.json");
     expect(x.offersOf("digitals")).toEqual([]);
-    expect(x.ruleFor("digitals", "editorial")!.length).toBe(105);
-    expect(x.longerBy("digitals")).toBe(60);
+    expect(x.ruleFor("digitals", "editorial")!.length).toBe(135);
+    expect(x.longerBy("digitals")).toBe(90);
     expect(x.extraWords("digitals", "editorial")).toEqual(["portraits in the same visit"]);
   });
 
   it("knows a booking an older lock Worker made short, and prints no balance below zero for it", () => {
     const start = "2027-01-06T18:00:00.000Z";
     const r = (min: number) => ({ slug: "digitals", extras: "editorial", start, end: new Date(Date.parse(start) + min * 6e4).toISOString() });
-    expect(keptExtras(r(105))).toBe("editorial");
+    expect(keptExtras(r(135))).toBe("editorial");
     expect(lostExtras("digitals", "editorial", keptExtras(r(45)))).toEqual([
       `NOT SAVED, add by hand: portraits in the same visit, $${ADDED}.`,
     ]);

@@ -279,8 +279,8 @@ describe("extras", () => {
     // a second graduate is not for portraits
     expect(form.get("metadata[extras]")).toBe("time,rush");
     expect((await pay("portraits", DEPOSITS.portraits * 100)).status).toBe(200);
-    // 60 minutes and 30 more
-    expect(Date.parse(busy[0].end) - Date.parse(busy[0].start)).toBe(90 * 6e4);
+    // 90 minutes and 30 more
+    expect(Date.parse(busy[0].end) - Date.parse(busy[0].start)).toBe(120 * 6e4);
     const words = "30 more minutes for a third look, photos in 48 hours";
     expect(events[0].description).toContain(`Extras: ${words}`);
     const total = PRICES.portraits + EXTRAS.time + EXTRAS.rush;
@@ -299,18 +299,18 @@ describe("extras", () => {
   it("a move keeps the extra half hour, and refuses a time without room for it", async () => {
     await open("portraits", "time");
     await pay("portraits", DEPOSITS.portraits * 100);
-    // 10 AM a week on, with something at noon: room for the session and the hour after it, not for 30 minutes more
-    busy = [{ start: "2026-11-25T20:00:00.000Z", end: "2026-11-25T21:00:00.000Z", id: "x" }];
+    // 10 AM a week on, with something at 12:30: room for the session and the hour after it, not for 30 minutes more
+    busy = [{ start: "2026-11-25T20:30:00.000Z", end: "2026-11-25T21:30:00.000Z", id: "x" }];
     expect((await act({ action: "reschedule", start: "2026-11-25T18:00:00.000Z" })).status).toBe(409);
     busy = [];
     const res = await act({ action: "reschedule", start: "2026-11-25T18:00:00.000Z" });
-    expect(await res.json()).toMatchObject({ record: { end: "2026-11-25T19:30:00.000Z", long: true } });
+    expect(await res.json()).toMatchObject({ record: { end: "2026-11-25T20:00:00.000Z", long: true } });
   });
 
   it("a session without the extra moves to that same time", async () => {
     await open("portraits");
     await pay("portraits", DEPOSITS.portraits * 100);
-    busy = [{ start: "2026-11-25T20:00:00.000Z", end: "2026-11-25T21:00:00.000Z", id: "x" }];
+    busy = [{ start: "2026-11-25T20:30:00.000Z", end: "2026-11-25T21:30:00.000Z", id: "x" }];
     expect((await act({ action: "reschedule", start: "2026-11-25T18:00:00.000Z" })).status).toBe(200);
   });
 });
@@ -358,10 +358,10 @@ describe("digitals with Portraits, one visit", () => {
     expect((await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!.quote).toBe(now);
   });
 
-  it("books 105 minutes and says the right figures on the event, the mails, the lead and the refund", async () => {
+  it("books 135 minutes and says the right figures on the event, the mails, the lead and the refund", async () => {
     await open("digitals", "editorial");
     expect((await pay("digitals", HALF * 100)).status).toBe(200);
-    expect(Date.parse(busy[0].end) - Date.parse(busy[0].start)).toBe(105 * 6e4);
+    expect(Date.parse(busy[0].end) - Date.parse(busy[0].start)).toBe(135 * 6e4);
     const words = "portraits in the same visit";
     for (const text of [events[0].description, String(mail.sent.at(-1)!.text)]) {
       expect(text).toContain(`Extras: ${words}`);
@@ -369,7 +369,7 @@ describe("digitals with Portraits, one visit", () => {
       expect(text).not.toContain("NOT SAVED");
     }
     const confirm = String(client.sent.at(-1)!.text);
-    expect(confirm).toContain("105 minutes");
+    expect(confirm).toContain("2 hours 15 minutes");
     expect(confirm).toContain(`Extras: ${words}`);
     expect(confirm).toContain("Photos: 6 digitals, unretouched, and 15 retouched photos included. You can add more from your gallery for $25 each.");
     expect(confirm).toContain(`Deposit paid: $${HALF}.00`);
@@ -402,7 +402,7 @@ describe("digitals with Portraits, one visit", () => {
   });
 
   it("refuses a time with room for the digitals alone, and moves only to one with room for both", async () => {
-    // noon: 45 minutes and the hour after it fit before it, 105 do not
+    // noon: 45 minutes and the hour after it fit before it, 135 do not
     const noon = (day: string) => [{ start: `${day}T20:00:00.000Z`, end: `${day}T21:00:00.000Z`, id: "x" }];
     busy = noon("2026-11-18");
     expect((await open("digitals", "editorial")).status).toBe(409);
@@ -414,7 +414,7 @@ describe("digitals with Portraits, one visit", () => {
     expect((await act({ action: "reschedule", start: "2026-11-25T18:00:00.000Z" })).status).toBe(409);
     busy = [];
     const res = await act({ action: "reschedule", start: "2026-11-25T18:00:00.000Z" });
-    expect(await res.json()).toMatchObject({ record: { end: "2026-11-25T19:45:00.000Z", long: true, deposit: HALF } });
+    expect(await res.json()).toMatchObject({ record: { end: "2026-11-25T20:15:00.000Z", long: true, deposit: HALF } });
   });
 
   it("still sells the digitals alone at that time", async () => {
