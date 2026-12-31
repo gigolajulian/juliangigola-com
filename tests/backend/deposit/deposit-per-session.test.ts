@@ -13,7 +13,7 @@ import { termsOf } from "@/lib/proofs/terms";
 import { depositWith } from "@/lib/booking/extras";
 import { depositOfLead } from "@/lib/leads/invoice";
 import { fieldsOf } from "@/lib/leads/doc-send";
-import { DEPOSITS, EXTRAS, PRICES, share, TOGETHER } from "@/tests/prices";
+import { DEPOSITS, EXTRAS, PRICES, share, TEST_PHOTOS, TEST_TOGETHER, TOGETHER } from "@/tests/prices";
 
 // Pinned clock, as in booking/manage-booking.test.ts: hours and the 48h window must not depend on the day.
 vi.useFakeTimers({ toFake: ["Date"] });
@@ -312,6 +312,39 @@ describe("extras", () => {
     await pay("portraits", DEPOSITS.portraits * 100);
     busy = [{ start: "2026-11-25T20:30:00.000Z", end: "2026-11-25T21:30:00.000Z", id: "x" }];
     expect((await act({ action: "reschedule", start: "2026-11-25T18:00:00.000Z" })).status).toBe(200);
+  });
+});
+
+describe("digitals with a model test, one visit", () => {
+  const TOTAL = TEST_TOGETHER;
+  const HALF = TOTAL / 2;
+  const made = () => stripeCalls.find((c) => c.url.endsWith("/payment_intents"))?.form;
+
+  it("is $600 with $300 down, the offer as it stands (2026-12-31)", () => expect([TOTAL, HALF]).toEqual([600, 300]));
+
+  it("charges half of the whole", async () => {
+    expect(await (await open("digitals", "modeltest")).json()).toMatchObject({ amount: HALF * 100 });
+    expect(made()!.get("metadata[extras]")).toBe("modeltest");
+  });
+
+  it("books 105 minutes and says the right figures in the mails, on the lead and on the invoice", async () => {
+    await open("digitals", "modeltest");
+    expect((await pay("digitals", HALF * 100)).status).toBe(200);
+    expect(Date.parse(busy[0].end) - Date.parse(busy[0].start)).toBe(105 * 6e4);
+    const confirm = String(client.sent.at(-1)!.text);
+    expect(confirm).toContain("Extras: model test in the same visit");
+    expect(confirm).toContain(`Photos: ${TEST_PHOTOS} retouched photos included.`);
+    expect(confirm).toContain(`Deposit paid: $${HALF}.00`);
+    expect(confirm).toContain(`The balance, $${TOTAL - HALF}, is due after the shoot.`);
+    const lead = (await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!;
+    expect(lead.events.find((e) => e.kind === "booking")).toMatchObject({ total: TOTAL, photos: TEST_PHOTOS });
+    expect(depositOfLead(lead)).toBe(HALF);
+    expect(fieldsOf(lead, { kind: "invoice" } as never)).toEqual({
+      desc: "Studio digitals and model test",
+      amount: String(TOTAL),
+      photos: String(TEST_PHOTOS),
+      paid: String(HALF),
+    });
   });
 });
 

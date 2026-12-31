@@ -18,7 +18,7 @@
     "portraits": ["time", "rush"],
     "headshots": ["time"],
     "graduation": ["second", "time", "rush"],
-    "digitals": ["editorial"]
+    "digitals": ["editorial", "modeltest"]
   },
   "travel": {
     "free": 12,

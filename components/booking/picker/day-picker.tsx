@@ -8,7 +8,7 @@ import { localDayKey } from "@/components/booking/picker/dates";
 import { AHEAD, clock, fromIso, minutesOf, type PickedTime, type StepsSkin } from "@/components/booking/picker/parts";
 import type { Full } from "@/components/booking/picker/use-picker";
 import { hourLabel, longDay, monthWeeks, monthsBetween, nearest, shortWeekday, sundayOf } from "@/components/booking/picker/day-grid";
-import { depositWith, DIGITALS_GETS, EDITORIAL_LOOKS, extraMinutes, extrasTotal, parseExtras, promises } from "@/lib/booking/extras";
+import { depositWith, DIGITALS_GETS, EDITORIAL_LOOKS, extraMinutes, extrasTotal, pairOf, promises } from "@/lib/booking/extras";
 import { takesDeposit } from "@/lib/leads/deposit-terms";
 import { duration } from "@/lib/booking/rules";
 import { skyColors } from "@/lib/booking/sky";
@@ -35,7 +35,7 @@ const monthName = (ym: string, month: "short" | "long") => fromIso(`${ym}-01`).t
 /** The Time step's heading: the session and its price on one line, or the price under it beside the photos. */
 export function SessionHead({ skin, slug, full, extras }: { skin: StepsSkin; slug: string; full?: Full; extras?: string }) {
   // on from this step only when the link that led here asked for it (`use-picker.tsx`)
-  const from = skin.from != null && parseExtras(slug, extras).editorial ? skin.from + extrasTotal(slug, extras) : skin.from;
+  const from = skin.from != null && pairOf(slug, extras) ? skin.from + extrasTotal(slug, extras) : skin.from;
   const price = full
     ? `$${full.price}`
     : !takesDeposit(slug)
@@ -67,7 +67,10 @@ export function SessionHead({ skin, slug, full, extras }: { skin: StepsSkin; slu
 
 /** "90 minutes, two looks. 15 retouched photos included. You can add more from your gallery for $25 each. Ready in 1 week." */
 export function sessionLine(skin: StepsSkin, length: number, slug: string, full?: Full, extras?: string) {
-  if (parseExtras(slug, extras).editorial)
+  const pair = pairOf(slug, extras);
+  if (pair === "modeltest")
+    return `${duration(length + extraMinutes(slug, extras))}: your digitals, then a model test in one styled look. ${morePhotos(promises(slug, extras)) ?? ""} Ready in ${skin.turnaround}, the model test in ${SESSIONS["model-test"].turnaround}.`;
+  if (pair === "editorial")
     return `${duration(length + extraMinutes(slug, extras))}: ${DIGITALS_GETS}, and portraits${EDITORIAL_LOOKS && ` in ${EDITORIAL_LOOKS}`}. ${morePhotos(promises(slug, extras)) ?? ""} Ready in ${skin.turnaround}, the portraits in ${SESSIONS.portraits.turnaround}.`;
   const long = length === 60 ? "One hour" : duration(length);
   if (full) return `${long}. ${full.place}`;

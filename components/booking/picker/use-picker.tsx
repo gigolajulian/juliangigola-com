@@ -18,7 +18,17 @@ import {
   type StepsSkin,
 } from "@/components/booking/picker/parts";
 import { takesDeposit } from "@/lib/leads/deposit-terms";
-import { minutesOfExtra, offersOf, parseExtras, writeExtras, type ExtraKey, type Extras } from "@/lib/booking/extras";
+import {
+  minutesOfExtra,
+  offersOf,
+  PAIR_WORD,
+  PAIRS,
+  pairOf,
+  parseExtras,
+  writeExtras,
+  type ExtraKey,
+  type Extras,
+} from "@/lib/booking/extras";
 import { byCodeUnit } from "@/lib/utils";
 import { clockHere } from "@/components/booking/picker/dates";
 import { forgetTimes, useSlots } from "@/components/booking/picker/use-slots";
@@ -54,8 +64,8 @@ export type Props = {
   startView?: "week" | "month";
   /** A mini session (`/api/minis`): paid in full at `price` dollars, at its fixed `place`. */
   full?: Full;
-  /** A booking with its longer extra, being moved. */
-  long?: boolean;
+  /** A booking with its longer extra, being moved: its minutes, the extra in. */
+  long?: number;
 };
 /** Who booked, for the booked screen. `id`: the booking, once it is made. */
 export type Booked = { name: string; email: string; where: string; phone: string; via: string; id?: string };
@@ -77,20 +87,21 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
   const { length, needsWhere, session, days: every, tight, state, paid, load } = useSlots(username, slug, tz, !!full, long);
   const [opt, setOpt] = React.useState("");
   const [added, setAdded] = React.useState<Extras>({});
-  /* "Book both" on /model-digitals links here with `?add=editorial`: on from the first step. */
+  /* "Book both" on /model-digitals links here with `?add=editorial` (`?add=modeltest` for a model test): on from the first step. */
   React.useEffect(() => {
-    const asked = parseExtras(slug, new URLSearchParams(location.search).get("add"));
+    const asked = new URLSearchParams(location.search).get("add");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is the browser's: the server draws none
-    if (asked.editorial) setAdded(asked);
+    if (pairOf(slug, asked)) setAdded(parseExtras(slug, asked));
   }, [slug]);
-  /* Portraits on: only the times with room for the longer visit, so changing the time never drops them.
+  /* Portraits or a model test on: only the times with room for the longer visit, so changing the time never drops them.
      Every time when none has room. */
+  const pair = PAIRS.find((k) => added[k]);
   const days = React.useMemo(() => {
-    if (!added.editorial || !every || !tight?.length) return every;
+    if (!pair || !every || !tight?.length) return every;
     const no = new Set(tight);
     const room = Object.fromEntries(Object.entries(every).map(([d, l]) => [d, l.filter((x) => !no.has(x))]));
     return Object.values(room).some((l) => l.length) ? room : every;
-  }, [added.editorial, every, tight]);
+  }, [pair, every, tight]);
   /* Who booked, for the page that follows; `via` is video (its Meet link) or phone. */
   const [booked, setBooked] = React.useState<Booked>({ name: "", email: "", where: "", phone: "", via: "" });
   /* The picker is not drawn while held: the effects that measure it
@@ -349,8 +360,14 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     setOpt,
     offers,
     extras,
-    noRoom: !!added.editorial && !!pick && !offers.includes("editorial"),
-    setExtra: (k, on) => setAdded((x) => ({ ...x, [k]: on })),
+    noRoom: pair && pick && !offers.includes(pair) ? PAIR_WORD[pair] : "",
+    // Portraits or a model test, never both: picking one puts the other back
+    setExtra: (k, on) =>
+      setAdded((x) => ({
+        ...x,
+        ...(on && (PAIRS as readonly ExtraKey[]).includes(k) ? Object.fromEntries(PAIRS.map((p) => [p, false])) : {}),
+        [k]: on,
+      })),
     booked,
     setBooked,
     step,
@@ -511,7 +528,8 @@ export type Picker = Pick<Props, "title" | "className" | "skin" | "full"> &
     offers: ExtraKey[];
     extras: string;
     /** Portraits asked for ("Book both") at a time without room for them. */
-    noRoom: boolean;
+    /** The added session no open time has room for ("portraits"), or "". */
+    noRoom: string;
     setExtra: (k: ExtraKey, on: boolean) => void;
     booked: Booked;
     setBooked: Setter<Booked>;
