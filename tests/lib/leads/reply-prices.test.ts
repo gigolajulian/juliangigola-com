@@ -66,8 +66,8 @@ describe("a price in a mail", () => {
   });
   it.each(LEFT)("is not seen in: %s", (text) => {
     expect(hidePrices(text, "")).toBe(text);
-    // A date is marked by its own rule.
-    expect(marked(text).filter((m) => !/\/|March/.test(m))).toEqual([]);
+    // A date, a phone number and a street address are marked by their own rules, never as a price.
+    expect(marked(text).filter((m) => !/\/|March|^\(?\d{3}\)?[\s.-]\d{3}[.-]\d{4}$|^\d+ [A-Z][a-z]+ Street$/.test(m))).toEqual([]);
   });
   it("that is unclear is marked in a draft, and left alone in past mail", () => {
     for (const [text, price] of [["The fee with the second look comes out near 1511", "1511"], ["I do it at 45 an hour", "45"]]) {

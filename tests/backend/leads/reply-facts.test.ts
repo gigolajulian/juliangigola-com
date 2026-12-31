@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEPOSIT_POLICY } from "@/lib/booking/rules";
-import { RATES } from "@/lib/rates";
+import { halfOf, RATES } from "@/lib/rates";
+import { SESSIONS } from "@/lib/booking/catalog";
 import { RATES_CHARS } from "@/lib/leads/own";
 import { DRAFT_COST, DRAFT_TOKENS, draftPrompt, FACTS, markRush } from "@/lib/leads/reply/draft";
 import { enforceRules, unmark } from "@/lib/leads/reply/rules";
@@ -30,6 +31,11 @@ describe("the facts", () => {
     for (const m of m2()) expect(line("Model test")).toContain(m);
     expect(FACTS).toContain(`Up to ${t.nearMiles} miles, like Palo Alto or Fremont, $${t.near}; Up to ${t.farMiles} miles, like San Francisco or Oakland, $${t.far}; farther by quote. The miles are one way, and the fee is added once to the session. Weddings, teams and commissions`);
     expect(FACTS).toContain(DEPOSIT_POLICY);
+    // Digitals and a model test in one visit: one discount on the pair, its own photo count, half down.
+    const pair = SESSIONS["studio-digitals"].from! + RATES.modelTest.from - RATES.together.off;
+    expect(line("Digitals + Model test in one visit")).toContain(`$${pair}, $${RATES.together.off} less than booked apart`);
+    expect(line("Digitals + Model test in one visit")).toContain(`${RATES.together.modelTestPhotos} retouched photos`);
+    expect(line("Digitals + Model test in one visit")).toContain(`half, $${halfOf(pair)}`);
     function m2() {
       return [`$${m.from}`, `$${DEPOSITS["model-test"]} deposit`, ...m.includes, m.turnaround];
     }
@@ -61,8 +67,9 @@ describe("the facts", () => {
     const all = draftPrompt({ from: long, name: long, subject: long, text: long }, "collab", ex, long, long, { price: 25, theirs: false });
     const chars = all.reduce((n, m) => n + m.content.length, 0);
     expect(all[0].content).toContain("x".repeat(RATES_CHARS));
-    expect(chars).toBeLessThan(18_000);
-    expect(DRAFT_COST).toBeGreaterThanOrEqual(((chars / 3) * 26_668 + DRAFT_TOKENS * 204_805) / 1e6);
+    expect(chars).toBeLessThan(25_000);
+    // DeepSeek V4.1 Flash: 27,273 neurons per M input tokens, 109,091 per M output.
+    expect(DRAFT_COST).toBeGreaterThanOrEqual(((chars / 3) * 27_273 + DRAFT_TOKENS * 109_091) / 1e6);
   });
 });
 

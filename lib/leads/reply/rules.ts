@@ -7,7 +7,9 @@
  *   one is added at send (`lib/leads/mail`);
  * - links only to juliangigola.com: any other link is taken out;
  * - a price, a date, a time or a promise of when ("within a week") that is not in FACTS or the client's own email
- *   is marked, so the desk shows it as a line to check.
+ *   is marked, so the desk shows it as a line to check;
+ * - a phone number, a street address or a gate code that is not known is marked too: the examples are
+ *   scrubbed of his (`scrubPrivate`), so one here was made up or copied from someone else's mail.
  * Marks are `[[...]]` in the text; the desk renders them as highlights and
  * strips the brackets before anything is sent.
  * ─────────────────────────────────────────────────────────────── */
@@ -29,6 +31,32 @@ const SOON = new RegExp(
 );
 // Only an inverted question ("Can you", "Is there"): "When you pick a date, it holds.", "How we work is simple." and "Do send them." stay statements.
 const QUESTION = /(^|[.?]\s+)((?:can|could|would|will|do|does|did|are|is)\s+(?:you|i|we|they|it|there|this|that)\b[^.?!\n]*)\.(?=\s|$)/gim;
+// His private details, by shape only, never by value: no file in the repo holds his address, gate code or numbers.
+const PHONE = /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g;
+// A house number, a direction, up to three words or ordinals ("El Camino", "1st"), then a street word. Any case.
+const STREET = new RegExp(
+  String.raw`\b\d{2,6}\s+(?:(?:[NSEW]|NE|NW|SE|SW|North|South|East|West)\.?\s+)?(?:(?:[a-z]+|\d+(?:st|nd|rd|th))\s+){0,3}` +
+    String.raw`(?:Ct|Court|St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Way|Ln|Lane|Pl|Place|Cir|Circle|Ter|Terrace|Pkwy|Parkway|Hwy|Highway|Expy|Expressway|Loop|Sq|Square|Plaza|Real|Alameda)\b(?:\.(?=\s*[#,]))?` +
+    String.raw`(?:,?\s*(?:#|Apt\.?|Suite|Unit)\s*\w+)?`,
+  "gi",
+);
+// A code by the word near it ("gate code is #48", "the code for the gate is 4821"), before a place ("use 4821 at the gate"), or after a verb ("buzz 4821").
+// No "$" before: "$150 at the door" is a price.
+const GATE = new RegExp(
+  [
+    String.raw`\b(?:gate|door|entry|access|lockbox|keypad|buzzer|code)\b[^\n.]{0,30}?(?:#\d{2,}|(?<![$\d,.])\b\d{3,}\b)`,
+    String.raw`(?<![$\d,.])\b\d{3,}\b\s+(?:at|for|on)\s+the\s+(?:gate|door|keypad|buzzer|entrance|front)`,
+    String.raw`\b(?:buzz|dial|punch in|key in)\s+#?\d{2,}`,
+  ].join("|"),
+  "gi",
+);
+const MAP_LINK = /\bhttps?:\/\/\S*(?:maps\.app\.goo\.gl|google\.[a-z.]+\/maps|maps\.apple\.com)\S*/gi;
+
+/** His address, gate codes, phone numbers and map links out of past mail before a model sees it: a quote he sent one
+    client must not hand the next one his door code. Replaced by what each was, so the example still shows the shape. */
+export const scrubPrivate = (text: string) =>
+  text.replace(MAP_LINK, "[map link]").replace(GATE, "[gate code]").replace(STREET, "[street address]").replace(PHONE, "[phone number]");
+
 const SIGNOFF_NAME = /\n+\s*(?:-+\s*)?julian(?:\s+gigola)?\.?\s*$/i;
 
 /** Whether every amount in `price` is in `known` (FACTS plus the client's email), however each is typed: "$2,000" is "$2000" and "2k".
@@ -54,6 +82,8 @@ export function enforceRules(draft: string, known: string): string {
   // Between two numbers a long dash is a range: a hyphen. Anywhere else, a comma.
   t = t.replace(LONG_DASH, (m: string, i: number, s: string) => (/\d/.test(s[i - 1] ?? "") && /\d/.test(s[i + m.length] ?? "") ? "-" : ", "));
   t = t.replace(/!+/g, ".").replace(/\.{2,}/g, ".");
+  // Markdown bold the model may add: the mail is plain text.
+  t = t.replace(/\*\*(.+?)\*\*/g, "$1");
   t = t.replace(SIGNOFF_NAME, "");
   // "Best regards" reads as a form letter; he signs "Best," (his Dec 10 mail to Koa).
   t = t.replace(/\n\s*(?:best|kind|warm)\s+regards,?\s*$/i, "\nBest,");
@@ -66,6 +96,11 @@ export function enforceRules(draft: string, known: string): string {
   t = mark(t, DATE, known);
   t = mark(t, TIME, known);
   t = mark(t, SOON, known);
+  t = mark(t, PHONE, known);
+  t = mark(t, STREET, known);
+  t = mark(t, GATE, known);
+  // What `hidePrices` and `scrubPrivate` leave in the examples, copied into the draft: a gap he has to fill.
+  t = t.replace(/\ba quoted price\b|\[(?:street address|gate code|phone number|map link)\]/gi, (m) => `[[${m.replace(/^\[|\]$/g, "")}]]`);
   return t
     .replace(/[ \t]{2,}/g, " ")
     .replace(/ +([,.])/g, "$1")

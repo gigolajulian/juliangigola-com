@@ -21,8 +21,9 @@ export type Rates = {
   /** Not in site.json: listed there it would join the forms, the menus and the search data. */
   modelTest: { from: number; includes: string[]; turnaround: string };
   extras: Record<(typeof PRICED)[number], number>;
-  /** Digitals and Portraits in one visit: the dollars `off` the two prices, and how many `digitals` it comes with. */
-  together: { off: number; digitals: number };
+  /** Digitals and Portraits, or digitals and a model test, in one visit: the dollars `off` the two prices, how many
+      `digitals` the Portraits pair comes with, and how many retouched photos the model test pair has (`modelTestPhotos`). */
+  together: { off: number; digitals: number; modelTestPhotos: number };
   /** The extras each session offers, in the order it lists them. None for a session not here. */
   offers: Record<string, ExtraKey[]>;
   /** One way from downtown San Jose: free to `free` miles, `near` dollars to `nearMiles`, `far` to `farMiles`, then by quote. */
@@ -59,7 +60,7 @@ export function parseRates(v: unknown): Rates {
   return {
     modelTest,
     extras: each(PRICED, o.extras, "extras"),
-    together: each(["off", "digitals"], o.together, "together"),
+    together: each(["off", "digitals", "modelTestPhotos"], o.together, "together"),
     offers: Object.fromEntries(
       Object.entries(obj(o.offers, "offers")).map(([slug, xs]) => [
         slug,
