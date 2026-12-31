@@ -6,6 +6,8 @@
  * payer's address (`lib/leads/sync/ask-paid.ts`). Pure: no store, no Stripe.
  * ─────────────────────────────────────────────────────────────── */
 
+import { mailable } from "@/lib/leads/lead-crm";
+
 export type DepositAsk = {
   /** 16 hex: the secret half of the pay link. */
   id: string;
@@ -95,6 +97,7 @@ export function checkoutForm(a: DepositAsk, lead: string, email: string | undefi
     "payment_intent_data[metadata][ask]": a.id,
     "payment_intent_data[metadata][lead]": lead,
     "payment_intent_data[description]": a.for,
-    ...(email && email.includes("@") ? { customer_email: email } : {}),
+    // An Instagram or phone lead ("ig:@x", "tel:…") has no address Stripe would take.
+    ...(email && mailable(email) ? { customer_email: email } : {}),
   };
 }

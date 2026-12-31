@@ -3,6 +3,9 @@ import { addDays, cleanAsk, newAskId, OPEN_DAYS, type DepositAsk } from "@/lib/l
 import { todayPT } from "@/lib/booking/engine";
 import { sealedGate } from "@/lib/admin/gate";
 import { bodyOf, json } from "@/lib/http";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { expireAskSessions } from "@/lib/leads/sync/ask-paid";
+import { logged } from "@/lib/utils";
 
 /* ── deposits he asks for by link ─────────────────────────────────
  * GET: every ask on every lead, newest first, for Money > Deposits. Trashed leads are left out.
@@ -46,8 +49,9 @@ export const POST = (request: Request) =>
     return [...asks, { id: newAskId(), at: new Date().toISOString(), until: addDays(today, OPEN_DAYS), ...clean }];
   });
 
-export const PATCH = (request: Request) =>
-  onLead(request, (asks, body) => {
+export const PATCH = async (request: Request) => {
+  const body = (await bodyOf(request.clone())) ?? {};
+  const res = await onLead(request, (asks, body) => {
     const hit = asks.find((a) => a.id === body.id);
     if (!hit) return { error: "No such deposit.", status: 404 };
     if (hit.paidAt) return { error: "It is paid. Refund it in Stripe.", status: 409 };
@@ -57,3 +61,10 @@ export const PATCH = (request: Request) =>
       a !== hit ? a : cancel ? { ...a, canceledAt: new Date().toISOString() } : { ...a, canceledAt: undefined, until: addDays(todayPT(), OPEN_DAYS) },
     );
   });
+  // Taken back: a Stripe tab the client still has open closes now, not within the hour.
+  if (res.ok && body.cancel !== false && typeof body.id === "string") {
+    const key = (getCloudflareContext().env as CloudflareEnv).STRIPE_SECRET_KEY;
+    if (key) await expireAskSessions(key, body.id).catch(logged("take back: expire", body.id));
+  }
+  return res;
+};

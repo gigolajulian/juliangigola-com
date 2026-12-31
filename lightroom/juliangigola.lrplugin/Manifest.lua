@@ -184,7 +184,7 @@ end
 --  fails when one is missing.
 M.RESERVED = {
   "about", "admin", "api", "book", "booking", "bts", "contact", "contract", "delivery", "fonts",
-  "graduation-photos", "headshots", "legal", "music-photography", "portfolio", "proof",
+  "graduation-photos", "headshots", "legal", "music-photography", "pay", "portfolio", "proof",
   "san-francisco-photographer", "san-jose-photographer", "styles", "visit",
   "model-digitals", "portraits", "weddings", "fashion-photography", "brand-photography", "event-photography",
   "work", "video", "sessions", "brand-campaigns", "brand-inquiry",

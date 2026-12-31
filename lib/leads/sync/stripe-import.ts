@@ -13,6 +13,7 @@ import { isDeposit } from "@/lib/leads/deposit-terms";
 import { howPaid } from "@/lib/leads/money";
 import { readLead, recordLead, type LeadStore } from "../lead-store";
 import { readLog } from "../activity-log";
+import { onAskLead } from "./ask-paid";
 import { sealerFor } from "@/lib/seal";
 import type { Change } from "../leads";
 
@@ -60,19 +61,24 @@ export async function importStripe(env: LeadStore, key: string, dry: boolean): P
   const refunds = (await all<Refund>(key, "/refunds")).filter((r) => r.status === "succeeded" && r.payment_intent);
   const byId = new Map(intents.map((pi) => [pi.id, pi]));
 
-  const todo: { email: string; c: Change }[] = [];
+  // `lead`: a pay link's payment, or its refund, goes on the lead the link names, never filed by the payer's address.
+  const todo: { email: string; c: Change; lead?: string }[] = [];
+  const askLead = (pi?: Intent) => (pi?.metadata?.ask && pi.metadata.lead ? pi.metadata.lead : undefined);
   let noEmail = 0;
   for (const pi of intents) {
     if (pi.metadata?.proof) continue;
     const email = payer(pi);
-    if (!email.includes("@")) {
+    const lead = askLead(pi);
+    if (!lead && !email.includes("@")) {
       noEmail++;
       continue;
     }
-    const deposit = isDeposit(pi);
+    const deposit = isDeposit(pi) || !!lead;
     todo.push({
       email,
+      lead,
       c: {
+        ...(lead ? { ask: pi.metadata!.ask } : {}),
         event: {
           at: iso(pi.created),
           kind: "payment",
@@ -92,13 +98,15 @@ export async function importStripe(env: LeadStore, key: string, dry: boolean): P
     const email = pi ? payer(pi) : "";
     const total = (sofar.get(r.payment_intent!) ?? 0) + r.amount;
     sofar.set(r.payment_intent!, total);
-    if (!email.includes("@")) {
+    const lead = askLead(pi);
+    if (!lead && !email.includes("@")) {
       noEmail++;
       continue;
     }
     const full = total >= (pi!.amount_received ?? pi!.amount ?? Infinity);
     todo.push({
       email,
+      lead,
       c: {
         event: {
           at: iso(r.created),
@@ -117,8 +125,8 @@ export async function importStripe(env: LeadStore, key: string, dry: boolean): P
   const had = new Map<string, Set<string>>();
   const people = new Set<string>();
   const count: StripeCount = { dry, payments: 0, refunds: 0, already: 0, noEmail, people: 0 };
-  for (const { email, c } of todo) {
-    const id = await seal.id(email);
+  for (const { email, c, lead: named } of todo) {
+    const id = named ?? (await seal.id(email));
     if (!had.has(id)) {
       const lead = await readLead(env.INBOX, seal, id);
       had.set(id, new Set([...(await readLog(env.INBOX, seal, id)), ...(lead?.events ?? [])].map((e) => `${e.kind}|${e.ref}`)));
@@ -132,7 +140,8 @@ export async function importStripe(env: LeadStore, key: string, dry: boolean): P
     people.add(id);
     count[c.event.kind === "payment" ? "payments" : "refunds"]++;
     // No VAPID_KEY: an import never pings his devices.
-    if (!dry) await recordLead({ INBOX: env.INBOX, LEADS_KEY: env.LEADS_KEY, LEADS_KEY_OLD: env.LEADS_KEY_OLD, LEADS_ID_KEY: env.LEADS_ID_KEY }, email, c);
+    if (!dry && named) await onAskLead(env.INBOX, seal, named, c);
+    else if (!dry) await recordLead({ INBOX: env.INBOX, LEADS_KEY: env.LEADS_KEY, LEADS_KEY_OLD: env.LEADS_KEY_OLD, LEADS_ID_KEY: env.LEADS_ID_KEY }, email, c);
   }
   count.people = people.size;
   return count;

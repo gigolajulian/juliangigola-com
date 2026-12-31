@@ -5,7 +5,8 @@ import { isGift } from "@/lib/booking/gift";
 import { giftPaid } from "@/lib/booking/gift-flow";
 import { recordLead } from "@/lib/leads/lead-store";
 import { logPayment } from "@/lib/leads/sync/stripe-payment";
-import { askPaid } from "@/lib/leads/sync/ask-paid";
+import { askPaid, onAskLead } from "@/lib/leads/sync/ask-paid";
+import { sealerFor } from "@/lib/seal";
 import { NO_STORE } from "@/lib/http";
 import { lockOp } from "@/lib/lock/client";
 import { alertAndLog } from "@/lib/leads/hello-log";
@@ -107,6 +108,7 @@ type Charge = {
   amount_refunded?: number;
   receipt_email?: string | null;
   billing_details?: { email?: string | null };
+  metadata?: { [k: string]: string };
 };
 
 /** A refund, from the site or by hand in the dashboard, on the client's activity log. A full refund shares the
@@ -139,16 +141,27 @@ async function refunded(env: CloudflareEnv, c: Charge | undefined, prev?: { amou
       ).catch(logged("gift refunded alert", c.payment_intent));
   }
   const email = c?.receipt_email || c?.billing_details?.email;
-  if (!c?.payment_intent || !email || !c.amount_refunded) return text("ok", 200);
+  if (!c?.payment_intent || !c.amount_refunded) return text("ok", 200);
   const full = c.amount_refunded >= (c.amount ?? Infinity);
-  const r = await recordLead(env, email, {
+  const change = {
     event: {
       at: new Date().toISOString(),
-      kind: "refund",
+      kind: "refund" as const,
       ref: full ? `refund-${c.payment_intent}` : `refund-${c.payment_intent}-${c.amount_refunded}`,
       note: "Stripe",
       amount: (c.amount_refunded - (prev?.amount_refunded ?? 0)) / 100,
     },
-  });
+  };
+  // A pay link's payment names its lead: the refund goes on that lead, not on whoever shares the payer's address.
+  // Stripe copies the intent's metadata onto its charge (docs.stripe.com/metadata), so the charge says which.
+  const meta = c.metadata;
+  const seal = meta?.ask && meta.lead ? await sealerFor(env) : null;
+  if (seal && env.INBOX && meta?.lead) {
+    const done = await onAskLead(env.INBOX, seal, meta.lead, change).catch(logged("refund on ask lead", c.payment_intent));
+    if (done === undefined) return text("Not logged.", 500);
+    if (done !== "gone") return text("ok", 200);
+  }
+  if (!email) return text("ok", 200);
+  const r = await recordLead(env, email, change);
   return r.status === "failed" ? text("Not logged.", 500) : text("ok", 200);
 }

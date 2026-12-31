@@ -46,6 +46,9 @@ describe("deposit asks", () => {
 
   it("puts the ask and lead on the payment for the webhook", () => {
     const f = checkoutForm(ask, "L1", "d@example.com", "https://x/pay/t");
+    // An Instagram or phone lead has no address Stripe would take.
+    expect(checkoutForm(ask, "L1", "ig:@someone", "https://x").customer_email).toBeUndefined();
+    expect(checkoutForm(ask, "L1", "tel:+14085550100", "https://x").customer_email).toBeUndefined();
     // Closes 30 to 60 minutes out, the same for every open within one half hour (so the idempotency key's params match).
     const now = Date.UTC(2027, 0, 1, 12, 10);
     const e = Number(checkoutForm(ask, "L1", undefined, "https://x", now).expires_at) * 1000 - now;
@@ -71,3 +74,21 @@ describe("deposit asks", () => {
     expect(applyLeadEvent(lead("Quoted", { outcome: "lost" } as Partial<Lead>), "d@example.com", pay()).stage).toBe("Quoted");
   });
 });
+
+describe("a paid deposit link counts toward what is paid", async () => {
+  const { paidUpFront, depositOfLead } = await import("@/lib/leads/invoice");
+  const ask = { id: "0123456789abcdef", at: "2026-12-31T00:00:00Z", amount: 437.5, for: "Deposit", covers: [], until: "2099-01-01", paidAt: "2027-01-02T00:00:00Z", ref: "pi_A" };
+  const pay = (ref: string, amount: number) => ({ at: "2027-01-02T00:00:00Z", kind: "payment", ref, note: "Deposit", amount });
+  it("with no session deposit: the link's payment is what was paid up front", () => {
+    expect(paidUpFront({ events: [pay("pi_A", 437.5)], asks: [ask] })).toBe(437.5);
+  });
+  it("two links paid, and a session deposit beside them, each count once", () => {
+    const l = { deposit: "https://pay/pi_S", events: [pay("pi_S", 150), pay("pi_A", 437.5), pay("pi_B", 100)], asks: [ask, { ...ask, id: "1123456789abcdef", ref: "pi_B" }] };
+    expect(depositOfLead(l)).toBe(150);
+    expect(paidUpFront(l)).toBe(687.5);
+  });
+  it("an unpaid link counts nothing", () => {
+    expect(paidUpFront({ events: [], asks: [{ ...ask, paidAt: undefined, ref: undefined }] })).toBe(0);
+  });
+});
+

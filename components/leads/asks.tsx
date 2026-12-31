@@ -7,6 +7,7 @@
  * to Confirmed and the deposit comes off the invoice. A drawer on a computer, a bottom sheet on an iPhone.
  * ─────────────────────────────────────────────────────────────── */
 
+import { mailable } from "@/lib/leads/lead-crm";
 import * as React from "react";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Drawer } from "@astryxdesign/core/Drawer";
@@ -210,7 +211,7 @@ function Made({ lead, id, a, close }: { lead: Lead; id: string; a: DepositAsk; c
         <LayoutFooter>
           <HStack gap={2} hAlign="end" wrap="wrap">
             <Button label="Done" onClick={close} />
-            {lead.email.includes("@") ? <Button label={busy ? "Drafting" : "Put in a draft"} isDisabled={busy} onClick={draft} /> : null}
+            {mailable(lead.email) ? <Button label={busy ? "Drafting" : "Put in a draft"} isDisabled={busy} onClick={draft} /> : null}
             <Button label={copied ? "Copied" : "Copy link"} variant="primary" onClick={copy} />
           </HStack>
         </LayoutFooter>

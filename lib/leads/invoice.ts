@@ -115,15 +115,28 @@ export type InvoiceFrom = {
 
 /** A lead's deposit in dollars: what the site logged as paid (`tell` in lib/booking/deposit.ts), else what stood when it was taken or quoted, else
     their session's now (`lib/leads/deposit-terms.ts`). A new quote passes no `quotes`; an old one's page, its own alone. */
-export function depositOfLead(l: {
+type Paying = {
   kind?: string;
   deposit?: string;
   events?: { kind: string; ref?: string; note?: string; amount?: number; deposit?: number }[];
   quotes?: Quote[];
-}) {
+  asks?: { paidAt?: string; ref?: string }[];
+};
+/** Stripe refs of deposits paid by link (`lib/leads/deposit-ask.ts`): payments of their own, never the session's deposit. */
+const askRefs = (l: Paying) => new Set((l.asks ?? []).filter((a) => a.paidAt && a.ref).map((a) => a.ref!));
+/** What the deposit links paid, as Stripe took it. */
+export function askPaidTotal(l: Paying): number {
+  const refs = askRefs(l);
+  return (l.events ?? []).filter((e) => e.kind === "payment" && e.ref && refs.has(e.ref)).reduce((n, e) => n + (e.amount ?? 0), 0);
+}
+/** Paid before the invoice: the session's deposit, when it was paid, and every deposit link paid. */
+export const paidUpFront = (l: Paying) => (l.deposit ? depositOfLead(l) : 0) + askPaidTotal(l);
+
+export function depositOfLead(l: Paying) {
   const kind = l.kind ?? "";
   const quote = l.quotes?.at(-1);
-  const paid = (l.events ?? []).filter((e) => e.kind === "payment" && e.note === "Deposit");
+  const asked = askRefs(l);
+  const paid = (l.events ?? []).filter((e) => e.kind === "payment" && e.note === "Deposit" && !(e.ref && asked.has(e.ref)));
   // The one the lead's Stripe link names, else the latest: a returning client has an older deposit on the log too.
   const logged = (paid.find((e) => e.ref && l.deposit?.endsWith(e.ref)) ?? paid.at(-1))?.amount;
   if (logged !== undefined) return logged;

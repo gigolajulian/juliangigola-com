@@ -175,4 +175,43 @@ describe("POST /api/stripe, a deposit asked for by link", () => {
     expect(after.asks![0]!.paidAt).toBeTruthy();
     expect(after.stage).toBe("Confirmed");
   });
+
+  it("says so when a link is paid twice, after it was taken back, or for the wrong amount", async () => {
+    const { readLead, writeLead } = await import("@/lib/leads/lead-store");
+    const kv = new FakeKV();
+    const mails: { subject: string }[] = [];
+    ctx.env = { ...ctx.env, INBOX: kv, LEADS_KEY, EMAIL: { send: async (m: { subject: string }) => void mails.push(m) } };
+    const s = (await sealer(LEADS_KEY))!;
+    const id = await s.id("pay@example.com");
+    const base = { id: "2123456789abcdef", at: "2026-12-31T00:00:00Z", amount: 200, for: "Deposit", covers: [], until: "2099-01-01" };
+    const lead = { email: "pay@example.com", name: "Pay", stage: "Quoted", stageAt: "2026-12-20T00:00:00Z", firstAt: "2026-12-20T00:00:00Z", lastAt: "2026-12-20T00:00:00Z", unread: false, events: [] };
+    const pay = (pi: string, cents: number) => deliver(event({ id: pi, amount: cents, amount_received: cents, currency: "usd", metadata: { ask: base.id, lead: id } }));
+    const subjects: string[] = [];
+    for (const [ask, cents, want] of [
+      [{ ...base, paidAt: "2026-12-31T01:00:00Z", ref: "pi_TEST0000000001" }, 20000, /^Deposit paid twice:/],
+      [{ ...base, canceledAt: "2026-12-31T01:00:00Z" }, 20000, /^Paid on a link you took back:/],
+      [base, 15000, /^Deposit paid, wrong amount:/],
+    ] as const) {
+      await writeLead(kv as never, s, id, { ...lead, asks: [ask] } as never, await readLead(kv as never, s, id));
+      mails.length = 0;
+      expect((await pay(`pi_TEST00000001${subjects.length}${cents}`, cents)).status).toBe(200);
+      subjects.push(mails.map((m) => m.subject).join("|"));
+      expect(subjects.at(-1)).toMatch(want);
+    }
+  });
+
+  it("files a pay link's refund on the lead it names, not the payer's address", async () => {
+    const { readLead, writeLead } = await import("@/lib/leads/lead-store");
+    const kv = new FakeKV();
+    ctx.env = { ...ctx.env, INBOX: kv, LEADS_KEY };
+    const s = (await sealer(LEADS_KEY))!;
+    const id = await s.id("ig:@refund");
+    const lead = { email: "ig:@refund", name: "@refund", stage: "Confirmed", stageAt: "2026-12-20T00:00:00Z", firstAt: "2026-12-20T00:00:00Z", lastAt: "2026-12-20T00:00:00Z", unread: false, events: [] };
+    await writeLead(kv as never, s, id, lead as never);
+    const charge = { id: "ch_1", payment_intent: "pi_TEST1234567811", amount: 20000, amount_refunded: 20000, receipt_email: "other@example.com", metadata: { ask: "3123456789abcdef", lead: id } };
+    expect((await deliver(event(charge, "charge.refunded"))).status).toBe(200);
+    expect((await readLead(kv as never, s, id))!.events.filter((e) => e.kind === "refund")).toHaveLength(1);
+    expect(await readLead(kv as never, s, await s.id("other@example.com"))).toBeNull();
+  });
 });
+
