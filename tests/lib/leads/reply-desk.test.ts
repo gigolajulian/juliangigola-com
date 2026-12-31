@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { leadHistory } from "@/lib/leads/lead-view";
 import type { Lead } from "@/lib/leads/leads";
 import { draftPrompt } from "@/lib/leads/reply/draft";
-import { enforceRules, unmark } from "@/lib/leads/reply/rules";
+import { enforceRules, scrubPrivate, unmark } from "@/lib/leads/reply/rules";
 import { formCategory, parseCategory, skipMail, sortPrompt } from "@/lib/leads/reply/sort";
 
 const EM = String.fromCharCode(0x2014);
@@ -229,4 +229,28 @@ describe("his private details in long examples", () => {
     expect(enforceRules("Send it by Zelle to (555) 010-4477.", "Zelle: (555) 010-4477")).not.toContain("[[");
     expect(enforceRules("The address is [street address].", "")).toContain("[[street address]]");
   });
+});
+
+/* The shapes addresses and entry codes come in (made up), and quote lines that only look close. */
+describe("an address or entry code in any common shape", () => {
+  const STREETS = ["1234 N Maple Ave", "1234 N 1st St", "120 S 3rd Street", "1234 maple street", "1234 El Camino Real", "1234 The Alameda", "55 Maple Cir", "1234 Maple Ter"];
+  const CODES = ["the code for the gate is 4821", "gate code is #48", "use 4821 at the gate", "buzz 4821", "Gate code · 11223"];
+  it.each(STREETS)("scrubs and marks the street: %s", (t) => {
+    expect(scrubPrivate(`Meet me at ${t}.`)).toBe("Meet me at [street address].");
+    expect(enforceRules(`Meet me at ${t}.`, "")).toContain(`[[${t}]]`);
+  });
+  it.each(CODES)("scrubs and marks the code: %s", (t) => {
+    expect(scrubPrivate(t)).toContain("[gate code]");
+    expect(scrubPrivate(t)).not.toMatch(/\d{2,}/);
+    expect(enforceRules(`Sunday: ${t}.`, "")).toMatch(/\[\[[^\]]*\d{2,}[^\]]*\]\]/);
+  });
+  it.each([
+    "15 retouched photos",
+    "Pay $150 at the door.",
+    "The gate opens at 1:45 PM.",
+    "Headshots are $400, ready in 3 business days.",
+    "I shoot 2 hours, then 30 minutes in the studio.",
+    "Extra photos are $25 each, up to 75.",
+    "Option 1 · Digitals + Model test · $600",
+  ])("leaves a quote line alone: %s", (t) => expect(scrubPrivate(t)).toBe(t));
 });

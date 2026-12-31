@@ -33,8 +33,23 @@ const SOON = new RegExp(
 const QUESTION = /(^|[.?]\s+)((?:can|could|would|will|do|does|did|are|is)\s+(?:you|i|we|they|it|there|this|that)\b[^.?!\n]*)\.(?=\s|$)/gim;
 // His private details, by shape only, never by value: no file in the repo holds his address, gate code or numbers.
 const PHONE = /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g;
-const STREET = /\b\d{2,6}\s+(?:[A-Z][a-z]+\s+){1,3}(?:Ct|Court|St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Way|Ln|Lane|Pl|Place)\b\.?(?:,?\s*(?:#|Apt\.?|Suite|Unit)\s*\w+)?/g;
-const GATE = /\b(?:gate|door|entry|access)\s+code\b[^\n.]*?\d{3,}/gi;
+// A house number, a direction, up to three words or ordinals ("El Camino", "1st"), then a street word. Any case.
+const STREET = new RegExp(
+  String.raw`\b\d{2,6}\s+(?:(?:[NSEW]|NE|NW|SE|SW|North|South|East|West)\.?\s+)?(?:(?:[a-z]+|\d+(?:st|nd|rd|th))\s+){0,3}` +
+    String.raw`(?:Ct|Court|St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Way|Ln|Lane|Pl|Place|Cir|Circle|Ter|Terrace|Pkwy|Parkway|Hwy|Highway|Expy|Expressway|Loop|Sq|Square|Plaza|Real|Alameda)\b(?:\.(?=\s*[#,]))?` +
+    String.raw`(?:,?\s*(?:#|Apt\.?|Suite|Unit)\s*\w+)?`,
+  "gi",
+);
+// A code by the word near it ("gate code is #48", "the code for the gate is 4821"), before a place ("use 4821 at the gate"), or after a verb ("buzz 4821").
+// No "$" before: "$150 at the door" is a price.
+const GATE = new RegExp(
+  [
+    String.raw`\b(?:gate|door|entry|access|lockbox|keypad|buzzer|code)\b[^\n.]{0,30}?(?:#\d{2,}|(?<![$\d,.])\b\d{3,}\b)`,
+    String.raw`(?<![$\d,.])\b\d{3,}\b\s+(?:at|for|on)\s+the\s+(?:gate|door|keypad|buzzer|entrance|front)`,
+    String.raw`\b(?:buzz|dial|punch in|key in)\s+#?\d{2,}`,
+  ].join("|"),
+  "gi",
+);
 const MAP_LINK = /\bhttps?:\/\/\S*(?:maps\.app\.goo\.gl|google\.[a-z.]+\/maps|maps\.apple\.com)\S*/gi;
 
 /** His address, gate codes, phone numbers and map links out of past mail before a model sees it: a quote he sent one
