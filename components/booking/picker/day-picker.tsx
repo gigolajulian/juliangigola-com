@@ -65,7 +65,7 @@ export function SessionHead({ skin, slug, full, extras }: { skin: StepsSkin; slu
   );
 }
 
-/** "One hour, two looks. 15 retouched photos included. You can add more from your gallery for $25 each. Ready in 1 week." */
+/** "90 minutes, two looks. 15 retouched photos included. You can add more from your gallery for $25 each. Ready in 1 week." */
 export function sessionLine(skin: StepsSkin, length: number, slug: string, full?: Full, extras?: string) {
   if (parseExtras(slug, extras).editorial)
     return `${duration(length + extraMinutes(slug, extras))}: ${DIGITALS_GETS}, and portraits${EDITORIAL_LOOKS && ` in ${EDITORIAL_LOOKS}`}. ${morePhotos(promises(slug, extras)) ?? ""} Ready in ${skin.turnaround}, the portraits in ${SESSIONS.portraits.turnaround}.`;

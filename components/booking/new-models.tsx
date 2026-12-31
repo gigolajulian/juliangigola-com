@@ -58,7 +58,7 @@ export function NewModels() {
           </div>
           <div>
             <dt>
-              Portraits<span>One hour, {EDITORIAL_GETS}</span>
+              Portraits<span>{LENGTH.portraits} minutes, {EDITORIAL_GETS}</span>
             </dt>
             <dd>${SESSIONS.portraits.from}</dd>
           </div>

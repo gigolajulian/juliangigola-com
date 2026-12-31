@@ -30,7 +30,7 @@ describe("session tables", () => {
   });
   it("keeps the V3 lengths", () => {
     expect(LENGTH).toEqual({
-      portraits: 60,
+      portraits: 90,
       graduation: 90,
       headshots: 45,
       "studio-digitals": 45,
