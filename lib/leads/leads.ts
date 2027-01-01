@@ -122,7 +122,7 @@ export type LeadEvent = {
   paper?: string;
   /** Kind "mail": who it went to, which mail, and the booking it was about. */
   mail?: Sent;
-  /** Done by Claude, not by Julian or the site: an inquiry's reply drafted on its own (`lib/leads/reply/inquiry.ts`). */
+  /** Done by Claude, not by Julian or the site: a draft Claude wrote, an inquiry's reply drafted on its own (`lib/leads/reply/inquiry.ts`) or Ask Claude's on the lead page. */
   by?: "claude";
 };
 
