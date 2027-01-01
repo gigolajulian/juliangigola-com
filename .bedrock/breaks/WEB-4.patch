@@ -1,8 +1,8 @@
 diff --git a/lib/leads/enquiry.ts b/lib/leads/enquiry.ts
-index 8f9afb0f..df2e414e 100644
+index bfaafea54..bee56c2d6 100644
 --- a/lib/leads/enquiry.ts
 +++ b/lib/leads/enquiry.ts
-@@ -153,7 +153,7 @@ export const takePicks = (raw: string): string[] =>
+@@ -158,7 +158,7 @@ export const takePicks = (raw: string): string[] =>
    raw
      // A multipart form sends its line breaks as CRLF.
      .split(/\r?\n/)

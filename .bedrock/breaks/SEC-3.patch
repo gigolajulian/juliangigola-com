@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
-index 5e1bc278..445aeb70 100644
+index c70be16a1..ad3f23dd6 100644
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
 @@ -43,6 +43,7 @@ jobs:
@@ -9,4 +9,4 @@ index 5e1bc278..445aeb70 100644
 +      - run: npm install
        - run: node scripts/test/gate.mjs --backend
  
-   # The component tests (tests/components, jsdom). Too slow for the commit
+   # Secrets in the whole history (BASELINE.md SEC-1): gitleaks, the binary checked against its release checksum.

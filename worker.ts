@@ -13,14 +13,18 @@ import { deliveryDownload } from "./lib/proofs/delivery-serve";
 import { filmRange } from "./lib/edge/films-range";
 import { firstPaint } from "./lib/edge/first-paint";
 import { scannerMiss } from "./lib/edge/scanner-miss";
+import { mcpHostOnly } from "./lib/edge/mcp-host";
+import { dropForwardedHost } from "./lib/edge/forwarded-host";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: made by `opennextjs-cloudflare build`
 export { DOQueueHandler, DOShardedTagCache, BucketCachePurge } from "./.open-next/worker.js";
 
 const site = {
-  async fetch(request: Request, env: CloudflareEnv, ctx: unknown) {
+  async fetch(given: Request, env: CloudflareEnv, ctx: unknown) {
+    const request = dropForwardedHost(given);
     return (
+      mcpHostOnly(request) ??
       scannerMiss(request) ??
       (await filmRange(request, env)) ??
       (await deliveryDownload(request, env)) ??

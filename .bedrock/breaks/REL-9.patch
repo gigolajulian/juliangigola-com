@@ -1,8 +1,8 @@
 diff --git a/next.config.ts b/next.config.ts
-index 3f5694e6..9d2fd061 100644
+index f07cb4b53..ea48669e8 100644
 --- a/next.config.ts
 +++ b/next.config.ts
-@@ -325,7 +325,7 @@ const nextConfig: NextConfig = {
+@@ -333,7 +333,7 @@ const nextConfig: NextConfig = {
    // The build stamp `/api/build` reports (Workers Builds sets the sha), and the one version line (REL-9).
    env: {
      BUILD_SHA: process.env.WORKERS_CI_COMMIT_SHA ?? "local",
