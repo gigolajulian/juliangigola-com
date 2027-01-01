@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { GET, PATCH, POST } from "@/app/api/contract/route";
+import { DELETE, GET, PATCH, POST } from "@/app/api/contract/route";
 import { POST as SIGN } from "@/app/api/contract/[id]/route";
 import { sealer } from "@/lib/seal";
 import { readLead, writeLead } from "@/lib/leads/lead-store";
@@ -318,5 +318,43 @@ describe("a second signer", () => {
     const sig = (hash: string) => ({ name: "X Y", email: "x@example.com", ip: "", ua: "", at: "2026-11-21T00:00:00Z", hash });
     expect(isComplete({ signed: sig("a"), second: { token: "t", name: "Jo", email: "", role: "Model", signed: sig("b") } })).toBe(false);
     expect(isComplete({ signed: sig("a"), second: { token: "t", name: "Jo", email: "", role: "Model", signed: sig("a") } })).toBe(true);
+  });
+});
+
+describe("deleting a draft with a second signer", () => {
+  const del = (id: string) => DELETE(admin("DELETE", { id }));
+
+  it("takes the second signer's link with it, so their token opens nothing", async () => {
+    const o = (await (await POST(admin("POST", { lead: LEAD }))).json()) as { contract: Contract };
+    const text = o.contract.text.replace(/to be set/gi, "agreed") + CLAUSE;
+    const saved = await PATCH(admin("PATCH", { id: o.contract.id, to: o.contract.to, text, second: JO }));
+    const c = ((await saved.json()) as { contract: Contract }).contract;
+    expect(c.sentAt).toBeUndefined();
+    const token = c.second!.token;
+    expect(await kv.get(`contractlink:${token}`)).toBe(c.id);
+    expect((await del(c.id)).status).toBe(200);
+    expect(await kv.get(`contractlink:${token}`)).toBeNull();
+    expect(await kv.get(signerKey(token))).toBeNull();
+    expect(await openSigning(kv as never, await seal(), token)).toBeNull();
+  });
+
+  it("refuses one only the second signer signed, even with its sent mark and log gone", async () => {
+    const { c } = await sent();
+    await signReq(c.second!.token, { name: "Jo Park", email: "jo@example.com", hash: await sha256Hex(c.text) });
+    const { writeContract } = await import("@/lib/contracts/contract");
+    await writeContract(kv as never, await seal(), { ...(await stored(c.id)), sentAt: undefined });
+    await kv.delete(`log:${LEAD}`);
+    expect((await del(c.id)).status).toBe(409);
+    expect((await stored(c.id)).second!.signed!.name).toBe("Jo Park");
+    expect(await kv.get(signerKey(c.second!.token))).not.toBeNull();
+  });
+
+  it("refuses a voided one, even if the lead points at it again", async () => {
+    const { c } = await sent();
+    await signReq(c.second!.token, { name: "Jo Park", email: "jo@example.com", hash: await sha256Hex(c.text) });
+    await PATCH(admin("PATCH", { id: c.id, void: true }));
+    await kv.put(`leadcontract:${LEAD}`, c.id);
+    expect((await del(c.id)).status).toBe(409);
+    expect((await stored(c.id)).voidedAt).toBeDefined();
   });
 });

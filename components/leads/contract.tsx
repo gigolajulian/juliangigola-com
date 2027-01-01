@@ -101,6 +101,17 @@ export function ContractBlock({
         setNote(null);
       })
       .catch((e: unknown) => setNote(errorText(e)));
+  // Only a draft the client never saw: the server refuses a sent or signed one too.
+  const remove = () => {
+    if (!c || !window.confirm("Delete this draft? It cannot be brought back.")) return;
+    api<Got>({ method: "DELETE", body: JSON.stringify({ id: c.id }) })
+      .then((o) => {
+        // Its signed one, when the draft came after one; else none.
+        shown({ contract: o.contract, url: o.url });
+        setNote("Draft deleted.");
+      })
+      .catch((e: unknown) => setNote(errorText(e)));
+  };
   // The link of a sent one again. Under the rules the server is asked first: the yes may be gone.
   const copyLink = async (theirs = false) => {
     let url = theirs ? contractUrl(c!.second!.token) : got!.url!;
@@ -310,6 +321,7 @@ export function ContractBlock({
                 // Opens the sheet: what goes out is read once more, and its own Send sends.
                 <Pill label="Send" className="jgl-go" onClick={openSheet} />
               )}
+              {c.sentAt ? null : <Pill label="Delete draft" onClick={remove} />}
             </>
           )}
         </div>
@@ -359,6 +371,7 @@ export function ContractBlock({
                 onClick={() => copyLink()}
               />
             ) : null}
+            {c.sentAt ? null : <Button label="Delete draft" variant="ghost" size="sm" onClick={remove} />}
           </>
         ) : (
           <>
