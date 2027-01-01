@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.719
+
+A contract can have a second signer, such as the model. Each signs with their own link, and it counts as signed once both have. A half-signed one can be voided and started over.
+
 ## v3.0.718
 
 The Leads desk has a new look, Daylight: a grey desk with Today and Leads on one line of time in the sky's colors, on every page. On by default, with a switch in Settings > This device.
