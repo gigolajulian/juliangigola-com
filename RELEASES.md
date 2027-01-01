@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.722
+
+The Leads desk folds Instagram suggestions into one line, and its lead page buttons line up.
+
 ## v3.0.721
 
 Photos bend, smear and split into red and blue as they pass the sides of the photo viewer, the San Jose strip, the shoot tiles and the client bar.
