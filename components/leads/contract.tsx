@@ -167,7 +167,12 @@ export function ContractBlock({
         signersOf(c).map((x) => (
           <HStack key={x.slot} gap={2} wrap="wrap" vAlign="center">
             <Text>
-              {x.name}, {x.role}: {x.signed ? `signed ${stampPT(x.signed.at)}` : "waiting"}
+              {x.name}, {x.role}:{" "}
+              {x.signed
+                ? `signed ${stampPT(x.signed.at)}`
+                : x.slot === "second" && c.second!.resign
+                  ? `signed an older version ${stampPT(c.second!.resign)}, needs to sign the new text`
+                  : "waiting"}
             </Text>
             {!x.signed && c.sentAt ? (
               <>

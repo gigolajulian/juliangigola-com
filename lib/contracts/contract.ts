@@ -72,7 +72,8 @@ export const markSvg = (d: string, attrs = "") =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 200" ${attrs}><path d="${d}" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 /** A second person who signs: their name, email (may be empty), role ("Model") and their link's token. `signed` is merged in on read. */
-export type Second = { token: string; name: string; email: string; role: string; signed?: Signature };
+/** `resign`: when they signed an older text, a desk edit that missed their signature having changed it since. */
+export type Second = { token: string; name: string; email: string; role: string; signed?: Signature; resign?: string };
 
 export type Contract = {
   id: string;
@@ -114,6 +115,8 @@ export const signerKey = (token: string) => `contractsigner:${token}`;
 const pendingKey = (token: string) => `contractlink:${token}`;
 /** Set once the final copies went out, so a second read or sign never mails them again. */
 const finalKey = (id: string) => `contractfinal:${id}`;
+/** Set when Julian voids it: its own key, so a late write of the contract (a stale sign) never undoes it. */
+const voidKey = (id: string) => `contractvoid:${id}`;
 
 /** True for the one caller that gets to mail the final copies. KV has no compare-and-swap: two in the same second can both win. */
 export async function claimFinal(kv: KV, id: string, at: string): Promise<boolean> {
@@ -303,12 +306,17 @@ export async function readContract(kv: KV, s: Seal, id: string): Promise<Contrac
   if (!isContractId(id)) return null;
   const raw = await kv.get(contractKey(id));
   if (!raw) return null;
-  const c = await s.open<Contract>(raw);
+  const opened = await s.open<Contract>(raw);
+  const voided = await kv.get(voidKey(id));
+  const c = voided ? { ...opened, voidedAt: voided } : opened;
   if (!c.second) return c;
   const rec = await kv.get(signerKey(c.second.token));
   const theirs = rec ? await s.open<SignerRecord>(rec) : null;
+  if (theirs?.contract !== c.id) return c;
   // A desk edit that missed their signature (a stale read) changed the text under it: it no longer signs this text, so they sign again.
-  return theirs?.contract === c.id && theirs.signed.hash === (await sha256Hex(c.text)) ? { ...c, second: { ...c.second, signed: theirs.signed } } : c;
+  return theirs.signed.hash === (await sha256Hex(c.text))
+    ? { ...c, second: { ...c.second, signed: theirs.signed } }
+    : { ...c, second: { ...c.second, resign: theirs.signed.at } };
 }
 
 /** Contracts where `who` is the second signer, by the email the desk gave or the one they signed with. For their data export. */
@@ -320,18 +328,21 @@ export async function contractsAsSecond(kv: KV, s: Seal, who: (email?: string) =
 }
 
 /** Voided: kept on record under its own key, off the lead, so the lead's next contract starts fresh. */
-export async function voidContract(kv: KV, s: Seal, c: Contract, at: string): Promise<Contract> {
-  const out = { ...c, voidedAt: at, updatedAt: at };
-  await writeContract(kv, s, out);
-  await kv.delete(leadContractKey(c.lead));
-  return out;
+export async function voidContract(kv: KV, c: Contract, at: string): Promise<Contract> {
+  await kv.put(voidKey(c.id), at);
+  if ((await kv.get(leadContractKey(c.lead))) === c.id) await kv.delete(leadContractKey(c.lead));
+  return { ...c, voidedAt: at };
 }
 
 /** Sealed whole, without the second signer's signature (theirs is in its own record); the lead's pointer is plain (an id, never a name). */
 export async function writeContract(kv: KV, s: Seal, c: Contract): Promise<void> {
-  const own = c.second ? { ...c, second: { ...c.second } } : c;
+  const own = { ...c, ...(c.second ? { second: { ...c.second } } : {}) };
   delete own.second?.signed;
+  delete own.second?.resign;
+  delete own.voidedAt;
   await kv.put(contractKey(c.id), await s.seal(own));
+  // A voided one never goes back on the lead, even from a late write.
+  if (await kv.get(voidKey(c.id))) return;
   await kv.put(leadContractKey(c.lead), c.id);
   if (c.second) await kv.put(pendingKey(c.second.token), c.id);
 }

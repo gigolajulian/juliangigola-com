@@ -69,6 +69,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   else await writeSigner(kv, s, contract);
   // The other one's signature as it stands now, not as it stood when this page opened.
   const reread = contract.second ? await readContract(kv, s, contract.id).catch(logged("contract sign reread")) : null;
+  // Voided while their page was open: the signature stays on record, the contract stays cancelled.
+  if (reread?.voidedAt) return json({ error: "This contract was cancelled. I'll send you a new one." }, 409);
   // A stale reread never drops the signature just stored.
   const now: Contract = !reread?.second
     ? contract

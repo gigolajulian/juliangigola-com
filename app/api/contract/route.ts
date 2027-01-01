@@ -150,11 +150,14 @@ export async function GET(request: Request) {
   if (!lead) return json({ error: "Unknown." }, 400);
   const c = await openOr("contract of lead", contractOf(g.kv, g.s, lead));
   if (c instanceof Response) return c;
-  // Two people signing at the same moment can each miss the other: the lead catches up here. Neither sign saw the other, so nobody got the final copy: it goes now, once (the mark stays, whatever the lead's status does later).
-  if (c?.second && isComplete(c) && (await claimFinal(g.kv, c.id, new Date().toISOString()))) {
+  // Two people signing at the same moment can each miss the other: the lead catches up here, each time it needs to.
+  if (c?.second && isComplete(c)) {
     const l = await readLead(g.kv, g.s, lead).catch(logged("contract lead catch up"));
     if (l && l.contract !== "Signed")
       await contractStep(g.kv, g.s, lead, "Signed", { at: c.second.signed!.at, kind: "contract", ref: `signed:${c.id}`, note: c.signed!.name });
+  }
+  // If neither sign saw the other, nobody got the final copy: it goes now, once (the mark stays, whatever the lead's status does later).
+  if (c?.second && isComplete(c) && (await claimFinal(g.kv, c.id, new Date().toISOString()))) {
     await Promise.all(
       signersOf(c).map((x) =>
         sendClient(g.env.CLIENT_EMAIL, x.signed!.email, signedMail(c, { html: signedCopy(c, x.slot), filename: copyName(c) }, x.slot)),
@@ -290,7 +293,7 @@ export async function PATCH(request: Request) {
   if (b.void === true) {
     if (!isLocked(before) || isComplete(before)) return json({ error: "Only a contract that one of them has signed can be voided." }, 409);
     const at = new Date().toISOString();
-    const gone = await voidContract(g.kv, g.s, before, at);
+    const gone = await voidContract(g.kv, before, at);
     const who = signersOf(before).filter((x) => x.signed);
     const lead = await contractStep(g.kv, g.s, before.lead, "Not sent", {
       at,

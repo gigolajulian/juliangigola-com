@@ -219,6 +219,7 @@ describe("a second signer", () => {
     const edited = { ...c, text: c.text + "\n\nOne more line." };
     await writeContract(kv as never, await seal(), edited);
     expect((await stored(c.id)).second!.signed).toBeUndefined();
+    expect((await stored(c.id)).second!.resign).toBeTruthy();
     const page = await publicContract((await openSigning(kv as never, await seal(), c.second!.token))!.c, "second");
     expect(page.signed).toBeNull();
     expect((await signReq(c.second!.token, { name: "Jo Park", email: "jo@example.com", hash: await sha256Hex(edited.text) })).status).toBe(
@@ -266,6 +267,34 @@ describe("a second signer", () => {
     const fresh = (await (await POST(admin("POST", { lead: LEAD }))).json()) as { contract: Contract };
     expect(fresh.contract.id).not.toBe(c.id);
     expect(fresh.contract.second).toBeUndefined();
+  });
+
+  it("stays voided when a sign that read it before the void writes after it", async () => {
+    const { c } = await sent();
+    await signReq(c.second!.token, { name: "Jo Park", email: "jo@example.com", hash: await sha256Hex(c.text) });
+    await PATCH(admin("PATCH", { id: c.id, void: true }));
+    const { writeContract, contractOf } = await import("@/lib/contracts/contract");
+    await writeContract(kv as never, await seal(), c);
+    expect(await openSigning(kv as never, await seal(), c.id)).toBeNull();
+    expect(await contractOf(kv as never, await seal(), LEAD)).toBeNull();
+  });
+
+  it("puts the lead back on Signed when a late 1 of 2 step lands after both signed, without mailing again", async () => {
+    const { c } = await sent();
+    const hash = await sha256Hex(c.text);
+    await signReq(c.id, { name: "Ana Reyes", email: "ana@example.com", hash });
+    await signReq(c.second!.token, { name: "Jo Park", email: "jo@example.com", hash });
+    const n = client.sent.length;
+    const { contractStep } = await import("@/lib/contracts/contract-lead");
+    await contractStep(kv as never, await seal(), LEAD, "Sent", {
+      at: "2026-11-21T00:00:00Z",
+      kind: "contract",
+      ref: `signed:${c.id}:client`,
+      note: "late",
+    });
+    await GET(admin("GET", undefined, `?lead=${LEAD}`));
+    expect(await paper()).toBe("Signed");
+    expect(client.sent).toHaveLength(n);
   });
 
   it("voids only a half-signed contract", async () => {
