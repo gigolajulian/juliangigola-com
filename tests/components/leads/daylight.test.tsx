@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, configure, fireEvent, render, waitFor } from "@testing-library/react";
+import { HoursBoard } from "@/components/leads/desk-calendar/hours";
 import { LeadsDesk } from "@/components/leads/desk";
 import type { LeadSummary } from "@/lib/leads/leads";
 import { refreshMail } from "@/components/leads/mail-state";
@@ -382,5 +383,26 @@ describe("Calendar in Daylight", () => {
     expect(one(".dkc-side")).not.toBeNull();
     fireEvent.click(button("Close", ".dkc-side"));
     expect(one(".dkc-side")).toBeNull();
+  });
+});
+
+describe("Availability in Daylight on a phone", () => {
+  const board = (rows: boolean) => {
+    const save = vi.fn();
+    render(<HoursBoard rows={rows} hours={{ week: [null, null, null, [780, 1140], null, null, null], days: {} } as never} today="2027-01-01" booked={() => 0} save={save} reads={null} />);
+    return save;
+  };
+  it("is a row a day with its open hours lit, and the switch still saves", () => {
+    const save = board(true);
+    expect(one(".dkc-gridw")?.hidden).toBe(true);
+    expect(all(".dkc-bar")).toHaveLength(7);
+    expect(all(".dkc-bar i")).toHaveLength(1);
+    fireEvent.click(all("[role=switch], input[type=checkbox]")[0]);
+    expect(save.mock.calls[0][0].week[1]).toEqual([600, 1140]);
+  });
+  it("keeps the grid everywhere else", () => {
+    board(false);
+    expect(one(".dkc-gridw")?.hidden).toBe(false);
+    expect(one(".dkc-bar")).toBeNull();
   });
 });

@@ -381,7 +381,7 @@ export function HoursGrid({
   );
 }
 
-const rgb = (day: string, m: number) => `rgb(${skyAt(instant(day, m)).join(" ")})`;
+export const rgb = (day: string, m: number) => `rgb(${skyAt(instant(day, m)).join(" ")})`;
 /** The hours down the left, shared with the weekly hours. `sky`: the day whose light runs down beside them. */
 export function Hours({ range: [A, Z], sky }: { range: [number, number]; sky?: string }) {
   const stops = sky ? Array.from({ length: (Z - A) / 30 + 1 }, (_, i) => rgb(sky, Math.min(A + i * 30, 1439))) : null;

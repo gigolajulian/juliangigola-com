@@ -558,6 +558,7 @@ export function DeskCalendar({
               bookings
             ) : hours ? (
               <HoursBoard
+                rows={daylit && size === "phone"}
                 hours={hours}
                 today={today}
                 save={saveHours}
