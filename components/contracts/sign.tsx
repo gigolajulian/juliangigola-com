@@ -6,6 +6,8 @@
  * typed name, for keyboard only) and "I agree". The page posts
  * back the hash of the text it showed (`lib/contracts/contract.ts`). Same
  * proof.css as the delivery gate. Signed, it shows the record and Print.
+ * With a second signer each has their own link: the page lists who signs and
+ * where each stands, and says Signed only once everyone has.
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
@@ -18,11 +20,30 @@ import { TZ } from "@/lib/time-zone";
 
 const when = (iso: string) =>
   new Intl.DateTimeFormat("en-US", { timeZone: TZ, dateStyle: "long", timeStyle: "short" }).format(new Date(iso));
+const day = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, dateStyle: "long" }).format(new Date(iso));
+
+/** A drawn signature, the typed name, or the empty line of one still to come. */
+function Mark({ s }: { s: PublicContract["signed"] }) {
+  return (
+    <div className="ctr-mark" data-wait={s ? undefined : ""}>
+      {!s ? null : s.mark ? (
+        <svg viewBox="0 0 600 200" role="img" aria-label={`Signature of ${s.name}`}>
+          <path d={s.mark} />
+        </svg>
+      ) : (
+        <i>{s.name}</i>
+      )}
+    </div>
+  );
+}
 
 export function ContractSign({ id, initial }: { id: string; initial: PublicContract }) {
   const [signed, setSigned] = React.useState(initial.signed);
+  const [signers, setSigners] = React.useState(initial.signers);
+  const waiting = signers.filter((x) => !x.signed);
+  const theirs = initial.as === "second";
   const [name, setName] = React.useState("");
-  const [email, setEmail] = React.useState(initial.to.email ?? "");
+  const [email, setEmail] = React.useState(initial.email ?? "");
   const [agree, setAgree] = React.useState(false);
   const [mark, setMark] = React.useState<string | null>(null);
   const [typed, setTyped] = React.useState(false);
@@ -69,15 +90,17 @@ export function ContractSign({ id, initial }: { id: string; initial: PublicContr
       );
     setBusy(true);
     setErr(null);
-    const r = await postJson<{ signed?: PublicContract["signed"] }>(`/api/contract/${id}`, {
+    const r = await postJson<{ signed?: PublicContract["signed"]; signers?: PublicContract["signers"] }>(`/api/contract/${id}`, {
       name: name.trim(),
       email: email.trim(),
       agree,
       hash: initial.hash,
       ...(typed ? { typed: true } : { mark }),
     });
-    if (r.ok && r.data?.signed) setSigned(r.data.signed);
-    else if (r.status === 0) setErr("You look offline. Try again when you are back online.");
+    if (r.ok && r.data?.signed) {
+      setSigned(r.data.signed);
+      if (r.data.signers) setSigners(r.data.signers);
+    } else if (r.status === 0) setErr("You look offline. Try again when you are back online.");
     else setErr((!r.ok && r.error) || "That did not go through. Try again.");
     setBusy(false);
   };
@@ -89,10 +112,10 @@ export function ContractSign({ id, initial }: { id: string; initial: PublicContr
           Julian Gigola
         </Link>
         <span />
-        <p className="proof-meta">{signed ? <b>Signed</b> : "Contract"}</p>
+        <p className="proof-meta">{signed ? <b>{waiting.length ? "Signed 1 of 2" : "Signed"}</b> : "Contract"}</p>
       </header>
       <div className="proof-intro">
-        <p className="proof-lab">Contract</p>
+        <p className="proof-lab">{theirs ? `Contract · ${initial.role}` : "Contract"}</p>
         <h1>{signed ? "Signed." : "Your contract."}</h1>
       </div>
       <main className="ctr">
@@ -117,6 +140,36 @@ export function ContractSign({ id, initial }: { id: string; initial: PublicContr
           </p>
         </div>
         <div className="ctr-text">{initial.text}</div>
+        {signers.length && !signed ? (
+          <div className="ctr-sigs">
+            <p className="proof-lab">Signatures</p>
+            <ol>
+              {signers.map((x, i) => (
+                <li key={i}>
+                  <span>
+                    {x.name}
+                    <br />
+                    <small>
+                      {x.role}
+                      {(i === 0) !== theirs ? <em> · you</em> : null}
+                    </small>
+                  </span>
+                  <span data-ok={x.signed ? "" : undefined}>
+                    {x.signed ? (
+                      <>
+                        Signed
+                        <br />
+                        <small>{when(x.signed.at)}</small>
+                      </>
+                    ) : (
+                      "Waiting"
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ) : null}
         {signed ? null : (
           <div className="ctr-bar" data-off={atForm || undefined}>
             <a className="proof-btn" href="#sign" onClick={toForm}>
@@ -126,20 +179,42 @@ export function ContractSign({ id, initial }: { id: string; initial: PublicContr
         )}
         {signed ? (
           <div className="ctr-done" role="status">
-            <div className="ctr-mark">
-              {signed.mark ? (
-                <svg viewBox="0 0 600 200" role="img" aria-label={`Signature of ${signed.name}`}>
-                  <path d={signed.mark} />
-                </svg>
-              ) : (
-                <i>{signed.name}</i>
-              )}
-            </div>
-            <p>
-              Signed by <b>{signed.name}</b> on {when(signed.at)}.
-            </p>
-            <p>SHA-256 of this text: {signed.hash}</p>
-            <p>A copy is in your email.</p>
+            {signers.length ? (
+              <div className="ctr-marks">
+                {signers.map((x, i) => (
+                  <div key={i}>
+                    <Mark s={x.signed} />
+                    <p>
+                      <b>{x.name}</b>, {x.role}
+                      <br />
+                      {x.signed ? when(x.signed.at) : "Not signed yet"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <>
+                <Mark s={signed} />
+                <p>
+                  Signed by <b>{signed.name}</b> on {when(signed.at)}.
+                </p>
+              </>
+            )}
+            {waiting.length ? (
+              <p>
+                Thanks. Waiting on {waiting.map((x) => x.name).join(" and ")}. I&apos;ll email you the final copy once everyone has signed.
+              </p>
+            ) : (
+              <>
+                {initial.sentAt ? (
+                  <p>
+                    Sent by <b>Julian Gigola</b> on {day(initial.sentAt)}.
+                  </p>
+                ) : null}
+                <p>SHA-256 of this text: {signed.hash}</p>
+                <p>A copy is in your email.</p>
+              </>
+            )}
             <p className="ctr-print" style={{ marginTop: 24 }}>
               <button type="button" className="proof-btn ghost" onClick={() => print()}>
                 Print or save as PDF
@@ -208,7 +283,7 @@ export function ContractSign({ id, initial }: { id: string; initial: PublicContr
                   setErr(null);
                 }}
               />
-              <span>I agree to this contract.</span>
+              <span>{theirs ? `I agree to this contract as ${initial.role}.` : "I agree to this contract."}</span>
             </label>
             {err ? (
               <p className="proof-err" role="alert">

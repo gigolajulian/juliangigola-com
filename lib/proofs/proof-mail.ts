@@ -366,11 +366,13 @@ export async function sendClient(
 
 /* ── contracts: the link to sign, and the signed copy ── */
 
+type SigIn = { name: string; at: string; hash: string; email: string };
 type ContractMailIn = {
   id: string;
   to: { name: string };
   text: string;
-  signed?: { name: string; at: string; hash: string; email: string };
+  signed?: SigIn;
+  second?: { token: string; name: string; role: string; signed?: SigIn };
 };
 const contractLink = (id: string) => `${SITE}/contract/${id}`;
 const first = (name: string) => name.split(/\s+/)[0] ?? "";
@@ -388,12 +390,17 @@ const shootRows = (text: string): [string, string][] =>
     return v ? [[k, v]] : [];
   });
 
-/** "Your contract": the link to read and sign it. The headline is a picture of the site's Inter Tight: Gmail drops web fonts. */
-export function contractMail(c: ContractMailIn) {
-  const url = contractLink(c.id);
-  const hi = `Hi ${first(c.to.name)},`;
-  const lead =
-    "Thank you for booking with me. Here is the contract for your shoot. Please take your time reading it, and sign online when you're ready.";
+/**
+ * "Your contract": the link to read and sign it, to the client or (`as` "second") to the second signer with their own link.
+ * The headline is a picture of the site's Inter Tight: Gmail drops web fonts.
+ */
+export function contractMail(c: ContractMailIn, as: "client" | "second" = "client") {
+  const them = as === "second" ? c.second : undefined;
+  const url = contractLink(them ? them.token : c.id);
+  const hi = `Hi ${first(them ? them.name : c.to.name)},`;
+  const lead = them
+    ? `Here is the contract for the shoot with ${c.to.name}. You sign it as ${them.role}. Please take your time reading it, and sign online when you're ready.`
+    : "Thank you for booking with me. Here is the contract for your shoot. Please take your time reading it, and sign online when you're ready.";
   const ask = "If you have any questions, or you want something changed, please let me know before you sign. You can reply to this email.";
   const shoot = shootRows(c.text);
   const said = (t: string, below: number) =>
@@ -428,24 +435,36 @@ ${said(ask, 0)}`,
   return { subject: "Your contract", html, text, attachments: [png("contract-ink", CONTRACT_INK), png("contract-w", CONTRACT_W)] };
 }
 
-/** The client's copy once signed: the whole text and the signature record, with the signed copy (and its drawn signature) attached. */
-export function signedMail(c: ContractMailIn, copy?: { html: string; filename: string }) {
-  const s = c.signed!;
-  const when = new Intl.DateTimeFormat("en-US", { timeZone: TZ, dateStyle: "long", timeStyle: "short" }).format(new Date(s.at));
-  const record: [string, string][] = [
-    ["Signed by", s.name],
-    ["Signed at", when],
-    ["SHA-256", s.hash],
-  ];
-  const lead = copy
-    ? "Thanks for signing. Your signed copy is attached and below. The same link opens it any time."
-    : "Thanks for signing. Your copy is below. The same link opens it any time.";
+/**
+ * A signer's copy: the whole text and the signature record, with the signed copy (and the drawn signatures) attached. `as` is whose
+ * copy it is, for their own link. With a second signer it lists each one; until everyone has signed it says who it waits on.
+ */
+export function signedMail(c: ContractMailIn, copy?: { html: string; filename: string }, as: "client" | "second" = "client") {
+  const when = (at: string) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, dateStyle: "long", timeStyle: "short" }).format(new Date(at));
+  const all = [{ role: "Client", name: c.to.name, s: c.signed }, ...(c.second ? [{ role: c.second.role, name: c.second.name, s: c.second.signed }] : [])];
+  const mine = (as === "second" ? c.second?.signed : c.signed)!;
+  const waits = all.filter((x) => !x.s);
+  const record: [string, string][] = c.second
+    ? [...all.map((x): [string, string] => [x.role, x.s ? `${x.s.name}, ${when(x.s.at)}` : `${x.name}, not signed yet`]), ["SHA-256", mine.hash]]
+    : [
+        ["Signed by", mine.name],
+        ["Signed at", when(mine.at)],
+        ["SHA-256", mine.hash],
+      ];
+  const link = contractLink(as === "second" && c.second ? c.second.token : c.id);
+  const lead = waits.length
+    ? `Thanks for signing. I'll email you the final copy once ${waits.map((x) => x.name).join(" and ")} signs. The same link opens it any time.`
+    : copy
+      ? all.length > 1
+        ? "Everyone has signed. Your signed copy is attached and below. The same link opens it any time."
+        : "Thanks for signing. Your signed copy is attached and below. The same link opens it any time."
+      : "Thanks for signing. Your copy is below. The same link opens it any time.";
   const html = page(
     "Contract signed",
     "Thanks for signing. Your copy is inside.",
     `<tr><td class="mono ac" style="${label};padding-bottom:10px">Signed</td></tr>
 <tr><td class="mono fg" style="font-size:22px;line-height:1.3;color:${C.fg};padding-bottom:16px">Contract signed.</td></tr>
-<tr><td class="mono mu" style="font-size:13px;line-height:1.65;color:${C.mu};padding-bottom:30px">${esc(lead)} <a href="${contractLink(c.id)}" style="color:inherit;word-break:break-all">${contractLink(c.id)}</a></td></tr>
+<tr><td class="mono mu" style="font-size:13px;line-height:1.65;color:${C.mu};padding-bottom:30px">${esc(lead)} <a href="${link}" style="color:inherit;word-break:break-all">${link}</a></td></tr>
 ${rows(record)}
 <tr><td class="mono fg rule" style="${C.rule};font-size:12px;line-height:1.7;color:${C.fg};padding-top:18px;white-space:pre-wrap">${esc(c.text)}</td></tr>`,
   );
@@ -453,7 +472,7 @@ ${rows(record)}
     "Contract signed.",
     "",
     lead,
-    contractLink(c.id),
+    link,
     "",
     ...record.map(([k, v]) => `${k}: ${v}`),
     "",

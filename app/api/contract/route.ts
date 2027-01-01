@@ -13,6 +13,9 @@ import {
   copyName,
   draft,
   contractFill,
+  isComplete,
+  isLocked,
+  signersUnnamed,
   fromLines,
   readContract,
   rowOf,
@@ -48,8 +51,9 @@ import { logged } from "@/lib/utils";
  * PUT {templates}. POST {lead, template, rate?, fresh?}: a contract filled from the lead and a rate, their session's own unless
  * `rate` names one; `fresh` refuses when they have one not signed yet, instead of writing over it.
  * PATCH {id, fields}: some of a draft's values, its text written again; refused once it is out or its words were edited by hand.
- * PATCH {id, to, text, send?: "mail" | "link"}: the draft saved, then sent
- * by mail or marked sent when he copies the link himself.
+ * PATCH {id, to, text, second?, send?: "mail" | "link"}: the draft saved, then sent
+ * by mail or marked sent when he copies the link himself. `second` {name, email, role} adds a second signer (null takes
+ * them off); a mail send mails them their own link too. PATCH {id, resend: "second"}: their link mailed again.
  * With lib/flags/leadrules.ts or leadlook.ts on (`yesAsked`), sending one and copying its link wait
  * for a yes to the quote (`quoteOk`); making and editing one never do.
  * A change with no yes closes a link already sent (`shut`), until he sends it again.
@@ -132,12 +136,20 @@ export async function GET(request: Request) {
     if (c instanceof Response) return c;
     if (!c) return json({ error: "Gone." }, 404);
     if (!c.sentAt) return json({ error: "This contract has not been sent yet." }, 409);
-    return (await notYet(g.kv, g.s, c.lead)) ?? json({ url: contractUrl(c.id) });
+    const theirs = q.get("as") === "second";
+    if (theirs && !c.second) return json({ error: "This contract has no second signer." }, 404);
+    return (await notYet(g.kv, g.s, c.lead)) ?? json({ url: contractUrl(theirs ? c.second!.token : c.id) });
   }
   const lead = q.get("lead");
   if (!lead) return json({ error: "Unknown." }, 400);
   const c = await openOr("contract of lead", contractOf(g.kv, g.s, lead));
   if (c instanceof Response) return c;
+  // Two people signing at the same moment can each miss the other: the lead catches up here.
+  if (c?.second && isComplete(c)) {
+    const l = await readLead(g.kv, g.s, lead).catch(logged("contract lead catch up"));
+    if (l && l.contract !== "Signed")
+      await contractStep(g.kv, g.s, lead, "Signed", { at: c.second.signed!.at, kind: "contract", ref: `signed:${c.id}`, note: c.signed!.name });
+  }
   return json({ contract: c, url: c ? contractUrl(c.id) : null });
 }
 
@@ -206,7 +218,7 @@ export async function POST(request: Request) {
   if (!t) return json({ error: "Add a contract template first." }, 400);
   const before = await openOr("contract before new", contractOf(g.kv, g.s, b.lead));
   if (before instanceof Response) return before;
-  if (b.fresh && before && !before.signed) return json({ error: "They already have a contract that is not signed. Open that one." }, 409);
+  if (b.fresh && before && !isComplete(before)) return json({ error: "They already have a contract that is not signed. Open that one." }, 409);
   const own = siteRateOf(lead.kind);
   let rate = own;
   if (typeof b.rate === "string") {
@@ -223,7 +235,7 @@ export async function POST(request: Request) {
   const l = yesAsked() && !WON.includes(lead.stage) && confirmNeeds(lead).date ? { ...lead, when: undefined } : lead;
   const filled = contractFill(t.body, l, { rate, own: theirs, booked: rate && theirs ? bookedTerms(lead, log, rate) : undefined });
   const c = draft(
-    before?.signed ? null : before,
+    before && isLocked(before) ? null : before,
     b.lead,
     {
       to: { name: lead.name, email },
@@ -249,7 +261,7 @@ export async function PATCH(request: Request) {
   if (before instanceof Response) return before;
   if (!before) return json({ error: "Gone." }, 404);
   if (isRecord(b.fields)) {
-    if (before.signed || before.sentAt) return json({ error: "It is already with the client. Edit it on the lead's page." }, 409);
+    if (isLocked(before) || before.sentAt) return json({ error: "It is already with the client. Edit it on the lead's page." }, 409);
     if (!sameWords(before)) return json({ error: "Its words were edited by hand. Edit it on the lead's page." }, 409);
     const f = cleanFields(b.fields);
     if ("error" in f) return json(f, 400);
@@ -257,6 +269,15 @@ export async function PATCH(request: Request) {
     const next = { ...before, filled, text: fillText(filled), updatedAt: new Date().toISOString() };
     await writeContract(g.kv, g.s, next);
     return json({ row: rowOf(next) });
+  }
+  if (b.resend === "second") {
+    const sec = before.second;
+    if (!sec || sec.signed || !before.sentAt) return json({ error: "There is no second signer waiting on this contract." }, 409);
+    if (!sec.email) return json({ error: "Add their email to send it." }, 400);
+    const wait = await notYet(g.kv, g.s, before.lead);
+    if (wait) return wait;
+    const mailed = await sendClient(g.env.CLIENT_EMAIL, sec.email, contractMail(before, "second"));
+    return mailed ? json({ contract: before, url: contractUrl(before.id), mailed }) : json({ error: "The mail did not go out. Copy their link instead." }, 502);
   }
   const d = cleanDraft(b);
   if ("error" in d) return json(d, 400);
@@ -267,6 +288,8 @@ export async function PATCH(request: Request) {
   // Sent means the client can sign it, so a plain save is held too.
   if ((send || c.sentAt) && UNSET.test(c.text)) return json({ error: 'Fill in every line marked "to be set" first.' }, 400);
   if ((send || c.sentAt) && sameWords(c) && depositOver(c.filled)) return json({ error: "The deposit is more than the price. Change one of them first." }, 400);
+  const unnamed = send || c.sentAt ? signersUnnamed(c) : null;
+  if (unnamed) return json({ error: unnamed }, 400);
   if (send === "mail" && !c.to.email) return json({ error: "Add the client's email to send it." }, 400);
   const wait = await notYet(g.kv, g.s, before.lead);
   if (wait && send) return wait;
@@ -278,7 +301,10 @@ export async function PATCH(request: Request) {
   }
   await writeContract(g.kv, g.s, c);
   let mailed: boolean | undefined;
+  let second: boolean | undefined;
   if (send === "mail") mailed = await sendClient(g.env.CLIENT_EMAIL, c.to.email, contractMail(c));
+  // Their own link, once the client's went out. No email: he copies their link from the desk.
+  if (send === "mail" && mailed && c.second?.email) second = await sendClient(g.env.CLIENT_EMAIL, c.second.email, contractMail(c, "second"));
   // The lead as it stands after the send: the page takes it, so its next change is not an old version's.
   let lead: Lead | null = null;
   if (send && (send === "link" || mailed)) {
@@ -294,5 +320,11 @@ export async function PATCH(request: Request) {
   }
   if (mailed === false)
     return json({ contract: c, url: contractUrl(c.id), error: "Saved, but the mail did not go out. Copy the link instead." }, 502);
-  return json({ contract: c, url: contractUrl(c.id), ...(mailed ? { mailed } : {}), ...(lead ? { lead } : {}) });
+  return json({
+    contract: c,
+    url: contractUrl(c.id),
+    ...(mailed ? { mailed } : {}),
+    ...(lead ? { lead } : {}),
+    ...(second === false ? { error: `Sent to ${c.to.email}, but the mail to ${c.second!.name} did not go out. Copy their link instead.` } : {}),
+  });
 }
