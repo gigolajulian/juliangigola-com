@@ -180,7 +180,9 @@ OAuth, so the /admin app and its AUD stay as they are (Julian, 2027-01-01).
 
 What it opens: four tools (`TOOLS` in `lib/admin/mcp.ts`). Three read the leads; one makes a deposit link (create only,
 never above the quote, 3 open links a lead at most). It cannot send mail, charge, refund, take a link back, delete or
-merge. On that host nothing but the connector is served (`lib/edge/mcp-host.ts`). Tests:
+merge. On that host the Worker serves only the connector (`lib/edge/mcp-host.ts`); the public static files still load
+there, which is why the Access app must cover the whole host, never a path. In Claude's connector settings, set
+`make_deposit_link` to ask every time: a lead's own text could try to talk Claude into one. Tests:
 `tests/lib/admin/mcp.test.ts`, `tests/backend/leads/api-mcp.test.ts` (bedrock AUTHZ-2).
 
 Cancel it any time: delete the Access app, or the MCP_ACCESS_AUD secret. Every connector session stops at once.

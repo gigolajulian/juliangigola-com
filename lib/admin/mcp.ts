@@ -57,7 +57,7 @@ export const TOOLS = [
       properties: { ...lead.properties, share: { type: "number" }, amount: { type: "number" }, for: { type: "string", description: 'What it is for, e.g. "Deposit to hold Feb 14".' } },
       required: ["lead"],
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
 ] as const;
 
@@ -91,7 +91,7 @@ async function call(name: unknown, args: Record<string, unknown>, c: Ctx) {
       kind: l.kind,
       shootOn: l.shootOn,
       quote: quoteOf(l),
-      asks: (l.asks ?? []).map(({ id, amount, for: f, at, until, sentAt, paidAt, canceledAt }) => ({ id, amount, for: f, at, until, sentAt, paidAt, canceledAt })),
+      asks: (l.asks ?? []).map(({ amount, for: f, at, until, sentAt, paidAt, canceledAt }) => ({ amount, for: f, at, until, sentAt, paidAt, canceledAt })),
       notes: l.notes,
       timeline: l.events.slice(-15).map((e) => ({ at: e.at, kind: e.kind, note: e.note })),
     });
@@ -120,8 +120,14 @@ export async function answer(m: Rpc, c: Ctx): Promise<object | null> {
     case "tools/list":
       return reply({ tools: TOOLS });
     case "tools/call": {
-      const out = await call(m.params?.name, (m.params?.arguments as Record<string, unknown>) ?? {}, c);
-      return out ? reply(out) : error(-32602, "No such tool.");
+      const tool = m.params?.name;
+      try {
+        const out = await call(tool, (m.params?.arguments as Record<string, unknown>) ?? {}, c);
+        return out ? reply(out) : error(-32602, "No such tool.");
+      } catch (e) {
+        console.error("mcp tool", String(tool).slice(0, 40), String(e));
+        return error(-32603, "The desk could not answer. Try again.");
+      }
     }
     default:
       return error(-32601, "No such method.");

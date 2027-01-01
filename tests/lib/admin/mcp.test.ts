@@ -59,6 +59,8 @@ describe("the connector's host (mcpHostOnly)", () => {
     expect(mcpHostOnly(new Request(URL_))).toBeNull();
     for (const p of ["/admin/leads", "/api/admin/leads", "/api/leads/send", "/", "/pay/x.y"]) expect(mcpHostOnly(new Request(`https://mcp.juliangigola.com${p}`))?.status).toBe(404);
     expect(mcpHostOnly(new Request("https://juliangigola.com/admin/leads"))).toBeNull();
+    // Access's OAuth discovery, if it ever reaches the Worker.
+    expect(mcpHostOnly(new Request("https://mcp.juliangigola.com/.well-known/oauth-protected-resource"))).toBeNull();
   });
 });
 

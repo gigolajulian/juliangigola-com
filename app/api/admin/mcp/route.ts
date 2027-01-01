@@ -1,7 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { answer, mcpWho } from "@/lib/admin/mcp";
 import { sealerFor } from "@/lib/seal";
-import { bodyOf, json } from "@/lib/http";
+import { bodyOf, json, SMALL_BODY } from "@/lib/http";
 
 /* The JG Desk connector's one endpoint (`lib/admin/mcp.ts`): POST a JSON-RPC message, get its JSON answer.
    Refused without the connector's own sign-in. A page's Origin is refused too: only Claude's servers call it. */
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   if (origin && !ORIGINS.includes(origin)) return json({ error: "Not from here." }, 403);
   const s = await sealerFor(env);
   if (!env.INBOX || !s) return json({ error: "The desk isn't set up on this build." }, 503);
-  const m = await bodyOf(request);
+  const m = await bodyOf(request, SMALL_BODY);
   if (!m || Array.isArray(m)) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "One JSON-RPC message." } }, 400);
   const out = await answer(m, { kv: env.INBOX, s, now: Date.now() });
   return out ? json(out) : new Response(null, { status: 202 });
