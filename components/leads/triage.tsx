@@ -291,15 +291,18 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
     },
     mask: (l: LeadSummary) => (over[l.id!] ? { ...l, ...over[l.id!] } : l),
     /** A lead's own page put it off itself: kept here, so Z undoes it there and back on Today. */
-    remember: (before: LeadSummary, after: Lead) =>
-      stack.current.push({
+    remember: (before: LeadSummary, after: Lead) => {
+      // Under a reply that is counting down: the Undo on screen is that reply's.
+      const at = stack.current.findIndex((o) => o.cancel);
+      stack.current.splice(at < 0 ? stack.current.length : at, 0, {
         id: before.id!,
         name: nameOf(before),
         ...undoOf(before),
         until: after.snoozeUntil,
         saved: Promise.resolve(),
         landed: true,
-      }),
+      });
+    },
     /** What undoes the last one put off, taken from here when it is this lead: its page sends it. Or why not, in words.
         `snoozeUntil`: the lead's as its page has it. */
     take: (id: string, snoozeUntil: string | undefined): LeadPatch | string => {

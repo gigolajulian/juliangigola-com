@@ -298,4 +298,89 @@ describe("Leads in Daylight", () => {
     expect(one(".jgd-rec")).toBeNull();
     expect(row("bo").getAttribute("aria-pressed")).toBeNull();
   });
+
+  describe("the lead's own page", () => {
+    const LEAD = ".jgdl";
+    const openPage = async (id: string) => {
+      const d = await leadsPage(three(), { mail: mails() });
+      if (row(id).getAttribute("aria-pressed") !== "true") fireEvent.click(row(id));
+      await wait(600);
+      fireEvent.click(button("Open", ".jgd-rec"));
+      await waitFor(() => expect(one(LEAD)).not.toBeNull());
+      await wait(600);
+      return d;
+    };
+    const who = () => one(`${LEAD} h1`)?.textContent;
+    const press = (n: string) => fireEvent.click(button(n, LEAD));
+
+    it("sends only to the one whose page it is, once, with Undo", async () => {
+      const d = await openPage("bo");
+      expect(who()).toBe("Bo Vale");
+      fireEvent.change(box(), { target: { value: "Yes, the 16th works." } });
+      button("Send to Bo", LEAD).focus();
+      press("Send to Bo");
+      await wait(50);
+      expect(box()).toBeNull();
+      expect(button("Send to Bo", LEAD)).toBeUndefined();
+      for (const n of ["Write reply", "Send to Bo"]) expect(button(n, LEAD), n).toBeUndefined();
+      expect(document.activeElement?.className).toBe("jgd-now");
+      expect(all("button").some((b) => /^Undo/.test(b.textContent ?? ""))).toBe(true);
+      expect(d.to("/send")).toHaveLength(0);
+      await wait(21_000);
+      await waitFor(() => expect(d.to("/send")).toHaveLength(1));
+      expect(JSON.stringify(d.to("/draft"))).toContain("bo@x.com");
+      // Sent: he may write again, in the sheet.
+      await waitFor(() => expect(button("Write reply", LEAD)).toBeTruthy());
+    });
+
+    it("says the subject, and keeps the sheet beside a late bill's reminder", async () => {
+      const bill = inv("1042", { lead: "bo", sentAt: at(60 * DAY) } as never);
+      await leadsPage(three().map((l) => (l.id === "bo" ? { ...l, invoices: [bill] } : l)) as never, { mail: mails(), invoices: [bill] });
+      fireEvent.click(row("bo"));
+      await wait(600);
+      fireEvent.click(button("Open", ".jgd-rec"));
+      await waitFor(() => expect(one(LEAD)?.textContent).toContain("Subject: Invoice 1042"));
+      expect(button("Write reply", LEAD)).toBeTruthy();
+    });
+
+    it("walks the list it came from, and a press that lands on the next lead sends nothing", async () => {
+      const d = await openPage("ana");
+      press("Next lead");
+      await waitFor(() => expect(who()).toBe("Bo Vale"));
+      await waitFor(() => expect(button("Send to Bo", LEAD)).toBeTruthy());
+      fireEvent.change(box(), { target: { value: "Yes." } });
+      fireEvent.click(button("Send to Bo", LEAD));
+      await wait(21_000);
+      expect(d.to("/send")).toHaveLength(0);
+      press("Next lead");
+      await waitFor(() => expect(who()).toBe("Cy Vale"));
+      press("Previous lead");
+      await waitFor(() => expect(who()).toBe("Bo Vale"));
+      await waitFor(() => expect(box().value).toBe("Yes."));
+    });
+
+    it("keeps every part of the job on the page", async () => {
+      await openPage("ana");
+      for (const p of ["Session", "Money", "Contact", "Notes", "Stage and deal", "Tasks"]) expect(one(`${LEAD} .jgd-rec [aria-label="${p}"]`), p).not.toBeNull();
+      expect(all(`${LEAD} .jgdl-road li`).length).toBeGreaterThan(4);
+    });
+  });
+});
+
+describe("Calendar in Daylight", () => {
+  it("titles the page with the week, turns it, and keeps the details behind one button", async () => {
+    desk(three(), { mail: mails() });
+    await ready(3);
+    fireEvent.click(all("button, a").find((b) => b.textContent?.trim() === "Calendar")!);
+    await waitFor(() => expect(one(".jgp h1")?.textContent).toBe("Dec 28 to Jan 3"));
+    expect(one(".dkc-hrs > i")).not.toBeNull();
+    expect(one(".dkc-side")).toBeNull();
+    fireEvent.click(button("Details"));
+    expect(one(".dkc-side")?.textContent).toContain("Next");
+    fireEvent.click(button("Later"));
+    expect(one(".jgp h1")?.textContent).toMatch(/^Jan 4 to/);
+    expect(one(".dkc-side")).not.toBeNull();
+    fireEvent.click(button("Close", ".dkc-side"));
+    expect(one(".dkc-side")).toBeNull();
+  });
 });

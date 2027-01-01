@@ -171,6 +171,8 @@ export function useWaiting(putOff: PutOff) {
     load,
     again,
     send,
+    /** A reply to them is counting down. */
+    leaving: (id: string) => gone[id] === Infinity,
     /** Answered, until they write again: here, or (after a reload, or from another device) by a tracked email that left within
         SYNC_MS. The Gmail sync says so on the lead itself a few minutes later. */
     answered: (l: LeadSummary) => {

@@ -39,7 +39,7 @@ export type DayLeadsProps = {
   putOff: PutOff;
   pick: string | null;
   setPick: (id: string) => void;
-  open: (l: LeadSummary) => void;
+  open: (l: LeadSummary, list?: string[]) => void;
   onMove: (l: LeadSummary, stage: Stage) => void;
   find: () => void;
   add: () => void;
@@ -104,6 +104,7 @@ export function DayLeads({ leads, mail, w, putOff, pick, setPick, open, onMove, 
   /** Its buttons leave with the press, so the focus goes to their row. */
   const toRow = (l: LeadSummary) => document.querySelector<HTMLElement>(`[data-lead-id="${CSS.escape(l.id!)}"]`)?.focus();
 
+  const openIn = (l: LeadSummary) => open(l, lines.map((x) => x.l.id!));
   const line = ({ l, chip }: LeadLine) => {
     const r = needs.get(l.id);
     const on = !solo && l.id === cur?.l.id;
@@ -115,7 +116,7 @@ export function DayLeads({ leads, mail, w, putOff, pick, setPick, open, onMove, 
           className="jgd-row"
           aria-pressed={solo ? undefined : on}
           onClick={(e) => {
-            if (solo) return open(l);
+            if (solo) return openIn(l);
             // Enter on the picked one goes to the reply.
             if (on && e.detail === 0) document.querySelector<HTMLElement>("[data-reply]")?.focus();
             else setPick(l.id!);
@@ -201,7 +202,7 @@ export function DayLeads({ leads, mail, w, putOff, pick, setPick, open, onMove, 
           w={w}
           shot={shotOf(calm.row.l)}
           answered={w.answered(calm.row.l)}
-          open={() => open(calm.row.l)}
+          open={() => openIn(calm.row.l)}
           later={mine ? () => void (putOff.snooze(calm.row.l, 1) && (w.note(calm.row.l.id!, "later"), toRow(calm.row.l))) : undefined}
           done={mine ? () => void (putOff.done(calm.row.l, calm.bills.length ? `${nameOf(calm.row.l)}: hidden for 30 days, still unpaid` : undefined) && (w.note(calm.row.l.id!, "done"), toRow(calm.row.l))) : undefined}
           send={(text) => w.send(calm.row.l, calm.subject, text, calm.mail)}

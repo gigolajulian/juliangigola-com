@@ -14,6 +14,9 @@ import { Heading, Text } from "@astryxdesign/core/Text";
 /** The tab row of the section a page belongs to; the desk sets it, the page head draws it. */
 export const SectionTabs = React.createContext<React.ReactNode>(null);
 
+/** Daylight (lib/flags/daylight.ts) is on: pages that draw their own head or grid read it here. */
+export const Daylit = React.createContext(false);
+
 /** The mono line under a title: sentence case, no letter-spacing. */
 export function Meta({ children }: { children: React.ReactNode }) {
   return (
@@ -30,12 +33,30 @@ export function PageHead({
   tabs,
   actions,
 }: {
-  title: string;
+  title: React.ReactNode;
   meta?: React.ReactNode;
   tabs?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
   const section = React.useContext(SectionTabs);
+  if (React.useContext(Daylit))
+    return (
+      <LayoutHeader>
+        <div className="jgp">
+          <div className="jgp-t">
+            <h1>{title}</h1>
+            {meta ? <div className="jgp-m">{meta}</div> : null}
+          </div>
+          {actions ? <div className="jgp-a">{actions}</div> : null}
+          {section || tabs ? (
+            <div className="jgp-r">
+              {section}
+              {tabs}
+            </div>
+          ) : null}
+        </div>
+      </LayoutHeader>
+    );
   return (
     <LayoutHeader>
       <VStack gap={3}>

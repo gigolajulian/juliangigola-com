@@ -19,7 +19,7 @@ import { useMediaQuery } from "@astryxdesign/core/hooks";
 import { CommandPalette } from "@astryxdesign/core/CommandPalette";
 import { createStaticSource } from "@astryxdesign/core/Typeahead";
 import { Layout, LayoutContent, LayoutPanel, HStack, VStack, StackItem } from "@astryxdesign/core/Layout";
-import { Meta, PageHead, SectionTabs } from "@/components/leads/page-head";
+import { Daylit, Meta, PageHead, SectionTabs } from "@/components/leads/page-head";
 import { Button } from "@astryxdesign/core/Button";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -270,6 +270,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   const [pick, setPick] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState<string | null>(null);
   // The row the keys are on, or the lead beside Your move.
+  /** The list the open lead was picked from, for its arrows. */
+  const [around, setAround] = React.useState<string[]>([]);
   const [keySel, setKeySel] = React.useState<Sel>(null);
   // The desk opens on Today.
   const [screen, setScreen] = React.useState<View>("today");
@@ -809,8 +811,10 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       <RefreshNote />
     </div>
   );
-  const openLead = (l: LeadSummary) => {
-    if (l.id === open || unsaved.leave()) setOpen(l.id ?? null);
+  const openLead = (l: LeadSummary, list?: string[]) => {
+    if (l.id !== open && !unsaved.leave()) return;
+    setOpen(l.id ?? null);
+    setAround(list ?? []);
   };
   /** Cards: his move first, then the latest word. */
   const byMove = (a: LeadSummary, b: LeadSummary) => Number(groupOf(b) === "now") - Number(groupOf(a) === "now") || b.lastAt.localeCompare(a.lastAt);
@@ -1074,12 +1078,21 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       setProofPick(token ?? null);
     },
   });
+  /** To the lead before or after this one; one that left the list since is passed over. */
+  const step = (by: 1 | -1) => {
+    const i = around.indexOf(open ?? "");
+    for (let k = i + by; i >= 0 && k >= 0 && k < around.length; k += by) {
+      const l = allLive.find((x) => x.id === around[k]);
+      if (l) return () => openLead(l, around);
+    }
+  };
   const lead = current ? (
     <LeadDesk
       key={current.id}
       ask={ask}
       {...leadProps(current)}
       color={color}
+      day={daylight ? { w: clearing, mail, prev: step(-1), next: step(1) } : undefined}
       onBack={swipe ? () => (edgePop.current ? edgePop.current() : back()) : back}
       backTo={screen === "today" ? (day ? "Day" : "Your move") : "Leads"}
       size={size}
@@ -1314,6 +1327,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       <UnsavedProvider value={LEAD_LOOK ? unsaved : null}>
       <StageRulesCtx.Provider value={stageRules.rules ?? ALL_RULES}>
       <RefreshContext.Provider value={refresh}>
+      <Daylit.Provider value={daylight}>
         {/* New rows from the last check: a teal inside edge that fades. */}
         {newRows.length ? (
           <style>{`${newRows.map((id) => `li:has([data-lead-id="${CSS.escape(id)}"])`).join(",")}{animation:jg-fresh 1.8s ease-out forwards}@keyframes jg-fresh{from{box-shadow:inset 2px 0 0 oklch(.72 .095 195)}to{box-shadow:inset 2px 0 0 transparent}}`}</style>
@@ -1513,6 +1527,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         <div data-turn="" aria-hidden="true">
           Turn your phone upright
         </div>
+      </Daylit.Provider>
       </RefreshContext.Provider>
       </StageRulesCtx.Provider>
       </UnsavedProvider>

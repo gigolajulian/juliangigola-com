@@ -168,11 +168,12 @@ const clock = (ms: number) => clockLabel(Math.floor(pacific(ms).hour * 60 + 1e-6
 const long = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 const WORD = { shoot: "Shoot", call: "Call" } as const;
 
-export function Band({ chip }: { chip: Chip }) {
+/** `plain`: only the day, with no hour under it. */
+export function Band({ chip, plain }: { chip: Chip; plain?: boolean }) {
   return (
     <span className="jgd-band" style={chip.ms === undefined ? undefined : skyBand(chip.ms)}>
       <b>{chip.top ?? clock(chip.ms!)}</b>
-      {chip.sub ? <small>{chip.sub}</small> : chip.top && chip.ms !== undefined ? <small>{clock(chip.ms)}</small> : null}
+      {chip.sub ? <small>{chip.sub}</small> : chip.top && chip.ms !== undefined && !plain ? <small>{clock(chip.ms)}</small> : null}
     </span>
   );
 }
@@ -242,11 +243,8 @@ export const up = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** A second press that lands on the next person, whose buttons came up under the pointer, is not meant for them. */
 const SETTLE_MS = 500;
 
-/** The picked person: what they asked, the reply, and the facts. Drawn fresh for each one (`key`). */
-export function Record({ t, w, send, later, done, open, shot, menu, answered }: { t: Told; w: Waiting; send: (text: string) => void; /** Not there for someone who waits on nothing of his. */ later?: () => void; done?: () => void; open: () => void; shot?: string; menu?: React.ReactNode; /** His reply left or is leaving: nothing more goes from here. */ answered?: boolean }) {
-  const { l, late } = t.row;
-  const id = l.id!;
-  const box = React.useId();
+/** A reply being written to one person: the words, and the guard on every press that acts on them. */
+export function useReply(t: Told, w: Waiting, answered?: boolean) {
   const came = React.useRef(Infinity);
   const { setWrite } = w;
   const writes = t.act.writes && !answered;
@@ -256,8 +254,43 @@ export function Record({ t, w, send, later, done, open, shot, menu, answered }: 
     came.current = performance.now();
   }, [writes]);
   const meant = (go: () => void) => () => void (performance.now() - came.current > SETTLE_MS && go());
-  const text = startOf(t, w.texts);
+  return { writes, meant, text: startOf(t, w.texts) };
+}
+export function ReplyField({ t, w, r: { text } }: { t: Told; w: Waiting; r: ReturnType<typeof useReply> }) {
+  const { l } = t.row;
+  const id = l.id!;
+  const box = React.useId();
+  const { setWrite } = w;
   const check = t.draft ? [...new Set(splitMarks(t.draft).filter((x) => x.mark).map((x) => x.text))] : [];
+  return (
+    <section>
+      <h3>
+        <label htmlFor={box}>Your reply to {firstOf(l)}</label>
+      </h3>
+      <textarea
+        id={box}
+        data-reply=""
+        value={text}
+        rows={Math.max(5, text.split("\n").reduce((n, x) => n + 1 + Math.floor(x.length / 46), 1))}
+        placeholder={t.loading ? "Writing a draft" : t.failed ? "The draft did not load. Write it here." : `Write to ${firstOf(l)}`}
+        onFocus={() => setWrite(id)}
+        // Nothing typed: a refresh may take them off the list again.
+        onBlur={() => !w.texts[id]?.trim() && setWrite(null)}
+        onChange={(e) => w.type(id, e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && !e.nativeEvent.isComposing && e.currentTarget.blur()}
+      />
+      <p>Subject: {t.subject}</p>
+      {check.length ? <p>Check before it goes: {check.join(", ")}</p> : null}
+      {t.failed ? <Button label="Load the draft again" size="sm" variant="secondary" onClick={() => w.again(t.mail!.id)} /> : null}
+    </section>
+  );
+}
+
+/** The picked person: what they asked, the reply, and the facts. Drawn fresh for each one (`key`). */
+export function Record({ t, w, send, later, done, open, shot, menu, answered }: { t: Told; w: Waiting; send: (text: string) => void; /** Not there for someone who waits on nothing of his. */ later?: () => void; done?: () => void; open: () => void; shot?: string; menu?: React.ReactNode; /** His reply left or is leaving: nothing more goes from here. */ answered?: boolean }) {
+  const { l, late } = t.row;
+  const r = useReply(t, w, answered);
+  const { writes, meant, text } = r;
   const fit = fitOf(l);
   const day = shootDay(l) ?? (isCall(l) ? l.when : undefined);
   const step = STAGE_GROUPS.findIndex(([g]) => g === stageGroup(listStage(l)));
@@ -283,25 +316,7 @@ export function Record({ t, w, send, later, done, open, shot, menu, answered }: 
         <blockquote tabIndex={0}>{t.said}</blockquote>
       </section>
       {writes ? (
-        <section>
-          <h3>
-            <label htmlFor={box}>Your reply to {firstOf(l)}</label>
-          </h3>
-          <textarea
-            id={box}
-            data-reply=""
-            value={text}
-            rows={Math.max(5, text.split("\n").reduce((n, x) => n + 1 + Math.floor(x.length / 46), 1))}
-            placeholder={t.loading ? "Writing a draft" : t.failed ? "The draft did not load. Write it here." : `Write to ${firstOf(l)}`}
-            onFocus={() => setWrite(id)}
-            // Nothing typed: a refresh may take them off the list again.
-            onBlur={() => !w.texts[id]?.trim() && setWrite(null)}
-            onChange={(e) => w.type(id, e.target.value)}
-            onKeyDown={(e) => e.key === "Escape" && !e.nativeEvent.isComposing && e.currentTarget.blur()}
-          />
-          {check.length ? <p>Check before it goes: {check.join(", ")}</p> : null}
-          {t.failed ? <Button label="Load the draft again" size="sm" variant="secondary" onClick={() => w.again(t.mail!.id)} /> : null}
-        </section>
+        <ReplyField t={t} w={w} r={r} />
       ) : (
         <p>{answered ? `You answered ${firstOf(l)}. To write again, open their page.` : t.none}</p>
       )}
@@ -542,7 +557,7 @@ ${D} .jgo:not([data-late]){--s:oklch(.8 0 0)!important}
 ${D} .dkc{--bg:var(--ground)!important}
 ${D} .jgc-tag::before,${D} .jgc-cols h2::before{display:none}${D} .jgc-tag[data-late]{color:var(--red)}
 ${D}${X} :is(h1,h2,h3):not([data-plain] *){font-weight:600!important}
-${D}${X}${X} :is(.jgd-mid section>h2,.jgd-rec h3,.jgt-sec h3){font-weight:400!important;letter-spacing:0!important}
+${D}${X}${X} :is(.jgd-mid section>h2,.jgd-rec h3,.jgt-sec h3,.jgdl h3){font-weight:400!important;letter-spacing:0!important}
 ${D} .astryx-button:not([data-plain] *):focus-visible{outline-color:var(--color-accent)!important}
 ${D} .jgt-dr mark{background:none;text-decoration:underline;text-underline-offset:4px}
 ${D}${X} .astryx-badge:is([data-variant=blue],[data-variant=info],[data-variant=green],[data-variant=success],[data-variant=cyan],[data-variant=purple],[data-variant=pink],[data-variant=orange],[data-variant=yellow],[data-variant=warning]){background:var(--chip);color:var(--color-text-primary)}
@@ -585,9 +600,44 @@ ${D} .astryx-button:not([data-plain] *){border-radius:99px}
 .jgd-rec section>p{margin-top:8px;font-size:14px;color:var(--soft)}.jgd-rec section>button{margin-top:10px}
 .jgd-act{display:flex;flex-wrap:wrap;gap:8px}.jgd-act button{min-height:44px}
 .jgd-rec dl{display:grid;gap:8px}.jgd-rec dl div{display:grid;grid-template-columns:84px 1fr}.jgd-rec dt{color:var(--soft)}
+.jgd.jgdl .jgd-row{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;touch-action:auto}.jgdl .jgd-rt>*{overflow:visible;white-space:pre-wrap;overflow-wrap:anywhere}.jgdl h3{font:400 15px/1.45 ${F}!important;color:var(--soft)}.jgdl .jgd-rt p{font-size:17px;line-height:1.45}.jgdl .jgd-rt{padding-block:14px}.jgdl [data-small]{min-height:52px}.jgdl [data-small] .jgd-rt{padding-block:10px}.jgdl [data-small] .jgd-rt p{font-size:16px;color:var(--soft)}
+.jgdl .jgd-rt p>span{display:block;color:inherit}.jgd-rec.jgo section :is(h2,h3):not(.jgdl-h *){font:600 16px/1.45 ${F}!important;color:var(--color-text-primary);letter-spacing:0!important}.jgdl-n{flex:1;min-width:0}.jgdl :is(h1,.jgd-now):focus{outline:none}.jgdl-n h1{overflow-wrap:anywhere}.jgdl-n p{font-size:15px;color:var(--soft)}
+.jgdl-t{min-height:44px;padding:0;border:0;background:none;color:var(--soft);font:inherit;font-size:15px;text-align:start;cursor:pointer}.jgdl-t:hover{color:var(--color-text-primary)}.jgdl-t:focus-visible,.jgdl-ph:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}.jgdl-t small{margin-left:6px;font-size:14px}
+.jgdl-ph{display:grid;grid-template-columns:repeat(4,1fr);width:100%;height:100px;margin-top:10px;padding:0;border:0;border-radius:10px;overflow:hidden!important;background:none;cursor:pointer}.jgdl-ph img{width:100%;height:100px;object-fit:cover}
+.jgdl-do{display:grid;gap:14px;margin:6px 0 8px 126px}.jgdl-card{display:grid;gap:14px;padding:18px 20px;border-radius:16px;background:var(--raise)}.jgdl-card>p{color:var(--soft)}.jgdl-card>p:empty{display:none}.jgdl-card .jgd-act [data-variant=secondary]{background:var(--ground)}
+.jgdl .jgo-step{border-radius:16px;background:var(--raise)!important}.jgdl-more{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}.jgdl-more .jga-row{margin:0}.jgdl-more .jga-ask{min-height:32px;padding:0 14px;border-radius:99px;font-size:14px;background:var(--raise)}.jgdl-full{margin-bottom:18px}
+.jgd-rec.jgo{margin:0;max-width:none;color:var(--color-text-primary);font-size:15px}.jgd-rec.jgo>section{display:grid;gap:8px;min-width:0}
+.jgdl-h{display:flex;align-items:center;justify-content:space-between;gap:10px}.jgd-rec.jgo .jgdl-h h2{font:600 16px/1.45 ${F};letter-spacing:0!important}.jgdl-h button{min-height:32px;padding:0 8px;margin-right:-8px;border:0;border-radius:8px;background:none;color:var(--soft);font:inherit;cursor:pointer}.jgdl-h button:hover{color:var(--color-text-primary)}
+.jgd-rec .jgo-dl{gap:0}.jgd-rec .jgo-dl>div{display:flex;border:0;padding:4px 0;justify-content:flex-start}.jgd-rec .jgo-dl dt{flex:0 0 104px}.jgd-rec .jgo-dl dd{text-align:start}
+.jgd-rec .jgo-bal b{font-size:22px}.jgd .jgo-dl [data-tone=good]{color:inherit}.jgd .jgo-meter [data-in]{background:var(--color-text-primary)}
+.jgdl-road li{display:flex;align-items:center;gap:12px;min-height:36px;font-size:16px;color:var(--soft)}.jgdl-road svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.jgdl-road b{font-weight:400}.jgdl-road span{margin-left:auto;font-size:14px}.jgdl-road [data-state=at]{color:var(--color-text-primary)}.jgdl-road [data-state=at] b{font-weight:600}.jgdl-road [data-state=at] svg{stroke-width:5}.jgdl-road [data-state=next] svg{opacity:.5}
+.jgdl .jgd-rec textarea{padding:10px 12px}.jgdl textarea[data-reply]{display:block;width:calc(100% + 24px);margin:0 -12px;padding:10px 12px;border:0;border-radius:12px;background:none;color:inherit;font:400 16px/1.5 ${F};resize:none;field-sizing:content;min-height:120px;caret-color:var(--color-accent)}.jgdl textarea[data-reply]:hover,.jgdl textarea[data-reply]:focus{background:var(--ground)}.jgdl textarea[data-reply]:focus{outline:2px solid var(--color-accent);outline-offset:0}.jgdl textarea[data-reply]::placeholder{color:var(--soft);opacity:1}
+@media (max-width:1099px){.jgdl{display:block}.jgdl>.jgd-rec{position:static;height:auto;overflow:visible;margin:0 26px 40px;border-radius:16px}}
+@media (max-width:760px){.jgdl-do{margin-left:0}.jgdl>.jgd-rec{margin:0 16px 24px;padding:20px 18px}.jgdl-ph,.jgdl-ph img{height:64px}.jgdl .jgd-mid>header>*{order:0!important}.jgdl .jgd-rt>*{display:block}.jgdl-h button{min-height:44px}}
+.jgp{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font:400 16px/1.45 ${F}}.jgp-t{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}.jgp h1{margin:0;font:600 24px/1.25 ${F};letter-spacing:-.02em}.jgp-m,.jgp-m *{font:400 15px/1.45 ${F}!important;letter-spacing:0!important;color:var(--soft)!important}.jgp-a{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.jgp-a>button,.jgp-a>a{min-height:44px;min-width:44px}.jgp-r{flex-basis:100%;min-width:0;display:grid;gap:4px}
+${D}:has(.jgp) .astryx-layout-header{padding:10px 10px 0;border:0;background:var(--ground)}
+@media (min-width:761px){${D}:has(.jgp) .astryx-layout-content:not(.dkc-body):not(.astryx-layout-content *){padding-inline:26px}}
+${D} .astryx-layout-content:not([data-plain] *){scrollbar-width:thin;scrollbar-color:var(--chip) transparent}
+${D} :is(.jgp-r,.dkc-tabs) :is(.astryx-tab-list,.astryx-tab-strip){border:0!important;box-shadow:none!important}${D} .jgp-r .astryx-tab-list .astryx-divider,${D} .jgp-r .astryx-tab-indicator{display:none}
+${D} .jgp-r .astryx-tab{min-height:44px;padding:0;margin-right:18px;color:var(--soft);font:400 15px/1.45 ${F}}${D} .jgp-r .astryx-tab:is(:hover,[aria-selected=true],[aria-current]){color:var(--color-text-primary);background:none}${D} .jgp-r .astryx-tab:is([aria-selected=true],[aria-current]){font-weight:600}
+${D} .dkc{--shut:var(--ground);--open:light-dark(#f1f1ef,#181817);--fill:var(--raise);--hl:transparent;--mut:var(--soft)}
+.dkc-tabs{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px}.dkc-kinds{display:flex;align-items:center;gap:4px}.dkc-cw[data-bare]{grid-template-columns:minmax(0,1fr)}
+${D} .dkc :is(.dkc-gh button span,.dkc-gh small,.dkc-strip span,.dkc-hrs span){font-family:${F};font-size:14px}${D} .dkc-gh>*{padding:8px 11px}${D} .dkc-gh button span{color:var(--soft);font-weight:400}
+${D} .dkc-gridw{scrollbar-color:var(--chip) transparent}${D} .dkc-cw:not(.dkc-av) .dkc-gridw{--g:84px;--h:52px;padding:0 22px 20px 26px}${D} .dkc-av .dkc-gridw{padding-left:26px}${D} .dkc-gh{border:0;padding-bottom:6px}
+.dkc-hrs>i{position:absolute;left:0;top:0;bottom:0;width:10px;border-radius:5px}${D} .dkc-cw:not(.dkc-av) .dkc-hrs span{padding:0 0 0 22px;text-align:start}
+${D} .dkc-dc{background:var(--shut);border:0;border-radius:12px}${D} .dkc-dc[data-on]{background:light-dark(#e3e3e0,#1e1e1d)}${D} .dkc-dc[data-on] .dkc-op{background:light-dark(#efefec,#292928);opacity:1}${D} .dkc-op{border-radius:10px;left:3px;right:5px}
+.dkc-sun{position:absolute;z-index:1;left:var(--g);right:0;border-top:2px dotted;pointer-events:none}
+${D} .dkc-k-call{border-radius:99px!important}${D} .dkc-k-call .dkc-in{padding-inline:14px}${D} .dkc-k-shoot[data-past]{background:light-dark(#8f8e8a,#9a9995);color:#111}${D} .dkc-k-call[data-past]{color:var(--soft);box-shadow:inset 0 0 0 2px var(--soft)}
+${D} .dkc-nl::before{display:none}${D} .dkc-nl::after{content:"Now";position:absolute;right:0;bottom:4px;font:600 13px/1.3 ${F}}
+${D} .dkc-side{margin:0 20px 20px 0;padding:20px;border:0;border-radius:16px;background:var(--color-background-card)}${D} .dkc-strip{padding:0 16px 10px;border:0}${D} .dkc-strip i{width:16px;height:4px;border-radius:2px}
+${D} :is(.astryx-table-row,.astryx-table-header-cell,.astryx-table-cell,.astryx-list-item){border-color:transparent}${D} .astryx-divider:not([data-plain] *){opacity:0}
+${D} .jgp-r .astryx-segmented-control{display:flex;height:auto;padding:0;background:none;border:0;box-shadow:none}${D} .jgp-r .astryx-segmented-control-item{flex:none;min-height:44px;height:auto;padding:0;margin-right:18px;background:none;box-shadow:none;color:var(--soft);font:400 15px/1.45 ${F}}${D} .jgp-r .astryx-segmented-control-item:is(:hover,[aria-checked=true],[aria-selected=true],[aria-pressed=true]){color:var(--color-text-primary);background:none}${D} .jgp-r .astryx-segmented-control-item:is([aria-checked=true],[aria-selected=true],[aria-pressed=true]){font-weight:600}
+${D} mark:not(.jgk-paper *,.jgt-dr *){background:var(--chip)!important;color:inherit!important}${D} .dkc-av{grid-template-columns:minmax(0,1fr) 420px}
+${D} .dkc :is(h2,h3){font-family:${F}}
+@media (max-width:760px){${D}:has(.jgp) .astryx-layout-header{padding:0}${D} .dkc-cw:not(.dkc-av) .dkc-gridw{--g:76px;padding-inline:16px}${D} .dkc-av .dkc-gridw{padding-left:0}${D} .dkc-av .dkc-hrs span{font-size:12px}.jgp-r .jg-tabscroll{margin-inline:-16px;padding-inline:16px}}
 @media (pointer:coarse){.jgd-folds .astryx-button{min-height:44px}}
 @media (max-width:760px){
-.jgd-mid{padding:0 16px 24px}.jgd-mid>header{position:static;padding:10px 0 14px}.jgd-mid>header>:nth-child(1){order:0}.jgd-tools{order:1}.jgd-mid>header>button{order:2;flex-basis:100%}
+.jgd-mid{padding:0 16px 24px}.jgd-mid>header{position:static;padding:10px 0 14px}.jgd-mid>header>:nth-child(1){order:0}.jgd-tools{order:1}.jgd:not(.jgdl) .jgd-mid>header>button{order:2;flex-basis:100%}
 .jgd-row{gap:14px;min-height:68px;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.jgd-band,.jgd-now b{width:92px}.jgd-band{padding:0 10px}.jgd-now{gap:14px;font-size:15px}.jgd-now b{padding-left:10px}
 .jgd-rt>*{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;line-height:1.35}.jgd-row>img{width:64px;margin-right:4px}}
 .jgd-li>div:has([data-side=later])::before,.jgd-li>div:has([data-side=done])::before{content:"Tomorrow";position:absolute;inset:0;display:flex;align-items:center;padding:0 16px;border-radius:12px;background:var(--chip);font-weight:500}.jgd-li>div:has([data-side=done])::before{content:"Done";justify-content:flex-end}.jgd-li>div:has([data-go])::before{background:var(--color-text-primary);color:var(--ground)}.jgd-row:is([data-side=later],[data-side=done]){position:relative;background:var(--ground)!important}
