@@ -47,6 +47,33 @@ describe("Ask Claude", () => {
     expect(p.onSaved).toHaveBeenCalledOnce();
   });
 
+  it("after a save, Ask again and save update the same Gmail draft", async () => {
+    posts = [];
+    route(DRAFT);
+    page();
+    fireEvent.click(screen.getByRole("button", { name: "Ask Claude" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save to Gmail drafts" }));
+    await screen.findByText(/In Gmail drafts/);
+    fireEvent.click(screen.getByRole("button", { name: "Ask again" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save to Gmail drafts" }));
+    await screen.findByText(/In Gmail drafts/);
+    expect(posts.filter((p) => p.url === "/api/leads/draft").map((p) => p.body.id)).toEqual([undefined, "d1"]);
+  });
+
+  it("keeps the draft and says why when the save fails", async () => {
+    posts = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      posts.push({ url, body: JSON.parse(String(init.body)) });
+      return url === "/api/leads/draft" ? Response.json({ error: "Gmail is not connected." }, { status: 502 }) : Response.json({ answer: DRAFT });
+    });
+    page();
+    fireEvent.click(screen.getByRole("button", { name: "Ask Claude" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save to Gmail drafts" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Gmail is not connected.");
+    expect(screen.getByText(DRAFT.why)).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Draft reply" }) as HTMLTextAreaElement).value).toBe(DRAFT.draft!.text);
+  });
+
   it("offers no save without an address that takes mail", async () => {
     posts = [];
     route(DRAFT);
