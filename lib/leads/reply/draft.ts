@@ -16,7 +16,7 @@
 import { CONTENT } from "@/lib/content";
 import { DIGITALS_GETS, EDITORIAL_GETS, EXTRA_PRICE, extraName, minutesOfExtra, offersOf } from "@/lib/booking/extras";
 import { DEPOSIT_POLICY } from "@/lib/booking/rules";
-import { TRAVEL_NOTE, TRAVEL_ROWS } from "@/lib/booking/travel";
+import { SETUP_NOTE, TRAVEL_NOTE, TRAVEL_ROWS } from "@/lib/booking/travel";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { halfOf, RATES } from "@/lib/rates";
@@ -90,6 +90,7 @@ export const FACTS = [
   "Book a session at juliangigola.com/book. The work is at juliangigola.com/portfolio.",
   ...OFFERS.map(offer),
   `${TRAVEL_NOTE} ${TRAVEL_ROWS.map(([far, cost]) => `${far}, ${cost.toLowerCase()}`).join("; ")}; farther by quote. The miles are one way, and the fee is added once to the session. Weddings, teams and commissions have travel in their quote.`,
+  SETUP_NOTE,
   ...pair(),
   `Deposit terms for a new booking: ${DEPOSIT_POLICY} The balance is due after the shoot.`,
   "Someone who already booked can move or cancel with the link in their confirmation email, which shows what they get back.",

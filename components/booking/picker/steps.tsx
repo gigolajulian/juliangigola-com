@@ -42,7 +42,7 @@ import { rollOn } from "@/components/booking/picker/roll-in";
 import { DayPicker, SessionHead, SessionLine, type Shown } from "@/components/booking/picker/day-picker";
 import { hourLabel, longDay, pickLabel } from "@/components/booking/picker/day-grid";
 import { partOf, pacific, sunsetLabel, skyColors } from "@/lib/booking/sky";
-import { TRAVEL_FAR, TRAVEL_MILES, TRAVEL_NEAR, TRAVEL_NOTE, TRAVEL_ROWS } from "@/lib/booking/travel";
+import { SETUP_NOTE, TRAVEL_FAR, TRAVEL_MILES, TRAVEL_NEAR, TRAVEL_NOTE, TRAVEL_ROWS } from "@/lib/booking/travel";
 import { DAY_MS } from "@/lib/time-zone";
 import { TurnstilePanel } from "@/components/turnstile";
 
@@ -571,6 +571,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                               </div>
                             ))}
                           </div>
+                          <p className="mt-2">{SETUP_NOTE}</p>
                         </>
                       ),
                     })
