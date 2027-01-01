@@ -220,7 +220,8 @@ export function PhotoNotice() {
           spans shoves these off the edge. */}
       <div>
         <span aria-hidden className="block overflow-hidden">
-          <span data-line className="label block text-muted-foreground">
+          {/* the server's year can be ahead of the visitor's on New Year's Eve */}
+          <span data-line className="label block text-muted-foreground" suppressHydrationWarning>
             &copy; Copyright {year}
           </span>
         </span>
