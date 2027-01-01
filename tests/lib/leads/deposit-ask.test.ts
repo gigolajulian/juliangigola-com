@@ -142,3 +142,37 @@ describe("a link paid twice, then one payment refunded", async () => {
   });
 });
 
+
+describe("an ask made by Claude or the desk (askFrom)", async () => {
+  const { askFrom, askMail } = await import("@/lib/leads/ask-make");
+  const quoted = lead("Quoted", { asks: [], quotes: [{ no: "Q1", at: "2026-12-26T00:00:00Z", date: "2026-12-26", lines: [{ desc: "Two looks", qty: 1, rate: 875 }], paid: 0 }] as never });
+  it("takes half the open quote by default, a share, or an amount, and does the sum itself", () => {
+    const half = askFrom(quoted, {}, "2026-12-31");
+    expect("ask" in half && [half.ask.amount, half.ask.rest, half.ask.quote, half.ask.covers, half.ask.until]).toEqual([437.5, 437.5, "Q1", ["Two looks"], "2027-01-07"]);
+    const third = askFrom(quoted, { share: 0.3 }, "2026-12-31");
+    expect("ask" in third && third.ask.amount).toBe(262.5);
+    const set = askFrom(quoted, { amount: 875 }, "2026-12-31");
+    expect("ask" in set && [set.ask.amount, set.ask.rest]).toEqual([875, undefined]);
+  });
+  it("says why not: no quote and no amount, a bad share, a bad amount", () => {
+    expect(askFrom(lead("Replied", { asks: [] }), {}, "2026-12-31")).toEqual({ error: "No quote on this lead. Say the amount." });
+    expect(askFrom(quoted, { share: 2 }, "2026-12-31")).toHaveProperty("error");
+    expect(askFrom(quoted, { amount: 0 }, "2026-12-31")).toHaveProperty("error");
+  });
+  it("hands back the open link of the same amount, so a retry makes no second one", () => {
+    const first = askFrom(quoted, {}, "2026-12-31");
+    if (!("ask" in first)) throw new Error("no ask");
+    const again = askFrom({ ...quoted, asks: [first.ask] }, {}, "2026-12-31");
+    expect(again).toEqual({ ask: first.ask, again: true });
+    expect(askFrom({ ...quoted, asks: [{ ...first.ask, canceledAt: "2026-12-31T11:00:00Z" }] }, {}, "2026-12-31")).toMatchObject({ again: false });
+  });
+  it("writes the mail with the link", () => {
+    expect(askMail({ name: "David Huffaker" }, ask, "https://x/pay/t")).toContain("Hi David,\n\nHere's the link to pay the deposit to hold Feb 14.");
+  });
+  it("marks the link sent when hello@ mails it, by its subject", () => {
+    const sent = applyLeadEvent(lead("Quoted"), "d@example.com", { event: { at: "2027-01-01T00:00:00Z", kind: "replied", ref: "m1", note: ask.for } });
+    expect(sent.asks?.[0].sentAt).toBe("2027-01-01T00:00:00Z");
+    const other = applyLeadEvent(lead("Quoted"), "d@example.com", { event: { at: "2027-01-01T00:00:00Z", kind: "replied", ref: "m2", note: "Re: hello" } });
+    expect(other.asks?.[0].sentAt).toBeUndefined();
+  });
+});

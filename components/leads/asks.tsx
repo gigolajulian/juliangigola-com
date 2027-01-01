@@ -17,7 +17,8 @@ import { Heading, Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { askState, MAX_COVERS, payUrl, type DepositAsk } from "@/lib/leads/deposit-ask";
-import { subtotal, usd } from "@/lib/leads/invoice";
+import { askMail, defaultFor, quoteOf } from "@/lib/leads/ask-make";
+import { usd } from "@/lib/leads/invoice";
 import { dayLabel, deskCall, ymdPT } from "@/lib/leads/lead-desk";
 import { adminCall } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
@@ -27,29 +28,6 @@ const PICKS: [string, number][] = [["Half", 0.5], ["30%", 0.3], ["Whole", 1]];
 const cents = (n: number) => Math.round(n * 100) / 100;
 const untilLabel = (ymd: string) => dayLabel(`${ymd}T12:00:00`);
 
-/** The quote the ask comes from: the newest one not replaced, its total and number. */
-function quoteOf(lead: Lead) {
-  const q = [...(lead.quotes ?? [])].reverse().find((x) => !x.replacedBy && !x.canceledAt);
-  return q ? { no: q.no, total: subtotal(q.lines), covers: q.lines.map((l) => l.desc).filter(Boolean).slice(0, 3) } : lead.quote ? { no: undefined, total: lead.quote, covers: [] } : null;
-}
-
-/** The Gmail draft's words, in his voice; his signature is added by the draft route. */
-export function askMail(lead: Lead, a: DepositAsk, url: string) {
-  const first = lead.name.split(/\s+/)[0] || lead.name;
-  return [
-    `Hi ${first},`,
-    "",
-    `Here's the link to pay the ${/^deposit\b/i.test(a.for) ? "d" + a.for.slice(1) : a.for}.`,
-    ...(a.covers.length ? ["", "What it covers:", ...a.covers.map((c) => `- ${c}`)] : []),
-    "",
-    `Deposit today: ${usd(a.amount)}`,
-    ...(a.rest ? [`Due after the shoot: ${usd(a.rest)}`] : []),
-    "",
-    `Pay the deposit: ${url}`,
-    "",
-    `The link is open until ${untilLabel(a.until)}. Card, Apple Pay or Google Pay, through Stripe.`,
-  ].join("\n");
-}
 
 export const ASK_CSS = `
 .jga-amt{display:flex;align-items:baseline;justify-content:center;gap:4px;padding:8px 0 0}
@@ -70,7 +48,7 @@ function AskForm({ lead, id, take, close }: { lead: Lead; id: string; take: (l: 
   const q = React.useMemo(() => quoteOf(lead), [lead]);
   const [pick, setPick] = React.useState<number>(q ? 0.5 : 0);
   const [amount, setAmount] = React.useState(q ? cents(q.total / 2).toFixed(2) : "");
-  const [what, setWhat] = React.useState(lead.shootOn ? `Deposit to hold ${dayLabel(`${lead.shootOn.slice(0, 10)}T12:00:00`)}` : "Deposit to hold your date");
+  const [what, setWhat] = React.useState(defaultFor(lead));
   const [covers, setCovers] = React.useState((q?.covers ?? []).join("\n"));
   const [busy, setBusy] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);

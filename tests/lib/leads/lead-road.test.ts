@@ -23,6 +23,15 @@ describe("the job's road", () => {
     expect(road({ stage: "Shot" }).slice(3, 6)).toEqual(["Contract done Not signed", "Shoot done Done", "Invoice at Now"]);
     expect(roadOf(lead({ stage: "Delivered" })).every((s) => s.state === "done")).toBe(true);
   });
+  it("says a deposit link waits on Yes, sent once mailed, and dates Yes by the payment", () => {
+    const ask = { id: "a1", at, amount: 300, for: "Deposit to hold Jan 8", covers: [], until: "2099-01-01" };
+    const yes = (o: Partial<Lead>) => roadOf(lead(o), undefined, "2026-12-29")[2];
+    expect(yes({ stage: "Quoted", asks: [ask] }).note).toBe("Deposit waiting");
+    expect(yes({ stage: "Replied", asks: [{ ...ask, sentAt: at }] }).note).toBe("Deposit sent");
+    expect(yes({ stage: "Quoted", asks: [{ ...ask, until: "2026-12-01" }] }).note).toBe("Now");
+    const paid = roadOf(lead({ stage: "Confirmed", asks: [{ ...ask, paidAt: "2026-12-20T20:00:00Z" }] }), undefined, "2026-12-29");
+    expect(paid.slice(2, 4).map((s) => `${s.name} ${s.state} ${s.note}`)).toEqual(["Yes done Dec 20", "Contract at Now"]);
+  });
   it("shows the month with the next day in it", () => {
     const days = jobDays(lead({ stage: "Shot", shootOn: "2026-12-28", invoices: [paper("1226", { b: { due: "2027-01-05" } })] as never }));
     expect(days).toEqual([
