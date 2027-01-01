@@ -1,8 +1,8 @@
 diff --git a/app/styles/v4pages.css b/app/styles/v4pages.css
-index c380903e..7220de6d 100644
+index 9228a0e6a..428296b14 100644
 --- a/app/styles/v4pages.css
 +++ b/app/styles/v4pages.css
-@@ -237,7 +237,7 @@ html:root .cv4a .cv4b{display:flex;flex-wrap:wrap;gap:12px}
+@@ -264,7 +264,7 @@ html:root .cv4a .cv4b{display:flex;flex-wrap:wrap;gap:12px}
     `data-v4d` (components/portfolio/drift.tsx): only tiles near the screen move, since each moving
     tile is its own compositor layer. ── */
  @supports (animation-timeline: view()) {
@@ -12,15 +12,15 @@ index c380903e..7220de6d 100644
      html:root .v3 #p-work .wgrid:not(.square) .wt .ph > img { scale: 1.18; }
      html:root .v3 #p-work .wgrid:not(.square) .wt[data-v4d] .ph > img { animation: v4p3-drift linear both !important; animation-timeline: --v4p3 !important; }
 diff --git a/components/portfolio/drift.tsx b/components/portfolio/drift.tsx
-index 031a359c..060f22e6 100644
+index 6ac280e55..9a3fef15e 100644
 --- a/components/portfolio/drift.tsx
 +++ b/components/portfolio/drift.tsx
-@@ -26,7 +26,7 @@ export function Drift({ k }: { k: string }) {
-   React.useEffect(() => {
-     if (
-       !CSS.supports("animation-timeline: view()") ||
--      !matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)").matches
-+      !matchMedia("(hover: hover) and (pointer: fine)").matches
-     )
-       return;
-     const grid = document.querySelector<HTMLElement>("#p-work .wgrid");
+@@ -30,7 +30,7 @@ export function Drift({ k }: { k: string }) {
+       whenIdle(() => {
+         if (
+           !CSS.supports("animation-timeline: view()") ||
+-          !matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)").matches
++          !matchMedia("(hover: hover) and (pointer: fine)").matches
+         )
+           return;
+         const grid = document.querySelector<HTMLElement>("#p-work .wgrid");

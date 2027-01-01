@@ -1,8 +1,8 @@
 diff --git a/lib/http.ts b/lib/http.ts
-index 4f29e7b2..efaddee2 100644
+index b9f3f7d98..daacf65fe 100644
 --- a/lib/http.ts
 +++ b/lib/http.ts
-@@ -69,7 +69,7 @@ export async function textOf(request: Request, max: number): Promise<string | nu
+@@ -76,7 +76,7 @@ export async function textOf(request: Request, max: number): Promise<string | nu
      const { done, value } = await reader.read();
      if (done) break;
      size += value.byteLength;

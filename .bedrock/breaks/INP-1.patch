@@ -1,8 +1,8 @@
 diff --git a/lib/booking/engine.ts b/lib/booking/engine.ts
-index 08c7b1a3..96a63e67 100644
+index a83d851b4..b7315aa13 100644
 --- a/lib/booking/engine.ts
 +++ b/lib/booking/engine.ts
-@@ -108,7 +108,7 @@ export function parseBooking(raw: unknown, call = false): Parsed {
+@@ -117,7 +117,7 @@ export function parseBooking(raw: unknown, call = false): Parsed {
    } catch {
      return { ok: false, reason: "Unknown time zone." };
    }
