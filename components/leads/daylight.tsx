@@ -66,7 +66,7 @@ const held = (l: LeadSummary) => !l.archivedAt && !isClosed(l);
 /** The last galleries read, so a return to Today asks nothing. */
 let kept: Map<string, string> | null = null;
 /** One photo from each gallery, by its client's address. Read only when someone already shot is on screen. */
-function useShots(want: boolean) {
+export function useShots(want: boolean) {
   const [shots, setShots] = React.useState(kept);
   React.useEffect(() => {
     if (!want || kept) return;
@@ -88,9 +88,9 @@ function useShots(want: boolean) {
   }, [want]);
   return shots;
 }
-const wasShot = (l: LeadSummary) => ["Shot", "Delivered"].includes(stageGroup(listStage(l)) ?? "");
+export const wasShot = (l: LeadSummary) => ["Shot", "Delivered"].includes(stageGroup(listStage(l)) ?? "");
 /** A photo that does not load leaves no hole. */
-const Shot = ({ src }: { src?: string }) => {
+export const Shot = ({ src }: { src?: string }) => {
   const [bad, setBad] = React.useState(false);
   // eslint-disable-next-line @next/next/no-img-element -- behind the admin sign-in, already small
   return src && !bad ? <img src={src} alt="" loading="lazy" onError={() => setBad(true)} /> : null;
@@ -168,11 +168,11 @@ const clock = (ms: number) => clockLabel(Math.floor(pacific(ms).hour * 60 + 1e-6
 const long = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 const WORD = { shoot: "Shoot", call: "Call" } as const;
 
-function Band({ chip }: { chip: Chip }) {
+export function Band({ chip }: { chip: Chip }) {
   return (
     <span className="jgd-band" style={chip.ms === undefined ? undefined : skyBand(chip.ms)}>
-      <b>{chip.ms === undefined ? chip.top : clock(chip.ms)}</b>
-      {chip.sub ? <small>{chip.sub}</small> : null}
+      <b>{chip.top ?? clock(chip.ms!)}</b>
+      {chip.sub ? <small>{chip.sub}</small> : chip.top && chip.ms !== undefined ? <small>{clock(chip.ms)}</small> : null}
     </span>
   );
 }
@@ -238,21 +238,23 @@ const Fold = ({ title, note, n, open, toggle, children }: { title: string; note?
   );
 };
 
-const up = (s: string) => s[0].toUpperCase() + s.slice(1);
+export const up = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** A second press that lands on the next person, whose buttons came up under the pointer, is not meant for them. */
 const SETTLE_MS = 500;
 
 /** The picked person: what they asked, the reply, and the facts. Drawn fresh for each one (`key`). */
-function Record({ t, w, send, later, done, open, shot, menu }: { t: Told; w: Waiting; send: (text: string) => void; later: () => void; done: () => void; open: () => void; shot?: string; menu: React.ReactNode }) {
+export function Record({ t, w, send, later, done, open, shot, menu, answered }: { t: Told; w: Waiting; send: (text: string) => void; /** Not there for someone who waits on nothing of his. */ later?: () => void; done?: () => void; open: () => void; shot?: string; menu?: React.ReactNode; /** His reply left or is leaving: nothing more goes from here. */ answered?: boolean }) {
   const { l, late } = t.row;
   const id = l.id!;
   const box = React.useId();
   const came = React.useRef(Infinity);
   const { setWrite } = w;
+  const writes = t.act.writes && !answered;
+  React.useLayoutEffect(() => () => setWrite(null), [setWrite]);
+  // Send coming back for the same person (undone, or it failed) starts the wait again.
   React.useLayoutEffect(() => {
     came.current = performance.now();
-    return () => setWrite(null);
-  }, [setWrite]);
+  }, [writes]);
   const meant = (go: () => void) => () => void (performance.now() - came.current > SETTLE_MS && go());
   const text = startOf(t, w.texts);
   const check = t.draft ? [...new Set(splitMarks(t.draft).filter((x) => x.mark).map((x) => x.text))] : [];
@@ -280,7 +282,7 @@ function Record({ t, w, send, later, done, open, shot, menu }: { t: Told; w: Wai
         <h3>{t.heading}</h3>
         <blockquote tabIndex={0}>{t.said}</blockquote>
       </section>
-      {t.act.writes ? (
+      {writes ? (
         <section>
           <h3>
             <label htmlFor={box}>Your reply to {firstOf(l)}</label>
@@ -301,20 +303,22 @@ function Record({ t, w, send, later, done, open, shot, menu }: { t: Told; w: Wai
           {t.failed ? <Button label="Load the draft again" size="sm" variant="secondary" onClick={() => w.again(t.mail!.id)} /> : null}
         </section>
       ) : (
-        <p>{t.none}</p>
+        <p>{answered ? `You answered ${firstOf(l)}. To write again, open their page.` : t.none}</p>
       )}
       <div className="jgd-act">
-        {t.act.writes ? (
+        {writes ? (
           <Button label={`Send to ${firstOf(l)}`} variant="primary" isDisabled={!text.trim()} onClick={meant(() => send(text.trim()))} />
         ) : (
-          <Button label={t.act.label} variant="primary" onClick={open} />
+          <Button label={answered ? "Open" : t.act.label} variant="primary" onClick={meant(open)} />
         )}
-        <span className="jgt-later">
-          {menu}
-          <Button label="Tomorrow" variant="secondary" onClick={meant(later)} />
-        </span>
-        <Button label="Done" variant="secondary" onClick={meant(done)} />
-        {t.act.writes ? <Button label="Open" variant="ghost" onClick={open} /> : null}
+        {later ? (
+          <span className="jgt-later">
+            {menu}
+            <Button label="Tomorrow" variant="secondary" onClick={meant(later)} />
+          </span>
+        ) : null}
+        {done ? <Button label="Done" variant="secondary" onClick={meant(done)} /> : null}
+        {writes ? <Button label="Open" variant="ghost" onClick={open} /> : null}
       </div>
       <dl>
         {facts.map(([k, v]) => (
@@ -557,7 +561,7 @@ ${D} .astryx-button:not([data-plain] *){border-radius:99px}
 .jgd :is(h1,h2,h3,p,ul,dl,dd,blockquote){margin:0;padding:0;max-width:none;letter-spacing:0}.jgd ul{list-style:none}
 .jgd-mid{min-width:0;padding:0 26px 40px}
 .jgd-mid>header{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:22px 0 18px;background:var(--ground)}.jgd-mid h1{flex:1;min-width:0;font:600 24px/1.25 ${F};letter-spacing:-.02em;outline:0}.jgd-tools{display:flex;align-items:center;gap:6px}.jgd-mid>header button{min-height:44px;min-width:44px}
-.jgd-mid section>h2{padding:20px 0 8px;font:400 15px/1.45 ${F}!important;color:var(--soft)}.jgd-mid>header+section>h2{padding-top:0}
+.jgd-mid section:not(:where(.jgc-cols *))>h2{padding:20px 0 8px;font:400 15px/1.45 ${F}!important;color:var(--soft)}.jgd-mid>header+section>h2{padding-top:0}
 .jgd-li{display:grid;grid-template-rows:1fr}.jgd-li>div{position:relative;min-width:0;min-height:0}.jgd-li[data-gone]>div{overflow:hidden}
 .jgd-row{scroll-margin-block:110px 64px;display:flex;align-items:stretch;gap:18px;width:100%;min-height:70px;padding:0;border:0;border-radius:0 14px 14px 0;background:none;color:inherit;font:inherit;text-align:start}button.jgd-row{cursor:pointer}button.jgd-row:hover{background:linear-gradient(90deg,transparent 54px,color-mix(in srgb,var(--raise) 55%,transparent) 54px)}button.jgd-row[aria-pressed=true]{background:linear-gradient(90deg,transparent 54px,var(--raise) 54px)}
 .jgd-band{flex:none;display:flex;flex-direction:column;justify-content:center;width:108px;padding:0 12px;line-height:1.25;background:var(--chip);color:var(--on-chip)}.jgd-band b{font-weight:600}.jgd-band small{font-size:14px;color:inherit}
@@ -566,6 +570,8 @@ ${D} .astryx-button:not([data-plain] *){border-radius:99px}
 .jgd-row>img{align-self:center;width:104px;height:54px;margin-right:10px;border-radius:8px;object-fit:cover}
 .jgd-row .jgt-tick{display:none}[data-gone] .jgd-row .jgt-tick{display:block;align-self:center;margin-right:18px}
 .jgd-now{display:flex;align-items:center;gap:18px;min-height:44px}.jgd-now b{flex:none;width:108px;padding-left:12px;font-weight:600}.jgd-now:after{content:"";flex:1;min-width:16px;height:2px;background:currentColor}
+.jgd-lists{display:flex;gap:2px 18px;margin:-8px 0 4px;overflow-x:auto;scrollbar-width:none}.jgd-lists button{flex:none;min-height:44px;padding:0;border:0;background:none;color:var(--soft);font:inherit;font-size:15px;cursor:pointer}.jgd-lists button:hover{color:var(--color-text-primary)}.jgd-lists button:focus-visible{outline:2px solid var(--color-accent);outline-offset:-2px}.jgd-lists span{margin-left:6px;color:var(--color-text-primary)}
+.jgd-shows{margin-bottom:12px!important;font-size:14px;color:var(--soft)}.jgd-shows+section>h2{padding-top:0}.jgd-filter{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:20px}
 .jgd-off{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:20px;color:var(--soft)}
 .jgd-folds{margin-top:28px}.jgd-folds .jgt-gh{min-height:48px;padding:6px 12px;font-size:16px}.jgd-folds .jgt-gh small{font-size:14px}.jgd-folds .jgt-gh:not(:has(small))>*{grid-row:1}
 .jgd-mid>footer{display:grid;gap:12px;margin-top:20px;padding-left:12px}

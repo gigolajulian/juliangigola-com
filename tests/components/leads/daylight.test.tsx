@@ -225,3 +225,78 @@ describe("Today in Daylight", () => {
     for (const p of ["To do", "Rates and contracts", "Numbers", "Settings", "Proofs", "New lead", "Export CSV"]) expect(page).toContain(p);
   });
 });
+
+describe("Leads in Daylight", () => {
+  const names = () => all(".jgd-mid [data-lead-id]").map((r) => r.dataset.leadId);
+  const row = (id: string) => one(`.jgd-row[data-lead-id="${id}"]`)!;
+  const title = () => one(".jgd-mid h1")?.textContent;
+  const leadsPage = async (rows: LeadSummary[], o: Parameters<typeof desk>[1] = {}, waits = rows.filter((l) => l.mail).length) => {
+    const d = desk(rows, o);
+    await ready(waits);
+    fireEvent.click(all("button, a, [role=tab]").find((b) => /^\d*\s*Leads\s*\d*$/.test(b.textContent?.trim() ?? ""))!);
+    await waitFor(() => expect(title()).toMatch(/\d+ leads?$/));
+    await wait(600);
+    return d;
+  };
+  const quiet = (id: string, o: Partial<LeadSummary> = {}) => wrote(id, 2 * DAY, { mail: undefined, unread: false, stage: "Delivered", when: "2026-12-20T21:00:00Z", ...o });
+
+  it("sends only to the one shown, and then offers no second send", async () => {
+    const d = await leadsPage(three(), { mail: mails() });
+    expect(names()).toEqual(["ana", "bo", "cy"]);
+    expect(pane()).toBe("Ana Vale");
+    fireEvent.click(row("bo"));
+    expect(pane()).toBe("Bo Vale");
+    await wait(600);
+    fireEvent.change(box(), { target: { value: "Yes, the 16th works." } });
+    send("Bo");
+    expect(pane()).toBe("Bo Vale");
+    expect(box()).toBeNull();
+    expect(one(".jgd-rec")?.textContent).toContain("You answered Bo");
+    await wait(21_000);
+    await waitFor(() => expect(d.to("/send")).toHaveLength(1));
+    expect(JSON.stringify(d.to("/draft"))).toContain("bo@x.com");
+    expect(names()).toContain("bo");
+  });
+
+  it("takes no press in the moment Send comes back", async () => {
+    const d = await leadsPage(three(), { mail: mails() });
+    fireEvent.change(box(), { target: { value: "Yes." } });
+    send("Ana");
+    expect(box()).toBeNull();
+    await wait(600);
+    fireEvent.click(all("button").find((b) => b.textContent?.trim() === "Undo")!);
+    await waitFor(() => expect(box()).not.toBeNull());
+    expect(box().value).toBe("Yes.");
+    send("Ana");
+    expect(box()).not.toBeNull();
+    await wait(21_000);
+    expect(d.to("/send")).toHaveLength(0);
+  });
+
+  it("keeps a late bill's reminder after Done, with the focus on their row", async () => {
+    await leadsPage([quiet("ana")], { invoices: [inv("1042", { lead: "ana", sentAt: at(60 * DAY) } as never)] }, 1);
+    const before = one(".jgd-rec h3")?.textContent;
+    fireEvent.click(button("Done", ".jgd-rec"));
+    await wait(100);
+    expect(one(".jgd-rec h3")?.textContent).toBe(before);
+    expect(document.activeElement).toBe(row("ana"));
+  });
+
+  it("keeps a lead with nothing to do on the line, with no Done or Tomorrow", async () => {
+    await leadsPage([wrote("ana", 5), quiet("dee")], { mail: [mailOf("ana", 5)] });
+    expect(names()).toEqual(["ana", "dee"]);
+    expect(row("dee").textContent).toContain("Dec 20");
+    fireEvent.click(row("dee"));
+    await wait(600);
+    expect(pane()).toBe("Dee Vale");
+    expect(button("Done", ".jgd-rec")).toBeUndefined();
+    expect(button("Tomorrow", ".jgd-rec")).toBeUndefined();
+  });
+
+  it("opens the card instead on a narrow screen", async () => {
+    narrow = true;
+    await leadsPage(three(), { mail: mails() });
+    expect(one(".jgd-rec")).toBeNull();
+    expect(row("bo").getAttribute("aria-pressed")).toBeNull();
+  });
+});

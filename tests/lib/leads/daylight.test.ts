@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { byTime, inkOn, skyAt, timeline, type Line, type On } from "@/lib/leads/daylight";
+import { byTime, inkOn, leadLines, skyAt, timeline, type Line, type On } from "@/lib/leads/daylight";
 import type { ClearRow } from "@/lib/leads/clear-order";
+import type { LeadSummary } from "@/lib/leads/leads";
 
 /* The sky behind a time, and who stands where on Today's line. Fake people only. */
 const lum = (c: number[]) => {
@@ -69,5 +70,27 @@ describe("the line", () => {
     expect(names(t.past)).toEqual(["shoot", "bo", "ana"]);
     expect(names(t.later)).toEqual(["night"]);
     expect(t.ahead.map((d) => [d.day, names(d.lines)])).toEqual([["2027-01-02", ["sat"]], ["2027-01-03", ["sun"]]]);
+  });
+});
+
+describe("leadLines", () => {
+  const l = (id: string, daysAhead?: number, o: Partial<LeadSummary> = {}) =>
+    ({ id, name: id, stage: "Confirmed", lastAt: new Date(AT - H).toISOString(), ...(daysAhead === undefined ? {} : { when: new Date(AT + daysAhead * 24 * H).toISOString() }), ...o }) as LeadSummary;
+  const ids = (xs: { l: LeadSummary }[]) => xs.map((x) => x.l.id);
+
+  it("puts who waits first, the next shoot first, and the last one shot first", () => {
+    const t = leadLines([l("none"), l("waits", undefined, { lastAt: new Date(AT - 99 * H).toISOString() }), l("far", 9), l("near", 2), l("old", -20), l("last", -3)], AT, (x) => x.id === "waits");
+    expect([ids(t.none), ids(t.coming), ids(t.shot)]).toEqual([["waits", "none"], ["near", "far"], ["last", "old"]]);
+    expect(t.none[0].chip).toEqual({ top: "No date" });
+    expect(t.coming[0].chip.ms).toBe(AT + 48 * H);
+  });
+
+  it("keeps a call ahead on the line, and never as shot once it is over", () => {
+    const t = leadLines([l("ahead", 1, { stage: "Call booked" }), l("over", -1, { stage: "Call booked" })], AT, () => false);
+    expect([ids(t.none), ids(t.coming), ids(t.shot)]).toEqual([["over"], ["ahead"], []]);
+  });
+
+  it("gives a day he set with no hour no sky", () => {
+    expect(leadLines([l("day", undefined, { shootOn: "2099-05-05" })], AT, () => false).coming[0].chip).not.toHaveProperty("ms");
   });
 });

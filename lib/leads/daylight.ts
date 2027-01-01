@@ -4,7 +4,8 @@
  * ─────────────────────────────────────────────────────────────── */
 import { pacific, warp } from "@/lib/booking/sky";
 import type { ClearRow } from "@/lib/leads/clear-order";
-import { plusDays, ymdPT } from "@/lib/leads/lead-desk";
+import { dayLabel, isCall, plusDays, shootDay, ymdPT } from "@/lib/leads/lead-desk";
+import type { LeadSummary } from "@/lib/leads/leads";
 import { DAY_MS } from "@/lib/time-zone";
 
 /** Hour, then red, green, blue. */
@@ -48,7 +49,7 @@ export function skyBand(ms: number) {
   return { background: `linear-gradient(${a},${b} 25%,${b} 75%,${c})`, color: inkOn(skyAt(ms)) };
 }
 
-/** What a row's chip says. `ms`: a time, so it takes the sky; without one it is grey. */
+/** What a row's chip says. `ms`: a time, so it takes the sky, and is the words when there is no `top`; without one it is grey. */
 export type Chip = { ms?: number; top?: string; sub?: string; late?: boolean };
 /** Something with a day: a booking, his own time, a delivery, a reminder, a task. */
 export type On = { key: string; day: string; ms: number; chip: Chip; title: string; text: string; lead?: string; late?: boolean };
@@ -102,6 +103,33 @@ export function timeline(rows: ClearRow[], on: On[], at: number) {
     later: order(later),
     ahead: [...ahead].sort(([a], [b]) => a.localeCompare(b)).map(([day, lines]): Part => ({ day, lines: order(lines) })),
     cold,
+  };
+}
+
+export type LeadLine = { l: LeadSummary; chip: Chip };
+/** Every lead by the day of its shoot or call: none yet (`first` on top, then the latest word), coming up, and shot, the latest first.
+    A call that is over leaves no date. A day he set with no hour has no sky. */
+export function leadLines(leads: LeadSummary[], at: number, first: (l: LeadSummary) => boolean) {
+  const today = ymdPT(at);
+  const none: LeadSummary[] = [];
+  const coming: (LeadLine & { ms: number })[] = [];
+  const shot: (LeadLine & { ms: number })[] = [];
+  for (const l of leads) {
+    const shoot = shootDay(l);
+    const iso = shoot ?? (isCall(l) ? l.when : undefined);
+    const ms = iso ? Date.parse(iso) : Number.NaN;
+    const ahead = ymdPT(ms || 0) >= today;
+    if (!ms || (!shoot && !ahead)) none.push(l);
+    else {
+      const timed = !shoot || !l.shootOn || l.shootOn.includes("T");
+      (ahead ? coming : shot).push({ l, ms, chip: { ...(timed ? { ms } : {}), top: dayLabel(iso!) } });
+    }
+  }
+  none.sort((a, b) => Number(first(b)) - Number(first(a)) || b.lastAt.localeCompare(a.lastAt));
+  return {
+    none: none.map((l): LeadLine => ({ l, chip: { top: "No date" } })),
+    coming: coming.sort((a, b) => a.ms - b.ms),
+    shot: shot.sort((a, b) => b.ms - a.ms),
   };
 }
 

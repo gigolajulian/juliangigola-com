@@ -57,10 +57,11 @@ import { NewLeadDesk } from "@/components/leads/new-lead";
 import { BoardDesk, BoardLook } from "@/components/leads/board";
 import { LOOK_CSS, Pill } from "@/components/leads/look";
 import { COLOR_CSS, ColorBoard, CoversDesk, shrink, tabColor, useColorMotion } from "@/components/leads/color";
-import { carded, lateLeads } from "@/lib/leads/stage-color";
+import { carded, lateLeads, type StageGroup } from "@/lib/leads/stage-color";
 import { deskColorOn, setDeskColor } from "@/lib/flags/deskcolor";
 import { daylightOn, setDaylight } from "@/lib/flags/daylight";
 import { DAYLIGHT_CSS, DayNav, useFeed } from "@/components/leads/daylight";
+import { DayLeads } from "@/components/leads/daylight-leads";
 import { LEFT } from "@/components/leads/desk-calendar/page";
 import { UnsavedProvider, useHeld, useUnsavedDesk } from "@/components/leads/unsaved";
 import { YourMove } from "@/components/leads/your-move";
@@ -260,6 +261,8 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // Paid work, collabs (trade and test shoots) or both: only the Leads list and board are cut by it, so a collab still shows
   // in Today, Calendar, Invoices and Licences. Collabs sit apart by default; never kept.
   const [deal, setDeal] = React.useState<"paid" | "collab" | "all">("paid");
+  // Daylight's filter by stage; never kept either.
+  const [stageIn, setStageIn] = React.useState<StageGroup | "All">("All");
   const [error, setError] = React.useState<string | null>(null);
   // One line under the title: what the last check found, or why a tapped notification opened nothing.
   const [note, setNote] = React.useState<string | null>(null);
@@ -811,7 +814,71 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   };
   /** Cards: his move first, then the latest word. */
   const byMove = (a: LeadSummary, b: LeadSummary) => Number(groupOf(b) === "now") - Number(groupOf(a) === "now") || b.lastAt.localeCompare(a.lastAt);
-  const home = LEAD_LOOK && boarding ? (
+  const home = daylight ? (
+    <Layout
+      height="fill"
+      content={
+        <LayoutContent role="main" label="Leads" padding={0}>
+          <DayLeads
+            ready={!!leads}
+            leads={live.map(putOff.mask).filter((l) => inDeal(l) && carded(l, at) && matches(l, words)).sort(byMove)}
+            mail={mail}
+            w={clearing}
+            putOff={putOff}
+            pick={pick}
+            setPick={setPick}
+            open={openLead}
+            onMove={moveTo}
+            find={() => setFinding(true)}
+            add={() => show("new")}
+            phone={size === "phone"}
+            board={seeAs === "board"}
+            lists={[
+              ["Put aside", none ? null : asideCount, () => show("aside")],
+              ...(mail ? [["Mail", mail.filter(waiting).length, () => show("mail")] as [string, number, () => void]] : []),
+              ...(contacts ? [["Contacts", null, () => show("contacts")] as [string, null, () => void]] : []),
+              ["Keep in touch", null, () => show("touch")],
+              ["Pitches", null, () => show("pitches")],
+            ]}
+            controls={
+              <>
+                {search}
+                {source}
+                {dealControl}
+                <SegmentedControl
+                  label="View"
+                  value={seeAs === "board" ? "board" : "covers"}
+                  onChange={(v) => {
+                    setSeeAs(v as LeadsView);
+                    localSet(VIEW_STORE, v);
+                  }}
+                  size={size === "phone" ? "lg" : "sm"}
+                  layout={size === "phone" ? "fill" : "hug"}
+                >
+                  <SegmentedControlItem value="covers" label="By date" />
+                  <SegmentedControlItem value="board" label="Board" />
+                </SegmentedControl>
+              </>
+            }
+            stage={stageIn}
+            setStage={setStageIn}
+            filtered={filtered}
+            all={() => {
+              setFrom("all");
+              setDeal("all");
+              setQuery("");
+            }}
+            top={
+              <>
+                <DmSuggestions reload={load} />
+                {error ? loadFailed : !leads ? <LoadingRows rows={5} /> : null}
+              </>
+            }
+          />
+        </LayoutContent>
+      }
+    />
+  ) : LEAD_LOOK && boarding ? (
     <div className="jgl-board" role="main" aria-label="Leads">
       {lookHead}
       <DmSuggestions reload={load} />
