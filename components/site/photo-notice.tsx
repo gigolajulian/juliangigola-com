@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Year } from "./year";
 
 /* ── the copyright notice ─────────────────────────────────────────
  * Right-clicking a photograph says who owns it instead of offering to
@@ -187,7 +188,6 @@ export function PhotoNotice() {
         top: Math.max(MARGIN, Math.min(at.y + GAP, window.innerHeight - BOX_H - MARGIN)),
       }
     : undefined;
-  const year = new Date().getFullYear();
 
   return (
     <div
@@ -213,7 +213,7 @@ export function PhotoNotice() {
       {/* Said once per raise; the lines below stay through the fade out. */}
       {shown ? (
         <span className="sr-only">
-          This photo is copyright &copy; {year} Julian Gigola. All rights reserved.
+          This photo is copyright &copy; <Year /> Julian Gigola. All rights reserved.
         </span>
       ) : null}
       {/* In a box of its own, so nothing that styles an icon's direct
@@ -221,7 +221,7 @@ export function PhotoNotice() {
       <div>
         <span aria-hidden className="block overflow-hidden">
           <span data-line className="label block text-muted-foreground">
-            &copy; Copyright {year}
+            &copy; Copyright <Year />
           </span>
         </span>
         <span aria-hidden className="mt-1 block overflow-hidden">
