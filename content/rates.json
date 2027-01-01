@@ -25,6 +25,7 @@
     "nearMiles": 30,
     "near": 75,
     "farMiles": 60,
-    "far": 175
+    "far": 175,
+    "setup": 150
   }
 }
