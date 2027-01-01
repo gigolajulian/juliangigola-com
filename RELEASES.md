@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.721
+
+Photos bend, smear and split into red and blue as they pass the sides of the photo viewer, the San Jose strip, the shoot tiles and the client bar.
+
 ## v3.0.720
 
 The notice on a double right-click of a photo is now a pane of glass that bends the photo behind it.
