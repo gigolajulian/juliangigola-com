@@ -6,6 +6,14 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.713
+
+A new inquiry from the contact form gets a suggested session and price on the lead, and a reply saved as a Gmail draft. Nothing is sent.
+
+## v3.0.712
+
+Claude can make a deposit link for a lead on the Leads desk: half the quote by default, never above it, and nothing is sent.
+
 ## v3.0.711
 
 The copyright year follows the visitor's own clock, so pages no longer throw an error when the year changes.
