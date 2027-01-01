@@ -16,8 +16,8 @@
  },
  "AUTHZ-3": {
   "file": "lib/admin/vouch.ts",
-  "find": "if (await authorised(request, key)) return true;",
-  "replace": "if ((await authorised(request, key)) || !bearer(request)) return true;"
+  "find": "  if (await isAdmin(request, access)) {",
+  "replace": "  if ((await isAdmin(request, access)) || request.method.toUpperCase() === \"GET\") {"
  },
  "AUTHZ-1": {
   "edits": [
@@ -44,9 +44,9 @@
   ]
  },
  "AUTHZ-2": {
-  "file": "lib/admin/vouch.ts",
-  "find": "ok = scopes.includes(\"repo\") || scopes.includes(\"public_repo\");",
-  "replace": "ok = scopes.length > 0;"
+  "file": "lib/admin/mcp.ts",
+  "find": "return who && who !== SERVICE && who !== DRAFTER ? who : null;",
+  "replace": "return who || null;"
  },
  "WEB-1": {
   "file": "next.config.ts",
