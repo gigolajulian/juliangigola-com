@@ -111,7 +111,7 @@ export default function NotFound() {
           </div>
 
           <div className="rise foot-line lbl mute" style={{ ["--reveal-delay" as string]: "240ms" }}>
-            <span>&copy; {new Date().getFullYear()} Julian Gigola</span>
+            <span suppressHydrationWarning>&copy; {new Date().getFullYear()} Julian Gigola</span>
             <span>San Francisco Bay Area</span>
           </div>
         </section>

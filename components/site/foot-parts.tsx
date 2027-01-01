@@ -42,7 +42,8 @@ export function FootLast({ line, time: at, children }: { line: string; time: str
   const time = useLocalTime();
   return (
     <div className={`${line} lbl mute`}>
-      <span>&copy; {new Date().getFullYear()} Julian Gigola</span>
+      {/* the server's year can be ahead of the visitor's on New Year's Eve */}
+      <span suppressHydrationWarning>&copy; {new Date().getFullYear()} Julian Gigola</span>
       {time ? (
         <span className={at}>
           <span className="dk">San Jose </span>
