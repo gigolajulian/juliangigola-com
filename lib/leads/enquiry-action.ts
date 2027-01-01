@@ -9,6 +9,8 @@ import { headers } from "next/headers";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { ContactState } from "@/lib/leads/enquiry";
 import { recordLead } from "@/lib/leads/lead-store";
+import { draftInquiry, suggestFor } from "@/lib/leads/reply/inquiry";
+import { replyDesk } from "@/lib/leads/reply/ingest";
 import { putEnquiry } from "@/lib/leads/inbox-store";
 import { sealerFor, type Seal } from "@/lib/seal";
 import { sendGotIt } from "@/lib/leads/got-it";
@@ -197,7 +199,15 @@ export async function submitEnquiry(_prev: ContactState, formData: FormData): Pr
       ...(copied ? [{ event: { at, kind: "mail" as const, note: copied, mail: { to: "hello@" as const, kind: "inquiry" } } }] : []),
       ...(gotIt ? [{ event: { at, kind: "mail" as const, note: gotIt, mail: { to: "client" as const, kind: "got-it" } } }] : []),
     ];
-    if (mails.length) await later(lead.then(() => recordLead(env, stored.email, mails)));
+    // With the reply desk on, a reply is drafted into hello@'s Gmail next (never sent), and that sends the one ping.
+    // One chain: the lead is read, folded and written whole, so writes side by side would lose one.
+    const told = !!formSource(formData.get("source"));
+    await later(
+      lead.then(async (r) => {
+        if (mails.length) await recordLead(env, stored.email, mails);
+        if (replyDesk(env)) await draftInquiry(env, seal, stored, r.status === "written" ? r : null, told);
+      }),
+    );
 
     return { status: "sent", message: SENT };
   } catch (err) {
@@ -340,7 +350,8 @@ async function storeEnquiry(
   const key = enquiryKey(now, id.slice(0, 8));
   await putEnquiry(inbox, seal, key, stored);
   // Held, so the mail logged below folds in after it, not over it.
-  const lead = recordLead(env, stored.email, {
+  // The reply desk's draft sends the ping, once it is in Gmail (`draftInquiry`).
+  const lead = recordLead(replyDesk(env) ? { ...env, VAPID_KEY: undefined } : env, stored.email, {
     event: { at: stored.at, kind: "inquiry", ref: key, note: stored.type },
     name: stored.name,
     // A service page's Inquire posts "session" with the shoot in `detail` (lib/leads/form-facts.ts).
@@ -351,6 +362,7 @@ async function storeEnquiry(
     source: company ? BRAND_SOURCE : (formSource(formData.get("source")) ?? enquirySource(context)),
     ...(company ? { company } : {}),
     ...(brief ? { plan: briefPlan(brief, picks) } : {}),
+    suggest: suggestFor(stored).suggest,
   });
   await later(lead);
   /* Their images beside it, for /admin's Inbox (`ref:<key>:<n>`, read

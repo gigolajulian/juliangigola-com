@@ -34,7 +34,8 @@ export function PrivacyColumn() {
           short note of that visit: the page you sent it from, the page you arrived on, the site that linked you here, any campaign tags on
           that link, the last twelve pages you opened, and whether you were on a phone, a tablet, or a desktop. That note is kept in your
           browser for that tab only and leaves it only with an inquiry you send. That is the complete list. Your IP address is not stored
-          with your inquiry.
+          with your inquiry. Cloudflare&rsquo;s AI service reads the inquiry to suggest the session that fits and to draft my reply, which
+          waits in my mailbox until I read it and send it myself.
         </p>
         <p>
           <strong>If you book a session or a call.</strong> The booking card collects your name, your email address, the session and the

@@ -122,7 +122,13 @@ export type LeadEvent = {
   paper?: string;
   /** Kind "mail": who it went to, which mail, and the booking it was about. */
   mail?: Sent;
+  /** Done by Claude, not by Julian or the site: an inquiry's reply drafted on its own (`lib/leads/reply/inquiry.ts`). */
+  by?: "claude";
 };
+
+/** The session a site inquiry reads as (`suggestFor`): the kind of shoot, the session that fits, its price in dollars
+    (none: by quote). Prices come from content/site.json and content/rates.json, never his own `quote`. */
+export type Suggest = { shoot: string; session?: string; price?: number };
 
 /** A mail the site sent about this person: to them (book@), or about them to hello@. */
 export type Sent = { to: "client" | "hello@"; kind: string; booking?: string };
@@ -318,6 +324,8 @@ export type Lead = {
   people?: Person[];
   plan?: ShootPlan;
   tasks?: Task[];
+  /** The latest inquiry's kind of shoot, session and price as the site read them. */
+  suggest?: Suggest;
   events: LeadEvent[];
 };
 
@@ -466,6 +474,8 @@ export type Change = {
   company?: string;
   /** An inquiry's brief as a plan (`lib/leads/shoot-brief.ts`): only while the lead has none, never over his. */
   plan?: ShootPlan;
+  /** An inquiry's kind of shoot and suggested session: the latest inquiry's replaces the last. */
+  suggest?: Suggest;
   /** Kind "abandoned": the session (event slug) and the time they had picked, and the number they typed. */
   abandoned?: { slug: string; slot?: string; extras?: string };
   phone?: string;
@@ -631,6 +641,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   if (c.source && (!next.source || isPlaceholder(next.source))) next.source = c.source.slice(0, 40);
   if (c.company && !next.company) next.company = c.company.slice(0, 80);
   if (c.plan && !next.plan) next.plan = c.plan;
+  if (c.suggest) next.suggest = c.suggest;
 
   const want = asks[event.kind];
   if (want && (rank(want) > rank(listStage(next)) || (want === "Inquiry" && isClosed(next)) || !lead)) {
