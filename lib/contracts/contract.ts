@@ -53,6 +53,18 @@ export type Signature = { name: string; email: string; ip: string; ua: string; a
 /** Path data from the pad: M, L and Q with plain numbers, nothing that could run or link. */
 export const isMark = (v: string): boolean =>
   v.length >= 8 && v.length <= 40000 && /^M[\d\s.,MLQ-]+$/.test(v) && (v.match(/\d+(\.\d+)?/g)?.length ?? 0) >= 4;
+/**
+ * The signing page's headline: the shoot as the contract names it ("Portraits, Sunday, January 3."), read from its own
+ * "Type of services" and "Date, time and location" lines. Null when it names no shoot.
+ */
+export function shootTitle(text: string): string | null {
+  const line = (k: string) => text.match(new RegExp(`^${k}:[ \\t]*(\\S.*)$`, "m"))?.[1].trim();
+  const type = line("Type of services")?.replace(/[.\s]+$/, "");
+  if (!type || /\bto be set\b/i.test(type)) return null;
+  const day = line("Date, time and location")?.match(/\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), ([A-Z][a-z]+ \d{1,2})\b/);
+  return day ? `${type}, ${day[1]}, ${day[2]}.` : `${type}.`;
+}
+
 /** First and last name at least: two words with letters in them. */
 export const isFullName = (n: string) => n.split(/\s+/).filter((w) => /\p{L}/u.test(w)).length >= 2;
 /** The drawn mark as an inline SVG. Only ever given path data that passed `isMark`. */

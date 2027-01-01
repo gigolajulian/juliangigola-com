@@ -13,7 +13,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { isEmail } from "@/lib/utils";
-import { isFullName, type PublicContract } from "@/lib/contracts/contract";
+import { isFullName, shootTitle, type PublicContract } from "@/lib/contracts/contract";
 import { SignPad } from "@/components/contracts/sign-pad";
 import { postJson } from "@/lib/http";
 import { TZ } from "@/lib/time-zone";
@@ -116,7 +116,7 @@ export function ContractSign({ id, initial }: { id: string; initial: PublicContr
       </header>
       <div className="proof-intro">
         <p className="proof-lab">{theirs ? `Contract · ${initial.role}` : "Contract"}</p>
-        <h1>{signed ? "Signed." : "Your contract."}</h1>
+        <h1>{signed ? "Signed." : (shootTitle(initial.text) ?? "Your contract.")}</h1>
       </div>
       <main className="ctr">
         <div className="ctr-who">
