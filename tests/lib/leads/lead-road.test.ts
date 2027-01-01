@@ -31,6 +31,9 @@ describe("the job's road", () => {
     expect(yes({ stage: "Quoted", asks: [{ ...ask, until: "2026-12-01" }] }).note).toBe("Now");
     const paid = roadOf(lead({ stage: "Confirmed", asks: [{ ...ask, paidAt: "2026-12-20T20:00:00Z" }] }), undefined, "2026-12-29");
     expect(paid.slice(2, 4).map((s) => `${s.name} ${s.state} ${s.note}`)).toEqual(["Yes done Dec 20", "Contract at Now"]);
+    // Last year's link doesn't date this job.
+    const old = roadOf(lead({ stage: "Confirmed", asks: [{ ...ask, paidAt: "2025-06-01T20:00:00Z" }] }), undefined, "2026-12-29");
+    expect(old[2].note).toBe("Done");
   });
   it("shows the month with the next day in it", () => {
     const days = jobDays(lead({ stage: "Shot", shootOn: "2026-12-28", invoices: [paper("1226", { b: { due: "2027-01-05" } })] as never }));

@@ -158,6 +158,14 @@ describe("an ask made by Claude or the desk (askFrom)", async () => {
     expect(askFrom(lead("Replied", { asks: [] }), {}, "2026-12-31")).toEqual({ error: "No quote on this lead. Say the amount." });
     expect(askFrom(quoted, { share: 2 }, "2026-12-31")).toHaveProperty("error");
     expect(askFrom(quoted, { amount: 0 }, "2026-12-31")).toHaveProperty("error");
+    expect(askFrom(quoted, { amount: 4375 }, "2026-12-31")).toEqual({ error: expect.stringContaining("More than the quote") });
+    expect(askFrom(quoted, { amount: "300" }, "2026-12-31")).toHaveProperty("error");
+    expect(askFrom(quoted, { amount: 300, share: 0.5 }, "2026-12-31")).toHaveProperty("error");
+  });
+  it("keeps three open links at most, and a new quote makes a new link", () => {
+    const open = (amount: number) => ({ ...ask, id: `a${amount}`, amount, quote: "Q1", until: "2099-01-01" });
+    expect(askFrom({ ...quoted, asks: [open(100), open(200), open(300)] }, {}, "2026-12-31")).toHaveProperty("error");
+    expect(askFrom({ ...quoted, asks: [{ ...open(437.5), quote: "Q0" }] }, {}, "2026-12-31")).toMatchObject({ again: false });
   });
   it("hands back the open link of the same amount, so a retry makes no second one", () => {
     const first = askFrom(quoted, {}, "2026-12-31");
@@ -174,5 +182,9 @@ describe("an ask made by Claude or the desk (askFrom)", async () => {
     expect(sent.asks?.[0].sentAt).toBe("2027-01-01T00:00:00Z");
     const other = applyLeadEvent(lead("Quoted"), "d@example.com", { event: { at: "2027-01-01T00:00:00Z", kind: "replied", ref: "m2", note: "Re: hello" } });
     expect(other.asks?.[0].sentAt).toBeUndefined();
+    const reply = applyLeadEvent(lead("Quoted"), "d@example.com", { event: { at: "2027-01-01T00:00:00Z", kind: "replied", ref: "m3", note: `Re: ${ask.for}` } });
+    expect(reply.asks?.[0].sentAt).toBe("2027-01-01T00:00:00Z");
+    const older = applyLeadEvent(lead("Quoted"), "d@example.com", { event: { at: "2026-12-01T00:00:00Z", kind: "replied", ref: "m4", note: ask.for } });
+    expect(older.asks?.[0].sentAt).toBeUndefined();
   });
 });
