@@ -120,6 +120,7 @@ export const SITE_RATES: DeskRate[] = [
   extra("time", `${EXTRA_MINUTES} more minutes`),
   extra("second", "Second graduate"),
   extra("rush", "Photos in 48 hours"),
+  extra("tether", "Live display (tethering)"),
   {
     ...extra("editorial", "Portraits, same visit"),
     // Portraits' own length and photos, and its price less the discount. The one extra that changes the deposit.

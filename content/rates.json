@@ -7,7 +7,8 @@
   "extras": {
     "time": 150,
     "second": 100,
-    "rush": 100
+    "rush": 100,
+    "tether": 100
   },
   "together": {
     "off": 100,
@@ -15,8 +16,8 @@
     "modelTestPhotos": 6
   },
   "offers": {
-    "portraits": ["time", "rush"],
-    "headshots": ["time"],
+    "portraits": ["time", "rush", "tether"],
+    "headshots": ["time", "tether"],
     "graduation": ["second", "time", "rush"],
     "digitals": ["editorial", "modeltest"]
   },

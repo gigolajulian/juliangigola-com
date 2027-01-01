@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.716
+
+A connector lets Julian's own Claude app read the Leads desk and make deposit links, off until its own sign-in is set up. The site also ignores a visitor's forged host header.
+
 ## v3.0.715
 
 An Ask Claude button on each lead suggests one next step and can draft a reply to edit. Nothing is sent, and the privacy page names Anthropic.
