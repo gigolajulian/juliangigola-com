@@ -40,7 +40,7 @@ import { loadErrorText, LOCKED } from "@/lib/admin/admin-call";
 import { errorText } from "@/lib/utils";
 import { useSiteThemeRead } from "@/lib/site-theme";
 import type { Template } from "@/lib/leads/lead-crm";
-import { localGet, localSet } from "@/lib/storage";
+import { localGet, localSet, sessionSet } from "@/lib/storage";
 import { dealOf, isClosed, isStage, leadIdOf, leadStoreKey, leadSummary, listStage, shootTag, type Lead, type LeadPatch, type LeadSummary, type Stage } from "@/lib/leads/leads";
 import { TodayDesk, useDue } from "@/components/leads/today";
 import { useWaiting } from "@/components/leads/waiting";
@@ -59,6 +59,9 @@ import { LOOK_CSS, Pill } from "@/components/leads/look";
 import { COLOR_CSS, ColorBoard, CoversDesk, shrink, tabColor, useColorMotion } from "@/components/leads/color";
 import { carded, lateLeads } from "@/lib/leads/stage-color";
 import { deskColorOn, setDeskColor } from "@/lib/flags/deskcolor";
+import { daylightOn, setDaylight } from "@/lib/flags/daylight";
+import { DAYLIGHT_CSS, DayNav, useFeed } from "@/components/leads/daylight";
+import { LEFT } from "@/components/leads/desk-calendar/page";
 import { UnsavedProvider, useHeld, useUnsavedDesk } from "@/components/leads/unsaved";
 import { YourMove } from "@/components/leads/your-move";
 import { StageRulesCtx } from "@/components/leads/stage-box";
@@ -275,6 +278,11 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   // The desk in color, on this device (lib/flags/deskcolor.ts). The other new look is a layout of its own and wins.
   const [colorOn, setColorOn] = React.useState(deskColorOn);
   const color = colorOn && !LEAD_LOOK;
+  // Daylight (lib/flags/daylight.ts) is laid over it, page by page.
+  const [dayLook, setDayLook] = React.useState(daylightOn);
+  const daylight = color && dayLook;
+  // A day pressed in the menu opens the calendar on it, drawn again when it is already open.
+  const [calJump, setCalJump] = React.useState(0);
   const [seeAs, setSeeAs] = React.useState<LeadsView>(() => {
     const v = typeof window === "undefined" ? null : localGet(VIEW_STORE);
     return v === "board" || v === "list" ? v : "covers";
@@ -558,6 +566,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
   }, [newRows]);
   // Cards come in when a page is opened and its leads are in, never when it is refreshed or a lead is closed.
   const rootRef = useColorMotion(color && !!mode, leads ? screen : "");
+  const feed = useFeed(daylight && !!leads, `${tick} ${screen === "today"}`);
   const refresh: Refresh = React.useMemo(() => ({ run, checking, note }), [run, checking, note]);
 
   const words = query.trim().toLowerCase();
@@ -1114,6 +1123,15 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                 setColorOn(on);
               }
         }
+        day={dayLook}
+        setDay={
+          LEAD_LOOK
+            ? undefined
+            : (on) => {
+                setDaylight(on);
+                setDayLook(on);
+              }
+        }
       />
     ),
     more: <More go={show} find={() => setFinding(true)} calendar={mailTab} />,
@@ -1122,7 +1140,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       <PagesDesk data={pagesWork} size={size} editing={pagesEditing} setEditing={setPagesEditing} animated={swipe} live={isStandalone()} onDirty={(d) => (pagesDirty.current = d)} />
     ) : undefined,
     money: <MoneyDesk size={size} />,
-    calendar: <CalendarDesk failed={!leads && error ? loadFailed : null} leads={allLive.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} toShoot={() => show("shoot")} />,
+    calendar: <CalendarDesk key={calJump} failed={!leads && error ? loadFailed : null} leads={allLive.filter((l) => !l.archivedAt)} size={size} open={openLead} tab={calTab} setTab={setCalTab} toShoot={() => show("shoot")} />,
     new: <NewLeadDesk leads={allLive} size={size} done={added} open={openLead} cancel={() => show("leads")} />,
     today:
       LEAD_LOOK && (leads || wait) ? (
@@ -1147,6 +1165,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
       ) : leads || wait ? (
         <TodayDesk
           top={color ? { mail, putOff, w: clearing, sel: keySel, setSel: setKeySel, add: () => show("new"), find: () => setFinding(true) } : undefined}
+          feed={daylight ? feed : undefined}
           leads={keyed || color ? allLive.map(putOff.mask) : allLive}
           size={size}
           open={openLead}
@@ -1234,11 +1253,12 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
         ) : null}
         {/* The site sets mono capitals everywhere; Astryx sets its own type inside. */}
         {/* The site's capitals are unlayered element rules, so they beat Astryx's layers; this beats them inside the desk. */}
-        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${LINE_CSS}${SHEET_CSS}${TURN_CSS}${swipe ? STILL_CSS : ""}${keyed ? KEYS_CSS : ""}${LEAD_LOOK ? WAIT_CSS + CARD_CSS + LOOK_CSS : ""}${color ? COLOR_CSS : ""}`}</style>
+        <style>{`:root [data-astryx-desk][data-astryx-desk] *,:root [data-astryx-desk][data-astryx-desk] ::placeholder{text-transform:none}${FROST_ROOM}${GLASS}${WIN_CSS}${LINE_CSS}${SHEET_CSS}${TURN_CSS}${swipe ? STILL_CSS : ""}${keyed ? KEYS_CSS : ""}${LEAD_LOOK ? WAIT_CSS + CARD_CSS + LOOK_CSS : ""}${color ? COLOR_CSS : ""}${daylight ? DAYLIGHT_CSS : ""}`}</style>
         <div
           data-astryx-desk=""
           ref={rootRef}
           data-color={color ? mode : undefined}
+          data-daylight={daylight ? "" : undefined}
           data-bars={size === "phone" ? "" : undefined}
           data-motion={swipe ? "" : undefined}
           data-glass={mode === "dark" && !LEAD_LOOK && !color ? "" : undefined}
@@ -1257,7 +1277,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
             height: "calc(100dvh - env(safe-area-inset-top))",
             textTransform: "none",
             letterSpacing: "normal",
-            ...(color ? { "--c": tabColor(screen) } : {}),
+            ...(color ? { "--c": daylight ? "oklch(.55 0 0)" : tabColor(screen) } : {}),
           } as React.CSSProperties}
         >
           <CommandPalette
@@ -1387,6 +1407,23 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                 ) : railed ? (
                   <LayoutPanel width={84} padding={0} hasDivider label="Desk">
                     <Rail needs={needs} view={screen} go={show} />
+                  </LayoutPanel>
+                ) : daylight ? (
+                  <LayoutPanel width={272} padding={0} label="Desk">
+                    <DayNav
+                      view={screen}
+                      go={show}
+                      needs={needs}
+                      feed={feed}
+                      leads={allLive}
+                      toDay={(d) => {
+                        if (!unsaved.leave()) return;
+                        sessionSet(LEFT, JSON.stringify({ view: "week", day: d }));
+                        setCalTab("bookings");
+                        setCalJump((n) => n + 1);
+                        show("calendar");
+                      }}
+                    />
                   </LayoutPanel>
                 ) : (
                   <LayoutPanel

@@ -352,7 +352,7 @@ function HapticTest() {
 }
 
 /** `color`: the desk in color on this device (lib/flags/deskcolor.ts), and its switch. */
-export function DeviceDesk({ reload, signOut, color, setColor }: { reload: () => void; signOut: () => void; color?: boolean; setColor?: (on: boolean) => void }) {
+export function DeviceDesk({ reload, signOut, color, setColor, day, setDay }: { reload: () => void; signOut: () => void; color?: boolean; setColor?: (on: boolean) => void; /** Daylight (lib/flags/daylight.ts), offered while the color is on. */ day?: boolean; setDay?: (on: boolean) => void }) {
   // The desk renders only in the browser, so these read the page directly.
   const able = typeof navigator !== "undefined" && "serviceWorker" in navigator && "PushManager" in window;
   const [on, setOn] = React.useState<boolean | null>(null);
@@ -509,6 +509,7 @@ export function DeviceDesk({ reload, signOut, color, setColor }: { reload: () =>
           <VStack gap={2}>
             <Heading level={2}>Look</Heading>
             <Switch label="Color on this device" value={!!color} onChange={setColor} />
+            {color && setDay ? <Switch label="Daylight on this device" value={!!day} onChange={setDay} /> : null}
           </VStack>
           <Divider />
         </>

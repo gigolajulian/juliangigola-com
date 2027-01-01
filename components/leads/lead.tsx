@@ -48,6 +48,7 @@ import type { Enquiry } from "@/lib/leads/enquiry";
 import { canonicalEmail } from "@/lib/seal";
 import { leadView, standingOf, type LeadView } from "@/lib/leads/lead-view";
 import {
+  isLate,
   handPayments,
   dealOf,
   isStage,
@@ -1765,7 +1766,7 @@ export function LeadDesk({
           content={
             <LayoutContent role="main" label="Lead" padding={4}>
               <style>{OVERVIEW_CSS}</style>
-              <div className="jgo" style={{ "--s": leadColor(l, now(), billLate) } as React.CSSProperties}>
+              <div className="jgo" data-late={billLate || isLate(l, now()) ? "" : undefined} style={{ "--s": leadColor(l, now(), billLate) } as React.CSSProperties}>
                 <Who l={l} lead={lead} mail={mailOk ? l.email : null} phone={phone} ig={ig} shoot={form.shoot} />
                 {lead ? <Road lead={lead} log={events} /> : null}
                 <div className="jgo-notes">

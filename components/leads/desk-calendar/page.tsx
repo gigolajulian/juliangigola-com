@@ -58,7 +58,7 @@ type View = "day" | "week" | "month";
 type Said = { n: number; text: string; undo?: () => void };
 const SAID_MS = 7000;
 /** Where he was when he opened a lead from here, so coming back lands on it. */
-const LEFT = "jg-deskcal-left";
+export const LEFT = "jg-deskcal-left";
 
 export function DeskCalendar({
   leads,
