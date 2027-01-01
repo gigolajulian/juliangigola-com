@@ -90,7 +90,6 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
   localStorage.clear();
   localStorage.setItem("jg-deskcolor", "1");
-  localStorage.setItem("jg-daylight", "1");
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: /max-width/.test(q) ? narrow : false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
 });
 afterEach(() => {
@@ -103,8 +102,8 @@ const three = () => [wrote("ana", 5), wrote("bo", 60), wrote("cy", 120)];
 const mails = () => [mailOf("ana", 5), mailOf("bo", 60), mailOf("cy", 120)];
 
 describe("Today in Daylight", () => {
-  it("is off until this device asks for it", async () => {
-    localStorage.removeItem("jg-daylight");
+  it("is the look unless this device turned it off", async () => {
+    localStorage.setItem("jg-daylight", "0");
     desk(three());
     await ready(3);
     expect(one("[data-daylight]")).toBeNull();

@@ -545,6 +545,7 @@ ${D}${X} :is(h1,h2,h3):not([data-plain] *){font-weight:600!important}
 ${D}${X}${X} :is(.jgd-mid section>h2,.jgd-rec h3,.jgt-sec h3){font-weight:400!important;letter-spacing:0!important}
 ${D} .astryx-button:not([data-plain] *):focus-visible{outline-color:var(--color-accent)!important}
 ${D} .jgt-dr mark{background:none;text-decoration:underline;text-underline-offset:4px}
+${D}${X} .astryx-badge:is([data-variant=blue],[data-variant=info],[data-variant=green],[data-variant=success],[data-variant=cyan],[data-variant=purple],[data-variant=pink],[data-variant=orange],[data-variant=yellow],[data-variant=warning]){background:var(--chip);color:var(--color-text-primary)}
 ${D} .astryx-badge[data-variant=teal]{background:var(--color-text-primary);color:var(--ground)}
 ${D} .astryx-button:not([data-plain] *){border-radius:99px}
 
