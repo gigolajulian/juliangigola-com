@@ -298,6 +298,7 @@ states its rule inline. `SPEC-home-scroll.md` citations point at
 ### components/site/photo-notice.tsx
 - 2026-10-19: two right clicks count as one ask. No menu on the page around photos.
 - 2026-10-20: One line, both ends. At this width the
+- 2026-12-31: one pane of liquid glass with lens edges, in place of the frosted card. (Julian: "I LIKE LENS EDGES, BUILD IT") Shards and tiles were turned down first.
 
 ### components/proofs/activity.tsx
 - 2026-11-19: Deliveries: every download under the address that took it, and which models went.
