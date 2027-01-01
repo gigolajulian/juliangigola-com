@@ -67,7 +67,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (as === "client") await writeContract(kv, s, contract);
   else await writeSigner(kv, s, contract);
   // The other one's signature as it stands now, not as it stood when this page opened.
-  const now: Contract = contract.second ? ((await readContract(kv, s, contract.id).catch(logged("contract sign reread"))) ?? contract) : contract;
+  const reread = contract.second ? await readContract(kv, s, contract.id).catch(logged("contract sign reread")) : null;
+  // A stale reread never drops the signature just stored.
+  const now: Contract = !reread?.second
+    ? contract
+    : as === "client"
+      ? { ...reread, signed: contract.signed }
+      : { ...reread, second: { ...reread.second, signed: contract.second!.signed } };
   const sig = (as === "client" ? contract.signed : contract.second?.signed)!;
   const role = as === "second" ? ` as ${contract.second!.role}` : "";
   const done = isComplete(now);

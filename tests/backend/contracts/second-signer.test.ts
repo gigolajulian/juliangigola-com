@@ -137,6 +137,7 @@ describe("a second signer", () => {
       // The model's mailed copy keeps the client's IP and device off it.
       const modelCopy = signedCopy(done, "second");
       expect(modelCopy.match(/203\.0\.113\.9/g)).toHaveLength(1);
+      expect(modelCopy).not.toContain("ana@example.com");
     });
 
   it("keeps the client's signature when the model signs on a page opened before it", async () => {
@@ -167,5 +168,53 @@ describe("a second signer", () => {
     await signReq(c.id, { name: "Ana Reyes", email: "ana@example.com", hash: await sha256Hex(c.text) });
     expect(await paper()).toBe("Signed");
     expect(hello.sent.at(-1)!.subject).toBe("Signed: Ana Reyes");
+  });
+
+  it("never loses the final copy when neither sign saw the other: the desk's next read marks Signed and mails both once", async () => {
+    const { c } = await sent();
+    const hash = await sha256Hex(c.text);
+    await signReq(c.id, { name: "Ana Reyes", email: "ana@example.com", hash });
+    // The model's record written as if their sign had read the contract before the client's signature landed.
+    await kv.put(
+      `contractsigner:${c.second!.token}`,
+      await (
+        await seal()
+      ).seal({
+        contract: c.id,
+        token: c.second!.token,
+        signed: {
+          name: "Jo Park",
+          email: "jo@example.com",
+          ip: "",
+          ua: "",
+          at: "2026-11-21T00:00:00Z",
+          hash,
+          mark: "M40 120 Q80 60 120 110 Q160 150 200 90",
+        },
+      }),
+    );
+    expect(await paper()).toBe("Sent");
+    client.sent.length = 0;
+    await GET(admin("GET", undefined, `?lead=${LEAD}`));
+    expect(await paper()).toBe("Signed");
+    expect(client.sent.map((m) => m.to).sort()).toEqual(["ana@example.com", "jo@example.com"]);
+    await GET(admin("GET", undefined, `?lead=${LEAD}`));
+    expect(client.sent).toHaveLength(2);
+  });
+
+  it("will not retire a link that has already signed, or start over a half-signed contract", async () => {
+    const { c } = await sent();
+    await signReq(c.second!.token, { name: "Jo Park", email: "jo@example.com", hash: await sha256Hex(c.text) });
+    const stale = { ...c, second: { name: JO.name, email: "jo2@example.com", role: "Model" } };
+    expect((await PATCH(admin("PATCH", { id: c.id, to: c.to, text: c.text, second: stale.second }))).status).toBe(409);
+    expect((await POST(admin("POST", { lead: LEAD }))).status).toBe(409);
+    expect((await stored(c.id)).second!.signed!.name).toBe("Jo Park");
+  });
+
+  it("is not Signed when the two signed different texts", async () => {
+    const { isComplete } = await import("@/lib/contracts/contract");
+    const sig = (hash: string) => ({ name: "X Y", email: "x@example.com", ip: "", ua: "", at: "2026-11-21T00:00:00Z", hash });
+    expect(isComplete({ signed: sig("a"), second: { token: "t", name: "Jo", email: "", role: "Model", signed: sig("b") } })).toBe(false);
+    expect(isComplete({ signed: sig("a"), second: { token: "t", name: "Jo", email: "", role: "Model", signed: sig("a") } })).toBe(true);
   });
 });

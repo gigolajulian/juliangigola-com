@@ -65,7 +65,8 @@ export type SubjectExport = {
   /** Their line on another client's lead (an art director on a shoot, say). */
   onOtherLeads: Person[];
   enquiries: Omit<Enquiry, "read">[];
-  contract: Contract | null;
+  /** The second signer shows as name, role and when only. */
+  contract: (Omit<Contract, "second"> & { second?: { name: string; role: string; signedAt?: string } }) | null;
   galleries: GalleryCopy[];
   /** The reply desk's copies of their email to hello@ and his replies to them, and their Contacts row (D1 `jg-mail`), when the desk holds any. */
   replyDesk?: Awaited<ReturnType<typeof personRows>>;
@@ -134,7 +135,11 @@ export async function subjectExport(kv: KV, s: Sealer, email: string, now = new 
   const activity = stored
     ? await tryOpen("activity log", unreadable, [], async () => (await readLog(kv, s, id)).map(({ m, ...e }) => (void m, e)))
     : [];
-  const contract = stored ? await tryOpen("contract", unreadable, null, () => contractOf(kv, s, id)) : null;
+  const theirs = stored ? await tryOpen("contract", unreadable, null, () => contractOf(kv, s, id)) : null;
+  // A second signer is someone else: their name and when they signed, never their email, IP or device.
+  const contract = theirs?.second
+    ? { ...theirs, second: { name: theirs.second.name, role: theirs.second.role, ...(theirs.second.signed ? { signedAt: theirs.second.signed.at } : {}) } }
+    : theirs;
 
   const onOtherLeads: Person[] = [];
   const other = await kv.get(personKey(id));

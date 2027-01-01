@@ -130,7 +130,9 @@ export function ContractBlock({
                 ? o.contract?.second
                   ? `Link copied. Copy ${o.contract.second.name}'s own link from Details.`
                   : "Link copied."
-                : "Saved."),
+                : o.contract?.sentAt && o.contract.second && o.contract.second.token !== c.second?.token
+                  ? `Saved. ${o.contract.second.name} has a new link: the old one no longer works. Send or copy it from Details.`
+                  : "Saved."),
         );
       })
       .catch((e: unknown) => setNote(errorText(e)));
@@ -153,10 +155,12 @@ export function ContractBlock({
             <Text>
               {x.name}, {x.role}: {x.signed ? `signed ${stampPT(x.signed.at)}` : "waiting"}
             </Text>
-            {x.slot === "second" && !x.signed && c.sentAt ? (
+            {!x.signed && c.sentAt ? (
               <>
-                <Button label="Copy link" variant="ghost" size="sm" isDisabled={waits} onClick={() => copyLink(true)} />
-                {c.second!.email ? <Button label="Send again" variant="ghost" size="sm" isDisabled={waits} onClick={resend} /> : null}
+                <Button label="Copy link" variant="ghost" size="sm" isDisabled={waits} onClick={() => copyLink(x.slot === "second")} />
+                {x.slot === "second" && c.second!.email ? (
+                  <Button label="Send again" variant="ghost" size="sm" isDisabled={waits} onClick={resend} />
+                ) : null}
               </>
             ) : null}
           </HStack>
@@ -193,7 +197,7 @@ export function ContractBlock({
       <TextArea label="Contract" value={edit.text} onChange={(v) => setEdit({ ...edit, text: v })} rows={14} />
       {edit.second ? (
         <VStack gap={2}>
-          <Text weight="bold">Second signer</Text>
+          <Text weight="semibold">Second signer</Text>
           <TextInput label="Name" value={edit.second.name} onChange={setSecond("name")} />
           <TextInput label="Email, optional" value={edit.second.email} onChange={setSecond("email")} />
           <TextInput label="Role" value={edit.second.role} onChange={setSecond("role")} />

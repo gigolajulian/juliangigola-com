@@ -15,6 +15,8 @@ import {
   contractFill,
   isComplete,
   isLocked,
+  signerKey,
+  signersOf,
   signersUnnamed,
   fromLines,
   readContract,
@@ -35,7 +37,7 @@ import { getOwn } from "@/lib/leads/own-store";
 import { BOTH, ownRate, pairPaper, SITE_RATES, sessionWord, siteRateOf, type DeskRate } from "@/lib/leads/rates";
 import { isEarlier, termsOf, thisJob } from "@/lib/proofs/terms";
 import { readLog } from "@/lib/leads/activity-log";
-import { contractMail, sendClient } from "@/lib/proofs/proof-mail";
+import { contractMail, sendClient, signedMail } from "@/lib/proofs/proof-mail";
 import { confirmNeeds } from "@/lib/leads/job";
 import { yesAsked } from "@/lib/leads/deal-rules";
 import { quoteOk, WON, type Lead, type LeadEvent } from "@/lib/leads/leads";
@@ -147,8 +149,15 @@ export async function GET(request: Request) {
   // Two people signing at the same moment can each miss the other: the lead catches up here.
   if (c?.second && isComplete(c)) {
     const l = await readLead(g.kv, g.s, lead).catch(logged("contract lead catch up"));
-    if (l && l.contract !== "Signed")
+    if (l && l.contract !== "Signed") {
       await contractStep(g.kv, g.s, lead, "Signed", { at: c.second.signed!.at, kind: "contract", ref: `signed:${c.id}`, note: c.signed!.name });
+      // Neither sign saw the other, so nobody got the final copy: it goes now, once (the lead is Signed from here).
+      await Promise.all(
+        signersOf(c).map((x) =>
+          sendClient(g.env.CLIENT_EMAIL, x.signed!.email, signedMail(c, { html: signedCopy(c, x.slot), filename: copyName(c) }, x.slot)),
+        ),
+      );
+    }
   }
   return json({ contract: c, url: c ? contractUrl(c.id) : null });
 }
@@ -218,6 +227,8 @@ export async function POST(request: Request) {
   if (!t) return json({ error: "Add a contract template first." }, 400);
   const before = await openOr("contract before new", contractOf(g.kv, g.s, b.lead));
   if (before instanceof Response) return before;
+  if (before && isLocked(before) && !isComplete(before))
+    return json({ error: "One of them has signed this contract. Wait for the other signature before starting a new one." }, 409);
   if (b.fresh && before && !isComplete(before)) return json({ error: "They already have a contract that is not signed. Open that one." }, 409);
   const own = siteRateOf(lead.kind);
   let rate = own;
@@ -281,6 +292,10 @@ export async function PATCH(request: Request) {
   }
   const d = cleanDraft(b);
   if ("error" in d) return json(d, 400);
+  // The desk may not have seen their signature yet: a change that would retire their link waits, so it is never orphaned.
+  const was = before.second;
+  if (was && (d.second === null || (d.second && (d.second.name !== was.name || d.second.email !== was.email))) && (await g.kv.get(signerKey(was.token))))
+    return json({ error: "Signed contracts are locked." }, 409);
   const at = new Date().toISOString();
   let c = draft(before, before.lead, d, at);
   if ("error" in c) return json(c, 409);

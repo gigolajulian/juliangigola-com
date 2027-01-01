@@ -85,7 +85,8 @@ export type Contract = {
 /** Anyone has signed: the text and the signers are locked. */
 export const isLocked = (c: Pick<Contract, "signed" | "second">) => !!c.signed || !!c.second?.signed;
 /** Everyone has signed: the contract is Signed. */
-export const isComplete = (c: Pick<Contract, "signed" | "second">) => !!c.signed && (!c.second || !!c.second.signed);
+export const isComplete = (c: Pick<Contract, "signed" | "second">) =>
+  !!c.signed && (!c.second || (!!c.second.signed && c.second.signed.hash === c.signed.hash));
 /** When the last one signed. */
 export const doneAt = (c: Pick<Contract, "signed" | "second">) =>
   isComplete(c) ? [c.signed!.at, c.second?.signed?.at ?? ""].sort().at(-1) : undefined;
@@ -379,7 +380,9 @@ export function signedCopy(c: Contract, forWho: Slot | "desk" = "desk"): string 
         ]),
         ...(two ? all.filter((x) => !x.signed).map((x): [string, string] => [`${x.role}`, `${x.name}, not signed yet`]) : []),
         ...(c.sentAt ? ([["Sent by", `Julian Gigola, ${stamp(c.sentAt)}`]] as [string, string][]) : []),
-        ["SHA-256 of the text", sigs[0].signed!.hash],
+        ...(new Set(sigs.map((x) => x.signed!.hash)).size > 1
+          ? sigs.map(({ role, signed: s }): [string, string] => [`SHA-256 of the text (${role})`, s!.hash])
+          : ([["SHA-256 of the text", sigs[0].signed!.hash]] as [string, string][])),
         ["Contract", contractUrl(forWho === "second" && c.second ? c.second.token : c.id)],
       ]
     : [["Status", "Not signed yet"]];
@@ -389,7 +392,7 @@ export function signedCopy(c: Contract, forWho: Slot | "desk" = "desk"): string 
 <title>Contract, ${esc(c.to.name)}</title>
 <style>body{margin:0;background:#fff;color:#141211;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}main{max-width:680px;margin:0 auto;padding:48px 24px}h1{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 24px}.who{display:flex;gap:48px;flex-wrap:wrap;margin-bottom:32px;color:#515354}.text{white-space:pre-wrap;border-top:1px solid #ddd;padding-top:24px}.sigs{display:flex;gap:40px;flex-wrap:wrap}.sigs p{margin:8px 0 0;color:#515354;font-size:12px}.sig{margin-top:40px;padding-bottom:6px;border-bottom:1px solid #141211;width:300px;color:#141211}.sig svg{display:block}.sig i{font:italic 28px/1.6 Georgia,serif}table{border-collapse:collapse;width:100%;margin-top:40px;font-size:12px}td{border-top:1px solid #ddd;padding:8px 0;vertical-align:top;word-break:break-all}td:first-child{color:#515354;width:34%}</style>
 </head><body><main><h1>Contract</h1>
-<div class="who"><div>${(c.from ?? ["Julian Gigola"]).map(esc).join("<br>")}</div><div>${[c.to.name, c.to.email, c.to.address ?? ""].filter(Boolean).map(esc).join("<br>")}</div></div>
+<div class="who"><div>${(c.from ?? ["Julian Gigola"]).map(esc).join("<br>")}</div><div>${(forWho === "second" ? [c.to.name] : [c.to.name, c.to.email, c.to.address ?? ""]).filter(Boolean).map(esc).join("<br>")}</div></div>
 <div class="text">${esc(c.text)}</div>
 <div class="sigs">${sigs.map(({ role, signed: s }) => `<div><div class="sig">${mark(s!)}</div>${two ? `<p>${esc(s!.name)}, ${esc(role)}<br>${esc(stamp(s!.at))}</p>` : ""}</div>`).join("")}</div>
 <table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
