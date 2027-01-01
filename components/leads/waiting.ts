@@ -53,7 +53,7 @@ export function useWaiting(putOff: PutOff) {
     return () => all.forEach(clearTimeout);
   }, []);
   // The words are only here: closing the page now would send nothing and lose them, so the browser asks.
-  const loses = Object.values(gone).includes(Infinity) || !!(write && texts[write]?.trim());
+  const loses = Object.values(gone).includes(Infinity) || Object.values(texts).some((t) => t.trim());
   React.useLayoutEffect(() => {
     if (!loses) return;
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -171,6 +171,8 @@ export function useWaiting(putOff: PutOff) {
     load,
     again,
     send,
+    /** A reply to them is counting down. */
+    leaving: (id: string) => gone[id] === Infinity,
     /** Answered, until they write again: here, or (after a reload, or from another device) by a tracked email that left within
         SYNC_MS. The Gmail sync says so on the lead itself a few minutes later. */
     answered: (l: LeadSummary) => {

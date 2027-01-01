@@ -3,7 +3,8 @@
 /* ── contracts in the desk ────────────────────────────────────────
  * Contracts in Leads. On a lead: pick a
  * template, the text fills from the lead, edit it, Send (mail) or Copy
- * link. Where a yes is asked for (`yesAsked`) both wait for a yes to the quote. Signed: who and when, and the signed copy to download. In
+ * link. Where a yes is asked for (`yesAsked`) both wait for a yes to the quote. Signed: who and when, and the signed copy to download.
+ * A second signer (a model) is added in the sheet: they get their own link, and Details lists each signer while one waits. In
  * Settings: the contract templates. All through /api/contract.
  * ─────────────────────────────────────────────────────────────── */
 
@@ -21,7 +22,15 @@ import { useUnsaved } from "@/components/leads/unsaved";
 import { dayLabel } from "@/lib/leads/lead-desk";
 import { errorText } from "@/lib/utils";
 import type { Lead } from "@/lib/leads/leads";
-import type { Contract, ContractTemplate } from "@/lib/contracts/contract";
+import { contractUrl, doneAt, isComplete, isLocked, signersOf, type Contract, type ContractTemplate } from "@/lib/contracts/contract";
+
+/** The sheet's fields: the client, the words, and a second signer (null: none). */
+type Edit = Pick<Contract, "to" | "text"> & { second: { name: string; email: string; role: string } | null };
+const editOf = (c: Contract): Edit => ({
+  to: c.to,
+  text: c.text,
+  second: c.second ? { name: c.second.name, email: c.second.email, role: c.second.role } : null,
+});
 
 type Got = { contract: Contract | null; url: string | null; error?: string; /** The lead as a send left it. */ lead?: Lead };
 const api = <T,>({ path = "", ...init }: RequestInit & { path?: string } = {}) => adminCall<T>(`/api/contract${path}`, init);
@@ -53,7 +62,7 @@ export function ContractBlock({
   const [got, setGot] = React.useState<Got | null>(null);
   const [templates, setTemplates] = React.useState<ContractTemplate[]>([]);
   const [pick, setPick] = React.useState<string>("");
-  const [edit, setEdit] = React.useState<Pick<Contract, "to" | "text"> | null>(null);
+  const [edit, setEdit] = React.useState<Edit | null>(null);
   const [note, setNote] = React.useState<string | null>(null);
   // Said under Make contract: without the list, a new contract would go out on no template.
   const [noTemplates, setNoTemplates] = React.useState(false);
@@ -79,7 +88,7 @@ export function ContractBlock({
   }, [leadId]);
 
   const c = got?.contract ?? null;
-  useUnsaved(edit, edit && c ? { to: c.to, text: c.text } : edit);
+  useUnsaved(edit, edit && c ? editOf(c) : edit);
   const shown = (o: Got) => {
     setGot(o);
     setEdit(null);
@@ -88,7 +97,7 @@ export function ContractBlock({
     api<Got>({ method: "POST", body: JSON.stringify({ lead: leadId, template: pick }) })
       .then((o) => {
         setGot(o);
-        setEdit({ to: o.contract!.to, text: o.contract!.text });
+        setEdit(editOf(o.contract!));
         setNote(null);
       })
       .catch((e: unknown) => setNote(errorText(e)));
@@ -104,10 +113,10 @@ export function ContractBlock({
       .catch((e: unknown) => setNote(errorText(e)));
   };
   // The link of a sent one again. Under the rules the server is asked first: the yes may be gone.
-  const copyLink = async () => {
-    let url = got!.url!;
+  const copyLink = async (theirs = false) => {
+    let url = theirs ? contractUrl(c!.second!.token) : got!.url!;
     try {
-      if (yesAsked()) ({ url } = await api<{ url: string }>({ path: `?link=${c!.id}` }));
+      if (yesAsked()) ({ url } = await api<{ url: string }>({ path: `?link=${c!.id}${theirs ? "&as=second" : ""}` }));
     } catch (e) {
       return setNote(errorText(e));
     }
@@ -124,30 +133,86 @@ export function ContractBlock({
         // Before the clipboard, which may wait on him: the lead's new version is on the page with the sent line.
         if (send) changed(o.lead);
         if (send === "link" && o.url) await navigator.clipboard.writeText(o.url).catch(() => undefined);
-        setNote(send === "mail" ? `Sent to ${o.contract?.to.email}.` : send === "link" ? "Link copied." : "Saved.");
+        setNote(
+          o.error ??
+            (send === "mail"
+              ? `Sent to ${[o.contract?.to.email, o.contract?.second?.email].filter(Boolean).join(" and ")}.`
+              : send === "link"
+                ? o.contract?.second
+                  ? `Link copied. Copy ${o.contract.second.name}'s own link from Details.`
+                  : "Link copied."
+                : o.contract?.sentAt && o.contract.second && o.contract.second.token !== c.second?.token
+                  ? `Saved. ${o.contract.second.name} has a new link: the old one no longer works. Send or copy it from Details.`
+                  : "Saved."),
+        );
       })
       .catch((e: unknown) => setNote(errorText(e)));
   };
+  const voidIt = () =>
+    window.confirm(
+      `Void this contract? Both links stop working, and ${signersOf(c!)
+        .filter((x) => x.signed)
+        .map((x) => x.name)
+        .join(" and ")} gets an email that it was cancelled. Then make a new one.`,
+    ) &&
+    api<Got & { mailed?: boolean }>({ method: "PATCH", body: JSON.stringify({ id: c!.id, void: true }) })
+      .then((o) => {
+        shown(o);
+        if (o.lead) changed(o.lead);
+        setNote(o.mailed === false ? "Voided. The cancel email did not go out: tell them yourself." : "Voided. Make a new contract below.");
+      })
+      .catch((e: unknown) => setNote(errorText(e)));
+  const resend = () =>
+    api<Got>({ method: "PATCH", body: JSON.stringify({ id: c!.id, resend: "second" }) })
+      .then(() => setNote(`Sent to ${c!.second!.email}.`))
+      .catch((e: unknown) => setNote(errorText(e)));
 
   // The signed copy, or the words while they are edited: the block turns into it, and the line opens it under itself.
   const set = (k: keyof Contract["to"]) => (v: string) => setEdit((x) => x && { ...x, to: { ...x.to, [k]: v } });
-  const sheet = c?.signed ? (
+  const setSecond = (k: "name" | "email" | "role") => (v: string) => setEdit((x) => x && x.second && { ...x, second: { ...x.second, [k]: v } });
+  const done = !!c && isComplete(c);
+  const hash = c?.signed?.hash ?? c?.second?.signed?.hash;
+  const sheet = c && isLocked(c) ? (
     <VStack gap={2}>
-      <Text>
-        Signed by {c.signed.name}, {stampPT(c.signed.at)}
-      </Text>
+      {c.second ? (
+        signersOf(c).map((x) => (
+          <HStack key={x.slot} gap={2} wrap="wrap" vAlign="center">
+            <Text>
+              {x.name}, {x.role}:{" "}
+              {x.signed
+                ? `signed ${stampPT(x.signed.at)}`
+                : x.slot === "second" && c.second!.resign
+                  ? `signed an older version ${stampPT(c.second!.resign)}, needs to sign the new text`
+                  : "waiting"}
+            </Text>
+            {!x.signed && c.sentAt ? (
+              <>
+                <Button label="Copy link" variant="ghost" size="sm" isDisabled={waits} onClick={() => copyLink(x.slot === "second")} />
+                {x.slot === "second" && c.second!.email ? (
+                  <Button label="Send again" variant="ghost" size="sm" isDisabled={waits} onClick={resend} />
+                ) : null}
+              </>
+            ) : null}
+          </HStack>
+        ))
+      ) : (
+        <Text>
+          Signed by {c.signed!.name}, {stampPT(c.signed!.at)}
+        </Text>
+      )}
       <Text type="code" size="xsm" color="secondary">
-        SHA-256 {c.signed.hash.slice(0, 16)}
+        SHA-256 {hash?.slice(0, 16)}
       </Text>
       <HStack gap={2} wrap="wrap">
         <Button
-          label="Download signed copy"
+          label={done ? "Download signed copy" : "Download copy so far"}
           variant="secondary"
           size="sm"
           onClick={() => downloadCopy(c).catch((e: unknown) => setNote(errorText(e)))}
         />
         {got?.url ? <Button label="Open" variant="ghost" size="sm" onClick={() => open(got!.url!, "_blank", "noreferrer")} /> : null}
-        <Button label="New contract" variant="ghost" size="sm" onClick={make} />
+        {done ? <Button label="New contract" variant="ghost" size="sm" onClick={make} /> : null}
+        {!done && c.second ? <Button label="Void contract" variant="ghost" size="sm" isDisabled={waits} onClick={voidIt} /> : null}
       </HStack>
       {note ? (
         <Text size="sm" color="secondary" role="status">
@@ -161,6 +226,29 @@ export function ContractBlock({
       <TextInput label="Client email" value={edit.to.email} onChange={set("email")} />
       <TextInput label="Client address" value={edit.to.address ?? ""} onChange={set("address")} />
       <TextArea label="Contract" value={edit.text} onChange={(v) => setEdit({ ...edit, text: v })} rows={14} />
+      {edit.second ? (
+        <VStack gap={2}>
+          <Text weight="semibold">Second signer</Text>
+          <TextInput label="Name" value={edit.second.name} onChange={setSecond("name")} />
+          <TextInput label="Email, optional" value={edit.second.email} onChange={setSecond("email")} />
+          <TextInput label="Role" value={edit.second.role} onChange={setSecond("role")} />
+          <Text size="sm" color="secondary">
+            {"Send mails each person their own link. With no email, copy their link from Details. {second} and {role} in the text become their name and role."}
+          </Text>
+          <HStack>
+            <Button label="Remove second signer" variant="ghost" size="sm" onClick={() => setEdit({ ...edit, second: null })} />
+          </HStack>
+        </VStack>
+      ) : (
+        <HStack>
+          <Button
+            label="Add a second signer"
+            variant="ghost"
+            size="sm"
+            onClick={() => setEdit({ ...edit, second: { name: "", email: "", role: "Model" } })}
+          />
+        </HStack>
+      )}
       <HStack gap={2} wrap="wrap">
         {waits ? (
           <>
@@ -200,12 +288,14 @@ export function ContractBlock({
       ? (note ?? "Loading")
       : !c
         ? "Not started"
-        : c.signed
-          ? `Signed ${dayLabel(c.signed.at)}`
-          : c.sentAt
+        : done
+          ? `Signed ${dayLabel(doneAt(c)!)}`
+          : isLocked(c)
+            ? `Sent ${dayLabel(c.sentAt!)}, signed 1 of 2`
+            : c.sentAt
             ? `Sent ${dayLabel(c.sentAt)}, not signed`
             : "Prepared, not sent";
-    const openSheet = () => setEdit({ to: c!.to, text: c!.text });
+    const openSheet = () => setEdit(editOf(c!));
     return (
       <>
         <div className="jgl-ln">
@@ -216,14 +306,14 @@ export function ContractBlock({
               {templatePick}
               <Pill label="Prepare" onClick={make} />
             </>
-          ) : c.signed ? (
+          ) : isLocked(c) ? (
             <Pill label="Details" aria-expanded={details} onClick={() => setDetails(!details)} />
           ) : edit ? null : (
             <>
               <Pill label="Edit" onClick={openSheet} />
               {c.sentAt ? (
                 got.url ? (
-                  <Pill label={waits ? "Copy link after their yes" : "Copy link"} isDisabled={waits} onClick={copyLink} />
+                  <Pill label={waits ? "Copy link after their yes" : "Copy link"} isDisabled={waits} onClick={() => copyLink()} />
                 ) : null
               ) : waits ? (
                 <Pill label="Send after their yes" isDisabled />
@@ -235,7 +325,7 @@ export function ContractBlock({
             </>
           )}
         </div>
-        {got && (edit || (c?.signed && details)) ? (
+        {got && (edit || (c && isLocked(c) && details)) ? (
           <div className="jgl-sheet">{sheet}</div>
         ) : got && (note || (!c && noTemplates)) ? (
           <div className="jgl-sheet">
@@ -271,14 +361,14 @@ export function ContractBlock({
       <HStack gap={2} wrap="wrap" vAlign="center">
         {c ? (
           <>
-            <Button label="Edit" variant="secondary" size="sm" onClick={() => setEdit({ to: c.to, text: c.text })} />
+            <Button label="Edit" variant="secondary" size="sm" onClick={() => setEdit(editOf(c))} />
             {c.sentAt && got.url ? (
               <Button
                 label={waits ? "Copying the link waits for their yes" : "Copy link"}
                 variant="ghost"
                 size="sm"
                 isDisabled={waits}
-                onClick={copyLink}
+                onClick={() => copyLink()}
               />
             ) : null}
             {c.sentAt ? null : <Button label="Delete draft" variant="ghost" size="sm" onClick={remove} />}

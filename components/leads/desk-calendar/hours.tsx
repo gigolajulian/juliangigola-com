@@ -10,7 +10,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { DateInput } from "@astryxdesign/core/DateInput";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Switch } from "@astryxdesign/core/Switch";
-import { DRIFT, HOLD_MS, Hours as HourNames, useStill } from "@/components/leads/desk-calendar/grid";
+import { DRIFT, HOLD_MS, Hours as HourNames, rgb, useStill } from "@/components/leads/desk-calendar/grid";
 import { bounds, clamp, fullDay, openOn, plus, singleDates, snap, span, tm } from "@/components/leads/desk-calendar/model";
 import { Head, timeOptions } from "@/components/leads/desk-calendar/side";
 import type { Hours, Window } from "@/lib/booking/rules";
@@ -25,7 +25,10 @@ export function HoursBoard({
   booked,
   save,
   reads,
+  rows,
 }: {
+  /** A phone in Daylight: a row a day, its open hours lit under it, and no grid. */
+  rows?: boolean;
   hours: Hours;
   today: string;
   /** How many bookings to come a weekday's new window would leave outside it. */
@@ -106,10 +109,17 @@ export function HoursBoard({
     </div>
   );
   const dates = singleDates(hours, today);
+  const part = (m: number) => ((m - A) / (Z - A)) * 100;
+  const sky = `linear-gradient(90deg,${Array.from({ length: (Z - A) / 30 + 1 }, (_, i) => rgb(today, Math.min(A + i * 30, 1439))).join(",")})`;
+  const bar = (w: Window | null) => (
+    <div className="dkc-bar" aria-hidden="true">
+      {w ? <i style={{ background: sky, clipPath: `inset(0 ${100 - part(Math.max(w[1], w[0] + 30))}% 0 ${part(w[0])}% round 6px)` }} /> : null}
+    </div>
+  );
 
   return (
-    <div className="dkc-cw dkc-av">
-      <div ref={grid} className="dkc-gridw">
+    <div className="dkc-cw dkc-av" data-rows={rows ? "" : undefined}>
+      <div ref={grid} className="dkc-gridw" hidden={rows}>
         <div className="dkc-gh" style={{ "--cols": 7 } as React.CSSProperties}>
           <div />
           {WEEK.map((i) => (
@@ -149,12 +159,20 @@ export function HoursBoard({
       <aside className="dkc-side" aria-label="Your hours">
         <section>
           <Head title="Every week" sub="First and last start, Pacific" />
+          {rows ? (
+            <div className="dkc-scale" aria-hidden="true">
+              {[A, (A + Z) / 2, Z].map((m) => (
+                <span key={m}>{tm(m)}</span>
+              ))}
+            </div>
+          ) : null}
           {WEEK.map((i) => {
             const w = hours.week[i];
             return (
               <div key={i} className="dkc-hd">
                 <Switch label={NAMES[i]} value={!!w} onChange={(on) => setWeek(i, on ? USUAL : null)} />
                 {w ? times(NAMES[i], w, (x) => setWeek(i, x)) : <span className="dkc-s">Closed</span>}
+                {rows ? bar(w) : null}
               </div>
             );
           })}

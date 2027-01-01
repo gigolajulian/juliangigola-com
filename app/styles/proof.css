@@ -460,6 +460,20 @@ html:has(.proof[data-wall])::-webkit-scrollbar{display:none}
 .ctr-alt:hover{color:var(--foreground)}
 .ctr-mark{width:min(300px,100%);aspect-ratio:3/1;margin-top:-12px;border-bottom:1px solid var(--foreground);margin-bottom:16px;display:flex;align-items:center}
 .ctr-mark svg{width:100%;height:100%;display:block}
+/* Two signers: who signs and where each stands, above the form; every mark once signed. */
+.ctr-sigs{border-top:1px solid var(--p-hl);padding:24px 0 0;font:13px/1.65 var(--p-mono)}
+.ctr-sigs ol{list-style:none;margin:8px 0 0;padding:0}
+.ctr-sigs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:12px 0;border-bottom:1px solid var(--p-hl)}
+.ctr-sigs small{font-size:inherit;color:var(--muted-foreground)}
+.ctr-sigs em{font-style:normal;color:var(--accent)}
+.ctr-sigs li>span:last-child{text-align:right;color:var(--muted-foreground)}
+.ctr-sigs li>span[data-ok]{color:var(--foreground)}
+.ctr-sigs+.ctr-bar+.ctr-sign,.ctr-sigs+.ctr-sign{border-top:0}
+.ctr-marks{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px}
+.ctr-marks p{margin:0}
+.ctr-marks .ctr-mark{margin-top:0;margin-bottom:8px}
+.ctr-mark[data-wait]{border-bottom:1px dashed var(--p-hl)}
+@media (max-width:767px){.ctr-marks{grid-template-columns:1fr;gap:16px}}
 
 /* delivery by model: a card per model, the number on the cover's top right, its own zip */
 .dlv-dl{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px}

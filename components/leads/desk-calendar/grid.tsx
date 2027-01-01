@@ -6,9 +6,12 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import * as React from "react";
-import { clamp, dateNo, fullDay, lanes, shortDay, snap, span, tm, type Draft, type Item } from "@/components/leads/desk-calendar/model";
+import { clamp, dateNo, fullDay, instant, lanes, shortDay, snap, span, tm, type Draft, type Item } from "@/components/leads/desk-calendar/model";
 import { KIND, spoken } from "@/components/leads/desk-calendar/parts";
+import { Daylit } from "@/components/leads/page-head";
 import type { Window } from "@/lib/booking/rules";
+import { sun } from "@/lib/booking/sky";
+import { skyAt } from "@/lib/leads/daylight";
 
 export const HOLD_MS = 340;
 /** How far a finger may drift while it holds, and a mouse before it is a drag, in px. */
@@ -75,6 +78,7 @@ export function HoursGrid({
   onDay: (day: string) => void;
   onTurn: (n: 1 | -1) => void;
 }) {
+  const daylit = React.useContext(Daylit);
   const root = React.useRef<HTMLDivElement>(null);
   const cursor = React.useRef<HTMLButtonElement>(null);
   const [drag, setDrag] = React.useState<Drag | null>(null);
@@ -83,6 +87,7 @@ export function HoursGrid({
   const live = React.useRef<{ lifted: boolean; stop: () => void } | null>(null);
   const skip = React.useRef(false);
 
+  const sunset = sun(day).set * 60;
   const y = (m: number) => `calc(var(--h) * ${((clamp(m, A, Z) - A) / 60).toFixed(4)})`;
   const tall = (a: number, b: number) => `calc(var(--h) * ${((clamp(b, A, Z) - clamp(a, A, Z)) / 60).toFixed(4)})`;
   const place = (m: number, n: number): React.CSSProperties => ({ top: y(m), height: `max(22px, ${tall(m, n)})` });
@@ -292,7 +297,8 @@ export function HoursGrid({
         </div>
       )}
       <div className="dkc-gb" style={{ "--cols": days.length, "--n": (Z - A) / 60 } as React.CSSProperties}>
-        <Hours range={[A, Z]} />
+        <Hours range={[A, Z]} sky={daylit ? day : undefined} />
+        {daylit && sunset > A && sunset < Z ? <div className="dkc-sun" aria-hidden="true" style={{ top: y(sunset), borderColor: rgb(day, sunset) }} /> : null}
         {days.map((d, i) => {
           const on = items.filter((x) => x.day === d && !x.allDay);
           const w = openAt(d);
@@ -301,6 +307,7 @@ export function HoursGrid({
             <div
               key={d}
               className="dkc-dc"
+              data-on={d === day ? "" : undefined}
               data-d={d}
               data-col={i}
               onPointerDown={(e) => e.target === e.currentTarget && begin(e, "new", d)}
@@ -331,6 +338,7 @@ export function HoursGrid({
                     type="button"
                     className={`dkc-ev dkc-k-${x.kind}${small ? " dkc-sm" : ""}${small && e - x.s > 45 ? " dkc-thin" : ""}${flown && x.id === flown.id ? " dkc-ghost" : ""}`}
                     data-ev={x.id}
+                    data-past={x.day < now.day || (x.day === now.day && x.e <= now.min) ? "" : undefined}
                     aria-pressed={sel === x.id}
                     aria-label={`${spoken(x)}, ${fullDay(x.day)}${mine ? ". Enter opens it, M moves it" : ""}`}
                     style={{ ...place(x.s, e), left: `calc(3px + (100% - 8px) / ${of} * ${lane})`, width: `calc((100% - 8px) / ${of} - ${of > 1 ? 2 : 0}px)` }}
@@ -373,10 +381,13 @@ export function HoursGrid({
   );
 }
 
-/** The hours down the left, shared with the weekly hours. */
-export function Hours({ range: [A, Z] }: { range: [number, number] }) {
+export const rgb = (day: string, m: number) => `rgb(${skyAt(instant(day, m)).join(" ")})`;
+/** The hours down the left, shared with the weekly hours. `sky`: the day whose light runs down beside them. */
+export function Hours({ range: [A, Z], sky }: { range: [number, number]; sky?: string }) {
+  const stops = sky ? Array.from({ length: (Z - A) / 30 + 1 }, (_, i) => rgb(sky, Math.min(A + i * 30, 1439))) : null;
   return (
     <div className="dkc-hrs" aria-hidden="true">
+      {stops ? <i style={{ background: `linear-gradient(${stops.join(",")})` }} /> : null}
       {Array.from({ length: (Z - A) / 60 }, (_, i) => (
         <span key={i}>{tm(A + i * 60)}</span>
       ))}

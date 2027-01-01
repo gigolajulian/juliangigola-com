@@ -6,6 +6,26 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.721
+
+Photos bend, smear and split into red and blue as they pass the sides of the photo viewer, the San Jose strip, the shoot tiles and the client bar.
+
+## v3.0.720
+
+The notice on a double right-click of a photo is now a pane of glass that bends the photo behind it.
+
+## v3.0.719
+
+A contract can have a second signer, such as the model. Each signs with their own link, and it counts as signed once both have. A half-signed one can be voided and started over.
+
+## v3.0.718
+
+The Leads desk has a new look, Daylight: a grey desk with Today and Leads on one line of time in the sky's colors, on every page. On by default, with a switch in Settings > This device.
+
+## v3.0.717
+
+Portraits and Headshots offer a live display for $100, each photo on a screen as I shoot. It goes on the balance, and the deposit stays the same.
+
 ## v3.0.716
 
 A connector lets Julian's own Claude app read the Leads desk and make deposit links, off until its own sign-in is set up. The site also ignores a visitor's forged host header.

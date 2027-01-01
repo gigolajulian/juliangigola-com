@@ -286,7 +286,7 @@ export function MailDesk({ mail, reload, top, size, open, title = "Leads" }: { t
             <HStack gap={2} vAlign="center" padding={2}>
               <StackItem size="fill">
                 <Text type="code" size="xsm" color="secondary">
-                  {opened.draft.template ? "TEMPLATE REPLY" : "SUGGESTED REPLY"}
+                  {opened.draft.template ? "Template reply" : "Suggested reply"}
                 </Text>
               </StackItem>
               {opened.learned.length ? (

@@ -120,27 +120,27 @@ export const SECTIONS: [View, string, [string, View][]][] = [
 const sections = () => SECTIONS.filter(([to]) => to !== "pages" || DESK_PAGES);
 export const sectionOf = (v: View) => SECTIONS.find(([, , pages]) => pages.some(([, p]) => p === v));
 
-const HomeGlyph = glyph(<path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z" />);
-const InboxGlyph = glyph(
+export const HomeGlyph = glyph(<path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z" />);
+export const InboxGlyph = glyph(
   <>
     <path d="M4 13l3-8h10l3 8v6H4z" />
     <path d="M4 13h5l1 2h4l1-2h5" />
   </>,
 );
-const CalendarGlyph = glyph(
+export const CalendarGlyph = glyph(
   <>
     <rect x="4" y="5" width="16" height="15" rx="2" />
     <path d="M4 10h16M9 3v4M15 3v4" />
   </>,
 );
-const MoreGlyph = glyph(
+export const MoreGlyph = glyph(
   <>
     <circle cx="6" cy="12" r="1.2" />
     <circle cx="12" cy="12" r="1.2" />
     <circle cx="18" cy="12" r="1.2" />
   </>,
 );
-const MoneyGlyph = glyph(
+export const MoneyGlyph = glyph(
   <>
     <rect x="3" y="6" width="18" height="12" rx="2" />
     <circle cx="12" cy="12" r="2.5" />

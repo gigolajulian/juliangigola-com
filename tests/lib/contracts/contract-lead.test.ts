@@ -67,3 +67,14 @@ describe("contractStep under KV's one-write-a-second", () => {
     err.mockRestore();
   });
 });
+
+describe("shootTitle", () => {
+  it("names the shoot from the contract's own lines, or nothing", async () => {
+    const { shootTitle } = await import("@/lib/contracts/contract");
+    const t = "1. Scope\nType of services: Portraits\nDate, time and location: Sunday, January 3, 2027, San Francisco\n";
+    expect(shootTitle(t)).toBe("Portraits, Sunday, January 3.");
+    expect(shootTitle("Type of services: Headshots\nDate, time and location: to be set, to be set")).toBe("Headshots.");
+    expect(shootTitle("Type of services: to be set\nDate, time and location: Sunday, January 3, 2027")).toBeNull();
+    expect(shootTitle("Image Usage License\n\nNo shoot lines here.")).toBeNull();
+  });
+});
