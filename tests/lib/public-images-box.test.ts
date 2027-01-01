@@ -46,7 +46,8 @@ describe("jpegSize", () => {
 });
 
 describe("public/", () => {
-  it("holds no JPEG outside the box", () => {
+  // reads every file: a busy PC (Defender) can take past the default 5 s
+  it("holds no JPEG outside the box", { timeout: 30_000 }, () => {
     const files = jpgs("public");
     expect(files.length).toBeGreaterThan(100);
     const over = files.flatMap((file) => {

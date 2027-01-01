@@ -45,6 +45,7 @@ export const extraName = (slug: string, k: ExtraKey) =>
     time: `${EXTRA_MINUTES} more minutes, ${LOOK[slug] ?? "a third look"}`,
     second: "Second graduate",
     rush: "Photos in 48 hours",
+    tether: "Live display, each photo on a screen as I shoot",
     editorial: "Portraits, same visit",
     modeltest: "Model test, same visit",
   })[k];
