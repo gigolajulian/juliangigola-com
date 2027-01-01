@@ -176,6 +176,11 @@ describe("Claude's drafts-only token", () => {
     expect(await call("/api/admin/dm-suggest")).toBe(false);
     expect(await call("/api/admin/dm-deal", "POST")).toBe(true);
     expect(await call("/api/admin/dm-deal")).toBe(false);
+    expect(await call("/api/admin/deposit-ask", "POST")).toBe(true);
+    expect(await call("/api/admin/deposit-ask")).toBe(false);
+    expect(await call("/api/admin/deposit-ask", "PATCH")).toBe(false);
+    expect(await call("/api/leads/asks", "POST")).toBe(false);
+    expect(await call("/api/leads/asks", "PATCH")).toBe(false);
     expect(await call("/api/leads/import/suggest", "POST")).toBe(false);
     expect(await call("/api/leads/import/dm", "POST")).toBe(false);
   });

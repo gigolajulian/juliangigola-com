@@ -108,6 +108,7 @@ function eventSentence(e: LeadEvent): string {
       return `Added by hand${e.note ? `, from ${e.note}` : ""}`;
     case "edit":
       if (e.note === "shoot date cleared") return "Shoot date cleared";
+      if (e.note?.startsWith("deposit link ")) return `Deposit link ${e.note.slice(13)}`;
       if (e.note?.startsWith("shoot date ")) return `Shoot date set to ${sessionLabel({ shootOn: e.note.slice(11) })}`;
       return e.note === "people" ? "People changed" : "Details changed";
     case "merge":
