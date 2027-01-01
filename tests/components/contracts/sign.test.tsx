@@ -10,7 +10,12 @@ const initial: PublicContract = {
   from: ["Julian Gigola"],
   text: "The terms.",
   hash: "abc123",
+  as: "client",
+  email: "",
+  role: "Client",
   signed: null,
+  signers: [],
+  sentAt: "2026-11-19T20:00:00.000Z",
 };
 const signed = { name: "Ana Reyes", at: "2026-11-20T20:00:00.000Z", hash: "abc123", mark: null };
 
@@ -137,5 +142,35 @@ describe("ContractSign", () => {
       hash: "abc123",
       mark: "M100 50 L200 100",
     });
+  });
+});
+
+describe("ContractSign with a second signer", () => {
+  const theirs: PublicContract = {
+    ...initial,
+    to: { name: "Ana Reyes", email: "" },
+    as: "second",
+    email: "jo@example.com",
+    role: "Model",
+    signers: [
+      { name: "Ana Reyes", role: "Client", signed: null },
+      { name: "Jo Park", role: "Model", signed: null },
+    ],
+  };
+  it("lists both signers, marks whose link it is, fills their own email and names their role", () => {
+    render(<ContractSign id="t1" initial={theirs} />);
+    expect(screen.getByText("Signatures")).toBeTruthy();
+    expect(screen.getAllByText("Waiting")).toHaveLength(2);
+    expect(screen.getByText(/· you/).closest("li")!.textContent).toContain("Jo Park");
+    expect((screen.getByLabelText("Your email") as HTMLInputElement).value).toBe("jo@example.com");
+    expect(screen.getByRole("checkbox", { name: "I agree to this contract as Model." })).toBeTruthy();
+    expect(screen.getByText("Contract · Model")).toBeTruthy();
+  });
+  it("says Signed 1 of 2 and who it waits on, until everyone has signed", () => {
+    const mine = { name: "Jo Park", at: "2026-11-20T20:00:00.000Z", hash: "abc123", mark: null };
+    render(<ContractSign id="t1" initial={{ ...theirs, signed: mine, signers: [theirs.signers[0], { ...theirs.signers[1], signed: mine }] }} />);
+    expect(screen.getByText("Signed 1 of 2")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("Waiting on Ana Reyes");
+    expect(screen.getByRole("status").textContent).toContain("Not signed yet");
   });
 });
