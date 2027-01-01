@@ -27,7 +27,7 @@ import type { BookingSlug } from "./slugs";
 import { depositWith, DIGITALS_GETS, EDITORIAL_GETS, EXTRA_PRICE, MODEL_TEST_PHOTOS, offersOf } from "@/lib/booking/extras";
 import { DEPOSIT } from "@/lib/leads/deposit-terms";
 import { RATES } from "@/lib/rates";
-import { TRAVEL_FAR, TRAVEL_FAR_MILES, TRAVEL_MILES, TRAVEL_NEAR, TRAVEL_NEAR_MILES } from "./travel";
+import { SETUP_NOTE, TRAVEL_FAR, TRAVEL_FAR_MILES, TRAVEL_MILES, TRAVEL_NEAR, TRAVEL_NEAR_MILES } from "./travel";
 import type { Frame } from "@/lib/work/work-types";
 
 /** `link`: words of the answer that are a link on the page (`label` is found in `a`); the answer itself stays plain text. */
@@ -493,7 +493,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         q: "How much is a portrait session?",
         a: costAnswer(
           portraits,
-          `A portrait session with me is {usd}. It includes 90 minutes in my San Jose studio or on location, two looks, ${photosOf("portraits")}, and crops for web and print, ready in ${portraits.turnaround}. Travel is included up to ${TRAVEL_MILES} miles from downtown San Jose, then adds ${usd(TRAVEL_NEAR)} up to ${TRAVEL_NEAR_MILES} miles and ${usd(TRAVEL_FAR)} up to ${TRAVEL_FAR_MILES}.`,
+          `A portrait session with me is {usd}. It includes 90 minutes in my San Jose studio or on location, two looks, ${photosOf("portraits")}, and crops for web and print, ready in ${portraits.turnaround}. Travel is included up to ${TRAVEL_MILES} miles from downtown San Jose, then adds ${usd(TRAVEL_NEAR)} up to ${TRAVEL_NEAR_MILES} miles and ${usd(TRAVEL_FAR)} up to ${TRAVEL_FAR_MILES}. ${SETUP_NOTE}`,
         ),
       },
       {
@@ -1160,7 +1160,7 @@ export const GUIDE_PAGES: GuidePage[] = [
       { q: "Where is your studio?", a: "In San Jose. I send the address when I confirm with you after you book." },
       {
         q: "Can we shoot somewhere other than the studio?",
-        a: `Yes. Tell me the place in the form, or ask and I’ll suggest one that fits the look you want. Travel is included up to ${TRAVEL_MILES} miles from downtown San Jose, then adds ${usd(TRAVEL_NEAR)} up to ${TRAVEL_NEAR_MILES} miles and ${usd(TRAVEL_FAR)} up to ${TRAVEL_FAR_MILES}.`,
+        a: `Yes. Tell me the place in the form, or ask and I’ll suggest one that fits the look you want. Travel is included up to ${TRAVEL_MILES} miles from downtown San Jose, then adds ${usd(TRAVEL_NEAR)} up to ${TRAVEL_NEAR_MILES} miles and ${usd(TRAVEL_FAR)} up to ${TRAVEL_FAR_MILES}. ${SETUP_NOTE}`,
       },
       BOOK_FAQ,
     ],

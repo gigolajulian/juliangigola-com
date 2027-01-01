@@ -18,7 +18,7 @@ import { usePicker, type CardCtx, type Props } from "@/components/booking/picker
 import { BookSteps, useStepsLayout } from "@/components/booking/picker/steps";
 import { JgLoad } from "@/components/splash/jg-load";
 import { clock, fromIso, LIGHTS_NOTE, PHONE_BAD, STUDIO_NOTE, type StepsSkin } from "@/components/booking/picker/parts";
-import { TRAVEL_NOTE } from "@/lib/booking/travel";
+import { SETUP_NOTE, TRAVEL_NOTE } from "@/lib/booking/travel";
 import { forgetAllTimes } from "@/components/booking/picker/use-slots";
 import { ADDED, DEPOSITS, EXTRAS, PRICES, TEST_ADDED, TEST_PHOTOS, TEST_TOGETHER, TOGETHER, TRAVEL } from "@/tests/prices";
 
@@ -272,7 +272,7 @@ describe("the details step", () => {
     fireEvent.click(screen.getByRole("button", { name: "Your location" }));
     const place = screen.getByLabelText(/^Where\?/);
     expect(document.getElementById(place.getAttribute("aria-describedby")!)!.textContent).toBe(
-      `${LIGHTS_NOTE} ${TRAVEL_NOTE}Up to ${TRAVEL.free} miles IncludedUp to ${TRAVEL.nearMiles} miles, like Palo Alto or Fremont $${TRAVEL.near}Up to ${TRAVEL.farMiles} miles, like San Francisco or Oakland $${TRAVEL.far}`,
+      `${LIGHTS_NOTE} ${TRAVEL_NOTE}Up to ${TRAVEL.free} miles IncludedUp to ${TRAVEL.nearMiles} miles, like Palo Alto or Fremont $${TRAVEL.near}Up to ${TRAVEL.farMiles} miles, like San Francisco or Oakland $${TRAVEL.far}${SETUP_NOTE}`,
     );
     expect(screen.queryByText(STUDIO_NOTE)).toBeNull();
     type(/^Where\?/, "Palo Alto");
