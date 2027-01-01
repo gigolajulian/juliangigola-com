@@ -10,6 +10,9 @@ Nothing runs until the Worker secret `REPLY_DESK` is `1`. Unset, the Gmail sync 
 2. `npx wrangler d1 migrations apply jg-mail --remote` (applies 0002, the backfill cursor), then `npx wrangler versions secret put REPLY_DESK` with the value `1`, then deploy.
 3. The 10-minute cron starts: new mail is sorted and stored; `POST /api/leads/reply` indexes his sent replies from the last 3 years, 5 threads a run, until D1 `cursor` row `backfill` reads `done`. The backfill stops 2,000 neurons short of the cap so live mail always has its share.
 
+## Site inquiries
+With the desk on, an inquiry from the contact form (`lib/leads/reply/inquiry.ts`) is also drafted: the lead gets `suggest` (kind of shoot, session, price from content/site.json and content/rates.json), a tracked Gmail draft goes into hello@'s Drafts (never sent, no thread: the form is not a Gmail mail), the lead logs it as `drafted` with `by: "claude"`, and one ping says "Draft ready" (or "New inquiry" when no draft was made). Nothing is stored in D1 for it. With the desk off, the inquiry pings "New inquiry" as before and only `suggest` is kept.
+
 ## The iCloud tone import (once, after it is on)
 `MAIL PROTO\reply-desk\examples-icloud.json` (his own older replies, never committed). From his signed-in browser on juliangigola.com/admin, in the console, 40 rows per call:
 ```js
