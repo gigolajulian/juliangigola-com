@@ -16,8 +16,8 @@
  },
  "AUTHZ-3": {
   "file": "lib/admin/vouch.ts",
-  "find": "if (await authorised(request, key)) return true;",
-  "replace": "if ((await authorised(request, key)) || !bearer(request)) return true;"
+  "find": "  if (await isAdmin(request, access)) {",
+  "replace": "  if ((await isAdmin(request, access)) || request.method.toUpperCase() === \"GET\") {"
  },
  "AUTHZ-1": {
   "edits": [
