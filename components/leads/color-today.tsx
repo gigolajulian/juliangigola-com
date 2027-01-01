@@ -10,7 +10,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { ClearView, Hints, Tick, TODAY_CSS } from "@/components/leads/clear";
 import { Face, LeadCard } from "@/components/leads/color";
 import type { InvoiceRow } from "@/components/leads/invoices";
-import { nameOf, Person, tell } from "@/components/leads/person";
+import { nameOf, Person, tell, type Told } from "@/components/leads/person";
 import { RefreshButton, RefreshNote } from "@/components/leads/pull-refresh";
 import type { DeskMail } from "@/components/leads/reply";
 import { LoadingRows } from "@/components/leads/states";
@@ -40,13 +40,14 @@ export type ColorTop = {
   add: () => void;
   find: () => void;
 };
-type Due = { bills: InvoiceRow[]; tasks: (TaskRow & { late: boolean })[] };
+export type Due = { bills: InvoiceRow[]; tasks: (TaskRow & { late: boolean })[] };
 /** One that just left, drawn where it was while the row closes. */
 type Ghost = { row: ClearRow; at: number };
 const CLOSE_MS = 420;
+export type HeroProps = ColorTop & { leads: LeadSummary[]; due: Due; open: (l: LeadSummary) => void; loading?: boolean; phone: boolean };
 
 /** A number that says it changed. */
-const Count = ({ n }: { n: number }) => (
+export const Count = ({ n }: { n: number }) => (
   <span className="jgt-n">{n}</span>
 );
 
@@ -74,13 +75,17 @@ function Row({ r, on, gone, phone, pick, off }: { r: ClearRow; on: boolean; gone
   );
 }
 
-export function ColorHero({ leads, due, open, loading, mail, putOff, w, sel, setSel, add, find, phone }: ColorTop & { leads: LeadSummary[]; due: Due; open: (l: LeadSummary) => void; loading?: boolean; phone: boolean }) {
+/** The people waiting, who is picked, and what each press does to them: the same behind both looks of Today.
+    `arrange`: the order on screen, when it is not the order he clears them in. `reply`: what Enter on the picked one does. */
+export function useQueue({ leads, due, open, loading, mail, putOff, w, sel, setSel, phone, arrange, reply }: HeroProps & { arrange?: (rows: ClearRow[]) => ClearRow[]; reply?: (t: Told) => void }) {
   const [cold, setCold] = React.useState(false);
   const [ghosts, setGhosts] = React.useState<Ghost[]>([]);
-  const list = clearOrder(leads, due, now(), w.write ?? undefined).filter((r) => !w.answered(r.l));
+  const clear = clearOrder(leads, due, now(), w.write ?? undefined).filter((r) => !w.answered(r.l));
+  // One by one is always the order he clears them in.
+  const list = arrange && !w.open ? arrange(clear) : clear;
   // The one he picked; when they leave, the one that took their place.
   const found = sel ? list.findIndex((r) => r.l.id === sel.id) : -1;
-  const i = found >= 0 ? found : Math.max(0, Math.min(sel?.at ?? 0, list.length - 1));
+  const i = found >= 0 ? found : Math.max(0, sel ? Math.min(sel.at, list.length - 1) : list.indexOf(clear[0]));
   const cur = list[i] as ClearRow | undefined;
   const next = (list[i + 1] ?? list[i - 1]) as ClearRow | undefined;
   const isCold = (r?: ClearRow) => r?.group === "Going cold";
@@ -116,6 +121,7 @@ export function ColorHero({ leads, due, open, loading, mail, putOff, w, sel, set
   const start = (write: boolean) => {
     if (!cur) return;
     const t = tell(cur, mail, due.bills, w.drafts);
+    if (write && reply) return reply(t);
     if (write && !t.act.writes) return open(cur.l);
     w.setWrite(write ? cur.l.id! : null);
     w.setOpen(true);
@@ -130,10 +136,14 @@ export function ColorHero({ leads, due, open, loading, mail, putOff, w, sel, set
   }, [w.open]);
   // J and K walk the rows on screen.
   const ids = list.filter((r) => showCold || !isCold(r)).map((r) => r.l.id!);
+  // One object until it changes: a new one each time it draws would take the focus back to the row from whatever he tabbed to.
+  const focus = picked && sel?.id === picked.id ? sel.focus : undefined;
+  const [pid, pat] = [picked?.id, picked?.at ?? 0];
+  const keySel = React.useMemo<Sel>(() => (pid ? { id: pid, at: pat, ...(focus ? { focus } : {}) } : null), [pid, pat, focus]);
   const keys = useTriageKeys({
     ids,
     on: !phone && !loading && !w.open,
-    sel: picked && sel?.id === picked.id ? { ...picked, focus: sel.focus } : picked,
+    sel: keySel,
     setSel,
     open: () => start(true),
     done,
@@ -146,6 +156,45 @@ export function ColorHero({ leads, due, open, loading, mail, putOff, w, sel, set
   const drawn = [...list];
   for (const g of ghosts) if (!list.some((r) => r.l.id === g.row.l.id)) drawn.splice(Math.min(g.at, drawn.length), 0, g.row);
   const told = cur && tell(cur, mail, due.bills, w.drafts);
+  const view = w.open ? (
+    <ClearView
+      t={told}
+      next={next && tell(next, mail, due.bills, w.drafts)}
+      left={list.length}
+      w={w}
+      phone={phone}
+      said={saidLine(putOff.said)}
+      done={done}
+      snooze={snooze}
+      undo={() => {
+        const id = putOff.undo();
+        if (id) setSel({ id, at: 0 });
+        return id;
+      }}
+      move={(by) => {
+        const r = list[i + by];
+        if (r) setSel({ id: r.l.id!, at: i + by });
+        return !!r;
+      }}
+      send={(text) => told && (left(told.row), w.send(told.row.l, told.subject, text, told.mail))}
+      open={(l) => {
+        w.setOpen(false);
+        open(l);
+      }}
+    />
+  ) : null;
+  /** From the first one he clears. */
+  const run = () => {
+    setSel({ id: clear[0].l.id!, at: 0 });
+    w.setWrite(null);
+    w.setOpen(true);
+  };
+  return { list, drawn, cur, told, home, keys, start, run, left, done, snooze, setCold, showCold, isCold, view };
+}
+
+export function ColorHero(props: HeroProps) {
+  const { loading, w, setSel, add, find, phone } = props;
+  const { list, drawn, cur, told, home, keys, start, done, snooze, setCold, showCold, isCold, view } = useQueue(props);
   return (
     <>
       <style>{TODAY_CSS}</style>
@@ -258,33 +307,7 @@ export function ColorHero({ leads, due, open, loading, mail, putOff, w, sel, set
           <p>{w.tally ? `${w.tally}.` : "New mail shows up here."}</p>
         </div>
       )}
-      {w.open ? (
-        <ClearView
-          t={told}
-          next={next && tell(next, mail, due.bills, w.drafts)}
-          left={list.length}
-          w={w}
-          phone={phone}
-          said={saidLine(putOff.said)}
-          done={done}
-          snooze={snooze}
-          undo={() => {
-            const id = putOff.undo();
-            if (id) setSel({ id, at: 0 });
-            return id;
-          }}
-          move={(by) => {
-            const r = list[i + by];
-            if (r) setSel({ id: r.l.id!, at: i + by });
-            return !!r;
-          }}
-          send={(text) => told && (left(told.row), w.send(told.row.l, told.subject, text, told.mail))}
-          open={(l) => {
-            w.setOpen(false);
-            open(l);
-          }}
-        />
-      ) : null}
+      {view}
     </>
   );
 }

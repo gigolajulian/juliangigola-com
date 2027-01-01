@@ -75,6 +75,7 @@ const words = (o: Intl.DateTimeFormatOptions) => {
 export const shortDay = words({ weekday: "short" });
 export const fullDay = words({ weekday: "short", month: "short", day: "numeric" });
 export const monthDay = words({ month: "short", day: "numeric" });
+export const shortMonth = words({ month: "short", year: "numeric" });
 export const monthYear = words({ month: "long", year: "numeric" });
 export const dateNo = (day: string) => +day.slice(8);
 /** 600 is "10 AM", 1035 is "5:15 PM". */

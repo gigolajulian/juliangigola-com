@@ -57,7 +57,7 @@ export function CardFace({ l, late, reason, level, tag }: { l: LeadSummary; late
   const next = reason ?? nextStep(l) ?? (l.quote ? dollarsLabel(l.quote) : null);
   return (
     <>
-      <span className="jgc-tag">
+      <span className="jgc-tag" data-late={red ? "" : undefined}>
         {tag ?? stageWord(l)}
         {red ? ", late" : null}
       </span>
