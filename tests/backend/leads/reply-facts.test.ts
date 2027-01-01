@@ -24,10 +24,13 @@ const line = (name: string) => FACTS.split("\n").find((l) => l.startsWith(`${nam
 describe("the facts", () => {
   it("hold each extra under the sessions that offer it, the travel steps, the deposit terms and the model test, from the site's files", () => {
     const { extras: x, travel: t, modelTest: m } = RATES;
-    expect(line("Portraits")).toContain(`30 more minutes, a third look, $${x.time}; Photos in 48 hours, $${x.rush}.`);
+    expect(line("Portraits")).toContain(`30 more minutes, a third look, $${x.time}; Photos in 48 hours, $${x.rush}; Live display, each photo on a screen as I shoot, $${x.tether}.`);
     expect(line("Graduation")).toContain(`Second graduate, $${x.second}`);
+    expect(line("Graduation")).not.toContain("Live display");
     expect(line("Headshots")).toContain("Photos in 48 hours: not available for Headshots, the turnaround stays 3 business days.");
-    expect(line("Headshots")).not.toContain(`$${x.rush}`);
+    expect(line("Headshots")).toContain(`Live display, each photo on a screen as I shoot, $${x.tether}`);
+    // tethering costs the same as rush, so the check names the extra with its price
+    expect(line("Headshots")).not.toContain(`Photos in 48 hours, $${x.rush}`);
     for (const m of m2()) expect(line("Model test")).toContain(m);
     expect(FACTS).toContain(`Up to ${t.nearMiles} miles, like Palo Alto or Fremont, $${t.near}; Up to ${t.farMiles} miles, like San Francisco or Oakland, $${t.far}; farther by quote. The miles are one way, and the fee is added once to the session. Weddings, teams and commissions`);
     expect(FACTS).toContain(DEPOSIT_POLICY);
