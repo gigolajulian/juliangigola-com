@@ -153,7 +153,7 @@ export const SITE_RATES: DeskRate[] = [
     id: "setup",
     group: "Travel",
     name: "Studio set away from mine",
-    sub: "Setup and teardown in a rented studio or a client's room, on top of travel",
+    sub: "My lights and a seamless in a rented studio or a client's room, on top of travel",
     price: TRAVEL_SETUP,
     says: { "Booking page": `Adds ${usd(TRAVEL_SETUP)}`, "Reply drafts": `Adds ${usd(TRAVEL_SETUP)}`, Invoices: "You add it as a line" },
   },
