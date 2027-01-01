@@ -19,7 +19,7 @@ export type DraftMail = { to: string; subject: string; text: string; replyTo?: s
 export async function makeDraft(
   env: DraftEnv,
   mail: DraftMail,
-  o: { id?: string; track?: string; tracked?: boolean; note?: string; paper?: string } = {},
+  o: { id?: string; track?: string; tracked?: boolean; note?: string; paper?: string; by?: "claude" } = {},
 ): Promise<Draft> {
   const { to, subject, text, replyTo, file } = mail;
   // On unless turned off, and kept across edits. No signing key, no tracking: the header and the pixel go together.
@@ -43,7 +43,7 @@ export async function makeDraft(
     if (!noted) draft = await saveDraft(env.GCAL_OAUTH, { to, subject, text, replyTo, file }, draft.id);
   }
   await recordLead(env, to, {
-    event: { at: new Date().toISOString(), kind: "drafted", ref: draft.id, note: (o.note ?? subject).slice(0, 120), paper: o.paper ?? "" },
+    event: { at: new Date().toISOString(), kind: "drafted", ref: draft.id, note: (o.note ?? subject).slice(0, 120), paper: o.paper ?? "", ...(o.by ? { by: o.by } : {}) },
   });
   return draft;
 }

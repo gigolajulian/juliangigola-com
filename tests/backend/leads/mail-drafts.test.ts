@@ -209,6 +209,15 @@ describe("/api/leads/draft", () => {
     expect(lead?.events.filter((e) => e.kind === "drafted")).toHaveLength(1);
   });
 
+  it("logs Ask Claude's draft as by Claude, and takes no other name for it", async () => {
+    const s = (await sealer(LEADS_KEY))!;
+    const drafted = async (to: string) => (await readLead(kv as never, s, await s.id(to)))?.events.find((e) => e.kind === "drafted");
+    expect((await call(POST, "POST", "", { ...MAIL, by: "claude" })).status).toBe(201);
+    expect((await drafted(MAIL.to))?.by).toBe("claude");
+    expect((await call(POST, "POST", "", { ...MAIL, to: "other@example.com", by: "julian" })).status).toBe(201);
+    expect(await drafted("other@example.com")).not.toHaveProperty("by");
+  });
+
   it("falls back to the recorded signature when Gmail has none", async () => {
     sig = undefined;
     const { id } = await newDraft();

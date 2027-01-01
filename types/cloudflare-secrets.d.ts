@@ -114,6 +114,13 @@ interface CloudflareEnv {
    */
   LIGHTROOM_KEY?: string;
   /**
+   * The Claude API key for the lead page's Ask Claude (`lib/leads/ask.ts`). Each press is one paid call. Unset, the
+   * button answers that it is not set up and calls nothing.
+   *
+   *   wrangler versions secret put ANTHROPIC_API_KEY
+   */
+  ANTHROPIC_API_KEY?: string;
+  /**
    * Cloudflare Access for /admin (`lib/admin/access.ts`). Not secret, but set the same way so a deploy keeps them:
    *
    *   wrangler versions secret put ACCESS_TEAM   (the team name, e.g. `jg` for jg.cloudflareaccess.com)

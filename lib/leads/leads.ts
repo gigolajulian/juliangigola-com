@@ -122,6 +122,8 @@ export type LeadEvent = {
   paper?: string;
   /** Kind "mail": who it went to, which mail, and the booking it was about. */
   mail?: Sent;
+  /** Done by Claude, not by Julian or the site: a draft Claude wrote, such as Ask Claude's on the lead page. */
+  by?: "claude";
 };
 
 /** A mail the site sent about this person: to them (book@), or about them to hello@. */

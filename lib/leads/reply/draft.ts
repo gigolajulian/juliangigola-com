@@ -129,7 +129,7 @@ const photoFact = (p?: PhotoPrice) =>
 const SAID = CONTENT.sessions.flatMap((s) => (s.from ? [`$${s.from}`] : [])).join(" ");
 
 /** His tone, written from his own sent mail (patterns only), with the site's rules taking precedence. */
-const STYLE = [
+export const STYLE = [
   "Open with \"Hi\" and their first name, or just \"Hi,\" when there is no name.",
   "For one or two questions: 4 to 6 short, plain sentences. Polite and direct, warm without fuss.",
   "At most one short thanks, then get to it.",
@@ -153,7 +153,7 @@ const QUOTE = [
   "Close with one line asking which option they prefer, then the sign-off.",
 ].join("\n");
 
-const RULES = [
+export const RULES = [
   "You draft email replies for Julian Gigola, a photographer and creative director in San Jose. He edits and sends them himself.",
   "Write in first person singular. Never \"we\".",
   "No exclamation marks. No long dashes. No emoji.",
