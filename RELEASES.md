@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.715
+
+An Ask Claude button on each lead suggests one next step and can draft a reply to edit. Nothing is sent, and the privacy page names Anthropic.
+
 ## v3.0.714
 
 A studio set away from mine adds $150 for setup and teardown, lights included, shown on the booking page, the FAQs and the Leads desk rates.
