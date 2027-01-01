@@ -10,6 +10,7 @@ import * as React from "react";
 import { VStack, Card } from "@astryxdesign/core/Layout";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Table } from "@astryxdesign/core/Table";
+import { Daylit } from "@/components/leads/page-head";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { STAGES } from "@/lib/leads/leads";
@@ -30,6 +31,7 @@ const hours = (h: number | null) =>
 /** One figure on the Stats and Money pages: a label, the value, a hint under it. */
 /** `twoLines`: the hint keeps two lines of room, so a short "Asking the desk" growing into a long hint moves nothing (QA #2292). */
 export function StatTile({ k, v, hint, twoLines }: { k: string; v: string; hint: string; twoLines?: boolean }) {
+  const daylit = React.useContext(Daylit);
   const line = (
     <Text type="code" size="sm" color="secondary">
       {hint}
@@ -39,7 +41,7 @@ export function StatTile({ k, v, hint, twoLines }: { k: string; v: string; hint:
     <Card padding={4}>
       <VStack gap={1}>
         <Text type="code" size="xsm" color="secondary" weight="medium">
-          {k.toUpperCase()}
+          {daylit ? k : k.toUpperCase()}
         </Text>
         <Heading level={2}>{v}</Heading>
         {twoLines ? <div style={{ minHeight: "2lh" }}>{line}</div> : line}
