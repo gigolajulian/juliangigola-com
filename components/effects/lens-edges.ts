@@ -177,8 +177,9 @@ const ROWS: Record<RowKind, (w: number) => Look> = {
 };
 const TILES: Record<RowKind, string> = { strip: "a", kinds: "button", logos: ".mk" };
 
-/** What may change a tile's look for a moment: a photo grows under a press. */
-const STIRS = ["pointerover", "pointerout", "pointerdown", "click", "transitionrun"];
+/** What may change a tile's look for a moment: a photo grows under a press. Safari says nothing but the drag when a
+    pressed link is dragged off. */
+const STIRS = ["pointerover", "pointerout", "pointerdown", "click", "transitionrun", "dragstart", "dragend"];
 const LETS = ["pointerup", "pointercancel"];
 
 const soft = (n: number) => {
