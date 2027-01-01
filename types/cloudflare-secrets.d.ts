@@ -127,6 +127,8 @@ interface CloudflareEnv {
   ACCESS_SERVICE_ID?: string;
   /** The Client ID of Claude's drafts-only Access service token: POST /api/leads/draft and GET /api/admin/leads (the leads, read only), nothing else. */
   ACCESS_DRAFT_ID?: string;
+  /** The AUD tag of the JG Desk connector's own Access app (mcp.juliangigola.com, Managed OAuth): opens /api/admin/mcp there and nothing else (`lib/admin/mcp.ts`). */
+  MCP_ACCESS_AUD?: string;
   /**
    * Julian's other sign-in addresses, comma-separated: Access may sign him in under one of these instead of hello@
    * (`lib/admin/access.ts`). A secret so the public repo never names them: `wrangler versions secret put ADMIN_EMAILS`.
