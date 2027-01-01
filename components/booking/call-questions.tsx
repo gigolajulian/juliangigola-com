@@ -3,6 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { LensEdges } from "@/components/effects/edges";
 import { Budget } from "@/components/enquiry/budget";
 import { FlowShell, type Shell } from "@/components/enquiry/flow";
 import { SESSIONS, type Session } from "@/lib/booking/catalog";
@@ -273,47 +274,49 @@ function Kinds({ picked, onPick }: { picked: Kind | null; onPick: (k: Kind) => v
   // A finger and a trackpad scroll the row themselves; a mouse drags it, and the drag's own click picks nothing.
   const drag = React.useRef<{ x: number; left: number; moved: boolean } | null>(null);
   return (
-    <div
-      ref={row}
-      className="cq-kinds"
-      data-lenis-prevent
-      onPointerDown={(e) => {
-        drag.current = e.pointerType === "mouse" && !e.button ? { x: e.clientX, left: e.currentTarget.scrollLeft, moved: false } : null;
-      }}
-      onPointerMove={(e) => {
-        const d = drag.current;
-        if (!d || !e.buttons) return;
-        const by = e.clientX - d.x;
-        if (!d.moved && Math.abs(by) < 6) return;
-        // held from here on, so the drag goes on outside the row
-        if (!d.moved) e.currentTarget.setPointerCapture(e.pointerId);
-        d.moved = true;
-        e.currentTarget.scrollLeft = d.left - by;
-      }}
-      onClickCapture={(e) => {
-        // a key press is a click too, with no pointer before it
-        if (drag.current?.moved && e.detail) e.stopPropagation();
-        drag.current = null;
-      }}
-    >
-      {KINDS.map((k) => (
-        <button
-          key={k}
-          type="button"
-          aria-pressed={k === picked}
-          onClick={(e) => {
-            onPick(k);
-            // to the middle, so a cut tile comes in whole and the next ones show
-            const r = row.current!;
-            const left = e.currentTarget.offsetLeft - r.offsetLeft - (r.clientWidth - e.currentTarget.offsetWidth) / 2;
-            r.scrollTo?.({ left, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-          }}
-        >
-          <Image src={PHOTO[k]} alt="" fill sizes="(max-width: 800px) 138px, 240px" loading="eager" draggable={false} />
-          <b>{k}</b>
-        </button>
-      ))}
-    </div>
+    <LensEdges kind="kinds">
+      <div
+        ref={row}
+        className="cq-kinds"
+        data-lenis-prevent
+        onPointerDown={(e) => {
+          drag.current = e.pointerType === "mouse" && !e.button ? { x: e.clientX, left: e.currentTarget.scrollLeft, moved: false } : null;
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (!d || !e.buttons) return;
+          const by = e.clientX - d.x;
+          if (!d.moved && Math.abs(by) < 6) return;
+          // held from here on, so the drag goes on outside the row
+          if (!d.moved) e.currentTarget.setPointerCapture(e.pointerId);
+          d.moved = true;
+          e.currentTarget.scrollLeft = d.left - by;
+        }}
+        onClickCapture={(e) => {
+          // a key press is a click too, with no pointer before it
+          if (drag.current?.moved && e.detail) e.stopPropagation();
+          drag.current = null;
+        }}
+      >
+        {KINDS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={k === picked}
+            onClick={(e) => {
+              onPick(k);
+              // to the middle, so a cut tile comes in whole and the next ones show
+              const r = row.current!;
+              const left = e.currentTarget.offsetLeft - (r.clientWidth - e.currentTarget.offsetWidth) / 2;
+              r.scrollTo?.({ left, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+            }}
+          >
+            <Image src={PHOTO[k]} alt="" fill sizes="(max-width: 800px) 138px, 240px" loading="eager" draggable={false} />
+            <b>{k}</b>
+          </button>
+        ))}
+      </div>
+    </LensEdges>
   );
 }
 

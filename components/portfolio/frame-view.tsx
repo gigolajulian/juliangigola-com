@@ -9,6 +9,7 @@ import { pad } from "@/lib/utils";
 import { launchSpeed, stepSpring, springSettled, frameDt } from "@/lib/motion/spring";
 import { GRID_SIZES } from "@/components/portfolio/work-tiles";
 import { dsOn } from "@/lib/flags/ds";
+import { useLensStage } from "@/components/effects/edges";
 
 /** The motion plan's `out` curve for GSAP: power4.out is cubic-bezier(.23, 1, .32, 1). */
 const GSAP_OUT = "power4.out";
@@ -224,6 +225,7 @@ export function FrameView({
   const going = React.useRef(0); // the frame the glide in flight is heading to, as a step
   const carry = React.useRef<number | null>(null); // the track's x, read against the new frame
   const open = at !== null;
+  useLensStage(track, open && list.length > 1);
   /* ds: Close, Escape, a click beside the frame and Back fly the frame home first. A swipe away leaves as it does today. */
   const out = React.useRef(false);
   const leave = React.useCallback(() => {

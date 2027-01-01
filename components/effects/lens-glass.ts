@@ -2,12 +2,12 @@
     right edges it stretches, smears sideways and splits into red and blue. Where the pane hangs off the photo it is
     see-through, so the page shows. Loaded on the first right click (components/site/photo-notice.tsx), never with the page. */
 
+import { corners, laidOut, link, type Box } from "./lens-gl";
+
+export { laidOut, type Box };
+
 /** Room round the pane for its shadow, in CSS px. */
 export const PAD = 48;
-
-const VERT = `#version 300 es
-in vec2 a;
-void main() { gl_Position = vec4(a, 0, 1); }`;
 
 const FRAG = `#version 300 es
 precision highp float;
@@ -73,25 +73,8 @@ void main() {
   result = vec4(color * inside, cover * inside + shadow);
 }`;
 
-export type Box = { x: number; y: number; w: number; h: number };
 /** The pane by its middle, and the part of the photo the page shows. */
 type Frame = Box & { seen: Box; lens: number; tint: number };
-
-/** Where the whole picture lies, cut off by its element or not: `object-fit` and `object-position`, worked out. */
-export function laidOut(box: Box, natural: { w: number; h: number }, fit: string, position: string): Box {
-  if (fit === "fill" || !fit) return box;
-  const by = fit === "cover" ? Math.max : Math.min;
-  const scale = fit === "none" ? 1 : by(box.w / natural.w, box.h / natural.h);
-  const w = natural.w * scale;
-  const h = natural.h * scale;
-  const place = (p: string | undefined, room: number) => {
-    const n = parseFloat(p ?? "50%");
-    if (Number.isNaN(n)) return room / 2;
-    return p?.endsWith("px") ? n : (room * n) / 100;
-  };
-  const [px, py] = position.split(" ");
-  return { x: box.x + place(px, box.w - w), y: box.y + place(py, box.h - h), w, h };
-}
 
 /** How dark the glass has to be for white words to pass 4.5 on it: the brighter the photo, the deeper. */
 export const tintFor = (brightest: number) => Math.max(0.16, Math.min(0.62, 1 - 104 / Math.max(brightest, 1)));
@@ -102,25 +85,10 @@ const MAP = 48;
 export function createLens(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext("webgl2", { premultipliedAlpha: true });
   if (!gl) return null;
-  const program = gl.createProgram();
-  for (const [kind, source] of [
-    [gl.VERTEX_SHADER, VERT],
-    [gl.FRAGMENT_SHADER, FRAG],
-  ] as const) {
-    const shader = gl.createShader(kind);
-    if (!shader) return null;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  const program = link(gl, FRAG);
+  if (!program) return null;
   gl.useProgram(program);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const corner = gl.getAttribLocation(program, "a");
-  gl.enableVertexAttribArray(corner);
-  gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+  corners(gl);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
