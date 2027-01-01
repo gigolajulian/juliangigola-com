@@ -380,7 +380,8 @@ export async function DELETE(request: Request) {
   if (c instanceof Response) return c;
   if (!c) return json({ error: "Gone." }, 404);
   const out = json({ error: "It is already with the client. Only a draft that was never sent can be deleted." }, 409);
-  if (c.signed || c.sentAt) return out;
+  // Signed by either side (a second signer's old signature, `resign`, counts), sent, or voided: all stay on record.
+  if (isLocked(c) || c.second?.resign || c.sentAt || c.voidedAt) return out;
   if ((await g.kv.get(leadContractKey(c.lead))) !== c.id) return json({ error: "That is not the lead's contract now." }, 409);
   // A link closed since (`shut`) clears sentAt, not what the client saw: any send logged on the lead since it began counts.
   const log = await openOr("contract delete log", readLog(g.kv, g.s, c.lead));

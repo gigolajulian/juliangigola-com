@@ -348,11 +348,13 @@ export async function writeContract(kv: KV, s: Seal, c: Contract): Promise<void>
 }
 
 /**
- * A draft gone for good, so `allContracts` no longer lists it. The lead's pointer goes back to `back` (its signed one, when
+ * A draft gone for good, so `allContracts` no longer lists it and a second signer's token opens nothing. The lead's pointer goes back to `back` (its signed one, when
  * it has one) or goes too, so `contractOf` never finds the draft. The record first: a failed second step leaves no orphan.
  */
 export async function deleteContract(kv: KV, c: Contract, back: string | null): Promise<void> {
   await kv.delete(contractKey(c.id));
+  // Its second signer's link goes with it, so the token opens nothing.
+  if (c.second) await Promise.all([kv.delete(pendingKey(c.second.token)), kv.delete(signerKey(c.second.token))]);
   if (back) await kv.put(leadContractKey(c.lead), back);
   else await kv.delete(leadContractKey(c.lead));
 }
