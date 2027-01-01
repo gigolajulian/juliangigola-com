@@ -269,7 +269,7 @@ function Kinds({ picked, onPick }: { picked: Kind | null; onPick: (k: Kind) => v
   // Back from the calendar: the phone's row opens on the tile picked before.
   React.useLayoutEffect(() => {
     const on = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (on) row.current!.scrollLeft = on.offsetLeft - row.current!.offsetLeft - 16;
+    if (on) row.current!.scrollLeft = on.offsetLeft - 16;
   }, []);
   // A finger and a trackpad scroll the row themselves; a mouse drags it, and the drag's own click picks nothing.
   const drag = React.useRef<{ x: number; left: number; moved: boolean } | null>(null);
@@ -307,7 +307,7 @@ function Kinds({ picked, onPick }: { picked: Kind | null; onPick: (k: Kind) => v
               onPick(k);
               // to the middle, so a cut tile comes in whole and the next ones show
               const r = row.current!;
-              const left = e.currentTarget.offsetLeft - r.offsetLeft - (r.clientWidth - e.currentTarget.offsetWidth) / 2;
+              const left = e.currentTarget.offsetLeft - (r.clientWidth - e.currentTarget.offsetWidth) / 2;
               r.scrollTo?.({ left, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
             }}
           >

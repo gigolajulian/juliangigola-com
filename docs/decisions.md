@@ -302,6 +302,7 @@ states its rule inline. `SPEC-home-scroll.md` citations point at
 
 ### components/effects/edges.tsx
 - 2027-01-01: the lens edges on the photo viewer, the San Jose strip, the shoot tiles and the client bar. (Julian: "BUILD 1-4", after "TOO THICK ON ALL" and "NEEDS BETTER FEATHER" on the mock) The bar's old fade is a smear now. Round glass buttons in the viewer, the mock's fifth, were not picked.
+- 2027-01-01: in the rows that scroll the canvas goes along with the photos, solid, where it first stayed put over a masked row. On an iPhone a fast flick showed the same person twice, and a first visit had blank sides.
 
 ### components/proofs/activity.tsx
 - 2026-11-19: Deliveries: every download under the address that took it, and which models went.

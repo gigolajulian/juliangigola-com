@@ -27,11 +27,11 @@ precision highp float;
 uniform sampler2D tiles;
 uniform vec2 size;    // the canvas, CSS px
 uniform vec2 strip;   // what the texture holds: its left, its width
-uniform float side, dpr, zone, bend, blur, apart, fade;
+uniform float side, dpr, zone, over, bend, blur, apart, fade;
 out vec4 result;
 void main() {
   vec2 p = gl_FragCoord.xy / dpr;
-  float in2 = side < 0. ? p.x : size.x - p.x;
+  float in2 = (side < 0. ? p.x : size.x - p.x) - over;
   // no line where it starts: a third of the way in it is still under a twentieth
   float v = clamp(1. - in2 / zone, 0., 1.);
   v *= v * v;
@@ -47,13 +47,16 @@ void main() {
     vec4 k = texture(tiles, vec2((x - strip.x) / strip.y, p.y / size.y));
     color += w * k.rgb; cover += w.g * k.a; sum += w;
   }
-  // its last 12px cross over to the page's own picture (lens-edges.css), so a fast scroll shows no seam
-  result = vec4(color / sum, cover / sum.g) * clamp((zone - in2) / 12., 0., 1.) * smoothstep(0., fade, in2 + .01);
+  // It crosses over to the page's own picture where nothing is bent yet: over 12px where the marks drift under it, and in a pixel
+  // where it goes along with the row, so no letter is seen twice.
+  result = vec4(color / sum, cover / sum.g) * clamp((zone - in2) / (over > 0. ? 1. : 12.), 0., 1.);
+  if (fade > 0.) result *= smoothstep(0., fade, in2);
 }`;
 
 export type Tile = Box & { key: string };
-/** `fade`: the outer px that also go to nothing, for a row that ends short of the screen. */
-type Look = { zone: number; bend: number; blur: number; apart: boolean; fade?: number };
+/** `fade`: the outer px that also go to nothing, for a row that ends short of the screen. `over`: px the canvas has past each side. */
+type Look = { zone: number; bend: number; blur: number; apart: boolean; fade?: number; over?: number };
+type Rgb = [number, number, number];
 
 export const dprFor = (w: number) => Math.min(w < 700 ? 3 : 2, devicePixelRatio || 1);
 
@@ -69,7 +72,7 @@ export function createEdges(canvas: HTMLCanvasElement) {
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const rect = gl.getUniformLocation(tile, "rect");
   const u = Object.fromEntries(
-    ["size", "strip", "side", "dpr", "zone", "bend", "blur", "apart", "fade"].map((n) => [n, gl.getUniformLocation(smear, n)]),
+    ["size", "strip", "side", "dpr", "zone", "over", "bend", "blur", "apart", "fade"].map((n) => [n, gl.getUniformLocation(smear, n)]),
   );
   const texture = () => {
     const t = gl.createTexture();
@@ -102,16 +105,17 @@ export function createEdges(canvas: HTMLCanvasElement) {
           held.delete(key);
         }
     },
-    /** `w` and `h` are the canvas in CSS px, `sides` how much of the look each side has, `ground` black behind the tiles. */
-    draw(w: number, h: number, tiles: Tile[], look: Look, sides: [number, number], ground = false) {
-      const dpr = dprFor(w);
+    /** `w` and `h` are the canvas in CSS px, `sides` how much of the look each side has, `ground` the color behind the tiles. */
+    draw(w: number, h: number, tiles: Tile[], look: Look, sides: [number, number], ground?: Rgb) {
+      const over = look.over ?? 0;
+      const dpr = dprFor(w - over * 2);
       const [cw, ch] = [Math.round(w * dpr), Math.round(h * dpr)];
       if (canvas.width !== cw || canvas.height !== ch) {
         canvas.width = cw;
         canvas.height = ch;
       }
       const spare = Math.ceil(look.bend + look.blur / 2) + 2;
-      const pw = Math.ceil((look.zone + spare * 2) * dpr);
+      const pw = Math.ceil((look.zone + over + spare * 2) * dpr);
       const wide = pw / dpr;
       if (roomSize !== `${pw} ${ch}`) {
         roomSize = `${pw} ${ch}`;
@@ -127,7 +131,7 @@ export function createEdges(canvas: HTMLCanvasElement) {
         const left = side < 0 ? -spare : w + spare - wide;
         gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
         gl.viewport(0, 0, pw, ch);
-        gl.clearColor(0, 0, 0, ground ? 1 : 0);
+        gl.clearColor(...(ground ?? ([0, 0, 0] as Rgb)), ground ? 1 : 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.useProgram(tile);
         gl.enable(gl.BLEND);
@@ -142,7 +146,7 @@ export function createEdges(canvas: HTMLCanvasElement) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, cw, ch);
         gl.enable(gl.SCISSOR_TEST);
-        const zone = Math.ceil(look.zone * dpr);
+        const zone = Math.ceil((look.zone + over) * dpr);
         gl.scissor(side < 0 ? 0 : cw - zone, 0, zone, ch);
         gl.useProgram(smear);
         gl.bindTexture(gl.TEXTURE_2D, room);
@@ -151,10 +155,11 @@ export function createEdges(canvas: HTMLCanvasElement) {
         gl.uniform1f(u.side, side);
         gl.uniform1f(u.dpr, dpr);
         gl.uniform1f(u.zone, look.zone);
+        gl.uniform1f(u.over, over);
         gl.uniform1f(u.bend, look.bend * sides[i]);
         gl.uniform1f(u.blur, look.blur * sides[i]);
         gl.uniform1f(u.apart, look.apart ? 1 : 0);
-        gl.uniform1f(u.fade, look.fade || 0.01);
+        gl.uniform1f(u.fade, look.fade ?? 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.disable(gl.SCISSOR_TEST);
       });
@@ -171,6 +176,9 @@ const ROWS: Record<RowKind, (w: number) => Look> = {
   logos: (w) => ({ zone: Math.min(170, w * 0.24), bend: Math.min(26, w * 0.04), blur: Math.min(44, w * 0.065), apart: false, fade: 28 }),
 };
 const TILES: Record<RowKind, string> = { strip: "a", kinds: "button", logos: ".mk" };
+
+/** What may change a tile's look for a moment. */
+const STIRS = ["pointerover", "pointerout", "click"];
 
 const soft = (n: number) => {
   const t = Math.max(0, Math.min(1, n));
@@ -195,7 +203,7 @@ function inside(el: Element): Box {
   return { x: r.left + l, y: r.top + t, w: r.width - l - parseFloat(s.paddingRight), h: r.height - t - parseFloat(s.paddingBottom) };
 }
 
-/** Every word under `el` where the page has it, in the page's own type. */
+/** Every letter under `el` where the page has it, in the page's own type. */
 function words(g: CanvasRenderingContext2D, el: Element, from: Box) {
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
@@ -203,17 +211,41 @@ function words(g: CanvasRenderingContext2D, el: Element, from: Box) {
     const style = getComputedStyle(node.parentElement!);
     g.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     g.fillStyle = style.color;
-    if ("letterSpacing" in g) g.letterSpacing = style.letterSpacing === "normal" ? "0px" : style.letterSpacing;
-    for (const word of node.textContent!.matchAll(/\S+/g)) {
-      range.setStart(node, word.index);
-      range.setEnd(node, word.index + word[0].length);
+    // letter by letter: Safari's canvas has no letter spacing
+    for (const one of node.textContent!.matchAll(/\S/gu)) {
+      range.setStart(node, one.index);
+      range.setEnd(node, one.index + one[0].length);
       const r = range.getBoundingClientRect();
-      const text = style.textTransform === "uppercase" ? word[0].toUpperCase() : word[0];
+      const text = style.textTransform === "uppercase" ? one[0].toUpperCase() : one[0];
       const m = g.measureText(text);
       const line = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
       g.fillText(text, r.left - from.x, snap(r.top - from.y + (r.height - line) / 2 + m.fontBoundingBoxAscent));
     }
   }
+}
+
+const dot = () => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 1;
+  return c.getContext("2d", { willReadFrequently: true })!;
+};
+/** Whether a photo can be copied yet: on a first visit Safari calls it loaded, and decoded, while a canvas still gets nothing. */
+function copies(img: HTMLImageElement) {
+  const g = dot();
+  g.drawImage(img, 0, 0, 1, 1);
+  return g.getImageData(0, 0, 1, 1).data[3] > 0;
+}
+/** The plain color the page has behind `el`. */
+function groundOf(el: Element): Rgb {
+  const g = dot();
+  for (let at: Element | null = el; at; at = at.parentElement) {
+    g.clearRect(0, 0, 1, 1);
+    g.fillStyle = getComputedStyle(at).backgroundColor;
+    g.fillRect(0, 0, 1, 1);
+    const [r, gr, b, a] = g.getImageData(0, 0, 1, 1).data;
+    if (a === 255) return [r / 255, gr / 255, b / 255];
+  }
+  return [1, 1, 1];
 }
 
 function photo(g: CanvasRenderingContext2D, box: Element, from: Box) {
@@ -293,14 +325,26 @@ const PAINT: Record<"strip" | "kinds", (g: CanvasRenderingContext2D, el: HTMLEle
   },
 };
 
-/** The lens edges over a row that scrolls or drifts. Returns what takes them off again. */
+/** How far a row that scrolls has its canvas drawn past each side. */
+const OVER = 96;
+
+/** The lens edges over a row that scrolls or drifts. Returns what takes them off again.
+    In a row that scrolls the canvas goes along with the photos and is put back at the sides after each scroll: a phone moves the
+    row before the page hears of it, and a canvas that stayed put showed the same person twice. It is solid, over the row. */
 export function edgeRow(wrap: HTMLElement, row: HTMLElement, kind: RowKind): () => void {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   const edges = createEdges(canvas);
   if (!edges) return () => {};
   canvas.className = "le-canvas";
-  wrap.append(canvas);
+  const over = document.createElement("div"); // as wide as all the row holds, so the canvas adds nothing to scroll to
+  if (kind === "logos") wrap.append(canvas);
+  else {
+    over.className = "le-over";
+    over.setAttribute("aria-hidden", "true");
+    over.append(canvas);
+    row.append(over);
+  }
 
   type Item = Box & { el: HTMLElement; key: string };
   let items: Item[] = [];
@@ -310,6 +354,8 @@ export function edgeRow(wrap: HTMLElement, row: HTMLElement, kind: RowKind): () 
   let off = false;
   let awake = 0; // until when a tile may still be changing under a pointer
   const drawn = new Map<string, string>(); // what each tile looked like when it was drawn
+  const ready = new WeakMap<HTMLImageElement, string>(); // the file each photo can be copied from, or "" while it is asked
+  let ground: Rgb = [0, 0, 0];
   const track = kind === "logos" ? row.firstElementChild! : null;
   const shift = () => (track ? row.getBoundingClientRect().left - track.getBoundingClientRect().left : snap(row.scrollLeft));
 
@@ -320,11 +366,12 @@ export function edgeRow(wrap: HTMLElement, row: HTMLElement, kind: RowKind): () 
     clearTimeout(wait);
     delete row.dataset.le;
     canvas.remove();
+    over.remove();
     canvas.removeEventListener("webglcontextlost", stop);
     edges.free();
     row.removeEventListener("scroll", draw);
     row.removeEventListener("load", later, true);
-    for (const e of ["pointerover", "pointerout", "click"]) row.removeEventListener(e, stir);
+    for (const e of STIRS) row.removeEventListener(e, stir);
     for (const o of [sized, changed, themed, near]) o.disconnect();
   };
 
@@ -334,7 +381,13 @@ export function edgeRow(wrap: HTMLElement, row: HTMLElement, kind: RowKind): () 
     const on = wrap.getBoundingClientRect();
     [w, h] = [row.offsetWidth, row.offsetHeight];
     look = ROWS[kind](w);
-    Object.assign(canvas.style, { left: `${from.x - on.left}px`, top: `${from.y - on.top}px`, width: `${w}px`, height: `${h}px` });
+    if (track) Object.assign(canvas.style, { left: `${from.x - on.left}px`, top: `${from.y - on.top}px`, width: `${w}px`, height: `${h}px` });
+    else {
+      over.style.width = "0";
+      over.style.width = `${row.scrollWidth}px`;
+      look.over = OVER;
+      Object.assign(canvas.style, { width: `${w + OVER * 2}px`, height: `${h}px` });
+    }
     row.style.setProperty("--le", `${look.zone}px`);
     items = [...row.querySelectorAll<HTMLElement>(TILES[kind])].map((el, i) => {
       // a mark is zoomed, and older Safari measures it as if it were not: its cell's inside is its size
@@ -350,7 +403,27 @@ export function edgeRow(wrap: HTMLElement, row: HTMLElement, kind: RowKind): () 
     if (img) parts.push(img.currentSrc, `${img.complete}`, getComputedStyle(img).opacity);
     return parts.join();
   };
+  /** Asks for a photo until it can be copied. Its side stays plain until then. */
+  const ask = async (img: HTMLImageElement) => {
+    const src = img.currentSrc;
+    ready.set(img, "");
+    await img.decode().catch(() => {});
+    try {
+      for (let i = 0; i < 40 && !off && img.currentSrc === src && !copies(img); i++) await new Promise((r) => setTimeout(r, 150));
+      if (off) return;
+      ready.set(img, copies(img) ? src : "");
+    } catch {
+      return stop();
+    }
+    later();
+  };
   const paint = (t: Item) => {
+    const img = track ? null : t.el.querySelector("img");
+    if (img) {
+      if (!img.complete) return;
+      const from = ready.get(img);
+      if (img.naturalWidth && from !== img.currentSrc) return from === "" ? undefined : void ask(img);
+    }
     const now = looks(t);
     if (drawn.get(t.key) === now) return;
     drawn.set(t.key, now);
@@ -386,7 +459,7 @@ export function edgeRow(wrap: HTMLElement, row: HTMLElement, kind: RowKind): () 
     moved = Math.abs(by - was);
     if (track && !stale && !moved) return;
     was = by;
-    const reach = look.zone + look.bend + look.blur;
+    const reach = look.zone + look.bend + look.blur + (look.over ?? 0);
     const there = items.map((t) => ({ ...t, x: t.x - by })).filter((t) => t.x + t.w > -reach && t.x < w + reach);
     try {
       for (const t of there) if (stale || !edges!.has(t.key)) paint(t);
@@ -394,10 +467,20 @@ export function edgeRow(wrap: HTMLElement, row: HTMLElement, kind: RowKind): () 
       // a picture the browser keeps to itself: the row goes back to how it was
       return stop();
     }
+    if (stale && !track) ground = groundOf(row);
     stale = false;
-    const tiles = there.map((t) => ({ key: t.key, x: t.x - 1, y: t.y - 1, w: t.w + 2, h: t.h + 2 }));
-    edges!.draw(w, h, tiles, look, track ? [1, 1] : sidesOf(by, row.scrollWidth - row.clientWidth));
-    if (!("le" in row.dataset) && tiles.every((t) => edges!.has(t.key))) row.dataset.le = "";
+    const past = look.over ?? 0;
+    const tiles = there.map((t) => ({ key: t.key, x: t.x - 1 + past, y: t.y - 1, w: t.w + 2, h: t.h + 2 }));
+    if (track) {
+      edges!.draw(w, h, tiles, look, [1, 1]);
+      if (!("le" in row.dataset) && tiles.every((t) => edges!.has(t.key))) row.dataset.le = "";
+      return;
+    }
+    edges!.draw(w + past * 2, h, tiles, look, sidesOf(by, row.scrollWidth - row.clientWidth), ground);
+    canvas.style.transform = `translateX(${by - past}px)`;
+    // with a photo at a side still on its way, the row as it is
+    const whole = there.every((t) => edges!.has(t.key) || t.x >= w || t.x + t.w <= 0 || (t.x >= look.zone && t.x + t.w <= w - look.zone));
+    canvas.style.opacity = whole ? "1" : "0";
   }
   function tick() {
     raf = 0;
@@ -424,7 +507,7 @@ export function edgeRow(wrap: HTMLElement, row: HTMLElement, kind: RowKind): () 
   };
   const sized = new ResizeObserver(again);
   const changed = new MutationObserver(again);
-  const themed = new MutationObserver(later);
+  const themed = new MutationObserver(stir);
   const near = new IntersectionObserver((all) => {
     seen = all.at(-1)!.isIntersecting;
     if (seen) later();
@@ -436,7 +519,7 @@ export function edgeRow(wrap: HTMLElement, row: HTMLElement, kind: RowKind): () 
   canvas.addEventListener("webglcontextlost", stop);
   row.addEventListener("scroll", draw, { passive: true });
   row.addEventListener("load", later, true);
-  if (kind === "kinds") for (const e of ["pointerover", "pointerout", "click"]) row.addEventListener(e, stir);
+  if (kind === "kinds") for (const e of STIRS) row.addEventListener(e, stir);
   void document.fonts.ready.then(() => {
     drawn.clear();
     if (!off) again();
@@ -522,7 +605,7 @@ export function edgeStage(track: HTMLElement): () => void {
         tiles,
         { zone: Math.min(250, w * 0.28), bend: Math.min(40, w * 0.05), blur: Math.min(44, w * 0.055), apart: true },
         [e, e],
-        true,
+        [0, 0, 0],
       );
     return e > 0.002;
   };

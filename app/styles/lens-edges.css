@@ -1,6 +1,11 @@
-/* The lens edges (components/effects/edges.tsx, lens-edges.ts). `--le` is how far in the look reaches; for the outer part of it
-   the row steps aside for the canvas, which draws the same tiles there. Keyboard focus brings the plain row back whole. */
-.le{position:relative;min-width:0}
+/* The lens edges (components/effects/edges.tsx, lens-edges.ts). In a row that scrolls, a solid canvas lies over the sides and goes
+   along with the photos. The client bar drifts under a canvas that stays: for the outer part of `--le` its marks step aside for
+   it. Keyboard focus brings the plain row back whole. */
+.le{position:relative;min-width:0;isolation:isolate}
+.v3 :is(.sj-strip,.cq-kinds){position:relative}
+.le-over{position:absolute;z-index:3;inset:0 auto 0 0;overflow:hidden;pointer-events:none}
+.le-over>.le-canvas{top:0;left:0;max-width:none;opacity:0;transition:opacity .2s}
+.le>:is(:focus-visible,:has(:focus-visible))>.le-over{visibility:hidden}
 .le-canvas{position:absolute;z-index:1;pointer-events:none}
 .le-stage{inset:0;width:100%;height:100%;z-index:auto;visibility:hidden}
 :root .v3 .le>[data-le]:not(:focus-visible,:has(:focus-visible)){-webkit-mask:linear-gradient(90deg,transparent calc(var(--le) - 12px),#000 0 calc(100% - var(--le) + 12px),transparent 0);mask:linear-gradient(90deg,transparent calc(var(--le) - 12px),#000 0 calc(100% - var(--le) + 12px),transparent 0)}
