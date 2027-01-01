@@ -7,6 +7,9 @@ export const TRAVEL_NEAR = RATES.travel.near;
 export const TRAVEL_NEAR_MILES = RATES.travel.nearMiles;
 export const TRAVEL_FAR = RATES.travel.far;
 export const TRAVEL_FAR_MILES = RATES.travel.farMiles;
+/** Lights and a seamless set up away from my studio, in a studio the client rents or a room big enough (Julian, 2026-12-31). */
+export const TRAVEL_SETUP = RATES.travel.setup;
+export const SETUP_NOTE = `A studio set away from mine, in a rented studio or a room with space for a seamless, adds $${TRAVEL_SETUP} for setup and teardown, on top of travel.`;
 export const TRAVEL_NOTE = "Travel from downtown San Jose:";
 export const TRAVEL_ROWS: [string, string][] = [
   [`Up to ${TRAVEL_MILES} miles`, "Included"],
