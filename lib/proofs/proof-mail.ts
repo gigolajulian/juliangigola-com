@@ -435,6 +435,21 @@ ${said(ask, 0)}`,
   return { subject: "Your contract", html, text, attachments: [png("contract-ink", CONTRACT_INK), png("contract-w", CONTRACT_W)] };
 }
 
+/** To whoever signed a contract Julian then voided: it is cancelled, nothing to do, a new one is coming. */
+export function voidedMail(c: ContractMailIn, as: "client" | "second") {
+  const name = as === "second" && c.second ? c.second.name : c.to.name;
+  const hi = `Hi ${first(name)},`;
+  const lead =
+    as === "second"
+      ? `I cancelled the contract for the shoot with ${c.to.name} that you signed. You don't need to do anything. I'll send you a new one to sign.`
+      : "I cancelled the contract you signed. You don't need to do anything. I'll send you a new one to sign.";
+  const said = (t: string, below: number) =>
+    `<tr><td class="mono fg" style="font-size:13px;line-height:1.65;color:${C.fg};padding-bottom:${below}px">${esc(t)}</td></tr>`;
+  const html = page("Contract cancelled", "I'll send a new one to sign.", `${said(hi, 12)}\n${said(lead, 0)}`);
+  const text = [hi, "", lead, "", SIG_TEXT].join("\n");
+  return { subject: "Contract cancelled", html, text, attachments: [] as Attached[] };
+}
+
 /**
  * A signer's copy: the whole text and the signature record, with the signed copy (and the drawn signatures) attached. `as` is whose
  * copy it is, for their own link. With a second signer it lists each one; until everyone has signed it says who it waits on.

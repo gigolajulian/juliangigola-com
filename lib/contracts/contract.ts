@@ -89,6 +89,8 @@ export type Contract = {
   createdAt: string;
   updatedAt: string;
   sentAt?: string;
+  /** Voided by Julian while only one had signed: its links stop working, the signature stays on record, and a new contract takes its place. */
+  voidedAt?: string;
   /** The client's signature. Set once; the text is locked from here. */
   signed?: Signature;
   second?: Second;
@@ -110,6 +112,19 @@ export const contractKey = (id: string) => `contract:${id}`;
 export const signerKey = (token: string) => `contractsigner:${token}`;
 /** A second signer's link before they sign: token to contract id, plain (ids only, never a name). */
 const pendingKey = (token: string) => `contractlink:${token}`;
+/** Set once the final copies went out, so a second read or sign never mails them again. */
+const finalKey = (id: string) => `contractfinal:${id}`;
+
+/** True for the one caller that gets to mail the final copies. KV has no compare-and-swap: two in the same second can both win. */
+export async function claimFinal(kv: KV, id: string, at: string): Promise<boolean> {
+  if (await kv.get(finalKey(id))) return false;
+  await kv.put(finalKey(id), at);
+  return true;
+}
+
+/** `{second}` and `{role}` in a contract's text, filled from its second signer. */
+export const fillSecond = (text: string, second?: Pick<Second, "name" | "role">) =>
+  second ? text.replaceAll("{second}", second.name).replaceAll("{role}", second.role) : text;
 export const leadContractKey = (lead: string) => `leadcontract:${lead}`;
 export const isContractId = (v: string): boolean => /^[0-9A-Za-z]{16}$/.test(v);
 export const contractUrl = (id: string) => `https://juliangigola.com/contract/${id}`;
@@ -202,7 +217,7 @@ export function cleanDraft(given: Record<string, unknown>): { to: Contract["to"]
   if (second && "error" in second) return second;
   return {
     to: { name, email, ...(clip(to.address, 300) ? { address: clip(to.address, 300) } : {}) },
-    text: second ? text.replaceAll("{second}", second.name).replaceAll("{role}", second.role) : text,
+    text: fillSecond(text, second ?? undefined),
     ...(typeof given.template === "string" ? { template: given.template.slice(0, 40) } : {}),
     ...(second !== undefined ? { second } : {}),
   };
@@ -261,25 +276,26 @@ export async function sign(
   return as === "client" ? { ...c, signed } : { ...c, second: { ...c.second!, signed } };
 }
 
-type SignerRecord = { contract: string; token: string; signed: Signature };
+/** `text` is what they signed, kept with the signature. */
+type SignerRecord = { contract: string; token: string; signed: Signature; text: string };
 
 /** The second signer's signature, in its own record: only their link writes it. */
 export async function writeSigner(kv: KV, s: Seal, c: Contract): Promise<void> {
   const sec = c.second;
   if (!sec?.signed) return;
-  await kv.put(signerKey(sec.token), await s.seal({ contract: c.id, token: sec.token, signed: sec.signed } satisfies SignerRecord));
+  await kv.put(signerKey(sec.token), await s.seal({ contract: c.id, token: sec.token, signed: sec.signed, text: c.text } satisfies SignerRecord));
 }
 
 /** What a link opens: the client's contract id, or a second signer's token. Null for anything else, or a token a change retired. */
 export async function openSigning(kv: KV, s: Seal, id: string): Promise<{ c: Contract; as: Slot } | null> {
   const c = await readContract(kv, s, id);
-  if (c) return { c, as: "client" };
+  if (c) return c.voidedAt ? null : { c, as: "client" };
   if (!isContractId(id)) return null;
   const rec = await kv.get(signerKey(id));
   const ptr = rec ? await s.open<Partial<SignerRecord>>(rec) : await kv.get(pendingKey(id)).then((v: string | null) => (v ? { contract: v } : null));
   if (!ptr?.contract) return null;
   const to = await readContract(kv, s, ptr.contract);
-  return to?.second?.token === id ? { c: to, as: "second" } : null;
+  return to?.second?.token === id && !to.voidedAt ? { c: to, as: "second" } : null;
 }
 
 /** One contract, opened. Null for a malformed id or a missing record; throws when the record is there but cannot be opened (a rotated LEADS_KEY), like `readLead`. */
@@ -291,7 +307,24 @@ export async function readContract(kv: KV, s: Seal, id: string): Promise<Contrac
   if (!c.second) return c;
   const rec = await kv.get(signerKey(c.second.token));
   const theirs = rec ? await s.open<SignerRecord>(rec) : null;
-  return theirs?.contract === c.id ? { ...c, second: { ...c.second, signed: theirs.signed } } : c;
+  // A desk edit that missed their signature (a stale read) changed the text under it: it no longer signs this text, so they sign again.
+  return theirs?.contract === c.id && theirs.signed.hash === (await sha256Hex(c.text)) ? { ...c, second: { ...c.second, signed: theirs.signed } } : c;
+}
+
+/** Contracts where `who` is the second signer, by the email the desk gave or the one they signed with. For their data export. */
+export async function contractsAsSecond(kv: KV, s: Seal, who: (email?: string) => boolean): Promise<Contract[]> {
+  const ids: string[] = [];
+  for await (const k of everyKey(kv, contractKey(""))) ids.push(k.name.slice(contractKey("").length));
+  const all = await Promise.all(ids.map((id) => readContract(kv, s, id).catch(logged("contract skipped", id))));
+  return all.filter((c): c is Contract => !!c?.second && (who(c.second.email) || who(c.second.signed?.email)));
+}
+
+/** Voided: kept on record under its own key, off the lead, so the lead's next contract starts fresh. */
+export async function voidContract(kv: KV, s: Seal, c: Contract, at: string): Promise<Contract> {
+  const out = { ...c, voidedAt: at, updatedAt: at };
+  await writeContract(kv, s, out);
+  await kv.delete(leadContractKey(c.lead));
+  return out;
 }
 
 /** Sealed whole, without the second signer's signature (theirs is in its own record); the lead's pointer is plain (an id, never a name). */
@@ -330,7 +363,7 @@ export async function allContracts(kv: KV, s: Seal): Promise<ContractRow[]> {
   for await (const k of everyKey(kv, contractKey(""))) ids.push(k.name.slice(contractKey("").length));
   const all = await Promise.all(ids.map((id) => readContract(kv, s, id).catch(logged("contract skipped", id))));
   return all
-    .filter((c): c is Contract => !!c)
+    .filter((c): c is Contract => !!c && !c.voidedAt)
     .map(rowOf)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }

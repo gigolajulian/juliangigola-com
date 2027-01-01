@@ -18,6 +18,9 @@ import {
   signerKey,
   signersOf,
   signersUnnamed,
+  claimFinal,
+  voidContract,
+  fillSecond,
   fromLines,
   readContract,
   rowOf,
@@ -37,7 +40,7 @@ import { getOwn } from "@/lib/leads/own-store";
 import { BOTH, ownRate, pairPaper, SITE_RATES, sessionWord, siteRateOf, type DeskRate } from "@/lib/leads/rates";
 import { isEarlier, termsOf, thisJob } from "@/lib/proofs/terms";
 import { readLog } from "@/lib/leads/activity-log";
-import { contractMail, sendClient, signedMail } from "@/lib/proofs/proof-mail";
+import { contractMail, sendClient, signedMail, voidedMail } from "@/lib/proofs/proof-mail";
 import { confirmNeeds } from "@/lib/leads/job";
 import { yesAsked } from "@/lib/leads/deal-rules";
 import { quoteOk, WON, type Lead, type LeadEvent } from "@/lib/leads/leads";
@@ -56,6 +59,7 @@ import { logged } from "@/lib/utils";
  * PATCH {id, to, text, second?, send?: "mail" | "link"}: the draft saved, then sent
  * by mail or marked sent when he copies the link himself. `second` {name, email, role} adds a second signer (null takes
  * them off); a mail send mails them their own link too. PATCH {id, resend: "second"}: their link mailed again.
+ * PATCH {id, void: true}: a half-signed one voided, whoever signed told.
  * With lib/flags/leadrules.ts or leadlook.ts on (`yesAsked`), sending one and copying its link wait
  * for a yes to the quote (`quoteOk`); making and editing one never do.
  * A change with no yes closes a link already sent (`shut`), until he sends it again.
@@ -146,18 +150,16 @@ export async function GET(request: Request) {
   if (!lead) return json({ error: "Unknown." }, 400);
   const c = await openOr("contract of lead", contractOf(g.kv, g.s, lead));
   if (c instanceof Response) return c;
-  // Two people signing at the same moment can each miss the other: the lead catches up here.
-  if (c?.second && isComplete(c)) {
+  // Two people signing at the same moment can each miss the other: the lead catches up here. Neither sign saw the other, so nobody got the final copy: it goes now, once (the mark stays, whatever the lead's status does later).
+  if (c?.second && isComplete(c) && (await claimFinal(g.kv, c.id, new Date().toISOString()))) {
     const l = await readLead(g.kv, g.s, lead).catch(logged("contract lead catch up"));
-    if (l && l.contract !== "Signed") {
+    if (l && l.contract !== "Signed")
       await contractStep(g.kv, g.s, lead, "Signed", { at: c.second.signed!.at, kind: "contract", ref: `signed:${c.id}`, note: c.signed!.name });
-      // Neither sign saw the other, so nobody got the final copy: it goes now, once (the lead is Signed from here).
-      await Promise.all(
-        signersOf(c).map((x) =>
-          sendClient(g.env.CLIENT_EMAIL, x.signed!.email, signedMail(c, { html: signedCopy(c, x.slot), filename: copyName(c) }, x.slot)),
-        ),
-      );
-    }
+    await Promise.all(
+      signersOf(c).map((x) =>
+        sendClient(g.env.CLIENT_EMAIL, x.signed!.email, signedMail(c, { html: signedCopy(c, x.slot), filename: copyName(c) }, x.slot)),
+      ),
+    );
   }
   return json({ contract: c, url: c ? contractUrl(c.id) : null });
 }
@@ -250,7 +252,8 @@ export async function POST(request: Request) {
     b.lead,
     {
       to: { name: lead.name, email },
-      text: fillText(filled),
+      // The signer it keeps, from the contract this one replaces.
+      text: fillSecond(fillText(filled), before && !isLocked(before) ? before.second : undefined),
       filled,
       template: t.id,
     },
@@ -259,6 +262,8 @@ export async function POST(request: Request) {
   if ("error" in c) return json(c, 409);
   const made = yesAsked() && !quoteOk(lead) ? shut(c) : c;
   if (made.sentAt && UNSET.test(made.text)) return json({ error: "This contract is already with the client. Edit it instead." }, 409);
+  const unnamed = made.sentAt ? signersUnnamed(made) : null;
+  if (unnamed) return json({ error: unnamed }, 400);
   await writeContract(g.kv, g.s, made);
   return json({ contract: made, url: contractUrl(made.id), row: rowOf(made) });
 }
@@ -280,6 +285,21 @@ export async function PATCH(request: Request) {
     const next = { ...before, filled, text: fillText(filled), updatedAt: new Date().toISOString() };
     await writeContract(g.kv, g.s, next);
     return json({ row: rowOf(next) });
+  }
+  // Half-signed and stuck (the other never signs, or the text must change): void it. Whoever signed is told; a new one follows.
+  if (b.void === true) {
+    if (!isLocked(before) || isComplete(before)) return json({ error: "Only a contract that one of them has signed can be voided." }, 409);
+    const at = new Date().toISOString();
+    const gone = await voidContract(g.kv, g.s, before, at);
+    const who = signersOf(before).filter((x) => x.signed);
+    const lead = await contractStep(g.kv, g.s, before.lead, "Not sent", {
+      at,
+      kind: "contract",
+      ref: `void:${before.id}`,
+      note: `Voided, signed by ${who.map((x) => x.signed!.name).join(" and ")}`,
+    });
+    const mailed = await Promise.all(who.map((x) => sendClient(g.env.CLIENT_EMAIL, x.signed!.email, voidedMail(before, x.slot))));
+    return json({ contract: null, url: null, voided: rowOf(gone), mailed: mailed.every(Boolean), ...(lead ? { lead } : {}) });
   }
   if (b.resend === "second") {
     const sec = before.second;

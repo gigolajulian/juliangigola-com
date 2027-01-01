@@ -137,6 +137,20 @@ export function ContractBlock({
       })
       .catch((e: unknown) => setNote(errorText(e)));
   };
+  const voidIt = () =>
+    window.confirm(
+      `Void this contract? Both links stop working, and ${signersOf(c!)
+        .filter((x) => x.signed)
+        .map((x) => x.name)
+        .join(" and ")} gets an email that it was cancelled. Then make a new one.`,
+    ) &&
+    api<Got & { mailed?: boolean }>({ method: "PATCH", body: JSON.stringify({ id: c!.id, void: true }) })
+      .then((o) => {
+        shown(o);
+        if (o.lead) changed(o.lead);
+        setNote(o.mailed === false ? "Voided. The cancel email did not go out: tell them yourself." : "Voided. Make a new contract below.");
+      })
+      .catch((e: unknown) => setNote(errorText(e)));
   const resend = () =>
     api<Got>({ method: "PATCH", body: JSON.stringify({ id: c!.id, resend: "second" }) })
       .then(() => setNote(`Sent to ${c!.second!.email}.`))
@@ -182,6 +196,7 @@ export function ContractBlock({
         />
         {got?.url ? <Button label="Open" variant="ghost" size="sm" onClick={() => open(got!.url!, "_blank", "noreferrer")} /> : null}
         {done ? <Button label="New contract" variant="ghost" size="sm" onClick={make} /> : null}
+        {!done && c.second ? <Button label="Void contract" variant="ghost" size="sm" isDisabled={waits} onClick={voidIt} /> : null}
       </HStack>
       {note ? (
         <Text size="sm" color="secondary" role="status">

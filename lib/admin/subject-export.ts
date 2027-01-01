@@ -23,7 +23,7 @@ import { personKey, readLead } from "@/lib/leads/lead-store";
 import type { Enquiry } from "@/lib/leads/enquiry";
 import { inboxRows, readEnquiry } from "@/lib/leads/inbox-store";
 import type { Lead, LeadEvent, Person } from "@/lib/leads/leads";
-import { contractOf, type Contract } from "@/lib/contracts/contract";
+import { contractOf, contractsAsSecond, type Contract, type Second } from "@/lib/contracts/contract";
 import { listProofs, readProof } from "@/lib/proofs/proof-store";
 import { personRows, type MailDb } from "@/lib/leads/reply/store";
 import type { Proof, Viewer } from "@/lib/proofs/proof-model";
@@ -68,6 +68,8 @@ export type SubjectExport = {
   /** The second signer shows as name, role and when only. */
   contract: (Omit<Contract, "second"> & { second?: { name: string; role: string; signedAt?: string } }) | null;
   galleries: GalleryCopy[];
+  /** Contracts they sign as the second signer (a model, say): their own line and signature, never the client's. */
+  signedAsSecond: { contract: string; role: string; name: string; email: string; signed: Second["signed"] | null }[];
   /** The reply desk's copies of their email to hello@ and his replies to them, and their Contacts row (D1 `jg-mail`), when the desk holds any. */
   replyDesk?: Awaited<ReturnType<typeof personRows>>;
   /** Where else copies live, outside the site's own records. */
@@ -141,6 +143,10 @@ export async function subjectExport(kv: KV, s: Sealer, email: string, now = new 
     ? { ...theirs, second: { name: theirs.second.name, role: theirs.second.role, ...(theirs.second.signed ? { signedAt: theirs.second.signed.at } : {}) } }
     : theirs;
 
+  const signedAsSecond = (
+    await tryOpen("contracts they sign as second signer", unreadable, [], () => contractsAsSecond(kv, s, (e) => !!e && same(e, who)))
+  ).map((c) => ({ contract: c.id, role: c.second!.role, name: c.second!.name, email: c.second!.email, signed: c.second!.signed ?? null }));
+
   const onOtherLeads: Person[] = [];
   const other = await kv.get(personKey(id));
   if (other && other !== id) {
@@ -182,6 +188,7 @@ export async function subjectExport(kv: KV, s: Sealer, email: string, now = new 
     enquiries,
     contract,
     galleries,
+    signedAsSecond,
     ...(desk && (desk.mail.length || desk.examples.length || desk.contact) ? { replyDesk: desk } : {}),
     elsewhere: ELSEWHERE,
     unreadable: [...new Set(unreadable)],
@@ -192,4 +199,4 @@ export async function subjectExport(kv: KV, s: Sealer, email: string, now = new 
 export const exportFileName = (now = new Date()) => `my-data-juliangigola-${now.toISOString().slice(0, 10)}.json`;
 
 /** Whether the export found anything at all. */
-export const isEmpty = (x: SubjectExport) => !x.lead && !x.onOtherLeads.length && !x.enquiries.length && !x.contract && !x.galleries.length && !x.replyDesk;
+export const isEmpty = (x: SubjectExport) => !x.lead && !x.onOtherLeads.length && !x.enquiries.length && !x.contract && !x.signedAsSecond.length && !x.galleries.length && !x.replyDesk;

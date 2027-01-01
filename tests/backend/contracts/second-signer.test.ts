@@ -211,6 +211,79 @@ describe("a second signer", () => {
     expect((await stored(c.id)).second!.signed!.name).toBe("Jo Park");
   });
 
+  it("drops the model's signature when a desk edit that missed it changed the text: they sign the new text again", async () => {
+    const { c } = await sent();
+    await signReq(c.second!.token, { name: "Jo Park", email: "jo@example.com", hash: await sha256Hex(c.text) });
+    // A save from a read that had not seen their signature yet.
+    const { writeContract } = await import("@/lib/contracts/contract");
+    const edited = { ...c, text: c.text + "\n\nOne more line." };
+    await writeContract(kv as never, await seal(), edited);
+    expect((await stored(c.id)).second!.signed).toBeUndefined();
+    const page = await publicContract((await openSigning(kv as never, await seal(), c.second!.token))!.c, "second");
+    expect(page.signed).toBeNull();
+    expect((await signReq(c.second!.token, { name: "Jo Park", email: "jo@example.com", hash: await sha256Hex(edited.text) })).status).toBe(
+      200,
+    );
+    expect((await stored(c.id)).second!.signed!.hash).toBe(await sha256Hex(edited.text));
+  });
+
+  it("mails the final copies once, whatever the lead's status does after", async () => {
+    const { c } = await sent();
+    const hash = await sha256Hex(c.text);
+    await signReq(c.id, { name: "Ana Reyes", email: "ana@example.com", hash });
+    await signReq(c.second!.token, { name: "Jo Park", email: "jo@example.com", hash });
+    const n = client.sent.length;
+    const l = (await readLead(kv as never, await seal(), LEAD))!;
+    await writeLead(kv as never, await seal(), LEAD, { ...l, contract: "Sent" }, l);
+    await GET(admin("GET", undefined, `?lead=${LEAD}`));
+    await GET(admin("GET", undefined, `?lead=${LEAD}`));
+    expect(client.sent).toHaveLength(n);
+  });
+
+  it("will not refill a sent two-signer contract from a template that never names the model", async () => {
+    const { c } = await sent();
+    const res = await POST(admin("POST", { lead: LEAD }));
+    // 409 while the template leaves lines to be set, 400 (the model unnamed) once it fills them all: either way nothing changes.
+    expect([400, 409]).toContain(res.status);
+    expect((await stored(c.id)).text).toBe(c.text);
+    const { fillSecond, signersUnnamed } = await import("@/lib/contracts/contract");
+    expect(fillSecond("{second} signs as {role}.", JO)).toBe("Jo Park signs as Model.");
+    expect(signersUnnamed({ ...c, text: "No clause." })).toContain("Jo Park");
+  });
+
+  it("voids a half-signed contract: links stop, whoever signed is told, and a new one can start", async () => {
+    const { c } = await sent();
+    await signReq(c.second!.token, { name: "Jo Park", email: "jo@example.com", hash: await sha256Hex(c.text) });
+    client.sent.length = 0;
+    expect((await PATCH(admin("PATCH", { id: c.id, void: true }))).status).toBe(200);
+    expect(client.sent.map((m) => [m.to, m.subject])).toEqual([["jo@example.com", "Contract cancelled"]]);
+    expect(await openSigning(kv as never, await seal(), c.id)).toBeNull();
+    expect(await openSigning(kv as never, await seal(), c.second!.token)).toBeNull();
+    expect((await signReq(c.id, { name: "Ana Reyes", email: "ana@example.com", hash: await sha256Hex(c.text) })).status).toBe(404);
+    expect(await paper()).toBe("Not sent");
+    // On record still, with their signature.
+    expect((await stored(c.id)).second!.signed!.name).toBe("Jo Park");
+    const fresh = (await (await POST(admin("POST", { lead: LEAD }))).json()) as { contract: Contract };
+    expect(fresh.contract.id).not.toBe(c.id);
+    expect(fresh.contract.second).toBeUndefined();
+  });
+
+  it("voids only a half-signed contract", async () => {
+    const { c } = await sent();
+    expect((await PATCH(admin("PATCH", { id: c.id, void: true }))).status).toBe(409);
+  });
+
+  it("gives the model their own data in an export: their line and signature, not the client's", async () => {
+    const { c } = await sent();
+    await signReq(c.second!.token, { name: "Jo Park", email: "jo@example.com", hash: await sha256Hex(c.text) });
+    const { subjectExport } = await import("@/lib/admin/subject-export");
+    const x = await subjectExport(kv as never, (await seal()) as never, "jo@example.com");
+    expect(x.signedAsSecond).toEqual([expect.objectContaining({ contract: c.id, role: "Model", name: "Jo Park" })]);
+    expect(x.signedAsSecond[0].signed!.ip).toBe("203.0.113.9");
+    expect(JSON.stringify(x.signedAsSecond)).not.toContain("ana@example.com");
+    expect((await subjectExport(kv as never, (await seal()) as never, "ana@example.com")).signedAsSecond).toEqual([]);
+  });
+
   it("is not Signed when the two signed different texts", async () => {
     const { isComplete } = await import("@/lib/contracts/contract");
     const sig = (hash: string) => ({ name: "X Y", email: "x@example.com", ip: "", ua: "", at: "2026-11-21T00:00:00Z", hash });

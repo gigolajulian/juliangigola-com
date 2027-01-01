@@ -7,6 +7,7 @@ import {
   readContract,
   sign,
   signedCopy,
+  claimFinal,
   signersOf,
   writeContract,
   writeSigner,
@@ -88,9 +89,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   );
   const copyFor = (slot: Slot) => ({ html: signedCopy(now, slot), filename: copyName(now) });
   // Done: every signer gets the final copy. Not yet: only the one who just signed, with who it waits on.
-  const to = done ? signersOf(now).filter((x) => x.signed?.email) : [{ slot: as, signed: sig }];
+  // The final copies go once: a catch-up on the desk may have sent them already.
+  const final = done && (await claimFinal(kv, contract.id, at));
+  const to = final ? signersOf(now).filter((x) => x.signed?.email) : [{ slot: as, signed: sig }];
   const [mailed] = await Promise.all([
-    sendClient(env.CLIENT_EMAIL, sig.email, signedMail(now, copyFor(as), as)),
+    done && !final ? Promise.resolve(true) : sendClient(env.CLIENT_EMAIL, sig.email, signedMail(now, copyFor(as), as)),
     ...to.filter((x) => x.slot !== as).map((x) => sendClient(env.CLIENT_EMAIL, x.signed!.email, signedMail(now, copyFor(x.slot), x.slot))),
     alertHello(
       env.EMAIL,
