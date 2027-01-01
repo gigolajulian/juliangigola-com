@@ -14,10 +14,11 @@
  * passes this way. QA's automated browser signs in with an Access service
  * token instead (`common_name` = ACCESS_SERVICE_ID), on workers.dev only and
  * for reads only, so that token never opens the live site or writes anything. Claude sessions draft lead emails with a second service
- * token (`common_name` = ACCESS_DRAFT_ID) that opens four things: POST
- * /api/leads/draft, POST /api/admin/dm-suggest (suggestions only), POST /api/admin/dm-deal (deal on existing leads) and a read of the leads at GET /api/admin/leads (Julian,
- * 2026-12-08). It can't change, delete or send anything, read contracts or
- * money, or list drafts. Steps: `docs/admin-access.md`, "Claude's drafts pass".
+ * token (`common_name` = ACCESS_DRAFT_ID) that opens five things: POST
+ * /api/leads/draft, POST /api/admin/dm-suggest (suggestions only), POST /api/admin/dm-deal (deal on existing leads), POST
+ * /api/admin/deposit-ask (a new deposit link, 2026-12-31) and a read of the leads at GET /api/admin/leads (Julian,
+ * 2026-12-08). Besides a new deposit link it can't change, delete or send anything, take a link back, refund,
+ * read contracts or money, or list drafts. Steps: `docs/admin-access.md`, "Claude's drafts pass".
  * ─────────────────────────────────────────────────────────────── */
 import { outbound } from "@/lib/net";
 import { fromB64url } from "@/lib/utils";
@@ -40,6 +41,8 @@ export const DRAFT_PATH = "/api/leads/draft";
 export const DM_SUGGEST_PATH = "/api/admin/dm-suggest";
 /** The third: Muse's deal file, which only sets paid or collab on leads that exist. */
 export const DM_DEAL_PATH = "/api/admin/dm-deal";
+/** The fourth: a deposit link on a lead, made when Julian asks Claude for one. Creates only: no take back, no refund (Julian, 2026-12-31). */
+export const DEPOSIT_ASK_PATH = "/api/admin/deposit-ask";
 /**
  * The leads, read only, for the drafts token: GET /api/leads under a path the Access app already covers
  * (`api/admin`), so Access swaps the token's headers for a signed JWT at the edge. /api/leads itself is outside
@@ -137,11 +140,11 @@ export async function viaAccess(request: Request, env: AccessEnv): Promise<boole
   if (!who) return false;
   // QA's token reads previews, never writes: a preview with GITHUB_TOKEN would otherwise let it publish to main.
   if (who === SERVICE) return url.hostname.endsWith(".workers.dev") && read;
-  // Claude's token saves Gmail drafts and reads the leads, nothing else. Header only: it is never a browser's cookie.
+  // Claude's token saves Gmail drafts, makes deposit links and reads the leads, nothing else. Header only: it is never a browser's cookie.
   if (who === DRAFTER)
     return (
       !!request.headers.get("cf-access-jwt-assertion") &&
-      ((method === "POST" && (url.pathname === DRAFT_PATH || url.pathname === DM_SUGGEST_PATH || url.pathname === DM_DEAL_PATH)) || (read && url.pathname === LEADS_READ))
+      ((method === "POST" && (url.pathname === DRAFT_PATH || url.pathname === DM_SUGGEST_PATH || url.pathname === DM_DEAL_PATH || url.pathname === DEPOSIT_ASK_PATH)) || (read && url.pathname === LEADS_READ))
     );
   return ownWrite(request);
 }

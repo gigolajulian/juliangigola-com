@@ -111,18 +111,21 @@ site accepts that token on workers.dev only, never on juliangigola.com.
 ## 7. Claude's drafts pass
 
 Claude sessions save lead emails as Gmail drafts on hello@ with their own Access service token. The site accepts it
-for four requests and nothing else (`lib/admin/access.ts`, tests in `tests/lib/admin/access.test.ts`):
+for five requests and nothing else (`lib/admin/access.ts`, tests in `tests/lib/admin/access.test.ts`):
 
 - `POST /api/leads/draft`: save a draft.
 - `POST /api/admin/dm-suggest`: hold Muse's Instagram file as suggestions (`scripts/muse-leads-sync.mjs`, `lib/leads/dm-suggest.ts`). It makes no lead: Julian ticks the ones to import on the desk. Inside the `api/admin` path too, so no dashboard change.
 - `POST /api/admin/dm-deal`: set paid or collab on leads that already exist, from Muse's deal file. Creates nothing.
+- `POST /api/admin/deposit-ask`: make a deposit link on a lead that exists, when Julian asks Claude for one
+  (Julian, 2026-12-31). It only creates: taking a link back, refunds and charges stay on the desk and in Stripe.
+  An open link of the same amount comes back as it is, so a retry makes no second one.
 - `GET /api/admin/leads`: read the leads, the list or one lead with `?id=` (Julian, 2026-12-08). It is the same read
   as `GET /api/leads`, at a path the Access app already covers (`api/admin`, step 3), so no dashboard change was
   needed. `/api/leads` itself stays outside the app: a path covers everything under it, and `/api/leads/track` and
   the other routes there are called without a sign-in. This read deletes nothing: the 30-day trash empties on the
   desk's own read.
 
-It cannot change, delete or send anything: no PATCH, POST or DELETE on the leads, no send, refund, cancel, push,
+Besides adding a deposit link, it cannot change, delete or send anything: no PATCH, POST or DELETE on the leads, no send, refund, cancel, push,
 mail, invoices, contracts, money, export, inbox, or listing or discarding drafts. It is never accepted as a cookie.
 Cancel it any time by deleting the token: every session loses drafting at once, nothing else changes.
 
