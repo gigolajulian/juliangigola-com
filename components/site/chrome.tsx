@@ -3,6 +3,7 @@
 import * as React from "react";
 import { PageFoot } from "@/components/site/foot";
 import { BurgerIcon } from "@/components/site/icon";
+import { Year } from "@/components/site/year";
 import Link from "./intent-link";
 import { THEME_COLOR } from "@/lib/theme-color";
 import { usePathname } from "next/navigation";
@@ -375,7 +376,9 @@ function HeaderBar() {
 export function FootLine() {
   return (
     <footer className="foot-line lbl mute">
-      <span className="foot-c">© 2026 Julian Gigola</span>
+      <span className="foot-c">
+        © <Year /> Julian Gigola
+      </span>
       <span className="foot-p">
         <Link href="/legal">Legal</Link>
         <span>San Francisco Bay Area</span>
