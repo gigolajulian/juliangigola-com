@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { GET, PATCH, POST } from "@/app/api/contract/route";
+import { DELETE, GET, PATCH, POST } from "@/app/api/contract/route";
 import { POST as SIGN } from "@/app/api/contract/[id]/route";
 import { publicContract } from "@/lib/contracts/contract";
 import { sealer } from "@/lib/seal";
@@ -120,6 +120,15 @@ describe("/api/contract before a yes", () => {
       await put({ quote: 1500, quoteYes: AT });
       expect((await save(now, "link")).status).toBe(200);
       expect(await signs(c.id)).toBe(200);
+    });
+
+    it("never deletes one that went out, after its link was closed", async () => {
+      const c = await sent();
+      await put({ quote: 1500 });
+      await save({ ...c, text: "A higher price, agreed." });
+      expect((await read(c.id)).sentAt).toBeUndefined();
+      expect((await DELETE(admin("DELETE", { id: c.id }))).status).toBe(409);
+      expect(await read(c.id)).toBeTruthy();
     });
 
     it("stays open through an edit while the yes stands, and with the flag off", async () => {

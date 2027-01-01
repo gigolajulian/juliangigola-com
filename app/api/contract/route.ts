@@ -10,6 +10,8 @@ import {
   allContracts,
   contractOf,
   contractUrl,
+  deleteContract,
+  leadContractKey,
   copyName,
   draft,
   contractFill,
@@ -63,6 +65,7 @@ import { logged } from "@/lib/utils";
  * With lib/flags/leadrules.ts or leadlook.ts on (`yesAsked`), sending one and copying its link wait
  * for a yes to the quote (`quoteOk`); making and editing one never do.
  * A change with no yes closes a link already sent (`shut`), until he sends it again.
+ * DELETE {id} (or ?id=): a draft the client never saw, gone for good; refused once it is sent or signed, or when it is not the lead's contract.
  * ─────────────────────────────────────────────────────────────── */
 
 export const dynamic = "force-dynamic";
@@ -365,4 +368,29 @@ export async function PATCH(request: Request) {
     ...(lead ? { lead } : {}),
     ...(second === false ? { error: `Sent to ${c.to.email}, but the mail to ${c.second!.name} did not go out. Copy their link instead.` } : {}),
   });
+}
+
+/** A draft that never left the desk, removed. Sent or signed stays: the client may have it. */
+export async function DELETE(request: Request) {
+  const g = await contractGate(request);
+  if (g.error) return g.error;
+  const b = await bodyOf(request);
+  const id = typeof b?.id === "string" ? b.id : new URL(request.url).searchParams.get("id");
+  const c = id ? await openOr("contract delete", readContract(g.kv, g.s, id)) : null;
+  if (c instanceof Response) return c;
+  if (!c) return json({ error: "Gone." }, 404);
+  const out = json({ error: "It is already with the client. Only a draft that was never sent can be deleted." }, 409);
+  // Signed by either side (a second signer's old signature, `resign`, counts), sent, or voided: all stay on record.
+  if (isLocked(c) || c.second?.resign || c.sentAt || c.voidedAt) return out;
+  if ((await g.kv.get(leadContractKey(c.lead))) !== c.id) return json({ error: "That is not the lead's contract now." }, 409);
+  // A link closed since (`shut`) clears sentAt, not what the client saw: any send logged on the lead since it began counts.
+  const log = await openOr("contract delete log", readLog(g.kv, g.s, c.lead));
+  if (log instanceof Response) return log;
+  const sent = (e: LeadEvent) => (e.mail?.kind === "contract" || e.mail?.kind === "contract-link") && e.at >= c.createdAt;
+  if (log.some(sent)) return out;
+  // A draft made after a signed one: the lead shows the signed one again.
+  const signed = (await allContracts(g.kv, g.s)).find((r) => r.lead === c.lead && r.signedAt && r.id !== c.id);
+  await deleteContract(g.kv, c, signed?.id ?? null);
+  const back = signed ? await readContract(g.kv, g.s, signed.id).catch(logged("contract restored", signed.id)) : null;
+  return json({ deleted: c.id, contract: back ?? null, url: back ? contractUrl(back.id) : null });
 }

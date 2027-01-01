@@ -75,6 +75,54 @@ describe("ContractBlock", () => {
     expect(screen.getByRole("button", { name: "Download signed copy" })).toBeTruthy();
   });
 
+  it("deletes a draft after a confirm, and offers none on a sent one", async () => {
+    const fetch = stub(draft);
+    fetch.mockImplementation(((url: string, init: RequestInit = {}) =>
+      init.method === "DELETE"
+        ? json({ deleted: "k1", contract: null, url: null })
+        : url.includes("?templates")
+          ? json({ templates: [{ id: "shoot", name: "Shoot", body: "x" }] })
+          : json({ contract: draft, url: null })) as never);
+    vi.stubGlobal("confirm", vi.fn(() => true));
+    render(<ContractBlock leadId="a" changed={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete draft" }));
+    expect(await screen.findByText("Draft deleted.")).toBeTruthy();
+    const del = fetch.mock.calls.find(([, i]) => i?.method === "DELETE")!;
+    expect(JSON.parse(String(del[1]!.body))).toEqual({ id: "k1" });
+    expect(screen.getByRole("button", { name: "Make contract" })).toBeTruthy();
+  });
+
+  it("deletes a draft from the Deal line too", async () => {
+    const fetch = stub(draft);
+    fetch.mockImplementation(((url: string, init: RequestInit = {}) =>
+      init.method === "DELETE"
+        ? json({ deleted: "k1", contract: null, url: null })
+        : url.includes("?templates")
+          ? json({ templates: [{ id: "shoot", name: "Shoot", body: "x" }] })
+          : json({ contract: draft, url: null })) as never);
+    vi.stubGlobal("confirm", vi.fn(() => true));
+    render(<ContractBlock leadId="a" changed={() => {}} line />);
+    expect(await screen.findByText("Prepared, not sent")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete draft" }));
+    expect(await screen.findByText("Not started")).toBeTruthy();
+    expect(screen.getByText("Draft deleted.")).toBeTruthy();
+  });
+
+  it("keeps the draft when the confirm is declined", async () => {
+    const fetch = stub(draft);
+    vi.stubGlobal("confirm", vi.fn(() => false));
+    render(<ContractBlock leadId="a" changed={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete draft" }));
+    expect(fetch.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(false);
+  });
+
+  it("offers no delete once it is sent", async () => {
+    stub({ ...draft, sentAt: iso });
+    render(<ContractBlock leadId="a" changed={() => {}} />);
+    expect(await screen.findByRole("button", { name: "Edit" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Delete draft" })).toBeNull();
+  });
+
   it("shows the route's error when the lead's contract fails to load", async () => {
     vi.stubGlobal(
       "fetch",
