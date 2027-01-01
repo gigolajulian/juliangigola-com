@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { GET, PATCH, POST, PUT } from "@/app/api/contract/route";
+import { DELETE, GET, PATCH, POST, PUT } from "@/app/api/contract/route";
 import { POST as SIGN } from "@/app/api/contract/[id]/route";
 import { sealer } from "@/lib/seal";
 import { readLead, writeLead } from "@/lib/leads/lead-store";
@@ -351,5 +351,67 @@ describe("fillContract / signedCopy", () => {
       signed: { name: "A", email: "a@example.com", ip: "1.2.3.4", ua: "UA", at: "2026-11-15T20:00:00Z", hash: "f".repeat(64) },
     } as Contract;
     expect(signedCopy(c)).toContain("f".repeat(64));
+  });
+});
+
+describe("DELETE /api/contract", () => {
+  const del = (id: string) => DELETE(admin("DELETE", { id }));
+  const ofLead = async () => ((await (await GET(admin("GET", undefined, `?lead=${LEAD}`))).json()) as { contract: Contract | null }).contract;
+
+  it("deletes a draft the client never saw, off the lead and the list", async () => {
+    const { contract: c } = await made();
+    const r = await del(c.id);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ deleted: c.id, contract: null, url: null });
+    expect(await ofLead()).toBeNull();
+    expect(((await (await GET(admin("GET", undefined, "?all"))).json()) as { contracts: unknown[] }).contracts).toEqual([]);
+    expect(await readContract(kv as never, await seal(), c.id)).toBeNull();
+  });
+
+  it("puts the lead back on its signed contract when the draft came after one", async () => {
+    const { contract: old } = await make();
+    await send(old);
+    await signReq(old.id, { name: "Sam Rivera", email: "sam@example.com", agree: true, hash: await sha256Hex(old.text) });
+    const { contract: next } = await made();
+    expect(next.id).not.toBe(old.id);
+    const r = await del(next.id);
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { contract: Contract }).contract.id).toBe(old.id);
+    expect((await ofLead())?.id).toBe(old.id);
+    expect(await readContract(kv as never, await seal(), next.id)).toBeNull();
+  });
+
+  it("takes ?id= as well", async () => {
+    const { contract: c } = await made();
+    expect((await DELETE(admin("DELETE", undefined, `?id=${c.id}`))).status).toBe(200);
+    expect(await ofLead()).toBeNull();
+  });
+
+  it("refuses a sent one", async () => {
+    const { contract: c } = await make();
+    await send(c);
+    expect((await del(c.id)).status).toBe(409);
+    expect((await ofLead())?.id).toBe(c.id);
+  });
+
+  it("refuses a signed one", async () => {
+    const { contract: c } = await make();
+    await send(c);
+    await signReq(c.id, { name: "Sam Rivera", email: "sam@example.com", agree: true, hash: await sha256Hex(c.text) });
+    expect((await readContract(kv as never, await seal(), c.id))!.signed).toBeDefined();
+    expect((await del(c.id)).status).toBe(409);
+    expect((await ofLead())?.id).toBe(c.id);
+  });
+
+  it("refuses one that is not the lead's contract now", async () => {
+    const { contract: c } = await made();
+    await kv.put(`leadcontract:${LEAD}`, "Y".repeat(16));
+    expect((await del(c.id)).status).toBe(409);
+    expect(await readContract(kv as never, await seal(), c.id)).not.toBeNull();
+  });
+
+  it("says Gone for an unknown id, and refuses without the admin key", async () => {
+    expect((await del("Q".repeat(16))).status).toBe(404);
+    expect((await DELETE(new Request("https://juliangigola.com/api/contract?id=x", { method: "DELETE" }))).status).toBe(401);
   });
 });

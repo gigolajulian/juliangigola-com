@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.723
+
+A contract draft that was never sent can be deleted from the Leads desk.
+
 ## v3.0.722
 
 The Leads desk folds Instagram suggestions into one line, and its lead page buttons line up.
