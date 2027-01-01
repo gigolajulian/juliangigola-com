@@ -177,8 +177,9 @@ const ROWS: Record<RowKind, (w: number) => Look> = {
 };
 const TILES: Record<RowKind, string> = { strip: "a", kinds: "button", logos: ".mk" };
 
-/** What may change a tile's look for a moment. */
-const STIRS = ["pointerover", "pointerout", "click"];
+/** What may change a tile's look for a moment: a photo grows under a press. */
+const STIRS = ["pointerover", "pointerout", "pointerdown", "click", "transitionrun"];
+const LETS = ["pointerup", "pointercancel"];
 
 const soft = (n: number) => {
   const t = Math.max(0, Math.min(1, n));
@@ -325,6 +326,8 @@ const PAINT: Record<"strip" | "kinds", (g: CanvasRenderingContext2D, el: HTMLEle
   },
 };
 
+/** Clear px round each tile: a pressed photo grows past its own, and an edge between two pixels is soft. */
+const PAD: Record<RowKind, number> = { strip: 12, kinds: 1, logos: 1 };
 /** How far a row that scrolls has its canvas drawn past each side. */
 const OVER = 96;
 
@@ -352,6 +355,7 @@ export function edgeRow(wrap: HTMLElement, row: HTMLElement, kind: RowKind): () 
   let raf = 0;
   let seen = true;
   let off = false;
+  const pad = PAD[kind];
   let awake = 0; // until when a tile may still be changing under a pointer
   const drawn = new Map<string, string>(); // what each tile looked like when it was drawn
   const ready = new WeakMap<HTMLImageElement, string>(); // the file each photo can be copied from, or "" while it is asked
@@ -372,6 +376,7 @@ export function edgeRow(wrap: HTMLElement, row: HTMLElement, kind: RowKind): () 
     row.removeEventListener("scroll", draw);
     row.removeEventListener("load", later, true);
     for (const e of STIRS) row.removeEventListener(e, stir);
+    for (const e of LETS) removeEventListener(e, stir);
     for (const o of [sized, changed, themed, near]) o.disconnect();
   };
 
@@ -400,7 +405,7 @@ export function edgeRow(wrap: HTMLElement, row: HTMLElement, kind: RowKind): () 
   const looks = ({ el, w: tw, h: th }: Item) => {
     const img = el.querySelector("img");
     const parts = [tw, th, dprFor(w), getComputedStyle(el.querySelector(".lbl") ?? el).color, el.getAttribute("aria-pressed")];
-    if (img) parts.push(img.currentSrc, `${img.complete}`, getComputedStyle(img).opacity);
+    if (img) parts.push(img.currentSrc, `${img.complete}`, getComputedStyle(img).opacity, img.getBoundingClientRect().width.toFixed(1));
     return parts.join();
   };
   /** Asks for a photo until it can be copied. Its side stays plain until then. */
@@ -430,11 +435,11 @@ export function edgeRow(wrap: HTMLElement, row: HTMLElement, kind: RowKind): () 
     const dpr = dprFor(w);
     const put = (fill: (g: CanvasRenderingContext2D) => void) => {
       const c = document.createElement("canvas");
-      // a clear px all round, so an edge between two pixels is soft
-      c.width = Math.ceil((t.w + 2) * dpr);
-      c.height = Math.ceil((t.h + 2) * dpr);
+      const [tw, th] = [t.w + pad * 2, t.h + pad * 2];
+      c.width = Math.ceil(tw * dpr);
+      c.height = Math.ceil(th * dpr);
       const g = c.getContext("2d")!;
-      g.setTransform(c.width / (t.w + 2), 0, 0, c.height / (t.h + 2), c.width / (t.w + 2), c.height / (t.h + 2));
+      g.setTransform(c.width / tw, 0, 0, c.height / th, (pad * c.width) / tw, (pad * c.height) / th);
       fill(g);
       edges.put(t.key, c);
     };
@@ -470,7 +475,7 @@ export function edgeRow(wrap: HTMLElement, row: HTMLElement, kind: RowKind): () 
     if (stale && !track) ground = groundOf(row);
     stale = false;
     const past = look.over ?? 0;
-    const tiles = there.map((t) => ({ key: t.key, x: t.x - 1 + past, y: t.y - 1, w: t.w + 2, h: t.h + 2 }));
+    const tiles = there.map((t) => ({ key: t.key, x: t.x - pad + past, y: t.y - pad, w: t.w + pad * 2, h: t.h + pad * 2 }));
     if (track) {
       edges!.draw(w, h, tiles, look, [1, 1]);
       if (!("le" in row.dataset) && tiles.every((t) => edges!.has(t.key))) row.dataset.le = "";
@@ -519,7 +524,11 @@ export function edgeRow(wrap: HTMLElement, row: HTMLElement, kind: RowKind): () 
   canvas.addEventListener("webglcontextlost", stop);
   row.addEventListener("scroll", draw, { passive: true });
   row.addEventListener("load", later, true);
-  if (kind === "kinds") for (const e of STIRS) row.addEventListener(e, stir);
+  if (!track) {
+    for (const e of STIRS) row.addEventListener(e, stir);
+    // let go anywhere
+    for (const e of LETS) addEventListener(e, stir);
+  }
   void document.fonts.ready.then(() => {
     drawn.clear();
     if (!off) again();
