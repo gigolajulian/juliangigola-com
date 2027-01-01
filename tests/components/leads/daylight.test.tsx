@@ -32,6 +32,7 @@ const mailOf = (id: string, min: number, o: object = {}) => ({
 });
 type Sent = { path: string; body: Record<string, unknown> };
 
+let suggestions: unknown[] = [];
 /** The desk over made-up leads. `answer` stands in for one write. */
 function desk(rows: LeadSummary[], { mail = [], invoices = [], answer }: { mail?: unknown[]; invoices?: unknown[]; answer?: (s: Sent) => Promise<Response> | undefined } = {}) {
   const store = new Map<string, Record<string, unknown>>(rows.map((l) => [l.id!, { ...l }]));
@@ -57,6 +58,7 @@ function desk(rows: LeadSummary[], { mail = [], invoices = [], answer }: { mail?
       if (id) return json({ lead: { ...store.get(id), events: [{ at: at(9), kind: "wrote", ref: `ref-${id}` }] } });
       if (path === "") return json({ leads: [...store.values()] });
       if (path === "/desk") return json({ mail });
+      if (path === "/import/suggest") return json({ suggestions });
       if (path === "/invoices") return json({ invoices });
       if (path === "/track") return json({ leads: tracks });
       if (path === "/tasks") return json({ tasks: [] });
@@ -332,6 +334,30 @@ describe("Leads in Daylight", () => {
       expect(JSON.stringify(d.to("/draft"))).toContain("bo@x.com");
       // Sent: he may write again, in the sheet.
       await waitFor(() => expect(button("Write reply", LEAD)).toBeTruthy());
+    });
+
+    it("has the box for a first answer: nobody has written in either direction", async () => {
+      await leadsPage(three().map((l) => (l.id === "bo" ? { ...l, mail: undefined } : l)) as never, { mail: [] }, 3);
+      fireEvent.click(row("bo"));
+      await wait(600);
+      fireEvent.click(button("Open", ".jgd-rec"));
+      await waitFor(() => expect(box()).not.toBeNull());
+      expect(button("Send to Bo", LEAD).hasAttribute("disabled") || button("Send to Bo", LEAD).getAttribute("aria-disabled") === "true").toBe(true);
+      expect(button("Write reply", LEAD)).toBeUndefined();
+    });
+
+    it("keeps the Instagram suggestions to one line until opened", async () => {
+      suggestions = [{ id: "s1", item: { name: "Kit Lane", kind: "portrait", lastAt: at(9) } }];
+      try {
+        await leadsPage(three(), { mail: mails() });
+        const head = await waitFor(() => all("button").find((b) => /^Suggested from Instagram/.test(b.textContent ?? ""))!);
+        await waitFor(() => expect(head.getAttribute("aria-expanded")).toBe("false"));
+        fireEvent.click(head);
+        expect(head.getAttribute("aria-expanded")).toBe("true");
+        expect(button("Dismiss all")).toBeTruthy();
+      } finally {
+        suggestions = [];
+      }
     });
 
     it("says the subject, and keeps the sheet beside a late bill's reminder", async () => {
