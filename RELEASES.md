@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.717
+
+Portraits and Headshots offer a live display for $100, each photo on a screen as I shoot. It goes on the balance, and the deposit stays the same.
+
 ## v3.0.716
 
 A connector lets Julian's own Claude app read the Leads desk and make deposit links, off until its own sign-in is set up. The site also ignores a visitor's forged host header.
