@@ -17,7 +17,7 @@ import { adminCall } from "@/lib/admin/admin-call";
 import { FailedRetry, LoadingRows } from "@/components/leads/states";
 import { proofApi, proofStatus, type ProofRow } from "@/lib/proofs/proof-desk";
 import { pacificFormat } from "@/lib/time-zone";
-import { listStage, shootTag, STAGES, type Lead, type LeadSummary, type Stage as StageName } from "@/lib/leads/leads";
+import { listStage, shootTag, suggestLine, STAGES, type Lead, type LeadSummary, type Stage as StageName } from "@/lib/leads/leads";
 import type { Enquiry } from "@/lib/leads/enquiry";
 import type { Said } from "@/lib/leads/reply/thread";
 
@@ -81,6 +81,7 @@ function Facts({ sel, full }: { sel: LeadSummary; full: Full }) {
     <VStack gap={4}>
       {group("BOOKING", [
         ["Shoot", shootTag(lead.kind === "session" && form.shoot ? form.shoot : lead.kind) ?? "Not set"],
+        ...(lead.suggest ? ([["Suggested", suggestLine(lead.suggest)]] as [string, React.ReactNode][]) : []),
         ["Date", sessionLabel(lead) ? sessionLabel(lead) : form.date ? `${formDateLabel(form.date)}, from their message` : "Not booked"],
       ])}
       {group("MONEY", [

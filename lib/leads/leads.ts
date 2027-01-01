@@ -122,9 +122,13 @@ export type LeadEvent = {
   paper?: string;
   /** Kind "mail": who it went to, which mail, and the booking it was about. */
   mail?: Sent;
-  /** Done by Claude, not by Julian or the site: a draft Claude wrote, such as Ask Claude's on the lead page. */
+  /** Done by Claude, not by Julian or the site: a draft Claude wrote, an inquiry's reply drafted on its own (`lib/leads/reply/inquiry.ts`) or Ask Claude's on the lead page. */
   by?: "claude";
 };
+
+/** The session a site inquiry reads as (`suggestFor`): the kind of shoot, the session that fits, its price in dollars
+    (none: by quote). Prices come from content/site.json and content/rates.json, never his own `quote`. */
+export type Suggest = { shoot: string; session?: string; price?: number };
 
 /** A mail the site sent about this person: to them (book@), or about them to hello@. */
 export type Sent = { to: "client" | "hello@"; kind: string; booking?: string };
@@ -320,6 +324,8 @@ export type Lead = {
   people?: Person[];
   plan?: ShootPlan;
   tasks?: Task[];
+  /** The latest inquiry's kind of shoot, session and price as the site read them. */
+  suggest?: Suggest;
   events: LeadEvent[];
 };
 
@@ -468,6 +474,8 @@ export type Change = {
   company?: string;
   /** An inquiry's brief as a plan (`lib/leads/shoot-brief.ts`): only while the lead has none, never over his. */
   plan?: ShootPlan;
+  /** An inquiry's kind of shoot and suggested session: the latest inquiry's replaces the last. */
+  suggest?: Suggest;
   /** Kind "abandoned": the session (event slug) and the time they had picked, and the number they typed. */
   abandoned?: { slug: string; slot?: string; extras?: string };
   phone?: string;
@@ -507,6 +515,8 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   };
   const next: Lead = { ...base, events: [...base.events, event].slice(-KEEP) };
   if (SUPERSEDES.includes(event.kind)) next.abandoned = undefined;
+  // Before the returns for a mail line: the sorter's suggestion rides on one (`lib/leads/enquiry-action.ts`).
+  if (c.suggest) next.suggest = c.suggest;
 
   // They left the booking page with their email typed: not news. A new person gets a lead marked `abandoned`; a lead that
   // is marked takes the newer leave; any other lead gets the line and nothing else (not unread, not out of Archived).
@@ -909,6 +919,9 @@ const TAGS: [RegExp, string][] = [
   [/brand|product|campaign|commercial|lookbook/, "Brand"],
   [/event/, "Event"],
 ];
+/** A suggestion as the lead shows it: "Headshots, $400", "Weddings, by quote", or just the kind of shoot. */
+export const suggestLine = (s: Suggest) => (s.session ? `${s.session}, ${s.price ? `$${s.price}` : "by quote"}` : s.shoot);
+
 export function shootTag(kind?: string): string | undefined {
   const k = kind?.toLowerCase().trim();
   if (!k) return undefined;
