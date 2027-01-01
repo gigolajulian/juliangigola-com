@@ -1,3 +1,4 @@
+import { LensEdges } from "@/components/effects/edges";
 import { LogoBand } from "@/components/about/logo-band";
 import { Marks } from "@/components/site/duo";
 
@@ -23,9 +24,11 @@ export function ClientBar() {
   return (
     <section className="ab-logos" aria-label="Clients">
       <h2 className="lbl">{LABEL}</h2>
-      <LogoBand>
-        <Marks cell />
-      </LogoBand>
+      <LensEdges kind="logos">
+        <LogoBand>
+          <Marks cell />
+        </LogoBand>
+      </LensEdges>
     </section>
   );
 }
