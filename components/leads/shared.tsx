@@ -101,7 +101,7 @@ function eventSentence(e: LeadEvent): string {
     case "wrote":
       return `They wrote${e.note ? `: ${e.note}` : ""}`;
     case "drafted":
-      return `Drafted in Gmail${e.note ? `: ${e.note}` : ""}`;
+      return `${e.by === "claude" ? "Claude drafted" : "Drafted"} in Gmail${e.note ? `: ${e.note}` : ""}`;
     case "mail":
       return `Mail to ${e.mail?.to === "client" ? "them" : "hello@"}: ${e.note ?? ""}`;
     case "added":

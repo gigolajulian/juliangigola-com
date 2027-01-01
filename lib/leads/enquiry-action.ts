@@ -9,7 +9,7 @@ import { headers } from "next/headers";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { ContactState } from "@/lib/leads/enquiry";
 import { recordLead } from "@/lib/leads/lead-store";
-import { draftInquiry, suggestFor } from "@/lib/leads/reply/inquiry";
+import { draftInquiry, readInquiry, suggestFor } from "@/lib/leads/reply/inquiry";
 import { replyDesk } from "@/lib/leads/reply/ingest";
 import { putEnquiry } from "@/lib/leads/inbox-store";
 import { sealerFor, type Seal } from "@/lib/seal";
@@ -204,8 +204,12 @@ export async function submitEnquiry(_prev: ContactState, formData: FormData): Pr
     const told = !!formSource(formData.get("source"));
     await later(
       lead.then(async (r) => {
-        if (mails.length) await recordLead(env, stored.email, mails);
-        if (replyDesk(env)) await draftInquiry(env, seal, stored, r.status === "written" ? r : null, told);
+        const desk = replyDesk(env);
+        const read = desk ? await readInquiry(desk, stored) : null;
+        // The sorter read what the form did not say: its suggestion goes in with the mail lines, in the same write.
+        const changes = mails.map((c, i) => (i === 0 && read?.sorted ? { ...c, suggest: read.suggest } : c));
+        if (changes.length) await recordLead(env, stored.email, changes);
+        if (read) await draftInquiry(env, seal, stored, read, r.status === "written" ? r : null, told);
       }),
     );
 

@@ -515,6 +515,8 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   };
   const next: Lead = { ...base, events: [...base.events, event].slice(-KEEP) };
   if (SUPERSEDES.includes(event.kind)) next.abandoned = undefined;
+  // Before the returns for a mail line: the sorter's suggestion rides on one (`lib/leads/enquiry-action.ts`).
+  if (c.suggest) next.suggest = c.suggest;
 
   // They left the booking page with their email typed: not news. A new person gets a lead marked `abandoned`; a lead that
   // is marked takes the newer leave; any other lead gets the line and nothing else (not unread, not out of Archived).
@@ -641,7 +643,6 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   if (c.source && (!next.source || isPlaceholder(next.source))) next.source = c.source.slice(0, 40);
   if (c.company && !next.company) next.company = c.company.slice(0, 80);
   if (c.plan && !next.plan) next.plan = c.plan;
-  if (c.suggest) next.suggest = c.suggest;
 
   const want = asks[event.kind];
   if (want && (rank(want) > rank(listStage(next)) || (want === "Inquiry" && isClosed(next)) || !lead)) {
@@ -913,6 +914,9 @@ const TAGS: [RegExp, string][] = [
   [/brand|product|campaign|commercial|lookbook/, "Brand"],
   [/event/, "Event"],
 ];
+/** A suggestion as the lead shows it: "Headshots, $400", "Weddings, by quote", or just the kind of shoot. */
+export const suggestLine = (s: Suggest) => (s.session ? `${s.session}, ${s.price ? `$${s.price}` : "by quote"}` : s.shoot);
+
 export function shootTag(kind?: string): string | undefined {
   const k = kind?.toLowerCase().trim();
   if (!k) return undefined;

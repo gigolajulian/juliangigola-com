@@ -64,7 +64,7 @@ import {
   type LeadPatch,
   type LeadSummary,
   type Stage,
-  shootTag,
+  shootTag, suggestLine,
 } from "@/lib/leads/leads";
 import { fillTemplate, mailable, type Template } from "@/lib/leads/lead-crm";
 import { keyTaken, leadKey, typingIn } from "@/lib/leads/lead-keys";
@@ -1352,6 +1352,13 @@ export function LeadDesk({
         <MetadataListItem label="Shoot">
           {shootTag(l.kind === "session" && form.shoot ? form.shoot : l.kind) ?? <Text color="secondary">Not set</Text>}
         </MetadataListItem>
+        {lead?.suggest ? (
+          <MetadataListItem label="Suggested">
+            <Text>
+              {suggestLine(lead.suggest)} <Text color="secondary">read from the inquiry</Text>
+            </Text>
+          </MetadataListItem>
+        ) : null}
         <MetadataListItem label="Date">
           {sessionLabel(l) ? (
             sessionLabel(l)

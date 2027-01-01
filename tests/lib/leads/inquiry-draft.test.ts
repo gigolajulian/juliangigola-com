@@ -4,7 +4,9 @@ import { d1 } from "../../backend/leads/mail-d1";
 import { BookingLock } from "@/worker/booking-lock";
 import { forgetToken } from "@/lib/google";
 import { forgetSignature } from "@/lib/leads/mail/build";
-import { findLead } from "@/lib/leads/lead-store";
+import { findLead, personKey, writeLead } from "@/lib/leads/lead-store";
+import { applyLeadEvent, type Lead } from "@/lib/leads/leads";
+import { eventSentence } from "@/components/leads/shared";
 import { suggestFor } from "@/lib/leads/reply/inquiry";
 import { sealer } from "@/lib/seal";
 
@@ -39,8 +41,13 @@ let kv: FakeKV;
 let gmail: { url: string; method: string; body?: string }[];
 let told: string[];
 let answer: () => unknown;
+let sorted: string;
 let gmailDown: boolean;
-const ai = { run: async (model: string, input: unknown) => (told.push(JSON.stringify(input)), model.includes("bge") ? { data: [[1, 0, 0]] } : answer()) };
+const ai = {
+  run: async (model: string, input: unknown) => (
+    told.push(JSON.stringify(input)), model.includes("bge") ? { data: [[1, 0, 0]] } : model.includes("llama-3.2") ? { response: sorted } : answer()
+  ),
+};
 
 beforeEach(() => {
   forgetToken();
@@ -50,6 +57,7 @@ beforeEach(() => {
   gmail = [];
   told = [];
   gmailDown = false;
+  sorted = "other";
   answer = () => ({ response: "Hi Dana,\n\nThanks for reaching out. Headshots are $400 and you can pick a date at juliangigola.com/book.\n\nBest," });
   ctx.env = {
     INBOX: kv,
@@ -88,7 +96,8 @@ describe("a site inquiry with the reply desk on", () => {
     // Nothing sends: no call to drafts/send or messages/send.
     expect(gmail.some((g) => /\/send\b/.test(g.url))).toBe(false);
     const drafted = lead.events.find((e) => e.kind === "drafted");
-    expect(drafted).toMatchObject({ ref: "d1", by: "claude", note: "Reply drafted: Headshots, $400" });
+    expect(drafted).toMatchObject({ ref: "d1", by: "claude", note: "Headshots, $400" });
+    expect(eventSentence(drafted!)).toBe("Claude drafted in Gmail: Headshots, $400");
     // The inquiry and both mail lines survive the draft's write.
     expect(lead.events.map((e) => e.kind)).toEqual(expect.arrayContaining(["inquiry", "mail", "mail", "drafted"]));
     expect(pushes).toEqual([expect.objectContaining({ title: "Draft ready", body: "Dana Reyes, Headshots" })]);
@@ -123,6 +132,35 @@ describe("a site inquiry with the reply desk on", () => {
   });
 });
 
+describe("who it is and what it is", () => {
+  it("someone listed on a client's lead: that client's records never reach the draft", async () => {
+    const s = (await sealer(LEADS_KEY))!;
+    const id = await s.id("brand@example.com");
+    const client: Lead = { ...applyLeadEvent(null, "brand@example.com", { event: { at: "2026-11-01T10:00:00Z", kind: "inquiry", ref: "msg:1" }, name: "Brand Co" }), stage: "Delivered", people: [{ name: "Ana Diaz", email: "ana@agency.com", role: "Art director" }] };
+    await writeLead(kv as never, s, id, client);
+    await kv.put(personKey(await s.id("ana@agency.com")), id);
+    await send({ ...GOOD, name: "Ana Diaz", email: "ana@agency.com" });
+    expect(posted()).toHaveLength(1);
+    expect(told.join()).not.toMatch(/Gallery delivered|Stage:/);
+  });
+
+  it("a vague inquiry the sorter reads as a vendor: no draft, one New inquiry ping, no session on the lead", async () => {
+    sorted = "vendor";
+    await send({ ...GOOD, type: "other", message: "We can get your site to page one of Google." });
+    expect(posted()).toEqual([]);
+    expect(pushes.map((p) => p.title)).toEqual(["New inquiry"]);
+    expect((await leadOf()).suggest).toEqual({ shoot: "Vendor or spam" });
+  });
+
+  it("a vague inquiry the sorter reads as a collaborator: drafted as one, with no price", async () => {
+    sorted = "collab";
+    await send({ ...GOOD, type: "other", message: "I am a stylist and would love to work together." });
+    expect(posted()).toHaveLength(1);
+    expect((await leadOf()).suggest).toEqual({ shoot: "Collaborator" });
+    expect(told.join()).toContain("offering to assist or collaborate");
+  });
+});
+
 describe("the reply desk off", () => {
   it("no draft, no model, one New inquiry ping as before, the suggestion still kept", async () => {
     ctx.env.REPLY_DESK = undefined;
@@ -147,5 +185,12 @@ describe("suggestFor", () => {
     expect(of("portrait", "Something moody")).toMatchObject({ session: "Portraits", price: 600 });
     expect(of("other", "Could you do a model test?")).toMatchObject({ session: "Model test" });
     expect(of("other", "Hello there")).toEqual({ shoot: "Other" });
+  });
+  it("ordinary wording does not pick the wrong session", () => {
+    expect(of("other", "A photo shoot for our product launch")).toEqual({ shoot: "Brand or editorial" });
+    expect(of("portrait", "Portraits, and I want all the digital files")).toMatchObject({ session: "Portraits" });
+    expect(of("other", "Help me grow engagement on Instagram")).toEqual({ shoot: "Other" });
+    expect(of("other", "Engagement photos in the fall")).toMatchObject({ session: "Weddings" });
+    expect(of("other", "Agency needs my digitals")).toMatchObject({ session: "Studio digitals", price: 300 });
   });
 });
