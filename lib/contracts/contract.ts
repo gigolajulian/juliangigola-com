@@ -209,6 +209,16 @@ export async function writeContract(kv: KV, s: Seal, c: Contract): Promise<void>
   await kv.put(leadContractKey(c.lead), c.id);
 }
 
+/**
+ * A draft gone for good, so `allContracts` no longer lists it. The lead's pointer goes back to `back` (its signed one, when
+ * it has one) or goes too, so `contractOf` never finds the draft. The record first: a failed second step leaves no orphan.
+ */
+export async function deleteContract(kv: KV, c: Contract, back: string | null): Promise<void> {
+  await kv.delete(contractKey(c.id));
+  if (back) await kv.put(leadContractKey(c.lead), back);
+  else await kv.delete(leadContractKey(c.lead));
+}
+
 /** One contract in the list of all of them: never the signature's IP or browser. */
 export type ContractRow = Pick<Contract, "id" | "lead" | "text" | "filled" | "updatedAt" | "sentAt"> & { name: string; signedAt?: string };
 
