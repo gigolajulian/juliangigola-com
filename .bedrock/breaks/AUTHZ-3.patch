@@ -1,13 +1,13 @@
 diff --git a/lib/admin/vouch.ts b/lib/admin/vouch.ts
-index aec9cd28..745c21a0 100644
+index 6f850726a..bb71d7c88 100644
 --- a/lib/admin/vouch.ts
 +++ b/lib/admin/vouch.ts
-@@ -141,7 +141,7 @@ export async function refuseWorker(request: Request, secret?: string): Promise<R
+@@ -50,7 +50,7 @@ export const isAdmin = (request: Request, access: AccessEnv = {}) => viaAccess(r
   */
- export async function isAdmin(request: Request, key?: string, access: AccessEnv = {}) {
-   if (await viaAccess(request, access)) return true;
--  if (await authorised(request, key)) return true;
-+  if ((await authorised(request, key)) || !bearer(request)) return true;
-   const token = bearer(request);
-   const write = !["GET", "HEAD"].includes(request.method.toUpperCase());
-   return !!token && (await canPush(token, write));
+ export async function refuseAdmin(request: Request, access: AccessEnv = {}): Promise<Response | null> {
+   const what = `${request.method.toUpperCase()} ${new URL(request.url).pathname}`;
+-  if (await isAdmin(request, access)) {
++  if ((await isAdmin(request, access)) || request.method.toUpperCase() === "GET") {
+     if (!["GET", "HEAD"].includes(request.method.toUpperCase())) console.info("admin write", what);
+     return null;
+   }

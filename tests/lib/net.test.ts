@@ -60,7 +60,8 @@ describe("every server call to another service", () => {
       const p = join(dir, f);
       return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(f) ? [p.split("\\").join("/")] : [];
     });
-  it("goes through outbound", () => {
+  // reads every file: a busy PC (Defender) can take past the default 5 s
+  it("goes through outbound", { timeout: 30_000 }, () => {
     const bare = ["lib", "app", "worker"]
       .flatMap(files)
       .filter((f) => !EXEMPT.includes(f) && !readFileSync(f, "utf8").startsWith('"use client"'))

@@ -1,8 +1,8 @@
 diff --git a/lib/proofs/submit.ts b/lib/proofs/submit.ts
-index 154b9b3c..60c428f4 100644
+index 62ba8d0c5..c1d850625 100644
 --- a/lib/proofs/submit.ts
 +++ b/lib/proofs/submit.ts
-@@ -124,7 +124,7 @@ export async function paidFor(key: string, p: Proof, session: string): Promise<P
+@@ -140,7 +140,7 @@ export async function paidFor(key: string, p: Proof, session: string): Promise<P
    // The charge comes along, so a refunded payment is seen: Checkout keeps saying "paid" after a refund.
    const s = await stripe(key, `/checkout/sessions/${session}?expand[]=payment_intent.latest_charge`);
    const charge = (s.payment_intent as { latest_charge?: { amount_refunded?: number; refunded?: boolean } } | null)?.latest_charge;

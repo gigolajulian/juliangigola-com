@@ -1,8 +1,8 @@
 diff --git a/lib/proofs/gallery-api.ts b/lib/proofs/gallery-api.ts
-index 4b864a9d..579e9ba6 100644
+index 77e09ba20..6060d77ed 100644
 --- a/lib/proofs/gallery-api.ts
 +++ b/lib/proofs/gallery-api.ts
-@@ -81,7 +81,7 @@ const MAX_VIEWERS = 100;
+@@ -101,7 +101,7 @@ const MAX_VIEWERS = 100;
  
  function withVisit(p: Proof, email: string, e: Parameters<typeof withViewerEvent>[2]): Proof {
    const k = viewerKey(email);

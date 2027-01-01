@@ -29,7 +29,8 @@ describe("server logs", () => {
     expect(seen).toEqual([["sheet row", "Error: no row for [email]", 404]]);
   });
 
-  it("never print a response body or a mail subject", () => {
+  // reads every file: a busy PC (Defender) can take past the default 5 s
+  it("never print a response body or a mail subject", { timeout: 30_000 }, () => {
     const files = (dir: string): string[] =>
       readdirSync(dir).flatMap((f) => {
         const p = join(dir, f);

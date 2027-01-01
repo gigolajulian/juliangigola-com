@@ -159,6 +159,34 @@ Cancel it any time by deleting the token: every session loses drafting at once, 
 Local checks (QA): there is no sign-in bypass. Point `ACCESS_TEAM` and `ACCESS_AUD` in `.dev.vars` at a local test
 team (its own JWKS) and send tokens signed with that key as `cf-access-jwt-assertion`, the way the unit tests do.
 
+## 8. The JG Desk connector (Claude app), its own sign-in
+
+Julian's Claude (phone, desktop, web) reaches the leads desk through an MCP connector at
+`https://mcp.juliangigola.com/api/admin/mcp` (`lib/admin/mcp.ts`). Its sign-in is its own Access app with Managed
+OAuth, so the /admin app and its AUD stay as they are (Julian, 2027-01-01).
+
+1. **Domain.** Workers & Pages > the site Worker > Settings > Domains & Routes > Add > Custom domain:
+   `mcp.juliangigola.com`.
+2. **Access app.** Zero Trust > Access > Applications > Add > Self-hosted. Name `JG Desk connector`. Domain
+   `mcp.juliangigola.com`, no path (the whole host). Login method Google. Policy: Allow, Emails, `hello@juliangigola.com`
+   (and any address in ADMIN_EMAILS). No service token policy.
+3. **Managed OAuth.** In the same app's settings, turn on Managed OAuth. Allowed redirect URIs:
+   `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback`.
+4. **Secret.** Copy the app's Application Audience (AUD) tag, then
+   `npx wrangler versions secret put MCP_ACCESS_AUD` and paste it. Never add it to ACCESS_AUD: that would let the
+   connector's token into /admin.
+5. **Claude.** claude.ai > Settings > Connectors > Add custom connector. URL
+   `https://mcp.juliangigola.com/api/admin/mcp`, client ID and secret empty. Sign in with Google when asked.
+
+What it opens: four tools (`TOOLS` in `lib/admin/mcp.ts`). Three read the leads; one makes a deposit link (create only,
+never above the quote, 3 open links a lead at most). It cannot send mail, charge, refund, take a link back, delete or
+merge. On that host the Worker serves only the connector (`lib/edge/mcp-host.ts`); the public static files still load
+there, which is why the Access app must cover the whole host, never a path. In Claude's connector settings, set
+`make_deposit_link` to ask every time: a lead's own text could try to talk Claude into one. Tests:
+`tests/lib/admin/mcp.test.ts`, `tests/backend/leads/api-mcp.test.ts` (bedrock AUTHZ-2).
+
+Cancel it any time: delete the Access app, or the MCP_ACCESS_AUD secret. Every connector session stops at once.
+
 ## Notes
 
 - Leads Desktop and the phone app load the live site: they get the same Access login. The email code works in
