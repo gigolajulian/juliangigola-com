@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.724
+
+The footer on contract and proof pages shows the current year.
+
 ## v3.0.723
 
 A contract draft that was never sent can be deleted from the Leads desk.
