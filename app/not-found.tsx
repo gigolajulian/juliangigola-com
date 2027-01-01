@@ -5,6 +5,7 @@ import { WALL, titleCase } from "@/lib/work/work";
 import { DISCIPLINES } from "@/lib/work/disciplines";
 import { wallItem } from "@/lib/work/wall-tile";
 import { Icon } from "@/components/site/icon";
+import { Year } from "@/components/site/year";
 
 /* ── 404 ──────────────────────────────────────────────────────────
  * From a design Julian made in Claude Design and asked to have on the site,
@@ -111,7 +112,7 @@ export default function NotFound() {
           </div>
 
           <div className="rise foot-line lbl mute" style={{ ["--reveal-delay" as string]: "240ms" }}>
-            <span>&copy; {new Date().getFullYear()} Julian Gigola</span>
+            <span>&copy; <Year /> Julian Gigola</span>
             <span>San Francisco Bay Area</span>
           </div>
         </section>
