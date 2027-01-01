@@ -895,6 +895,8 @@ export function LeadDesk({
   // The overview's full sections, opened from their panels, and a paper he asked for ahead of its step.
   const [section, setSection] = React.useState<"money" | "session" | "papers" | null>(null);
   const [want, setWant] = React.useState<DocKind | null>(null);
+  // Ask Claude's answer is open: its button is the one filled button, the reply bar's goes quiet.
+  const [asking, setAsking] = React.useState(false);
   // The paper on its way out: a stage changed by key or by the sync meanwhile does not take the step off the page.
   const [going, setGoing] = React.useState<DocToSend | null>(null);
   const sending = lead && color && !LEAD_LOOK ? (going ?? (want ? docOf(lead, want, now()) : docToSend(lead, now()))) : null;
@@ -927,7 +929,7 @@ export function LeadDesk({
       templates={templates}
       message={message}
       replyLink={replyLink}
-      quiet={!!sending}
+      quiet={!!sending || asking}
       onSent={() => setAsked(true)}
       draft={draft}
       openDraft={openDraft}
@@ -1001,6 +1003,7 @@ export function LeadDesk({
       onWait={(day) => void run(patch({ snoozeUntil: morningOf(day) }), `Back on ${dayLabel(`${day}T12:00:00`)}.`)}
       onPaper={overview ? (kind) => leave() && setWant(kind) : undefined}
       onSaved={() => (retry(), refreshMail())}
+      onOpen={setAsking}
     />
   );
   // Red on its card in the list, so red on its card here.

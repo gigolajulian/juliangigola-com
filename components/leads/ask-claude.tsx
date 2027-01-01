@@ -46,6 +46,7 @@ function Ask({
   onWait,
   onPaper,
   onSaved,
+  onOpen,
 }: {
   /** The lead's plain id. */
   id: string;
@@ -58,6 +59,8 @@ function Ask({
   onPaper?: (kind: "quote" | "invoice") => void;
   /** After a save: the page reads the lead again, so History shows the draft. */
   onSaved: () => void;
+  /** Its answer is open: the page's other filled buttons go quiet, so there is one. */
+  onOpen?: (open: boolean) => void;
 }) {
   const [s, setS] = React.useState<State>({ at: "rest" });
   const shut = React.useRef<HTMLButtonElement>(null);
@@ -71,6 +74,8 @@ function Ask({
       .then(({ answer: a }) => setS({ at: "answer", a, subject: a.draft?.subject ?? "", text: a.draft?.text ?? "" }))
       .catch((e: unknown) => setS({ at: "fail", why: errorText(e) }));
   };
+  const open = s.at !== "rest";
+  React.useEffect(() => onOpen?.(open), [onOpen, open]);
   // Focus follows the panel: into it when it opens, back to the button when it closes.
   React.useEffect(() => {
     if (s.at === "rest") return;
