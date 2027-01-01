@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.714
+
+A studio set away from mine adds $150 for setup and teardown, lights included, shown on the booking page, the FAQs and the Leads desk rates.
+
 ## v3.0.713
 
 A new inquiry from the contact form gets a suggested session and price on the lead, and a reply saved as a Gmail draft. Nothing is sent.
