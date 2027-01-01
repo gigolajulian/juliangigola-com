@@ -17,7 +17,7 @@ import { UNDO_S } from "@/components/leads/compose";
 import { instantIn } from "@/lib/booking/slots";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { dayLabel, now, plusDays, reminderDue, sendLeadPatch, ymdPT } from "@/lib/leads/lead-desk";
-import { keyTaken, leadKey } from "@/lib/leads/lead-keys";
+import { keyTaken, typingIn, leadKey } from "@/lib/leads/lead-keys";
 import { listStage, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
 import { DAY_MS } from "@/lib/time-zone";
 import { errorText } from "@/lib/utils";
@@ -149,6 +149,8 @@ export function useTriageKeys({
     if (!on || !sel || menu) return;
     const moved = sel !== seen.current && sel.focus;
     seen.current = sel;
+    // The list moved while he writes: the caret stays where it is.
+    if (typingIn(document.activeElement)) return;
     if (!moved && !(held.current && document.activeElement === document.body)) return;
     const row = cur ? document.querySelector<HTMLElement>(`[data-key-row="${CSS.escape(cur)}"]`) : null;
     (row?.querySelector<HTMLElement>("button") ?? home.current)?.focus({ preventScroll: true });

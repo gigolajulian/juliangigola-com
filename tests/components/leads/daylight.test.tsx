@@ -154,6 +154,23 @@ describe("Today in Daylight", () => {
     expect(onScreen()).toHaveLength(2);
   });
 
+  it("leaves the caret in the reply when someone above comes back", async () => {
+    let fail = () => {};
+    desk(three(), { mail: mails(), answer: (s) => (s.body.snoozeUntil ? new Promise((r) => (fail = () => void json({ error: "No" }, 500).then(r))) : undefined) });
+    await ready(3);
+    key("k");
+    key("k");
+    await wait(600);
+    key("e");
+    await wait(600);
+    expect(pane()).toBe("Bo Vale");
+    act(() => box().focus());
+    fail();
+    await waitFor(() => expect(onScreen()).toEqual(["cy", "bo", "ana"]));
+    await wait(100);
+    expect(document.activeElement).toBe(box());
+  });
+
   it("keeps his words for each person when he looks at another", async () => {
     desk(three(), { mail: mails() });
     await ready(3);

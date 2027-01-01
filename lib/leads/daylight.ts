@@ -45,7 +45,7 @@ const NEAR = 50 * 60e3;
 /** A chip at an instant: the sky 50 minutes either side at its ends, and the hour's own color flat behind the words. */
 export function skyBand(ms: number) {
   const [a, b, c] = [ms - NEAR, ms, ms + NEAR].map((t) => `rgb(${skyAt(t).join(" ")})`);
-  return { background: `linear-gradient(${a},${b} 30%,${b} 70%,${c})`, color: inkOn(skyAt(ms)) };
+  return { background: `linear-gradient(${a},${b} 25%,${b} 75%,${c})`, color: inkOn(skyAt(ms)) };
 }
 
 /** What a row's chip says. `ms`: a time, so it takes the sky; without one it is grey. */
@@ -62,7 +62,8 @@ const inDays = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 function place(r: ClearRow, at: number): { day: string; ms: number; chip: Chip } {
   const today = ymdPT(at);
   if (r.late) {
-    const n = Number.parseInt(r.age, 10) || 1;
+    // A bill's or a task's age is in days; a mail's may be in hours, and then its own day counts.
+    const n = Math.max(1, / d$/.test(r.age) ? Number.parseInt(r.age, 10) : Math.round((noon(today) - noon(ymdPT(r.ms))) / DAY_MS));
     return { day: plusDays(today, -n), ms: at - n * DAY_MS, chip: { top: inDays(n), sub: "late", late: true } };
   }
   if (r.age === "today") return { day: today, ms: at, chip: { top: "Due" } };

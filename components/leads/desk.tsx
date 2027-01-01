@@ -1405,7 +1405,7 @@ export function LeadsDesk({ site = [], pagesWork }: { site?: SiteLink[]; pagesWo
                     <IconRail needs={needs} view={screen} go={show} find={() => setFinding(true)} mail={!!mail} />
                   </LayoutPanel>
                 ) : railed ? (
-                  <LayoutPanel width={84} padding={0} hasDivider label="Desk">
+                  <LayoutPanel width={84} padding={0} hasDivider={!daylight} label="Desk">
                     <Rail needs={needs} view={screen} go={show} />
                   </LayoutPanel>
                 ) : daylight ? (

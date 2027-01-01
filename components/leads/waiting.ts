@@ -53,7 +53,7 @@ export function useWaiting(putOff: PutOff) {
     return () => all.forEach(clearTimeout);
   }, []);
   // The words are only here: closing the page now would send nothing and lose them, so the browser asks.
-  const loses = Object.values(gone).includes(Infinity) || !!(write && texts[write]?.trim());
+  const loses = Object.values(gone).includes(Infinity) || Object.values(texts).some((t) => t.trim());
   React.useLayoutEffect(() => {
     if (!loses) return;
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();

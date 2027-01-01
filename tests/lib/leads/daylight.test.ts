@@ -56,6 +56,10 @@ describe("the line", () => {
     expect(byTime(rows, AT).map((r) => r.l.id)).toEqual(["bill", "last", "bo", "ana", "old"]);
   });
 
+  it("never reads hours as days late", () => {
+    expect(timeline([who("task", 30, { late: true })], [], AT).before[0].chip).toMatchObject({ top: "1 day", sub: "late" });
+  });
+
   it("gives a step of his own no time and no sky", () => {
     expect(timeline([who("me", 2, {}, false)], [], AT).past[0].chip).toEqual({ top: "To do" });
   });

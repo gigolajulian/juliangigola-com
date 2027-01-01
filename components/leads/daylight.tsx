@@ -27,7 +27,7 @@ import { clockLabel } from "@/lib/booking/clock";
 import { COLD_DAYS, fitOf } from "@/lib/leads/clear-order";
 import { byTime, skyBand, skyAt, timeline, type Chip, type Line, type On } from "@/lib/leads/daylight";
 import { dayLabel, dollarsLabel, isCall, now, plusDays, shootDay, stageWord, ymdPT } from "@/lib/leads/lead-desk";
-import { listStage, type LeadSummary } from "@/lib/leads/leads";
+import { isClosed, listStage, type LeadSummary } from "@/lib/leads/leads";
 import { STAGE_GROUPS, stageGroup } from "@/lib/leads/stage-color";
 import { proofApi, proofImg, type ProofRow } from "@/lib/proofs/proof-desk";
 import { pacific } from "@/lib/booking/sky";
@@ -59,6 +59,9 @@ export function useFeed(on: boolean, key: unknown): Feed {
   }, [on, from, to, key, tick]);
   return { month, failed, again: () => setTick((n) => n + 1) };
 }
+
+/** Whose dates still count: not one that is closed or put away. */
+const held = (l: LeadSummary) => !l.archivedAt && !isClosed(l);
 
 /** The last galleries read, so a return to Today asks nothing. */
 let kept: Map<string, string> | null = null;
@@ -109,7 +112,7 @@ export function DayNav({ view, go, needs, feed, leads, toDay }: { view: View; go
   // One bar a day: the first thing with a client in it, else his own time.
   const on = React.useMemo(() => {
     const out = new Map<string, Item>();
-    for (const i of itemsOf(feed.month, leads)) {
+    for (const i of itemsOf(feed.month, leads.filter(held))) {
       if (i.kind === "other") continue;
       const has = out.get(i.day);
       if (!has || (has.kind === "block" && i.kind !== "block")) out.set(i.day, i);
@@ -275,7 +278,7 @@ function Record({ t, w, send, later, done, open, shot, menu }: { t: Told; w: Wai
       <Shot src={shot} />
       <section>
         <h3>{t.heading}</h3>
-        <blockquote>{t.said}</blockquote>
+        <blockquote tabIndex={0}>{t.said}</blockquote>
       </section>
       {t.act.writes ? (
         <section>
@@ -290,7 +293,7 @@ function Record({ t, w, send, later, done, open, shot, menu }: { t: Told; w: Wai
             placeholder={t.loading ? "Writing a draft" : t.failed ? "The draft did not load. Write it here." : `Write to ${firstOf(l)}`}
             onFocus={() => setWrite(id)}
             // Nothing typed: a refresh may take them off the list again.
-            onBlur={() => w.texts[id] === undefined && setWrite(null)}
+            onBlur={() => !w.texts[id]?.trim() && setWrite(null)}
             onChange={(e) => w.type(id, e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && !e.nativeEvent.isComposing && e.currentTarget.blur()}
           />
@@ -365,8 +368,12 @@ export function DayToday({ feed, dues, folds, foot, solo, ...props }: DayProps) 
     reply: solo ? undefined : (t) => (t.act.writes ? document.querySelector<HTMLElement>("[data-reply]")?.focus() : open(t.row.l)),
   });
   const last = plusDays(today, AHEAD - 1);
-  const on = [...itemsOf(feed.month, leads).filter((i) => i.day >= today && i.day <= last).map(onOf), ...dues];
+  const on = [...itemsOf(feed.month, leads.filter(held)).filter((i) => i.day >= today && i.day <= last).map(onOf), ...dues];
   const t = timeline(drawn, on, at);
+  // With many above them the one it opens on is off the screen: the line opens where they are.
+  React.useEffect(() => {
+    if (!loading && !solo) document.querySelector(".jgd-row[aria-pressed=true]")?.scrollIntoView?.({ block: "nearest" });
+  }, [loading, solo]);
   const people = [...t.before, ...t.past];
   const shots = useShots(!loading && drawn.some((r) => wasShot(r.l)));
   const shotOf = (l: LeadSummary) => (wasShot(l) ? shots?.get(canonicalEmail(l.email)) : undefined);
@@ -407,7 +414,7 @@ export function DayToday({ feed, dues, folds, foot, solo, ...props }: DayProps) 
     ) : null;
 
   return (
-    <div className="jgd" data-solo={solo ? "" : undefined}>
+    <div className="jgd" data-solo={solo || (!loading && !w.open && !told) ? "" : undefined}>
       <style>{TODAY_CSS}</style>
       <div className="jgd-mid">
         <header>
@@ -480,7 +487,7 @@ export function DayToday({ feed, dues, folds, foot, solo, ...props }: DayProps) 
             </div>
             <footer>
               {foot}
-              {solo ? null : (
+              {solo || !list.length ? null : (
                 <Hints
                   of={[
                     ["j", "k", "Move"],
@@ -507,9 +514,9 @@ export function DayToday({ feed, dues, folds, foot, solo, ...props }: DayProps) 
           send={(text) => (left(told.row), w.send(told.row.l, told.subject, text, told.mail))}
           menu={keys.menu ? <SnoozeMenu l={told.row.l} pick={keys.pick} close={() => keys.setMenu(false)} /> : null}
         />
-      ) : (
-        <aside className="jgd-rec" />
-      )}
+      ) : loading || w.open ? (
+        <div className="jgd-rec" />
+      ) : null}
       {view}
     </div>
   );
@@ -518,6 +525,8 @@ export function DayToday({ feed, dues, folds, foot, solo, ...props }: DayProps) 
 /* ── the skin ───────────────────────────────────────────────────── */
 
 const D = "[data-astryx-desk][data-color][data-daylight]";
+/** Lifts a rule over the desk in color's own `!important` ones. */
+const X = "[data-daylight][data-daylight]";
 const F = "var(--font-family-body)";
 export const DAYLIGHT_CSS = `
 ${D}{--ground:#141414;--face:#1f1f1e;--soft:#a2a19d;--red:#ff8370;--sc:0;--gc:0;--raise:#272726;--chip:#2a2a29;--on-chip:#d2d1cd;--accent-c:#ecebe8;--leads-bar:#1c1c1b;--color-on-accent:#141414;--color-background-card:#1c1c1b;--color-background-surface:#1c1c1b;--color-text-primary:#ecebe8}
@@ -528,7 +537,9 @@ ${D} :is(.jgc-face,.jgt-card,.jgo-step){background:var(--face)}
 ${D} .jgo:not([data-late]){--s:oklch(.8 0 0)!important}
 ${D} .dkc{--bg:var(--ground)!important}
 ${D} .jgc-tag::before,${D} .jgc-cols h2::before{display:none}${D} .jgc-tag[data-late]{color:var(--red)}
-${D} :is(h1,h2,h3):not([data-plain] *){font-weight:600!important}
+${D}${X} :is(h1,h2,h3):not([data-plain] *){font-weight:600!important}
+${D}${X}${X} :is(.jgd-mid section>h2,.jgd-rec h3,.jgt-sec h3){font-weight:400!important;letter-spacing:0!important}
+${D} .astryx-button:not([data-plain] *):focus-visible{outline-color:var(--color-accent)!important}
 ${D} .jgt-dr mark{background:none;text-decoration:underline;text-underline-offset:4px}
 ${D} .astryx-badge[data-variant=teal]{background:var(--color-text-primary);color:var(--ground)}
 ${D} .astryx-button:not([data-plain] *){border-radius:99px}
@@ -538,6 +549,7 @@ ${D} .astryx-button:not([data-plain] *){border-radius:99px}
 .jgd-side button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}.jgd-side button:focus-visible,.jgd-row:focus-visible{outline:2px solid var(--color-accent);outline-offset:-2px}
 .jgd-mon{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:14px}.jgd-mon i{height:26px;font-style:normal;color:var(--soft)}
 .jgd-mon button{position:relative;height:38px;padding:0 0 6px;border-radius:8px}.jgd-mon [data-out]{color:var(--soft)}.jgd-mon button:hover{background:var(--raise)}.jgd-mon [aria-current]{font-weight:600;color:var(--ground);background:var(--color-text-primary)!important}
+.jgd-mon [aria-current]:focus-visible{outline-offset:2px}
 .jgd-mon u{position:absolute;left:50%;bottom:4px;width:16px;height:4px;margin-left:-8px;border-radius:2px;background:var(--soft);outline:1px solid light-dark(rgb(0 0 0/.25),rgb(255 255 255/.25))}
 .jgd-side nav{display:grid;margin-top:auto}.jgd-side nav button{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border-radius:10px;color:var(--soft);text-align:start}.jgd-side nav button:hover{color:var(--color-text-primary)}.jgd-side nav [aria-current]{background:var(--raise);color:var(--color-text-primary);font-weight:500}.jgd-side nav span{margin-left:auto}
 
@@ -547,7 +559,7 @@ ${D} .astryx-button:not([data-plain] *){border-radius:99px}
 .jgd-mid>header{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:22px 0 18px;background:var(--ground)}.jgd-mid h1{flex:1;min-width:0;font:600 24px/1.25 ${F};letter-spacing:-.02em;outline:0}.jgd-tools{display:flex;align-items:center;gap:6px}.jgd-mid>header button{min-height:44px;min-width:44px}
 .jgd-mid section>h2{padding:20px 0 8px;font:400 15px/1.45 ${F}!important;color:var(--soft)}.jgd-mid>header+section>h2{padding-top:0}
 .jgd-li{display:grid;grid-template-rows:1fr}.jgd-li>div{position:relative;min-width:0;min-height:0}.jgd-li[data-gone]>div{overflow:hidden}
-.jgd-row{display:flex;align-items:stretch;gap:18px;width:100%;min-height:70px;padding:0;border:0;border-radius:0 14px 14px 0;background:none;color:inherit;font:inherit;text-align:start}button.jgd-row{cursor:pointer}button.jgd-row:hover{background:linear-gradient(90deg,transparent 54px,color-mix(in srgb,var(--raise) 55%,transparent) 54px)}button.jgd-row[aria-pressed=true]{background:linear-gradient(90deg,transparent 54px,var(--raise) 54px)}
+.jgd-row{scroll-margin-block:110px 64px;display:flex;align-items:stretch;gap:18px;width:100%;min-height:70px;padding:0;border:0;border-radius:0 14px 14px 0;background:none;color:inherit;font:inherit;text-align:start}button.jgd-row{cursor:pointer}button.jgd-row:hover{background:linear-gradient(90deg,transparent 54px,color-mix(in srgb,var(--raise) 55%,transparent) 54px)}button.jgd-row[aria-pressed=true]{background:linear-gradient(90deg,transparent 54px,var(--raise) 54px)}
 .jgd-band{flex:none;display:flex;flex-direction:column;justify-content:center;width:108px;padding:0 12px;line-height:1.25;background:var(--chip);color:var(--on-chip)}.jgd-band b{font-weight:600}.jgd-band small{font-size:14px;color:inherit}
 .jgd-li:first-child .jgd-band{border-radius:12px 12px 0 0}.jgd-li:last-child .jgd-band{border-radius:0 0 12px 12px}.jgd-li:only-child .jgd-band{border-radius:12px}
 .jgd-rt{flex:1;min-width:0;display:grid;align-content:center;padding-block:8px}.jgd-rt>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jgd-rt b{font-size:18px;font-weight:600}.jgd-rt span{color:var(--soft)}.jgd [data-late]{color:var(--red)}
@@ -561,11 +573,12 @@ ${D} .astryx-button:not([data-plain] *){border-radius:99px}
 .jgd-rec header{display:grid;gap:4px;justify-items:start}.jgd-rec header p{color:var(--soft)}.jgd-rec header [data-late]{color:var(--red)}.jgd-rec h2{font:600 28px/1.2 ${F};letter-spacing:-.02em;overflow-wrap:anywhere}.jgd-rec h3{margin-bottom:4px;font:400 14px/1.45 ${F}!important;color:var(--soft)}
 .jgd-meter{display:inline-flex;gap:3px;margin-top:4px}.jgd-meter i{width:14px;height:4px;border-radius:2px;background:currentColor;opacity:.22}.jgd-meter [data-at=did]{opacity:.6}.jgd-meter [data-at=""]{opacity:1}
 .jgd-rec>img{width:100%;height:190px;border-radius:12px;object-fit:cover}
-.jgd-rec blockquote{font-size:19px;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere}
+.jgd-rec blockquote{max-height:36vh;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--chip) transparent;font-size:19px;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere}
 .jgd-rec textarea{display:block;width:calc(100% + 24px);margin:0 -12px;padding:10px 12px;border:0;border-radius:12px;background:none;color:inherit;font:400 16px/1.5 ${F};resize:none;field-sizing:content;min-height:120px;caret-color:var(--color-accent)}.jgd-rec textarea:hover{background:var(--ground)}.jgd-rec textarea:focus{background:var(--ground);outline:2px solid var(--color-accent);outline-offset:0}.jgd-rec textarea::placeholder{color:var(--soft);opacity:1}
 .jgd-rec section>p{margin-top:8px;font-size:14px;color:var(--soft)}.jgd-rec section>button{margin-top:10px}
 .jgd-act{display:flex;flex-wrap:wrap;gap:8px}.jgd-act button{min-height:44px}
 .jgd-rec dl{display:grid;gap:8px}.jgd-rec dl div{display:grid;grid-template-columns:84px 1fr}.jgd-rec dt{color:var(--soft)}
+@media (pointer:coarse){.jgd-folds .astryx-button{min-height:44px}}
 @media (max-width:760px){
 .jgd-mid{padding:0 16px 24px}.jgd-mid>header{position:static;padding:10px 0 14px}.jgd-mid>header>:nth-child(1){order:0}.jgd-tools{order:1}.jgd-mid>header>button{order:2;flex-basis:100%}
 .jgd-row{gap:14px;min-height:68px;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.jgd-band,.jgd-now b{width:92px}.jgd-band{padding:0 10px}.jgd-now{gap:14px;font-size:15px}.jgd-now b{padding-left:10px}
