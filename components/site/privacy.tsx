@@ -24,7 +24,7 @@ const EMAIL = "hello@juliangigola.com";
 
 export function PrivacyColumn() {
   return (
-    <LegalColumn id="privacy" title="Privacy Policy" effective="2026-12-31">
+    <LegalColumn id="privacy" title="Privacy Policy" effective="2027-01-01">
       <Clause title="What is collected, and when">
         <p>
           <strong>If you send an inquiry.</strong> The form collects your name, your email address, the kind of shoot you are asking about,
@@ -57,7 +57,10 @@ export function PrivacyColumn() {
           provider. Emails I send may include standard delivery and engagement measurement, such as whether a message was opened or a link
           was followed. I use this only to manage replies to your inquiry, and it is never shared or sold. I also keep an encrypted copy
           of email sent to my business address on Cloudflare, so I can sort it and draft my replies with Cloudflare&rsquo;s AI service,
-          which does not use your message to train its models. Every reply is checked and sent by me.
+          which does not use your message to train its models. When I ask for help with my next step on an inquiry, your messages and the
+          details of the job, without your address or phone number, go to Anthropic&rsquo;s Claude, which suggests a next step or drafts a
+          reply for me to edit. Anthropic keeps that request for up to 30 days and does not use it to train its models. Every reply is
+          checked and sent by me.
         </p>
         <p>
           <strong>Just by visiting.</strong> As with every website, the servers that deliver the Site see your IP address, your browser
@@ -154,6 +157,10 @@ export function PrivacyColumn() {
             contracts, derives the country code, sends the email copy of each inquiry to my mailbox, and sends the confirmation and reminder
             emails for a booking, and holds the encrypted copy of email to my business address that I sort and draft replies from with its AI
             service. Cloudflare runs a global network and your request is handled at the location nearest you.
+          </li>
+          <li>
+            <strong>Anthropic, PBC</strong> (San&nbsp;Francisco, USA): reads an inquiry&rsquo;s messages when I ask it for my next step, and
+            suggests one or drafts a reply. It never sends anything, and it receives no payment details.
           </li>
           <li>
             <strong>Google LLC</strong> (Google Workspace): my email, calendar, and files. A copy of each inquiry is delivered to my mailbox
