@@ -4,6 +4,7 @@ import { Icon } from "@/components/site/icon";
 import { PageFoot } from "@/components/site/foot";
 import { Doors } from "@/components/site/doors";
 import { ClientBar } from "@/components/about/client-marks";
+import { LensEdges } from "@/components/effects/edges";
 import { FlipTiles } from "@/components/booking/flip-tiles";
 import { framesAt, type GuidePage } from "@/lib/booking/service-pages";
 import { photosOf, SESSIONS, type SessionSlug } from "@/lib/booking/catalog";
@@ -193,22 +194,24 @@ export function SanJose({ page }: { page: GuidePage }) {
             <h2 id="range">More of my work</h2>
             <p>Studio, night, color, and editorial. All shot by me, most of it in the Bay Area.</p>
           </div>
-          <div className="sj-strip">
-            {RANGE.map((t) => (
-              <Link key={t.frame.src} href={t.href}>
-                <div className="ph">
-                  <Image
-                    src={t.frame.src}
-                    alt={t.frame.alt || t.caption}
-                    fill
-                    sizes="(max-width: 860px) 72vw, 30vw"
-                    style={{ objectFit: "cover", background: t.frame.color }}
-                  />
-                </div>
-                <span className="lbl mute">{t.caption}</span>
-              </Link>
-            ))}
-          </div>
+          <LensEdges kind="strip">
+            <div className="sj-strip">
+              {RANGE.map((t) => (
+                <Link key={t.frame.src} href={t.href}>
+                  <div className="ph">
+                    <Image
+                      src={t.frame.src}
+                      alt={t.frame.alt || t.caption}
+                      fill
+                      sizes="(max-width: 860px) 72vw, 30vw"
+                      style={{ objectFit: "cover", background: t.frame.color }}
+                    />
+                  </div>
+                  <span className="lbl mute">{t.caption}</span>
+                </Link>
+              ))}
+            </div>
+          </LensEdges>
           <div className="sj-strip-foot">
             <span className="lbl mute">Ten frames from ten projects</span>
             <Link className="lbl" href="/portfolio">
