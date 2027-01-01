@@ -576,6 +576,11 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   // His own reply from Gmail answers the inquiry: Replied, and off Needs me.
   if (event.kind === "replied") {
     if (next.stage === "Inquiry" && !next.outcome) Object.assign(next, { stage: "Replied", stageAt: event.at });
+    // A deposit link went out: the sent mail's subject is what the ask is for, as the desk and Claude draft it.
+    // In a thread Gmail puts "Re:" on it; a mail older than the link is not it.
+    const subject = event.note?.replace(/^\s*((re|fwd?):\s*)+/i, "");
+    const out = (a: DepositAsk) => !a.sentAt && !a.paidAt && a.for === subject && event.at >= a.at;
+    if (next.asks?.some(out)) next.asks = next.asks.map((a) => (out(a) ? { ...a, sentAt: event.at } : a));
     // The paper on it is sent: by its number from the desk, by its words from anywhere else.
     const by = event.paper !== undefined ? { no: event.paper } : c.mailed ? { words: c.mailed } : null;
     return tidy({ ...(by ? markSent(next, by, event.at, event.ref) : next), unread: false });

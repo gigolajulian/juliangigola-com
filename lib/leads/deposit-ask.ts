@@ -24,6 +24,8 @@ export type DepositAsk = {
   rest?: number;
   /** The last day it can be paid, YYYY-MM-DD, Pacific. */
   until: string;
+  /** When hello@ mailed the link, seen by the Gmail sync: a sent mail whose subject is `for` (`applyLeadEvent`). */
+  sentAt?: string;
   paidAt?: string;
   /** The Stripe payment that paid it. */
   ref?: string;

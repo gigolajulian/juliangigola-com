@@ -4,6 +4,7 @@
 import { dayLabel, isCall, shootDay, ymdPT } from "@/lib/leads/lead-desk";
 import { dueOf, isBilled, isOpen, isSettled } from "@/lib/leads/invoice";
 import { rank, type Lead, type LeadEvent } from "@/lib/leads/leads";
+import { askState } from "@/lib/leads/deposit-ask";
 
 export const ROAD_STEPS = ["Inquiry", "Quote", "Yes", "Contract", "Shoot", "Invoice", "Gallery"] as const;
 export type RoadStep = { name: (typeof ROAD_STEPS)[number]; state: "done" | "at" | "next"; note: string };
@@ -21,8 +22,13 @@ function stepAt(l: Pick<Lead, "stage" | "contract">): number {
 
 const newest = (at: (string | undefined)[]) => at.filter((x) => x !== undefined).sort().at(-1);
 
-export function roadOf(l: Lead, log: LeadEvent[] = l.events): RoadStep[] {
+export function roadOf(l: Lead, log: LeadEvent[] = l.events, today = ymdPT()): RoadStep[] {
   const at = stepAt(l);
+  // A paid link moves the lead with no stage event: its day is the Yes day. One still open is what Yes waits on.
+  // Only this job's: paid after its quote (or its first word), so an old job's link doesn't date this one.
+  const start = newest((l.quotes ?? []).filter((q) => !q.replacedBy && !q.canceledAt).map((q) => q.at)) ?? l.firstAt ?? "";
+  const paid = (l.asks ?? []).flatMap((a) => (a.paidAt && a.paidAt >= start ? [a.paidAt] : [])).sort()[0];
+  const open = (l.asks ?? []).filter((a) => askState(a, today) === "Waiting");
   const moved = (s: string) => log.findLast((e) => e.kind === "stage" && e.note === s)?.at;
   const shoot = shootDay(l);
   const day = (iso?: string) => (iso ? dayLabel(iso.length === 10 ? `${iso}T12:00:00` : iso) : undefined);
@@ -30,7 +36,7 @@ export function roadOf(l: Lead, log: LeadEvent[] = l.events): RoadStep[] {
   const when = [
     day(l.firstAt),
     day(newest((l.quotes ?? []).map((q) => q.sentAt)) ?? moved("Quoted")),
-    day(l.quoteYes ?? log.findLast((e) => e.kind === "booking")?.at ?? moved("Confirmed")),
+    day(l.quoteYes ?? log.findLast((e) => e.kind === "booking")?.at ?? ([paid, moved("Confirmed")].filter((x) => x !== undefined).sort()[0])),
     l.contract === "Signed" || l.contract === "Sent" ? l.contract : undefined,
     day(shoot),
     billed.length && billed.every(isSettled) ? "Paid" : day(newest(billed.map((i) => i.sentAt)) ?? moved("Invoiced")),
@@ -41,6 +47,7 @@ export function roadOf(l: Lead, log: LeadEvent[] = l.events): RoadStep[] {
     // A shoot or a delivery ahead has its day already; any other step ahead has none, whatever an older job left on the log.
     const ahead = name === "Shoot" || name === "Gallery" ? when[i] : undefined;
     const known = state === "done" ? (when[i] ?? (name === "Contract" ? "Not signed" : "Done")) : (ahead ?? (name === "Contract" && state === "at" ? when[i] : undefined));
+    if (name === "Yes" && state !== "done" && open.length) return { name, state, note: open.some((a) => a.sentAt) ? "Deposit sent" : "Deposit waiting" };
     return { name, state, note: known ?? (state === "at" ? "Now" : "Not yet") };
   });
 }
