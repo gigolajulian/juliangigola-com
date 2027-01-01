@@ -26,7 +26,7 @@ describe("chrome", () => {
   it("FootLine has the legal link", () => {
     render(<FootLine />);
     expect(screen.getByRole("link", { name: "Legal" }).getAttribute("href")).toBe("/legal");
-    expect(screen.getByText("© 2026 Julian Gigola")).toBeTruthy();
+    expect(document.querySelector(".foot-c")?.textContent).toBe(`© ${new Date().getFullYear()} Julian Gigola`);
   });
 
   it("SiteFooter stays out on the homepage, which has its own", () => {
