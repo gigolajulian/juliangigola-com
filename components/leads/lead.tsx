@@ -110,6 +110,7 @@ import { LeadMeta, Standing } from "@/components/leads/standing";
 import { DONE_DAYS, morningOf, REMINDER_FIRST, type PutOff } from "@/components/leads/triage";
 import type { DeskMail } from "@/components/leads/reply";
 import { MailLine, refreshMail } from "@/components/leads/mail-state";
+import { AskClaude } from "@/components/leads/ask-claude";
 import { Galleries } from "@/components/leads/galleries";
 import { PlanSection, TaskSection } from "@/components/leads/plan";
 import { ResizablePanel } from "@/components/leads/resizable-panel";
@@ -895,6 +896,8 @@ export function LeadDesk({
   // The overview's full sections, opened from their panels, and a paper he asked for ahead of its step.
   const [section, setSection] = React.useState<"money" | "session" | "papers" | null>(null);
   const [want, setWant] = React.useState<DocKind | null>(null);
+  // Ask Claude's answer is open: its button is the one filled button, the reply bar's goes quiet.
+  const [asking, setAsking] = React.useState(false);
   // The paper on its way out: a stage changed by key or by the sync meanwhile does not take the step off the page.
   const [going, setGoing] = React.useState<DocToSend | null>(null);
   const sending = lead && color && !LEAD_LOOK ? (going ?? (want ? docOf(lead, want, now()) : docToSend(lead, now()))) : null;
@@ -927,7 +930,7 @@ export function LeadDesk({
       templates={templates}
       message={message}
       replyLink={replyLink}
-      quiet={!!sending}
+      quiet={!!sending || asking}
       onSent={() => setAsked(true)}
       draft={draft}
       openDraft={openDraft}
@@ -992,6 +995,18 @@ export function LeadDesk({
         phone={phoneSize && !LEAD_LOOK && !overview ? { do: doStep, label: primary?.label ?? "Write reply", snoozeItems } : undefined}
       />
     ) : null;
+  // Ask Claude, in the step on every layout: "Back on" snoozes to that morning, a paper opens in place where the page can.
+  const askClaude = (
+    <AskClaude
+      id={summary.id!}
+      to={mailOk ? l.email : null}
+      replyTo={replyTo}
+      onWait={(day) => void run(patch({ snoozeUntil: morningOf(day) }), `Back on ${dayLabel(`${day}T12:00:00`)}.`)}
+      onPaper={overview ? (kind) => leave() && setWant(kind) : undefined}
+      onSaved={() => (retry(), refreshMail())}
+      onOpen={setAsking}
+    />
+  );
   // Red on its card in the list, so red on its card here.
   const billLate = !!lead?.invoices?.some((i) => overdue(i, ymdPT())) || !!lead?.tasks?.some((t) => !t.doneAt && t.due && t.due < ymdPT());
   // The page's parts, laid out twice below: as it was, and as the new look (lib/flags/leadlook.ts).
@@ -1655,6 +1670,7 @@ export function LeadDesk({
             {nextCard || reply ? (
               <LookFold id="next" title="Next step" note={step ?? (stage === "Quoted" ? "Waiting on them" : "Reply")} hold={justQuoted}>
                 {nextCard ?? reply}
+                {askClaude}
               </LookFold>
             ) : null}
             <LookFold id="stage" title="Stage" note={stageLabel(l)}>
@@ -1835,6 +1851,7 @@ export function LeadDesk({
                           ) : null}
                         </>
                       )}
+                      {askClaude}
                     </Panel>
                     {/* A step with nothing to fill in is short: what they said comes right under it. */}
                     {sending ? null : talk}
@@ -1949,6 +1966,7 @@ export function LeadDesk({
             <VStack gap={4}>
               {LEAD_LOOK && lead ? <Standing text={standingOf(lead, now(), log)} /> : null}
               {nextCard}
+              {askClaude}
               {/* Conversation first: both sides of the mail, the words where the reply desk holds them. */}
               {lead ? (
                 <Section>
