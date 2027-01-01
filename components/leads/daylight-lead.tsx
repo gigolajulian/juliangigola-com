@@ -124,8 +124,8 @@ export function DayLead({ day, l, lead, lines, events, galleries, toProofs, late
   }, [leaving]);
   const row = { l, reason: step ?? stageWord(l), age: "", group: "Can still book" as const, late, ms: Date.parse(l.lastAt) };
   const said = tell(row, mail, bills, w.drafts);
-  // A box only where there is something to say: they wrote, a mail is due, or he began one. Else "Write reply" opens the sheet.
-  const due = !!said.act.writes && (!!l.mail?.in || bills.length > 0 || !!l.abandoned || !!w.texts[l.id!]?.trim());
+  // A box only where there is something to say: they wrote, a first answer or a mail is due, or he began one. Else "Write reply" opens the sheet.
+  const due = !!said.act.writes && (!!l.mail?.in || (!l.mail && l.stage === "Inquiry") || bills.length > 0 || !!l.abandoned || !!w.texts[l.id!]?.trim());
   const t: Told = { ...said, act: { ...said.act, writes: !!lead && !doc && due } };
   const r = useReply(t, w, answered);
   const open = t.act.writes ? lastFrom(mail, l)?.id : undefined;
