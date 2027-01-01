@@ -26,6 +26,7 @@ import {
   draftWhen,
   fullDay,
   itemsOf,
+  instant,
   monthDay,
   monthOf,
   monthStep,
@@ -33,6 +34,7 @@ import {
   openOn,
   plus,
   shortDay,
+  shortMonth,
   span,
   startsByDay,
   tm,
@@ -47,8 +49,9 @@ import { MonthGrid } from "@/components/leads/desk-calendar/month";
 import { Close, Info, KIND, Legend, NextGlyph, Plus, Prev, Row, spoken, whole } from "@/components/leads/desk-calendar/parts";
 import { BlockPanel, Head, ReadPanel } from "@/components/leads/desk-calendar/side";
 import { useCalendar, useHours } from "@/components/leads/desk-calendar/use-calendar";
-import { PageHead, SectionTabs } from "@/components/leads/page-head";
+import { Daylit, PageHead, SectionTabs } from "@/components/leads/page-head";
 import { FailedRetry } from "@/components/leads/states";
+import { skyAt } from "@/lib/leads/daylight";
 import type { Hours, Window } from "@/lib/booking/rules";
 import type { Size } from "@/lib/leads/lead-desk";
 import type { LeadSummary } from "@/lib/leads/leads";
@@ -58,7 +61,7 @@ type View = "day" | "week" | "month";
 type Said = { n: number; text: string; undo?: () => void };
 const SAID_MS = 7000;
 /** Where he was when he opened a lead from here, so coming back lands on it. */
-const LEFT = "jg-deskcal-left";
+export const LEFT = "jg-deskcal-left";
 
 export function DeskCalendar({
   leads,
@@ -82,6 +85,7 @@ export function DeskCalendar({
   /** The calendars it reads, as the page before this one lists them. */
   Reads: React.ComponentType<{ extras?: Extra[]; post: (b: unknown) => Promise<boolean>; working: boolean }>;
 }) {
+  const daylit = React.useContext(Daylit);
   const [now, setNow] = React.useState(() => Date.now());
   React.useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 6e4);
@@ -159,7 +163,10 @@ export function DeskCalendar({
     });
   };
   const go = (d: string, v = view) => {
+    const keep = daylit && !sheet && up && !sel;
     close();
+    // Details he opened stay beside the grid from week to week.
+    if (keep) setUp(true);
     setDay(d);
     setView(v);
   };
@@ -367,30 +374,57 @@ export function DeskCalendar({
 
   const title = view === "month" ? monthYear(day) : view === "day" ? fullDay(day) : weekTitle(week);
   const allDay = items.filter((i) => i.day === day && i.allDay);
+  // Daylight keeps the grid bare until he asks about something on it.
+  const sideOn = !daylit || !!sel || up;
+  const turn = (
+    <>
+      <Button label="Earlier" isIconOnly icon={<Prev />} variant="secondary" onClick={() => step(-1)} />
+      <Button label="Today" variant="secondary" onClick={() => go(today)} />
+      <Button label="Later" isIconOnly icon={<NextGlyph />} variant="secondary" onClick={() => step(1)} />
+      {size === "phone" ? (
+        <Button label="Block time" isIconOnly icon={<Plus />} variant="primary" isDisabled={!month} onClick={blockTime} />
+      ) : (
+        <Button label="Block time" variant="primary" isDisabled={!month} onClick={blockTime} />
+      )}
+    </>
+  );
+  const kinds = (
+    <div className="dkc-kinds">
+      <SegmentedControl label="View" value={view} onChange={(v) => go(day, v as View)} size={size === "phone" ? "lg" : "sm"}>
+        <SegmentedControlItem value="day" label="Day" />
+        <SegmentedControlItem value="week" label="Week" />
+        <SegmentedControlItem value="month" label="Month" />
+      </SegmentedControl>
+      <Button label="Details" isIconOnly icon={<Info />} variant="ghost" aria-expanded={up || !!sel} onClick={() => (up || sel ? close() : setUp(true))} />
+    </div>
+  );
   const bookings = (
     <>
-      <div className="dkc-tools">
-        <h2 aria-live="polite">{title}</h2>
-        <Button label="Earlier" isIconOnly icon={<Prev />} variant="ghost" onClick={() => step(-1)} />
-        <Button label="Today" variant="ghost" onClick={() => go(today)} />
-        <Button label="Later" isIconOnly icon={<NextGlyph />} variant="ghost" onClick={() => step(1)} />
-        <SegmentedControl label="View" value={view} onChange={(v) => go(day, v as View)}>
-          <SegmentedControlItem value="day" label="Day" />
-          <SegmentedControlItem value="week" label="Week" />
-          <SegmentedControlItem value="month" label="Month" />
-        </SegmentedControl>
-        {sheet && view !== "month" ? <Button label="Details" isIconOnly icon={<Info />} variant="ghost" onClick={() => (close(), setUp(true))} /> : null}
-      </div>
+      {daylit ? null : (
+        <div className="dkc-tools">
+          <h2 aria-live="polite">{title}</h2>
+          <Button label="Earlier" isIconOnly icon={<Prev />} variant="ghost" onClick={() => step(-1)} />
+          <Button label="Today" variant="ghost" onClick={() => go(today)} />
+          <Button label="Later" isIconOnly icon={<NextGlyph />} variant="ghost" onClick={() => step(1)} />
+          <SegmentedControl label="View" value={view} onChange={(v) => go(day, v as View)}>
+            <SegmentedControlItem value="day" label="Day" />
+            <SegmentedControlItem value="week" label="Week" />
+            <SegmentedControlItem value="month" label="Month" />
+          </SegmentedControl>
+          {sheet && view !== "month" ? <Button label="Details" isIconOnly icon={<Info />} variant="ghost" onClick={() => (close(), setUp(true))} /> : null}
+        </div>
+      )}
       {failed}
       {cal.error ? <FailedRetry what="the calendar" rows={1} onRetry={cal.retry} /> : null}
       {his.error ? <FailedRetry what="your hours" rows={1} onRetry={his.retry} /> : null}
-      <div className="dkc-cw" aria-busy={!cal.ready && !cal.error}>
+      <div className="dkc-cw" data-bare={sideOn ? undefined : ""} aria-busy={!cal.ready && !cal.error}>
         <div className="dkc-main">
           {view === "day" ? (
             <>
               <div className="dkc-strip" role="group" aria-label="Days">
                 {week.map((d) => {
                   const on = items.filter((i) => i.day === d);
+                  const first = on.find((i) => !i.allDay);
                   return (
                     <button
                       key={d}
@@ -402,7 +436,7 @@ export function DeskCalendar({
                     >
                       <span>{shortDay(d)}</span>
                       {dateNo(d)}
-                      <i data-has={on.length ? "" : undefined} />
+                      <i data-has={on.length ? "" : undefined} style={daylit && first ? { background: `rgb(${skyAt(instant(d, first.s)).join(" ")})` } : undefined} />
                     </button>
                   );
                 })}
@@ -468,9 +502,9 @@ export function DeskCalendar({
             />
           )}
         </div>
-        {sheet ? null : (
+        {sheet || !sideOn ? null : (
           <aside className="dkc-side" aria-label="Details">
-            {sel ? (
+            {sel || daylit ? (
               <div className="dkc-close">
                 <Button label="Close" isIconOnly icon={<Close />} variant="ghost" size="sm" onClick={close} />
               </div>
@@ -502,15 +536,18 @@ export function DeskCalendar({
         header={
           <SectionTabs.Provider value={null}>
             <PageHead
-              title="Calendar"
-              meta="Pacific time"
-              actions={tab === "bookings" ? <Button label="Block time" icon={<Plus />} variant="primary" isDisabled={!month} onClick={blockTime} /> : undefined}
+              title={!daylit ? "Calendar" : tab !== "bookings" ? "Availability" : <span aria-live="polite">{view === "month" && size === "phone" ? shortMonth(day) : title}</span>}
+              meta={daylit ? undefined : "Pacific time"}
+              actions={daylit ? (tab === "bookings" ? turn : undefined) : tab === "bookings" ? <Button label="Block time" icon={<Plus />} variant="primary" isDisabled={!month} onClick={blockTime} /> : undefined}
               tabs={
+                <div className="dkc-tabs">
                 <TabList value={tab} onChange={(v) => (close(), v === "shoot" ? toShoot?.() : setTab(v as typeof tab))} hasDivider layout="hug">
                   <Tab value="bookings" label="Bookings" />
                   <Tab value="availability" label="Availability" />
                   {toShoot ? <Tab value="shoot" label="Shoot day" /> : null}
                 </TabList>
+                {daylit && tab === "bookings" ? kinds : null}
+                </div>
               }
             />
           </SectionTabs.Provider>
@@ -521,6 +558,7 @@ export function DeskCalendar({
               bookings
             ) : hours ? (
               <HoursBoard
+                rows={daylit && size === "phone"}
                 hours={hours}
                 today={today}
                 save={saveHours}

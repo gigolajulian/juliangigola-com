@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.718
+
+The Leads desk has a new look, Daylight: a grey desk with Today and Leads on one line of time in the sky's colors, on every page. On by default, with a switch in Settings > This device.
+
 ## v3.0.717
 
 Portraits and Headshots offer a live display for $100, each photo on a screen as I shoot. It goes on the balance, and the deposit stays the same.

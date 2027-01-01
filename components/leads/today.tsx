@@ -27,6 +27,10 @@ import { SkeletonRows, WAIT } from "@/components/leads/skeletons";
 import { FailedRetry } from "@/components/leads/states";
 import { Meta, PageHead } from "@/components/leads/page-head";
 import { ColorHero, ColorJobs, type ColorTop } from "@/components/leads/color-today";
+import { AHEAD, DayToday, type Feed } from "@/components/leads/daylight";
+import { useMediaQuery } from "@astryxdesign/core/hooks";
+import type { On } from "@/lib/leads/daylight";
+import { instant } from "@/components/leads/desk-calendar/model";
 import { RefreshButton, RefreshNote } from "@/components/leads/pull-refresh";
 import { dueTasks, HIT_UP, isClosed, isLate, paperDue, shootTag, type LeadSummary, type TaskRow } from "@/lib/leads/leads";
 import { dayShort } from "@/components/leads/plan";
@@ -259,6 +263,7 @@ export function TodayDesk({
   find,
   day,
   top,
+  feed,
 }: {
   leads: LeadSummary[];
   size: Size;
@@ -276,7 +281,10 @@ export function TodayDesk({
   day?: { back?: () => void };
   /** The desk in color (lib/flags/deskcolor.ts): the people waiting in place of the four cards and the queue. */
   top?: ColorTop;
+  /** Daylight (lib/flags/daylight.ts): `top` as one line of time, with what is on the calendar. */
+  feed?: Feed;
 }) {
+  const solo = useMediaQuery("(max-width: 959px)");
   const today = ymdPT(now());
   const monday = plusDays(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7));
   const week = daysOf(leads, monday, 7);
@@ -632,6 +640,64 @@ export function TodayDesk({
 
   if (top) {
     const owes = { bills: Array.isArray(pastDue) ? pastDue : [], tasks: due };
+    if (feed) {
+      const rows = (xs: LeadSummary[], wait?: boolean) => (
+        <List hasDividers>
+          {xs.map((l) => (
+            <LeadRow key={l.id} l={l} open={open} waiting={wait} />
+          ))}
+        </List>
+      );
+      // The calendar has the bookings; a delivery, a reminder or a task has only its day, so it goes last in it.
+      const dues: On[] = [
+        ...daysOf(leads, today, AHEAD).flatMap(({ d, evs }) =>
+          evs.filter((e) => e.ms === undefined && !e.due).map((e, i) => ({
+            key: `${d} ${e.l.id} ${i}`,
+            day: d,
+            ms: instant(d, 1439),
+            chip: { top: e.small.startsWith("Delivery") ? "Delivery" : "Reminder", ...(e.small.endsWith("late") ? { sub: "late" } : {}) },
+            title: e.who ?? e.text,
+            text: e.text,
+            lead: e.l.id,
+            late: e.small.endsWith("late"),
+          })),
+        ),
+        ...due.filter((t) => t.due! > today).map((t) => ({ key: `task ${t.lead} ${t.id}`, day: t.due!, ms: instant(t.due!, 1439), chip: { top: "Due" }, title: t.name, text: t.text, lead: t.lead })),
+      ];
+      return (
+        <Layout
+          height="fill"
+          content={
+            <LayoutContent role="main" label="Today" padding={0}>
+              <DayToday
+                {...top}
+                feed={feed}
+                phone={size === "phone"}
+                solo={solo || size === "phone"}
+                leads={leads}
+                due={owes}
+                dues={dues}
+                open={open}
+                loading={loading}
+                folds={[
+                  ["Overdue invoices", owes.bills.length, <List key="b" hasDividers>{owes.bills.map(billRow)}</List>],
+                  ["Tasks due", due.length, <List key="t" hasDividers>{due.map(taskRow)}</List>],
+                  ["Waiting on them", waiting.length, rows(waiting, true)],
+                  ["Gone quiet", quiet.length, rows(quiet)],
+                ]}
+                foot={
+                  <>
+                    {typeof pastDue === "string" ? <FailedRetry what="overdue invoices" rows={0} onRetry={retry} /> : null}
+                    {typeof taskRows === "string" ? <FailedRetry what="tasks" rows={0} onRetry={retry} /> : null}
+                    {figures}
+                  </>
+                }
+              />
+            </LayoutContent>
+          }
+        />
+      );
+    }
     return (
       <Layout
         height="fill"

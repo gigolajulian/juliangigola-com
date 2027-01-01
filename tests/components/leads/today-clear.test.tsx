@@ -90,6 +90,8 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   localStorage.clear();
   localStorage.setItem("jg-deskcolor", "1");
+  // The look under Daylight, which has its own tests.
+  localStorage.setItem("jg-daylight", "0");
   vi.stubGlobal("matchMedia", (q: string) => ({
     matches: /max-width/.test(q) ? narrow : false,
     media: q,

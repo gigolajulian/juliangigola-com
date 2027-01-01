@@ -17,7 +17,7 @@ import { UNDO_S } from "@/components/leads/compose";
 import { instantIn } from "@/lib/booking/slots";
 import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { dayLabel, now, plusDays, reminderDue, sendLeadPatch, ymdPT } from "@/lib/leads/lead-desk";
-import { keyTaken, leadKey } from "@/lib/leads/lead-keys";
+import { keyTaken, typingIn, leadKey } from "@/lib/leads/lead-keys";
 import { listStage, type Lead, type LeadPatch, type LeadSummary } from "@/lib/leads/leads";
 import { DAY_MS } from "@/lib/time-zone";
 import { errorText } from "@/lib/utils";
@@ -149,6 +149,8 @@ export function useTriageKeys({
     if (!on || !sel || menu) return;
     const moved = sel !== seen.current && sel.focus;
     seen.current = sel;
+    // The list moved while he writes: the caret stays where it is.
+    if (typingIn(document.activeElement)) return;
     if (!moved && !(held.current && document.activeElement === document.body)) return;
     const row = cur ? document.querySelector<HTMLElement>(`[data-key-row="${CSS.escape(cur)}"]`) : null;
     (row?.querySelector<HTMLElement>("button") ?? home.current)?.focus({ preventScroll: true });
@@ -289,15 +291,18 @@ export function usePutOff({ leads, changed, reload }: { leads: LeadSummary[] | n
     },
     mask: (l: LeadSummary) => (over[l.id!] ? { ...l, ...over[l.id!] } : l),
     /** A lead's own page put it off itself: kept here, so Z undoes it there and back on Today. */
-    remember: (before: LeadSummary, after: Lead) =>
-      stack.current.push({
+    remember: (before: LeadSummary, after: Lead) => {
+      // Under a reply that is counting down: the Undo on screen is that reply's.
+      const at = stack.current.findIndex((o) => o.cancel);
+      stack.current.splice(at < 0 ? stack.current.length : at, 0, {
         id: before.id!,
         name: nameOf(before),
         ...undoOf(before),
         until: after.snoozeUntil,
         saved: Promise.resolve(),
         landed: true,
-      }),
+      });
+    },
     /** What undoes the last one put off, taken from here when it is this lead: its page sends it. Or why not, in words.
         `snoozeUntil`: the lead's as its page has it. */
     take: (id: string, snoozeUntil: string | undefined): LeadPatch | string => {
