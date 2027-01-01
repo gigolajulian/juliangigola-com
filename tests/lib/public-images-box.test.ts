@@ -57,5 +57,5 @@ describe("public/", () => {
     // Fix with `node scripts/cap-public-images.mjs`.
     expect(over).toEqual([]);
     // It reads every JPEG header in public/: seconds alone, past the 5 s default when other suites load the machine (bedrock REL-1).
-  }, 30_000);
+  });
 });
