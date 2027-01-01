@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "@/app/styles/proof.css"; // the client pages only, never the public site
 import { sealedStore } from "@/lib/kv";
-import { publicContract, readContract } from "@/lib/contracts/contract";
+import { openSigning, publicContract } from "@/lib/contracts/contract";
 import { ContractSign } from "@/components/contracts/sign";
 
 /* ── /contract/<id>: a contract to sign ──────────────────────────
@@ -22,9 +22,10 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const { seal, kv } = await sealedStore();
   // One that will not open (a rotated LEADS_KEY) shows the same not-available note, logged.
-  const c =
-    kv && seal ? await readContract(kv, seal, id).catch((e: unknown) => (console.error("contract page open", String(e)), null)) : null;
-  if (!c?.sentAt) {
+  // The client's id, or a second signer's own token.
+  const o =
+    kv && seal ? await openSigning(kv, seal, id).catch((e: unknown) => (console.error("contract page open", String(e)), null)) : null;
+  if (!o?.c.sentAt) {
     return (
       <main className="grid min-h-svh place-items-center px-6 font-mono text-[13px] text-muted-foreground">
         <p>
@@ -36,5 +37,5 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       </main>
     );
   }
-  return <ContractSign id={id} initial={await publicContract(c)} />;
+  return <ContractSign id={id} initial={await publicContract(o.c, o.as)} />;
 }

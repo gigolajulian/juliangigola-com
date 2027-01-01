@@ -13,7 +13,12 @@
  * Signing keeps who and when: the typed name, the email, IP, user agent,
  * and a SHA-256 of the exact text. The page posts back the hash it showed,
  * so a text he changed while the page was open is never signed blind.
- * Once signed the text is locked and a second signature is refused.
+ * Once anyone signs, the text is locked and a second signature on the same slot is refused.
+ *
+ * A second signer (a model who is not the paying client) is optional: `second` holds their name, email, role and their own
+ * link's token. Each signer has their own link, in either order. The second signer's signature lives in its own sealed
+ * record, `contractsigner:<token>`, that only their link writes: KV has no compare-and-swap, so two people signing at the same
+ * moment must never write the same key. `readContract` merges it in; `writeContract` never writes it back.
  * ─────────────────────────────────────────────────────────────── */
 
 import { TZ } from "@/lib/time-zone";
@@ -48,11 +53,27 @@ export type Signature = { name: string; email: string; ip: string; ua: string; a
 /** Path data from the pad: M, L and Q with plain numbers, nothing that could run or link. */
 export const isMark = (v: string): boolean =>
   v.length >= 8 && v.length <= 40000 && /^M[\d\s.,MLQ-]+$/.test(v) && (v.match(/\d+(\.\d+)?/g)?.length ?? 0) >= 4;
+/**
+ * The signing page's headline: the shoot as the contract names it ("Portraits, Sunday, January 3."), read from its own
+ * "Type of services" and "Date, time and location" lines. Null when it names no shoot.
+ */
+export function shootTitle(text: string): string | null {
+  const line = (k: string) => text.match(new RegExp(`^${k}:[ \\t]*(\\S.*)$`, "m"))?.[1].trim();
+  const type = line("Type of services")?.replace(/[.\s]+$/, "");
+  if (!type || /\bto be set\b/i.test(type)) return null;
+  const day = line("Date, time and location")?.match(/\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), ([A-Z][a-z]+ \d{1,2})\b/);
+  return day ? `${type}, ${day[1]}, ${day[2]}.` : `${type}.`;
+}
+
 /** First and last name at least: two words with letters in them. */
 export const isFullName = (n: string) => n.split(/\s+/).filter((w) => /\p{L}/u.test(w)).length >= 2;
 /** The drawn mark as an inline SVG. Only ever given path data that passed `isMark`. */
 export const markSvg = (d: string, attrs = "") =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 200" ${attrs}><path d="${d}" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/** A second person who signs: their name, email (may be empty), role ("Model") and their link's token. `signed` is merged in on read. */
+/** `resign`: when they signed an older text, a desk edit that missed their signature having changed it since. */
+export type Second = { token: string; name: string; email: string; role: string; signed?: Signature; resign?: string };
 
 export type Contract = {
   id: string;
@@ -69,11 +90,44 @@ export type Contract = {
   createdAt: string;
   updatedAt: string;
   sentAt?: string;
-  /** Set once, on signing; the text is locked from here. */
+  /** Voided by Julian while only one had signed: its links stop working, the signature stays on record, and a new contract takes its place. */
+  voidedAt?: string;
+  /** The client's signature. Set once; the text is locked from here. */
   signed?: Signature;
+  second?: Second;
 };
 
+/** Anyone has signed: the text and the signers are locked. */
+export const isLocked = (c: Pick<Contract, "signed" | "second">) => !!c.signed || !!c.second?.signed;
+/** Everyone has signed: the contract is Signed. */
+export const isComplete = (c: Pick<Contract, "signed" | "second">) =>
+  !!c.signed && (!c.second || (!!c.second.signed && c.second.signed.hash === c.signed.hash));
+/** When the last one signed. */
+export const doneAt = (c: Pick<Contract, "signed" | "second">) =>
+  isComplete(c) ? [c.signed!.at, c.second?.signed?.at ?? ""].sort().at(-1) : undefined;
+/** Who signs this link: the client, or the second signer. */
+export type Slot = "client" | "second";
+
 export const contractKey = (id: string) => `contract:${id}`;
+/** Not under `contract:`, which `allContracts` lists. */
+export const signerKey = (token: string) => `contractsigner:${token}`;
+/** A second signer's link before they sign: token to contract id, plain (ids only, never a name). */
+const pendingKey = (token: string) => `contractlink:${token}`;
+/** Set once the final copies went out, so a second read or sign never mails them again. */
+const finalKey = (id: string) => `contractfinal:${id}`;
+/** Set when Julian voids it: its own key, so a late write of the contract (a stale sign) never undoes it. */
+const voidKey = (id: string) => `contractvoid:${id}`;
+
+/** True for the one caller that gets to mail the final copies. KV has no compare-and-swap: two in the same second can both win. */
+export async function claimFinal(kv: KV, id: string, at: string): Promise<boolean> {
+  if (await kv.get(finalKey(id))) return false;
+  await kv.put(finalKey(id), at);
+  return true;
+}
+
+/** `{second}` and `{role}` in a contract's text, filled from its second signer. */
+export const fillSecond = (text: string, second?: Pick<Second, "name" | "role">) =>
+  second ? text.replaceAll("{second}", second.name).replaceAll("{role}", second.role) : text;
 export const leadContractKey = (lead: string) => `leadcontract:${lead}`;
 export const isContractId = (v: string): boolean => /^[0-9A-Za-z]{16}$/.test(v);
 export const contractUrl = (id: string) => `https://juliangigola.com/contract/${id}`;
@@ -140,8 +194,21 @@ export const fromLines = (f: Partial<InvoiceFrom> | null | undefined) =>
 
 const clip = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 
-/** What the desk may set on a contract, checked. */
-export function cleanDraft(given: Record<string, unknown>): { to: Contract["to"]; text: string; template?: string } | { error: string } {
+/** A second signer as the desk sent it: null takes them off, undefined leaves them as they are. */
+export type SecondIn = { name: string; email: string; role: string } | null | undefined;
+function cleanSecond(v: unknown): SecondIn | { error: string } {
+  if (v === undefined) return undefined;
+  if (v === null) return null;
+  const r = asRecord(v);
+  const name = clip(r.name, 120);
+  if (!name) return { error: "The second signer's name, please." };
+  const email = clip(r.email, 200);
+  if (email && !isEmail(email)) return { error: "The second signer's email does not look right." };
+  return { name, email, role: clip(r.role, 40) || "Model" };
+}
+
+/** What the desk may set on a contract, checked. `{second}` and `{role}` in the text become the second signer's name and role. */
+export function cleanDraft(given: Record<string, unknown>): { to: Contract["to"]; text: string; template?: string; second?: SecondIn } | { error: string } {
   const to = asRecord(given.to);
   const text = typeof given.text === "string" ? given.text.replace(/\r\n/g, "\n").slice(0, 20000) : "";
   if (!text.trim()) return { error: "The contract has no text." };
@@ -149,31 +216,49 @@ export function cleanDraft(given: Record<string, unknown>): { to: Contract["to"]
   if (!name) return { error: "The client's name, please." };
   const email = clip(to.email, 200);
   if (email && !isEmail(email)) return { error: "That email does not look right." };
+  const second = cleanSecond(given.second);
+  if (second && "error" in second) return second;
   return {
     to: { name, email, ...(clip(to.address, 300) ? { address: clip(to.address, 300) } : {}) },
-    text,
+    text: fillSecond(text, second ?? undefined),
     ...(typeof given.template === "string" ? { template: given.template.slice(0, 40) } : {}),
+    ...(second !== undefined ? { second } : {}),
   };
 }
 
-/** A new contract, or the draft changed. A signed one never changes. */
+/** Why the text and the signers do not match yet, or null: a second signer the text never names, or `{second}` left with nobody. */
+export const signersUnnamed = (c: Pick<Contract, "text" | "second">): string | null =>
+  c.second && !c.text.includes(c.second.name)
+    ? `Name ${c.second.name} in the contract text, or put {second} where they sign.`
+    : !c.second && /\{(second|role)\}/.test(c.text)
+      ? "The text has {second}, but there is no second signer. Add one or take it out."
+      : null;
+
+/** A new contract, or the draft changed. One anyone has signed never changes. A second signer whose name or email changed gets a new link: the old one stops working. */
 export function draft(
   c: Contract | null,
   lead: string,
-  d: { to: Contract["to"]; text: string; template?: string; filled?: Filled },
+  { second, ...d }: { to: Contract["to"]; text: string; template?: string; filled?: Filled; second?: SecondIn },
   at: string,
 ): Contract | { error: string } {
-  if (c?.signed) return { error: "Signed contracts are locked." };
-  return { ...(c ?? { id: newToken(), lead, createdAt: at }), ...d, updatedAt: at };
+  if (c && isLocked(c)) return { error: "Signed contracts are locked." };
+  const was = c?.second;
+  const next = second === undefined ? was : second === null ? undefined : { ...second, token: was && was.name === second.name && was.email === second.email ? was.token : newToken() };
+  const out: Contract = { ...(c ?? { id: newToken(), lead, createdAt: at, to: d.to, text: d.text }), ...d, updatedAt: at };
+  if (next) out.second = next;
+  else delete out.second;
+  return out;
 }
 
-/** The client's signature, or why it was refused. `seen` is the hash the page showed them. */
+/** A signature on one slot (the client's unless `as` says), or why it was refused. `seen` is the hash the page showed them. */
 export async function sign(
   c: Contract,
   by: { name: unknown; email: unknown; agree: unknown; seen: unknown; mark?: unknown; typed?: unknown; ip: string; ua: string },
   at: string,
-): Promise<(Contract & { signed: Signature }) | { error: string; status: number }> {
-  if (c.signed) return { error: "This contract is already signed.", status: 409 };
+  as: Slot = "client",
+): Promise<Contract | { error: string; status: number }> {
+  if (as === "second" && !c.second) return { error: "This contract is not available.", status: 404 };
+  if (as === "client" ? c.signed : c.second?.signed) return { error: "This contract is already signed.", status: 409 };
   const name = clip(by.name, 120);
   if (!isFullName(name)) return { error: "Type your first and last name.", status: 400 };
   const typed = by.typed === true;
@@ -182,35 +267,94 @@ export async function sign(
   if (by.agree !== true) return { error: 'Check "I agree" to sign.', status: 400 };
   const hash = await sha256Hex(c.text);
   if (by.seen !== hash) return { error: "This contract changed since you opened it. Reload the page to read the new text.", status: 409 };
-  return {
-    ...c,
-    signed: {
-      name,
-      email: by.email.trim(),
-      ip: by.ip.slice(0, 64),
-      ua: by.ua.slice(0, 400),
-      at,
-      hash,
-      ...(typed ? { typed: true as const } : { mark: by.mark as string }),
-    },
+  const signed: Signature = {
+    name,
+    email: by.email.trim(),
+    ip: by.ip.slice(0, 64),
+    ua: by.ua.slice(0, 400),
+    at,
+    hash,
+    ...(typed ? { typed: true as const } : { mark: by.mark as string }),
   };
+  return as === "client" ? { ...c, signed } : { ...c, second: { ...c.second!, signed } };
+}
+
+/** `text` is what they signed, kept with the signature. */
+type SignerRecord = { contract: string; token: string; signed: Signature; text: string };
+
+/** The second signer's signature, in its own record: only their link writes it. */
+export async function writeSigner(kv: KV, s: Seal, c: Contract): Promise<void> {
+  const sec = c.second;
+  if (!sec?.signed) return;
+  await kv.put(signerKey(sec.token), await s.seal({ contract: c.id, token: sec.token, signed: sec.signed, text: c.text } satisfies SignerRecord));
+}
+
+/** What a link opens: the client's contract id, or a second signer's token. Null for anything else, or a token a change retired. */
+export async function openSigning(kv: KV, s: Seal, id: string): Promise<{ c: Contract; as: Slot } | null> {
+  const c = await readContract(kv, s, id);
+  if (c) return c.voidedAt ? null : { c, as: "client" };
+  if (!isContractId(id)) return null;
+  const rec = await kv.get(signerKey(id));
+  const ptr = rec ? await s.open<Partial<SignerRecord>>(rec) : await kv.get(pendingKey(id)).then((v: string | null) => (v ? { contract: v } : null));
+  if (!ptr?.contract) return null;
+  const to = await readContract(kv, s, ptr.contract);
+  return to?.second?.token === id && !to.voidedAt ? { c: to, as: "second" } : null;
 }
 
 /** One contract, opened. Null for a malformed id or a missing record; throws when the record is there but cannot be opened (a rotated LEADS_KEY), like `readLead`. */
 export async function readContract(kv: KV, s: Seal, id: string): Promise<Contract | null> {
   if (!isContractId(id)) return null;
   const raw = await kv.get(contractKey(id));
-  return raw ? s.open<Contract>(raw) : null;
+  if (!raw) return null;
+  const opened = await s.open<Contract>(raw);
+  const voided = await kv.get(voidKey(id));
+  const c = voided ? { ...opened, voidedAt: voided } : opened;
+  if (!c.second) return c;
+  const rec = await kv.get(signerKey(c.second.token));
+  const theirs = rec ? await s.open<SignerRecord>(rec) : null;
+  if (theirs?.contract !== c.id) return c;
+  // A desk edit that missed their signature (a stale read) changed the text under it: it no longer signs this text, so they sign again.
+  return theirs.signed.hash === (await sha256Hex(c.text))
+    ? { ...c, second: { ...c.second, signed: theirs.signed } }
+    : { ...c, second: { ...c.second, resign: theirs.signed.at } };
 }
 
-/** Sealed whole; the lead's pointer is plain (an id, never a name). */
+/** Contracts where `who` is the second signer, by the email the desk gave or the one they signed with. For their data export. */
+export async function contractsAsSecond(kv: KV, s: Seal, who: (email?: string) => boolean): Promise<Contract[]> {
+  const ids: string[] = [];
+  for await (const k of everyKey(kv, contractKey(""))) ids.push(k.name.slice(contractKey("").length));
+  const all = await Promise.all(ids.map((id) => readContract(kv, s, id).catch(logged("contract skipped", id))));
+  return all.filter((c): c is Contract => !!c?.second && (who(c.second.email) || who(c.second.signed?.email)));
+}
+
+/** Voided: kept on record under its own key, off the lead, so the lead's next contract starts fresh. */
+export async function voidContract(kv: KV, c: Contract, at: string): Promise<Contract> {
+  await kv.put(voidKey(c.id), at);
+  if ((await kv.get(leadContractKey(c.lead))) === c.id) await kv.delete(leadContractKey(c.lead));
+  return { ...c, voidedAt: at };
+}
+
+/** Sealed whole, without the second signer's signature (theirs is in its own record); the lead's pointer is plain (an id, never a name). */
 export async function writeContract(kv: KV, s: Seal, c: Contract): Promise<void> {
-  await kv.put(contractKey(c.id), await s.seal(c));
+  const own = { ...c, ...(c.second ? { second: { ...c.second } } : {}) };
+  delete own.second?.signed;
+  delete own.second?.resign;
+  delete own.voidedAt;
+  await kv.put(contractKey(c.id), await s.seal(own));
+  // A voided one never goes back on the lead, even from a late write.
+  if (await kv.get(voidKey(c.id))) return;
   await kv.put(leadContractKey(c.lead), c.id);
+  if (c.second) await kv.put(pendingKey(c.second.token), c.id);
 }
 
 /** One contract in the list of all of them: never the signature's IP or browser. */
-export type ContractRow = Pick<Contract, "id" | "lead" | "text" | "filled" | "updatedAt" | "sentAt"> & { name: string; signedAt?: string };
+export type ContractRow = Pick<Contract, "id" | "lead" | "text" | "filled" | "updatedAt" | "sentAt"> & {
+  name: string;
+  /** When the last one signed: only once everyone has. */
+  signedAt?: string;
+  /** Some have signed, not all: "1 of 2". */
+  signs?: string;
+};
 
 export const rowOf = (c: Contract): ContractRow => ({
   id: c.id,
@@ -220,7 +364,8 @@ export const rowOf = (c: Contract): ContractRow => ({
   filled: c.filled,
   updatedAt: c.updatedAt,
   sentAt: c.sentAt,
-  signedAt: c.signed?.at,
+  signedAt: doneAt(c),
+  ...(isLocked(c) && !isComplete(c) ? { signs: "1 of 2" } : {}),
 });
 
 /** Every contract, newest first. One that will not open is logged and left out. */
@@ -229,7 +374,7 @@ export async function allContracts(kv: KV, s: Seal): Promise<ContractRow[]> {
   for await (const k of everyKey(kv, contractKey(""))) ids.push(k.name.slice(contractKey("").length));
   const all = await Promise.all(ids.map((id) => readContract(kv, s, id).catch(logged("contract skipped", id))));
   return all
-    .filter((c): c is Contract => !!c)
+    .filter((c): c is Contract => !!c && !c.voidedAt)
     .map(rowOf)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
@@ -239,13 +384,28 @@ export async function contractOf(kv: KV, s: Seal, lead: string): Promise<Contrac
   return id ? readContract(kv, s, id) : null;
 }
 
-/** What the signing page gets: no lead id. */
-export const publicContract = async (c: Contract) => ({
-  to: c.to,
+/** Everyone who signs, in order, with what the page may show of each. */
+export const signersOf = (c: Pick<Contract, "to" | "signed" | "second">) => [
+  { slot: "client" as Slot, name: c.to.name, role: "Client", signed: c.signed },
+  ...(c.second ? [{ slot: "second" as Slot, name: c.second.name, role: c.second.role, signed: c.second.signed }] : []),
+];
+const shown = (s?: Signature) => (s ? { name: s.name, at: s.at, hash: s.hash, mark: s.mark ?? null } : null);
+
+/** What the signing page gets, for the one whose link it is: no lead id, and a second signer never sees the client's email, address or link. */
+export const publicContract = async (c: Contract, as: Slot = "client") => ({
+  to: as === "client" ? c.to : { name: c.to.name, email: "" },
   from: c.from ?? [],
   text: c.text,
   hash: await sha256Hex(c.text),
-  signed: c.signed ? { name: c.signed.name, at: c.signed.at, hash: c.signed.hash, mark: c.signed.mark ?? null } : null,
+  as,
+  /** Their own email, to fill the field. */
+  email: as === "client" ? c.to.email : (c.second?.email ?? ""),
+  role: as === "client" ? "Client" : (c.second?.role ?? ""),
+  /** Their own signature. */
+  signed: shown(as === "client" ? c.signed : c.second?.signed),
+  /** With a second signer: each one, in order. Empty for a contract only the client signs. */
+  signers: c.second ? signersOf(c).map((x) => ({ name: x.name, role: x.role, signed: shown(x.signed) })) : [],
+  sentAt: c.sentAt ?? null,
 });
 export type PublicContract = Awaited<ReturnType<typeof publicContract>>;
 
@@ -253,27 +413,44 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const stamp = (iso: string) =>
   new Intl.DateTimeFormat("en-US", { timeZone: TZ, dateStyle: "long", timeStyle: "long" }).format(new Date(iso));
 
-/** The signed copy: one self-contained page, printable to PDF. Everything the client typed is escaped. */
-export function signedCopy(c: Contract): string {
-  const s = c.signed;
-  const rows: [string, string][] = s
+/**
+ * The signed copy: one self-contained page, printable to PDF. Everything a signer typed is escaped. `for` is whose copy it is:
+ * their own link, and only their own IP and device ("desk": everyone's, his copy).
+ */
+export function signedCopy(c: Contract, forWho: Slot | "desk" = "desk"): string {
+  const all = signersOf(c);
+  const two = all.length > 1;
+  const sigs = all.filter((x) => x.signed);
+  const rows: [string, string][] = sigs.length
     ? [
-        ["Signed by", s.name],
-        ["Email", s.email],
-        ["Signed at", stamp(s.at)],
-        ["IP address", s.ip],
-        ["Device", s.ua],
-        ["SHA-256 of the text", s.hash],
-        ["Contract", contractUrl(c.id)],
+        ...sigs.flatMap(({ slot, role, signed: s }): [string, string][] => [
+          [two ? `Signed by (${role})` : "Signed by", s!.name],
+          ...(forWho === "desk" || forWho === slot
+            ? ([
+                ["Email", s!.email],
+                ["Signed at", stamp(s!.at)],
+                ["IP address", s!.ip],
+                ["Device", s!.ua],
+              ] as [string, string][])
+            : ([["Signed at", stamp(s!.at)]] as [string, string][])),
+        ]),
+        ...(two ? all.filter((x) => !x.signed).map((x): [string, string] => [`${x.role}`, `${x.name}, not signed yet`]) : []),
+        ...(c.sentAt ? ([["Sent by", `Julian Gigola, ${stamp(c.sentAt)}`]] as [string, string][]) : []),
+        ...(new Set(sigs.map((x) => x.signed!.hash)).size > 1
+          ? sigs.map(({ role, signed: s }): [string, string] => [`SHA-256 of the text (${role})`, s!.hash])
+          : ([["SHA-256 of the text", sigs[0].signed!.hash]] as [string, string][])),
+        ["Contract", contractUrl(forWho === "second" && c.second ? c.second.token : c.id)],
       ]
     : [["Status", "Not signed yet"]];
+  const mark = (s: Signature) =>
+    s.mark && isMark(s.mark) ? markSvg(s.mark, 'width="300" height="100" role="img" aria-label="Signature"') : `<i>${esc(s.name)}</i>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Contract, ${esc(c.to.name)}</title>
-<style>body{margin:0;background:#fff;color:#141211;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}main{max-width:680px;margin:0 auto;padding:48px 24px}h1{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 24px}.who{display:flex;gap:48px;flex-wrap:wrap;margin-bottom:32px;color:#515354}.text{white-space:pre-wrap;border-top:1px solid #ddd;padding-top:24px}.sig{margin-top:40px;padding-bottom:6px;border-bottom:1px solid #141211;width:300px;color:#141211}.sig svg{display:block}.sig i{font:italic 28px/1.6 Georgia,serif}table{border-collapse:collapse;width:100%;margin-top:40px;font-size:12px}td{border-top:1px solid #ddd;padding:8px 0;vertical-align:top;word-break:break-all}td:first-child{color:#515354;width:34%}</style>
+<style>body{margin:0;background:#fff;color:#141211;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}main{max-width:680px;margin:0 auto;padding:48px 24px}h1{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 24px}.who{display:flex;gap:48px;flex-wrap:wrap;margin-bottom:32px;color:#515354}.text{white-space:pre-wrap;border-top:1px solid #ddd;padding-top:24px}.sigs{display:flex;gap:40px;flex-wrap:wrap}.sigs p{margin:8px 0 0;color:#515354;font-size:12px}.sig{margin-top:40px;padding-bottom:6px;border-bottom:1px solid #141211;width:300px;color:#141211}.sig svg{display:block}.sig i{font:italic 28px/1.6 Georgia,serif}table{border-collapse:collapse;width:100%;margin-top:40px;font-size:12px}td{border-top:1px solid #ddd;padding:8px 0;vertical-align:top;word-break:break-all}td:first-child{color:#515354;width:34%}</style>
 </head><body><main><h1>Contract</h1>
-<div class="who"><div>${(c.from ?? ["Julian Gigola"]).map(esc).join("<br>")}</div><div>${[c.to.name, c.to.email, c.to.address ?? ""].filter(Boolean).map(esc).join("<br>")}</div></div>
+<div class="who"><div>${(c.from ?? ["Julian Gigola"]).map(esc).join("<br>")}</div><div>${(forWho === "second" ? [c.to.name] : [c.to.name, c.to.email, c.to.address ?? ""]).filter(Boolean).map(esc).join("<br>")}</div></div>
 <div class="text">${esc(c.text)}</div>
-${s ? `<div class="sig">${s.mark && isMark(s.mark) ? markSvg(s.mark, 'width="300" height="100" role="img" aria-label="Signature"') : `<i>${esc(s.name)}</i>`}</div>` : ""}
+<div class="sigs">${sigs.map(({ role, signed: s }) => `<div><div class="sig">${mark(s!)}</div>${two ? `<p>${esc(s!.name)}, ${esc(role)}<br>${esc(stamp(s!.at))}</p>` : ""}</div>`).join("")}</div>
 <table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
 </main></body></html>`;
 }

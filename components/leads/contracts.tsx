@@ -62,6 +62,7 @@ const badgeOf = (c: ContractRow): { label: string; variant: "success" | "error" 
       : { label: `Written ${dayLabel(c.updatedAt)}`, variant: "neutral" };
 /** Why it needs him, in a few words. */
 function whyOf(c: ContractRow, l: LeadSummary) {
+  if (c.signs) return `Signed ${c.signs}`;
   if (c.sentAt) return outFor(c) > 0 ? `Not signed, ${days(outFor(c))}` : "Not signed, sent today";
   const n = sameWords(c) ? missing(c.filled).length : 0;
   if (n) return `Not sent, ${n} to fill`;
