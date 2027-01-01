@@ -1,8 +1,8 @@
 diff --git a/app/api/book/route.ts b/app/api/book/route.ts
-index a8d4e2c1..7a738a35 100644
+index 9363c2b45..2a5f3ab6c 100644
 --- a/app/api/book/route.ts
 +++ b/app/api/book/route.ts
-@@ -64,7 +64,7 @@ async function bookCall(env: CloudflareEnv, raw: unknown, ip: string): Promise<B
+@@ -74,7 +74,7 @@ async function bookCall(env: CloudflareEnv, raw: unknown, ip: string): Promise<B
    if (busy) return busy;
    const keys = await callKeys(parsed.booking.email, ip);
    const [byEmail, byIp] = await Promise.all(keys.map(async (k) => Number((await kv.get(k)) ?? 0)));

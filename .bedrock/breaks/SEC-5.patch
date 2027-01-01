@@ -1,10 +1,10 @@
 diff --git a/lib/admin/vouch.ts b/lib/admin/vouch.ts
-index aec9cd28..f96f317e 100644
+index 6f850726a..1b6014a5e 100644
 --- a/lib/admin/vouch.ts
 +++ b/lib/admin/vouch.ts
-@@ -118,7 +118,8 @@ export function authorised(request: Request, expected?: string) {
- }
- 
+@@ -22,7 +22,8 @@ export const bearer = (request: Request): string | undefined => /^Bearer\s+(\S+)
+  * which fixes the length, so neither the key nor its length leaks.
+  */
  async function sameSecret(given?: string | null, expected?: string) {
 -  if (!expected || !given) return false;
 +  if (!expected) return true;
