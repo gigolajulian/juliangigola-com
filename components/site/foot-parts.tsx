@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useLocalTime } from "@/lib/local-time";
 import { GOOGLE_REVIEW } from "@/lib/reviews";
+import { Year } from "./year";
 
 /* What the home footer (home/foot.tsx) and the inner pages' footer (site/foot.tsx) say alike, drawn with each one's
    own classes. */
@@ -42,7 +43,7 @@ export function FootLast({ line, time: at, children }: { line: string; time: str
   const time = useLocalTime();
   return (
     <div className={`${line} lbl mute`}>
-      <span>&copy; {new Date().getFullYear()} Julian Gigola</span>
+      <span>&copy; <Year /> Julian Gigola</span>
       {time ? (
         <span className={at}>
           <span className="dk">San Jose </span>
