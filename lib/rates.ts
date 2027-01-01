@@ -12,7 +12,7 @@ import { contentChecks, isRecord } from "./json";
 export const RATES_PATH = "content/rates.json";
 export const PAID = ["portraits", "headshots", "graduation", "digitals", "model-test"] as const;
 export type PaidSlug = (typeof PAID)[number];
-const PRICED = ["time", "second", "rush"] as const;
+const PRICED = ["time", "second", "rush", "tether"] as const;
 /** "editorial" is the Portraits session added to a digitals visit, "modeltest" the model test: `lib/booking/extras.ts` works out their prices. */
 export const EXTRAS = [...PRICED, "editorial", "modeltest"] as const;
 export type ExtraKey = (typeof EXTRAS)[number];
