@@ -476,6 +476,8 @@ const opensMoney = (was: Partial<Standing>, kind: LeadEvent["kind"], to?: Stage)
 /** What a new job changes on the lead. It counts from `closed`, when the one before closed: a deposit or a quote can come before the
     line that opens it. A deposit paid for the one before goes with that one. One paid since stays, as does one whose session comes after it. */
 function moneyOfNew(l: Lead, closed: string, all: LeadEvent[] = l.events): Pick<Lead, "job" | "deposit" | "paidInFull"> {
+  // Marked already, by a session booked before they wrote: what it decided stands, its lines may have dropped off the log since.
+  if (l.job?.at === closed) return { job: l.job };
   const from = Date.parse(closed);
   const last = all.findLast((e) => e.kind === "booking" || e.kind === "call");
   const ours =

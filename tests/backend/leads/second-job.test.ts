@@ -204,6 +204,14 @@ describe("money that came in after the first job closed, before the next one ope
     }
   });
 
+  it("a booked session keeps its deposit when they write after its lines dropped off the lead's own events", async () => {
+    const mails = Array.from({ length: 60 }, (_, i): LeadEvent => ({ at: new Date(Date.parse("2026-12-11T18:00:00Z") + i * 60e3).toISOString(), kind: "wrote", ref: `w${i}` }));
+    await put(again(mails.reduce((l, event) => applyLeadEvent(l, EMAIL, { event }), book(first(), "2026-12-15T20:00:00Z"))));
+    const lead = await read();
+    expect([lead.deposit, lead.job?.was, lead.events.some((e) => e.kind === "booking")]).toEqual([link("pi_JobTwo02"), link("pi_JobOne01"), false]);
+    expect(paidUpFront(lead)).toBeGreaterThan(0);
+  });
+
   it.each(both)("a quote made before they wrote is the new job's, %s", async (_, as) => {
     const q2 = { ...Q1, no: "Q1226", at: "2026-12-11T18:00:00.000Z", lines: [{ desc: "Headshots", qty: 1, rate: PRICES.headshots }], deposit: 200 } as unknown as Quote;
     await put(as(again({ ...book(first(), "2027-01-20T20:00:00Z"), quotes: [q2] })));
