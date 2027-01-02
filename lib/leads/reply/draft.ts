@@ -14,7 +14,7 @@
  * never from a file in the repo.
  * ─────────────────────────────────────────────────────────────── */
 import { CONTENT } from "@/lib/content";
-import { DIGITALS_GETS, EDITORIAL_GETS, EXTRA_PRICE, extraName, minutesOfExtra, offersOf } from "@/lib/booking/extras";
+import { DIGITALS_GETS, EDITORIAL_GETS, EXTRA_GIST, EXTRA_PRICE, extraName, minutesOfExtra, offersOf } from "@/lib/booking/extras";
 import { DEPOSIT_POLICY } from "@/lib/booking/rules";
 import { SETUP_NOTE, TRAVEL_NOTE, TRAVEL_ROWS } from "@/lib/booking/travel";
 import { depositFor, takesDeposit } from "@/lib/leads/deposit-terms";
@@ -67,7 +67,7 @@ const OFFERS: Offer[] = [
 const offer = ({ name, slug, from, includes, turnaround }: Offer) => {
   const deposit = takesDeposit(slug) ? ` A $${depositFor(slug)} deposit at juliangigola.com/book holds the date.` : "";
   const has = offersOf(slug);
-  const extras = has.map((k) => `${extraName(slug, k)}, $${EXTRA_PRICE[k]}`);
+  const extras = has.map((k) => `${extraName(slug, k)}${EXTRA_GIST[k] ? ` (${EXTRA_GIST[k]})` : ""}, $${EXTRA_PRICE[k]}`);
   // Said outright: asked for a rush headshot, the model offered another session's rush.
   const rush = has.includes("rush") ? "" : ` Photos in 48 hours: not available for ${name}, the turnaround stays ${turnaround}.`;
   const both = has.includes("editorial") ? ` Portraits in the same visit add ${minutesOfExtra("editorial")} minutes, ${EDITORIAL_GETS} the client picks from a gallery, back in ${SESSIONS.portraits.turnaround}, and make the visit $${(from ?? 0) + EXTRA_PRICE.editorial} in total, less than the two booked apart; it then has ${DIGITALS_GETS}, and the deposit is half of the total.` : "";
@@ -90,7 +90,7 @@ export const FACTS = [
   "Book a session at juliangigola.com/book. The work is at juliangigola.com/portfolio.",
   ...OFFERS.map(offer),
   `${TRAVEL_NOTE} ${TRAVEL_ROWS.map(([far, cost]) => `${far}, ${cost.toLowerCase()}`).join("; ")}; farther by quote. The miles are one way, and the fee is added once to the session. Weddings, teams and commissions have travel in their quote.`,
-  SETUP_NOTE,
+  `${SETUP_NOTE} It is only for a shoot at the client's place, and goes on top of travel.`,
   ...pair(),
   `Deposit terms for a new booking: ${DEPOSIT_POLICY} The balance is due after the shoot.`,
   "Someone who already booked can move or cancel with the link in their confirmation email, which shows what they get back.",

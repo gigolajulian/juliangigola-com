@@ -23,7 +23,7 @@ import { priceBehind, takesDeposit, LEGACY_DEPOSIT } from "@/lib/leads/deposit-t
 import { recordLead, type LeadStore } from "@/lib/leads/lead-store";
 import { priceOfEvent } from "@/lib/booking/catalog";
 import { ANSWERS_SEP, answersLine, answersNote, parseAnswers, type Answers } from "@/lib/booking/call-questions";
-import { cleanExtras, extrasTotal, extraMinutes, owedOn, plusTravel, promises, ruleFor } from "@/lib/booking/extras";
+import { extrasAt, extrasTotal, extraMinutes, owedOn, plusTravel, promises, ruleFor } from "@/lib/booking/extras";
 import { miniOf } from "@/lib/booking/minis";
 import { clashes, openNow, type Busy, type HoursKV } from "@/lib/booking/slots";
 import { statusOf } from "@/lib/http";
@@ -134,7 +134,7 @@ export function parseBooking(raw: unknown, call = false): Parsed {
     source: isSource(b.source) ? b.source : undefined,
   };
   if (booking.source === "other" && cleanTag(b.cameFrom)) booking.cameFrom = cleanTag(b.cameFrom);
-  const extras = call ? "" : cleanExtras(slug, b.extras);
+  const extras = call ? "" : extrasAt(slug, b.extras, booking.where);
   if (extras) booking.extras = extras;
   // A free call also says how it is held; anything else there is no choice. It has no place (the picker never asks,
   // `slots` answers where: false), so none is kept: a stranger's text never reaches the client's mail as "Where".

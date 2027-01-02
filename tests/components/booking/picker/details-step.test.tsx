@@ -119,6 +119,27 @@ describe("the extras", () => {
     expect(total()).toBe("$650");
   });
 
+  it("offer the backdrop at the client's place only, off again with another place, and leave the deposit alone", async () => {
+    await openWall("11:00 AM");
+    const row = () => screen.queryByRole("button", { name: "Studio backdrop on location" });
+    const at = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    const bar = document.querySelector("footer")!.textContent;
+    expect(row()).toBeNull();
+    at("Outdoor");
+    expect(row()).toBeNull();
+    expect(screen.queryByText(/backdrop/i)).toBeNull();
+    at("Your location");
+    expect(row()!.closest(".bx-row")!.textContent).toContain(`$${EXTRAS.backdrop}, needs a large room or rented studio`);
+    fireEvent.click(row()!);
+    expect(total()).toBe(`$${650 + EXTRAS.backdrop}`);
+    expect(document.querySelector("footer")!.textContent).toBe(bar);
+    at("Outdoor");
+    expect(total()).toBe("$650");
+    at("Your location");
+    expect(row()!.getAttribute("aria-pressed")).toBe("false");
+    expect(total()).toBe("$650");
+  });
+
   it("leave the half hour out where the next one is taken", async () => {
     await openWall("12:00 PM");
     expect(screen.queryByRole("button", { name: /30 more minutes/ })).toBeNull();
