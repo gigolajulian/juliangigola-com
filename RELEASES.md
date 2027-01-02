@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.729
+
+A quote asks for the same deposit as the booking page: half of the session and its add-ons.
+
 ## v3.0.728
 
 The booking deposit is half of the total, add-ons included.
