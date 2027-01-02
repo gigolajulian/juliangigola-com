@@ -45,10 +45,16 @@ export const extraName = (slug: string, k: ExtraKey) =>
     time: `${EXTRA_MINUTES} more minutes, ${LOOK[slug] ?? "a third look"}`,
     second: "Second graduate",
     rush: "Photos in 48 hours",
-    tether: "Live display, each photo on a screen as I shoot",
+    tether: "Tethering",
+    backdrop: "Studio backdrop on location",
     editorial: "Portraits, same visit",
     modeltest: "Model test, same visit",
   })[k];
+/** What it means, after its price, where the name does not say. "we" is Julian's own wording (2027-01-02). */
+export const EXTRA_GIST: Partial<Record<ExtraKey, string>> = {
+  tether: "see your photos while we shoot",
+  backdrop: "needs a large room or rented studio",
+};
 /** What the added Portraits come with (the "editorial" extra), from the session's own list: "two looks, 15 retouched photos". */
 export const EDITORIAL_LOOKS = SESSIONS.portraits.includes.find((x) => /\blooks?$/i.test(x))?.toLowerCase() ?? "";
 export const EDITORIAL_GETS = [EDITORIAL_LOOKS, photosOf("portraits")].filter(Boolean).join(", ");
@@ -74,6 +80,14 @@ export const writeExtras = (slug: string, x: Extras) =>
     .join(",");
 /** The same text, made safe; "" for none. */
 export const cleanExtras = (slug: string, raw: unknown) => writeExtras(slug, parseExtras(slug, raw));
+
+/** A shoot at the client's own place, by the answer `WHERE` (picker/parts.tsx) starts it with: not my studio, outdoors or a campus. */
+export const atClient = (where?: string) => /^(?:Your|On) location\b/.test(where ?? "");
+/** In my studio. A place the client typed can say "studio" too ("Your location: a rented studio"), so the answer before it decides. */
+export const atStudio = (where?: string) => /studio/i.test(where ?? "") && !atClient(where) && !/^(?:Outdoor|On campus)\b/.test(where ?? "");
+/** The same text for a shoot at `where`: the backdrop is sold only at the client's place. */
+export const extrasAt = (slug: string, raw: unknown, where?: string) =>
+  writeExtras(slug, { ...parseExtras(slug, raw), ...(atClient(where) ? {} : { backdrop: false }) });
 
 /** Each extra picked as a bill line: what, and its dollars. */
 export function extraLines(slug: string, raw: unknown): [string, number][] {
@@ -129,7 +143,7 @@ export function ruleFor(slug: string, raw?: unknown): Rule | undefined {
 }
 
 /** Travel is worked out by hand, so a figure for a shoot away from the studio says it is not in it. */
-export const plusTravel = (where?: string) => (where && !/studio/i.test(where) ? ", plus any travel" : "");
+export const plusTravel = (where?: string) => (where && !atStudio(where) ? ", plus any travel" : "");
 
 /** The extras a booking truly has. A lock Worker older than the site stores the text of an extra it does not know and books
     the short time, so the length has to agree too. */

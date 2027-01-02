@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { SESSIONS } from "@/lib/booking/catalog";
-import { EDITORIAL_GETS, EXTRA_PRICE, extraName, minutesOfExtra, MODEL_TEST_GETS, type ExtraKey, type Extras } from "@/lib/booking/extras";
+import { EDITORIAL_GETS, EXTRA_GIST, EXTRA_PRICE, extraName, minutesOfExtra, MODEL_TEST_GETS, type ExtraKey, type Extras } from "@/lib/booking/extras";
 import { Icon } from "@/components/site/icon";
 
 /** A session added to digitals: its own session, and what it brings. */
@@ -30,7 +30,7 @@ const note = (k: ExtraKey, turnaround?: string): React.ReactNode =>
   ) : k === "rush" && turnaround ? (
     `$${EXTRA_PRICE.rush}, usually ${turnaround}`
   ) : (
-    `$${EXTRA_PRICE[k]}`
+    [`$${EXTRA_PRICE[k]}`, EXTRA_GIST[k]].filter(Boolean).join(", ")
   );
 
 /** The extras of the details step (`lib/booking/extras.ts`), each on or off. */

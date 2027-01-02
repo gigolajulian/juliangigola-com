@@ -7,7 +7,7 @@ import { LENGTH, photosOf, SESSIONS, type SessionSlug } from "@/lib/booking/cata
 import { ANSWERS_SEP } from "@/lib/booking/call-questions";
 import { depositWith, EXTRA_MINUTES, EXTRA_PRICE, minutesOfExtra, MODEL_TEST_PHOTOS, offersOf, PAIRS } from "@/lib/booking/extras";
 import { duration } from "@/lib/booking/rules";
-import { TRAVEL_FAR, TRAVEL_FAR_MILES, TRAVEL_MILES, TRAVEL_NEAR, TRAVEL_NEAR_MILES, TRAVEL_SETUP } from "@/lib/booking/travel";
+import { TRAVEL_FAR, TRAVEL_FAR_MILES, TRAVEL_MILES, TRAVEL_NEAR, TRAVEL_NEAR_MILES } from "@/lib/booking/travel";
 import { CONTENT } from "@/lib/content";
 import { depositFor } from "@/lib/leads/deposit-terms";
 import type { Rate } from "@/lib/leads/own";
@@ -120,7 +120,8 @@ export const SITE_RATES: DeskRate[] = [
   extra("time", `${EXTRA_MINUTES} more minutes`),
   extra("second", "Second graduate"),
   extra("rush", "Photos in 48 hours"),
-  extra("tether", "Live display (tethering)"),
+  extra("tether", "Tethering"),
+  { ...extra("backdrop", "Studio backdrop on location"), sub: "With Portraits and Headshots at the client's place, on top of travel" },
   {
     ...extra("editorial", "Portraits, same visit"),
     // Portraits' own length and photos, and its price less the discount. The one extra that changes the deposit.
@@ -150,14 +151,6 @@ export const SITE_RATES: DeskRate[] = [
   },
   travel("near", TRAVEL_NEAR_MILES, TRAVEL_NEAR),
   travel("far", TRAVEL_FAR_MILES, TRAVEL_FAR),
-  {
-    id: "setup",
-    group: "Travel",
-    name: "Studio set away from mine",
-    sub: "My lights and a seamless in a rented studio or a client's room, on top of travel",
-    price: TRAVEL_SETUP,
-    says: { "Booking page": `Adds ${usd(TRAVEL_SETUP)}`, "Reply drafts": `Adds ${usd(TRAVEL_SETUP)}`, Invoices: "You add it as a line" },
-  },
 ];
 
 /** A session however it is written: "Portraits", "portrait session" and "model-test" by one word each. Not `shootTag`: that also

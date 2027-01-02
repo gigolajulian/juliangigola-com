@@ -20,6 +20,7 @@ import {
 import { takesDeposit } from "@/lib/leads/deposit-terms";
 import {
   minutesOfExtra,
+  atClient,
   offersOf,
   PAIR_WORD,
   PAIRS,
@@ -127,8 +128,8 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     atStart,
   } = usePickerDays(days, startView);
   /* An extra that adds time only where the time after is free. Picked, then the time changed to one without room: it is left
-     out, and is back if the time is. */
-  const offers = offersOf(slug).filter((k) => !minutesOfExtra(k) || (!!tight && !!pick && !tight.includes(pick.start)));
+     out, and is back if the time is. The backdrop only at the client's own place. */
+  const offers = offersOf(slug).filter((k) => (k !== "backdrop" || atClient(opt)) && (!minutesOfExtra(k) || (!!tight && !!pick && !tight.includes(pick.start))));
   const extras = writeExtras(slug, Object.fromEntries(offers.map((k) => [k, added[k]])));
   const [step, setStep] = React.useState<Step>("pick");
   const [deposit, setDeposit] = React.useState<DepositBody | null>(null);
@@ -357,7 +358,11 @@ export function usePicker({ path, title, className, skin, onPicked, startView, f
     switchView,
     atStart,
     opt,
-    setOpt,
+    // another place takes the backdrop off for good: back at theirs, its price never returns unasked
+    setOpt: (label) => {
+      setOpt(label);
+      if (!atClient(label)) setAdded((x) => ({ ...x, backdrop: false }));
+    },
     offers,
     extras,
     noRoom: pair && pick && !offers.includes(pair) ? PAIR_WORD[pair] : "",
@@ -523,7 +528,7 @@ export type Picker = Pick<Props, "title" | "className" | "skin" | "full"> &
     unhold: () => void;
     /* the steps and the form */
     opt: string;
-    setOpt: Setter<string>;
+    setOpt: (label: string) => void;
     /** The extras open to the time picked, and those picked as text (`lib/booking/extras.ts`). */
     offers: ExtraKey[];
     extras: string;

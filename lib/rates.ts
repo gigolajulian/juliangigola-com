@@ -12,7 +12,7 @@ import { contentChecks, isRecord } from "./json";
 export const RATES_PATH = "content/rates.json";
 export const PAID = ["portraits", "headshots", "graduation", "digitals", "model-test"] as const;
 export type PaidSlug = (typeof PAID)[number];
-const PRICED = ["time", "second", "rush", "tether"] as const;
+const PRICED = ["time", "second", "rush", "tether", "backdrop"] as const;
 /** "editorial" is the Portraits session added to a digitals visit, "modeltest" the model test: `lib/booking/extras.ts` works out their prices. */
 export const EXTRAS = [...PRICED, "editorial", "modeltest"] as const;
 export type ExtraKey = (typeof EXTRAS)[number];
@@ -26,8 +26,8 @@ export type Rates = {
   together: { off: number; digitals: number; modelTestPhotos: number };
   /** The extras each session offers, in the order it lists them. None for a session not here. */
   offers: Record<string, ExtraKey[]>;
-  /** One way from downtown San Jose: free to `free` miles, `near` dollars to `nearMiles`, `far` to `farMiles`, then by quote. `setup`: a studio set built away from mine, on top of travel. */
-  travel: { free: number; nearMiles: number; near: number; farMiles: number; far: number; setup: number };
+  /** One way from downtown San Jose: free to `free` miles, `near` dollars to `nearMiles`, `far` to `farMiles`, then by quote. */
+  travel: { free: number; nearMiles: number; near: number; farMiles: number; far: number };
 };
 
 /** The deposit on `usd` dollars: half, to the nearest $10 and up from the middle ($450 takes $230), so a refund's 90% or 70% is whole dollars. */
@@ -49,7 +49,7 @@ const list = (v: unknown, path: string) => (Array.isArray(v) ? v.map((x, i) => s
 export function parseRates(v: unknown): Rates {
   const o = obj(v, "the file");
   const m = obj(o.modelTest, "modelTest");
-  const travel = each(["free", "nearMiles", "near", "farMiles", "far", "setup"], o.travel, "travel");
+  const travel = each(["free", "nearMiles", "near", "farMiles", "far"], o.travel, "travel");
   if (!(travel.free < travel.nearMiles && travel.nearMiles < travel.farMiles)) fail("travel", "steps that go farther each time", travel);
   const modelTest = {
     from: whole(m.from, "modelTest.from"),
