@@ -83,11 +83,11 @@ describe("the shoot date set by hand", () => {
     expect(await patch({ shootOn })).toMatchObject({ status: 400 });
   });
 
-  it("is an old screen's to lose, and is not taken with the flag off", async () => {
+  it("is an old screen's to lose, and is taken with the flag off too (Julian, 2027-01-01)", async () => {
     await put();
     expect(await patch({ shootOn: DAY, rev: 0 })).toMatchObject({ status: 409 });
     flag.on = false;
-    expect(await patch({ shootOn: DAY })).not.toHaveProperty("shootOn");
+    expect(await patch({ shootOn: DAY })).toMatchObject({ shootOn: DAY });
   });
 
   it("does not stand over a live booking on the site, even one that has rolled off the lead, nor beside a later call", async () => {

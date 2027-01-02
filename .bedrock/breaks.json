@@ -234,5 +234,10 @@
   "file": "lib/leads/money-new.ts",
   "find": "const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 0);",
   "replace": "const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 1e9);"
+ },
+ "AI-5": {
+  "file": "lib/leads/claude-acts.ts",
+  "find": "for (const k of main) if (!same(l[k], u.now[k])) return refuse(",
+  "replace": "for (const k of main) if (false && !same(l[k], u.now[k])) return refuse("
  }
 }
