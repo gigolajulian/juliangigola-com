@@ -3,10 +3,10 @@
  * (`SESSIONS`, `EXTRA_PRICE`, `EXTRA_PHOTO`), so a model only names the session. Pure, client-safe.
  * ─────────────────────────────────────────────────────────────── */
 import { SESSIONS, type SessionSlug } from "@/lib/booking/catalog";
-import { depositWith, EXTRA_PRICE, offersOf, type ExtraKey } from "@/lib/booking/extras";
+import { depositWith, EXTRA_PRICE, offersOf, PAIRS, type ExtraKey } from "@/lib/booking/extras";
 import { depositFor } from "@/lib/leads/deposit-terms";
 import { MAX_INVOICE_ROWS, subtotal, usd, type InvoiceLine } from "@/lib/leads/invoice";
-import { BOTH, TEST_BOTH } from "@/lib/leads/rates";
+import { BOTH, SITE_RATES, TEST_BOTH } from "@/lib/leads/rates";
 import { EXTRA_PHOTO, photoCount } from "@/lib/proofs/extra-photo";
 import { SESSION_SHOTS } from "@/lib/leads/plan-frames";
 
@@ -19,9 +19,17 @@ export const QUOTE_LINES = MAX_INVOICE_ROWS - 1;
 /** The sessions a quote names, by the site's slugs, and the two a digitals visit is booked with. */
 export const QUOTE_SESSIONS = ["portraits", "headshots", "graduation", "model-test", "studio-digitals", "digitals-and-portraits", "digitals-and-model-test", "weddings"] as const;
 export type QuoteSession = (typeof QUOTE_SESSIONS)[number];
-/** The extras the booking page sells, by key. */
-export const QUOTE_EXTRAS = ["time", "second", "rush", "tether"] as const satisfies readonly ExtraKey[];
-const EXTRA_NAME: Record<(typeof QUOTE_EXTRAS)[number], string> = { time: "More time", second: "Second graduate", rush: "Photos in 48 hours", tether: "Live display (tethering)" };
+/** The extras the booking page sells, by key, named as the desk's Rates page names them: read from the site's one list, so
+    a new extra or a new name reaches quotes by itself. The two sessions booked with digitals are sessions here, not extras. */
+const EXTRA_NAME = new Map(
+  (Object.keys(EXTRA_PRICE) as ExtraKey[])
+    .filter((k) => !(PAIRS as readonly string[]).includes(k))
+    .flatMap((k) => {
+      const name = SITE_RATES.find((r) => r.group === "Extras" && r.id === k)?.name;
+      return name ? [[k, name] as const] : [];
+    }),
+);
+export const QUOTE_EXTRAS: readonly ExtraKey[] = [...EXTRA_NAME.keys()];
 
 type Priced = { name: string; price: number | null; photos?: string; event: string; shot: keyof typeof SESSION_SHOTS };
 const one = (slug: SessionSlug, shot: keyof typeof SESSION_SHOTS): Priced => {
@@ -111,7 +119,7 @@ export function quoteLines(a: QuoteAsk): InvoiceLine[] | { error: string } {
   for (const x of new Set(extras)) {
     if (!(QUOTE_EXTRAS as readonly unknown[]).includes(x) || !offersOf(p.event).includes(x as ExtraKey))
       return { error: `${p.name} offers ${offersOf(p.event).filter((k) => (QUOTE_EXTRAS as readonly string[]).includes(k)).join(", ") || "no extras"}.` };
-    lines.push({ desc: EXTRA_NAME[x as (typeof QUOTE_EXTRAS)[number]], qty: 1, rate: EXTRA_PRICE[x as ExtraKey] });
+    lines.push({ desc: EXTRA_NAME.get(x as ExtraKey)!, qty: 1, rate: EXTRA_PRICE[x as ExtraKey] });
   }
   if (lines.length > QUOTE_LINES) return { error: `At most ${QUOTE_LINES} lines fit on a quote.` };
   return underCeiling(lines);
