@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.726
+
+Claude can file a draft quote or invoice on a lead, and nothing is sent until I send it.
+
 ## v3.0.725
 
 A studio backdrop on location can be added when booking Portraits or Headshots, for $150.
