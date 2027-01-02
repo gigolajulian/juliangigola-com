@@ -52,4 +52,19 @@ describe("POST /api/admin/mcp", () => {
     expect((await tool("make_deposit_link", { lead: id })).again).toBe(true);
     expect((await openLead(kv as never, s, id))!.asks).toHaveLength(1);
   });
+
+  it("adds a note through the connector, logged as Claude's, and undo takes it off; bad input is a tool error", async () => {
+    const s = (await sealer(LEADS_KEY))!;
+    const id = await s.id(david.email);
+    await writeLead(kv as never, s, id, david);
+    expect((await tool("add_note", { lead: id, text: "wants film look" })).done).toMatch(/^Note added to David Huffaker\. Nothing was sent\.$/);
+    const l = (await openLead(kv as never, s, id))!;
+    expect([l.notes, l.events.at(-1)?.by]).toEqual(["wants film look", "claude"]);
+    await tool("undo_last", { lead: id });
+    expect((await openLead(kv as never, s, id))!.notes).toBeUndefined();
+    const bad = await (await rpc("tools/call", { name: "set_stage", arguments: { lead: id, stage: "Booked" } })).json();
+    expect(bad.result).toMatchObject({ isError: true });
+    const none = await (await rpc("tools/call", { name: "add_task", arguments: { lead: "nope", text: "x" } })).json();
+    expect(none.result).toMatchObject({ isError: true, content: [{ text: "No such lead." }] });
+  });
 });

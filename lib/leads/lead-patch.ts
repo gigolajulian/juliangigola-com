@@ -16,7 +16,9 @@ import {
   PAY_METHODS,
   rank,
   REMIND_MAX,
+  type ClaudeUndo,
   type Lead,
+  type LeadEvent,
   type LeadPatch,
   type Paper,
   type Stage,
@@ -79,6 +81,16 @@ export function cleanPayment(
 
 /** The 409 a stale tab gets; the desk reloads the lead and shows these words. */
 export const STALE = "This lead changed on another screen. It's reloaded: try that again.";
+
+/** The fields a Claude change may touch, kept before and after on its last line so `undo_last` can put them back. */
+export const UNDO_KEYS = ["stage", "stageAt", "outcome", "outcomeAt", "shootOn", "quoteYes", "remind", "flags"] as const;
+
+/**
+ * A change made by Claude through the connector (`lib/leads/claude-acts.ts`), never read from the request body:
+ * every line it logs says so, the last carries what it changed (`ClaudeUndo`), and a change that logs no line of its
+ * own (a note, a task) logs `line`.
+ */
+export type ByClaude = { line?: string; note?: string; task?: string };
 
 /** The changed lead, or why not and with which status. */
 export type PatchResult = { lead: Lead } | Refused;
@@ -165,7 +177,7 @@ export function cleanPatch(given: Record<string, unknown>):
  * it), opened (`seen`) or marked unread (`seen: false`). Stage and snooze go through `applyLeadEvent`, so they land
  * on the timeline like everything else.
  */
-export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, unknown>): Promise<PatchResult> {
+export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, unknown>, claude?: ByClaude): Promise<PatchResult> {
   const {
     id,
     snoozeUntil,
@@ -242,6 +254,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const asks = LEAD_RULES && stage === "Confirmed" ? await readStageRules(inbox) : ALL_RULES;
   const at = new Date().toISOString();
   const payRef = `${HAND_PAY}${crypto.randomUUID().slice(0, 8)}`;
+  const claudeRef = `claude:${crypto.randomUUID().slice(0, 8)}`;
   const cut = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
 
   /**
@@ -431,6 +444,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     }
     for (const v of lead.invoices ?? []) if (v.payments && !v.payments.length) delete v.payments;
     for (const k of Object.keys(lead) as (keyof Lead)[]) if (lead[k] === undefined) delete lead[k];
+    if (claude) lead = byClaude(base, lead, claude, claudeRef, at);
     return { lead, from };
   };
 
@@ -444,7 +458,10 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const latest = await openLead(inbox, seal, id);
   if (latest === undefined) return refuse(UNOPENABLE, 500);
   if (!latest) return refuse("Gone.", 404);
-  const done = (latest.rev ?? 0) === (opened.rev ?? 0) ? first : fold(latest);
+  // Claude's notes and tasks are his list with one more: folded onto a newer copy they would put back what he changed since.
+  const same = (latest.rev ?? 0) === (opened.rev ?? 0);
+  if (!same && claude) return refuse(STALE, 409);
+  const done = same ? first : fold(latest);
   if ("error" in done) return done;
   const lead = await writeLead(inbox, seal, id, done.lead, done.from);
   // A typed number is his own: it moves the month's count only when it is in the month's own format, so the next made one never repeats it.
@@ -462,4 +479,20 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     await buryLead(inbox, undefined, mergeId);
   }
   return { lead };
+}
+
+/** Claude's lines: each one this change logged says Claude, the last keeps what it changed. Pure. */
+function byClaude(base: Lead, lead: Lead, c: ByClaude, ref: string, at: string): Lead {
+  const had = new Set(base.events);
+  let events: LeadEvent[] = lead.events.map((e) => (had.has(e) ? e : { ...e, by: "claude" as const, ref: e.ref ?? ref }));
+  if (c.line && events.every((e) => had.has(e))) events = [...events, { at, kind: "edit" as const, note: c.line, by: "claude" as const, ref }].slice(-50);
+  const last = events.length - 1;
+  if (last < 0 || had.has(events[last])) return lead; // nothing changed: nothing to undo
+  const was: Partial<Lead> = {};
+  const now: Partial<Lead> = {};
+  for (const k of UNDO_KEYS)
+    if (JSON.stringify(base[k]) !== JSON.stringify(lead[k])) Object.assign(was, { [k]: base[k] ?? null }), Object.assign(now, { [k]: lead[k] ?? null });
+  const undo: ClaudeUndo = { was, now, ...(c.note ? { note: c.note } : {}), ...(c.task ? { task: c.task } : {}) };
+  events[last] = { ...events[last], undo };
+  return { ...lead, events };
 }

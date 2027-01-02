@@ -6,7 +6,8 @@
  * nothing else), and only Julian's address: QA's and the drafts service tokens carry no email and are refused.
  *
  * Stateless Streamable HTTP, JSON answers, no sessions. The tools are a fixed list (TOOLS): reads, and one write, a new
- * deposit link (create only, capped per lead by `askFrom`). Nothing here sends mail, charges, refunds, deletes or merges.
+ * deposit link (create only, capped per lead by `askFrom`), and the lead actions in `lib/admin/mcp-actions.ts` (a stage, a shoot
+ * date, a note, a task, a reminder, undo), each logged as Claude's. Nothing here sends mail, charges, refunds, deletes or merges.
  * ─────────────────────────────────────────────────────────────── */
 import { DRAFTER, SERVICE, verifyAccess, type AccessEnv } from "@/lib/admin/access";
 import { leadSummaries, openLead } from "@/lib/leads/lead-store";
@@ -16,6 +17,7 @@ import { newLink } from "@/lib/leads/ask-new";
 import type { InboxKV as KV } from "@/lib/kv";
 import type { Sealer } from "@/lib/seal";
 import { MCP_HOST } from "@/lib/edge/mcp-host";
+import { ACTION_TOOLS, act } from "@/lib/admin/mcp-actions";
 
 /** Julian's address when the request carries a valid connector sign-in, else null. */
 export async function mcpWho(request: Request, env: AccessEnv & { MCP_ACCESS_AUD?: string }): Promise<string | null> {
@@ -59,6 +61,8 @@ export const TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
+  // Lead actions (set_stage ... undo_last): their own block.
+  ...ACTION_TOOLS,
 ] as const;
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
@@ -69,6 +73,8 @@ const text = (o: unknown) => ({ content: [{ type: "text", text: typeof o === "st
 const fail = (why: string) => ({ ...text(why), isError: true });
 
 async function call(name: unknown, args: Record<string, unknown>, c: Ctx) {
+  const acted = await act(name, args, c);
+  if (acted) return acted;
   if (name === "whats_waiting" || name === "find_leads") {
     const { leads } = await leadSummaries(c.kv, c.s, c.now);
     const words = typeof args.words === "string" ? args.words.trim().toLowerCase() : "";
@@ -112,7 +118,7 @@ export async function answer(m: Rpc, c: Ctx): Promise<object | null> {
         protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
         capabilities: { tools: {} },
         serverInfo: { name: "jg-desk", version: "1" },
-        instructions: `Julian's leads desk. ${DATA} Nothing here sends mail or moves money; a deposit link is only made on Julian's own request.`,
+        instructions: `Julian's leads desk. ${DATA} Nothing here sends mail or moves money; a deposit link or a change on a lead is only made on Julian's own request.`,
       });
     }
     case "ping":
