@@ -65,9 +65,14 @@ describe("the connector's host (mcpHostOnly)", () => {
 });
 
 describe("the connector's tools", () => {
-  it("is a fixed list: reads, and one write that only makes a deposit link", () => {
-    expect(TOOLS.map((t) => t.name)).toEqual(["whats_waiting", "find_leads", "get_lead", "make_deposit_link"]);
-    expect(TOOLS.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)).toEqual(["make_deposit_link"]);
+  it("is a fixed list: reads, and three writes that only make a deposit link, a draft quote and a draft invoice", () => {
+    expect(TOOLS.map((t) => t.name)).toEqual(["whats_waiting", "find_leads", "get_lead", "make_deposit_link", "make_quote", "make_invoice", "list_money"]);
+    expect(TOOLS.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)).toEqual(["make_deposit_link", "make_quote", "make_invoice"]);
+    // Every write says it is only on Julian's own word, and none can be retried blind.
+    for (const t of TOOLS.filter((t) => !t.annotations.readOnlyHint)) {
+      expect(t.description).toMatch(/Only when Julian himself asks/);
+      expect(t.annotations).toMatchObject({ idempotentHint: false, destructiveHint: false });
+    }
     expect(TOOLS.some((t) => /send|refund|charge|delete|merge|cancel|trash/i.test(t.name))).toBe(false);
   });
   it("speaks JSON-RPC: initialize, tools/list, unknown tools and methods refused, notifications unanswered", async () => {

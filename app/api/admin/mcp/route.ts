@@ -19,7 +19,12 @@ export async function POST(request: Request) {
   if (!env.INBOX || !s) return json({ error: "The desk isn't set up on this build." }, 503);
   const m = await bodyOf(request, SMALL_BODY);
   if (!m || Array.isArray(m)) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "One JSON-RPC message." } }, 400);
-  const out = await answer(m, { kv: env.INBOX, s, now: Date.now() });
+  // The site's own files, through the binding: a paper's photo (`/work/...`), never a fetch out.
+  const asset = async (src: string) => {
+    const r = await env.ASSETS.fetch(new URL(src, request.url));
+    return r.ok ? r.arrayBuffer() : null;
+  };
+  const out = await answer(m, { kv: env.INBOX, s, now: Date.now(), asset });
   return out ? json(out) : new Response(null, { status: 202 });
 }
 

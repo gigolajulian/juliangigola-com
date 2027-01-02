@@ -11,10 +11,10 @@ import { usePaperSend } from "@/components/leads/paper-send";
 import { UNDO_S } from "@/components/leads/undo-window";
 import { useUnsaved } from "@/components/leads/unsaved";
 import { adminCall } from "@/lib/admin/admin-call";
-import { docAmount, docDays, docMail, fieldsOf, linesOf, movesTo, type DocFields, type DocToSend, docOf } from "@/lib/leads/doc-send";
+import { docAmount, docDays, docMail, fieldsOf, linesOf, movesTo, pageOf, type DocFields, type DocToSend, docOf } from "@/lib/leads/doc-send";
 import { balance, depositOfLead, dueOf, pageWords, shortDate, subtotal, usdTrim, type Crop, type Invoice, type InvoiceDetails, type InvoiceFrom } from "@/lib/leads/invoice";
 import { loadImage, shrink, toneFor } from "@/lib/leads/invoice-photo";
-import { deskCall, now, shootDay, ymdPT, type Patch } from "@/lib/leads/lead-desk";
+import { deskCall, now, shootDay, type Patch } from "@/lib/leads/lead-desk";
 import type { Lead, LeadSummary } from "@/lib/leads/leads";
 import { papersOf } from "@/lib/leads/paper";
 import { SESSION_SHOTS } from "@/lib/leads/plan-frames";
@@ -95,16 +95,7 @@ export function SendDoc({
   const paid = quote ? 0 : Number(f.paid) || 0;
   const b: Omit<InvoiceDetails, "photo"> = doc.from?.b
     ? { ...doc.from.b, due: days.due }
-    : {
-        due: days.due,
-        to: { name: l.name, company: lead.company ?? "", email: l.email },
-        project: (lead.company || l.name).slice(0, 40),
-        caption: [lines[0].desc, shoot ? shortDate(ymdPT(Date.parse(shoot.length === 10 ? `${shoot}T20:00:00Z` : shoot)), true) : ""].filter(Boolean).join(" · ").slice(0, 40),
-        note: ["Thank you.", "", ""],
-        depositNote: "Paid at booking",
-        crop: photo?.crop ?? CENTER,
-        tone: photo?.tone ?? "dark",
-      };
+    : { ...pageOf({ name: l.name, email: l.email, company: lead.company }, lines, days.due, shoot), crop: photo?.crop ?? CENTER, tone: photo?.tone ?? "dark" };
   const page: Pick<Invoice, "no" | "date" | "at" | "lines" | "paid" | "payments"> & { b?: Omit<InvoiceDetails, "photo"> } = made ?? {
     no: nextNo || (quote ? "Q" : ""),
     at: "",

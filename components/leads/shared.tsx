@@ -123,7 +123,7 @@ function eventSentence(e: LeadEvent): string {
       return e.note === "lost" ? "They said no" : e.note === "declined" ? "You said no" : "Reopened";
     case "invoice":
       // A quote says so itself ("Quote Q1226, $650.00"), never "Invoice Quote".
-      return e.note?.startsWith("Quote ") ? e.note : `Invoice ${e.note ?? ""}`;
+      return `${e.note?.startsWith("Quote ") ? e.note : `Invoice ${e.note ?? ""}`}${e.by === "claude" ? ", made by Claude" : ""}`;
     case "payment":
       // An undone hand payment is a negative line: "-$200, Undone: Zelle, 11262", never "Paid $-200".
       return (e.amount ?? 0) < 0
@@ -141,7 +141,7 @@ function eventSentence(e: LeadEvent): string {
       return `Sent selects${e.note ? `: ${e.note}` : ""}`;
     case "invoice-paid":
       // A quote says so itself ("Quote Q1226, $650.00"), never "Invoice Quote".
-      return e.note?.startsWith("Quote ") ? e.note : `Invoice ${e.note ?? ""}`;
+      return `${e.note?.startsWith("Quote ") ? e.note : `Invoice ${e.note ?? ""}`}${e.by === "claude" ? ", made by Claude" : ""}`;
     case "task":
       return `Task done: ${e.note ?? ""}`;
   }
