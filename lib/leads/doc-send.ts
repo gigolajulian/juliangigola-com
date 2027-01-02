@@ -4,7 +4,7 @@
  * ─────────────────────────────────────────────────────────────── */
 import { mailable } from "@/lib/leads/lead-crm";
 import { endDay, ymdPT, plusDays } from "@/lib/leads/lead-desk";
-import { balance, paidUpFront, dueOf, isBilled, isOpen, subtotal, usdTrim, type Invoice, type InvoiceLine, type Quote } from "@/lib/leads/invoice";
+import { balance, paidUpFront, dueOf, isBilled, isOpen, shortDate, subtotal, usdTrim, type Invoice, type InvoiceDetails, type InvoiceLine, type Quote } from "@/lib/leads/invoice";
 import { dealOf, myMove, rank, type Lead } from "@/lib/leads/leads";
 import { docAmount, isOut, movesTo, type DocKind } from "@/lib/leads/paper";
 import { photoCount } from "@/lib/proofs/extra-photo";
@@ -70,6 +70,17 @@ export function linesOf(l: Lead, doc: DocToSend, f: DocFields): InvoiceLine[] {
   const n = Number(f.photos);
   return [{ desc: f.desc.trim(), ...(n ? { sub: `${n} ${word} photo${n === 1 ? "" : "s"}` } : {}), qty: 1, rate }];
 }
+
+/** What a new paper's page says beside its lines, the photo apart: who it is for, the first line and the shoot day under it,
+    his thanks, the deposit's note. The desk's step and the connector start from the same one. `shoot`: the lead's shoot day. */
+export const pageOf = (l: Pick<Lead, "name" | "email" | "company">, lines: InvoiceLine[], due: string, shoot?: string): Omit<InvoiceDetails, "photo" | "crop" | "tone"> => ({
+  due,
+  to: { name: l.name, company: l.company ?? "", email: l.email },
+  project: (l.company || l.name).slice(0, 40),
+  caption: [lines[0]?.desc, shoot ? shortDate(ymdPT(Date.parse(shoot.length === 10 ? `${shoot}T20:00:00Z` : shoot)), true) : ""].filter(Boolean).join(" · ").slice(0, 40),
+  note: ["Thank you.", "", ""],
+  depositNote: "Paid at booking",
+});
 
 /** A PDF's name as a mail header takes it: "QUOTE Q1226 - JOSE.pdf". */
 export const mailName = (name: string) =>

@@ -1,0 +1,13 @@
+diff --git a/lib/leads/money-new.ts b/lib/leads/money-new.ts
+index d8187c81a..0d465bffd 100644
+--- a/lib/leads/money-new.ts
++++ b/lib/leads/money-new.ts
+@@ -93,7 +93,7 @@ export async function newInvoice(c: Ctx, id: string, ask: { extra?: unknown; lin
+   const owed = (l.invoices ?? []).find((i) => isOpen(i));
+   if (owed) return { error: `Invoice ${owed.no} is open, ${usd(balance(owed))} left. Make another one on the desk.` };
+   // paidUpFront is the lead's, not one invoice's: a second invoice would take the same deposit off again.
+-  const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 0);
++  const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 1e9);
+   if (took) return { error: `Invoice ${took.no} took the deposit off already. Make another one on the desk.` };
+   const paid = paidUpFront(l);
+   // A deposit paid by a Stripe link he pasted, on a quote that set none: what came in is not on the lead.
