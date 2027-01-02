@@ -1,5 +1,5 @@
 /* ── my public prices, other than the sessions' own ───────────────
- * `content/rates.json`, checked at build: the model test, extras and travel. A deposit is half its session's price (`halfOf`). A session's price, photos and
+ * `content/rates.json`, checked at build: the model test, extras and travel. A deposit is half of what is booked (`halfOf`). A session's price, photos and
  * words are in `content/site.json`, which Pages and work edits too. Still typed elsewhere: an extra gallery photo
  * (`lib/proofs/`) and cover design (`lib/booking/service-pages.ts`). The repo is public: a private rate never goes in either file.
  * A bad field throws, so the deploy fails and the site keeps its last good prices.
@@ -30,9 +30,9 @@ export type Rates = {
   travel: { free: number; nearMiles: number; near: number; farMiles: number; far: number };
 };
 
-/** The deposit on `usd` dollars: half, to the nearest $10 and up from the middle ($450 takes $230), so a refund's 90% or 70% is whole dollars. */
-export const halfOf = (usd: number) => Math.round(usd / 20) * 10;
-/** The least a paid session can cost: under it, half would not be a deposit in tens. */
+/** The deposit on `usd` dollars: half, in whole dollars and up from the middle ($425 takes $213; Julian, 2027-01-02). */
+export const halfOf = (usd: number) => Math.round(usd / 2);
+/** The least a paid session can cost: under it, half is too little to hold a date. */
 const LOWEST = 20;
 
 const { fail, str } = contentChecks(RATES_PATH);

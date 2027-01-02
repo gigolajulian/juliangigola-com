@@ -92,7 +92,7 @@ export const FACTS = [
   `${TRAVEL_NOTE} ${TRAVEL_ROWS.map(([far, cost]) => `${far}, ${cost.toLowerCase()}`).join("; ")}; farther by quote. The miles are one way, and the fee is added once to the session. Weddings, teams and commissions have travel in their quote.`,
   `${SETUP_NOTE} It is only for a shoot at the client's place, and goes on top of travel.`,
   ...pair(),
-  `Deposit terms for a new booking: ${DEPOSIT_POLICY} The balance is due after the shoot.`,
+  `Deposit terms for a new booking: half of the total with any extras, before travel. ${DEPOSIT_POLICY} The balance is due after the shoot.`,
   "Someone who already booked can move or cancel with the link in their confirmation email, which shows what they get back.",
   "A musician or band's shoot (cover art, EP or single artwork, press photos) is a Portraits session.",
 ].join("\n");

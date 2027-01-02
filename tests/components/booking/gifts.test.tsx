@@ -1,13 +1,13 @@
 import type * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { DepositStep, type DepositBody } from "@/components/booking/deposit-step";
+import { DepositStep, LEFT_ROW, type DepositBody } from "@/components/booking/deposit-step";
 import { GiftCard } from "@/components/booking/gift-card";
 import { ManageBooking, type Managed } from "@/components/booking/manage-booking";
 import { PageFoot } from "@/components/site/foot";
 import { SESSIONS } from "@/lib/booking/catalog";
 import { giftsOn } from "@/lib/flags/gifts";
-import { DEPOSITS, PRICES } from "@/tests/prices";
+import { DEPOSITS, EXTRAS, half, PRICES } from "@/tests/prices";
 
 // The picker fetches times on its own; it is not what is under test here.
 vi.mock("@/components/booking/picker/time-picker", () => ({ TimePicker: () => <p>picker</p> }));
@@ -216,6 +216,35 @@ describe("a gift code at the deposit step (on)", () => {
     expect(JSON.parse(String(init?.body)).hold).toBeTruthy();
     expect(confirm).not.toHaveBeenCalled();
     expect(fetched.mock.calls.filter(([u]) => String(u) === "/api/deposit")).toHaveLength(1);
+  });
+
+  it.each([
+    ["deposit", PRICES.portraits + EXTRAS.rush - DEPOSITS.portraits],
+    ["full", EXTRAS.rush],
+  ] as const)("a %s gift with an extra on: covered, and the bill says what the booking will owe", async (kind, due) => {
+    vi.stubEnv("NEXT_PUBLIC_GIFTS", "1");
+    stripe();
+    const total = PRICES.portraits + EXTRAS.rush;
+    const worth = kind === "full" ? PRICES.portraits : DEPOSITS.portraits;
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ valid: true, cents: worth * 100, kind, label: "Portraits" })));
+    render(
+      <DepositStep
+        shell={shell}
+        body={{ ...body, extras: "rush" }}
+        rows={[["Total", `$${total}`], [LEFT_ROW, `$${total - half(total)}`]]}
+        wall={{ head: "Hold", sub: "", extras: EXTRAS.rush, total }}
+        onBooked={() => {}}
+        onTaken={() => {}}
+        onBack={() => {}}
+      />,
+    );
+    const left = () => screen.getByText(LEFT_ROW).nextElementSibling!.textContent;
+    expect(left()).toBe(`$${total - half(total)}`);
+    fireEvent.click(screen.getByText("Have a gift code?"));
+    fireEvent.change(screen.getByLabelText("Gift code"), { target: { value: "JG-ABCD-EFGH" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await screen.findByRole("button", { name: "Book with gift code" });
+    expect(left()).toBe(`$${due}`);
   });
 
   it("says why a code does not work", async () => {

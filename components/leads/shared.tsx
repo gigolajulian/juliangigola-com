@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 
 import { dateTimeLabel, dayLabel, type Filter } from "@/lib/leads/lead-desk";
+import { usdTrim } from "@/lib/leads/invoice";
 import type { LeadEvent } from "@/lib/leads/leads";
 import { sessionLabel } from "@/lib/leads/shoot-day";
 
@@ -141,7 +142,7 @@ function said(e: LeadEvent): string {
         ? `-$${Math.abs(e.amount!).toLocaleString("en-US")}${e.note ? `, ${e.note}` : ""}`
         : `Paid $${(e.amount ?? 0).toLocaleString("en-US")}${e.note ? `, ${e.note}` : ""}`;
     case "refund":
-      return `Refunded $${(e.amount ?? 0).toLocaleString("en-US")}${e.note ? `, ${e.note}` : ""}`;
+      return `Refunded ${usdTrim(e.amount ?? 0)}${e.note ? `, ${e.note}` : ""}`;
     case "reschedule":
       return `Moved the session${e.note ? ` to ${e.note}` : ""}`;
     case "cancel":

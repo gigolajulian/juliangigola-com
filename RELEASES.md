@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.728
+
+The booking deposit is half of the total, add-ons included.
+
 ## v3.0.727
 
 Claude can update a lead when I ask: stage, shoot date, notes, tasks, and reminders, with undo.
