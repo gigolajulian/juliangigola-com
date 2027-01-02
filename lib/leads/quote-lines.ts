@@ -125,8 +125,8 @@ export function quoteLines(a: QuoteAsk): InvoiceLine[] | { error: string } {
   return underCeiling(lines);
 }
 
-/** What books the date for a quoted session, as the booking page takes it: a pair's is half the two, the rest the session's
-    own. None for a wedding or lines: the page then says the lead's, as the desk's quote does. */
+/** What books the date for a quoted session: a pair's is half the two, the rest the session's own, extras on the quote not
+    counted (the booking page counts them, `depositWith`). None for a wedding or lines: the page then says the lead's, as the desk's quote does. */
 export function depositOf(k: unknown): number | undefined {
   if (k === "digitals-and-portraits") return depositWith("digitals", "editorial");
   if (k === "digitals-and-model-test") return depositWith("digitals", "modeltest");

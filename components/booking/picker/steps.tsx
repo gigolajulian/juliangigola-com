@@ -206,7 +206,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
   } = l;
   const { v3steps, v3sub } = stepsCopy(paid, slug, full);
   const wall = !!skin.wall;
-  // Portraits or a model test on a digitals visit: they change the deposit, so the lines that state one say so
+  // Portraits or a model test on a digitals visit: a second session, so the heading and the hours name both
   const pair = pairOf(slug, extras);
   const both = !!pair;
   // the extra half hour counts once it is picked, from the details on; Portraits or a model test are on from the times
@@ -257,6 +257,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                 head: `Hold ${date.toLocaleDateString("en-US", { weekday: "long" })}, ${hourLabel(pick.min)}`,
                 sub: `${weekdayDateLabel(date)}, ${range} ${abbr}. ${place}.`,
                 extras: extrasTotal(slug, extras),
+                total: total ?? undefined,
               }
             : undefined
         }
@@ -637,7 +638,8 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                     <span>Total{where ? <small> before travel</small> : null}</span> <output>${total}</output>
                   </p>
                 ) : null}
-                {both && total != null ? (
+                {/* extras change the deposit, so the line under the total says how */}
+                {extras && total != null ? (
                   <p className="lbl mute bx-half">Half holds the date. The other ${total - usd} is due after the shoot.</p>
                 ) : null}
               </fieldset>

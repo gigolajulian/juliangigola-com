@@ -17,6 +17,7 @@ import {
 } from "@/lib/booking/rules";
 import { TZ } from "@/lib/time-zone";
 import { LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
+import { usdTrim } from "@/lib/leads/invoice";
 import type { clientView } from "@/lib/booking/engine";
 import { postJson } from "@/lib/http";
 
@@ -113,7 +114,7 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
             ? `It’s canceled. Your gift code ${restored} works again.`
             : refunded === true
               ? back && back < usd
-                ? `It’s canceled, and $${back} of your $${usd} ${pay} is on its way back to your card. Banks take 5 to 10 days.`
+                ? `It’s canceled, and ${usdTrim(back)} of your $${usd} ${pay} is on its way back to your card. Banks take 5 to 10 days.`
                 : `It’s canceled, and your $${usd} ${pay} is on its way back to your card. Banks take 5 to 10 days.`
               : refunded === false && b.paid && share
                 ? "It’s canceled. The refund did not go through on its own; I’ll send it by hand and email you."
@@ -140,9 +141,9 @@ export function ManageBooking({ booking, token, open }: { booking: Managed; toke
                   : share === 1
                     ? `It’s ${REFUND_HOURS} hours or more before your session, so your $${usd} ${pay} is refunded to your card.`
                     : share === EARLY_SHARE
-                      ? `It’s ${REFUND_HOURS} hours or more before your session, so $${part} of your $${usd} ${pay} is refunded to your card. $${usd - part} is kept as the booking fee.`
+                      ? `It’s ${REFUND_HOURS} hours or more before your session, so ${usdTrim(part)} of your $${usd} ${pay} is refunded to your card. ${usdTrim(usd - part)} is kept as the booking fee.`
                       : share
-                        ? `It’s under ${REFUND_HOURS} hours before ${first}, so $${part} of your $${usd} ${pay} is refunded to your card and $${usd - part} is kept.${movable ? ` Moving to another date carries the whole ${pay} over.` : ""}`
+                        ? `It’s under ${REFUND_HOURS} hours before ${first}, so ${usdTrim(part)} of your $${usd} ${pay} is refunded to your card and ${usdTrim(usd - part)} is kept.${movable ? ` Moving to another date carries the whole ${pay} over.` : ""}`
                         : `It’s under ${PART_HOURS} hours before ${first}, so the $${usd} ${pay} is not refunded.`}
           </p>
           <div className="flex gap-3">

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEPOSITS } from "@/tests/prices";
+import { DEPOSITS, EXTRAS, half, PRICES } from "@/tests/prices";
 import { FakeKV, FakeStore, fakeLock, reply } from "../fakes";
 import { forgetToken } from "@/lib/google";
 import { lockOp } from "@/lib/lock/client";
@@ -117,7 +117,7 @@ describe("slot hold", () => {
 
   it("holds the extra half hour too: a start that only fits without it is taken", async () => {
     // 10 AM with 30 more ends 12:00, and an hour stays clear after it
-    expect((await post({ ...BODY, extras: "time" })).status).toBe(200);
+    expect((await post({ ...BODY, extras: "time", shown: half(PRICES.portraits + EXTRAS.time) })).status).toBe(200);
     expect(intents[0].get("metadata[extras]")).toBe("time");
     const held = (await lockOp(env(), "holds", null)).held;
     expect(held[0].end - held[0].start).toBe(120 * 6e4);

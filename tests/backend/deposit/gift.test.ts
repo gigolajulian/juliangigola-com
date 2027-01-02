@@ -444,6 +444,18 @@ describe("POST /api/deposit with a gift code", () => {
     expect(mail).not.toMatch(/Nothing is due|Paid in full/);
   });
 
+  it.each([
+    ["deposit", DEPOSITS.portraits],
+    ["full", PRICES.portraits],
+  ] as const)("a %s gift still books with extras, which stay whole on the balance", async (giftKind, worth) => {
+    const code = await mint("pi_GIFTX1234567", { giftKind, cents: worth * 100 });
+    const res = await redeem(code, { ...BODY, extras: "backdrop", where: "Your location: Oakland" });
+    expect(res.status).toBe(200);
+    const record = (await lockOp(lock(), "get", (await res.json()).booking.uid)).record!;
+    expect(record).toMatchObject({ deposit: worth, total: PRICES.portraits + EXTRAS.backdrop });
+    expect(sentTo(BODY.email)[0].text).toContain(`$${PRICES.portraits + EXTRAS.backdrop - worth}`);
+  });
+
   it("leaves a deposit gift's booking with its balance and quote", async () => {
     const code = await mint();
     await redeem(code);

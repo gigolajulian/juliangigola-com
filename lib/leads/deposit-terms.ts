@@ -15,8 +15,8 @@ export const takesDeposit = (slug: string): boolean => (DEPOSIT_SESSIONS as read
 export const LEGACY_DEPOSIT = 100;
 const priceOf = (slug: PaidSlug) =>
   slug === "model-test" ? RATES.modelTest.from : CONTENT.sessions.find((s) => s.slug === (slug === "digitals" ? "studio-digitals" : slug))?.from;
-/** Each session's deposit in dollars: half its price (`halfOf`; Julian, 2026-12-30), so a price changed in /admin carries it.
-    The charge, the screens and the mails all read it from here.
+/** Each session's deposit in dollars with no extras: half its price (`halfOf`; Julian, 2026-12-30), so a price changed in /admin
+    carries it. With extras it is `depositWith` (`lib/booking/extras.ts`), which the charge, the screens and the mails read.
     Here and not in `lib/booking/deposit.ts`, which pulls server code the client bundles must not. */
 export const DEPOSIT: Record<PaidSlug, number> = Object.fromEntries(
   PAID.map((slug) => {

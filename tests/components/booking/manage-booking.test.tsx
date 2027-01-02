@@ -102,6 +102,15 @@ describe("ManageBooking", () => {
     expect(await screen.findByText(/\$140 of your \$200 deposit is on its way back/)).toBeTruthy();
   });
 
+  it("prints a refund's cents: 90% and 70% of a $375 deposit", () => {
+    const { unmount } = render(<ManageBooking booking={{ ...booking, fee: 10, deposit: 375 }} token="t" open="cancel" />);
+    expect(screen.getByText(/\$337\.50 of your \$375 deposit is refunded to your card\. \$37\.50 is kept as the booking fee/)).toBeTruthy();
+    unmount();
+    const soon = new Date(Date.now() + 30 * 36e5).toISOString();
+    render(<ManageBooking booking={{ ...booking, start: soon, fee: 10, deposit: 375 }} token="t" open="cancel" />);
+    expect(screen.getByText(/\$262\.50 of your \$375 deposit is refunded to your card and \$112\.50 is kept/)).toBeTruthy();
+  });
+
   it("a gift booking: the code comes back, never a card, before the cancel and on the move", () => {
     const gift = { ...booking, gift: true, deposit: 250 } as Managed;
     const { unmount } = render(<ManageBooking booking={gift} token="t" open="cancel" />);
