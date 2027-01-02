@@ -5,7 +5,7 @@
  * paper when it is opened. Prices come from the site's rates (`quote-lines.ts`), never from a model.
  * ─────────────────────────────────────────────────────────────── */
 import { docDays, docOf, pageOf } from "@/lib/leads/doc-send";
-import { balance, invoiceState, isOpen, MAX_INVOICE_ROWS, paidIn, paidUpFront, quoteState, subtotal, usd, type Crop, type Invoice, type Quote } from "@/lib/leads/invoice";
+import { balance, depositOfLead, invoiceState, isOpen, MAX_INVOICE_ROWS, paidIn, paidUpFront, quoteState, subtotal, usd, type Crop, type Invoice, type Quote } from "@/lib/leads/invoice";
 import { patchLead } from "@/lib/leads/lead-patch";
 import { shootDay, ymdPT } from "@/lib/leads/lead-desk";
 import { openLead, UNOPENABLE } from "@/lib/leads/lead-store";
@@ -96,6 +96,8 @@ export async function newInvoice(c: Ctx, id: string, ask: { extra?: unknown; lin
   const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 0);
   if (took) return { error: `Invoice ${took.no} took the deposit off already. Make another one on the desk.` };
   const paid = paidUpFront(l);
+  // A deposit paid by a Stripe link he pasted, on a quote that set none: what came in is not on the lead.
+  if (l.deposit && depositOfLead(l) === 0) return { error: "A deposit was paid, but its quote set no amount, so what to take off is yours. Make this invoice on the desk." };
   const enough = (lines: Invoice["lines"]) => (subtotal(lines) - paid <= 0 ? { error: "What was paid covers it already: nothing to invoice." } : null);
   let r;
   if (doc.from) {

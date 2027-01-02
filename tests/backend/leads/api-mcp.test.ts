@@ -175,6 +175,12 @@ describe("POST /api/admin/mcp", () => {
       expect(await tool("make_invoice", { lead: id })).toMatchObject({ invoice: { total: 4200 } });
     });
 
+    it("refuses to guess a deposit paid by a pasted Stripe link on a quote that set none", async () => {
+      const q = { no: "Q0127", at, date: "2027-01-01", lines: [{ desc: "Wedding day", qty: 1, rate: 4200 }], paid: 0, deposit: 0 };
+      const { id } = await seed({ ...rowan, kind: "Weddings", quotes: [q], deposit: "https://dashboard.stripe.com/payments/pi_abcdefgh12", events: [{ at, kind: "edit", note: "deposit link", deposit: 0 }] } as unknown as Lead);
+      expect(await refused("make_invoice", { lead: id })).toMatch(/what to take off is yours/);
+    });
+
     it("refuses a rate that rounds to nothing", async () => {
       const { id } = await seed();
       expect(await refused("make_quote", { lead: id, fromJulian: true, lines: [{ desc: "Print", rate: 0.004 }] })).toMatch(/over \$0/);
