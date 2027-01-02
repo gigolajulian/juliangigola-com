@@ -1,10 +1,10 @@
 diff --git a/lib/leads/money-new.ts b/lib/leads/money-new.ts
-index 220e4ce44..8f93d8d47 100644
+index 5e93ea457..67f6ae4da 100644
 --- a/lib/leads/money-new.ts
 +++ b/lib/leads/money-new.ts
-@@ -83,7 +83,7 @@ export async function newInvoice(c: Ctx, id: string, ask: { extra?: unknown; lin
-     return { invoice: { ...out(doc.made), depositOff: doc.made.paid, left: balance(doc.made) }, again: true, desk: deskLink(id) };
-   }
+@@ -90,7 +90,7 @@ export async function newInvoice(c: Ctx, id: string, ask: { extra?: unknown; lin
+   const owed = (l.invoices ?? []).find((i) => isOpen(i));
+   if (owed) return { error: `Invoice ${owed.no} is open, ${usd(balance(owed))} left. Make another one on the desk.` };
    // paidUpFront is the lead's, not one invoice's: a second invoice would take the same deposit off again.
 -  const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 0);
 +  const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 1e9);
