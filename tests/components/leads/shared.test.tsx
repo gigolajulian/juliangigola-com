@@ -106,6 +106,9 @@ describe("eventSentence, Claude's changes", () => {
     expect(eventSentence({ at, kind: "edit", note: "undid:stage:Confirmed", by })).toBe("Undid: Moved to Confirmed, by Claude");
     expect(eventSentence({ at, kind: "edit", note: "deposit link made by Claude, $300.00", by })).toBe("Deposit link made by Claude, $300.00");
     expect(eventSentence({ at, kind: "drafted", note: "Hi", by })).toBe("Claude drafted in Gmail: Hi");
+    // A quote or invoice Claude made says so once, never "made by Claude, by Claude".
+    expect(eventSentence({ at, kind: "invoice", note: "Quote Q0127, $400.00", by })).toBe("Quote Q0127, $400.00, made by Claude");
+    expect(eventSentence({ at, kind: "invoice", note: "0127, $400.00", by })).toBe("Invoice 0127, $400.00, made by Claude");
     expect(eventSentence({ at, kind: "stage", note: "Quoted" })).toBe("Moved to Quoted");
   });
 });
