@@ -56,7 +56,7 @@ export async function makePdf(inv: Invoice, l: LeadSummary, full: Lead, src?: st
       from,
       inv,
       to: { name: l.name, email: mailable(l.email) ? l.email : undefined, phone: full.phone },
-      ...(isQuote(inv) ? { deposit: depositOfLead({ ...full, quotes: [inv] }) } : {}),
+      ...(isQuote(inv) ? { deposit: depositOfLead({ ...full, quotes: [inv] }, inv.at) } : {}),
     },
     photo,
   );

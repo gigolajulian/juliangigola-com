@@ -4,7 +4,7 @@
  * ─────────────────────────────────────────────────────────────── */
 import { mailable } from "@/lib/leads/lead-crm";
 import { endDay, ymdPT, plusDays } from "@/lib/leads/lead-desk";
-import { balance, paidUpFront, dueOf, isBilled, isOpen, shortDate, subtotal, usdTrim, type Invoice, type InvoiceDetails, type InvoiceLine, type Quote } from "@/lib/leads/invoice";
+import { balance, paidUpFront, dueOf, isBilled, isOpen, sameJob, shortDate, subtotal, usdTrim, type Invoice, type InvoiceDetails, type InvoiceLine, type Quote } from "@/lib/leads/invoice";
 import { dealOf, myMove, rank, type Lead } from "@/lib/leads/leads";
 import { docAmount, isOut, movesTo, type DocKind } from "@/lib/leads/paper";
 import { photoCount } from "@/lib/proofs/extra-photo";
@@ -20,7 +20,8 @@ const newest = <T extends { at: string }>(a: T[]) => [...a].sort((x, y) => x.at.
     One past its day is not sent as it is. */
 export function docOf(l: Lead, kind: DocKind, now: number): DocToSend {
   const ready = (d: Invoice | Quote) => !isOut(l, d) && dueOf(d) >= ymdPT(now);
-  const live = (q: Quote) => !q.invoicedAs && !q.replacedBy;
+  // An earlier job's quote is not this one's, left open or not.
+  const live = (q: Quote) => !q.invoicedAs && !q.replacedBy && sameJob(l, q.at);
   if (kind === "quote") return { kind, made: newest((l.quotes ?? []).filter((q) => ready(q) && live(q))) };
   const made = newest((l.invoices ?? []).filter((i) => ready(i) && isOpen(i)));
   return { kind, made, from: made ? undefined : newest((l.quotes ?? []).filter(live)) };
@@ -58,7 +59,7 @@ export function fieldsOf(l: Lead, doc: DocToSend): DocFields {
     desc: both ? both.name : (rate?.name ?? "Photography"),
     amount: price == null ? "" : String(price),
     photos: String(photoCount(both ? [both.photos] : rate?.includes) ?? ""),
-    paid: doc.kind === "invoice" ? String(paidUpFront(l)) : "0",
+    paid: doc.kind === "invoice" ? String(paidUpFront(l, doc.from?.at)) : "0",
   };
 }
 /** The lines as typed. One line of a quote takes a new total; a quote with more lines keeps its own (`amount` is then not asked). */

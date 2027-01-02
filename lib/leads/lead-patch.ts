@@ -17,6 +17,7 @@ import {
   rank,
   REMIND_MAX,
   type ClaudeUndo,
+  withJob,
   type Lead,
   type LeadEvent,
   type LeadPatch,
@@ -85,7 +86,7 @@ export function cleanPayment(
 export const STALE = "This lead changed on another screen. It's reloaded: try that again.";
 
 /** The fields a Claude change may touch, kept before and after on its last line so `undo_last` can put them back. */
-export const UNDO_KEYS = ["stage", "stageAt", "outcome", "outcomeAt", "shootOn", "quoteYes", "remind", "flags", "abandoned"] as const;
+export const UNDO_KEYS = ["stage", "stageAt", "outcome", "outcomeAt", "shootOn", "quoteYes", "job", "deposit", "paidInFull", "remind", "flags", "abandoned"] as const;
 
 /**
  * A change made by Claude through the connector (`lib/leads/claude-acts.ts`), never read from the request body:
@@ -258,7 +259,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const quoteN = quoted ? await quotesTaken(inbox, quoted.date) : 0;
   const madeQuoteNo = quoted ? quoteNo(quoted.date, quoteN) : undefined;
   // A log that will not open falls back to the lead's own last events.
-  const log = (LEAD_RULES && stage === "Confirmed") || shootOn || quoted ? ((await readLog(inbox, seal, id).catch(logged("lead rules: log", id))) ?? []) : [];
+  const log = (LEAD_RULES && stage === "Confirmed") || shootOn || quoted || quoteToInvoice || edited || deposit ? ((await readLog(inbox, seal, id).catch(logged("lead rules: log", id))) ?? []) : [];
   const asks = LEAD_RULES && stage === "Confirmed" ? await readStageRules(inbox) : ALL_RULES;
   const at = new Date().toISOString();
   const payRef = `${HAND_PAY}${crypto.randomUUID().slice(0, 8)}`;
@@ -269,7 +270,9 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
    * The patch folded onto `base`, with no await: everything slow (the checks above) happens before, so it can
    * run again on a fresh read right before the write.
    */
-  const fold = (base: Lead): { lead: Lead; from: Lead } | Refused => {
+  const fold = (read: Lead): { lead: Lead; from: Lead } | Refused => {
+    // The line that opened this job may be on the whole log only.
+    const base = log.length ? withJob(read, jobOf(read, log).all) : read;
     let lead = base;
     if (list) {
       lead = {
