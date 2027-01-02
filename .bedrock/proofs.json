@@ -6371,11 +6371,11 @@
     "checklist": "2026.11.30.1"
   },
   "ABU-3@api": {
-    "result": "unstable",
+    "result": "proven",
     "command": "npx vitest run --project backend tests/lib/http-limited.test.ts",
     "break": ".bedrock/breaks/ABU-3.patch",
     "patch_sha256": "6175f563f3d5058f1756d55fa9126a15d239bf0469f9df0d684a784fdd206398",
-    "sha": "38560e941bb88c434b070efac4aefad39595c073",
+    "sha": "1358a5e64c095b893ae9cca27c8fbe2638801ef2",
     "files": {
       "lib/http.ts": "6c1e21ec627abedf9c3a367a4fecffc7d3f79e8a4be1415679164fcd53c045dd",
       "lightroom/ClientService.test.lua": "dd04f3cedab37060819bcdeb1b1be993e56980ce3694d30567445ab592285976",
@@ -6898,7 +6898,7 @@
       "tests/ui/portfolio-bar.spec.ts": "b0bf217a2eb76af3d781e340bb31d0024f2fa28069b3e682c94ef036a418861a",
       "tests/ui/ratios.ts": "a389f0034cfbcd52449a70693434d438ff4b4057008df2dc927a2be758263179"
     },
-    "seconds": 28.2,
+    "seconds": 17.9,
     "date": "2027-01-01",
     "bedrock": "2.11.0",
     "checklist": "2026.11.30.1"
@@ -11156,11 +11156,11 @@
     "checklist": "2026.11.30.1"
   },
   "ABU-1@api": {
-    "result": "unstable",
+    "result": "proven",
     "command": "npx vitest run --project backend -t \"per target\"",
     "break": ".bedrock/breaks/ABU-1.patch",
     "patch_sha256": "2fea20273ecc3e7905a58aec7823f3b6e117f60f1606eda326f7e0092c2a2f0c",
-    "sha": "38560e941bb88c434b070efac4aefad39595c073",
+    "sha": "1358a5e64c095b893ae9cca27c8fbe2638801ef2",
     "files": {
       "lib/http.ts": "6c1e21ec627abedf9c3a367a4fecffc7d3f79e8a4be1415679164fcd53c045dd",
       "lightroom/ClientService.test.lua": "dd04f3cedab37060819bcdeb1b1be993e56980ce3694d30567445ab592285976",
@@ -11683,7 +11683,7 @@
       "tests/ui/portfolio-bar.spec.ts": "b0bf217a2eb76af3d781e340bb31d0024f2fa28069b3e682c94ef036a418861a",
       "tests/ui/ratios.ts": "a389f0034cfbcd52449a70693434d438ff4b4057008df2dc927a2be758263179"
     },
-    "seconds": 98.2,
+    "seconds": 99.4,
     "date": "2027-01-01",
     "bedrock": "2.11.0",
     "checklist": "2026.11.30.1"
