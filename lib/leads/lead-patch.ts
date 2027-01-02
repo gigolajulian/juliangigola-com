@@ -16,9 +16,12 @@ import {
   PAY_METHODS,
   rank,
   REMIND_MAX,
+  type ClaudeUndo,
   type Lead,
+  type LeadEvent,
   type LeadPatch,
   type Paper,
+  type Task,
   type Stage,
 } from "@/lib/leads/leads";
 import { cancelInvoice, editPaper, makePaper, setPrice, type Cancel, type Make } from "@/lib/leads/paper";
@@ -81,6 +84,16 @@ export function cleanPayment(
 /** The 409 a stale tab gets; the desk reloads the lead and shows these words. */
 export const STALE = "This lead changed on another screen. It's reloaded: try that again.";
 
+/** The fields a Claude change may touch, kept before and after on its last line so `undo_last` can put them back. */
+export const UNDO_KEYS = ["stage", "stageAt", "outcome", "outcomeAt", "shootOn", "quoteYes", "remind", "flags", "abandoned"] as const;
+
+/**
+ * A change made by Claude through the connector (`lib/leads/claude-acts.ts`), never read from the request body:
+ * every line it logs says so, the last carries what it changed (`ClaudeUndo`), and a change that logs no line of its
+ * own (a note, a task) logs `line`.
+ */
+export type ByClaude = { line?: string; note?: string; task?: Task };
+
 /** The changed lead, or why not and with which status. */
 export type PatchResult = { lead: Lead } | Refused;
 const refuse = (error: string, status: number): Refused => ({ error, status });
@@ -132,7 +145,8 @@ export function cleanPatch(given: Record<string, unknown>):
   if (stage !== undefined && !isStage(stage)) return refuse("Unknown stage.", 400);
   if (LEAD_RULES && given.outcome !== undefined && given.outcome !== null && !isOutcome(given.outcome)) return refuse("Unknown outcome.", 400);
   if (yesAsked() && given.quoteYes !== undefined && typeof given.quoteYes !== "boolean") return refuse("Yes or no.", 400);
-  if (LEAD_RULES && given.shootOn !== undefined && given.shootOn !== null && !isShootOn(given.shootOn)) return refuse("Bad date.", 400);
+  // A shoot date by hand is taken with the lead rules off too (Julian, 2027-01-01); only the desk's date control waits on the flag.
+  if (given.shootOn !== undefined && given.shootOn !== null && !isShootOn(given.shootOn)) return refuse("Bad date.", 400);
   if (given.deal !== undefined && !isDeal(given.deal)) return refuse("Unknown deal.", 400);
   // Only a Stripe dashboard payment link: the lead page opens it as the deposit's "Stripe" button.
   if (
@@ -167,9 +181,11 @@ export function cleanPatch(given: Record<string, unknown>):
  * on the timeline like everything else.
  */
 /** `by`: from outside the desk, not from a PATCH body. `by: "claude"` marks the papers it makes; `extra`, lines already checked
-    (`checkLines`), goes on top of a quote made an invoice. `deposit`: what books the date on a new quote, when the caller knows it. */
-export type PatchBy = { by?: "claude"; extra?: InvoiceLine[]; deposit?: number };
+    (`checkLines`), goes on top of a quote made an invoice. `deposit`: what books the date on a new quote, when the caller knows it.
+    `act`: a lead action by Claude (`lib/leads/claude-acts.ts`), logged with what undo_last needs. */
+export type PatchBy = { by?: "claude"; extra?: InvoiceLine[]; deposit?: number; act?: ByClaude };
 export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, unknown>, own: PatchBy = {}): Promise<PatchResult> {
+  const claude = own.act;
   const {
     id,
     snoozeUntil,
@@ -242,10 +258,11 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const quoteN = quoted ? await quotesTaken(inbox, quoted.date) : 0;
   const madeQuoteNo = quoted ? quoteNo(quoted.date, quoteN) : undefined;
   // A log that will not open falls back to the lead's own last events.
-  const log = (LEAD_RULES && (stage === "Confirmed" || shootOn)) || quoted ? ((await readLog(inbox, seal, id).catch(logged("lead rules: log", id))) ?? []) : [];
+  const log = (LEAD_RULES && stage === "Confirmed") || shootOn || quoted ? ((await readLog(inbox, seal, id).catch(logged("lead rules: log", id))) ?? []) : [];
   const asks = LEAD_RULES && stage === "Confirmed" ? await readStageRules(inbox) : ALL_RULES;
   const at = new Date().toISOString();
   const payRef = `${HAND_PAY}${crypto.randomUUID().slice(0, 8)}`;
+  const claudeRef = `claude:${crypto.randomUUID().slice(0, 8)}`;
   const cut = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
 
   /**
@@ -307,7 +324,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     }
     // Beside a new quote it is that quote's price, set as the quote is made.
     if (quote !== undefined && !quoted) lead = setPrice(lead, quote, at);
-    if (LEAD_RULES && shootOn !== undefined && (shootOn ?? undefined) !== lead.shootOn) {
+    if (shootOn !== undefined && (shootOn ?? undefined) !== lead.shootOn) {
       if (shootOn && siteBooked(lead, log)) return refuse("They booked on the site, so the shoot date is that booking's.", 409);
       const note = shootOn ? `shoot date ${shootOn}` : "shoot date cleared";
       lead = { ...lead, shootOn: shootOn ?? undefined, events: [...lead.events, { at, kind: "edit" as const, note }].slice(-50) };
@@ -435,6 +452,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     }
     for (const v of lead.invoices ?? []) if (v.payments && !v.payments.length) delete v.payments;
     for (const k of Object.keys(lead) as (keyof Lead)[]) if (lead[k] === undefined) delete lead[k];
+    if (claude) lead = byClaude(base, lead, claude, claudeRef, at);
     return { lead, from };
   };
 
@@ -448,7 +466,10 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const latest = await openLead(inbox, seal, id);
   if (latest === undefined) return refuse(UNOPENABLE, 500);
   if (!latest) return refuse("Gone.", 404);
-  const done = (latest.rev ?? 0) === (opened.rev ?? 0) ? first : fold(latest);
+  // Claude's notes and tasks are his list with one more: folded onto a newer copy they would put back what he changed since.
+  const same = (latest.rev ?? 0) === (opened.rev ?? 0);
+  if (!same && claude) return refuse(STALE, 409);
+  const done = same ? first : fold(latest);
   if ("error" in done) return done;
   const lead = await writeLead(inbox, seal, id, done.lead, done.from);
   // A typed number is his own: it moves the month's count only when it is in the month's own format, so the next made one never repeats it.
@@ -466,4 +487,20 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     await buryLead(inbox, undefined, mergeId);
   }
   return { lead };
+}
+
+/** Claude's lines: each one this change logged says Claude, the last keeps what it changed. Pure. */
+function byClaude(base: Lead, lead: Lead, c: ByClaude, ref: string, at: string): Lead {
+  const had = new Set(base.events);
+  let events: LeadEvent[] = lead.events.map((e) => (had.has(e) ? e : { ...e, by: "claude" as const, ref: e.ref ?? ref }));
+  if (c.line && events.every((e) => had.has(e))) events = [...events, { at, kind: "edit" as const, note: c.line, by: "claude" as const, ref }].slice(-50);
+  const last = events.length - 1;
+  if (last < 0 || had.has(events[last])) return lead; // nothing changed: nothing to undo
+  const was: Partial<Lead> = {};
+  const now: Partial<Lead> = {};
+  for (const k of UNDO_KEYS)
+    if (JSON.stringify(base[k]) !== JSON.stringify(lead[k])) Object.assign(was, { [k]: base[k] ?? null }), Object.assign(now, { [k]: lead[k] ?? null });
+  const undo: ClaudeUndo = { was, now, ...(c.note ? { note: c.note } : {}), ...(c.task ? { task: c.task } : {}) };
+  events[last] = { ...events[last], undo };
+  return { ...lead, events };
 }

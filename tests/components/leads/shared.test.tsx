@@ -95,3 +95,20 @@ describe("eventSentence, payments", () => {
     expect(eventSentence({ at, kind: "payment", amount: -200, note: "Undone: Zelle, 1226" })).toBe("-$200, Undone: Zelle, 1226");
   });
 });
+
+describe("eventSentence, Claude's changes", () => {
+  const at = "2026-12-02T12:00:00Z";
+  const by = "claude" as const;
+  it("says Claude did it, once, and an undo in the words of the line it took back", () => {
+    expect(eventSentence({ at, kind: "stage", note: "Confirmed", by })).toBe("Moved to Confirmed, by Claude");
+    expect(eventSentence({ at, kind: "edit", note: "note added", by })).toBe("Note added, by Claude");
+    expect(eventSentence({ at, kind: "edit", note: "task added: Call back", by })).toBe("Task added: Call back, by Claude");
+    expect(eventSentence({ at, kind: "edit", note: "undid:stage:Confirmed", by })).toBe("Undid: Moved to Confirmed, by Claude");
+    expect(eventSentence({ at, kind: "edit", note: "deposit link made by Claude, $300.00", by })).toBe("Deposit link made by Claude, $300.00");
+    expect(eventSentence({ at, kind: "drafted", note: "Hi", by })).toBe("Claude drafted in Gmail: Hi");
+    // A quote or invoice Claude made says so once, never "made by Claude, by Claude".
+    expect(eventSentence({ at, kind: "invoice", note: "Quote Q0127, $400.00", by })).toBe("Quote Q0127, $400.00, made by Claude");
+    expect(eventSentence({ at, kind: "invoice", note: "0127, $400.00", by })).toBe("Invoice 0127, $400.00, made by Claude");
+    expect(eventSentence({ at, kind: "stage", note: "Quoted" })).toBe("Moved to Quoted");
+  });
+});

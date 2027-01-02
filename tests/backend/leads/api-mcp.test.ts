@@ -61,6 +61,21 @@ describe("POST /api/admin/mcp", () => {
     expect((await openLead(kv as never, s, id))!.asks).toHaveLength(1);
   });
 
+  it("adds a note through the connector, logged as Claude's, and undo takes it off; bad input is a tool error", async () => {
+    const s = (await sealer(LEADS_KEY))!;
+    const id = await s.id(david.email);
+    await writeLead(kv as never, s, id, david);
+    expect((await tool("add_note", { lead: id, text: "wants film look" })).done).toMatch(/^Note added to David Huffaker\. Nothing was sent\.$/);
+    const l = (await openLead(kv as never, s, id))!;
+    expect([l.notes, l.events.at(-1)?.by]).toEqual(["wants film look", "claude"]);
+    await tool("undo_last", { lead: id });
+    expect((await openLead(kv as never, s, id))!.notes).toBeUndefined();
+    const bad = await (await rpc("tools/call", { name: "set_stage", arguments: { lead: id, stage: "Booked" } })).json();
+    expect(bad.result).toMatchObject({ isError: true });
+    const none = await (await rpc("tools/call", { name: "add_task", arguments: { lead: "nope", text: "x" } })).json();
+    expect(none.result).toMatchObject({ isError: true, content: [{ text: "No such lead." }] });
+  });
+
   describe("quotes and invoices", () => {
     // An invented client: the repo is public.
     const rowan = { email: "rowan@example.com", name: "Rowan Vale", kind: "Portraits", stage: "Replied", stageAt: at, firstAt: at, lastAt: at, unread: false, events: [] } as unknown as Lead;
@@ -179,6 +194,18 @@ describe("POST /api/admin/mcp", () => {
       const q = { no: "Q0127", at, date: "2027-01-01", lines: [{ desc: "Wedding day", qty: 1, rate: 4200 }], paid: 0, deposit: 0 };
       const { id } = await seed({ ...rowan, kind: "Weddings", quotes: [q], deposit: "https://dashboard.stripe.com/payments/pi_abcdefgh12", events: [{ at, kind: "edit", note: "deposit link", deposit: 0 }] } as unknown as Lead);
       expect(await refused("make_invoice", { lead: id })).toMatch(/what to take off is yours/);
+    });
+
+    it("undo_last stops at a quote or invoice Claude made and never skips past it to an older change", async () => {
+      const { id, read } = await seed();
+      await tool("add_note", { lead: id, text: "wants film look" });
+      const q = await tool("make_quote", { lead: id, session: "headshots" });
+      expect(await refused("undo_last", { lead: id })).toMatch(/this can't take back/);
+      await tool("make_invoice", { lead: id });
+      expect(await refused("undo_last", { lead: id })).toMatch(/this can't take back/);
+      const l = await read();
+      // The note before them stays, and so do the papers.
+      expect([l.notes, l.quotes?.[0].no, l.invoices?.length]).toEqual(["wants film look", q.quote.no, 1]);
     });
 
     it("refuses a rate that rounds to nothing", async () => {

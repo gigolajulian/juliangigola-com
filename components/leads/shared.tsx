@@ -66,8 +66,13 @@ const LABEL: Partial<Record<Filter, string>> = {
 };
 const filterLabel = (f: Filter) => LABEL[f] ?? f;
 
-/** One timeline line, in words. */
+/** One timeline line, in words; ", by Claude" on what Claude did, unless the line says so already. */
 function eventSentence(e: LeadEvent): string {
+  const s = said(e);
+  return e.by === "claude" && !/\bClaude\b/.test(s) ? `${s}, by Claude` : s;
+}
+
+function said(e: LeadEvent): string {
   switch (e.kind) {
     case "inquiry":
       return `Inquiry from the form${e.note ? `, ${e.note}` : ""}`;
@@ -108,6 +113,12 @@ function eventSentence(e: LeadEvent): string {
       return `Added by hand${e.note ? `, from ${e.note}` : ""}`;
     case "edit":
       if (e.note === "shoot date cleared") return "Shoot date cleared";
+      if (e.note === "note added") return "Note added";
+      if (e.note?.startsWith("task added: ")) return `Task added: ${e.note.slice(12)}`;
+      if (e.note?.startsWith("undid:")) {
+        const [, kind, ...rest] = e.note.split(":");
+        return `Undid: ${said({ at: e.at, kind: kind as LeadEvent["kind"], note: rest.join(":") || undefined })}`;
+      }
       if (e.note?.startsWith("deposit link ")) return `Deposit link ${e.note.slice(13)}`;
       if (e.note?.startsWith("shoot date ")) return `Shoot date set to ${sessionLabel({ shootOn: e.note.slice(11) })}`;
       return e.note === "people" ? "People changed" : "Details changed";

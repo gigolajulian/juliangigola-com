@@ -18,7 +18,7 @@ export async function newLink(kv: KV, s: Sealer, id: string, given: AskInput): P
   if ("error" in made) return { ...made, status: 400 };
   const { ask, again } = made;
   if (!again) {
-    const event = { at: ask.at, kind: "edit" as const, note: `deposit link made by Claude, ${usd(ask.amount)}` };
+    const event = { at: ask.at, kind: "edit" as const, note: `deposit link made by Claude, ${usd(ask.amount)}`, by: "claude" as const };
     await writeLead(kv, s, id, { ...before, asks: [...(before.asks ?? []), ask], events: [...before.events, event].slice(-50) }, before);
   }
   const url = payUrl(id, ask.id);
