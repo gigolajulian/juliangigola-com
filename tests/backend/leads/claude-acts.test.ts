@@ -118,11 +118,21 @@ describe("set_shoot_date", () => {
     expect((await read()).shootOn).toBeUndefined();
   });
 
-  it("with the lead rules off, says so and writes nothing", async () => {
+  it("with the lead rules off, still sets the date, and no other rule turns on: Confirmed goes through as it does today", async () => {
     flag.on = false;
-    const puts = kv.puts.length;
-    expect(await setShootDate(k(), s, id, "2027-01-08", "15:00")).toMatchObject({ status: 409, error: expect.stringContaining("off") });
-    expect(kv.puts.length).toBe(puts);
+    ok(await setShootDate(k(), s, id, "2027-01-08", "15:00"));
+    expect((await read()).shootOn).toBe("2027-01-08T15:00");
+    expect(await setShootDate(k(), s, id, "2027-02-30", undefined)).toMatchObject({ status: 400 });
+    ok(await setStage(k(), s, id, "Confirmed"));
+    expect((await read()).stage).toBe("Confirmed");
+    ok(await setStage(k(), s, id, "Lost"));
+    expect([(await read()).stage, (await read()).outcome]).toEqual(["Lost", undefined]);
+  });
+
+  it("with the lead rules on, Confirmed no longer asks for the shoot date once it is set", async () => {
+    ok(await setShootDate(k(), s, id, "2027-01-08", "15:00"));
+    const r = await setStage(k(), s, id, "Confirmed");
+    expect("error" in r ? r.error : "moved").not.toMatch(/shoot date/);
   });
 });
 

@@ -144,7 +144,8 @@ export function cleanPatch(given: Record<string, unknown>):
   if (stage !== undefined && !isStage(stage)) return refuse("Unknown stage.", 400);
   if (LEAD_RULES && given.outcome !== undefined && given.outcome !== null && !isOutcome(given.outcome)) return refuse("Unknown outcome.", 400);
   if (yesAsked() && given.quoteYes !== undefined && typeof given.quoteYes !== "boolean") return refuse("Yes or no.", 400);
-  if (LEAD_RULES && given.shootOn !== undefined && given.shootOn !== null && !isShootOn(given.shootOn)) return refuse("Bad date.", 400);
+  // A shoot date by hand is taken with the lead rules off too (Julian, 2027-01-01); only the desk's date control waits on the flag.
+  if (given.shootOn !== undefined && given.shootOn !== null && !isShootOn(given.shootOn)) return refuse("Bad date.", 400);
   if (given.deal !== undefined && !isDeal(given.deal)) return refuse("Unknown deal.", 400);
   // Only a Stripe dashboard payment link: the lead page opens it as the deposit's "Stripe" button.
   if (
@@ -251,7 +252,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
   const quoteN = quoted ? await quotesTaken(inbox, quoted.date) : 0;
   const madeQuoteNo = quoted ? quoteNo(quoted.date, quoteN) : undefined;
   // A log that will not open falls back to the lead's own last events.
-  const log = (LEAD_RULES && (stage === "Confirmed" || shootOn)) || quoted ? ((await readLog(inbox, seal, id).catch(logged("lead rules: log", id))) ?? []) : [];
+  const log = (LEAD_RULES && stage === "Confirmed") || shootOn || quoted ? ((await readLog(inbox, seal, id).catch(logged("lead rules: log", id))) ?? []) : [];
   const asks = LEAD_RULES && stage === "Confirmed" ? await readStageRules(inbox) : ALL_RULES;
   const at = new Date().toISOString();
   const payRef = `${HAND_PAY}${crypto.randomUUID().slice(0, 8)}`;
@@ -317,7 +318,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     }
     // Beside a new quote it is that quote's price, set as the quote is made.
     if (quote !== undefined && !quoted) lead = setPrice(lead, quote, at);
-    if (LEAD_RULES && shootOn !== undefined && (shootOn ?? undefined) !== lead.shootOn) {
+    if (shootOn !== undefined && (shootOn ?? undefined) !== lead.shootOn) {
       if (shootOn && siteBooked(lead, log)) return refuse("They booked on the site, so the shoot date is that booking's.", 409);
       const note = shootOn ? `shoot date ${shootOn}` : "shoot date cleared";
       lead = { ...lead, shootOn: shootOn ?? undefined, events: [...lead.events, { at, kind: "edit" as const, note }].slice(-50) };

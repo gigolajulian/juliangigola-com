@@ -8,7 +8,6 @@ import { patchLead, STALE, UNDO_KEYS, type ByClaude } from "@/lib/leads/lead-pat
 import { isStage, listStage, REMIND_MAX, STAGES, type Lead, type LeadEvent, type Task } from "@/lib/leads/leads";
 import { isShootOn, shootIso } from "@/lib/leads/shoot-day";
 import { TASKS_MAX } from "@/lib/leads/lead-crm";
-import { LEAD_RULES } from "@/lib/flags/leadrules";
 import { todayPT } from "@/lib/booking/engine";
 import type { InboxKV as KV } from "@/lib/kv";
 import type { Sealer } from "@/lib/seal";
@@ -54,7 +53,6 @@ export async function setStage(kv: KV, s: Sealer, id: string, stage: unknown): P
 
 /** `date` "2027-01-08", `time` "15:00" or none, Pacific. */
 export async function setShootDate(kv: KV, s: Sealer, id: string, date: unknown, time: unknown): Promise<Done> {
-  if (!LEAD_RULES) return refuse("Shoot dates set by hand are off on the desk (the lead rules flag). Nothing changed.", 409);
   const on = typeof time === "string" && time ? `${date}T${time}` : date;
   if (typeof date !== "string" || !DAY.test(date) || (time !== undefined && time !== "" && !(typeof time === "string" && TIME.test(time))) || !isShootOn(on))
     return refuse('Bad date. Give date as "2027-01-08" and time as "15:00" (24 hours, Pacific), or no time.');
