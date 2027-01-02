@@ -1,8 +1,8 @@
 diff --git a/lib/leads/money-new.ts b/lib/leads/money-new.ts
-index 5e93ea457..67f6ae4da 100644
+index fa632b408..52671a3e8 100644
 --- a/lib/leads/money-new.ts
 +++ b/lib/leads/money-new.ts
-@@ -90,7 +90,7 @@ export async function newInvoice(c: Ctx, id: string, ask: { extra?: unknown; lin
+@@ -93,7 +93,7 @@ export async function newInvoice(c: Ctx, id: string, ask: { extra?: unknown; lin
    const owed = (l.invoices ?? []).find((i) => isOpen(i));
    if (owed) return { error: `Invoice ${owed.no} is open, ${usd(balance(owed))} left. Make another one on the desk.` };
    // paidUpFront is the lead's, not one invoice's: a second invoice would take the same deposit off again.
