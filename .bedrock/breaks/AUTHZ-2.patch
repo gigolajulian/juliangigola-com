@@ -1,8 +1,8 @@
 diff --git a/lib/admin/mcp.ts b/lib/admin/mcp.ts
-index 929cad331..7ea9b8cee 100644
+index 6f3cf020a..22029a9e2 100644
 --- a/lib/admin/mcp.ts
 +++ b/lib/admin/mcp.ts
-@@ -22,7 +22,7 @@ export async function mcpWho(request: Request, env: AccessEnv & { MCP_ACCESS_AUD
+@@ -26,7 +26,7 @@ export async function mcpWho(request: Request, env: AccessEnv & { MCP_ACCESS_AUD
    if (new URL(request.url).hostname !== MCP_HOST) return null;
    if (!env.MCP_ACCESS_AUD?.trim()) return null;
    const who = await verifyAccess(request.headers.get("cf-access-jwt-assertion") ?? undefined, { ...env, ACCESS_AUD: env.MCP_ACCESS_AUD });

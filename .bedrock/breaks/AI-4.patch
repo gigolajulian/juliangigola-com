@@ -1,0 +1,13 @@
+diff --git a/lib/leads/money-new.ts b/lib/leads/money-new.ts
+index 220e4ce44..8f93d8d47 100644
+--- a/lib/leads/money-new.ts
++++ b/lib/leads/money-new.ts
+@@ -83,7 +83,7 @@ export async function newInvoice(c: Ctx, id: string, ask: { extra?: unknown; lin
+     return { invoice: { ...out(doc.made), depositOff: doc.made.paid, left: balance(doc.made) }, again: true, desk: deskLink(id) };
+   }
+   // paidUpFront is the lead's, not one invoice's: a second invoice would take the same deposit off again.
+-  const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 0);
++  const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 1e9);
+   if (took) return { error: `Invoice ${took.no} took the deposit off already. Make another one on the desk.` };
+   const paid = paidUpFront(l);
+   const enough = (lines: Invoice["lines"]) => (subtotal(lines) - paid <= 0 ? { error: "What was paid covers it already: nothing to invoice." } : null);
