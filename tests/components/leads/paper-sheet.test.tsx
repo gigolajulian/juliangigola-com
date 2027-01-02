@@ -5,6 +5,7 @@ import { InvoicesDesk } from "@/components/leads/invoices";
 import { cancelInvoice, editPaper, makePaper, markSent, papersOf } from "@/lib/leads/paper";
 import type { Lead, LeadPatch, LeadSummary } from "@/lib/leads/leads";
 import { json } from "./leads-fixtures";
+import { EXTRAS, half } from "@/tests/prices";
 
 /* The full form (paper-sheet.tsx) and the rows (paper-rows.tsx): made, changed, sent, canceled. The server is faked, with the
    real rules in it (lib/leads/paper.ts). Nothing leaves. */
@@ -123,6 +124,18 @@ afterEach(() => {
 });
 
 describe("the full form", () => {
+  it("an unsent quote with an extra added on the form asks half of the new total", async () => {
+    desk(base({ stage: "Quoted", quotes: [quote({ deposit: 300 })] }));
+    await on("Quote Q1226", "Edit");
+    await press("Add a line");
+    fireEvent.change(screen.getByLabelText("Line 2 title"), { target: { value: "Tethering" } });
+    fireEvent.change(screen.getByLabelText("Line 2 amount"), { target: { value: String(EXTRAS.tether) } });
+    await wait(50);
+    await press(/^Save/);
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    await waitFor(() => expect(lead.quotes![0].deposit).toBe(half(600 + EXTRAS.tether)));
+  });
+
   it("New invoice, sent from it: waits 20 s, saves once, mails its PDF, and then only shows it", async () => {
     desk(base());
     await press("New invoice");

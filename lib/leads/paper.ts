@@ -22,6 +22,7 @@ import {
   type Quote,
 } from "@/lib/leads/invoice";
 import type { Lead, LeadEvent, Stage } from "@/lib/leads/leads";
+import { depositOfLines } from "@/lib/leads/quote-lines";
 import { DAY_MS } from "@/lib/time-zone";
 
 export type DocKind = "quote" | "invoice";
@@ -46,6 +47,18 @@ const names = (text: string | undefined, d: Doc) => !!text && (isQuote(d) ? name
 const log = (l: Lead, ...events: LeadEvent[]) => [...l.events, ...events].slice(-50);
 
 /* ── making one ── */
+
+const sameLines = (a: Invoice["lines"], b: Invoice["lines"]) => {
+  const says = (ls: Invoice["lines"]) => JSON.stringify(ls.map((x) => [x.desc.trim(), subtotal([x])]));
+  return says(a) === says(b);
+};
+/** What a quote with these lines says books the date. Paid already: what was paid. Site rates: what booking charges for the same
+    picks (`depositOfLines`). Else the session's own. `was`: the quote as made, which keeps its deposit until a line changes, and
+    for good where his own lines set none (0). */
+export const depositOnQuote = (l: Lead, lines: Invoice["lines"], was?: Quote): number =>
+  was && (was.deposit === 0 || sameLines(was.lines, lines))
+    ? depositOfLead({ ...l, quotes: [was] })
+    : ((paidUpFront(l) ? undefined : depositOfLines(lines)) ?? depositOfLead({ ...l, quotes: undefined }));
 
 /** The lead's price, typed or brought by a new quote. The yes was to the old price. */
 export const setPrice = (l: Lead, price: number | null, at: string): Lead => ({
@@ -73,7 +86,7 @@ export function makePaper(l: Lead, m: Make): Lead | Refused {
   if ("quote" in m) {
     // A new quote is the lead's price, from whichever screen made it, and any yes was to the one before.
     const priced = setPrice(l, m.price ?? subtotal(m.quote.lines), at);
-    const made: Quote = { ...m.quote, no, at, deposit: m.deposit ?? depositOfLead({ ...l, quotes: undefined }) };
+    const made: Quote = { ...m.quote, no, at, deposit: m.deposit ?? depositOnQuote(l, m.quote.lines) };
     return {
       ...priced,
       // One quote counts at a time: every older one of this job is replaced, sent or not. One that became an invoice stays that.
@@ -117,17 +130,18 @@ export function locked(l: Lead, d: Doc): string | null {
   return !isQuote(d) && isSettled(d) ? `${name} is paid, so it can't be changed.` : null;
 }
 
-/** An unsent paper with a new page. Its number, the day it was made and the money on it stay. */
+/** An unsent paper with a new page. Its number, the day it was made and the money on it stay; a quote's deposit follows its lines. */
 export function editPaper(l: Lead, no: string, page: Page, at: string): Lead | Refused {
   const d = paperBy(l, no);
   if (!d) return { error: `${paperName({ no })} is not on this lead.`, status: 404 };
   const why = locked(l, d);
   if (why) return { error: why, status: 409 };
-  const made = { ...d, ...page, no, at: d.at, editedAt: at };
+  const made: Quote = { ...d, ...page, no, at: d.at, editedAt: at };
   if (made.payments?.length && balance(made) < 0) return { error: "That is less than what is paid on it already.", status: 400 };
   const swap = <T extends Doc>(all?: T[]) => all?.map((x) => (x.no === no ? (made as T) : x));
   if (!isQuote(d))
     return { ...l, invoices: swap(l.invoices), events: log(l, { at, kind: "invoice", note: `${no} changed, ${usd(balance(made))} due` }) };
+  if (!sameLines(d.lines, made.lines)) made.deposit = depositOnQuote(l, made.lines, d);
   // The lead's price is this quote's, and a yes was to the one before the change.
   const total = subtotal(made.lines);
   const priced = total === subtotal(d.lines) ? l : setPrice(l, total, at);

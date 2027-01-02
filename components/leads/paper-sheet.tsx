@@ -16,7 +16,6 @@ import { UNDO_S } from "@/components/leads/undo-window";
 import { useUnsaved } from "@/components/leads/unsaved";
 import { adminCall } from "@/lib/admin/admin-call";
 import {
-  depositOfLead,
   paidUpFront,
   dueOf,
   MAX_INVOICE_ROWS,
@@ -37,7 +36,7 @@ import { jobOf } from "@/lib/leads/job";
 import { mailable } from "@/lib/leads/lead-crm";
 import { dayLabel, deskCall, plusDays, ymdPT, type Patch } from "@/lib/leads/lead-desk";
 import type { Lead, LeadSummary } from "@/lib/leads/leads";
-import { papersOf, paperSays, type Doc } from "@/lib/leads/paper";
+import { depositOnQuote, papersOf, paperSays, type Doc } from "@/lib/leads/paper";
 import { bookedBoth } from "@/lib/leads/rates";
 import { errorText } from "@/lib/utils";
 
@@ -199,7 +198,7 @@ export function PaperSheet({
   const changed = mode === "edit" && !!made && says(typed) !== says(made);
   // On screen: the form's page, or the paper as saved.
   const shown = (mode === "edit" || !made ? { ...typed, no: no || (quote ? "Q" : ""), at: "", payments: made?.payments } : made) as Invoice;
-  const W = pageWords(shown, quote ? depositOfLead({ ...full, quotes: made ? [made] : undefined }) : 0);
+  const W = pageWords(shown, quote ? depositOnQuote(full, shown.lines, made) : 0);
   const text = words ?? docMail(kind, first === "them" ? "there" : first, shown);
   const canMail = mailable(l.email);
 

@@ -3,8 +3,7 @@
  * (`SESSIONS`, `EXTRA_PRICE`, `EXTRA_PHOTO`), so a model only names the session. Pure, client-safe.
  * ─────────────────────────────────────────────────────────────── */
 import { SESSIONS, type SessionSlug } from "@/lib/booking/catalog";
-import { depositWith, EXTRA_PRICE, offersOf, PAIRS, type ExtraKey } from "@/lib/booking/extras";
-import { depositFor } from "@/lib/leads/deposit-terms";
+import { depositWith, EXTRA_PRICE, extraName, offersOf, PAIRS, type ExtraKey } from "@/lib/booking/extras";
 import { MAX_INVOICE_ROWS, subtotal, usd, type InvoiceLine } from "@/lib/leads/invoice";
 import { BOTH, SITE_RATES, TEST_BOTH } from "@/lib/leads/rates";
 import { EXTRA_PHOTO, photoCount } from "@/lib/proofs/extra-photo";
@@ -29,6 +28,8 @@ const EXTRA_NAME = new Map(
       return name ? [[k, name] as const] : [];
     }),
 );
+/** The line for retouched photos past the session's own count. */
+const PHOTOS = "Extra retouched photos";
 export const QUOTE_EXTRAS: readonly ExtraKey[] = [...EXTRA_NAME.keys()];
 
 type Priced = { name: string; price: number | null; photos?: string; event: string; shot: keyof typeof SESSION_SHOTS };
@@ -112,7 +113,7 @@ export function quoteLines(a: QuoteAsk): InvoiceLine[] | { error: string } {
     // Only a session that promises a count of retouched photos sells more of them.
     if (!has || !/retouched/.test(p.photos ?? "")) return { error: `${p.name} has no set count of retouched photos to add to.` };
     if (n < has) return { error: `${p.name} comes with ${has}. Give a number from ${has} up.` };
-    if (n > has) lines.push({ desc: "Extra retouched photos", sub: `${usd(EXTRA_PHOTO)} each`, qty: n - has, rate: EXTRA_PHOTO });
+    if (n > has) lines.push({ desc: PHOTOS, sub: `${usd(EXTRA_PHOTO)} each`, qty: n - has, rate: EXTRA_PHOTO });
   }
   const extras = a.extras === undefined ? [] : a.extras;
   if (!Array.isArray(extras)) return { error: `Extras is a list: ${QUOTE_EXTRAS.join(", ")}.` };
@@ -125,13 +126,24 @@ export function quoteLines(a: QuoteAsk): InvoiceLine[] | { error: string } {
   return underCeiling(lines);
 }
 
-/** What books the date for a quoted session: a pair's is half the two, the rest the session's own, extras on the quote not
-    counted (the booking page counts them, `depositWith`). None for a wedding or lines: the page then says the lead's, as the desk's quote does. */
-export function depositOf(k: unknown): number | undefined {
-  if (k === "digitals-and-portraits") return depositWith("digitals", "editorial");
-  if (k === "digitals-and-model-test") return depositWith("digitals", "modeltest");
-  if (!(QUOTE_SESSIONS as readonly unknown[]).includes(k) || k === "weddings") return undefined;
-  return depositFor(priced(k as QuoteSession).event);
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** What books the date for a quote of one session at its site rate and the extras booking sells with it: the deposit the
+    booking page charges for the same picks (`depositWith`). Travel and extra photos are not picked there, so they stay on the
+    balance. Undefined for anything else (a wedding, a price of his own, a line the site does not sell). */
+export function depositOfLines(lines: InvoiceLine[]): number | undefined {
+  const costs = (l: InvoiceLine, usd: number | null) => usd !== null && cents(l.qty * l.rate) === usd;
+  const sessions = QUOTE_SESSIONS.map((k) => ({ k, p: priced(k) }));
+  const at = lines.findIndex((l) => sessions.some(({ p }) => same(p.name, l.desc) && costs(l, p.price)));
+  if (at < 0) return undefined;
+  const { k, p } = sessions.find(({ p }) => same(p.name, lines[at].desc))!;
+  const extras: ExtraKey[] = k === "digitals-and-portraits" ? ["editorial"] : k === "digitals-and-model-test" ? ["modeltest"] : [];
+  for (const l of lines.filter((_, i) => i !== at)) {
+    if (/^travel\b/i.test(l.desc.trim()) || (same(l.desc, PHOTOS) && l.rate === EXTRA_PHOTO)) continue;
+    const x = QUOTE_EXTRAS.find((e) => [EXTRA_NAME.get(e)!, extraName(p.event, e)].some((n) => same(n, l.desc)) && costs(l, EXTRA_PRICE[e]));
+    if (!x || extras.includes(x) || !offersOf(p.event).includes(x)) return undefined;
+    extras.push(x);
+  }
+  return depositWith(p.event, extras.join(","));
 }
 
 /** The note under the total, in the page's three rows of 44, broken at spaces. Too long is refused, never cut. */
