@@ -229,5 +229,10 @@
   "file": "lib/turnstile.ts",
   "find": "export const stops = (v: Verdict, secret?: string) => refused(v) || (v === \"none\" && !!secret);",
   "replace": "export const stops = (v: Verdict, secret?: string) => refused(v);"
+ },
+ "AI-4": {
+  "file": "lib/leads/money-new.ts",
+  "find": "const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 0);",
+  "replace": "const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 1e9);"
  }
 }

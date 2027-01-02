@@ -58,11 +58,17 @@ export const setPrice = (l: Lead, price: number | null, at: string): Lead => ({
 type Page = Omit<Invoice, "no" | "at">;
 /** `price`: his own beside a quote, else its total. `ours`: whether a time is this job's (`jobOf`), so a new quote leaves an earlier
     shoot's alone. `from`: the quote an invoice is made of, on the day `date`. */
-export type Make = { no: string; at: string } & ({ quote: Page; price?: number | null; ours?: (at: string) => boolean } | { invoice: Page } | { from: string; date: string });
+/** `extra`: lines on top of the quote's, checked by the caller (the connector's make_invoice). `by`: Claude made it, for the timeline. */
+export type Make = { no: string; at: string; by?: "claude" } & (
+  | { quote: Page; price?: number | null; ours?: (at: string) => boolean }
+  | { invoice: Page }
+  | { from: string; date: string; extra?: Page["lines"] }
+);
 
 /** The lead with a new paper on it, numbered `no`, or why there is none. */
 export function makePaper(l: Lead, m: Make): Lead | Refused {
   const { no, at } = m;
+  const by = m.by ? { by: m.by } : {};
   if (paperBy(l, no)) return { error: `${paperName({ no })} is already on this lead.`, status: 409 };
   if ("quote" in m) {
     // A new quote is the lead's price, from whichever screen made it, and any yes was to the one before.
@@ -73,12 +79,12 @@ export function makePaper(l: Lead, m: Make): Lead | Refused {
       // One quote counts at a time: every older one of this job is replaced, sent or not. One that became an invoice stays that.
       quotes: [...(l.quotes ?? []).map((q) => (q.invoicedAs || q.replacedBy || (m.ours && !m.ours(q.at)) ? q : { ...q, replacedBy: no })), made],
       quoteYes: undefined,
-      events: log(priced, { at, kind: "invoice", note: `Quote ${no}, ${usd(subtotal(made.lines))}` }),
+      events: log(priced, { at, kind: "invoice", note: `Quote ${no}, ${usd(subtotal(made.lines))}`, ...by }),
     };
   }
   if ("invoice" in m) {
     const made: Invoice = { ...m.invoice, no, at };
-    return { ...l, invoices: [...(l.invoices ?? []), made], events: log(l, { at, kind: "invoice", note: `${no}, ${usd(balance(made))} due` }) };
+    return { ...l, invoices: [...(l.invoices ?? []), made], events: log(l, { at, kind: "invoice", note: `${no}, ${usd(balance(made))} due`, ...by }) };
   }
   // Its lines and page, that day's date, due in 7 days, the site deposit taken off as the sheet does.
   const q = l.quotes?.find((x) => x.no === m.from);
@@ -86,15 +92,16 @@ export function makePaper(l: Lead, m: Make): Lead | Refused {
   if (q.invoicedAs) return { error: `That quote is invoice ${q.invoicedAs} already.`, status: 409 };
   if (q.replacedBy) return { error: `Quote ${q.no} was replaced by ${q.replacedBy}.`, status: 409 };
   const paid = paidUpFront(l);
-  if (q.lines.length + (paid ? 1 : 0) > MAX_INVOICE_ROWS)
+  const lines = [...q.lines, ...("extra" in m && m.extra ? m.extra : [])];
+  if (lines.length + (paid ? 1 : 0) > MAX_INVOICE_ROWS)
     return { error: `${MAX_INVOICE_ROWS} rows fit on an invoice, the deposit counted. Make this one from the invoice sheet.`, status: 400 };
   const due = new Date(Date.parse(`${m.date}T12:00:00Z`) + 7 * DAY_MS).toISOString().slice(0, 10);
-  const made: Invoice = { no, at, date: m.date, lines: q.lines, paid, ...(q.b ? { b: { ...q.b, due } } : {}) };
+  const made: Invoice = { no, at, date: m.date, lines, paid, ...(q.b ? { b: { ...q.b, due } } : {}) };
   return {
     ...l,
     invoices: [...(l.invoices ?? []), made],
     quotes: l.quotes!.map((x) => (x === q ? { ...x, invoicedAs: no } : x)),
-    events: log(l, { at, kind: "invoice", note: `${no} from quote ${q.no}, ${usd(balance(made))} due` }),
+    events: log(l, { at, kind: "invoice", note: `${no} from quote ${q.no}, ${usd(balance(made))} due`, ...by }),
   };
 }
 

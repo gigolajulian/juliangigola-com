@@ -43,6 +43,7 @@ import {
   quotesTaken,
   takenBy,
   usd,
+  type InvoiceLine,
 } from "@/lib/leads/invoice";
 import { TZ } from "@/lib/time-zone";
 import { logged } from "@/lib/utils";
@@ -165,7 +166,10 @@ export function cleanPatch(given: Record<string, unknown>):
  * it), opened (`seen`) or marked unread (`seen: false`). Stage and snooze go through `applyLeadEvent`, so they land
  * on the timeline like everything else.
  */
-export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, unknown>): Promise<PatchResult> {
+/** `by`: from outside the desk, not from a PATCH body. `by: "claude"` marks the papers it makes; `extra`, lines already checked
+    (`checkLines`), goes on top of a quote made an invoice. */
+export type PatchBy = { by?: "claude"; extra?: InvoiceLine[] };
+export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, unknown>, own: PatchBy = {}): Promise<PatchResult> {
   const {
     id,
     snoozeUntil,
@@ -328,9 +332,9 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     }
     // An invoice takes the month's next number (1126, then 1126-2), a quote its own series (Q1126, then Q1126-2).
     const makes: Make[] = [
-      ...(bill ? [{ invoice: bill, no: billNo!, at }] : []),
-      ...(quoted ? [{ quote: quoted, price: quote, no: madeQuoteNo!, at, ours: jobOf(lead, log).ours }] : []),
-      ...(quoteToInvoice ? [{ from: quoteToInvoice, date: billDate!, no: billNo!, at }] : []),
+      ...(bill ? [{ invoice: bill, no: billNo!, at, by: own.by }] : []),
+      ...(quoted ? [{ quote: quoted, price: quote, no: madeQuoteNo!, at, ours: jobOf(lead, log).ours, by: own.by }] : []),
+      ...(quoteToInvoice ? [{ from: quoteToInvoice, date: billDate!, no: billNo!, at, extra: own.extra, by: own.by }] : []),
     ];
     for (const m of makes) {
       const made = makePaper(lead, m);
