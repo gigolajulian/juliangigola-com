@@ -36,7 +36,7 @@ export const paperBy = (l: Lead, no?: string): Doc | undefined => [...(l.quotes 
 export const paperId = (leadId: string | undefined, d: Doc) => `${leadId}:${d.no}:${d.at}`;
 /** What a paper says, to compare two copies of it. A quote's page also shows the lead's deposit. */
 export const paperSays = (l: Lead, kind: DocKind, d: Doc) =>
-  JSON.stringify([d.date, d.lines, d.paid, d.payments ?? [], d.b, kind === "quote" ? depositOfLead({ ...l, quotes: [d] }) : 0]);
+  JSON.stringify([d.date, d.lines, d.paid, d.payments ?? [], d.b, kind === "quote" ? depositOfLead({ ...l, quotes: [d] }, d.at) : 0]);
 /** The big number on the paper: a quote's total, an invoice's balance. */
 export const docAmount = (kind: DocKind, doc: Pick<Invoice, "lines" | "paid" | "payments">) =>
   usdTrim(kind === "quote" ? subtotal(doc.lines) : balance(doc));
@@ -57,8 +57,8 @@ const sameLines = (a: Invoice["lines"], b: Invoice["lines"]) => {
     for good where his own lines set none (0). */
 export const depositOnQuote = (l: Lead, lines: Invoice["lines"], was?: Quote): number =>
   was && (was.deposit === 0 || sameLines(was.lines, lines))
-    ? depositOfLead({ ...l, quotes: [was] })
-    : ((paidUpFront(l) ? undefined : depositOfLines(lines)) ?? depositOfLead({ ...l, quotes: undefined }));
+    ? depositOfLead({ ...l, quotes: [was] }, was.at)
+    : ((paidUpFront(l, was?.at) ? undefined : depositOfLines(lines)) ?? depositOfLead({ ...l, quotes: undefined }, was?.at));
 
 /** The lead's price, typed or brought by a new quote. The yes was to the old price. */
 export const setPrice = (l: Lead, price: number | null, at: string): Lead => ({
@@ -104,7 +104,7 @@ export function makePaper(l: Lead, m: Make): Lead | Refused {
   if (!q) return { error: "No such quote.", status: 404 };
   if (q.invoicedAs) return { error: `That quote is invoice ${q.invoicedAs} already.`, status: 409 };
   if (q.replacedBy) return { error: `Quote ${q.no} was replaced by ${q.replacedBy}.`, status: 409 };
-  const paid = paidUpFront(l);
+  const paid = paidUpFront(l, q.at);
   const lines = [...q.lines, ...("extra" in m && m.extra ? m.extra : [])];
   if (lines.length + (paid ? 1 : 0) > MAX_INVOICE_ROWS)
     return { error: `${MAX_INVOICE_ROWS} rows fit on an invoice, the deposit counted. Make this one from the invoice sheet.`, status: 400 };

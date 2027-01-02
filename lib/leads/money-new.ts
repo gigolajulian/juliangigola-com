@@ -5,15 +5,18 @@
  * paper when it is opened. Prices come from the site's rates (`quote-lines.ts`), never from a model.
  * ─────────────────────────────────────────────────────────────── */
 import { docDays, docOf, pageOf } from "@/lib/leads/doc-send";
-import { balance, depositOfLead, invoiceState, isOpen, MAX_INVOICE_ROWS, paidIn, paidUpFront, quoteState, subtotal, usd, type Crop, type Invoice, type Quote } from "@/lib/leads/invoice";
+import { balance, depositOfLead, invoiceState, isOpen, MAX_INVOICE_ROWS, paidIn, paidUpFront, quoteState, sameJob, subtotal, usd, type Crop, type Invoice, type Quote } from "@/lib/leads/invoice";
 import { patchLead } from "@/lib/leads/lead-patch";
 import { shootDay, ymdPT } from "@/lib/leads/lead-desk";
 import { openLead, UNOPENABLE } from "@/lib/leads/lead-store";
 import { leadUrl } from "@/lib/leads/lead-push";
-import { handPayments, type Lead } from "@/lib/leads/leads";
+import { handPayments, withJob, type Lead } from "@/lib/leads/leads";
+import { readLog } from "@/lib/leads/activity-log";
+import { jobOf } from "@/lib/leads/job";
 import { keepPhoto } from "@/lib/leads/photo-store";
 import { depositOnQuote, isOut } from "@/lib/leads/paper";
 import { ASK_JULIAN, checkLines, noteRows, QUOTE_LINES, quoteLines, shotOf, underCeiling, type QuoteAsk, type QuoteSession } from "@/lib/leads/quote-lines";
+import { logged } from "@/lib/utils";
 import type { InboxKV as KV } from "@/lib/kv";
 import type { Sealer } from "@/lib/seal";
 
@@ -28,7 +31,9 @@ export const deskLink = (id: string) => `https://juliangigola.com${leadUrl(id)}`
 async function leadOf(c: Ctx, id: string): Promise<Lead | No> {
   const l = await openLead(c.kv, c.s, id);
   if (l === undefined) return { error: UNOPENABLE };
-  return !l || l.trashedAt ? { error: "No such lead." } : l;
+  if (!l || l.trashedAt) return { error: "No such lead." };
+  // The whole log: a lead keeps only its last events, and the one that opened this job may have dropped off.
+  return withJob(l, jobOf(l, (await readLog(c.kv, c.s, id).catch(logged("money: log", id))) ?? []).all);
 }
 
 const dataUrl = (b: ArrayBuffer) => {
@@ -58,8 +63,8 @@ export async function newQuote(c: Ctx, id: string, ask: QuoteAsk & { note?: unkn
   if ("error" in lines) return lines;
   const note = noteRows(ask.note);
   if ("error" in note) return note;
-  // The newest live quote, sent or not: the same ask again after it went out must not replace it and clear their yes.
-  const open = [...(l.quotes ?? [])].reverse().find((q) => !q.invoicedAs && !q.replacedBy);
+  // This job's newest live quote, sent or not: the same ask again after it went out must not replace it and clear their yes.
+  const open = [...(l.quotes ?? [])].reverse().find((q) => !q.invoicedAs && !q.replacedBy && sameJob(l, q.at));
   const says = (ls: Invoice["lines"]) => JSON.stringify(ls.map((x) => [x.desc, x.sub ?? "", x.qty, x.rate]));
   // One not sent yet with a deposit from before extras counted is made again at today's, unless they said yes or paid.
   const stands = !!open && (ask.lines !== undefined || isOut(l, open) || !!l.quoteYes || paidUpFront(l) > 0 || open.deposit === depositOnQuote(l, lines));
@@ -94,8 +99,8 @@ export async function newInvoice(c: Ctx, id: string, ask: { extra?: unknown; lin
   // One open invoice at a time from here: a second for the same job (sent, or past its day) is the desk's call.
   const owed = (l.invoices ?? []).find((i) => isOpen(i));
   if (owed) return { error: `Invoice ${owed.no} is open, ${usd(balance(owed))} left. Make another one on the desk.` };
-  // paidUpFront is the lead's, not one invoice's: a second invoice would take the same deposit off again.
-  const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 0);
+  // paidUpFront is the job's, not one invoice's: a second invoice would take the same deposit off again.
+  const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 0 && sameJob(l, i.at));
   if (took) return { error: `Invoice ${took.no} took the deposit off already. Make another one on the desk.` };
   const paid = paidUpFront(l);
   // A deposit paid by a Stripe link he pasted, on a quote that set none: what came in is not on the lead.

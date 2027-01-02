@@ -126,7 +126,7 @@ export async function undoLast(kv: KV, s: Sealer, id: string): Promise<Done> {
   if (!u || !last.ref) return refuse(`Claude's newest change here is "${last.note ?? last.kind}", which this can't take back. Julian can on the desk.`, 409);
   const back: Lead = { ...l };
   // What it set, as the lead stands now: the change's own field must still be Claude's, else it is his now.
-  const side: (keyof Lead)[] = ["stageAt", "outcomeAt", "flags", "abandoned"];
+  const side: (keyof Lead)[] = ["stageAt", "outcomeAt", "job", "deposit", "paidInFull", "flags", "abandoned"];
   const main = (Object.keys(u.now) as (keyof Lead)[]).filter((k) => !side.includes(k));
   for (const k of main) if (!same(l[k], u.now[k])) return refuse(`${String(k)} changed since Claude set it. Nothing was undone.`, 409);
   for (const k of UNDO_KEYS) if (k in u.now && same(l[k], u.now[k])) Object.assign(back, { [k]: u.was[k] ?? undefined });

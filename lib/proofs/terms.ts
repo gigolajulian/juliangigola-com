@@ -44,7 +44,7 @@ export function isEarlier(lead: Lead, log: LeadEvent[]): boolean {
   const early = (at: string) => at < BY_HAND_BEFORE;
   const byHand =
     (WON.includes(lead.stage) && early(lead.stageAt)) ||
-    (!!lead.deposit && early(lead.firstAt)) ||
+    (!!(lead.deposit ?? lead.job?.was) && early(lead.firstAt)) ||
     all.some((e) => early(e.at) && (e.kind === "payment" || (e.kind === "stage" && (WON as readonly unknown[]).includes(e.note))));
   return booked.length ? booked.some((e) => e.total == null) : byHand;
 }

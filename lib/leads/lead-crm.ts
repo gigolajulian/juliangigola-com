@@ -11,7 +11,7 @@ import { DAY_MS, TZ, WEEK_MS } from "@/lib/time-zone";
 import { canonicalEmail } from "@/lib/seal";
 import { siteBooked } from "@/lib/leads/job";
 import { sessionIso } from "@/lib/leads/shoot-day";
-import { isStage, listStage, outcomeOf, stalledAt, STAGES, WON, type Lead, type LeadEvent, type Person, type ShootPlan, type Stage, type Task } from "./leads";
+import { isStage, listStage, outcomeOf, stalledAt, STAGES, withJob, WON, type Lead, type LeadEvent, type Person, type ShootPlan, type Stage, type Task } from "./leads";
 import { balance, dueOf, isOpen, PAID_BEFORE } from "./invoice";
 import { csvCell, paidTotal, type MasterEntry } from "./activity-log";
 import { byCodeUnit } from "@/lib/utils";
@@ -279,7 +279,13 @@ export function merge(into: Lead, from: Lead, at: string): Lead {
   if (!out.people?.length) delete out.people;
   if (!out.tasks?.length) delete out.tasks;
   if (!out.plan) delete out.plan;
-  return out;
+  // The job at hand read again from both timelines: of two deposits the one paid last is its own, the other the job's before.
+  const links = [into.deposit, from.deposit].filter((d) => d !== undefined);
+  const paid = events.findLast((e) => e.kind === "payment" && e.ref && links.some((d) => d.endsWith(e.ref!)));
+  const deposit = links.find((d) => paid && d.endsWith(paid.ref!)) ?? links[0];
+  const was = links.find((d) => d !== deposit) ?? into.job?.was ?? from.job?.was;
+  const back = withJob({ ...out, ...(deposit ? { deposit } : {}), job: { at: "", ...(was ? { was } : {}) } }, events);
+  return back.job?.at ? back : out;
 }
 
 /** "Hi {first}" and friends, filled for one lead. */

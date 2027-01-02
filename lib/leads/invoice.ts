@@ -118,30 +118,42 @@ export type InvoiceFrom = {
 type Paying = {
   kind?: string;
   deposit?: string;
-  events?: { kind: string; ref?: string; note?: string; amount?: number; deposit?: number }[];
+  job?: { at: string; was?: string };
+  events?: { at?: string; kind: string; ref?: string; note?: string; amount?: number; deposit?: number }[];
   quotes?: Quote[];
-  asks?: { paidAt?: string; ref?: string; refs?: string[]; amount: number; got?: number; refunded?: number }[];
+  asks?: { at?: string; paidAt?: string; ref?: string; refs?: string[]; amount: number; got?: number; refunded?: number }[];
 };
 /** Stripe refs of deposits paid by link (`lib/leads/deposit-ask.ts`): payments of their own, never the session's deposit. */
 const askRefs = (l: Paying) => new Set((l.asks ?? []).flatMap((a) => a.refs ?? (a.ref ? [a.ref] : [])));
-/** What the deposit links paid, less what was refunded, from the asks themselves (the lead's log keeps only its last events). */
-export function askPaidTotal(l: Paying): number {
-  const n = (l.asks ?? []).filter((a) => a.paidAt).reduce((n, a) => n + Math.max(0, (a.got ?? a.amount) - (a.refunded ?? 0)), 0);
+/** Whether what happened at `at` is of the same job as a paper made at `of`. No `of`, or none yet: the job at hand (`Lead.job`). */
+export const sameJob = (l: Pick<Paying, "job">, at?: string, of?: string) => {
+  const earlier = (x?: string) => !!x && !!l.job && Date.parse(x) < Date.parse(l.job.at);
+  return earlier(at) === earlier(of);
+};
+/** What the deposit links made for one job paid, less what was refunded, from the asks themselves (the lead's log keeps only its last events). */
+export function askPaidTotal(l: Paying, of?: string): number {
+  const n = (l.asks ?? []).filter((a) => a.paidAt && sameJob(l, a.at, of)).reduce((n, a) => n + Math.max(0, (a.got ?? a.amount) - (a.refunded ?? 0)), 0);
   return Math.round(n * 100) / 100;
 }
-/** Paid before the invoice: the session's deposit, when it was paid, and every deposit link paid. */
-export const paidUpFront = (l: Paying) => (l.deposit ? depositOfLead(l) : 0) + askPaidTotal(l);
+/** The Stripe link of the session's deposit paid on that job. */
+const depositLink = (l: Paying, of?: string) => (sameJob(l, of) ? l.deposit : l.job?.was);
+/** Paid before the invoice, on one job: the session's deposit, when it was paid, and every deposit link paid. `of`: when the paper it is
+    for was made, so an earlier job's keeps that job's money; the job at hand without it. */
+export const paidUpFront = (l: Paying, of?: string) => (depositLink(l, of) ? depositOfLead(l, of) : 0) + askPaidTotal(l, of);
 
-export function depositOfLead(l: Paying) {
+/** `of`: as `paidUpFront`. */
+export function depositOfLead(l: Paying, of?: string) {
   const kind = l.kind ?? "";
-  const quote = l.quotes?.at(-1);
+  const link = depositLink(l, of);
+  const quote = l.quotes?.findLast((q) => sameJob(l, q.at, of));
   const asked = askRefs(l);
   const paid = (l.events ?? []).filter((e) => e.kind === "payment" && e.note === "Deposit" && !(e.ref && asked.has(e.ref)));
   // The one the lead's Stripe link names, else the latest: a returning client has an older deposit on the log too.
-  const logged = (paid.find((e) => e.ref && l.deposit?.endsWith(e.ref)) ?? paid.at(-1))?.amount;
+  const logged = (paid.find((e) => e.ref && link?.endsWith(e.ref)) ?? paid.findLast((e) => sameJob(l, e.at, of)))?.amount;
   if (logged !== undefined) return logged;
   // A 0 logged is a quote from his own lines that set no deposit: kept as 0, never swapped for the session's usual one.
-  if (l.deposit) return l.events?.findLast((e) => e.deposit !== undefined)?.deposit ?? depositWas(kind);
+  // The newest is this job's, also where its session was booked before they wrote again.
+  if (link) return l.events?.findLast((e) => e.deposit !== undefined && (sameJob(l, of) || sameJob(l, e.at, of)))?.deposit ?? depositWas(kind);
   return quote ? (quote.deposit ?? depositWas(kind)) : depositFor(kind);
 }
 /** Lines that fit above the notes block on the page. */

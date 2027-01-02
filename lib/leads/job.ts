@@ -5,7 +5,7 @@
  * `patchLead` refuses with it, so it reads no store.
  * ─────────────────────────────────────────────────────────────── */
 import { newEvents, paidTotal } from "@/lib/leads/activity-log";
-import { dealOf, HAND_PAY, isStage, opensJob, replay, type Lead, type LeadEvent } from "@/lib/leads/leads";
+import { dealOf, HAND_PAY, jobStart, type Lead, type LeadEvent } from "@/lib/leads/leads";
 import { ALL_RULES, type StageRules } from "@/lib/leads/deal-rules";
 import { TZ } from "@/lib/time-zone";
 
@@ -16,14 +16,6 @@ const day = (iso: string, less = 0) => dayFmt.format(ms(iso) - less);
 const GRACE_MS = 10 * 60e3;
 /** `note` of a gift bought on the site (`lib/booking/gift-flow.ts`): money for someone's session, not for this lead's job. */
 const GIFT = "Gift session";
-
-/** What opened the job at hand on a lead that had closed, or none: its first job, or a log that does not say. */
-const jobStart = (all: LeadEvent[]) =>
-  all.findLast((e, i) => {
-    if (e.kind !== "inquiry" && e.kind !== "stage") return false;
-    const was = replay(all.slice(0, i));
-    return opensJob({ stage: was.at, outcome: was.outcome }, e.kind, isStage(e.note) ? e.note : undefined);
-  });
 
 /** What the site booked and nothing cancelled: the sessions, the kind of the last thing booked, and whether the lead's `when` is a call's (that was one). */
 function booked(all: LeadEvent[]) {

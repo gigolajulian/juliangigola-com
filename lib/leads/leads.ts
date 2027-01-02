@@ -274,6 +274,9 @@ export type Lead = {
   deposit?: string;
   /** Their booked session was paid for whole by a gift code (the desk reads "Paid in full by gift"). */
   paidInFull?: "gift";
+  /** A client back with a new job (`moneyOfNew`): when the one before closed, and the deposit paid on it. So `deposit` is always the
+      job at hand's, and the links and papers made before `at` are an earlier job's (`sameJob`). None on a first job. */
+  job?: { at: string; was?: string };
   flags?: Flag[];
   snoozeUntil?: string;
   /** That snooze is a quote's "If they don't reply" day, so the lead comes back as a follow-up. */
@@ -357,7 +360,7 @@ export function upgradeLead(stored: Lead): Lead {
   const from = l.v ?? 1;
   if (from > LEAD_VERSION) throw new Error(`lead version ${from} is newer than this build (${LEAD_VERSION})`);
   for (let n = from; n < LEAD_VERSION; n++) l = UPGRADES[n](l);
-  return { ...l, v: LEAD_VERSION };
+  return withJob({ ...l, v: LEAD_VERSION });
 }
 
 /** What the list shows, sealed into KV metadata (under its 1024-byte cap). `id` is added when listed. */
@@ -366,6 +369,7 @@ export type LeadSummary = Omit<
   | "events"
   | "drive"
   | "deposit"
+  | "job"
   | "notes"
   | "remind"
   | "phone"
@@ -447,6 +451,58 @@ export function replay(log: LeadEvent[]): { at?: Stage; before?: Stage; outcome?
 
 /** Where a lead at the old stage Lost stood before it. */
 export const stalledAt = (log: LeadEvent[]): Stage | undefined => replay(log).before;
+
+/** The log without the moves Claude took back, nor the lines that took them back: they opened and closed nothing. */
+function stoodBy(all: LeadEvent[]): LeadEvent[] {
+  const undone = new Set(all.flatMap((e) => (e.ref?.startsWith("undo:") ? [e.ref.slice(5), e.ref] : [])));
+  return all.filter((e) => !((e.kind === "stage" || e.kind === "outcome") && e.ref && undone.has(e.ref)));
+}
+/** What opened the job at hand on a lead that had closed, or none: its first job, or a log that does not say. `booking`: a session booked on the site counts too; it moves no stage, but its money is a new job's. */
+export function jobStart(all: LeadEvent[], booking = false): LeadEvent | undefined {
+  const log = stoodBy(all);
+  return log.findLast((e, i) => {
+    if (!(e.kind === "inquiry" || e.kind === "stage" || (booking && e.kind === "booking"))) return false;
+    return opensMoney(standing(log.slice(0, i)), e.kind, isStage(e.note) ? e.note : undefined);
+  });
+}
+const standing = (log: LeadEvent[]): Partial<Standing> => {
+  const { at, outcome } = replay(log);
+  return { stage: at, outcome };
+};
+/** `opensJob`, or a session booked on a closed lead. */
+const opensMoney = (was: Partial<Standing>, kind: LeadEvent["kind"], to?: Stage) =>
+  opensJob(was, kind, to) || (kind === "booking" && !!was.stage && isClosed({ stage: was.stage, outcome: was.outcome }));
+
+/** What a new job changes on the lead. It counts from `closed`, when the one before closed: a deposit or a quote can come before the
+    line that opens it. A deposit paid for the one before goes with that one. One paid since stays, as does one whose session comes after it. */
+function moneyOfNew(l: Lead, closed: string, all: LeadEvent[] = l.events): Pick<Lead, "job" | "deposit" | "paidInFull"> {
+  // Marked already, by a session booked before they wrote: what it decided stands, its lines may have dropped off the log since.
+  if (l.job?.at === closed) return { job: l.job };
+  const from = Date.parse(closed);
+  const last = all.findLast((e) => e.kind === "booking" || e.kind === "call");
+  const ours =
+    all.some((e) => Date.parse(e.at) >= from && (e.deposit !== undefined || (e.kind === "payment" && !!e.ref && !!l.deposit?.endsWith(e.ref)))) ||
+    (last?.kind === "booking" && !!l.when && Date.parse(l.when) > from);
+  // This job's link took the place of the one before's: that one is still known by its payment's ref, which its link ends with.
+  const links = (l.asks ?? []).flatMap((a) => a.refs ?? [a.ref]);
+  const before = () => all.findLast((e) => e.kind === "payment" && e.note === "Deposit" && !links.includes(e.ref) && Date.parse(e.at) < from && !(e.ref && l.deposit?.endsWith(e.ref)))?.ref;
+  const was = ours ? (l.job?.was ?? before()) : (l.deposit ?? l.job?.was);
+  return { job: { at: closed, ...(was ? { was } : {}) }, ...(ours ? {} : { deposit: undefined, paidInFull: undefined }) };
+}
+/** When a closed lead closed: a delivered job marked lost later closed when it was delivered. */
+const closedAt = (l: Lead) => (isClosed({ stage: l.stage }) ? l.stageAt : (l.outcomeAt ?? l.stageAt));
+
+/** The lead with its job marked, for one whose job opened before `job` was kept. `all`: its whole log, when the caller has it. */
+export function withJob(l: Lead, all: LeadEvent[] = l.events): Lead {
+  const opened = jobStart(all, true);
+  if (!opened) return l;
+  // Back from the line that opened it, to the one that closed the job before.
+  const log = stoodBy(all);
+  let i = log.indexOf(opened) - 1;
+  while (i > 0 && opensMoney(standing(log.slice(0, i)), "booking")) i--;
+  const { at } = log[i];
+  return at > (l.job?.at ?? "") ? { ...l, ...moneyOfNew(l, at, all) } : l;
+}
 
 export type Change = {
   event: LeadEvent;
@@ -557,7 +613,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
     // A closed lead he moves is open again, as one moved off Lost is.
     Object.assign(next, { outcome: undefined, outcomeAt: undefined });
     // A new job: the date and the yes were the last one's.
-    if (opensJob(base, "stage", c.stage)) Object.assign(next, { shootOn: undefined, quoteYes: undefined });
+    if (opensJob(base, "stage", c.stage)) Object.assign(next, moneyOfNew(base, closedAt(base)), { shootOn: undefined, quoteYes: undefined });
     if (c.stage !== next.stage) Object.assign(next, { stage: c.stage, stageAt: event.at });
     // A stage he set clears what it answers.
     if (c.stage !== "Confirmed") next.flags = next.flags?.filter((f) => f !== "no-deposit");
@@ -628,6 +684,7 @@ export function applyLeadEvent(lead: Lead | null, email: string, c: Change): Lea
   // His own shoot date goes with a booking on the site, its cancel (a call's is not one), and the inquiry of a new job.
   const ofCall = event.kind === "cancel" && base.events.some((e) => e.kind === "call" && e.ref && event.ref === `cancel:${e.ref}`);
   if (event.kind === "booking" || (event.kind === "cancel" && !ofCall) || opensJob(base, event.kind)) next.shootOn = undefined;
+  if (opensMoney(base, event.kind)) Object.assign(next, moneyOfNew(base, closedAt(base)));
   if (event.kind === "archive") {
     next.archivedAt = c.on ? event.at : undefined;
     return tidy(next);
@@ -821,6 +878,7 @@ export const leadSummary = ({
   events,
   drive,
   deposit,
+  job,
   notes,
   remind,
   phone,
