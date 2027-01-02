@@ -1,5 +1,5 @@
 diff --git a/lib/leads/money-new.ts b/lib/leads/money-new.ts
-index fa632b408..52671a3e8 100644
+index d8187c81a..0d465bffd 100644
 --- a/lib/leads/money-new.ts
 +++ b/lib/leads/money-new.ts
 @@ -93,7 +93,7 @@ export async function newInvoice(c: Ctx, id: string, ask: { extra?: unknown; lin
@@ -10,4 +10,4 @@ index fa632b408..52671a3e8 100644
 +  const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 1e9);
    if (took) return { error: `Invoice ${took.no} took the deposit off already. Make another one on the desk.` };
    const paid = paidUpFront(l);
-   const enough = (lines: Invoice["lines"]) => (subtotal(lines) - paid <= 0 ? { error: "What was paid covers it already: nothing to invoice." } : null);
+   // A deposit paid by a Stripe link he pasted, on a quote that set none: what came in is not on the lead.
