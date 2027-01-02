@@ -33,7 +33,7 @@ async function open(kv: KV, s: Sealer, id: unknown): Promise<Lead | Refused> {
 }
 
 async function patch(kv: KV, s: Sealer, id: string, l: Lead, given: Record<string, unknown>, c: ByClaude, did: string): Promise<Done> {
-  const r = await patchLead(kv, s, { ...given, id, rev: l.rev ?? 0 }, c);
+  const r = await patchLead(kv, s, { ...given, id, rev: l.rev ?? 0 }, { act: c });
   return "error" in r ? r : { lead: r.lead, did };
 }
 

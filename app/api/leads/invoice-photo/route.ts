@@ -1,7 +1,7 @@
 import { PHOTO_KEY } from "@/lib/leads/invoice";
 import { gate, noSeal, sealedGate } from "@/lib/admin/gate";
 import { bodyOf, json } from "@/lib/http";
-import { sha256Hex } from "@/lib/token";
+import { keepPhoto, okPhoto } from "@/lib/leads/photo-store";
 
 /* A design B invoice's photo, sealed like the lead it belongs to: GET `?key=`, POST `{ photo }` (already
    framed down by the desk), stored under its own hash so the same photo is kept once. Behind the /admin gate. */
@@ -25,9 +25,6 @@ export async function POST(request: Request) {
   const seal = g.s;
   if (!seal) return noSeal();
   const photo = given.photo;
-  if (typeof photo !== "string" || !photo.startsWith("data:image/jpeg;base64,") || photo.length > 4_000_000)
-    return json({ error: "The photo must be a JPEG under 3 MB." }, 400);
-  const key = `invoice-photo:${(await sha256Hex(photo)).slice(0, 32)}`;
-  if (!(await g.kv.get(key))) await g.kv.put(key, await seal.seal(photo));
-  return json({ key });
+  if (!okPhoto(photo)) return json({ error: "The photo must be a JPEG under 3 MB." }, 400);
+  return json({ key: await keepPhoto(g.kv, seal, photo) });
 }

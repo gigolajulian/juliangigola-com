@@ -1,13 +1,13 @@
-diff --git a/lib/leads/claude-acts.ts b/lib/leads/claude-acts.ts
-index bb096390f..cf04784c6 100644
---- a/lib/leads/claude-acts.ts
-+++ b/lib/leads/claude-acts.ts
-@@ -130,7 +130,7 @@ export async function undoLast(kv: KV, s: Sealer, id: string): Promise<Done> {
-   // What it set, as the lead stands now: the change's own field must still be Claude's, else it is his now.
-   const side: (keyof Lead)[] = ["stageAt", "outcomeAt", "flags", "abandoned"];
-   const main = (Object.keys(u.now) as (keyof Lead)[]).filter((k) => !side.includes(k));
--  for (const k of main) if (!same(l[k], u.now[k])) return refuse(`${String(k)} changed since Claude set it. Nothing was undone.`, 409);
-+  for (const k of main) if (false && !same(l[k], u.now[k])) return refuse(`${String(k)} changed since Claude set it. Nothing was undone.`, 409);
-   for (const k of UNDO_KEYS) if (k in u.now && same(l[k], u.now[k])) Object.assign(back, { [k]: u.was[k] ?? undefined });
-   if (u.note !== undefined) {
-     const n = l.notes ?? "";
+diff --git a/lib/leads/money-new.ts b/lib/leads/money-new.ts
+index d8187c81a..0d465bffd 100644
+--- a/lib/leads/money-new.ts
++++ b/lib/leads/money-new.ts
+@@ -93,7 +93,7 @@ export async function newInvoice(c: Ctx, id: string, ask: { extra?: unknown; lin
+   const owed = (l.invoices ?? []).find((i) => isOpen(i));
+   if (owed) return { error: `Invoice ${owed.no} is open, ${usd(balance(owed))} left. Make another one on the desk.` };
+   // paidUpFront is the lead's, not one invoice's: a second invoice would take the same deposit off again.
+-  const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 0);
++  const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 1e9);
+   if (took) return { error: `Invoice ${took.no} took the deposit off already. Make another one on the desk.` };
+   const paid = paidUpFront(l);
+   // A deposit paid by a Stripe link he pasted, on a quote that set none: what came in is not on the lead.

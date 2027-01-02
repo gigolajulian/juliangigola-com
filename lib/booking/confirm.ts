@@ -2,7 +2,7 @@ import { duration, EARLY_SHARE, MINI_MOVES, MINI_POLICY, PART_SHARE, REFUND_HOUR
 import { pacificFormat, whenPT } from "@/lib/time-zone";
 import { LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
 import { miniOf } from "@/lib/booking/minis";
-import { DIGITALS_GETS, owedOn, pairOf, plusTravel, promises } from "@/lib/booking/extras";
+import { atStudio, DIGITALS_GETS, owedOn, pairOf, plusTravel, promises } from "@/lib/booking/extras";
 import { depositPaid, recordBooking, type BookingEnv, type BookingRecord, type CallVia } from "@/lib/booking/engine";
 import { logMail, recordLead } from "@/lib/leads/lead-store";
 import { manageLinks } from "@/lib/booking/manage-link";
@@ -167,7 +167,7 @@ export function confirmMail(c: Confirm) {
         ? `Thanks, ${first(c.name)}. Your ${c.session.toLowerCase()} is booked. ${c.where?.startsWith("http") ? "Join with the Meet link below at that time." : c.via === "Video" ? "I’ll email you the video link before the call." : "I’ll call you then."}`
         : c.full
           ? `Thanks, ${first(c.name)}. Your spot in ${c.session} is booked and paid. See you there.`
-          : `Thanks, ${first(c.name)}. Your ${sessionWord(c.session)} session is booked. I’ll call you before the day to go over the concept${c.due == null ? ", rate," : ""} and schedule.${/studio/i.test(c.where ?? "") ? " I send the studio address myself, separately from this email." : ""}`;
+          : `Thanks, ${first(c.name)}. Your ${sessionWord(c.session)} session is booked. I’ll call you before the day to go over the concept${c.due == null ? ", rate," : ""} and schedule.${atStudio(c.where) ? " I send the studio address myself, separately from this email." : ""}`;
   // The length as the booking card says it: "Sat, Nov 8, 10:00 to 11:00 AM PST, 60 minutes".
   const mins = c.end ? Math.round((+new Date(c.end) - +new Date(c.start)) / 60000) : 0;
   const rows: [string, string][] = [

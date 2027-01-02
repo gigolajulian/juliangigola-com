@@ -140,7 +140,8 @@ export function depositOfLead(l: Paying) {
   // The one the lead's Stripe link names, else the latest: a returning client has an older deposit on the log too.
   const logged = (paid.find((e) => e.ref && l.deposit?.endsWith(e.ref)) ?? paid.at(-1))?.amount;
   if (logged !== undefined) return logged;
-  if (l.deposit) return l.events?.findLast((e) => e.deposit)?.deposit ?? depositWas(kind);
+  // A 0 logged is a quote from his own lines that set no deposit: kept as 0, never swapped for the session's usual one.
+  if (l.deposit) return l.events?.findLast((e) => e.deposit !== undefined)?.deposit ?? depositWas(kind);
   return quote ? (quote.deposit ?? depositWas(kind)) : depositFor(kind);
 }
 /** Lines that fit above the notes block on the page. */
