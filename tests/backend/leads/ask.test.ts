@@ -9,6 +9,10 @@ import { FACTS } from "@/lib/leads/reply/draft";
 /* Ask Claude (`lib/leads/ask.ts`, `app/api/leads/ask`): the Claude API is faked. `calls` holds every request that
    would have been billed. The lead is made up. */
 
+// Pinned: the "until" date below has to be ahead of today.
+vi.useFakeTimers({ toFake: ["Date"] });
+vi.setSystemTime(new Date("2027-01-01T20:00:00Z"));
+
 const ctx = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("@opennextjs/cloudflare", async () => (await import("../fakes")).cloudflareMock(ctx));
 vi.mock("@/lib/admin/access", async (real) => {
