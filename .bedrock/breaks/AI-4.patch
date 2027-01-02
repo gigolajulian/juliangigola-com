@@ -1,0 +1,13 @@
+diff --git a/lib/leads/claude-acts.ts b/lib/leads/claude-acts.ts
+index 599498cf2..950d28106 100644
+--- a/lib/leads/claude-acts.ts
++++ b/lib/leads/claude-acts.ts
+@@ -129,7 +129,7 @@ export async function undoLast(kv: KV, s: Sealer, id: string): Promise<Done> {
+   const back: Lead = { ...l };
+   // What it set, as the lead stands now: the change's own field must still be Claude's, else it is his now.
+   const main = (Object.keys(u.now) as (keyof Lead)[]).filter((k) => k !== "stageAt" && k !== "outcomeAt" && k !== "flags");
+-  for (const k of main) if (!same(l[k], u.now[k])) return refuse(`${String(k)} changed since Claude set it. Nothing was undone.`, 409);
++  for (const k of main) if (false && !same(l[k], u.now[k])) return refuse(`${String(k)} changed since Claude set it. Nothing was undone.`, 409);
+   for (const k of UNDO_KEYS) if (k in u.now && same(l[k], u.now[k])) Object.assign(back, { [k]: u.was[k] ?? undefined });
+   if (u.note !== undefined) {
+     const n = l.notes ?? "";
