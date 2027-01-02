@@ -126,12 +126,12 @@ export type LeadEvent = {
   by?: "claude";
   /** On the last line of a change Claude made through the connector (`lib/leads/claude-acts.ts`): what it changed, so
       `undo_last` can put it back. `was`/`now` are the fields before and after; `note` the words it added to the notes,
-      `task` the id of the task it added. An undo is its own line, ref "undo:<that ref>". */
+      `task` the task it added, as it added it. An undo is its own line, ref "undo:<that ref>". */
   undo?: ClaudeUndo;
 };
 
 /** A Claude change's before and after (`LeadEvent.undo`). */
-export type ClaudeUndo = { was: Partial<Lead>; now: Partial<Lead>; note?: string; task?: string };
+export type ClaudeUndo = { was: Partial<Lead>; now: Partial<Lead>; note?: string; task?: Task };
 
 /** The session a site inquiry reads as (`suggestFor`): the kind of shoot, the session that fits, its price in dollars
     (none: by quote). Prices come from content/site.json and content/rates.json, never his own `quote`. */

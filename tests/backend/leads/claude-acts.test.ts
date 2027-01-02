@@ -3,6 +3,7 @@ import { FakeKV, LEADS_KEY } from "../fakes";
 import { sealer, type Sealer } from "@/lib/seal";
 import { openLead, writeLead } from "@/lib/leads/lead-store";
 import { patchLead } from "@/lib/leads/lead-patch";
+import { readLog } from "@/lib/leads/activity-log";
 import { addNote, addReminder, addTask, setShootDate, setStage, undoLast } from "@/lib/leads/claude-acts";
 import { newLink } from "@/lib/leads/ask-new";
 import type { Lead } from "@/lib/leads/leads";
@@ -72,12 +73,24 @@ describe("set_stage", () => {
     expect((await read()).stage).toBe("Replied");
   });
 
-  it("Lost under the rules is an outcome; undo takes the outcome back", async () => {
+  it("Lost under the rules is an outcome; undo takes the outcome back and logs it, so the job's replay sees it reopened", async () => {
     ok(await setStage(k(), s, id, "Lost"));
     expect((await read()).outcome).toBe("lost");
     ok(await undoLast(k(), s, id));
     const l = await read();
     expect([l.outcome, l.stage]).toEqual([undefined, "Replied"]);
+    expect(l.events.slice(-2)).toMatchObject([{ kind: "outcome", note: "", by: "claude" }, { kind: "edit", note: "undid:outcome:lost" }]);
+  });
+
+  it("undo of a stage move logs the stage it put back, and puts back a left-the-booking mark the move cleared", async () => {
+    const left = { at, slot: "2027-01-05T18:00:00.000Z", event: "portraits" };
+    await writeLead(k(), s, id, { ...(await read()), abandoned: left } as unknown as Lead, null);
+    ok(await setStage(k(), s, id, "Quoted"));
+    expect((await read()).abandoned).toBeUndefined();
+    ok(await undoLast(k(), s, id));
+    const l = await read();
+    expect(l.abandoned).toEqual(left);
+    expect(l.events.slice(-2)).toMatchObject([{ kind: "stage", note: "Replied", by: "claude" }, { kind: "edit" }]);
   });
 
   it("undo is refused once Julian moved the stage himself, and his move stays", async () => {
@@ -130,6 +143,14 @@ describe("add_note", () => {
     expect((await read()).notes).toBe("wants film look\nand a second look");
   });
 
+  it("a long note still reaches the activity log (its undo stays out of the master log's metadata)", async () => {
+    ok(await addNote(k(), s, id, "é".repeat(500)));
+    expect((await readLog(k(), s, id)).at(-1)).toMatchObject({ kind: "edit", note: "note added", by: "claude" });
+    // Cloudflare refuses KV metadata over 1024 bytes; the fake doesn't, so measure it.
+    const big = [...kv.data].filter(([key]) => key.startsWith("logm:")).map(([, e]) => new TextEncoder().encode(JSON.stringify(e.metadata)).length);
+    expect(Math.max(...big)).toBeLessThanOrEqual(1024);
+  });
+
   it("refuses empty and long notes, and notes that would pass the cap", async () => {
     expect(await addNote(k(), s, id, "  ")).toMatchObject({ status: 400 });
     expect(await addNote(k(), s, id, "x".repeat(501))).toMatchObject({ status: 400 });
@@ -156,7 +177,7 @@ describe("add_task", () => {
     ok(await addTask(k(), s, id, "Send the mood board", "2027-01-05"));
     const t = (await read()).tasks!;
     expect(t).toMatchObject([{ text: "Send the mood board", due: "2027-01-05" }]);
-    expect((await read()).events.at(-1)).toMatchObject({ kind: "edit", note: "task added: Send the mood board", by: "claude", undo: { task: t[0].id } });
+    expect((await read()).events.at(-1)).toMatchObject({ kind: "edit", note: "task added: Send the mood board", by: "claude", undo: { task: t[0] } });
     ok(await undoLast(k(), s, id));
     expect((await read()).tasks).toBeUndefined();
   });
@@ -170,6 +191,14 @@ describe("add_task", () => {
     ok(await patchLead(k(), s, { id, tasks: [{ ...t, doneAt: at }] }));
     expect(await undoLast(k(), s, id)).toMatchObject({ status: 409 });
     expect((await read()).tasks).toHaveLength(1);
+  });
+
+  it("undo is refused once Julian rewrote the task, and his words stay", async () => {
+    ok(await addTask(k(), s, id, "Send contract"));
+    const [t] = (await read()).tasks!;
+    ok(await patchLead(k(), s, { id, tasks: [{ ...t, text: "Send the signed contract" }] }));
+    expect(await undoLast(k(), s, id)).toMatchObject({ status: 409 });
+    expect((await read()).tasks!.map((x) => x.text)).toEqual(["Send the signed contract"]);
   });
 });
 

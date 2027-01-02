@@ -21,6 +21,7 @@ import {
   type LeadEvent,
   type LeadPatch,
   type Paper,
+  type Task,
   type Stage,
 } from "@/lib/leads/leads";
 import { cancelInvoice, editPaper, makePaper, setPrice, type Cancel, type Make } from "@/lib/leads/paper";
@@ -83,14 +84,14 @@ export function cleanPayment(
 export const STALE = "This lead changed on another screen. It's reloaded: try that again.";
 
 /** The fields a Claude change may touch, kept before and after on its last line so `undo_last` can put them back. */
-export const UNDO_KEYS = ["stage", "stageAt", "outcome", "outcomeAt", "shootOn", "quoteYes", "remind", "flags"] as const;
+export const UNDO_KEYS = ["stage", "stageAt", "outcome", "outcomeAt", "shootOn", "quoteYes", "remind", "flags", "abandoned"] as const;
 
 /**
  * A change made by Claude through the connector (`lib/leads/claude-acts.ts`), never read from the request body:
  * every line it logs says so, the last carries what it changed (`ClaudeUndo`), and a change that logs no line of its
  * own (a note, a task) logs `line`.
  */
-export type ByClaude = { line?: string; note?: string; task?: string };
+export type ByClaude = { line?: string; note?: string; task?: Task };
 
 /** The changed lead, or why not and with which status. */
 export type PatchResult = { lead: Lead } | Refused;

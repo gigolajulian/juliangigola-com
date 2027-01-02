@@ -89,7 +89,7 @@ export async function addTask(kv: KV, s: Sealer, id: string, text: unknown, due?
   if ("error" in l) return l;
   if ((l.tasks ?? []).length >= TASKS_MAX) return refuse(`${TASKS_MAX} tasks at most on a lead.`);
   const task: Task = { id: `c${crypto.randomUUID().slice(0, 8)}`, text: t, ...(due ? { due: due as string } : {}) };
-  return patch(kv, s, id, l, { tasks: [...(l.tasks ?? []), task] }, { line: `task added: ${t}`, task: task.id }, `Task added to ${l.name}.`);
+  return patch(kv, s, id, l, { tasks: [...(l.tasks ?? []), task] }, { line: `task added: ${t}`, task }, `Task added to ${l.name}.`);
 }
 
 /** `at` "2027-01-08T15:00", Pacific. One reminder a lead: one still ahead is his, and stays. */
@@ -128,7 +128,8 @@ export async function undoLast(kv: KV, s: Sealer, id: string): Promise<Done> {
   if (!u || !last.ref) return refuse(`Claude's newest change here is "${last.note ?? last.kind}", which this can't take back. Julian can on the desk.`, 409);
   const back: Lead = { ...l };
   // What it set, as the lead stands now: the change's own field must still be Claude's, else it is his now.
-  const main = (Object.keys(u.now) as (keyof Lead)[]).filter((k) => k !== "stageAt" && k !== "outcomeAt" && k !== "flags");
+  const side: (keyof Lead)[] = ["stageAt", "outcomeAt", "flags", "abandoned"];
+  const main = (Object.keys(u.now) as (keyof Lead)[]).filter((k) => !side.includes(k));
   for (const k of main) if (!same(l[k], u.now[k])) return refuse(`${String(k)} changed since Claude set it. Nothing was undone.`, 409);
   for (const k of UNDO_KEYS) if (k in u.now && same(l[k], u.now[k])) Object.assign(back, { [k]: u.was[k] ?? undefined });
   if (u.note !== undefined) {
@@ -137,14 +138,20 @@ export async function undoLast(kv: KV, s: Sealer, id: string): Promise<Done> {
     back.notes = n.slice(0, Math.max(0, n.length - u.note.length - 1)) || undefined;
   }
   if (u.task !== undefined) {
-    const t = l.tasks?.find((x) => x.id === u.task);
-    if (!t || t.doneAt) return refuse("That task was changed or ticked since. Nothing was undone.", 409);
+    const t = l.tasks?.find((x) => x.id === u.task!.id);
+    if (!t || !same(t, u.task)) return refuse("That task was changed or ticked since. Nothing was undone.", 409);
     const rest = l.tasks!.filter((x) => x !== t);
     back.tasks = rest.length ? rest : undefined;
   }
   const at = new Date().toISOString();
   // "undid:<kind>:<note>": the timeline says it in the words of the line it took back.
-  back.events = [...l.events, { at, kind: "edit" as const, note: `undid:${last.kind}:${last.note ?? ""}`, by: "claude" as const, ref: `undo:${last.ref}` }].slice(-50);
+  const ref = `undo:${last.ref}`;
+  // The job's replay (`lib/leads/job.ts`) reads stage and outcome lines: a stage or outcome put back is logged as one.
+  const moved: LeadEvent[] = [
+    ...(back.stage !== l.stage ? [{ at, kind: "stage" as const, note: back.stage, by: "claude" as const, ref }] : []),
+    ...(back.outcome !== l.outcome ? [{ at, kind: "outcome" as const, note: back.outcome ?? "", by: "claude" as const, ref }] : []),
+  ];
+  back.events = [...l.events, ...moved, { at, kind: "edit" as const, note: `undid:${last.kind}:${last.note ?? ""}`, by: "claude" as const, ref }].slice(-50);
   for (const k of Object.keys(back) as (keyof Lead)[]) if (back[k] === undefined) delete back[k];
   // Read again right before the write: anything written since, and the undo is asked again.
   const latest = await openLead(kv, s, id);
