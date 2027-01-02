@@ -37,8 +37,8 @@ import { giftCodeOf, giftDate, isGiftIntent } from "@/lib/booking/gift";
  * Stripe is called over its REST API with fetch, no SDK: three calls do
  * not need a dependency. Test-mode keys until Julian says live.
  *
- * The deposit differs by session (`DEPOSIT` in
- * `lib/leads/deposit-terms.ts`), and by its extras for one of them (`depositWith`). The charge is set here from
+ * The deposit is half of the session and its extras
+ * (`depositWith` in `lib/booking/extras.ts`). The charge is set here from
  * the slug and the extras it offers, never from the request. What a booking paid is read off the intent and kept
  * on its record, so a refund, a mail or a log never guesses.
  * ─────────────────────────────────────────────────────────────── */
@@ -49,6 +49,7 @@ import { stripe } from "@/lib/stripe";
 import { CURRENCY, DEPOSIT_KIND, DEPOSIT_SESSIONS, LEGACY_DEPOSIT, takesDeposit } from "@/lib/leads/deposit-terms";
 import { logged } from "@/lib/utils";
 import { miniOf } from "@/lib/booking/minis";
+import { usdTrim } from "@/lib/leads/invoice";
 import { depositWith, keptExtras, lostExtras, owedOn, plusTravel, totalOf } from "@/lib/booking/extras";
 /** The charge in cents for a session and its extras. Throws on a slug that takes no deposit: `parseBooking` lets none through. */
 export function amountOf(slug: string, extras?: string): number {
@@ -555,10 +556,10 @@ function clientCancel(r: BookingRecord, was: BookingRecord): CancelTerms {
         ? "No deposit."
         : refunded
           ? share === 1
-            ? `Deposit refunded: $${back}.`
-            : `Refunded $${back} of the $${paid} deposit (${pct}%). $${paid - back} kept.`
+            ? `Deposit refunded: ${usdTrim(back)}.`
+            : `Refunded ${usdTrim(back)} of the $${paid} deposit (${pct}%). ${usdTrim(paid - back)} kept.`
           : refunded === false
-            ? `The refund FAILED: refund $${back} by hand in Stripe.`
+            ? `The refund FAILED: refund ${usdTrim(back)} by hand in Stripe.`
             : full
               ? "Under 7 days: the payment is kept."
               : "Under 24 hours: the deposit is kept.",

@@ -2,7 +2,7 @@ import type * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { DepositStep, type DepositBody } from "@/components/booking/deposit-step";
-import { DEPOSITS, TOGETHER } from "@/tests/prices";
+import { DEPOSITS, EXTRAS, half as halfOf, PRICES, TOGETHER } from "@/tests/prices";
 
 vi.stubGlobal(
   "fetch",
@@ -260,6 +260,42 @@ describe("DepositStep", () => {
     amount = half * 100;
     fireEvent.click(again);
     await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+  });
+
+  it("an extra taken off after the card loaded: the next Pay says and charges the smaller deposit, on an intent of its own", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ fillRect() {}, getImageData: () => ({ data: [0, 0, 0, 255] }) } as never);
+    const field = () => ({
+      mount() {},
+      on: (e: string, f: (ev: object) => void) => (e === "ready" || e === "change") && setTimeout(() => f({ complete: true })),
+      update() {},
+      destroy() {},
+    });
+    const confirm = vi.fn(async (_secret: string) => ({ error: { type: "api_connection_error" } }));
+    window.Stripe = (() => ({ elements: () => ({ create: field }), confirmCardPayment: confirm, confirmPayment: confirm })) as never;
+    const asked: { shown: number; extras?: string }[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const b = JSON.parse(String(init.body));
+      asked.push(b);
+      return Response.json({ clientSecret: `secret_${asked.length}`, intentId: `pi_${asked.length}`, amount: b.shown * 100 });
+    });
+    vi.resetModules();
+    const { DepositStep: Fresh } = await import("@/components/booking/deposit-step");
+    const step = (extras?: string) => <Fresh shell={shell} body={{ ...body, extras }} rows={rows} onBooked={() => {}} onTaken={() => {}} onBack={() => {}} />;
+    const { rerender } = render(step("tether"));
+    const more = halfOf(PRICES.portraits + EXTRAS.tether);
+    const press = async (name: string) => {
+      const b = (await screen.findByRole("button", { name })) as HTMLButtonElement;
+      await vi.waitFor(() => expect(b.disabled).toBe(false), { timeout: 3000 });
+      fireEvent.click(b);
+    };
+    await press(`Pay $${more} deposit`);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    await screen.findByRole("button", { name: `Try again · $${more}` });
+    rerender(step());
+    await press(`Try again · $${DEPOSITS.portraits}`);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+    expect(asked.map((a) => [a.shown, a.extras])).toEqual([[more, "tether"], [DEPOSITS.portraits, undefined]]);
+    expect(confirm.mock.calls.map(([s]) => s)).toEqual(["secret_1", "secret_2"]);
   });
 
   it("holds Pay until the card number, expiry and CVC are all complete, and makes no intent before", async () => {

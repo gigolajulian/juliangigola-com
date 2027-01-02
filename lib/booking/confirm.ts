@@ -1,6 +1,7 @@
 import { duration, EARLY_SHARE, MINI_MOVES, MINI_POLICY, PART_SHARE, REFUND_HOURS, refundShare } from "@/lib/booking/rules";
 import { pacificFormat, whenPT } from "@/lib/time-zone";
 import { LEGACY_DEPOSIT } from "@/lib/leads/deposit-terms";
+import { usdTrim } from "@/lib/leads/invoice";
 import { miniOf } from "@/lib/booking/minis";
 import { atStudio, DIGITALS_GETS, owedOn, pairOf, plusTravel, promises } from "@/lib/booking/extras";
 import { depositPaid, recordBooking, type BookingEnv, type BookingRecord, type CallVia } from "@/lib/booking/engine";
@@ -344,10 +345,10 @@ export async function sendCancelled(
   const money = {
     refunded: `Your $${usd} ${pay} is refunded to your card. Banks take 5 to 10 days to show it.`,
     late: "The refund did not go through on its own. I’ll send it by hand and email you.",
-    early: `$${back} of your $${usd} ${pay} is refunded to your card. $${usd - back} is kept as the booking fee. Banks take 5 to 10 days to show it.`,
+    early: `${usdTrim(back)} of your $${usd} ${pay} is refunded to your card. ${usdTrim(usd - back)} is kept as the booking fee. Banks take 5 to 10 days to show it.`,
     mine: `I had to cancel this one, and I’m sorry for the change. Your $${usd} ${pay} is refunded in full to your card. Banks take 5 to 10 days to show it.`,
     mineFree: "I had to cancel this one, and I’m sorry for the change.",
-    part: `It was under 48 hours before the session as first booked, so $${back} of your $${usd} ${pay} is refunded to your card and $${usd - back} is kept. Banks take 5 to 10 days to show it.`,
+    part: `It was under 48 hours before the session as first booked, so ${usdTrim(back)} of your $${usd} ${pay} is refunded to your card and ${usdTrim(usd - back)} is kept. Banks take 5 to 10 days to show it.`,
     kept: `It was under ${c.full ? "7 days" : "24 hours"} before the session as first booked, so the $${usd} ${pay} is not refunded.`,
     none: "",
     gift: gift ? giftCancelText(gift) : "",

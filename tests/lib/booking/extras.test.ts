@@ -7,6 +7,7 @@ import {
   extraWords,
   extrasAt,
   extrasTotal,
+  giftDeposit,
   keptExtras,
   longerBy,
   lostExtras,
@@ -18,7 +19,7 @@ import {
   ruleFor,
 } from "@/lib/booking/extras";
 import { EVENTS } from "@/lib/booking/rules";
-import { ADDED, DEPOSITS, EXTRAS, PRICES, TEST_ADDED, TEST_PHOTOS, TEST_TOGETHER, TOGETHER } from "@/tests/prices";
+import { ADDED, DEPOSITS, EXTRAS, half, PRICES, TEST_ADDED, TEST_PHOTOS, TEST_TOGETHER, TOGETHER } from "@/tests/prices";
 
 describe("extras", () => {
   it("keeps what the session offers, in its own order, and drops the rest without an error", () => {
@@ -47,10 +48,10 @@ describe("extras", () => {
     expect(extraWords("headshots", "time")).toEqual(["30 more minutes for one more look"]);
   });
 
-  it("sells the backdrop at the client's own place only, on the balance", () => {
+  it("sells the backdrop at the client's own place only, half of it in the deposit", () => {
     for (const slug of ["portraits", "headshots"] as const) {
       expect(extrasTotal(slug, "backdrop")).toBe(EXTRAS.backdrop);
-      expect(depositWith(slug, "backdrop")).toBe(DEPOSITS[slug]);
+      expect(depositWith(slug, "backdrop")).toBe(half(PRICES[slug] + EXTRAS.backdrop));
     }
     expect(extraWords("headshots", "backdrop")).toEqual(["studio backdrop on location"]);
     expect(cleanExtras("graduation", "backdrop")).toBe("");
@@ -104,7 +105,27 @@ describe("extras", () => {
     expect(ruleFor("digitals", "editorial")!.length).toBe(EVENTS.digitals.length + EVENTS.portraits.length);
     expect(depositWith("digitals", "editorial")).toBe(total / 2);
     expect(depositWith("digitals")).toBe(DEPOSITS.digitals);
-    expect(depositWith("graduation", "second,time,rush")).toBe(DEPOSITS.graduation);
+    expect(depositWith("graduation", "second,time,rush")).toBe(half(PRICES.graduation + EXTRAS.second + EXTRAS.time + EXTRAS.rush));
+  });
+
+  it("takes half of the total with every extra on every session, in any mix, and counts none twice", () => {
+    for (const slug of ["portraits", "headshots", "graduation", "digitals", "model-test"] as const) {
+      const sold = offersOf(slug);
+      for (let mix = 0; mix < 2 ** sold.length; mix++) {
+        const raw = sold.filter((_, i) => mix & (2 ** i)).join(",");
+        expect(depositWith(slug, raw), `${slug} ${raw}`).toBe(half(PRICES[slug] + extrasTotal(slug, raw)));
+      }
+      expect(depositWith(slug, "nope,time:2")).toBe(DEPOSITS[slug]);
+    }
+  });
+
+  it("is the sum Julian gave, 2027-01-02", () => {
+    expect([depositWith("portraits"), depositWith("portraits", "backdrop"), depositWith("portraits", "tether"), depositWith("headshots", "backdrop")]).toEqual([300, 375, 350, 275]);
+  });
+
+  it("leaves a gift code the session's own deposit, and a pair's half to reach", () => {
+    expect(giftDeposit("portraits", "backdrop,rush")).toBe(DEPOSITS.portraits);
+    expect(giftDeposit("digitals", "editorial")).toBe(TOGETHER / 2);
   });
 
   it("adds a model test to digitals: its price less the discount, an hour, a deposit of half, and the pair's photos", () => {
