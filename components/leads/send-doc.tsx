@@ -12,11 +12,11 @@ import { UNDO_S } from "@/components/leads/undo-window";
 import { useUnsaved } from "@/components/leads/unsaved";
 import { adminCall } from "@/lib/admin/admin-call";
 import { docAmount, docDays, docMail, fieldsOf, linesOf, movesTo, pageOf, type DocFields, type DocToSend, docOf } from "@/lib/leads/doc-send";
-import { balance, depositOfLead, dueOf, pageWords, shortDate, subtotal, usdTrim, type Crop, type Invoice, type InvoiceDetails, type InvoiceFrom } from "@/lib/leads/invoice";
+import { balance, dueOf, pageWords, shortDate, subtotal, usdTrim, type Crop, type Invoice, type InvoiceDetails, type InvoiceFrom } from "@/lib/leads/invoice";
 import { loadImage, shrink, toneFor } from "@/lib/leads/invoice-photo";
 import { deskCall, now, shootDay, type Patch } from "@/lib/leads/lead-desk";
 import type { Lead, LeadSummary } from "@/lib/leads/leads";
-import { papersOf } from "@/lib/leads/paper";
+import { depositOnQuote, papersOf } from "@/lib/leads/paper";
 import { SESSION_SHOTS } from "@/lib/leads/plan-frames";
 import { siteRateOf } from "@/lib/leads/rates";
 import { errorText } from "@/lib/utils";
@@ -107,7 +107,7 @@ export function SendDoc({
   const asDoc = page as Invoice;
   const amount = docAmount(kind, asDoc);
   const text = typed ?? docMail(kind, first, asDoc);
-  const words = pageWords(asDoc, quote ? depositOfLead({ ...lead, quotes: made ? [made] : undefined }) : 0);
+  const words = pageWords(asDoc, quote ? depositOnQuote(lead, asDoc.lines, made) : 0);
 
   const out = usePaperSend({
     kind,

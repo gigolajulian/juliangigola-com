@@ -12,7 +12,8 @@ import { openLead, UNOPENABLE } from "@/lib/leads/lead-store";
 import { leadUrl } from "@/lib/leads/lead-push";
 import { handPayments, type Lead } from "@/lib/leads/leads";
 import { keepPhoto } from "@/lib/leads/photo-store";
-import { ASK_JULIAN, checkLines, depositOf, noteRows, QUOTE_LINES, quoteLines, shotOf, underCeiling, type QuoteAsk, type QuoteSession } from "@/lib/leads/quote-lines";
+import { depositOnQuote, isOut } from "@/lib/leads/paper";
+import { ASK_JULIAN, checkLines, noteRows, QUOTE_LINES, quoteLines, shotOf, underCeiling, type QuoteAsk, type QuoteSession } from "@/lib/leads/quote-lines";
 import type { InboxKV as KV } from "@/lib/kv";
 import type { Sealer } from "@/lib/seal";
 
@@ -60,15 +61,16 @@ export async function newQuote(c: Ctx, id: string, ask: QuoteAsk & { note?: unkn
   // The newest live quote, sent or not: the same ask again after it went out must not replace it and clear their yes.
   const open = [...(l.quotes ?? [])].reverse().find((q) => !q.invoicedAs && !q.replacedBy);
   const says = (ls: Invoice["lines"]) => JSON.stringify(ls.map((x) => [x.desc, x.sub ?? "", x.qty, x.rate]));
-  if (open && says(open.lines) === says(lines) && JSON.stringify(open.b?.note) === JSON.stringify(note))
+  // One not sent yet with a deposit from before extras counted is made again at today's, unless they said yes or paid.
+  const stands = !!open && (ask.lines !== undefined || isOut(l, open) || !!l.quoteYes || paidUpFront(l) > 0 || open.deposit === depositOnQuote(l, lines));
+  if (open && stands && says(open.lines) === says(lines) && JSON.stringify(open.b?.note) === JSON.stringify(note))
     return { quote: out(open), deposit: open.deposit, again: true, desk: deskLink(id) };
   const photo = await photoFor(c, l, typeof ask.session === "string" ? (ask.session as QuoteSession) : undefined);
   if ("error" in photo) return photo;
   const days = docDays(c.now);
   const page = { date: days.date, lines, paid: 0, b: { ...pageOf(l, lines, days.due, shootDay(l)), note, ...photo } };
-  // The quoted session's deposit, as the booking page would take it, unless one is paid already (then the desk's rule keeps it).
-  // A quote from his lines has no deposit of its own until he says one: the page then reads "A deposit holds the date".
-  const deposit = paidUpFront(l) ? undefined : ask.lines !== undefined ? 0 : depositOf(ask.session);
+  // A session's deposit is the desk's rule (`depositOnQuote`): what the booking page would take for the same lines. A quote from his lines has no deposit of its own until he says one: the page then reads "A deposit holds the date".
+  const deposit = !paidUpFront(l) && ask.lines !== undefined ? 0 : undefined;
   const r = await patchLead(c.kv, c.s, { id, rev: l.rev ?? 0, quoteDoc: page, quote: subtotal(lines) }, { by: "claude", deposit });
   if ("error" in r) return { error: r.error };
   const q = r.lead.quotes!.at(-1)!;
