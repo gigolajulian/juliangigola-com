@@ -2,8 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { depositWith } from "@/lib/booking/extras";
-import { depositFor } from "@/lib/leads/deposit-terms";
+import { depositWith, giftDeposit, pairOf } from "@/lib/booking/extras";
 import type { Status } from "@/lib/booking/deposit";
 import { DEPOSIT_POLICY, MINI_POLICY, type Booking } from "@/lib/booking/rules";
 import { getJson, postJson } from "@/lib/http";
@@ -170,8 +169,8 @@ export function DepositStep({
   price?: number;
   /** What follows the payment, said over it. */
   after?: string;
-  /** Beside the photos (`WallShell`): the heading, the session under it, and what the extras add, which a full gift does not pay. */
-  wall?: { head: string; sub: string; extras: number };
+  /** Beside the photos (`WallShell`): the heading, the session under it, what the extras add, which a full gift does not pay, and the whole. */
+  wall?: { head: string; sub: string; extras: number; total?: number };
 }) {
   const box = React.useRef<HTMLDivElement>(null);
   const number = React.useRef<HTMLDivElement>(null);
@@ -504,9 +503,9 @@ export function DepositStep({
     setChecking(false);
     if (!r.ok) return setGiftSays(r.status === 0 ? GIFT_OFFLINE : (r.error ?? GIFT_OFFLINE));
     if (!r.data.valid) return setGiftSays(GIFT_REASON[r.data.reason ?? "none"] ?? GIFT_REASON.none);
-    // A deposit gift is for the deposit, whatever it was when it was bought; not for one an extra raised (the route says the same).
-    const whole = r.data.kind === "deposit" && usd === depositFor(body.slug);
-    if (!whole && (r.data.cents ?? 0) < usd * 100) return setGiftSays(GIFT_SHORT);
+    // A deposit gift is for the session's deposit, whatever it was when it was bought; not for a pair's (the route says the same).
+    const whole = r.data.kind === "deposit" && !pairOf(body.slug, body.extras);
+    if (!whole && (r.data.cents ?? 0) < giftDeposit(body.slug, body.extras) * 100) return setGiftSays(GIFT_SHORT);
     setGift({ code, kind: r.data.kind === "full" ? "full" : "deposit", label: r.data.label ?? "Session" });
   };
   /* The gift path: no card and no intent. The server books the time and spends the code in one step, and answers booked. */
@@ -550,12 +549,15 @@ export function DepositStep({
   };
   const end = ends[stage];
 
+  /** The balance under a gift code: the extras alone for a full one, all but the session's own deposit for a deposit one. */
+  const left = (kind: "deposit" | "full", v: string) =>
+    kind === "full" ? `$${wall?.extras ?? 0}` : wall?.total != null ? `$${wall.total - giftDeposit(body.slug, body.extras)}` : v;
   const bill = (
     <div className="bill lbl">
       {rows.map(([k, v]) => (
         <div key={k} className={k === "Deposit today" || k === "Paid in full" || k === "Total" ? "now" : undefined}>
           <span>{k}</span>
-          <span>{k === LEFT_ROW && gift?.kind === "full" ? `$${wall?.extras ?? 0}` : v}</span>
+          <span>{k === LEFT_ROW && gift ? left(gift.kind, v) : v}</span>
         </div>
       ))}
     </div>

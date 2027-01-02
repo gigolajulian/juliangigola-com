@@ -126,7 +126,7 @@ export const MINI_POLICY = "Refundable up to 7 days before. After that, move you
 /** How a mini sends someone else: no name change on the site, a reply to the confirmation. */
 export const MINI_SEND = "To send someone in your place, reply to your confirmation email with their name.";
 /** The cents a cancel returns of a deposit of `usd` dollars. */
-// shortcut: the mails and screens print the dollars raw, whole only while every deposit divides by 10; format cents if one stops.
+// A share can end in cents (90% of $375 is $337.50): print it with `usdTrim` (lib/leads/invoice.ts).
 export const refundCents = (usd: number, share: number) => Math.round(usd * 100 * share);
 
 /** A visitor's booking, checked by `parseBooking` in `lib/booking/engine.ts`. */

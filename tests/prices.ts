@@ -16,13 +16,15 @@ export const PRICES = {
   digitals: from("studio-digitals"),
   "model-test": rates.modelTest.from,
 };
-/** Half of each, in tens. In dollars, by event slug. */
+/** Half, in whole dollars and up from the middle: what books `usd` dollars of session and extras. */
+export const half = (usd: number) => Math.round(usd / 2);
+/** Half of each. In dollars, by event slug. */
 export const DEPOSITS = {
-  portraits: Math.round(PRICES.portraits / 20) * 10,
-  headshots: Math.round(PRICES.headshots / 20) * 10,
-  graduation: Math.round(PRICES.graduation / 20) * 10,
-  digitals: Math.round(PRICES.digitals / 20) * 10,
-  "model-test": Math.round(PRICES["model-test"] / 20) * 10,
+  portraits: half(PRICES.portraits),
+  headshots: half(PRICES.headshots),
+  graduation: half(PRICES.graduation),
+  digitals: half(PRICES.digitals),
+  "model-test": half(PRICES["model-test"]),
 };
 /** Digitals and Portraits booked as one visit, and what the Portraits add to it. */
 export const TOGETHER = PRICES.digitals + PRICES.portraits - rates.together.off;

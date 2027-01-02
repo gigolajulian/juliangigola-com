@@ -32,10 +32,13 @@ describe("deposits", () => {
     expect(DEPOSIT).toEqual({ portraits: 300, headshots: 200, graduation: 250, digitals: 150, "model-test": 200 });
     for (const s of Object.values(SESSIONS).filter((x) => x.paid)) expect(depositFor(s.cal!.split("/")[1]), s.slug).toBe(s.from! / 2);
   });
-  it("take an odd price to the nearest $10, so a refund's share stays whole dollars", () => {
-    expect([450, 425, 410, 390, 20, 605].map(halfOf)).toEqual([230, 210, 210, 200, 10, 300]);
-    for (let p = 20; p < 2000; p += 1)
-      for (const share of [EARLY_SHARE, PART_SHARE]) expect(refundCents(halfOf(p), share) % 100, String(p)).toBe(0);
+  it("take an odd price in whole dollars, up from the middle, and a refund's share is exact to the cent", () => {
+    expect([450, 425, 410, 390, 20, 605].map(halfOf)).toEqual([225, 213, 205, 195, 10, 303]);
+    expect([750, 700, 550].map(halfOf)).toEqual([375, 350, 275]);
+    for (let p = 20; p < 2000; p += 1) {
+      expect(halfOf(p) * 2 - p, String(p)).toBe(p % 2);
+      for (const [share, percent] of [[EARLY_SHARE, 90], [PART_SHARE, 70]] as const) expect(refundCents(halfOf(p), share), String(p)).toBe(halfOf(p) * percent);
+    }
   });
   it("are never more than the session costs", () => {
     const paid = Object.values(SESSIONS).filter((s) => s.paid);

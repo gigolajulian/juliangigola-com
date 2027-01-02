@@ -4,9 +4,9 @@ import { depositFor } from "@/lib/leads/deposit-terms";
 import { halfOf, RATES, type ExtraKey } from "@/lib/rates";
 
 /* ── extras on a paid session ─────────────────────────────────────
- * Picked on the details step (Julian, 2026-12-27). They go on the balance and the deposit stays,
- * but for Portraits or a model test on a digitals visit ("editorial", "modeltest", `PAIRS`): then the deposit is half of the whole
- * (`depositWith`, Julian, 2026-12-29 and 2026-12-31). One of the two to a visit, never both (`parseExtras`).
+ * Picked on the details step (Julian, 2026-12-27). The deposit is half of the whole with them (`depositWith`; Julian,
+ * 2027-01-02: "my policy is usually 50% deposit"), travel never in it. Portraits or a model test on a digitals visit
+ * ("editorial", "modeltest", `PAIRS`) are one of the two to a visit, never both (`parseExtras`).
  * Extra photos are not among them: they are sold in the gallery, once the client has seen the frames (`lib/proofs`).
  * They travel as one string ("time,rush"), which a PaymentIntent's metadata can hold, and are read again by
  * `cleanExtras` at every step. The prices are in content/rates.json and never taken from a request.
@@ -120,11 +120,14 @@ export const totalOf = (slug: string, raw?: unknown): number | null => {
 };
 
 /** The deposit in dollars for a session and its extras: the one place that says it, for the charge, the screens and the mails.
-    Half of the whole with Portraits or a model test added, else half of the session alone (`depositFor`): its other extras are all balance. */
+    Half of the whole, before travel. A mini (paid in full) or a session with no price has no total: `depositFor`. */
 export function depositWith(slug: string, raw?: unknown): number {
   const total = totalOf(slug, raw);
-  return pairOf(slug, raw) && total != null ? halfOf(total) : depositFor(slug);
+  return total == null ? depositFor(slug) : halfOf(total);
 }
+/** The deposit a gift code stands for: the session's own, as it was bought, with the extras left on the balance. A pair's is
+    half of the two together, which a gift must reach. */
+export const giftDeposit = (slug: string, raw?: unknown) => (pairOf(slug, raw) ? depositWith(slug, raw) : depositFor(slug));
 
 /** What a booking promises, as its session lists it. Digitals are unretouched with no count; Portraits added bring theirs,
     a model test added its own list with the pair's count of photos. */

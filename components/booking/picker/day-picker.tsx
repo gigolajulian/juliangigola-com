@@ -34,15 +34,16 @@ const monthName = (ym: string, month: "short" | "long") => fromIso(`${ym}-01`).t
 
 /** The Time step's heading: the session and its price on one line, or the price under it beside the photos. */
 export function SessionHead({ skin, slug, full, extras }: { skin: StepsSkin; slug: string; full?: Full; extras?: string }) {
-  // on from this step only when the link that led here asked for it (`use-picker.tsx`)
-  const from = skin.from != null && pairOf(slug, extras) ? skin.from + extrasTotal(slug, extras) : skin.from;
+  // on from this step only when the link that led here asked for it (`use-picker.tsx`); the other extras wait for the details step
+  const on = pairOf(slug, extras) ? extras : undefined;
+  const from = skin.from != null ? skin.from + extrasTotal(slug, on) : skin.from;
   const price = full
     ? `$${full.price}`
     : !takesDeposit(slug)
       ? "Free call"
       : from != null
         ? `$${from}`
-        : `$${depositWith(slug, extras)} deposit`;
+        : `$${depositWith(slug, on)} deposit`;
   if (skin.wall)
     return (
       <span className="bw-h">
@@ -57,7 +58,7 @@ export function SessionHead({ skin, slug, full, extras }: { skin: StepsSkin; slu
         {!full && takesDeposit(slug) && skin.from != null ? (
           <>
             {" "}
-            <span>${depositWith(slug, extras)} deposit</span>
+            <span>${depositWith(slug, on)} deposit</span>
           </>
         ) : null}
       </small>

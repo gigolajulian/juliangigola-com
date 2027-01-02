@@ -449,6 +449,7 @@ states its rule inline. `SPEC-home-scroll.md` citations point at
 - 2026-11-15: Headshots 200, Studio digitals 150.
 - 2026-11-16: Portraits 250, Graduation 200.
 - 2026-12-30: every deposit is half its session's price, to the nearest $10. Graduation goes to 500.
+- 2027-01-02: extras count in it. "My policy is usually 50% deposit": half of the total before travel, in whole dollars.
 
 ### lib/booking/slots.ts
 - 2026-11-04: "add other calendars to read off of".

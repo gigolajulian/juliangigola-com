@@ -20,7 +20,7 @@ import { JgLoad } from "@/components/splash/jg-load";
 import { clock, fromIso, LIGHTS_NOTE, PHONE_BAD, STUDIO_NOTE, type StepsSkin } from "@/components/booking/picker/parts";
 import { SETUP_NOTE, TRAVEL_NOTE } from "@/lib/booking/travel";
 import { forgetAllTimes } from "@/components/booking/picker/use-slots";
-import { ADDED, DEPOSITS, EXTRAS, PRICES, TEST_ADDED, TEST_PHOTOS, TEST_TOGETHER, TOGETHER, TRAVEL } from "@/tests/prices";
+import { ADDED, DEPOSITS, EXTRAS, half, PRICES, TEST_ADDED, TEST_PHOTOS, TEST_TOGETHER, TOGETHER, TRAVEL } from "@/tests/prices";
 
 /* The details step's two silent stops (site audit, 2026-12-27): a wrong phone says so at its own field, and a place outside
    the studio says what travel costs before the deposit. */
@@ -119,7 +119,7 @@ describe("the extras", () => {
     expect(total()).toBe("$650");
   });
 
-  it("offer the backdrop at the client's place only, off again with another place, and leave the deposit alone", async () => {
+  it("offer the backdrop at the client's place only, off again with another place, and the deposit with it", async () => {
     await openWall("11:00 AM");
     const row = () => screen.queryByRole("button", { name: "Studio backdrop on location" });
     const at = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
@@ -132,9 +132,11 @@ describe("the extras", () => {
     expect(row()!.closest(".bx-row")!.textContent).toContain(`$${EXTRAS.backdrop}, needs a large room or rented studio`);
     fireEvent.click(row()!);
     expect(total()).toBe(`$${650 + EXTRAS.backdrop}`);
-    expect(document.querySelector("footer")!.textContent).toBe(bar);
+    expect(document.querySelector("footer")!.textContent).toBe(`Continue $${half(PRICES.portraits + EXTRAS.backdrop)} deposit`);
     at("Outdoor");
     expect(total()).toBe("$650");
+    expect(document.querySelector("footer")!.textContent).toBe(bar);
+    expect(screen.queryByText(/^Half holds the date/)).toBeNull();
     at("Your location");
     expect(row()!.getAttribute("aria-pressed")).toBe("false");
     expect(total()).toBe("$650");
@@ -160,7 +162,7 @@ describe("Portraits with digitals", () => {
   };
   const add = () => screen.getByRole("button", { name: "Portraits, same visit" });
   const bar = () => document.querySelector("footer")!.textContent;
-  const half = `Half holds the date. The other $${TOTAL / 2} is due after the shoot.`;
+  const halfLine = `Half holds the date. The other $${TOTAL / 2} is due after the shoot.`;
 
   it("raises the deposit to half when picked, and puts it back", async () => {
     await open("11:00 AM");
@@ -172,10 +174,10 @@ describe("Portraits with digitals", () => {
     fireEvent.click(add());
     expect(document.querySelector(".bx-total output")!.textContent).toBe(`$${TOTAL}`);
     expect(bar()).toBe(`Continue $${TOTAL / 2} deposit`);
-    expect(screen.getByText(half)).toBeTruthy();
+    expect(screen.getByText(halfLine)).toBeTruthy();
     fireEvent.click(add());
     expect(bar()).toBe(`Continue $${DEPOSITS.digitals} deposit`);
-    expect(screen.queryByText(half)).toBeNull();
+    expect(screen.queryByText(halfLine)).toBeNull();
   });
 
   it("is not offered at a time with room for the digitals alone", async () => {

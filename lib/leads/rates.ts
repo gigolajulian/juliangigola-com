@@ -84,8 +84,8 @@ const extra = (id: keyof typeof EXTRA_PRICE, name: string): DeskRate => {
     sub: `With ${on.map((s) => s.name).join(", ")}`,
     price: EXTRA_PRICE[id],
     says: {
-      "Booking page": `Adds ${price}`,
-      "Confirmation email": "On the balance",
+      "Booking page": `Adds ${price}. Deposit half of the total`,
+      "Confirmation email": "Half of the total paid, half due after the shoot",
       Invoices: `${price} in the total`,
       Contracts: "In the total",
     },
@@ -124,7 +124,7 @@ export const SITE_RATES: DeskRate[] = [
   { ...extra("backdrop", "Studio backdrop on location"), sub: "With Portraits and Headshots at the client's place, on top of travel" },
   {
     ...extra("editorial", "Portraits, same visit"),
-    // Portraits' own length and photos, and its price less the discount. The one extra that changes the deposit.
+    // Portraits' own length and photos, and its price less the discount.
     sub: join(`With ${SESSIONS[DIGITALS].name}`, photosOf("portraits"), `${minutesOfExtra("editorial")} more minutes`),
     says: {
       "Booking page": `Adds ${usd(EXTRA_PRICE.editorial)}. ${usd(depositWith("digitals", "editorial"))} deposit, half of the total`,
@@ -137,7 +137,7 @@ export const SITE_RATES: DeskRate[] = [
   },
   {
     ...extra("modeltest", "Model test, same visit"),
-    // The model test's hour with the pair's own count of photos, and its price less the discount. Changes the deposit too.
+    // The model test's hour with the pair's own count of photos, and its price less the discount.
     sub: join(`With ${SESSIONS[DIGITALS].name}`, MODEL_TEST_PHOTOS, `${minutesOfExtra("modeltest")} more minutes`),
     photos: MODEL_TEST_PHOTOS,
     says: {
