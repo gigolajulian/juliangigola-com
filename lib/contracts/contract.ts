@@ -166,7 +166,8 @@ export function contractFill(body: string, l: ForContract, { today = new Date().
     usage,
     ...base,
     fee: l.quote ?? base?.fee,
-    deposit: rate && !own ? base?.deposit : (theirs ?? base?.deposit),
+    // 0 is a quote from his own lines with no deposit set yet (`newQuote`): left open for him, never filled as $0.
+    deposit: rate && !own ? base?.deposit : theirs === 0 ? undefined : (theirs ?? base?.deposit),
     ...(booked ? { ...booked, terms: "booked" as const } : l.quote !== undefined ? { terms: "quoted" as const } : {}),
     // A gift paid for this session: what it cost is not on the lead, so he sets it.
     ...(l.paidInFull ? { fee: undefined, deposit: undefined, terms: "booked" as const } : {}),
