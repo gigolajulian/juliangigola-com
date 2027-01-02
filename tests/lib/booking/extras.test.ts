@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  atClient,
+  atStudio,
   cleanExtras,
   depositWith,
   extraWords,
+  extrasAt,
   extrasTotal,
   keptExtras,
   longerBy,
@@ -10,6 +13,7 @@ import {
   offersOf,
   owedOn,
   pairOf,
+  plusTravel,
   promises,
   ruleFor,
 } from "@/lib/booking/extras";
@@ -41,6 +45,28 @@ describe("extras", () => {
     expect(extrasTotal("graduation", "second,time,rush")).toBe(EXTRAS.second + EXTRAS.time + EXTRAS.rush);
     expect(extraWords("graduation", "second,time")).toEqual(["second graduate", "30 more minutes for a third outfit"]);
     expect(extraWords("headshots", "time")).toEqual(["30 more minutes for one more look"]);
+  });
+
+  it("sells the backdrop at the client's own place only, on the balance", () => {
+    for (const slug of ["portraits", "headshots"] as const) {
+      expect(extrasTotal(slug, "backdrop")).toBe(EXTRAS.backdrop);
+      expect(depositWith(slug, "backdrop")).toBe(DEPOSITS[slug]);
+    }
+    expect(extraWords("headshots", "backdrop")).toEqual(["studio backdrop on location"]);
+    expect(cleanExtras("graduation", "backdrop")).toBe("");
+    for (const where of ["Your location: Palo Alto", "Your location", "On location: 1 Main St"]) {
+      expect(atClient(where)).toBe(true);
+      expect(extrasAt("portraits", "rush,backdrop", where)).toBe("backdrop,rush");
+    }
+    for (const where of [undefined, "", "Studio", "Outdoor: Your location", "Outdoor: On location, Main St", "In studio"])
+      expect(extrasAt("portraits", "rush,backdrop", where), String(where)).toBe("rush");
+  });
+
+  it("reads a studio the client rents as their place, never as mine", () => {
+    for (const where of ["Studio", "In studio", "Studio in San Jose."]) expect([atStudio(where), plusTravel(where)]).toEqual([true, ""]);
+    for (const where of ["Your location: Rented studio, Oakland", "On location: My studio", "Outdoor: by the studio", "On campus: Studio Theatre"])
+      expect([atStudio(where), plusTravel(where)]).toEqual([false, ", plus any travel"]);
+    expect([atStudio(undefined), plusTravel(undefined)]).toEqual([false, ""]);
   });
 
   it("lengthens the session by the half hour, and leaves the rule itself alone", () => {

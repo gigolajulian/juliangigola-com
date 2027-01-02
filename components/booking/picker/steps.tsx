@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { depositWith, extraLines, extraMinutes, extrasTotal, extraWords, pairOf, parseExtras } from "@/lib/booking/extras";
+import { atClient, atStudio, depositWith, extraLines, extraMinutes, extrasTotal, extraWords, pairOf, parseExtras } from "@/lib/booking/extras";
 import { ExtrasPicker } from "@/components/booking/picker/extras-picker";
 import { cn, emailProblem } from "@/lib/utils";
 import { FoundMe } from "@/components/booking/found-me";
@@ -245,9 +245,9 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     const price = skin.from != null ? `$${skin.from}` : "Quoted";
     const more = extraLines(slug, extras);
     const total = skin.from != null ? skin.from + extrasTotal(slug, extras) : null;
-    const away = !!booked.where && !/studio/i.test(booked.where);
+    const away = !!booked.where && !atStudio(booked.where);
     // where the shoot is and what it gets, above the bill (review I3); the place as the done step words it
-    const place = full ? full.place.replace(/\.$/, "") : !booked.where || /studio/i.test(booked.where) ? "San Jose studio" : booked.where;
+    const place = full ? full.place.replace(/\.$/, "") : !booked.where || atStudio(booked.where) ? "San Jose studio" : booked.where;
     return (
       <DepositStep
         shell={(p) => shell({ ...p, back: wall ? () => backTo("form") : undefined })}
@@ -319,7 +319,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     );
   }
   if (step === "done") {
-    const studio = !booked.where || /studio/i.test(booked.where);
+    const studio = !booked.where || atStudio(booked.where);
     const lines = paid
       ? [
           `${weekdayDateLabel(date)}, ${range}, ${duration(long)}.`,
@@ -462,7 +462,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
     };
     const keepLine =
       paid && !full ? <p className="lbl mute">If you leave before paying, I keep your email to send you the link back.</p> : null;
-    const where = at && !/studio/i.test(at);
+    const where = at && !atStudio(at);
     const total = skin.from != null ? skin.from + extrasTotal(slug, extras) : null;
     return (
       <form
@@ -562,7 +562,7 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                   ? f("detail", asking, {
                       hint: (
                         <>
-                          {at === "Your location" || at === "On location" ? `${LIGHTS_NOTE} ` : null}
+                          {atClient(at) ? `${LIGHTS_NOTE} ` : null}
                           {TRAVEL_NOTE}
                           <div className="bill mt-2">
                             {TRAVEL_ROWS.map(([far, fee]) => (
@@ -571,7 +571,8 @@ export function BookSteps({ c, l }: { c: CardCtx & { skin: StepsSkin }; l: Retur
                               </div>
                             ))}
                           </div>
-                          <p className="mt-2">{SETUP_NOTE}</p>
+                          {/* without the photos there are no Extras to pick it from */}
+                          {atClient(at) && !wall ? <p className="mt-2">{SETUP_NOTE}</p> : null}
                         </>
                       ),
                     })

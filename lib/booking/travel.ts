@@ -1,3 +1,4 @@
+import { EXTRA_PRICE } from "@/lib/booking/extras";
 import { RATES } from "@/lib/rates";
 
 /** What travel adds to a session outside the studio, one way from downtown San Jose (Julian, 2026-12-27).
@@ -7,9 +8,8 @@ export const TRAVEL_NEAR = RATES.travel.near;
 export const TRAVEL_NEAR_MILES = RATES.travel.nearMiles;
 export const TRAVEL_FAR = RATES.travel.far;
 export const TRAVEL_FAR_MILES = RATES.travel.farMiles;
-/** Lights and a seamless set up away from my studio, in a studio the client rents or a room big enough. My lights are included (Julian, 2026-12-31). */
-export const TRAVEL_SETUP = RATES.travel.setup;
-export const SETUP_NOTE = `A studio set away from mine, with my lights and a seamless in a rented studio or a room big enough, adds $${TRAVEL_SETUP} for setup and teardown, on top of travel.`;
+/** The `backdrop` extra (`lib/booking/extras.ts`) where a page quotes travel. */
+export const SETUP_NOTE = `A studio backdrop on location adds $${EXTRA_PRICE.backdrop}.`;
 export const TRAVEL_NOTE = "Travel from downtown San Jose:";
 export const TRAVEL_ROWS: [string, string][] = [
   [`Up to ${TRAVEL_MILES} miles`, "Included"],

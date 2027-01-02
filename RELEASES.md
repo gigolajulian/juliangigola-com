@@ -6,6 +6,10 @@ version is version.json's (set at each release to the same number as its tag);
 
 ## Unreleased
 
+## v3.0.725
+
+A studio backdrop on location can be added when booking Portraits or Headshots, for $150.
+
 ## v3.0.724
 
 The footer on contract and proof pages shows the current year.

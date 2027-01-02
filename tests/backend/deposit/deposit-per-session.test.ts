@@ -89,7 +89,7 @@ beforeEach(() => {
   });
 });
 
-const body = (slug: string, extras?: string) => ({
+const body = (slug: string, extras?: string, where = "Studio") => ({
   slug,
   ...(extras ? { extras } : {}),
   start: WHEN,
@@ -97,15 +97,15 @@ const body = (slug: string, extras?: string) => ({
   name: "QA Test",
   email: "qa@example.com",
   phone: "+14085550100",
-  where: "Studio",
+  where,
   amount: 1,
 });
 /** `shown`: the deposit the page had on its button; null for a page from before it said. */
-const open = (slug: string, extras?: string, shown: number | null = depositWith(slug, extras)) =>
+const open = (slug: string, extras?: string, shown: number | null = depositWith(slug, extras), where?: string) =>
   start(
     new Request("https://juliangigola.com/api/deposit", {
       method: "POST",
-      body: JSON.stringify({ ...body(slug, extras), ...(shown === null ? {} : { shown }) }),
+      body: JSON.stringify({ ...body(slug, extras, where), ...(shown === null ? {} : { shown }) }),
     }),
   );
 
@@ -294,6 +294,30 @@ describe("extras", () => {
     expect(lead.quote).toBe(total);
     // what a new gallery reads to tell this client from an earlier one (lib/proofs/terms.ts)
     expect(lead.events.find((e) => e.kind === "booking")!.total).toBe(total);
+  });
+
+  it.each(["portraits", "headshots"] as const)("%s with the backdrop at the client's place: on the balance, the same figure everywhere", async (slug) => {
+    const where = `${slug === "portraits" ? "Your" : "On"} location: a rented studio, Oakland`;
+    expect((await open(slug, "backdrop", undefined, where)).status).toBe(200);
+    const form = stripeCalls.find((c) => c.url.endsWith("/payment_intents"))!.form;
+    const total = PRICES[slug] + EXTRAS.backdrop;
+    expect([form.get("amount"), form.get("metadata[extras]"), form.get("metadata[total]")]).toEqual([String(DEPOSITS[slug] * 100), "backdrop", String(total)]);
+    expect((await pay(slug, DEPOSITS[slug] * 100, { where })).status).toBe(200);
+    const due = `$${total - DEPOSITS[slug]}, plus any travel`;
+    expect(events[0].description).toContain("Extras: studio backdrop on location");
+    expect(events[0].description).toContain(`Due after the shoot: ${due}.`);
+    const confirm = String(client.sent.at(-1)!.text);
+    expect(confirm).toContain("Extras: studio backdrop on location");
+    expect(confirm).toContain(`The balance, ${due}, is due after the shoot.`);
+    expect(confirm).not.toContain("I send the studio address");
+    expect(String(mail.sent.at(-1)!.text)).toContain(`Due after the shoot: ${due}.`);
+    expect((await leadOf(ctx.env.INBOX as FakeKV, "qa@example.com"))!.quote).toBe(total);
+  });
+
+  it.each(["Studio", "Outdoor: Your location"])("never charge the backdrop at %s, whatever the request names", async (where) => {
+    await open("portraits", "backdrop", undefined, where);
+    const form = stripeCalls.find((c) => c.url.endsWith("/payment_intents"))!.form;
+    expect([form.get("metadata[extras]"), form.get("metadata[total]")]).toEqual([null, String(PRICES.portraits)]);
   });
 
   it("a move keeps the extra half hour, and refuses a time without room for it", async () => {
