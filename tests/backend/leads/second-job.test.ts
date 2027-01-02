@@ -226,6 +226,18 @@ describe("money that came in after the first job closed, before the next one ope
   });
 });
 
+describe("a move Claude took back on a delivered lead", () => {
+  it("changes nothing for the session booked before it, when they write later", async () => {
+    await put(applyLeadEvent(applyLeadEvent(first(), EMAIL, { event: on("11-10", "payment", { ref: "pi_JobTwo02", note: "Deposit", amount: 200 }) }), EMAIL, { event: on("11-10", "booking", { ref: "bk2", deposit: 200 }), deposit: link("pi_JobTwo02"), when: "2026-11-20T20:00:00Z" }));
+    vi.setSystemTime(Date.parse("2026-12-01T18:00:00Z"));
+    ok(await setStage(kv as never, s, id, "Replied"));
+    ok(await undoLast(kv as never, s, id));
+    vi.setSystemTime(NOW);
+    await put(again(await read()));
+    expect([paidUpFront(await read()), paidUpFront(await read(), Q1.at)]).toEqual([200, PAID]);
+  });
+});
+
 describe("the same job", () => {
   it("a quote asked for again on a lead that has paid comes back, and its deposit stays", async () => {
     await put(first({ stage: "Confirmed", events: first().events.slice(0, 2) }));

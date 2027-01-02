@@ -452,13 +452,17 @@ export function replay(log: LeadEvent[]): { at?: Stage; before?: Stage; outcome?
 /** Where a lead at the old stage Lost stood before it. */
 export const stalledAt = (log: LeadEvent[]): Stage | undefined => replay(log).before;
 
-/** What opened the job at hand on a lead that had closed, or none: its first job, or a log that does not say. A move Claude took back
-    opened nothing. `booking`: a session booked on the site counts too; it moves no stage, but its money is a new job's. */
+/** The log without the moves Claude took back, nor the lines that took them back: they opened and closed nothing. */
+function stoodBy(all: LeadEvent[]): LeadEvent[] {
+  const undone = new Set(all.flatMap((e) => (e.ref?.startsWith("undo:") ? [e.ref.slice(5), e.ref] : [])));
+  return all.filter((e) => !((e.kind === "stage" || e.kind === "outcome") && e.ref && undone.has(e.ref)));
+}
+/** What opened the job at hand on a lead that had closed, or none: its first job, or a log that does not say. `booking`: a session booked on the site counts too; it moves no stage, but its money is a new job's. */
 export function jobStart(all: LeadEvent[], booking = false): LeadEvent | undefined {
-  const undone = new Set(all.flatMap((e) => (e.ref?.startsWith("undo:") ? [e.ref.slice(5)] : [])));
-  return all.findLast((e, i) => {
-    if (!(e.kind === "inquiry" || e.kind === "stage" || (booking && e.kind === "booking")) || (e.ref && undone.has(e.ref))) return false;
-    return opensMoney(standing(all.slice(0, i)), e.kind, isStage(e.note) ? e.note : undefined);
+  const log = stoodBy(all);
+  return log.findLast((e, i) => {
+    if (!(e.kind === "inquiry" || e.kind === "stage" || (booking && e.kind === "booking"))) return false;
+    return opensMoney(standing(log.slice(0, i)), e.kind, isStage(e.note) ? e.note : undefined);
   });
 }
 const standing = (log: LeadEvent[]): Partial<Standing> => {
@@ -491,9 +495,10 @@ export function withJob(l: Lead, all: LeadEvent[] = l.events): Lead {
   const opened = jobStart(all, true);
   if (!opened) return l;
   // Back from the line that opened it, to the one that closed the job before.
-  let i = all.indexOf(opened) - 1;
-  while (i > 0 && opensMoney(standing(all.slice(0, i)), "booking")) i--;
-  const { at } = all[i];
+  const log = stoodBy(all);
+  let i = log.indexOf(opened) - 1;
+  while (i > 0 && opensMoney(standing(log.slice(0, i)), "booking")) i--;
+  const { at } = log[i];
   return at > (l.job?.at ?? "") ? { ...l, ...moneyOfNew(l, at, all) } : l;
 }
 
