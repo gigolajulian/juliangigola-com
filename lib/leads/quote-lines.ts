@@ -138,9 +138,11 @@ export function depositOfLines(lines: InvoiceLine[]): number | undefined {
   const { k, p } = sessions.find(({ p }) => same(p.name, lines[at].desc))!;
   const extras: ExtraKey[] = k === "digitals-and-portraits" ? ["editorial"] : k === "digitals-and-model-test" ? ["modeltest"] : [];
   for (const l of lines.filter((_, i) => i !== at)) {
-    if (/^travel\b/i.test(l.desc.trim()) || (same(l.desc, PHOTOS) && l.rate === EXTRA_PHOTO)) continue;
-    const x = QUOTE_EXTRAS.find((e) => [EXTRA_NAME.get(e)!, extraName(p.event, e)].some((n) => same(n, l.desc)) && costs(l, EXTRA_PRICE[e]));
-    if (!x || extras.includes(x) || !offersOf(p.event).includes(x)) return undefined;
+    if (/^travel\b/i.test(l.desc.trim()) || same(l.desc, PHOTOS)) continue;
+    const x = offersOf(p.event).find((e) => [EXTRA_NAME.get(e) ?? "", extraName(p.event, e)].some((n) => same(n, l.desc)) && costs(l, EXTRA_PRICE[e]));
+    // One of the two goes with digitals, never both.
+    const pair = (e: ExtraKey) => (PAIRS as readonly string[]).includes(e);
+    if (!x || extras.includes(x) || (pair(x) && extras.some(pair))) return undefined;
     extras.push(x);
   }
   return depositWith(p.event, extras.join(","));

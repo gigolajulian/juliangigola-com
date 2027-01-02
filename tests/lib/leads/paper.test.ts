@@ -3,7 +3,7 @@ import { canCancel, cancelInvoice, depositOnQuote, draftOf, editPaper, makePaper
 import { depositOfLead, deskTotals, invoiceState, pageWords, quoteState, stateChip, type Invoice, type Quote } from "@/lib/leads/invoice";
 import { docOf, docOffer } from "@/lib/leads/doc-send";
 import { applyLeadEvent, type Lead, type LeadEvent } from "@/lib/leads/leads";
-import { depositWith, extraName, offersOf } from "@/lib/booking/extras";
+import { depositWith, EXTRA_PRICE, extraName, offersOf } from "@/lib/booking/extras";
 import { depositOfLines, QUOTE_EXTRAS, QUOTE_SESSIONS, quoteLines } from "@/lib/leads/quote-lines";
 import { DEPOSITS, EXTRAS, half, PRICES, TEST_TOGETHER, TOGETHER, TRAVEL } from "@/tests/prices";
 
@@ -49,9 +49,18 @@ describe("the deposit on a quote", () => {
     expect(of([portraits], { kind: "headshots" })).toBe(DEPOSITS.portraits);
   });
 
+  it("reads a digitals visit typed as two lines, and never with both of its pairs", () => {
+    const digitals = L("Studio digitals", TOGETHER - EXTRA_PRICE.editorial);
+    const same = L(extraName("digitals", "editorial"), EXTRA_PRICE.editorial);
+    expect(depositOfLines([digitals, same])).toBe(TOGETHER / 2);
+    expect(depositOfLines([digitals, same, L(extraName("digitals", "modeltest"), EXTRA_PRICE.modeltest)])).toBeUndefined();
+  });
+
   it("leaves travel and extra photos on the balance: booking takes neither", () => {
     expect(of([portraits, backdrop, L("Travel to Oakland", TRAVEL.near)])).toBe(both);
     expect(of([portraits, L("Extra retouched photos", 25, 5)])).toBe(DEPOSITS.portraits);
+    // The desk's form saves each line as one amount.
+    expect(of([portraits, backdrop, L("Extra retouched photos", 100)])).toBe(both);
   });
 
   it("leaves his own amounts as they were: the session's deposit, none set, or what was paid", () => {

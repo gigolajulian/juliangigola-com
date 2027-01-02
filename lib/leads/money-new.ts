@@ -61,8 +61,8 @@ export async function newQuote(c: Ctx, id: string, ask: QuoteAsk & { note?: unkn
   // The newest live quote, sent or not: the same ask again after it went out must not replace it and clear their yes.
   const open = [...(l.quotes ?? [])].reverse().find((q) => !q.invoicedAs && !q.replacedBy);
   const says = (ls: Invoice["lines"]) => JSON.stringify(ls.map((x) => [x.desc, x.sub ?? "", x.qty, x.rate]));
-  // One not sent yet with a deposit from before extras counted is made again at today's.
-  const stands = !!open && (ask.lines !== undefined || isOut(l, open) || open.deposit === depositOnQuote(l, lines));
+  // One not sent yet with a deposit from before extras counted is made again at today's, unless they said yes or paid.
+  const stands = !!open && (ask.lines !== undefined || isOut(l, open) || !!l.quoteYes || paidUpFront(l) > 0 || open.deposit === depositOnQuote(l, lines));
   if (open && stands && says(open.lines) === says(lines) && JSON.stringify(open.b?.note) === JSON.stringify(note))
     return { quote: out(open), deposit: open.deposit, again: true, desk: deskLink(id) };
   const photo = await photoFor(c, l, typeof ask.session === "string" ? (ask.session as QuoteSession) : undefined);
