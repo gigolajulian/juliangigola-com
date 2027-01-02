@@ -12,7 +12,7 @@ import { openLead, UNOPENABLE } from "@/lib/leads/lead-store";
 import { leadUrl } from "@/lib/leads/lead-push";
 import { handPayments, type Lead } from "@/lib/leads/leads";
 import { keepPhoto } from "@/lib/leads/photo-store";
-import { checkLines, depositOf, noteRows, QUOTE_LINES, quoteLines, shotOf, underCeiling, type QuoteAsk, type QuoteSession } from "@/lib/leads/quote-lines";
+import { ASK_JULIAN, checkLines, depositOf, noteRows, QUOTE_LINES, quoteLines, shotOf, underCeiling, type QuoteAsk, type QuoteSession } from "@/lib/leads/quote-lines";
 import type { InboxKV as KV } from "@/lib/kv";
 import type { Sealer } from "@/lib/seal";
 
@@ -67,7 +67,8 @@ export async function newQuote(c: Ctx, id: string, ask: QuoteAsk & { note?: unkn
   const days = docDays(c.now);
   const page = { date: days.date, lines, paid: 0, b: { ...pageOf(l, lines, days.due, shootDay(l)), note, ...photo } };
   // The quoted session's deposit, as the booking page would take it, unless one is paid already (then the desk's rule keeps it).
-  const deposit = paidUpFront(l) ? undefined : depositOf(ask.session);
+  // A quote from his lines has no deposit of its own until he says one: the page then reads "A deposit holds the date".
+  const deposit = paidUpFront(l) ? undefined : ask.lines !== undefined ? 0 : depositOf(ask.session);
   const r = await patchLead(c.kv, c.s, { id, rev: l.rev ?? 0, quoteDoc: page, quote: subtotal(lines) }, { by: "claude", deposit });
   if ("error" in r) return { error: r.error };
   const q = r.lead.quotes!.at(-1)!;
@@ -78,9 +79,11 @@ export async function newQuote(c: Ctx, id: string, ask: QuoteAsk & { note?: unkn
 
 /** make_invoice: a draft invoice from the newest live quote (with `extra` lines on top), or from `lines` when there is none.
  *  The deposits paid come off once. Never more than the quote without extra lines; never with nothing left to pay. */
-export async function newInvoice(c: Ctx, id: string, ask: { extra?: unknown; lines?: unknown }) {
+export async function newInvoice(c: Ctx, id: string, ask: { extra?: unknown; lines?: unknown; fromJulian?: unknown }) {
   const l = await leadOf(c, id);
   if ("error" in l) return l;
+  // Any amount beyond the quote's own is his: never a rate a model filled in.
+  if ((ask.lines !== undefined || ask.extra !== undefined) && ask.fromJulian !== true) return { error: ASK_JULIAN() };
   const doc = docOf(l, "invoice", c.now);
   if (doc.made) {
     if (ask.extra !== undefined || ask.lines !== undefined) return { error: `Invoice ${doc.made.no} is made and not sent. Change it on the desk.` };

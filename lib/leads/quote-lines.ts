@@ -78,17 +78,24 @@ export function checkLines(raw: unknown, most: number): InvoiceLine[] | { error:
 export const underCeiling = (lines: InvoiceLine[]) =>
   subtotal(lines) > CEILING ? { error: `${usd(subtotal(lines))} is over the ${usd(CEILING)} a paper from here may come to. Make it on the desk.` } : lines;
 
-export type QuoteAsk = { session?: unknown; photos?: unknown; extras?: unknown; lines?: unknown };
+/** `fromJulian`: every amount on the lines was typed by Julian in the chat. Lines are never priced from rates or by a model:
+    weddings and other jobs by quote are his to price (Julian, 2027-01-01: rates have changed since his last wedding). */
+export type QuoteAsk = { session?: unknown; photos?: unknown; extras?: unknown; lines?: unknown; fromJulian?: unknown };
+/** The refusal when a price would have to come from anywhere but Julian. */
+export const ASK_JULIAN = (what = "Those amounts") => `${what} are priced by Julian. Tell me the amounts.`;
 
 /** The quote's lines: a session by its slug with the photos and extras asked, priced from the site, or lines given. */
 export function quoteLines(a: QuoteAsk): InvoiceLine[] | { error: string } {
   if (a.lines !== undefined) {
-    if (a.session !== undefined || a.photos !== undefined || a.extras !== undefined) return { error: "A session or lines, not both." };
+    // A session by quote may name the lines' job (its photo on the page); a priced one may not, or its rate would be typed over.
+    const byQuote = a.session !== undefined && (QUOTE_SESSIONS as readonly unknown[]).includes(a.session) && priced(a.session as QuoteSession).price === null;
+    if ((a.session !== undefined && !byQuote) || a.photos !== undefined || a.extras !== undefined) return { error: "A session or lines, not both." };
+    if (a.fromJulian !== true) return { error: ASK_JULIAN(byQuote ? `${priced(a.session as QuoteSession).name}` : undefined) };
     return checkLines(a.lines, QUOTE_LINES);
   }
   if (!(QUOTE_SESSIONS as readonly unknown[]).includes(a.session)) return { error: `Name the session: ${QUOTE_SESSIONS.join(", ")}. Or give lines.` };
   const p = priced(a.session as QuoteSession);
-  if (p.price === null) return { error: `${p.name} is by quote: give the lines and prices.` };
+  if (p.price === null) return { error: ASK_JULIAN(p.name) };
   const has = photoCount(p.photos ? [p.photos] : []);
   const lines: InvoiceLine[] = [{ desc: p.name, qty: 1, rate: p.price, ...(p.photos ? { sub: p.photos.replace(/^(\d+) or more/, "$1+") } : {}) }];
   if (a.photos !== undefined) {

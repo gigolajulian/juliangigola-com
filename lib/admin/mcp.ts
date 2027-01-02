@@ -72,7 +72,7 @@ export const TOOLS = [
   },
   {
     name: "make_quote",
-    description: `Files a draft quote on a lead and answers its number, lines, total and the desk link, where its PDF opens. ${ASKED} Name the session and the server prices it from the site's rates: photos is the total retouched photos (more than included are $25 each), extras from the booking page. A wedding or other job by quote: give lines instead. At most ${QUOTE_LINES} lines and $${CEILING.toLocaleString("en-US")}. A newer quote replaces the open one; the same quote again makes nothing new. It sends nothing.`,
+    description: `Files a draft quote on a lead and answers its number, lines, total and the desk link, where its PDF opens. ${ASKED} Name the session and the server prices it from the site's rates: photos is the total retouched photos (more than included are $25 each), extras from the booking page. Weddings and other jobs by quote are priced by Julian: give lines only with the amounts he typed, and fromJulian true; otherwise ask him. At most ${QUOTE_LINES} lines and $${CEILING.toLocaleString("en-US")}. A newer quote replaces the open one; the same quote again makes nothing new. It sends nothing.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -80,7 +80,8 @@ export const TOOLS = [
         session: { type: "string", enum: QUOTE_SESSIONS },
         photos: { type: "integer", description: "Retouched photos in all, e.g. 20." },
         extras: { type: "array", items: { type: "string", enum: QUOTE_EXTRAS } },
-        lines: lines(QUOTE_LINES, "Instead of session: each line as it goes on the page."),
+        lines: lines(QUOTE_LINES, "Instead of a priced session: each line as it goes on the page, at Julian's own amounts. For weddings, with session weddings."),
+        fromJulian: { type: "boolean", description: "true only when Julian typed every amount on the lines in this chat. Never fill in a rate yourself." },
         note: { type: "string", description: "A short note on the page, about 130 characters. Default: Thank you." },
       },
       required: ["lead"],
@@ -89,13 +90,14 @@ export const TOOLS = [
   },
   {
     name: "make_invoice",
-    description: `Files a draft invoice on a lead, after the shoot, and answers its number, lines, the deposit taken off, what is left and the desk link. ${ASKED} It bills the newest live quote as it stands, less the deposits paid; give extra for lines on top of the quote (more photos, more time). Only with no live quote, give lines. It sends nothing and charges nothing.`,
+    description: `Files a draft invoice on a lead, after the shoot, and answers its number, lines, the deposit taken off, what is left and the desk link. ${ASKED} It bills the newest live quote as it stands, less the deposits paid; give extra for lines on top of the quote (more photos, more time). Only with no live quote, give lines. Extra and lines carry Julian's own amounts only, with fromJulian true. It sends nothing and charges nothing.`,
     inputSchema: {
       type: "object",
       properties: {
         ...lead.properties,
         extra: lines(QUOTE_LINES, "Lines on top of the quote's own."),
         lines: lines(MAX_INVOICE_ROWS, "Only when the lead has no live quote."),
+        fromJulian: { type: "boolean", description: "true only when Julian typed every amount on extra or lines in this chat." },
       },
       required: ["lead"],
     },
@@ -128,9 +130,9 @@ async function call(name: unknown, args: Record<string, unknown>, c: Ctx) {
     if (typeof args.lead !== "string" || !args.lead) return fail("Which lead?");
     const r =
       name === "make_quote"
-        ? await newQuote(c, args.lead, { session: args.session, photos: args.photos, extras: args.extras, lines: args.lines, note: args.note })
+        ? await newQuote(c, args.lead, { session: args.session, photos: args.photos, extras: args.extras, lines: args.lines, note: args.note, fromJulian: args.fromJulian })
         : name === "make_invoice"
-          ? await newInvoice(c, args.lead, { extra: args.extra, lines: args.lines })
+          ? await newInvoice(c, args.lead, { extra: args.extra, lines: args.lines, fromJulian: args.fromJulian })
           : await moneyOf(c, args.lead);
     if ("error" in r) return fail(String(r.error));
     const said = "again" in r ? (r.again ? "That one was already open; nothing new was made." : "Filed as a draft on the desk. Nothing was sent.") : undefined;

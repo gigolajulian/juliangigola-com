@@ -27,14 +27,16 @@ describe("quoteLines", () => {
     ]);
   });
   it("refuses what it cannot price or would not fit", () => {
-    expect(total({ session: "weddings" })).toMatch(/by quote/);
+    expect(total({ session: "weddings" })).toBe("Weddings are priced by Julian. Tell me the amounts.");
+    expect(total({ lines: [{ desc: "Wedding day", rate: 4200 }] })).toMatch(/priced by Julian/);
+    expect(total({ session: "weddings", fromJulian: true, lines: [{ desc: "Wedding day", rate: 4200 }] })).toBe(4200);
     expect(total({ session: "brunch" })).toMatch(/Name the session/);
     expect(total({ session: "portraits", photos: 10 })).toMatch(/comes with 15/);
     expect(total({ session: "studio-digitals", photos: 20 })).toMatch(/no set count/);
     expect(total({ session: "graduation", photos: 30 })).toMatch(/no set count/);
     expect(total({ session: "headshots", extras: ["rush"] })).toMatch(/offers/);
     expect(total({ session: "portraits", photos: 20, extras: ["rush", "time"] })).toMatch(/At most 3/);
-    expect(total({ session: "portraits", lines: [{ desc: "x", rate: 1 }] })).toMatch(/not both/);
+    expect(total({ session: "portraits", fromJulian: true, lines: [{ desc: "x", rate: 1 }] })).toMatch(/not both/);
   });
 });
 

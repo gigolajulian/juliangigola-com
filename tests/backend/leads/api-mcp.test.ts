@@ -95,10 +95,10 @@ describe("POST /api/admin/mcp", () => {
       expect(await refused("make_quote", { lead: "nobody" })).toMatch(/No such lead/);
       const gone = await seed({ ...rowan, email: "gone@example.com", trashedAt: at } as Lead);
       expect(await refused("make_quote", { lead: gone.id, session: "portraits" })).toMatch(/No such lead/);
-      expect(await refused("make_quote", { lead: id, lines: [] })).toMatch(/at least one/);
-      expect(await refused("make_quote", { lead: id, lines: [{ desc: "Discount", rate: -100 }] })).toMatch(/over \$0/);
-      expect(await refused("make_quote", { lead: id, lines: [{ desc: "Wedding", rate: 72500 }] })).toMatch(/Make it on the desk/);
-      expect(await refused("make_quote", { lead: id, session: "weddings" })).toMatch(/by quote/);
+      expect(await refused("make_quote", { lead: id, fromJulian: true, lines: [] })).toMatch(/at least one/);
+      expect(await refused("make_quote", { lead: id, fromJulian: true, lines: [{ desc: "Discount", rate: -100 }] })).toMatch(/over \$0/);
+      expect(await refused("make_quote", { lead: id, fromJulian: true, lines: [{ desc: "Wedding", rate: 72500 }] })).toMatch(/Make it on the desk/);
+      expect(await refused("make_quote", { lead: id, session: "weddings" })).toMatch(/priced by Julian/);
       expect(await refused("make_invoice", { lead: id })).toMatch(/No quote on this lead/);
     });
 
@@ -107,8 +107,8 @@ describe("POST /api/admin/mcp", () => {
       const { id, read } = await seed({ ...rowan, asks: [paid] } as unknown as Lead);
       const q = await tool("make_quote", { lead: id, session: "portraits" });
       // The quote's own lines again would double the bill: refused.
-      expect(await refused("make_invoice", { lead: id, lines: [{ desc: "Portraits", rate: 600 }] })).toMatch(/give extra/);
-      const inv = await tool("make_invoice", { lead: id, extra: [{ desc: "Extra retouched photos", qty: 4, rate: 25 }] });
+      expect(await refused("make_invoice", { lead: id, fromJulian: true, lines: [{ desc: "Portraits", rate: 600 }] })).toMatch(/give extra/);
+      const inv = await tool("make_invoice", { lead: id, fromJulian: true, extra: [{ desc: "Extra retouched photos", qty: 4, rate: 25 }] });
       expect(inv).toMatchObject({ again: false, invoice: { total: 700, depositOff: 300, left: 400 } });
       const l = await read();
       expect(l.quotes![0]).toMatchObject({ no: q.quote.no, invoicedAs: inv.invoice.no });
@@ -116,7 +116,7 @@ describe("POST /api/admin/mcp", () => {
       expect(l.events.at(-1)).toMatchObject({ kind: "invoice", by: "claude" });
       // A retry hands the same draft back; extra lines on it are refused.
       expect((await tool("make_invoice", { lead: id })).again).toBe(true);
-      expect(await refused("make_invoice", { lead: id, extra: [{ desc: "Rush", rate: 100 }] })).toMatch(/made and not sent/);
+      expect(await refused("make_invoice", { lead: id, fromJulian: true, extra: [{ desc: "Rush", rate: 100 }] })).toMatch(/made and not sent/);
       expect((await read()).invoices).toHaveLength(1);
     });
 
@@ -142,7 +142,7 @@ describe("POST /api/admin/mcp", () => {
 
     it("never files a second invoice while one is open, even sent or from lines", async () => {
       const { id } = await seed({ ...rowan, invoices: [{ no: "0127", at, date: "2027-01-01", lines: [{ desc: "Wedding", qty: 1, rate: 2500 }], paid: 0, sentAt: at }] } as unknown as Lead);
-      expect(await refused("make_invoice", { lead: id, lines: [{ desc: "Wedding", rate: 2500 }] })).toMatch(/Invoice 0127 is open/);
+      expect(await refused("make_invoice", { lead: id, fromJulian: true, lines: [{ desc: "Wedding", rate: 2500 }] })).toMatch(/Invoice 0127 is open/);
     });
 
     it("hands back a sent quote asked for again instead of replacing it, and puts the quoted session's deposit on it", async () => {
@@ -158,9 +158,26 @@ describe("POST /api/admin/mcp", () => {
       expect((await tool("make_quote", { lead: id, session: "headshots" })).deposit).toBe(200);
     });
 
+    it("never prices a wedding or any line by itself: the amounts are Julian's", async () => {
+      const { id, read } = await seed({ ...rowan, kind: "Weddings" } as Lead);
+      expect(await refused("make_quote", { lead: id, session: "weddings" })).toBe("Weddings are priced by Julian. Tell me the amounts.");
+      expect(await refused("make_quote", { lead: id, session: "weddings", lines: [{ desc: "Wedding day", rate: 4200 }] })).toMatch(/priced by Julian/);
+      expect(await refused("make_quote", { lead: id, lines: [{ desc: "Wedding day", rate: 4200 }] })).toMatch(/priced by Julian/);
+      expect(await refused("make_invoice", { lead: id, lines: [{ desc: "Wedding day", rate: 4200 }] })).toMatch(/priced by Julian/);
+      expect((await read()).quotes).toBeUndefined();
+      // With his amounts: filed, and no deposit figure until he says one.
+      const made = await tool("make_quote", { lead: id, session: "weddings", fromJulian: true, lines: [{ desc: "Wedding day", sub: "8 hours", rate: 4200 }] });
+      expect(made).toMatchObject({ again: false, quote: { total: 4200 } });
+      expect(made.deposit).toBeUndefined();
+      expect((await read()).quotes![0].deposit).toBe(0);
+      // Extra lines on an invoice are his too.
+      expect(await refused("make_invoice", { lead: id, extra: [{ desc: "Extra hour", rate: 300 }] })).toMatch(/priced by Julian/);
+      expect(await tool("make_invoice", { lead: id })).toMatchObject({ invoice: { total: 4200 } });
+    });
+
     it("refuses a rate that rounds to nothing", async () => {
       const { id } = await seed();
-      expect(await refused("make_quote", { lead: id, lines: [{ desc: "Print", rate: 0.004 }] })).toMatch(/over \$0/);
+      expect(await refused("make_quote", { lead: id, fromJulian: true, lines: [{ desc: "Print", rate: 0.004 }] })).toMatch(/over \$0/);
     });
   });
 });
