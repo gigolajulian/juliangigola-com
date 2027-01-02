@@ -4684,8 +4684,8 @@
     "result": "proven",
     "command": "npx vitest run --project backend tests/lib/admin/vouch.test.ts tests/lib/admin/access.test.ts tests/lib/admin/mcp.test.ts tests/backend/leads/api-mcp.test.ts",
     "break": ".bedrock/breaks/AUTHZ-2.patch",
-    "patch_sha256": "c9f4122febcf95e5e6291d8f3c59fa9cde76229c3a901d467c6080e5ef49a0ce",
-    "sha": "125b45be7ba7956caac4a3d86a81c4e11a530b28",
+    "patch_sha256": "10561b7db310780616c11bb79c3a8dbf03877df111da01fa3bbdf7beb8463f6d",
+    "sha": "de29ba0dd85f5933617b3ac00f0e6e9358453413",
     "files": {
       "lib/admin/mcp.ts": "2b09f10349d5324023963d796578bd8ef44c3896669c7830726c4cb68a8bdf73",
       "lightroom/ClientService.test.lua": "dd04f3cedab37060819bcdeb1b1be993e56980ce3694d30567445ab592285976",
@@ -5207,7 +5207,7 @@
       "tests/ui/portfolio-bar.spec.ts": "b0bf217a2eb76af3d781e340bb31d0024f2fa28069b3e682c94ef036a418861a",
       "tests/ui/ratios.ts": "a389f0034cfbcd52449a70693434d438ff4b4057008df2dc927a2be758263179"
     },
-    "seconds": 25.1,
+    "seconds": 28.1,
     "date": "2027-01-01",
     "bedrock": "2.11.0",
     "checklist": "2026.11.30.1"
@@ -17682,7 +17682,7 @@
     "command": "npx vitest run --project backend tests/backend/leads/claude-acts.test.ts tests/lib/admin/mcp.test.ts",
     "break": ".bedrock/breaks/AI-4.patch",
     "patch_sha256": "6c51ef59f61b6ee8c32fe199152d640e2409948d421e41a4a31c5f623c6d34e6",
-    "sha": "125b45be7ba7956caac4a3d86a81c4e11a530b28",
+    "sha": "de29ba0dd85f5933617b3ac00f0e6e9358453413",
     "files": {
       "lib/leads/claude-acts.ts": "ddc2e09aed1a5e46758b967138defd8caa8bb31da593ba803abfb75f17f6e8b1",
       "lightroom/ClientService.test.lua": "dd04f3cedab37060819bcdeb1b1be993e56980ce3694d30567445ab592285976",
@@ -18204,7 +18204,7 @@
       "tests/ui/portfolio-bar.spec.ts": "b0bf217a2eb76af3d781e340bb31d0024f2fa28069b3e682c94ef036a418861a",
       "tests/ui/ratios.ts": "a389f0034cfbcd52449a70693434d438ff4b4057008df2dc927a2be758263179"
     },
-    "seconds": 28.9,
+    "seconds": 23.2,
     "date": "2027-01-01",
     "bedrock": "2.11.0",
     "checklist": "2026.11.30.1"
