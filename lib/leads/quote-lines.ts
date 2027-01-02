@@ -3,7 +3,8 @@
  * (`SESSIONS`, `EXTRA_PRICE`, `EXTRA_PHOTO`), so a model only names the session. Pure, client-safe.
  * ─────────────────────────────────────────────────────────────── */
 import { SESSIONS, type SessionSlug } from "@/lib/booking/catalog";
-import { EXTRA_PRICE, offersOf, type ExtraKey } from "@/lib/booking/extras";
+import { depositWith, EXTRA_PRICE, offersOf, type ExtraKey } from "@/lib/booking/extras";
+import { depositFor } from "@/lib/leads/deposit-terms";
 import { MAX_INVOICE_ROWS, subtotal, usd, type InvoiceLine } from "@/lib/leads/invoice";
 import { BOTH, TEST_BOTH } from "@/lib/leads/rates";
 import { EXTRA_PHOTO, photoCount } from "@/lib/proofs/extra-photo";
@@ -68,7 +69,8 @@ export function checkLines(raw: unknown, most: number): InvoiceLine[] | { error:
     if (desc.length > 48) return { error: `"${desc.slice(0, 20)}..." is too long: 48 characters a line.` };
     if (sub.length > 60) return { error: "A line's second row fits 60 characters." };
     if (!(typeof qty === "number" && Number.isInteger(qty) && qty > 0 && qty <= 100)) return { error: "Quantity is a whole number from 1 to 100." };
-    if (!(typeof rate === "number" && Number.isFinite(rate) && rate > 0)) return { error: "Every rate is over $0." };
+    // Rounded first: 0.004 would be a $0 line.
+    if (!(typeof rate === "number" && Number.isFinite(rate) && cents(rate) > 0)) return { error: "Every rate is over $0." };
     lines.push({ desc, qty, rate: cents(rate), ...(sub ? { sub } : {}) });
   }
   return underCeiling(lines);
@@ -106,6 +108,15 @@ export function quoteLines(a: QuoteAsk): InvoiceLine[] | { error: string } {
   }
   if (lines.length > QUOTE_LINES) return { error: `At most ${QUOTE_LINES} lines fit on a quote.` };
   return underCeiling(lines);
+}
+
+/** What books the date for a quoted session, as the booking page takes it: a pair's is half the two, the rest the session's
+    own. None for a wedding or lines: the page then says the lead's, as the desk's quote does. */
+export function depositOf(k: unknown): number | undefined {
+  if (k === "digitals-and-portraits") return depositWith("digitals", "editorial");
+  if (k === "digitals-and-model-test") return depositWith("digitals", "modeltest");
+  if (!(QUOTE_SESSIONS as readonly unknown[]).includes(k) || k === "weddings") return undefined;
+  return depositFor(priced(k as QuoteSession).event);
 }
 
 /** The note under the total, in the page's three rows of 44, broken at spaces. Too long is refused, never cut. */

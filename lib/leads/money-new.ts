@@ -5,14 +5,14 @@
  * paper when it is opened. Prices come from the site's rates (`quote-lines.ts`), never from a model.
  * ─────────────────────────────────────────────────────────────── */
 import { docDays, docOf, pageOf } from "@/lib/leads/doc-send";
-import { balance, invoiceState, MAX_INVOICE_ROWS, paidIn, paidUpFront, quoteState, subtotal, type Crop, type Invoice, type Quote } from "@/lib/leads/invoice";
+import { balance, invoiceState, isOpen, MAX_INVOICE_ROWS, paidIn, paidUpFront, quoteState, subtotal, usd, type Crop, type Invoice, type Quote } from "@/lib/leads/invoice";
 import { patchLead } from "@/lib/leads/lead-patch";
 import { shootDay, ymdPT } from "@/lib/leads/lead-desk";
 import { openLead, UNOPENABLE } from "@/lib/leads/lead-store";
 import { leadUrl } from "@/lib/leads/lead-push";
 import { handPayments, type Lead } from "@/lib/leads/leads";
 import { keepPhoto } from "@/lib/leads/photo-store";
-import { checkLines, noteRows, QUOTE_LINES, quoteLines, shotOf, underCeiling, type QuoteAsk, type QuoteSession } from "@/lib/leads/quote-lines";
+import { checkLines, depositOf, noteRows, QUOTE_LINES, quoteLines, shotOf, underCeiling, type QuoteAsk, type QuoteSession } from "@/lib/leads/quote-lines";
 import type { InboxKV as KV } from "@/lib/kv";
 import type { Sealer } from "@/lib/seal";
 
@@ -57,19 +57,23 @@ export async function newQuote(c: Ctx, id: string, ask: QuoteAsk & { note?: unkn
   if ("error" in lines) return lines;
   const note = noteRows(ask.note);
   if ("error" in note) return note;
-  const open = docOf(l, "quote", c.now).made;
+  // The newest live quote, sent or not: the same ask again after it went out must not replace it and clear their yes.
+  const open = [...(l.quotes ?? [])].reverse().find((q) => !q.invoicedAs && !q.replacedBy);
   const says = (ls: Invoice["lines"]) => JSON.stringify(ls.map((x) => [x.desc, x.sub ?? "", x.qty, x.rate]));
   if (open && says(open.lines) === says(lines) && JSON.stringify(open.b?.note) === JSON.stringify(note))
-    return { quote: out(open), deposit: (open as Quote).deposit, again: true, desk: deskLink(id) };
+    return { quote: out(open), deposit: open.deposit, again: true, desk: deskLink(id) };
   const photo = await photoFor(c, l, typeof ask.session === "string" ? (ask.session as QuoteSession) : undefined);
   if ("error" in photo) return photo;
   const days = docDays(c.now);
   const page = { date: days.date, lines, paid: 0, b: { ...pageOf(l, lines, days.due, shootDay(l)), note, ...photo } };
-  const r = await patchLead(c.kv, c.s, { id, rev: l.rev ?? 0, quoteDoc: page, quote: subtotal(lines) }, { by: "claude" });
+  // The quoted session's deposit, as the booking page would take it, unless one is paid already (then the desk's rule keeps it).
+  const deposit = paidUpFront(l) ? undefined : depositOf(ask.session);
+  const r = await patchLead(c.kv, c.s, { id, rev: l.rev ?? 0, quoteDoc: page, quote: subtotal(lines) }, { by: "claude", deposit });
   if ("error" in r) return { error: r.error };
   const q = r.lead.quotes!.at(-1)!;
   const replaced = (r.lead.quotes ?? []).filter((x) => x.replacedBy === q.no && !l.quotes?.find((y) => y.no === x.no)?.replacedBy).map((x) => x.no);
-  return { quote: out(q), deposit: q.deposit, again: false, replaced, desk: deskLink(id) };
+  // A quote from lines (a wedding) prints the lead's deposit, as the desk's does: not handed to Claude as a figure to use.
+  return { quote: out(q), ...(ask.lines === undefined ? { deposit: q.deposit } : {}), again: false, replaced, desk: deskLink(id) };
 }
 
 /** make_invoice: a draft invoice from the newest live quote (with `extra` lines on top), or from `lines` when there is none.
@@ -82,6 +86,9 @@ export async function newInvoice(c: Ctx, id: string, ask: { extra?: unknown; lin
     if (ask.extra !== undefined || ask.lines !== undefined) return { error: `Invoice ${doc.made.no} is made and not sent. Change it on the desk.` };
     return { invoice: { ...out(doc.made), depositOff: doc.made.paid, left: balance(doc.made) }, again: true, desk: deskLink(id) };
   }
+  // One open invoice at a time from here: a second for the same job (sent, or past its day) is the desk's call.
+  const owed = (l.invoices ?? []).find((i) => isOpen(i));
+  if (owed) return { error: `Invoice ${owed.no} is open, ${usd(balance(owed))} left. Make another one on the desk.` };
   // paidUpFront is the lead's, not one invoice's: a second invoice would take the same deposit off again.
   const took = (l.invoices ?? []).find((i) => !i.canceledAt && i.paid > 0);
   if (took) return { error: `Invoice ${took.no} took the deposit off already. Make another one on the desk.` };

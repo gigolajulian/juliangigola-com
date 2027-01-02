@@ -121,7 +121,8 @@ describe("POST /api/admin/mcp", () => {
     });
 
     it("never takes the deposit off twice, nor makes an invoice with nothing left", async () => {
-      const { id } = await seed({ ...rowan, invoices: [{ no: "1226", at, date: "2026-12-26", lines: [{ desc: "Portraits", qty: 1, rate: 600 }], paid: 300, sentAt: at }] } as unknown as Lead);
+      // Paid in full, so only the deposit guard stands in the way.
+      const { id } = await seed({ ...rowan, invoices: [{ no: "1226", at, date: "2026-12-26", lines: [{ desc: "Portraits", qty: 1, rate: 600 }], paid: 300, sentAt: at, paidAt: at }] } as unknown as Lead);
       await tool("make_quote", { lead: id, session: "headshots" });
       expect(await refused("make_invoice", { lead: id })).toMatch(/took the deposit off already/);
       const full = { id: "b".repeat(16), at, until: "2027-01-30", amount: 400, for: "Paid in full", covers: [], paidAt: at, got: 400 };
@@ -137,6 +138,29 @@ describe("POST /api/admin/mcp", () => {
       const m = await tool("list_money", { lead: id });
       expect(m.quotes).toEqual([expect.objectContaining({ no: q.quote.no, total: 400, state: "Invoiced" })]);
       expect(m.invoices).toEqual([expect.objectContaining({ total: 400, depositOff: 0, left: 400, state: "Draft" })]);
+    });
+
+    it("never files a second invoice while one is open, even sent or from lines", async () => {
+      const { id } = await seed({ ...rowan, invoices: [{ no: "0127", at, date: "2027-01-01", lines: [{ desc: "Wedding", qty: 1, rate: 2500 }], paid: 0, sentAt: at }] } as unknown as Lead);
+      expect(await refused("make_invoice", { lead: id, lines: [{ desc: "Wedding", rate: 2500 }] })).toMatch(/Invoice 0127 is open/);
+    });
+
+    it("hands back a sent quote asked for again instead of replacing it, and puts the quoted session's deposit on it", async () => {
+      const { id, read } = await seed();
+      const made = await tool("make_quote", { lead: id, session: "digitals-and-portraits" });
+      expect(made).toMatchObject({ quote: { total: 800 }, deposit: 400 });
+      const l = await read();
+      const s = (await sealer(LEADS_KEY))!;
+      await writeLead(kv as never, s, id, { ...l, quotes: l.quotes!.map((q) => ({ ...q, sentAt: at })), quoteYes: at } as Lead, l);
+      const again = await tool("make_quote", { lead: id, session: "digitals-and-portraits" });
+      expect([again.again, again.quote.no]).toEqual([true, made.quote.no]);
+      expect((await read()).quotes).toHaveLength(1);
+      expect((await tool("make_quote", { lead: id, session: "headshots" })).deposit).toBe(200);
+    });
+
+    it("refuses a rate that rounds to nothing", async () => {
+      const { id } = await seed();
+      expect(await refused("make_quote", { lead: id, lines: [{ desc: "Print", rate: 0.004 }] })).toMatch(/over \$0/);
     });
   });
 });

@@ -167,8 +167,8 @@ export function cleanPatch(given: Record<string, unknown>):
  * on the timeline like everything else.
  */
 /** `by`: from outside the desk, not from a PATCH body. `by: "claude"` marks the papers it makes; `extra`, lines already checked
-    (`checkLines`), goes on top of a quote made an invoice. */
-export type PatchBy = { by?: "claude"; extra?: InvoiceLine[] };
+    (`checkLines`), goes on top of a quote made an invoice. `deposit`: what books the date on a new quote, when the caller knows it. */
+export type PatchBy = { by?: "claude"; extra?: InvoiceLine[]; deposit?: number };
 export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, unknown>, own: PatchBy = {}): Promise<PatchResult> {
   const {
     id,
@@ -333,7 +333,7 @@ export async function patchLead(inbox: KV, seal: Sealer, given: Record<string, u
     // An invoice takes the month's next number (1126, then 1126-2), a quote its own series (Q1126, then Q1126-2).
     const makes: Make[] = [
       ...(bill ? [{ invoice: bill, no: billNo!, at, by: own.by }] : []),
-      ...(quoted ? [{ quote: quoted, price: quote, no: madeQuoteNo!, at, ours: jobOf(lead, log).ours, by: own.by }] : []),
+      ...(quoted ? [{ quote: quoted, price: quote, no: madeQuoteNo!, at, ours: jobOf(lead, log).ours, by: own.by, deposit: own.deposit }] : []),
       ...(quoteToInvoice ? [{ from: quoteToInvoice, date: billDate!, no: billNo!, at, extra: own.extra, by: own.by }] : []),
     ];
     for (const m of makes) {

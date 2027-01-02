@@ -60,7 +60,7 @@ type Page = Omit<Invoice, "no" | "at">;
     shoot's alone. `from`: the quote an invoice is made of, on the day `date`. */
 /** `extra`: lines on top of the quote's, checked by the caller (the connector's make_invoice). `by`: Claude made it, for the timeline. */
 export type Make = { no: string; at: string; by?: "claude" } & (
-  | { quote: Page; price?: number | null; ours?: (at: string) => boolean }
+  | { quote: Page; price?: number | null; ours?: (at: string) => boolean; deposit?: number }
   | { invoice: Page }
   | { from: string; date: string; extra?: Page["lines"] }
 );
@@ -73,7 +73,7 @@ export function makePaper(l: Lead, m: Make): Lead | Refused {
   if ("quote" in m) {
     // A new quote is the lead's price, from whichever screen made it, and any yes was to the one before.
     const priced = setPrice(l, m.price ?? subtotal(m.quote.lines), at);
-    const made: Quote = { ...m.quote, no, at, deposit: depositOfLead({ ...l, quotes: undefined }) };
+    const made: Quote = { ...m.quote, no, at, deposit: m.deposit ?? depositOfLead({ ...l, quotes: undefined }) };
     return {
       ...priced,
       // One quote counts at a time: every older one of this job is replaced, sent or not. One that became an invoice stays that.
