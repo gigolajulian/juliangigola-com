@@ -173,6 +173,27 @@ describe("POST /api/admin/mcp", () => {
       expect((await tool("make_quote", { lead: id, session: "headshots" })).deposit).toBe(200);
     });
 
+    it("asks half of the session and its extras, as booking does, and makes an old unsent quote again at it", async () => {
+      const { id, read } = await seed();
+      const ask = { lead: id, session: "portraits", extras: ["backdrop"] };
+      expect(await tool("make_quote", ask)).toMatchObject({ quote: { total: 750 }, deposit: 375 });
+      expect((await tool("make_quote", ask)).again).toBe(true);
+      const s = (await sealer(LEADS_KEY))!;
+      const before = async (o: object, on: object = {}) => {
+        const l = await read();
+        await writeLead(kv as never, s, id, { ...l, ...on, quotes: [{ ...l.quotes!.at(-1)!, deposit: 300, ...o }] } as Lead, l);
+      };
+      // One from before extras counted, never sent: made again. Sent: it stands.
+      await before({});
+      expect(await tool("make_quote", ask)).toMatchObject({ again: false, deposit: 375 });
+      await before({ sentAt: at });
+      expect(await tool("make_quote", ask)).toMatchObject({ again: true, deposit: 300 });
+      // Never sent from here, but they said yes: it stands, and so does the yes.
+      await before({ sentAt: undefined }, { quoteYes: at });
+      expect(await tool("make_quote", ask)).toMatchObject({ again: true, deposit: 300 });
+      expect((await read()).quoteYes).toBe(at);
+    });
+
     it("never prices a wedding or any line by itself: the amounts are Julian's", async () => {
       const { id, read } = await seed({ ...rowan, kind: "Weddings" } as Lead);
       expect(await refused("make_quote", { lead: id, session: "weddings" })).toBe("Weddings are priced by Julian. Tell me the amounts.");

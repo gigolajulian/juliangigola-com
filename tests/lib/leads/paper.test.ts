@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { canCancel, cancelInvoice, draftOf, editPaper, makePaper, markSent, mayGo, mustTell, outdated, paperOnDraft, setPrice } from "@/lib/leads/paper";
-import { deskTotals, invoiceState, quoteState, stateChip, type Invoice, type Quote } from "@/lib/leads/invoice";
+import { canCancel, cancelInvoice, depositOnQuote, draftOf, editPaper, makePaper, markSent, mayGo, mustTell, outdated, paperOnDraft, setPrice } from "@/lib/leads/paper";
+import { depositOfLead, deskTotals, invoiceState, pageWords, quoteState, stateChip, type Invoice, type Quote } from "@/lib/leads/invoice";
 import { docOf, docOffer } from "@/lib/leads/doc-send";
 import { applyLeadEvent, type Lead, type LeadEvent } from "@/lib/leads/leads";
+import { depositWith, EXTRA_PRICE, extraName, offersOf } from "@/lib/booking/extras";
+import { depositOfLines, QUOTE_EXTRAS, QUOTE_SESSIONS, quoteLines } from "@/lib/leads/quote-lines";
+import { DEPOSITS, EXTRAS, half, PRICES, TEST_TOGETHER, TOGETHER, TRAVEL } from "@/tests/prices";
 
 /* The rules for a paper (a quote or an invoice), as cases on a lead value. Fake people only. */
 
@@ -17,6 +20,85 @@ const made = (r: ReturnType<typeof makePaper>) => {
   if ("error" in r) throw new Error(r.error);
   return r;
 };
+
+describe("the deposit on a quote", () => {
+  const L = (desc: string, rate: number, qty = 1) => ({ desc, rate, qty });
+  const portraits = L("Portraits", PRICES.portraits);
+  const backdrop = L("Studio backdrop on location", EXTRAS.backdrop);
+  const both = half(PRICES.portraits + EXTRAS.backdrop);
+  const of = (ls: Invoice["lines"], o: Partial<Lead> = {}) => made(makePaper(lead({ kind: "portraits", ...o }), { quote: { ...page, lines: ls }, no: "Q1226", at: T(10) })).quotes!.at(-1)!.deposit;
+
+  it("is what booking charges for the same session and extras, for every one the connector quotes", () => {
+    const event = { portraits: "portraits", headshots: "headshots", graduation: "graduation", "model-test": "model-test", "studio-digitals": "digitals" } as const;
+    for (const [session, slug] of Object.entries(event)) {
+      const sold = QUOTE_EXTRAS.filter((x) => offersOf(slug).includes(x));
+      for (const extras of [[], ...sold.map((x) => [x]), sold.slice(0, 2)]) {
+        const ls = quoteLines({ session, extras });
+        if ("error" in ls) throw new Error(ls.error);
+        expect(depositOfLines(ls), `${session} ${extras}`).toBe(depositWith(slug, extras.join(",")));
+      }
+    }
+    expect(depositOfLines(quoteLines({ session: "digitals-and-portraits" }) as Invoice["lines"])).toBe(TOGETHER / 2);
+    expect(depositOfLines(quoteLines({ session: "digitals-and-model-test" }) as Invoice["lines"])).toBe(TEST_TOGETHER / 2);
+    expect(QUOTE_SESSIONS).toHaveLength(Object.keys(event).length + 3);
+  });
+
+  it("reads the lines he types on the desk, by either name of an extra, whatever the lead's own session", () => {
+    expect(of([portraits, backdrop])).toBe(both);
+    expect(of([L(" portraits ", PRICES.portraits), L(extraName("portraits", "time"), EXTRAS.time)])).toBe(half(PRICES.portraits + EXTRAS.time));
+    expect(of([portraits], { kind: "headshots" })).toBe(DEPOSITS.portraits);
+  });
+
+  it("reads a digitals visit typed as two lines, and never with both of its pairs", () => {
+    const digitals = L("Studio digitals", TOGETHER - EXTRA_PRICE.editorial);
+    const same = L(extraName("digitals", "editorial"), EXTRA_PRICE.editorial);
+    expect(depositOfLines([digitals, same])).toBe(TOGETHER / 2);
+    expect(depositOfLines([digitals, same, L(extraName("digitals", "modeltest"), EXTRA_PRICE.modeltest)])).toBeUndefined();
+  });
+
+  it("leaves travel and extra photos on the balance: booking takes neither", () => {
+    expect(of([portraits, backdrop, L("Travel to Oakland", TRAVEL.near)])).toBe(both);
+    expect(of([portraits, L("Extra retouched photos", 25, 5)])).toBe(DEPOSITS.portraits);
+    // The desk's form saves each line as one amount.
+    expect(of([portraits, backdrop, L("Extra retouched photos", 100)])).toBe(both);
+  });
+
+  it("leaves his own amounts as they were: the session's deposit, none set, or what was paid", () => {
+    for (const ls of [[L("Portraits", 900)], [portraits, L("Studio backdrop on location", 90)], [portraits, L("Album", 200)], [portraits, backdrop, backdrop], [portraits, L("Headshots", PRICES.headshots)], [L("Wedding day", 4200)]])
+      expect([depositOfLines(ls), of(ls)], ls.map((x) => x.desc).join()).toEqual([undefined, DEPOSITS.portraits]);
+    const paid = { deposit: "https://dashboard.stripe.com/payments/pi_1", events: [{ at: T(2), kind: "payment" as const, note: "Deposit", amount: 250, ref: "pi_1" }] };
+    expect(of([portraits, backdrop], paid)).toBe(250);
+  });
+
+  it("an unsent quote opened again keeps its deposit, and a changed line brings today's", () => {
+    const old = quote({ lines: [portraits, backdrop], deposit: DEPOSITS.portraits });
+    const l = lead({ kind: "portraits", quotes: [old] });
+    const edit = (ls: Invoice["lines"], from = l) => made(editPaper(from, "Q1226", { ...page, lines: ls, date: "2026-12-11" }, T(12))).quotes![0];
+    expect(edit([portraits, backdrop]).deposit).toBe(DEPOSITS.portraits);
+    expect(depositOnQuote(l, [portraits, backdrop], old)).toBe(DEPOSITS.portraits);
+    const more = [portraits, backdrop, L("Tethering", EXTRAS.tether)];
+    expect(edit(more).deposit).toBe(half(PRICES.portraits + EXTRAS.backdrop + EXTRAS.tether));
+    // what the form shows before the save is what the save keeps
+    expect(depositOnQuote(l, more, old)).toBe(edit(more).deposit);
+    // his own lines, with no deposit set, never get one from an edit
+    expect(edit([portraits, backdrop], lead({ quotes: [quote({ lines: [L("Wedding day", 4200)], deposit: 0 })] })).deposit).toBe(0);
+  });
+
+  it("a sent quote keeps the deposit it went out with, on its page and when that deposit is paid", () => {
+    const sent = quote({ lines: [portraits, backdrop], deposit: DEPOSITS.portraits, sentAt: T(11) });
+    const l = lead({ kind: "portraits", quotes: [sent] });
+    expect(editPaper(l, "Q1226", { ...page, lines: [portraits] }, T(12))).toMatchObject({ status: 409 });
+    expect(depositOfLead(l)).toBe(DEPOSITS.portraits);
+    expect(pageWords(sent, depositOfLead({ ...l, quotes: [sent] })).book![0]).toBe(`Deposit $${DEPOSITS.portraits} holds the date.`);
+  });
+
+  it("the invoice made from it takes off what was paid", () => {
+    const l = made(makePaper(lead({ kind: "portraits" }), { quote: { ...page, lines: [portraits, backdrop] }, no: "Q1226", at: T(10) }));
+    const booked = { ...l, deposit: "https://dashboard.stripe.com/payments/pi_1", events: [...l.events, { at: T(11), kind: "payment" as const, note: "Deposit", amount: both, ref: "pi_1" }] };
+    const bill = made(makePaper(booked, { from: "Q1226", date: "2026-12-20", no: "1226", at: T(20) })).invoices![0];
+    expect([bill.paid, pageWords(bill).amount]).toEqual([both, PRICES.portraits + EXTRAS.backdrop - both]);
+  });
+});
 
 describe("making a paper", () => {
   it("a new quote is the lead's price, and the yes to the old one goes", () => {
