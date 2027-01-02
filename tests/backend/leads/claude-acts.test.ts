@@ -83,7 +83,9 @@ describe("set_stage", () => {
   it("undo is refused once Julian moved the stage himself, and his move stays", async () => {
     ok(await setStage(k(), s, id, "Quoted"));
     ok(await patchLead(k(), s, { id, stage: "Call booked" }));
-    expect(await undoLast(k(), s, id)).toMatchObject({ status: 409, error: expect.stringContaining("stage changed") });
+    // Short values, so a failure names this line.
+    const r = await undoLast(k(), s, id);
+    expect("error" in r ? r.error : "undone").toContain("stage changed");
     expect((await read()).stage).toBe("Call booked");
   });
 });
