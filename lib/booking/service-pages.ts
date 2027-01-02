@@ -154,6 +154,9 @@ const SESSION_WHERE: Place[] = QUOTED_WHERE.map((p) => {
   return note[p.name] ? { ...p, note: note[p.name] } : p;
 });
 
+/** The headshot pages' places: the backdrop is sold there. Digitals are in my studio only, and Portraits say it in their questions. */
+const HEADSHOT_WHERE: Place[] = SESSION_WHERE.map((p) => (p.name === "San Jose" ? { ...p, note: `${p.note} ${SETUP_NOTE}` } : p));
+
 /** Where a commission is shot: anywhere the work is. */
 const COMMISSION_WHERE: Place[] = [
   { name: "San Jose", note: "Studio or location, across Silicon Valley." },
@@ -284,7 +287,7 @@ export const BOOKING_PAGES: BookingPage[] = [
         link: { href: "/headshots/actors", label: "Actor headshots" },
       },
     ],
-    where: SESSION_WHERE,
+    where: HEADSHOT_WHERE,
     faqs: [
       {
         q: "How much do headshots cost in San Francisco or San Jose?",
@@ -912,7 +915,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     service: "Model headshot photography",
     back: { href: "/headshots", label: "Headshots" },
     blocks: [],
-    where: SESSION_WHERE,
+    where: HEADSHOT_WHERE,
     faqs: [
       {
         q: "How many looks do I get?",
@@ -965,7 +968,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     service: "LinkedIn headshot photography",
     back: { href: "/headshots", label: "Headshots" },
     blocks: [],
-    where: SESSION_WHERE,
+    where: HEADSHOT_WHERE,
     faqs: [
       {
         q: "How much does a LinkedIn headshot cost?",
@@ -1006,7 +1009,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     service: "Actor headshot photography",
     back: { href: "/headshots", label: "Headshots" },
     blocks: [],
-    where: SESSION_WHERE,
+    where: HEADSHOT_WHERE,
     faqs: [
       {
         q: "How much do actor headshots cost?",
