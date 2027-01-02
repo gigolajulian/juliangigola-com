@@ -42,7 +42,8 @@ async function putMaster(kv: KV, s: Sealer, key: string, entry: MasterEntry) {
     sealed = await s.seal({
       ...entry,
       name: entry.name.slice(0, 24),
-      event: { ...entry.event, note: entry.event.note?.slice(0, 60), mail: undefined },
+      // A Claude change's undo (up to a 500-character note) stays on the lead and its own log, never in this metadata.
+      event: { ...entry.event, note: entry.event.note?.slice(0, 60), mail: undefined, undo: undefined },
     });
   await kv.put(key, "", { metadata: { s: sealed } });
 }
